@@ -273,7 +273,8 @@
       </section>
       <div class="toolbar">
         <input type="search" placeholder="Keresés a leckék között…" aria-label="Keresés" value="${esc(stateFilter.q || '')}">
-        ${topics.map(t => `<button class="chip filter-chip" type="button" data-topic="${esc(t.id)}" aria-pressed="${stateFilter.topics.includes(t.id)}" style="color:${t.color}"><span class="dot"></span><span style="color:var(--fg)">${esc(t.name)}</span></button>`).join('')}
+        <nav class="level-jump" aria-label="Szintek">${(C.levels || []).map(lv => `<a class="chip" href="#${esc(lv.id)}" title="${esc(lv.name)}">${esc(lv.id)}</a>`).join('')}</nav>
+        <div class="chips">${topics.map(t => `<button class="chip filter-chip" type="button" data-topic="${esc(t.id)}" aria-pressed="${stateFilter.topics.includes(t.id)}" style="color:${t.color}"><span class="dot"></span><span style="color:var(--fg)">${esc(t.name)}</span></button>`).join('')}</div>
       </div>
       ${(C.levels || []).map(lv => {
         const ls = lessons.filter(l => l.level === lv.id);

@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A mozgás leírása, egyenletes mozgás</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvények a lecke ábráihoz.
+// hu(x, d): szám tizedesvesszővel, TeX-hez (2{,}5); huTxt: sima szöveghez (2,5).
+window.hu = (x, d = 0) => x.toFixed(d).replace('.', '{,}');
+window.huTxt = (x, d = 0) => x.toFixed(d).replace('.', ',');
+// Grafikon-tengelyek, ha a két tengely mértékegysége más:
+// xs, ys = hány „adategység” esik egy ábra-egységre; xstep, ystep, xmax, ymax adategységben.
+window.axesU = (f, o) => {
+  const xs = o.xs || 1, ys = o.ys || 1, xt = [], yt = [];
+  for (let k = 1; k * o.xstep <= o.xmax + 1e-9; k++) xt.push(k * o.xstep / xs);
+  for (let k = 1; k * o.ystep <= o.ymax + 1e-9; k++) yt.push(k * o.ystep / ys);
+  const opt = { xticks: xt, yticks: yt, grid: o.grid !== false, xlabel: o.xlabel, ylabel: o.ylabel,
+    xtickLabels: false, ytickLabels: false, xlabelAt: o.xlabelAt || 'nw' };
+  if (o.xrange) opt.xrange = o.xrange;
+  if (o.yrange) opt.yrange = o.yrange;
+  f.axes(opt);
+  for (const v of xt) f.text([v, 0], hu(v * xs, o.xdec || 0), { anchor: 's', size: 13, offset: 9 });
+  for (const v of yt) f.text([0, v], hu(v * ys, o.ydec || 0), { anchor: 'w', size: 13, offset: 9 });
+};
+</script>
+</head>
+<body data-lesson="L1-mech-02-egyenletes-mozgas">
+<article class="lesson">
+
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>Ülsz a vonatban, és a pályaudvaron kinézel az ablakon. A szomszéd vágányon is áll egy szerelvény. Egyszer csak azt látod, hogy az ablak előtt lassan elúszik a másik vonat. Elindultatok? Vagy a másik vonat indult el? Sokszor csak akkor tudod eldönteni, amikor a másik vonat mögül előbukkan a peron.</p>
+<p>Ebből a kis történetből kiderül valami fontos: <strong>a mozgást mindig valamihez képest figyeljük meg.</strong> Ebben a leckében megtanuljuk:</p>
+<ul>
+  <li>mihez viszonyítjuk a mozgást (vonatkoztatási test),</li>
+  <li>mi a pálya és mi a megtett út,</li>
+  <li>mikor mondjuk egy mozgásra, hogy egyenletes,</li>
+  <li>hogyan számoljuk ki a sebességet, és hogyan váltjuk át a km/h-t m/s-ra,</li>
+  <li>hogyan olvassuk le a mozgást egy út–idő grafikonról.</li>
+</ul>
+</section>
+
+<section>
+<h2>Mozgás és nyugalom: a vonatkoztatási test</h2>
+<p>Anna a vonatban ül, a barátja, Peti a peronon áll és integet. A vonat elindul. Mozog-e Anna?</p>
+<ul>
+  <li><strong>Petihez (és a peronhoz) képest Anna mozog:</strong> a távolsága Petitől változik.</li>
+  <li><strong>A vonathoz képest Anna nyugalomban van:</strong> ugyanazon az ülésen ül, a távolsága a vonat elejétől nem változik.</li>
+</ul>
+<p>Mindkét állítás igaz! Nincs ellentmondás, csak meg kell mondanunk, <em>mihez képest</em> beszélünk a mozgásról.</p>
+
+<figure class="fig" id="f-vonat"><figcaption>1. ábra. A vonat kigördül az állomásról. Indítsd el az animációt! A vonat mellett álló kék nyíl a vonat haladási iránya. A <span style="color:var(--fig-blue)">kék</span> méretvonal Anna távolsága a vonat elejétől: ez nem változik, tehát Anna <em>a vonathoz képest</em> nyugalomban van. A <span style="color:var(--fig-red)">piros</span> méretvonal Anna távolsága Petitől: ez változik, tehát Anna <em>a peronhoz képest</em> mozog.</figcaption></figure>
+<script>
+Fig.make('#f-vonat', { x: [-0.6, 21], y: [-1.6, 4.9], width: 620,
+  params: { t: { min: 0, max: 4, value: 1, step: 0.05, label: 't', unit: 's', animate: true, speed: 1, format: v => huTxt(v, 1) } } }, (f, p) => {
+  const L = 2 * p.t;                 // a vonat hátulja (m); a vonat 2 m/s-mal gördül
+  const ax = L + 6.5, fx = L + 9, px = 19.5;
+  // talaj (peron) és sín
+  f.ground([-0.6, 0], [21, 0]);
+  // vonat
+  f.polygon([[L, 0.7], [L + 9, 0.7], [L + 9, 2.6], [L + 8.3, 3.6], [L, 3.6]], { fill: 'blue', fillOpacity: 0.14, width: 1.8 });
+  for (const c of [1.1, 2.9, 4.7, 6.5]) f.rect([L + c - 0.65, 2.0], 1.3, 1.0, { fill: 'fill', width: 1.4 });
+  f.polygon([[L + 7.6, 2.6], [L + 8.75, 2.6], [L + 8.25, 3.3], [L + 7.6, 3.3]], { fill: 'fill', width: 1.4 });
+  for (const c of [1.2, 2.3, 6.7, 7.8]) f.circle([L + c, 0.36], 0.33, { fill: 'gray', fillOpacity: 0.5, width: 1.5 });
+  // Anna az ablakban
+  f.circle([ax, 2.72], 0.2, { fill: 'orange', fillOpacity: 0.8, width: 1.3 });
+  f.line([ax, 2.52], [ax, 2.03], { width: 2.2, color: 'orange' });
+  f.text([ax, 1.95], '\\text{Anna}', { anchor: 's', size: 13 });
+  // Peti a peronon
+  f.polyline([[px - 0.3, 0], [px, 0.8], [px + 0.3, 0]], { width: 2 });
+  f.line([px, 0.8], [px, 1.6], { width: 2 });
+  f.polyline([[px - 0.4, 1.1], [px, 1.45], [px + 0.45, 1.85]], { width: 2 });
+  f.circle([px, 1.86], 0.25, { fill: 'green', fillOpacity: 0.5, width: 1.5 });
+  f.text([px, 2.15], '\\text{Peti}', { anchor: 'n', size: 13 });
+  // a vonat haladási iránya (a sebességet és a v jelet csak később vezetjük be)
+  f.arrow([fx + 0.15, 1.5], [fx + 1.5, 1.5], { color: 'blue', width: 2.5 });
+  // segédvonalak és méretvonalak
+  f.line([ax, 3.0], [ax, 4.1], { color: 'muted', width: 1, dash: '3 3' });
+  f.line([fx, 2.6], [fx, 4.1], { color: 'muted', width: 1, dash: '3 3' });
+  f.dim([ax, 4.0], [fx, 4.0], '2{,}5\\unit{m}', { offset: 0, color: 'blue', labelColor: 'blue' });
+  f.line([ax, 1.4], [ax, -0.9], { color: 'muted', width: 1, dash: '3 3' });
+  f.line([px, 0], [px, -0.9], { color: 'muted', width: 1, dash: '3 3' });
+  f.dim([ax, -0.8], [px, -0.8], hu(13 - 2 * p.t, 1) + '\\unit{m}', { offset: 0, color: 'red', labelColor: 'red', labelAt: 's' });
+});
+</script>
+
+<div class="box def" data-title="Vonatkoztatási test">
+<p>Azt a testet, amelyhez képest egy mozgást leírunk, <strong>vonatkoztatási testnek</strong> (más néven viszonyítási pontnak) nevezzük.</p>
+<p>Egy test akkor <strong>mozog</strong> a vonatkoztatási testhez képest, ha a helyzete (a távolsága, az iránya) ahhoz képest változik. Ha nem változik, akkor a test ahhoz képest <strong>nyugalomban</strong> van.</p>
+</div>
+<p>A hétköznapokban legtöbbször a Földhöz (az úthoz, a talajhoz, a házakhoz) viszonyítunk. Ha azt mondjuk: „az autó 50 km/h-val megy”, akkor azt értjük rajta, hogy az úthoz képest. Ezt általában ki sem mondjuk – de a fizikában mindig tudnunk kell, mi a vonatkoztatási test.</p>
+
+<div class="box warn">
+<p>„Anna ül, tehát nem mozog.” A „mozog” vagy „áll” szó önmagában nem teljes állítás. Helyesen: „Anna <em>a vonathoz képest</em> nyugalomban van, <em>a peronhoz képest</em> mozog.”</p>
+</div>
+
+<div class="box history">
+<p><strong>Te most is száguldasz!</strong> Amíg a padban ülve ezt olvasod, a tanteremhez képest nyugalomban vagy. A Föld azonban forog, és közben a Nap körül kering. A Naphoz képest ezért minden másodpercben kb. 30 kilométert teszel meg – és mégsem érzed.</p>
+</div>
+</section>
+
+<section>
+<h2>Pálya és megtett út</h2>
+<p>Képzeld el, hogy egy hóesés után végigsétálsz az udvaron. A lábnyomaid egy vonalat rajzolnak ki a hóban. Ez a vonal mutatja meg, merre jártál.</p>
+<div class="box def" data-title="Pálya és megtett út">
+<p>A <strong>pálya</strong> az a vonal, amelyen a test a mozgása során végighalad.</p>
+<p>A <strong>megtett út</strong> a pálya azon részének a hossza, amelyet a test egy adott idő alatt bejárt. Jele: $s$, mértékegysége a méter ($\mathrm{m}$), de használjuk a kilométert ($\mathrm{km}$) és a centimétert ($\mathrm{cm}$) is.</p>
+</div>
+<p>A pálya lehet <strong>egyenes</strong> (egy egyenes sínen guruló kocsi) vagy <strong>görbe</strong> (egy kanyargós hegyi út, egy elhajított labda). Ha a pálya egyenes, <em>egyenes vonalú</em> mozgásról beszélünk.</p>
+
+<figure class="fig" id="f-palya"><figcaption>2. ábra. Bence otthonról az iskolába megy egy kanyargós úton. Húzd a csúszkát! A <span style="color:var(--fig-blue)">kék</span> szakasz az eddig megtett út. A szaggatott egyenes a légvonalbeli távolság: ez kanyargós úton mindig rövidebb, mint a megtett út.</figcaption></figure>
+<script>
+(() => {
+  // a pálya (1 ábra-egység = 100 m)
+  const P = u => [0.8 + 10.2 * u, 2.2 + 1.3 * Math.sin(8.2 * u) + 0.8 * u];
+  const N = 600, pts = [], cum = [0];
+  for (let i = 0; i <= N; i++) pts.push(P(i / N));
+  for (let i = 1; i <= N; i++) cum.push(cum[i - 1] + Fig.V.len(Fig.V.sub(pts[i], pts[i - 1])));
+  const total = Math.floor(cum[N] * 100 / 10) * 10;        // m-ben, 10 m-re lefelé kerekítve
+  Fig.make('#f-palya', { x: [-0.4, 11.8], y: [-0.5, 5.1], width: 600,
+    params: { s: { min: 0, max: total, value: Math.round(total * 0.45 / 10) * 10, step: 10, label: 's', unit: 'm', animate: true, speed: total / 8 } } }, (f, p) => {
+    const V = Fig.V;
+    let k = 0; while (k < N && cum[k + 1] * 100 <= p.s) k++;
+    const done = pts.slice(0, k + 1);
+    const cur = pts[k];
+    f.polyline(pts, { color: 'gray', width: 7, opacity: 0.35 });
+    if (done.length > 1) f.polyline(done, { color: 'blue', width: 4 });
+    f.text(P(0.63), '\\text{pálya}', { anchor: 'n', offset: 14, color: 'muted' });
+    // ház
+    const h = pts[0];
+    f.rect([h[0] - 0.95, h[1] - 0.35], 0.6, 0.5, { fill: 'orange', fillOpacity: 0.3, width: 1.5 });
+    f.polygon([[h[0] - 1.05, h[1] + 0.15], [h[0] - 0.65, h[1] + 0.5], [h[0] - 0.25, h[1] + 0.15]], { fill: 'red', fillOpacity: 0.4, width: 1.5 });
+    f.text([h[0] - 0.65, h[1] - 0.4], '\\text{otthon}', { anchor: 's', size: 13 });
+    // iskola (zászló)
+    const e = pts[N];
+    f.line(e, [e[0], e[1] + 0.75], { width: 1.8 });
+    f.polygon([[e[0], e[1] + 0.75], [e[0] + 0.45, e[1] + 0.6], [e[0], e[1] + 0.45]], { fill: 'green', fillOpacity: 0.6, width: 1.2 });
+    f.text([e[0], e[1] - 0.05], '\\text{iskola}', { anchor: 's', size: 13 });
+    // légvonal és Bence
+    const d = V.len(V.sub(cur, pts[0])) * 100;
+    if (p.s > 0) f.line(pts[0], cur, { color: 'muted', width: 1.5, dash: '6 4' });
+    f.point(cur, { r: 6, color: 'red' });
+    f.text([0, 0.15], '\\text{megtett út: } s = ' + hu(p.s) + '\\unit{m}', { anchor: 'e', color: 'blue', size: 15 });
+    f.text([6.6, 0.15], '\\text{légvonalban: } ' + hu(Math.round(d / 10) * 10) + '\\unit{m}', { anchor: 'e', color: 'muted', size: 15 });
+  });
+})();
+</script>
+
+<div class="box warn">
+<p>A megtett út nem mindig azonos a kiindulási és a végpont közötti (légvonalbeli) távolsággal. Csak akkor egyenlő vele, ha a test egyenes vonalban, visszafordulás nélkül halad. Ha elsétálsz a 300 m-re lévő boltba, majd hazamész, akkor a végén ugyanott vagy, ahonnan indultál, mégis $s = 300\unit{m} + 300\unit{m} = 600\unit{m}$ utat tettél meg. A megtett út sosem csökken, csak nő (vagy ha a test áll, akkor nem változik).</p>
+</div>
+</section>
+
+<section>
+<h2>Egyenletes mozgás</h2>
+<p>Hasonlítsunk össze két autót, amelyek egy egyenes úton haladnak! Másodpercenként lefényképezzük, hol tartanak. (Ezt úgy is elképzelheted, mintha sötétben egy villogó lámpa másodpercenként egyszer felvillanna, és ilyenkor megjegyeznénk az autó helyét.)</p>
+
+<figure class="fig" id="f-strobo"><figcaption>3. ábra. Két autó helyzete másodpercenként. Az „A” autó minden másodpercben ugyanannyi, 40 m utat tesz meg: egyenletesen mozog. A „B” autó közei egyre nagyobbak: a mozgása nem egyenletes. (Mindkettő 5 s alatt 200 m-t tesz meg!)</figcaption></figure>
+<script>
+Fig.make('#f-strobo', { x: [-1.9, 11], y: [-0.2, 4.3], width: 600 }, f => {
+  // 1 ábra-egység = 20 m
+  const rows = [
+    { y: 3.0, name: '\\text{A}', col: 'blue', xs: [0, 2, 4, 6, 8, 10] },
+    { y: 0.8, name: '\\text{B}', col: 'red', xs: [0, 0.4, 1.6, 3.6, 6.4, 10] },
+  ];
+  for (const r of rows) {
+    f.line([-0.3, r.y], [10.6, r.y], { color: 'muted', width: 1.2 });
+    f.text([-1.3, r.y], r.name, { anchor: 'c', color: r.col, size: 19 });
+    r.xs.forEach((x, i) => {
+      f.point([x, r.y], { r: 6, color: r.col });
+      const below = r.col === 'red' && i === 0;
+      f.text([x, r.y], i + '\\,\\mathrm{s}', { anchor: below ? 's' : 'n', offset: 10, size: 13 });
+    });
+  }
+  for (let i = 0; i < 5; i++) f.brace([2 * i + 2 - 0.08, 2.75], [2 * i + 0.08, 2.75], '40\\,\\mathrm{m}');
+  const gB = [8, 24, 40, 56, 72], xB = rows[1].xs;
+  for (let i = 2; i < 5; i++) f.brace([xB[i + 1] - 0.08, 0.55], [xB[i] + 0.08, 0.55], gB[i] + '\\,\\mathrm{m}');
+});
+</script>
+
+<p>Az „A” autó mozgását egyenletesnek nevezzük. Fontos, hogy ne csak egész másodpercenként, hanem bármilyen rövid időközökre igaz legyen: fél másodperc alatt mindig 20 m-t, tized másodperc alatt mindig 4 m-t tegyen meg.</p>
+<div class="box def" data-title="Egyenletes mozgás">
+<p>Egy test mozgása <strong>egyenletes</strong>, ha <strong>egyenlő idők alatt egyenlő utakat tesz meg</strong>, akármilyen kicsik is ezek az egyenlő időközök.</p>
+<p>Ha ráadásul a pálya egyenes, akkor <strong>egyenes vonalú egyenletes mozgásról</strong> beszélünk.</p>
+</div>
+<p>A valóságban szinte semmi sem mozog tökéletesen egyenletesen: az autó gyorsul, fékez, a gyalogos néha megtorpan. Az egyenletes mozgás egy <em>modell</em>, egy egyszerűsítés – de sok mozgás nagyon jól közelíthető vele: egy autópályán tempomattal haladó autó, egy mozgólépcső, egy futószalag, vagy a következő kísérlet buborékja.</p>
+
+<h3>A Mikola-cső</h3>
+<p>Egy kb. 1 m hosszú üvegcsövet majdnem teljesen megtöltünk vízzel (vagy olajjal), csak egy kis légbuborékot hagyunk benne, majd mindkét végét lezárjuk. Ha a csövet kissé megdöntjük, a buborék lassan, <em>egyenletesen</em> kúszik felfelé. A csőre 10 cm-enként jeleket teszünk, és stopperrel mérjük, mikor ér a buborék az egyes jelekhez.</p>
+
+<figure class="fig" id="f-mikola"><figcaption>4. ábra. Mikola-cső. A buborék 2 másodpercenként mindig ugyanannyit, 10 cm-t halad: egyenletesen mozog. Indítsd el az animációt! A halvány buborékok a korábbi helyzeteket mutatják.</figcaption></figure>
+<script>
+Fig.make('#f-mikola', { x: [-0.5, 10.6], y: [-0.4, 4.3], width: 600,
+  params: { t: { min: 0, max: 16, value: 6, step: 0.1, label: 't', unit: 's', animate: true, speed: 2, loop: true, format: v => huTxt(v, 1) } } }, (f, p) => {
+  const V = Fig.V, ang = 15;
+  const O = [0.6, 0.8], dir = V.polar(1, ang), n = V.perp(dir);   // 1 ábra-egység = 10 cm
+  const at = s => V.add(O, V.mul(dir, s));
+  f.ground([-0.5, 0], [10.6, 0]);
+  // alátámasztások: a cső alsó éle alá
+  const tb = x => 0.8 - 0.25 * Math.cos(ang * Math.PI / 180) + (x - (0.6 + 0.25 * Math.sin(ang * Math.PI / 180))) * Math.tan(ang * Math.PI / 180);
+  f.polygon([[1.0, 0], [1.35, 0], [1.35, tb(1.35)], [1.0, tb(1.0)]], { fill: 'brown', fillOpacity: 0.3, width: 1.4 });
+  f.polygon([[7.75, 0], [8.1, 0], [8.1, tb(8.1)], [7.75, tb(7.75)]], { fill: 'brown', fillOpacity: 0.3, width: 1.4 });
+  // cső folyadékkal
+  f.box(at(4.1), 9.0, 0.5, { angle: ang, fill: 'teal', fillOpacity: 0.2 });
+  f.box(at(-0.45), 0.2, 0.62, { angle: ang, fill: 'fg', fillOpacity: 0.6 });
+  f.box(at(8.65), 0.2, 0.62, { angle: ang, fill: 'fg', fillOpacity: 0.6 });
+  for (let k = 0; k <= 8; k++) {
+    const q = at(k);
+    f.line(V.sub(q, V.mul(n, 0.25)), V.add(q, V.mul(n, 0.12)), { color: 'muted', width: 1.3 });
+    f.text(V.sub(q, V.mul(n, 0.27)), String(10 * k), { anchor: V.mul(n, -1), offset: 5, size: 12, color: 'muted' });
+  }
+  f.text(V.sub(at(9.0), V.mul(n, 0.27)), '\\mathrm{cm}', { anchor: V.mul(n, -1), offset: 5, size: 12, color: 'muted' });
+  const bubble = (s, op) => {
+    const c = f.P(at(s));
+    f.raw('ellipse', { cx: c[0].toFixed(1), cy: c[1].toFixed(1), rx: 11, ry: 5.5, transform: `rotate(${-ang} ${c[0].toFixed(1)} ${c[1].toFixed(1)})`,
+      style: `fill:var(--fig-fill);stroke:var(--fig-fg);stroke-width:1.5;opacity:${op}` });
+  };
+  for (let tt = 0; tt <= p.t + 1e-9; tt += 2) {
+    if (p.t - tt < 0.05) continue;
+    bubble(0.5 * tt, 0.35);
+    f.text(V.add(at(0.5 * tt), V.mul(n, 0.3)), tt + '\\,\\mathrm{s}', { anchor: n, offset: 4, size: 12, color: 'muted' });
+  }
+  bubble(0.5 * p.t, 1);
+  f.text([0, 3.8], 't = ' + hu(p.t, 1) + '\\unit{s}', { anchor: 'e', size: 16 });
+  f.text([0, 3.25], 's = ' + hu(5 * p.t, 1) + '\\unit{cm}', { anchor: 'e', size: 16, color: 'blue' });
+});
+</script>
+
+<p>Egy valódi mérés eredményei (a buborék a 0 jelnél volt, amikor elindítottuk a stoppert):</p>
+<table>
+<tr><th>megtett út, $s$ (cm)</th><td>0</td><td>10</td><td>20</td><td>30</td><td>40</td><td>50</td><td>60</td></tr>
+<tr><th>idő, $t$ (s)</th><td>0</td><td>2,1</td><td>3,9</td><td>6,0</td><td>8,1</td><td>9,9</td><td>12,0</td></tr>
+</table>
+<p>Az időközök nem pontosan 2,0 s-ok, de nagyon közel vannak hozzá. Az eltérés a mérési hibából adódik: a stoppert nem tudjuk pontosan abban a pillanatban megnyomni, amikor a buborék a jelhez ér (gondolj a reakcióidőre). A mérés tehát azt mutatja, hogy <strong>a buborék egyenletesen mozog: minden 2 s alatt 10 cm-t tesz meg.</strong></p>
+
+<div class="box history">
+<p><strong>Mikola Sándor</strong> (1871–1945) a budapesti Evangélikus (Fasori) Gimnázium legendás fizikatanára volt; tanítványai közé tartozott Wigner Jenő és Neumann János is. Az ő ötlete volt, hogy az egyenletes mozgást ezzel az egyszerű, buborékos csővel tanítsák. Ma a nevét viseli a középiskolások egyik legrangosabb fizikaversenye, a Mikola-verseny is.</p>
+</div>
+
+<h3>Az út egyenesen arányos az idővel</h3>
+<p>Ha egy test egyenletesen mozog, akkor kétszer annyi idő alatt kétszer annyi utat, háromszor annyi idő alatt háromszor annyi utat tesz meg. Ez éppen az <a href="L1-mat-02-aranyossag-grafikon.html">egyenes arányosság</a>, amelyet a matematikai leckében tanultunk:</p>
+<div class="box law" data-title="Egyenletes mozgás">
+<p>Egyenletes mozgásnál a megtett út <strong>egyenesen arányos</strong> az eltelt idővel. Ezért az út és az idő hányadosa állandó:</p>
+$$\frac{s}{t} = \text{állandó}.$$
+</div>
+<p>A buborék esetében: $\dfrac{10\unit{cm}}{2\unit{s}} = \dfrac{20\unit{cm}}{4\unit{s}} = \dfrac{60\unit{cm}}{12\unit{s}} = 5\unit{\dfrac{cm}{s}}$. Ennek az állandó hányadosnak külön neve van: ez a <strong>sebesség</strong>.</p>
+</section>
+
+<section>
+<h2>A sebesség</h2>
+<p>Két egyenletesen mozgó test közül az a gyorsabb, amelyik ugyanannyi idő alatt több utat tesz meg. A legegyszerűbb, ha azt hasonlítjuk össze, hogy <em>egy másodperc alatt</em> mennyi utat tesznek meg.</p>
+<div class="box def" data-title="Sebesség">
+<p>Egyenletes mozgásnál a <strong>sebesség</strong> a megtett út és a megtételéhez szükséges idő hányadosa:</p>
+$$v = \frac{s}{t} \qquad \left(\text{sebesség} = \frac{\text{megtett út}}{\text{eltelt idő}}\right)$$
+<p>A sebesség megmutatja, hogy a test <strong>egységnyi idő (például 1 másodperc) alatt mekkora utat tesz meg</strong>. Jele $v$ (a latin <em>velocitas</em> szóból).</p>
+<p>Mértékegysége: $\dfrac{\text{méter}}{\text{másodperc}} = \unit{\dfrac{m}{s}}$, röviden $\mathrm{m/s}$ („méter per szekundum”). Gyakran használjuk még a $\mathrm{km/h}$ („kilométer per óra”; a $\mathrm{h}$ az óra jele) és a $\mathrm{cm/s}$ egységet is.</p>
+</div>
+<p>A sebesség mértékegységét a képletből kapjuk: ha az utat méterben, az időt másodpercben mérjük, a hányados mértékegysége méter osztva másodperccel. Ha az út kilométerben, az idő órában van megadva, akkor a sebesség km/h-ban jön ki.</p>
+
+<div class="box example" data-title="A buborék sebessége">
+<p>A Mikola-csőben a buborék 12 s alatt 60 cm-t tett meg egyenletesen. Mekkora a sebessége?</p>
+<p><strong>Megoldás.</strong> Adatok: $s = 60\unit{cm}$, $t = 12\unit{s}$.</p>
+$$v = \frac{s}{t} = \frac{60\unit{cm}}{12\unit{s}} = 5\unit{\frac{cm}{s}}.$$
+<p>A buborék tehát minden másodpercben 5 cm-t halad. Méterben: $60\unit{cm} = 0{,}6\unit{m}$, így $v = 0{,}6\unit{m} : 12\unit{s} = 0{,}05\unit{m/s}$.</p>
+</div>
+
+<p>Néhány jellemző sebesség (kerekítve):</p>
+<table>
+<tr><th>mi mozog?</th><th>sebesség (m/s)</th><th>sebesség (km/h)</th></tr>
+<tr><td>csiga</td><td>0,001</td><td>0,0036</td></tr>
+<tr><td>gyalogos</td><td>1,5</td><td>5,4</td></tr>
+<tr><td>kerékpáros</td><td>5</td><td>18</td></tr>
+<tr><td>autó a városban</td><td>14</td><td>50</td></tr>
+<tr><td>autó az autópályán</td><td>36</td><td>130</td></tr>
+<tr><td>utasszállító repülőgép</td><td>250</td><td>900</td></tr>
+<tr><td>hang a levegőben</td><td>340</td><td>1224</td></tr>
+<tr><td>fény</td><td>300 000 000</td><td>1 080 000 000</td></tr>
+</table>
+<div class="box note">
+<p>A sebességnek <em>iránya</em> is van: nem mindegy, hogy az autó észak vagy dél felé halad 50 km/h-val. Ebben a leckében csak azt nézzük, hogy <em>milyen gyorsan</em> mozog a test; az iránnyal később foglalkozunk.</p>
+</div>
+
+<h3>Átváltás km/h és m/s között</h3>
+<p>Hány km/h az $1\unit{m/s}$? Ehhez két <a href="L1-mat-01-mertekegysegek-atvaltas.html">átváltásra</a> lesz szükségünk:</p>
+$$1\unit{km} = 1000\unit{m},$$
+$$1\unit{h} = 60\unit{min} = 60\cdot 60\unit{s} = 3600\unit{s}.$$
+<p>Ha egy test $1\unit{m/s}$ sebességgel halad, akkor minden másodpercben 1 m-t tesz meg. Egy óra alatt, vagyis 3600 s alatt tehát 3600 m-t, ami 3,6 km:</p>
+$$1\unit{\frac{m}{s}} = \frac{3600\unit{m}}{3600\unit{s}} = \frac{3{,}6\unit{km}}{1\unit{h}} = 3{,}6\unit{\frac{km}{h}}.$$
+<p>Fordítva: a $3{,}6\unit{km/h}$ ugyanaz, mint az $1\unit{m/s}$. Ezért ha km/h-ból akarunk m/s-ba váltani, <strong>3,6-tal osztunk</strong>: például $36\unit{km/h}$ tízszer annyi, mint $3{,}6\unit{km/h}$, tehát $36\unit{km/h} = 10\unit{m/s}$.</p>
+
+<div class="box law" data-title="Átváltás">
+<p>$$1\unit{\frac{m}{s}} = 3{,}6\unit{\frac{km}{h}}$$</p>
+<ul>
+<li>m/s-ból km/h-ba: <strong>szorzunk 3,6-tal</strong>. Például $20\unit{m/s} = 20\cdot 3{,}6\unit{km/h} = 72\unit{km/h}$.</li>
+<li>km/h-ból m/s-ba: <strong>osztunk 3,6-tal</strong>. Például $90\unit{km/h} = 90 : 3{,}6\unit{m/s} = 25\unit{m/s}$.</li>
+</ul>
+</div>
+
+<figure class="fig" id="f-atvalt"><figcaption>5. ábra. Az átváltás „térképe”. Ugyanaz a sebesség km/h-ban mindig nagyobb számmal van kifejezve, mint m/s-ban.</figcaption></figure>
+<script>
+Fig.make('#f-atvalt', { x: [0, 10], y: [-1.0, 3.6], width: 460 }, f => {
+  f.box([2, 1.3], 2.4, 1.2, { label: '\\mathrm{km/h}', fill: 'orange' });
+  f.box([8, 1.3], 2.4, 1.2, { label: '\\mathrm{m/s}', fill: 'blue' });
+  const r = Math.hypot(2.4, 1.7), a = Math.atan2(1.7, 2.4) * 180 / Math.PI;
+  f.arc([5, 0.2], r, a, 180 - a, { arrow: true, color: 'blue', width: 2 });
+  f.arc([5, 2.4], r, -180 + a, -a, { arrow: true, color: 'orange', width: 2 });
+  f.text([5, 0.2 + r], '\\times\\, 3{,}6', { anchor: 'n', offset: 6, color: 'blue' });
+  f.text([5, 2.4 - r], ':\\, 3{,}6', { anchor: 's', offset: 6, color: 'orange' });
+});
+</script>
+
+<div class="box warn">
+<p>Rossz irányba váltunk, és $72\unit{km/h}$-ból $259{,}2\unit{m/s}$ lesz. Ellenőrizd a józan eszeddel: egy autó nem halad gyorsabban egy repülőnél! <strong>A m/s-ban kifejezett szám mindig a kisebb.</strong></p>
+</div>
+
+<div class="box example" data-title="A kerékpáros sebessége">
+<p>Egy kerékpáros 10 perc alatt egyenletesen 3 km utat tesz meg. Mekkora a sebessége m/s-ban és km/h-ban?</p>
+<p><strong>Megoldás.</strong> Váltsunk SI-egységekre: $s = 3\unit{km} = 3000\unit{m}$, $t = 10\unit{min} = 10\cdot 60\unit{s} = 600\unit{s}$.</p>
+$$v = \frac{s}{t} = \frac{3000\unit{m}}{600\unit{s}} = 5\unit{\frac{m}{s}}.$$
+<p>km/h-ban: $v = 5\cdot 3{,}6\unit{km/h} = 18\unit{km/h}$.</p>
+<p><strong>Ellenőrzés másképp:</strong> 10 perc az óra hatod része. Ha 10 perc alatt 3 km-t tesz meg, akkor 1 óra alatt hatszor annyit: $6\cdot 3\unit{km} = 18\unit{km}$. Tehát $18\unit{km/h}$. ✓</p>
+</div>
+
+<h3>Mennyi utat tesz meg? Mennyi ideig tart?</h3>
+<p>A $v = \dfrac{s}{t}$ képletet <a href="L1-mat-03-kepletek-atrendezese.html">átrendezhetjük</a>, ha nem a sebességet, hanem az utat vagy az időt keressük:</p>
+<ul>
+<li>Mindkét oldalt megszorozzuk $t$-vel: $\quad s = v\cdot t$ (megtett út = sebesség × idő).</li>
+<li>Az $s = v\cdot t$ mindkét oldalát elosztjuk $v$-vel: $\quad t = \dfrac{s}{v}$ (idő = út : sebesség).</li>
+</ul>
+<p>Ez ugyanaz a három mennyiség, csak más-más ismeretlenre rendezve. Mindig figyelj arra, hogy a mértékegységek „összeilljenek”: ha a sebesség km/h-ban van, az időt órában, az utat km-ben számold; ha m/s-ban, akkor másodpercben és méterben.</p>
+
+<div class="box example" data-title="Menetidő">
+<p>Az iskola Zsófiék házától 1,2 km-re van. Zsófi egyenletesen, $1{,}5\unit{m/s}$ sebességgel gyalogol. Mennyi idő alatt ér be?</p>
+<p><strong>Megoldás.</strong> $s = 1{,}2\unit{km} = 1200\unit{m}$, $v = 1{,}5\unit{m/s}$. Az időt keressük:</p>
+$$t = \frac{s}{v} = \frac{1200\unit{m}}{1{,}5\unit{m/s}} = 800\unit{s}.$$
+<p>Percben: $800\unit{s} = 13\cdot 60\unit{s} + 20\unit{s}$, vagyis 13 perc 20 másodperc.</p>
+<p><strong>Ellenőrzés visszahelyettesítéssel:</strong> $v\cdot t = 1{,}5\unit{m/s}\cdot 800\unit{s} = 1200\unit{m}$. ✓</p>
+</div>
+
+<div class="box example" data-title="Az autópályán">
+<p>Egy autó egyenletesen, $90\unit{km/h}$ sebességgel halad az autópályán. Mekkora utat tesz meg 20 perc alatt?</p>
+<p><strong>1. megoldás (képlettel).</strong> Az időt órában kell megadnunk: $t = 20\unit{min} = \dfrac{20}{60}\unit{h} = \dfrac{1}{3}\unit{h}$.</p>
+$$s = v\cdot t = 90\unit{\frac{km}{h}}\cdot \frac{1}{3}\unit{h} = 30\unit{km}.$$
+<p><strong>2. megoldás (következtetéssel).</strong> 60 perc alatt 90 km-t tesz meg, tehát 1 perc alatt $90 : 60 = 1{,}5$ km-t, 20 perc alatt pedig $20\cdot 1{,}5\unit{km} = 30\unit{km}$-t.</p>
+</div>
+
+<div class="box warn">
+<p>„20 perc = 0,20 óra”. Nem! Egy órában 60 perc van, nem 100. Helyesen $20\unit{min} = \dfrac{20}{60}\unit{h} = \dfrac{1}{3}\unit{h}\approx 0{,}33\unit{h}$. Ha $90\cdot 0{,}2 = 18$ km-t számolnánk, nagyot tévednénk.</p>
+</div>
+</section>
+
+<section>
+<h2>Az út–idő grafikon</h2>
+<p>A mozgást nemcsak táblázattal, hanem <strong>grafikonnal</strong> is ábrázolhatjuk. A vízszintes tengelyre az időt ($t$), a függőleges tengelyre a megtett utat ($s$) mérjük fel. Ábrázoljuk a Mikola-csöves mérés pontjait!</p>
+
+<figure class="fig" id="f-mikgraf"><figcaption>6. ábra. A buborék út–idő grafikonja. A mért pontok (piros) kicsit szórnak, de jól illeszkednek egy origón átmenő egyenesre (kék).</figcaption></figure>
+<script>
+Fig.make('#f-mikgraf', { x: [-1.6, 15.5], y: [-0.9, 7.8], width: 540 }, f => {
+  // y ábra-egység = 10 cm
+  axesU(f, { xs: 1, ys: 10, xstep: 2, ystep: 10, xmax: 14, ymax: 70, xlabel: 't\\,(\\mathrm{s})', ylabel: 's\\,(\\mathrm{cm})' });
+  f.plot(t => 0.5 * t, { domain: [0, 14], color: 'blue', label: 'v = 5\\unit{cm/s}', labelX: 12.6, labelAt: 'nw' });
+  const T = [0, 2.1, 3.9, 6.0, 8.1, 9.9, 12.0];
+  T.forEach((t, i) => f.point([t, i], { r: 5, color: 'red' }));
+});
+</script>
+
+<p>A pontok egy <strong>origón átmenő egyenesre</strong> esnek. Ez nem véletlen: az egyenes arányosság grafikonja mindig ilyen. Tehát:</p>
+<div class="box law" data-title="Az egyenletes mozgás út–idő grafikonja">
+<p>Egyenletes mozgás út–idő grafikonja <strong>egyenes</strong>. Ha a test a $t = 0$ pillanatban indul, az egyenes átmegy az origón.</p>
+</div>
+
+<h3>A meredekség a sebességet mutatja</h3>
+<p>Az alábbi ábrán két egyenletesen mozgó játékautó grafikonja látható. Melyik gyorsabb?</p>
+
+<figure class="fig" id="f-meredek"><figcaption>7. ábra. Két játékautó út–idő grafikonja. A <span style="color:var(--fig-blue)">kék</span> egyenes meredekebb: ugyanannyi idő alatt több utat tesz meg az autó, tehát nagyobb a sebessége. A háromszögekről leolvasható a sebesség.</figcaption></figure>
+<script>
+Fig.make('#f-meredek', { x: [-1.4, 11.6], y: [-1.0, 11.2], width: 480 }, f => {
+  // y ábra-egység = 4 m
+  axesU(f, { xs: 1, ys: 4, xstep: 1, ystep: 4, xmax: 10, ymax: 40, xlabel: 't\\,(\\mathrm{s})', ylabel: 's\\,(\\mathrm{m})' });
+  f.plot(t => t, { domain: [0, 10], color: 'blue', label: '\\text{kék autó}', labelX: 8.3, labelAt: 'nw' });
+  f.plot(t => 0.375 * t, { domain: [0, 10], color: 'red', label: '\\text{piros autó}', labelX: 10, labelAt: 'n' });
+  // kék háromszög: 5 s → 8 s, 20 m → 32 m (távol a piros egyenestől)
+  f.polygon([[5, 5], [8, 5], [8, 8]], { color: 'blue', width: 1.5, fill: 'blue', fillOpacity: 0.1 });
+  f.text([6.5, 5], '3\\unit{s}', { anchor: 's', offset: 5, color: 'blue', size: 14 });
+  f.text([8, 6.5], '12\\unit{m}', { anchor: 'e', offset: 5, color: 'blue', size: 14 });
+  // piros háromszög: 4 s → 8 s, 6 m → 12 m
+  f.polygon([[4, 1.5], [8, 1.5], [8, 3]], { color: 'red', width: 1.5, fill: 'red', fillOpacity: 0.1 });
+  f.text([6, 1.5], '4\\unit{s}', { anchor: 's', offset: 5, color: 'red', size: 14 });
+  f.text([8, 2.25], '6\\unit{m}', { anchor: 'e', offset: 5, color: 'red', size: 14 });
+});
+</script>
+
+<p>A grafikonon bármely két pont között rajzolhatunk egy derékszögű háromszöget (mint az ábrán): a vízszintes oldala az eltelt idő, a függőleges oldala az ezalatt megtett út. A kettő hányadosa a sebesség:</p>
+$$v_{\text{kék}} = \frac{12\unit{m}}{3\unit{s}} = 4\unit{\frac{m}{s}}, \qquad v_{\text{piros}} = \frac{6\unit{m}}{4\unit{s}} = 1{,}5\unit{\frac{m}{s}}.$$
+<p>Ezt a hányadost az egyenes <strong>meredekségének</strong> nevezzük: megmutatja, hogy egységnyi idő alatt mennyivel „emelkedik” a grafikon. Az eredmény nem függ attól, hol rajzoljuk a háromszöget: a kék egyenes például 10 s alatt 40 m-ig jut, és $40\unit{m} : 10\unit{s}$ is $4\unit{m/s}$.</p>
+<div class="box law" data-title="Meredekség és sebesség">
+<p>Az út–idő grafikon <strong>meredeksége a sebesség</strong>. Ugyanabban a koordináta-rendszerben (azonos tengelybeosztásnál) minél meredekebb az egyenes, annál nagyobb a sebesség. Két különböző grafikont csak a leolvasott számokkal (út : idő) hasonlíthatunk össze, a ferdeségük alapján nem. Ha a grafikon vízszintes, a test áll (az út nem nő, a sebesség nulla).</p>
+</div>
+
+<p>Próbáld ki az alábbi ábrán! A bal oldalon egy egyenes út látható felülnézetből, rajta két jármű halad felfelé. A szaggatott vonalak megmutatják, hogy a jármű helyzete hogyan „rajzolja” a grafikont.</p>
+
+<figure class="fig" id="f-ketjarmu"><figcaption>8. ábra. Két jármű egyenletes mozgása és út–idő grafikonja. Állítsd be a sebességeket, és indítsd el az időt! Figyeld meg: a nagyobb sebességű jármű egyenese meredekebb. Mi történik, ha a két sebességet egyformára állítod?</figcaption></figure>
+<script>
+Fig.make('#f-ketjarmu', { x: [-6.4, 22.2], y: [-1.9, 16.9], width: 620,
+  params: {
+    vA: { min: 2, max: 15, value: 15, step: 0.5, label: 'v_A', unit: 'm/s', format: v => huTxt(v, 1) },
+    vB: { min: 2, max: 15, value: 6, step: 0.5, label: 'v_B', unit: 'm/s', format: v => huTxt(v, 1) },
+    t: { min: 0, max: 20, value: 8, step: 0.1, label: 't', unit: 's', animate: true, speed: 2.5, format: v => huTxt(v, 1) } } }, (f, p) => {
+  // y ábra-egység = 20 m; a legnagyobb sebességnél is 15 m/s · 20 s = 300 m, ez még kifér
+  const SC = 20;
+  axesU(f, { xs: 1, ys: SC, xstep: 2, ystep: 50, xmax: 20, ymax: 300, xrange: [-0.3, 21.8], yrange: [-0.3, 16.5],
+    xlabel: 't\\,(\\mathrm{s})', ylabel: 's\\,(\\mathrm{m})' });
+  // út felülnézetből
+  f.rect([-5.5, 0], 1.9, 15.6, { fill: 'gray', fillOpacity: 0.22, color: 'none' });
+  f.line([-5.5, 0], [-5.5, 15.6], { color: 'muted', width: 1.4 });
+  f.line([-3.6, 0], [-3.6, 15.6], { color: 'muted', width: 1.4 });
+  f.line([-4.55, 0], [-4.55, 15.6], { color: 'muted', width: 1, dash: '6 6' });
+  f.line([-5.5, 0], [-3.6, 0], { width: 2.5 });
+  f.text([-4.55, 0], '\\text{rajt}', { anchor: 's', offset: 6, size: 13 });
+  const cars = [['A', p.vA, 'blue', -5.02], ['B', p.vB, 'red', -4.08]];
+  // az A egyenes vastagabb és alul van, a B vékonyabb és fölötte: egyenlő sebességnél mindkettő látszik
+  cars.forEach(([name, v, col, lane], i) => {
+    f.plot(t => v * t / SC, { domain: [0, 20], color: col, width: i ? 2 : 4.5 });
+  });
+  cars.forEach(([name, v, col, lane], i) => {
+    const s = v * p.t, y = s / SC;
+    f.line([-3.4, y], [p.t, y], { color: col, width: 1.2, dash: '4 4', opacity: 0.8 });
+    f.box([lane, y], 0.62, 0.95, { fill: col, fillOpacity: 0.7, color: col });
+    f.point([p.t, y], { r: i ? 4 : 6.5, color: col });
+    // felirat a grafikon végén: az A fölé, a B alá, hogy egyenlő sebességnél se takarják egymást
+    f.text([20, v * 20 / SC], '\\text{' + name + '}', { anchor: i ? 'se' : 'ne', color: col, size: 16 });
+    f.text([0.6, 15.5 - 1.25 * i], '\\text{' + name + ': }s = ' + hu(s, 0) + '\\unit{m}', { anchor: 'e', color: col, size: 15, bg: true });
+  });
+});
+</script>
+
+<div class="box warn">
+<p>Az út–idő grafikon <em>nem a pálya rajza</em>! Ha a grafikon „felfelé megy”, az nem azt jelenti, hogy a jármű hegynek fel halad. A 8. ábrán mindkét jármű ugyanazon a sík (nem emelkedő), egyenes úton halad. Az utat felülnézetből, függőlegesen rajzoltuk, hogy a járművek helyzete az $s$ tengely mellé kerüljön. A grafikon csak azt mutatja, hogyan nő a megtett út az idő múlásával.</p>
+</div>
+
+<div class="box example" data-title="Leolvasás a grafikonról">
+<p>A 7. ábra alapján: mekkora utat tesz meg a piros autó 8 s alatt? Mennyi idő alatt tesz meg a kék autó 20 m-t?</p>
+<details class="solution">
+<p>A piros egyenesen a $t = 8\unit{s}$-nál felmegyünk a grafikonig, majd vízszintesen az $s$ tengelyhez: $s = 12\unit{m}$. Számolással: $s = v\cdot t = 1{,}5\unit{m/s}\cdot 8\unit{s} = 12\unit{m}$. ✓</p>
+<p>A kék egyenesen az $s = 20\unit{m}$-es magasságból vízszintesen elmegyünk a grafikonig, majd lefelé a $t$ tengelyhez: $t = 5\unit{s}$. Számolással: $t = s : v = 20\unit{m} : 4\unit{m/s} = 5\unit{s}$. ✓</p>
+</details>
+</div>
+</section>
+
+<section>
+<h2>Utolérés: a grafikonok metszéspontja</h2>
+<p>Ha két jármű ugyanonnan, ugyanazon az úton indul, akkor ugyanabba a koordináta-rendszerbe rajzolhatjuk a grafikonjukat (egyenes úton, egy irányba haladva a megtett út éppen a kiindulási ponttól mért távolság). Ahol a két grafikon <strong>metszi egymást</strong>, ott ugyanabban a pillanatban ugyanakkora utat tettek meg a kiindulási ponttól – vagyis ott vannak egymás mellett: <strong>az egyik utoléri a másikat.</strong></p>
+
+<div class="box example" data-title="A robogó utoléri a kerékpárost">
+<p>Egy kerékpáros $18\unit{km/h}$ sebességgel elindul a falu széléről egy egyenes úton. 10 perccel később ugyanonnan egy robogós is elindul utána, $36\unit{km/h}$ sebességgel. Mikor és hol éri utol a robogós a kerékpárost?</p>
+<p><strong>Megoldás.</strong> Számoljunk percekkel és kilométerekkel! A kerékpáros 1 óra = 60 perc alatt 18 km-t tesz meg, tehát percenként $18 : 60 = 0{,}3\unit{km}$-t, azaz 300 m-t. A robogós percenként $36 : 60 = 0{,}6\unit{km}$-t, azaz 600 m-t.</p>
+<p><strong>1. lépés – az előny.</strong> Mire a robogós elindul, a kerékpáros 10 perce úton van: $10\cdot 0{,}3\unit{km} = 3\unit{km}$ előnye van.</p>
+<p><strong>2. lépés – a közeledés.</strong> A robogós minden percben 600 m-t, a kerékpáros 300 m-t halad. Így a köztük lévő távolság percenként $600\unit{m} - 300\unit{m} = 300\unit{m}$-rel csökken.</p>
+<p><strong>3. lépés – az utolérés ideje.</strong> A 3 km = 3000 m-es előny eltűnéséhez $3000 : 300 = 10$ perc kell. A robogós tehát az indulása után 10 perccel, vagyis a kerékpáros indulása után <strong>20 perccel</strong> éri utol.</p>
+<p><strong>4. lépés – a hely.</strong> A robogós 10 perc alatt $10\cdot 0{,}6\unit{km} = 6\unit{km}$-t tesz meg. Ellenőrzés: a kerékpáros 20 perc alatt $20\cdot 0{,}3\unit{km} = 6\unit{km}$-t. ✓ Az utolérés a falu szélétől <strong>6 km-re</strong> történik.</p>
+</div>
+
+<figure class="fig" id="f-utoler"><figcaption>9. ábra. A kerékpáros (zöld) és a robogós (lila) út–idő grafikonja. A robogós 10 perccel később indul, ezért a grafikonja a $t = 10\unit{min}$-nél kezdődik. Meredekebb, mert gyorsabb. A két egyenes metszéspontja (M) az utolérés: 20. perc, 6 km.</figcaption></figure>
+<script>
+Fig.make('#f-utoler', { x: [-3.0, 33.5], y: [-1.7, 20.3], width: 580 }, f => {
+  // x: perc, y ábra-egység = 0,5 km
+  axesU(f, { xs: 1, ys: 0.5, xstep: 5, ystep: 1, xmax: 30, ymax: 9, xlabel: 't\\,(\\mathrm{min})', ylabel: 's\\,(\\mathrm{km})' });
+  f.plot(t => 0.6 * t, { domain: [0, 30], color: 'green', width: 2.6, label: '\\text{kerékpáros}', labelX: 30, labelAt: 'nw' });
+  f.plot(t => 1.2 * (t - 10), { domain: [10, 25], color: 'purple', width: 2.6, label: '\\text{robogós}', labelX: 25, labelAt: 'w' });
+  // előny a 10. percben
+  f.dim([10, 0], [10, 6], '', { offset: 0, color: 'muted' });
+  f.text([9.8, 1.6], '3\\unit{km}\\ \\text{előny}', { anchor: 'w', offset: 6, size: 14 });
+  f.line([0, 0], [10, 0], { color: 'purple', width: 3.2 });
+  f.point([10, 0], { r: 4, color: 'purple' });
+  // metszéspont
+  f.line([20, 0], [20, 12], { color: 'muted', width: 1.2, dash: '5 4' });
+  f.line([0, 12], [20, 12], { color: 'muted', width: 1.2, dash: '5 4' });
+  f.point([20, 12], { r: 6, color: 'red', label: '\\text{M}', at: 'nw' });
+});
+</script>
+
+<p>A grafikonról is leolvashatjuk az eredményt: az M metszéspontból lefelé haladva az idő (20 perc), balra haladva az út (6 km) olvasható le. A grafikus megoldás szemléletes, a számolás pedig pontosabb – a legjobb, ha a kettővel egymást ellenőrizzük.</p>
+<div class="box note">
+<p>Figyeld meg a 9. ábrán: a robogós indulása előtt (0 és 10 perc között) a lila grafikon még a vízszintes tengelyen „fekszik”, vagyis a robogós ekkor áll, a megtett útja nulla. Később induló test egyenese tehát jobbra eltolva kezdődik.</p>
+</div>
+</section>
+
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li>A mozgást mindig egy <strong>vonatkoztatási testhez</strong> képest írjuk le. Ugyanaz a test az egyikhez képest mozoghat, a másikhoz képest nyugalomban lehet.</li>
+<li>A <strong>pálya</strong> az a vonal, amelyen a test halad; a <strong>megtett út</strong> ($s$) a pályán bejárt szakasz hossza. A megtett út nem mindig azonos a légvonalbeli távolsággal: csak egyenes vonalú, visszafordulás nélküli mozgásnál egyenlő vele.</li>
+<li>A mozgás <strong>egyenletes</strong>, ha a test egyenlő idők alatt egyenlő utakat tesz meg. Ilyenkor az út egyenesen arányos az idővel.</li>
+<li>A <strong>sebesség</strong> az egységnyi idő alatt megtett út.</li>
+</ul>
+<table>
+<tr><th>mit keresünk?</th><th>képlet</th><th>jellemző mértékegység</th></tr>
+<tr><td>sebesség</td><td>$v = \dfrac{s}{t}$</td><td>$\mathrm{m/s}$, $\mathrm{km/h}$</td></tr>
+<tr><td>megtett út</td><td>$s = v\cdot t$</td><td>$\mathrm{m}$, $\mathrm{km}$</td></tr>
+<tr><td>idő</td><td>$t = \dfrac{s}{v}$</td><td>$\mathrm{s}$, $\mathrm{h}$</td></tr>
+<tr><td>átváltás</td><td>$1\unit{m/s} = 3{,}6\unit{km/h}$</td><td>m/s → km/h: ×3,6; km/h → m/s: :3,6</td></tr>
+</table>
+<ul>
+<li>Az egyenletes mozgás <strong>út–idő grafikonja egyenes</strong>; ha a test a 0 pillanatban indul, origón átmenő. Az egyenes <strong>meredeksége a sebesség</strong>: azonos tengelyeken meredekebb egyenes = nagyobb sebesség, vízszintes egyenes = álló test.</li>
+<li>Két, ugyanonnan induló test grafikonjának <strong>metszéspontja</strong> az utolérés pillanatát és helyét adja meg.</li>
+</ul>
+</section>
+
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="Ki mozog?">
+<p>Egy hajó fedélzetén egy utas egy padon ül, a hajó a folyón halad lefelé. A parton egy horgász ül.</p>
+<p>a) Mozog-e az utas a hajóhoz képest? b) Mozog-e az utas a horgászhoz képest? c) Mozog-e a horgász a hajóhoz képest?</p>
+<details class="hint"><p>Minden kérdésnél nézd meg: változik-e a két test egymáshoz viszonyított helyzete (távolsága)?</p></details>
+<details class="solution">
+<p>a) Nem: az utas a hajóhoz képest nyugalomban van, mert a helye a hajón nem változik.</p>
+<p>b) Igen: a horgásztól mért távolsága változik, a parthoz (horgászhoz) képest mozog.</p>
+<p>c) Igen: a hajóról nézve a horgász (és az egész part) mozog, mégpedig a hajó haladásával ellentétes irányba. Ha az utas a hajót tekinti vonatkoztatási testnek, a horgászt látja elsuhanni.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Futó a pályán">
+<p>Egy futó a 400 m-es pálya egy körét 80 s alatt teszi meg egyenletes tempóban. Mekkora a sebessége m/s-ban és km/h-ban?</p>
+<div class="check" data-answer="5" data-tol="1%" data-unit="\mathrm{m/s}" data-label="v ="></div>
+<div class="check" data-answer="18" data-tol="1%" data-unit="\mathrm{km/h}" data-label="v ="></div>
+<details class="hint"><p>$v = s/t$, majd szorozz 3,6-tal.</p></details>
+<details class="solution">
+<p>$v = \dfrac{s}{t} = \dfrac{400\unit{m}}{80\unit{s}} = 5\unit{\dfrac{m}{s}}$, és $5\unit{m/s} = 5\cdot 3{,}6\unit{km/h} = 18\unit{km/h}$.</p>
+<p>(A kör alakú pálya nem baj: a megtett út a pálya mentén mért hossz, vagyis 400 m.)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Átváltások">
+<p>a) Hány m/s a $72\unit{km/h}$? b) Hány km/h a $15\unit{m/s}$? c) Melyik a gyorsabb: egy $100\unit{km/h}$-val haladó autó vagy egy $30\unit{m/s}$-mal haladó vonat?</p>
+<div class="check" data-answer="20" data-tol="0.5%" data-unit="\mathrm{m/s}" data-label="a)"></div>
+<div class="check" data-answer="54" data-tol="0.5%" data-unit="\mathrm{km/h}" data-label="b)"></div>
+<details class="hint"><p>Km/h-ból m/s-ba osztunk 3,6-tal, visszafelé szorzunk. A c) részben váltsd át mindkettőt ugyanarra az egységre.</p></details>
+<details class="solution">
+<p>a) $72 : 3{,}6 = 20$, tehát $72\unit{km/h} = 20\unit{m/s}$.</p>
+<p>b) $15\cdot 3{,}6 = 54$, tehát $15\unit{m/s} = 54\unit{km/h}$.</p>
+<p>c) $30\unit{m/s} = 30\cdot 3{,}6\unit{km/h} = 108\unit{km/h}$, ez több, mint $100\unit{km/h}$, tehát <strong>a vonat</strong> a gyorsabb. (Másképp: $100\unit{km/h} = 100 : 3{,}6\unit{m/s}\approx 27{,}8\unit{m/s}$, ami kevesebb, mint $30\unit{m/s}$.)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Menetidő">
+<p>Egy vonat egyenletesen, $120\unit{km/h}$ sebességgel halad. Hány perc alatt tesz meg 90 km-t?</p>
+<div class="check" data-answer="45" data-tol="0.5%" data-unit="\mathrm{min}" data-label="t ="></div>
+<details class="hint"><p>$t = s/v$; az eredmény órában jön ki, ezt váltsd át percre.</p></details>
+<details class="solution">
+<p>$t = \dfrac{s}{v} = \dfrac{90\unit{km}}{120\unit{km/h}} = 0{,}75\unit{h}$. Percben: $0{,}75\cdot 60\unit{min} = 45\unit{min}$.</p>
+<p>Következtetéssel: a vonat percenként $120 : 60 = 2$ km-t tesz meg, így 90 km-hez $90 : 2 = 45$ perc kell.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Villámlás">
+<p>Villámlás után 3 s múlva halljuk a mennydörgést. Milyen messze csapott le a villám? A hang sebessége a levegőben $340\unit{m/s}$. (A villám fénye olyan gyors, hogy szinte azonnal ideér; ennek az idejét elhanyagolhatjuk.)</p>
+<div class="check" data-answer="1020" data-tol="1%" data-unit="\mathrm{m}" data-label="s ="></div>
+<details class="hint"><p>A hang 3 s alatt egyenletesen teszi meg az utat: $s = v\cdot t$.</p></details>
+<details class="solution">
+<p>$s = v\cdot t = 340\unit{m/s}\cdot 3\unit{s} = 1020\unit{m}$, vagyis kb. 1 km.</p>
+<p>Hasznos ökölszabály: <em>a villám és a dörgés között eltelt másodpercek száma osztva hárommal megadja a távolságot kilométerben.</em></p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Mérés Mikola-csővel">
+<p>Egy másik Mikola-csővel a következő értékeket mérték:</p>
+<table>
+<tr><th>$s$ (cm)</th><td>0</td><td>10</td><td>20</td><td>30</td><td>40</td></tr>
+<tr><th>$t$ (s)</th><td>0</td><td>2,5</td><td>5,0</td><td>7,5</td><td>10,0</td></tr>
+</table>
+<p>a) Egyenletes-e a buborék mozgása? b) Mekkora a sebessége cm/s-ban? c) Mennyi idő alatt ér végig a buborék egy 1 m hosszú csövön, ha végig így mozog?</p>
+<div class="check" data-answer="4" data-tol="1%" data-unit="\mathrm{cm/s}" data-label="v ="></div>
+<div class="check" data-answer="25" data-tol="1%" data-unit="\mathrm{s}" data-label="t ="></div>
+<details class="hint"><p>Nézd meg, minden 10 cm-hez ugyanannyi idő tartozik-e. A c) részben az 1 m-t váltsd át cm-re.</p></details>
+<details class="solution">
+<p>a) Igen: minden 10 cm-es szakaszt ugyanannyi, 2,5 s alatt tesz meg a buborék; egyenlő idők alatt egyenlő utakat.</p>
+<p>b) $v = \dfrac{s}{t} = \dfrac{40\unit{cm}}{10\unit{s}} = 4\unit{\dfrac{cm}{s}}$.</p>
+<p>c) $s = 1\unit{m} = 100\unit{cm}$, $t = \dfrac{s}{v} = \dfrac{100\unit{cm}}{4\unit{cm/s}} = 25\unit{s}$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Két futó grafikonja">
+<p>Az ábrán két futó, Réka és Máté út–idő grafikonja látható. Egyszerre, ugyanonnan indultak.</p>
+<figure class="fig" id="f-futok"><figcaption>10. ábra. Réka (kék) és Máté (narancs) út–idő grafikonja.</figcaption></figure>
+<script>
+Fig.make('#f-futok', { x: [-2.2, 22.5], y: [-1.5, 17.8], width: 500 }, f => {
+  // x ábra-egység = 2 s, y ábra-egység = 10 m
+  axesU(f, { xs: 2, ys: 10, xstep: 5, ystep: 20, xmax: 40, ymax: 160, xlabel: 't\\,(\\mathrm{s})', ylabel: 's\\,(\\mathrm{m})' });
+  f.plot(x => 4 * 2 * x / 10, { domain: [0, 20], color: 'blue', width: 2.6, label: '\\text{Réka}', labelX: 18.5, labelAt: 'nw' });
+  f.plot(x => 3 * 2 * x / 10, { domain: [0, 20], color: 'orange', width: 2.6, label: '\\text{Máté}', labelX: 20, labelAt: 'n' });
+});
+</script>
+<p>a) Ki fut gyorsabban? b) Mekkora Réka és Máté sebessége? c) Milyen messze van egymástól a két futó a 20. másodpercben?</p>
+<div class="check" data-answer="4" data-tol="1%" data-unit="\mathrm{m/s}" data-label="v_\text{Réka} ="></div>
+<div class="check" data-answer="3" data-tol="1%" data-unit="\mathrm{m/s}" data-label="v_\text{Máté} ="></div>
+<div class="check" data-answer="20" data-tol="1%" data-unit="\mathrm{m}" data-label="d ="></div>
+<details class="hint"><p>Keress a grafikonokon olyan pontot, ahol az értékek pontosan rácsvonalra esnek (például $t = 40\unit{s}$-nál), és számold ki a hányadost.</p></details>
+<details class="solution">
+<p>a) Réka egyenese a meredekebb, tehát ő gyorsabb.</p>
+<p>b) Réka 40 s alatt 160 m-t tesz meg: $v_\text{Réka} = 160\unit{m} : 40\unit{s} = 4\unit{m/s}$. Máté 40 s alatt 120 m-t: $v_\text{Máté} = 120\unit{m} : 40\unit{s} = 3\unit{m/s}$.</p>
+<p>c) A 20. másodpercben Réka $4\cdot 20 = 80\unit{m}$-nél, Máté $3\cdot 20 = 60\unit{m}$-nél tart (ez a grafikonról is leolvasható). A távolságuk $80\unit{m} - 60\unit{m} = 20\unit{m}$.</p>
+<p>Másképp: Réka minden másodpercben 1 m-rel többet fut, így 20 s alatt 20 m-rel kerül Máté elé.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Napfény">
+<p>A Nap kb. 150 millió km-re van a Földtől. A fény sebessége $300\,000\unit{km/s}$. Mennyi idő alatt ér ide a Nap fénye? Add meg másodpercben, majd percben és másodpercben is!</p>
+<div class="check" data-answer="500" data-tol="1%" data-unit="\mathrm{s}" data-label="t ="></div>
+<details class="hint"><p>$t = s/v$. A mértékegységek összeillenek: km osztva km/s-mal másodpercet ad. Egyszerűsíts a nullákkal!</p></details>
+<details class="solution">
+<p>$s = 150\,000\,000\unit{km}$, $v = 300\,000\unit{km/s}$.</p>
+$$t = \frac{s}{v} = \frac{150\,000\,000\unit{km}}{300\,000\unit{km/s}} = \frac{1500}{3}\unit{s} = 500\unit{s}.$$
+<p>$500\unit{s} = 8\cdot 60\unit{s} + 20\unit{s}$, vagyis <strong>8 perc 20 másodperc</strong>. Amikor a Napra nézünk (soha ne közvetlenül!), a 8 perccel korábbi állapotát látjuk.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Sétálás a vonaton">
+<p>Egy vonat a sínekhez képest egyenletesen, $20\unit{m/s}$ sebességgel halad. Egy utas a vonatban előre, a mozdony felé sétál, a vonathoz képest $1{,}5\unit{m/s}$ sebességgel. a) Mekkora utat tesz meg az utas 1 s alatt a sínekhez képest? Mekkora tehát a sebessége a sínekhez képest? b) Mennyi lenne ez, ha hátrafelé sétálna?</p>
+<div class="check" data-answer="21.5" data-tol="0.5%" data-unit="\mathrm{m/s}" data-label="a)"></div>
+<div class="check" data-answer="18.5" data-tol="0.5%" data-unit="\mathrm{m/s}" data-label="b)"></div>
+<details class="hint"><p>Gondold végig, mi történik 1 másodperc alatt: mennyit halad előre a vonat, és ehhez képest mennyit lép előre (vagy hátra) az utas?</p></details>
+<details class="solution">
+<p>a) 1 s alatt a vonat (és vele az utas helye, ha ülne) 20 m-t halad előre a sínekhez képest. Közben az utas a vonaton belül még 1,5 m-t előre lép. Összesen $20\unit{m} + 1{,}5\unit{m} = 21{,}5\unit{m}$-t tesz meg 1 s alatt, tehát a sínekhez képest a sebessége $21{,}5\unit{m/s}$.</p>
+<p>b) Hátrafelé sétálva az 1,5 m-t le kell vonni: $20\unit{m} - 1{,}5\unit{m} = 18{,}5\unit{m}$, a sebessége $18{,}5\unit{m/s}$.</p>
+<p>Látható: ugyanannak az utasnak a sebessége a vonathoz képest $1{,}5\unit{m/s}$, a sínekhez képest $21{,}5\unit{m/s}$. <strong>A sebesség is a vonatkoztatási testtől függ.</strong></p>
+<figure class="fig" id="f-seta"><figcaption>11. ábra. A vonat és az utas a $t = 0$ és a $t = 1\unit{s}$ pillanatban (a vonat jobbra halad). A vonat 1 s alatt 20 m-t halad a sínekhez képest (fekete méretvonal). Az utas ezalatt a vonaton belül 1,5 m-t lép (<span style="color:var(--fig-blue)">kék</span>); a halvány alak mutatja, hol lenne, ha ülve maradt volna. A <span style="color:var(--fig-red)">piros</span> méretvonal az utas teljes útja a sínekhez képest. A csúszkával a b) eset (hátrafelé sétálás) is beállítható.</figcaption></figure>
+<script>
+Fig.make('#f-seta', { x: [-1.2, 45.5], y: [-2.9, 13.4], width: 620,
+  params: { h: { min: 0, max: 1, value: 0, step: 1, label: '\\text{séta}', format: v => v ? 'hátrafelé' : 'előre' } } }, (f, p) => {
+  // 1 ábra-egység = 1 m
+  const dir = p.h ? -1 : 1, seat = 8;
+  const train = (L, yb) => {
+    f.line([-1.2, yb], [45.5, yb], { color: 'muted', width: 2 });
+    f.polygon([[L, yb + 0.9], [L + 22, yb + 0.9], [L + 22, yb + 2.6], [L + 20.8, yb + 3.6], [L, yb + 3.6]], { fill: 'blue', fillOpacity: 0.12, width: 1.6 });
+    for (const c of [2.5, 6, 9.5, 13, 16.5]) f.rect([L + c - 1.1, yb + 2.0], 2.2, 1.1, { fill: 'fill', width: 1.2 });
+    for (const c of [2, 4, 18, 20]) f.circle([L + c, yb + 0.45], 0.45, { fill: 'gray', fillOpacity: 0.5, width: 1.3 });
+  };
+  const person = (x, yb, op) => {
+    f.circle([x, yb + 3.0], 0.3, { fill: 'orange', fillOpacity: 0.8 * op, width: 1.2, opacity: op });
+    f.line([x, yb + 2.7], [x, yb + 1.2], { width: 2.2, color: 'orange', opacity: op });
+  };
+  // t = 0: fent; t = 1 s: lent
+  const yT = 8.4, yB = 0;
+  train(0, yT); person(seat, yT, 1);
+  train(20, yB); person(20 + seat, yB, 0.35);
+  const xe = 20 + seat + 1.5 * dir;
+  person(xe, yB, 1);
+  f.text([23, yT + 2.2], 't = 0', { anchor: 'e', size: 15 });
+  f.text([19.2, yB + 2.2], 't = 1\\unit{s}', { anchor: 'w', size: 15 });
+  // a vonat elmozdulása: hátuljától hátuljáig
+  f.line([0, yT + 0.9], [0, 5.7], { color: 'muted', width: 1, dash: '3 3' });
+  f.line([20, yB + 3.6], [20, 6.3], { color: 'muted', width: 1, dash: '3 3' });
+  f.dim([0, 6.0], [20, 6.0], '', { offset: 0, color: 'fg' });
+  f.text([14, 6.0], '20\\unit{m}\\ \\text{(vonat)}', { anchor: 'n', offset: 6 });
+  // az utas lépése a vonaton belül
+  f.line([20 + seat, yB + 3.4], [20 + seat, 4.7], { color: 'muted', width: 1, dash: '3 3' });
+  f.line([xe, yB + 3.4], [xe, 4.7], { color: 'muted', width: 1, dash: '3 3' });
+  f.dim([20 + seat, 4.4], [xe, 4.4], '1{,}5\\unit{m}', { offset: 0, color: 'blue', labelColor: 'blue', labelAt: 'n' });
+  // az utas teljes útja a sínekhez képest
+  f.line([seat, yT + 1.2], [seat, -2.0], { color: 'muted', width: 1, dash: '3 3' });
+  f.line([xe, yB + 1.2], [xe, -2.0], { color: 'muted', width: 1, dash: '3 3' });
+  f.dim([seat, -1.7], [xe, -1.7], (p.h ? '18{,}5' : '21{,}5') + '\\unit{m}\\ \\text{(utas)}', { offset: 0, color: 'red', labelColor: 'red', labelAt: 's' });
+});
+</script>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Utoléri-e az öccse?">
+<p>Anna reggel elindul gyalog otthonról az iskolába, egyenletesen, $1{,}5\unit{m/s}$ sebességgel. Az öccse 2 perccel később indul utána kerékpárral, $4{,}5\unit{m/s}$ sebességgel, ugyanazon az úton. a) Az öccse indulása után mennyi idő múlva éri utol Annát? b) Milyen messze vannak ekkor otthonról? c) Az iskola 600 m-re van. Utoléri-e Annát az iskola előtt?</p>
+<div class="check" data-answer="60" data-tol="1%" data-unit="\mathrm{s}" data-label="a)"></div>
+<div class="check" data-answer="270" data-tol="1%" data-unit="\mathrm{m}" data-label="b)"></div>
+<details class="hint"><p>Először számold ki Anna előnyét (hány métert tesz meg 2 perc = 120 s alatt). Ezután: másodpercenként mennyivel csökken a távolság köztük?</p></details>
+<details class="solution">
+<p><strong>Előny:</strong> 2 perc = 120 s alatt Anna $s = 1{,}5\unit{m/s}\cdot 120\unit{s} = 180\unit{m}$-t tesz meg.</p>
+<p><strong>Közeledés:</strong> az öccse másodpercenként 4,5 m-t, Anna 1,5 m-t halad, így a távolság másodpercenként $4{,}5\unit{m} - 1{,}5\unit{m} = 3\unit{m}$-rel csökken.</p>
+<p>a) A 180 m-es előny eltűnéséhez $180 : 3 = 60$ másodperc kell. Az öccse tehát az indulása után <strong>60 s</strong> (1 perc) múlva éri utol Annát.</p>
+<p>b) Az öccse 60 s alatt $4{,}5\unit{m/s}\cdot 60\unit{s} = 270\unit{m}$-t tesz meg. Ellenőrzés: Anna ekkor már $120 + 60 = 180$ s-a úton van, és $1{,}5\cdot 180 = 270$ m-t tett meg. ✓ Tehát <strong>270 m</strong>-re vannak otthonról.</p>
+<p>c) Igen, mert 270 m kevesebb, mint 600 m.</p>
+<figure class="fig" id="f-anna"><figcaption>12. ábra. Anna (kék) és az öccse (piros) út–idő grafikonja. Az időt itt Anna indulásától mérjük, ezért az öccse egyenese a 120 s-nál kezdődik. A metszéspont: $t = 180\unit{s}$ Anna indulásától, ez az öccse indulása után $180\unit{s} - 120\unit{s} = 60\unit{s}$; $s = 270\unit{m}$.</figcaption></figure>
+<script>
+Fig.make('#f-anna', { x: [-3.0, 27.5], y: [-1.6, 13.8], width: 520 }, f => {
+  // x ábra-egység = 10 s, y ábra-egység = 50 m
+  axesU(f, { xs: 10, ys: 50, xstep: 30, ystep: 100, xmax: 260, ymax: 600, xlabel: 't\\,(\\mathrm{s})', ylabel: 's\\,(\\mathrm{m})' });
+  f.plot(x => 1.5 * 10 * x / 50, { domain: [0, 26], color: 'blue', width: 2.4, label: '\\text{Anna}', labelX: 26, labelAt: 'n' });
+  f.plot(x => 4.5 * (10 * x - 120) / 50, { domain: [12, 12 + 600 / 45], color: 'red', width: 2.4, label: '\\text{öccse}', labelX: 22, labelAt: 'w' });
+  f.line([0, 12], [26, 12], { color: 'green', width: 1.5, dash: '8 4' });
+  f.text([0.4, 12], '\\text{iskola}', { anchor: 'ne', size: 13, color: 'green' });
+  f.line([18, 0], [18, 5.4], { color: 'muted', width: 1.2, dash: '5 4' });
+  f.line([0, 5.4], [18, 5.4], { color: 'muted', width: 1.2, dash: '5 4' });
+  f.point([18, 5.4], { r: 5.5, color: 'fg', label: '\\text{M}', at: 'nw' });
+});
+</script>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Szembe haladó kerékpárosok">
+<p>Két falu között egyenes, 27 km hosszú út vezet. Az egyik faluból $15\unit{km/h}$, a másikból ugyanabban a pillanatban $12\unit{km/h}$ sebességgel indul el egy-egy kerékpáros egymás felé. a) Mennyi idő múlva találkoznak? b) Az első falutól milyen messze találkoznak?</p>
+<div class="check" data-answer="1" data-tol="1%" data-unit="\mathrm{h}" data-label="a)"></div>
+<div class="check" data-answer="15" data-tol="1%" data-unit="\mathrm{km}" data-label="b)"></div>
+<details class="hint"><p>Most a két kerékpáros egymás felé halad. Óránként mennyivel csökken a távolságuk?</p></details>
+<details class="solution">
+<p>a) Egy óra alatt az első kerékpáros 15 km-t, a második 12 km-t tesz meg egymás felé, így a köztük lévő távolság óránként $15\unit{km} + 12\unit{km} = 27\unit{km}$-rel csökken. A 27 km-es távolság tehát pontosan <strong>1 óra</strong> alatt fogy el: ekkor találkoznak.</p>
+<p>b) Az első kerékpáros 1 óra alatt $s = 15\unit{km/h}\cdot 1\unit{h} = 15\unit{km}$-t tesz meg, tehát az első falutól <strong>15 km</strong>-re találkoznak. Ellenőrzés: a második 12 km-t tett meg, és $15 + 12 = 27$. ✓</p>
+<p>Figyeld meg a különbséget az utolérési feladatokhoz képest: ha egymás után haladnak, a távolság a sebességek <em>különbségével</em> csökken; ha egymás felé, akkor a sebességek <em>összegével</em>.</p>
+</details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

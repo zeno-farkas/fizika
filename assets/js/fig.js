@@ -99,7 +99,8 @@
     Y(y) { return (this.y1 - y) * this.sy; }
     P(p) { return [this.X(p[0]), this.Y(p[1])]; }
     px(u) { return u * this.s; }                   // egység → px
-    u(px) { return px / this.s; }                  // px → egység
+    u(px) { return px / this.s; }                  // px → egység (x-lépték)
+    uy(px) { return px / this.sy; }                // px → egység (y-lépték)
 
     _style(o, defaults = {}) {
       const d = Object.assign({ color: 'fg', width: 2, fill: 'none' }, defaults, o);
@@ -128,6 +129,13 @@
     }
     circle(c, r, o = {}) {
       const e = el('ellipse', { cx: fmt(this.X(c[0])), cy: fmt(this.Y(c[1])), rx: fmt(r * this.s), ry: fmt(r * this.sy), style: this._style(o) }, this.layer);
+      if (o.label) this.text(c, o.label, { anchor: 'c', color: o.labelColor || o.color });
+      return e;
+    }
+    // forgatott ellipszis: ellipse(c, rx, ry, {angle: fok, ...stílus})
+    ellipse(c, rx, ry, o = {}) {
+      const [X, Y] = this.P(c);
+      const e = el('ellipse', { cx: fmt(X), cy: fmt(Y), rx: fmt(rx * this.s), ry: fmt(ry * this.sy), transform: o.angle ? `rotate(${fmt(-o.angle)} ${fmt(X)} ${fmt(Y)})` : null, style: this._style(o) }, this.layer);
       if (o.label) this.text(c, o.label, { anchor: 'c', color: o.labelColor || o.color });
       return e;
     }
@@ -225,7 +233,7 @@
         const ty = -50 - 50 * Math.sign(Math.round(dir[1] * 100) / 100) * Math.min(1, Math.abs(dir[1]) * 1.4);
         div.style.transform = `translate(${tx}%, ${ty}%)`;
         const size = o.size || this.fs;
-        div.style.fontSize = `max(${Math.min(size, 11)}px, ${size / this.W * 100}cqw)`;
+        div.style.fontSize = `max(${Math.min(size, 12)}px, ${size / this.W * 100}cqw)`;
         if (o.color) div.style.color = col(o.color);
         if (o.bg) { div.style.background = 'var(--bg)'; div.style.padding = '0 .15em'; div.style.borderRadius = '3px'; }
         renderTex(div, tex, o.display);
@@ -236,40 +244,47 @@
 
     // ------------------------------ koordináta-rendszer ------------------------------
     // axes({xlabel, ylabel, xticks: lépés|tömb, yticks, grid: true|lépés, origin:[x,y], xtickLabels:false, ...})
+    // xtickFormat / ytickFormat külön is megadható; tickFormat mindkettőre vonatkozik.
+    // Ha a két tengely léptéke eltér (height opció), a margók és jelek px-ben helyesek maradnak.
     axes(o = {}) {
+      const ux = px => px / this.s, uy = px => px / this.sy;
       const org = o.origin || [Math.max(this.x0, Math.min(0, this.x1)), Math.max(this.y0, Math.min(0, this.y1))];
-      const xr = o.xrange || [this.x0 + this.u(4), this.x1 - this.u(6)];
-      const yr = o.yrange || [this.y0 + this.u(4), this.y1 - this.u(6)];
+      const xr = o.xrange || [this.x0 + ux(4), this.x1 - ux(8)];
+      const yr = o.yrange || [this.y0 + uy(4), this.y1 - uy(8)];
       const ticks = (spec, lo, hi) => {
         if (!spec) return [];
         if (Array.isArray(spec)) return spec;
         const out = []; const st = spec;
-        for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) out.push(Math.round(v / st) * st);
+        for (let v = Math.ceil((lo - 1e-9) / st) * st; v <= hi + 1e-9; v += st) out.push(Math.round(v / st) * st);
         return out;
       };
-      const xt = ticks(o.xticks, xr[0], xr[1] - this.u(10)), yt = ticks(o.yticks, yr[0], yr[1] - this.u(10));
+      const xt = ticks(o.xticks, xr[0], xr[1] - ux(14)), yt = ticks(o.yticks, yr[0], yr[1] - uy(14));
       if (o.grid) {
-        const gx = o.grid === true ? xt : ticks(o.grid, xr[0], xr[1]);
-        const gy = o.grid === true ? yt : ticks(o.grid, yr[0], yr[1]);
-        for (const v of gx) this.line([v, yr[0]], [v, yr[1] - this.u(10)], { color: 'grid', width: 1 });
-        for (const v of gy) this.line([xr[0], v], [xr[1] - this.u(10), v], { color: 'grid', width: 1 });
+        const gx = o.grid === true ? xt : ticks(Array.isArray(o.grid) ? o.grid[0] : o.grid, xr[0], xr[1] - ux(10));
+        const gy = o.grid === true ? yt : ticks(Array.isArray(o.grid) ? o.grid[1] : o.grid, yr[0], yr[1] - uy(10));
+        const ytop = Math.max(...yt, ...gy, org[1]), xright = Math.max(...xt, ...gx, org[0]);
+        for (const v of gx) this.line([v, yr[0]], [v, ytop], { color: 'grid', width: 1 });
+        for (const v of gy) this.line([xr[0], v], [xright, v], { color: 'grid', width: 1 });
       }
       this.arrow([xr[0], org[1]], [xr[1], org[1]], { width: 1.5, head: 9 });
       this.arrow([org[0], yr[0]], [org[0], yr[1]], { width: 1.5, head: 9 });
-      const tl = this.u(4), fmtT = o.tickFormat || (v => String(Math.round(v * 1000) / 1000).replace('.', '{,}'));
+      const dflt = v => String(Math.round(v * 1000) / 1000).replace('.', '{,}').replace('-', '-');
+      const fx = o.xtickFormat || o.tickFormat || dflt, fy = o.ytickFormat || o.tickFormat || dflt;
+      const fsT = o.tickSize || 13;
       for (const v of xt) {
         if (Math.abs(v - org[0]) < 1e-9 && !o.zeroTick) continue;
-        this.line([v, org[1] - tl], [v, org[1] + tl], { width: 1.2 });
-        if (o.xtickLabels !== false) this.text([v, org[1]], fmtT(v), { anchor: 's', size: 13, offset: 9 });
+        this.line([v, org[1] - uy(4)], [v, org[1] + uy(4)], { width: 1.2 });
+        if (o.xtickLabels !== false) this.text([v, org[1]], fx(v), { anchor: 's', size: fsT, offset: 9 });
       }
       for (const v of yt) {
         if (Math.abs(v - org[1]) < 1e-9 && !o.zeroTick) continue;
-        this.line([org[0] - tl, v], [org[0] + tl, v], { width: 1.2 });
-        if (o.ytickLabels !== false) this.text([org[0], v], fmtT(v), { anchor: 'w', size: 13, offset: 9 });
+        this.line([org[0] - ux(4), v], [org[0] + ux(4), v], { width: 1.2 });
+        if (o.ytickLabels !== false) this.text([org[0], v], fy(v), { anchor: 'w', size: fsT, offset: 9 });
       }
-      if (o.originLabel !== false && (xt.length || yt.length)) this.text(org, o.originLabel || '0', { anchor: 'sw', size: 13, offset: 6 });
-      if (o.xlabel) this.text([xr[1], org[1]], o.xlabel, { anchor: o.xlabelAt || 'se', offset: 8 });
-      if (o.ylabel) this.text([org[0], yr[1]], o.ylabel, { anchor: o.ylabelAt || 'ne', offset: 8 });
+      if (o.originLabel !== false && (xt.length || yt.length)) this.text(org, o.originLabel || '0', { anchor: 'sw', size: fsT, offset: 6 });
+      // alapértelmezés: x-felirat a nyílhegy fölött-balra, y-felirat a nyílhegytől jobbra (a vásznon belül maradnak)
+      if (o.xlabel) this.text([xr[1], org[1]], o.xlabel, { anchor: o.xlabelAt || 'nw', offset: 8 });
+      if (o.ylabel) this.text([org[0], yr[1]], o.ylabel, { anchor: o.ylabelAt || 'e', offset: 10 });
       return org;
     }
     grid(step = 1, o = {}) {

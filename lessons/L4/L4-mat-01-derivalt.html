@@ -1,0 +1,897 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A derivált és a deriválási szabályok</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+</head>
+<body data-lesson="L4-mat-01-derivalt">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>A <a href="../L3/L3-mat-02-valtozasi-sebesseg-terulet.html">változási sebességről szóló leckében</a> szemléletesen már megismertük a pillanatnyi változási sebességet: ez a grafikon érintőjének meredeksége, és úgy kapjuk meg, hogy egyre rövidebb húrok meredekségét nézzük. Az $x = t^2$ parabolánál ki is számoltuk, hogy az érintő meredeksége $2t$. A fizikában szinte minden lépésnél ilyen mennyiségre van szükség:</p>
+<ul>
+  <li>a sebesség a hely változási sebessége, a gyorsulás a sebességé;</li>
+  <li>az áramerősség a töltés változási sebessége, a teljesítmény a munkáé;</li>
+  <li>és ha azt kérdezzük, hogy <em>melyik</em> szögben dobjunk a legmesszebbre, merre fusson a vízimentő, hogy a leghamarabb érjen oda, vagy mekkora fogyasztóra jut a legnagyobb teljesítmény, akkor egy függvény legnagyobb vagy legkisebb értékét keressük. Ott a görbe érintője vízszintes.</li>
+</ul>
+<p>Ebben a leckében a szemléletes képet pontos matematikai eszközzé tesszük. Előbb pontosan megmondjuk, mit jelent az, hogy egy mennyiség „tart” valamihez (ez a <strong>határérték</strong>). Erre építve definiáljuk a <strong>deriváltat</strong>, és levezetjük a legfontosabb függvények deriváltját. Ezután jönnek a <strong>deriválási szabályok</strong>: ezekkel bármilyen, képlettel megadott függvény deriváltja gépiesen kiszámítható. A lecke végén a deriváltat fizikai mozgások leírására és szélsőérték-feladatok megoldására használjuk. Az itt tanultakra épül az egész L4-es szint: a <a href="../L4/L4-mech-01-kinematika-derivalttal.html">kinematika deriválttal</a>, az <a href="../L4/L4-mat-02-integral.html">integrál</a> és a <a href="../L4/L4-mat-04-taylor-parcialis-derivalt.html">Taylor-sor</a>.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A húr meredekségétől az érintőig</h2>
+
+<h3>A húr meredeksége: átlagos változási sebesség</h3>
+<p>Legyen $f$ egy függvény, és nézzük meg a grafikonját egy $x_0$ hely közelében. Lépjünk el $x_0$-tól $h$-val (a $h$ pozitív és negatív is lehet, csak nulla nem). Ekkor</p>
+$$\Delta x = h, \qquad \Delta f = f(x_0 + h) - f(x_0).$$
+<p>A grafikon $P = (x_0;\, f(x_0))$ és $Q = (x_0+h;\, f(x_0+h))$ pontját összekötő egyenes a <strong>húr</strong> (szelő). Meredeksége a <em>különbségi hányados</em>:</p>
+$$\frac{\Delta f}{\Delta x} = \frac{f(x_0+h) - f(x_0)}{h}.$$
+<p>Ez a függvény <strong>átlagos változási sebessége</strong> az $[x_0;\, x_0+h]$ szakaszon. Ha $f$ a hely és $x_0$ az idő, akkor ez éppen az átlagsebesség. Az 1. ábrán $h$ csökkentésekor a $Q$ pont rácsúszik $P$-re, és a piros húr egyre jobban simul a zöld érintőhöz.</p>
+
+<figure class="fig" id="f-hur"><figcaption>1. ábra. A húr (piros) és az érintő (zöld szaggatott) az $f(x) = 0{,}5 + x^2/8$ grafikonján. Húzd a $h$ csúszkát nulla felé, pozitív és negatív oldalról is: a húr meredeksége mindkét esetben az érintő meredekségéhez közelít. A $h = 0$ helyen húr nincs, mert $P$ és $Q$ egybeesik.</figcaption></figure>
+<script>
+Fig.make('#f-hur', { x: [-1.9, 7.3], y: [-0.9, 6.3], width: 600,
+  params: { x0: { min: 0.5, max: 4.3, value: 2, step: 0.05, label: 'x_0' },
+            h: { min: -2, max: 2, value: 2, step: 0.05, label: 'h = \\Delta x' } } }, (f, p) => {
+  const F = x => 0.5 + x * x / 8, D = x => x / 4;
+  const c = v => (Math.abs(v) < 0.005 ? 0 : v).toFixed(3).replace('.', '{,}').replace('-', '−');
+  f.axes({ xlabel: 'x', xlabelAt: 'nw', ylabel: 'y' });
+  f.plot(F, { domain: [-1.6, 6.4], color: 'blue', label: 'y = f(x)', labelX: 6.0, labelAt: 'w' });
+  const x0 = p.x0, h = p.h, x1 = x0 + h, P = [x0, F(x0)], Q = [x1, F(x1)], m = D(x0);
+  f.plot(x => F(x0) + m * (x - x0), { domain: [Math.max(-1.7, x0 - 2.6), x0 + 2.6], color: 'green', dash: '7 5', width: 2 });
+  f.line([x0, 0], P, { color: 'muted', width: 1, dash: '3 3' });
+  f.text([x0, 0], 'x_0', { anchor: 's', size: 15 });
+  if (Math.abs(h) > 0.02) {
+    const ms = (F(x1) - F(x0)) / h;
+    const lo = Math.min(x0, x1) - 0.7, hi = Math.max(x0, x1) + 0.7;
+    f.plot(x => F(x0) + ms * (x - x0), { domain: [Math.max(-1.85, lo), hi], color: 'red', width: 2.2 });
+    const C = [x1, F(x0)];
+    f.line(P, C, { color: 'fg', width: 1.4, dash: '4 3' });
+    f.line(C, Q, { color: 'fg', width: 1.4, dash: '4 3' });
+    f.line([x1, 0], C, { color: 'muted', width: 1, dash: '3 3' });
+    f.text([x1, 0], 'x_0+h', { anchor: 's', size: 15, offset: Math.abs(h) < 0.9 ? 27 : 7 });
+    if (Math.abs(h) > 0.4) f.text(V_mid(P, C), '\\Delta x', { anchor: h > 0 ? 's' : 'n', size: 15 });
+    if (Math.abs(F(x1) - F(x0)) > 0.35) f.text(V_mid(C, Q), '\\Delta f', { anchor: h > 0 ? 'e' : 'w', size: 15 });
+    f.point(Q, { color: 'red', label: 'Q', at: h > 0 ? 'n' : (x1 > 0.2 ? 'se' : 'sw') });
+    f.text([0.25, 5.95], '\\text{húr: }\\ \\dfrac{\\Delta f}{\\Delta x} = ' + c(ms), { anchor: 'e', color: 'red', bg: true });
+  } else {
+    f.text([0.25, 5.95], '\\text{húr nincs } (h = 0)', { anchor: 'e', color: 'red', bg: true });
+  }
+  f.point(P, { label: 'P', at: h < 0 ? 'n' : 'nw' });
+  f.text([0.25, 5.05], "\\text{érintő: }\\ f'(x_0) = " + c(m), { anchor: 'e', color: 'green', bg: true });
+  function V_mid(a, b) { return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }
+});
+</script>
+
+<p>Számoljunk is! Az $f(x) = x^2$ függvény különbségi hányadosa az $x_0 = 1$ helyen:</p>
+<table>
+<tr><th>$h$</th><td>$1$</td><td>$0{,}1$</td><td>$0{,}01$</td><td>$0{,}001$</td><td>$-0{,}001$</td></tr>
+<tr><th>$\dfrac{(1+h)^2 - 1}{h}$</th><td>$3$</td><td>$2{,}1$</td><td>$2{,}01$</td><td>$2{,}001$</td><td>$1{,}999$</td></tr>
+</table>
+<p>A számok egyre közelebb kerülnek a $2$-höz. Ennek az oka algebrával is látszik: ha $h \ne 0$, akkor</p>
+$$\begin{aligned}\frac{(1+h)^2 - 1}{h} &amp;= \frac{1 + 2h + h^2 - 1}{h} \\ &amp;= \frac{2h + h^2}{h} = 2 + h.\end{aligned}$$
+<p>Az egyszerűsítést $h$-val csak azért tehetjük meg, mert $h \ne 0$. A $h = 0$ értéket <em>nem</em> helyettesíthetjük be az eredeti törtbe, mert $0/0$ értelmetlen. Az egyszerűsített $2 + h$ alak viszont mutatja, mi történik, ha $h$ egyre kisebb: az érték tetszőlegesen közel kerül a $2$-höz. Ezt nevezzük határértéknek.</p>
+
+<h3>Mit jelent pontosan, hogy „tart”? A határérték</h3>
+<div class="box def" data-title="Határérték">
+<p>Legyen $g$ egy függvény, amely az $a$ hely környezetében értelmezve van, kivéve esetleg magát az $a$ helyet. Azt mondjuk, hogy <strong>$g(x)$ határértéke $L$, ha $x$ tart $a$-hoz</strong>, ha $g(x)$ tetszőlegesen közel kerül $L$-hez, amennyiben $x$ elég közel van $a$-hoz (de $x \ne a$). Jelölése:</p>
+$$\lim_{x \to a} g(x) = L.$$
+<p>Röviden így is írjuk: $g(x) \to L$, ha $x \to a$. (A „lim” a latin <em>limes</em>, határ szóból ered.)</p>
+</div>
+<p>A definíció három fontos tulajdonsága:</p>
+<ol>
+  <li><strong>A $g(a)$ érték nem számít.</strong> A határérték csak azt írja le, hogyan viselkedik a függvény $a$ <em>közelében</em>. A különbségi hányados $h = 0$-nál nincs is értelmezve, határértéke mégis lehet.</li>
+  <li><strong>Mindkét oldalról közelítünk.</strong> Ha csak $x \gt a$ értékeket engedünk meg, <em>jobb oldali határértékről</em> beszélünk ($\lim_{x\to a+}$), ha csak $x \lt a$ értékeket, <em>bal oldali</em> határértékről ($\lim_{x\to a-}$). A határérték akkor létezik, ha mindkettő létezik, és a kettő egyenlő.</li>
+  <li><strong>„Tetszőlegesen közel” azt jelenti: bármilyen pontosságot előírhatunk.</strong> Akár $10^{-3}$, akár $10^{-12}$ pontosságot kérünk, mindig van olyan távolság, hogy ha $x$ ennél közelebb van $a$-hoz, akkor $g(x)$ a kért pontossággal megegyezik $L$-lel. (A matematikusok ezt az előírt pontosságot $\varepsilon$-nal, a hozzá tartozó távolságot $\delta$-val jelölik; a versenyfeladatokhoz elég a szemléletes kép.)</li>
+</ol>
+
+<p>A határértékekkel úgy számolhatunk, ahogy várjuk. Ha $\lim f = A$ és $\lim g = B$ (ugyanott), akkor</p>
+$$\lim (f \pm g) = A \pm B, \qquad \lim (f\cdot g) = A\cdot B,$$
+$$\lim \frac{f}{g} = \frac{A}{B}\quad (\text{ha } B \ne 0).$$
+<p>Az a függvény, amelynek határértéke minden pontban egyenlő a helyettesítési értékével ($\lim_{x\to a} f(x) = f(a)$), <strong>folytonos</strong>: a grafikonja nem szakad meg. A polinomok, a $\sin$, a $\cos$, az $\e^x$ és az $\ln x$ (ahol értelmezve van) folytonosak, ezért határértékük egyszerű behelyettesítés. Csak akkor kell ügyeskedni, ha a behelyettesítés $0/0$ alakra vezet. Ilyenkor először <em>átalakítunk</em>, például egyszerűsítünk:</p>
+$$\begin{aligned}\lim_{x\to 2}\frac{x^2-4}{x-2} &amp;= \lim_{x\to 2}\frac{(x-2)(x+2)}{x-2} \\ &amp;= \lim_{x\to 2}(x+2) = 4.\end{aligned}$$
+
+<h3>Két nevezetes határérték</h3>
+<p>A <a href="../L3/L3-mat-04-trigonometria-kozelitesek.html">kis szögek közelítésénél</a> láttuk, hogy kis $x$-re $\sin x \approx x$, ha $x$ <strong>radiánban</strong> van megadva. Ennek pontos alakja:</p>
+$$\lim_{h \to 0} \frac{\sin h}{h} = 1.$$
+
+<figure class="fig" id="f-hatarertek"><figcaption>2. ábra. A $\sin h / h$ függvény a $h = 0$ helyen nincs értelmezve (üres karika), de a határértéke ott $1$: a grafikon mindkét oldalról az $1$ magasságba fut be.</figcaption></figure>
+<script>
+Fig.make('#f-hatarertek', { x: [-8.2, 8.8], y: [-0.5, 1.5], width: 580, height: 240 }, f => {
+  const PI = Math.PI;
+  const tf = v => { if (Math.abs(v - 1) < 1e-9) return '1'; const k = Math.round(v / PI); return { '-2': '-2\\pi', '-1': '-\\pi', '1': '\\pi', '2': '2\\pi' }[k] || ''; };
+  f.axes({ xticks: [-2 * PI, -PI, PI, 2 * PI], tickFormat: tf, xlabel: 'h', xlabelAt: 'nw', originLabel: false });
+  f.text([-7.9, 1], '1', { anchor: 'n', size: 13, offset: 6 });
+  f.line([-7.9, 1], [7.9, 1], { color: 'muted', width: 1.2, dash: '5 4' });
+  f.plot(h => Math.sin(h) / h, { domain: [-7.9, 7.9], samples: 401, color: 'blue', width: 2.4 });
+  f.point([0, 1], { hollow: true, color: 'blue', r: 5 });
+  f.text([3.6, 0.62], 'y = \\dfrac{\\sin h}{h}', { anchor: 'e', color: 'blue' });
+  f.text([0.45, 1.3], '\\text{itt nincs értelmezve, de } \\lim = 1', { anchor: 'e', size: 14, color: 'muted' });
+});
+</script>
+
+<table>
+<tr><th>$h$</th><td>$1$</td><td>$0{,}5$</td><td>$0{,}1$</td><td>$0{,}01$</td></tr>
+<tr><th>$\dfrac{\sin h}{h}$</th><td>$0{,}8415$</td><td>$0{,}9589$</td><td>$0{,}99833$</td><td>$0{,}9999833$</td></tr>
+<tr><th>$\dfrac{1-\cos h}{h}$</th><td>$0{,}4597$</td><td>$0{,}2448$</td><td>$0{,}04996$</td><td>$0{,}0050$</td></tr>
+</table>
+<p>A második sor egy következményt mutat, amelyre a $\sin x$ deriválásánál szükségünk lesz. A $\cos 2\alpha = 1 - 2\sin^2\alpha$ azonosságból $1 - \cos h = 2\sin^2(h/2)$, ezért</p>
+$$\begin{aligned}\frac{1-\cos h}{h} &amp;= \frac{2\sin^2(h/2)}{h} = \underbrace{\frac{\sin(h/2)}{h/2}}_{\to\, 1}\cdot \underbrace{\sin\frac h2}_{\to\, 0} \\ &amp;\longrightarrow 0, \quad\text{ha } h \to 0.\end{aligned}$$
+<p>A másik nevezetes határérték az <a href="../L3/L3-mat-03-exponencialis-logaritmus.html">exponenciális függvényről szóló leckéből</a> ismert. Az $\e$ számot a folytonos kamatozásból kaptuk: $\e = \lim_{n\to\infty}(1 + 1/n)^n \approx 2{,}71828$. Az $u = 1/n$ jelöléssel ugyanez így szól: ha $u \to 0$, akkor $(1+u)^{1/u} \to \e$. Ez akkor is igaz, ha $u$ nem csak $1/n$ alakú értékeken át, hanem tetszőlegesen, akár negatív oldalról tart a nullához:</p>
+$$\lim_{u\to 0}\,(1+u)^{1/u} = \e.$$
+<p>Például $u = 0{,}01$-re $(1+u)^{1/u} \approx 2{,}7048$, $u = -0{,}01$-re $2{,}7320$, $u = 0{,}001$-re $2{,}7169$.</p>
+
+<div class="box warn">
+<p>Hiba azt gondolni, hogy a $0/0$ alak „$= 1$” vagy „$= 0$”. A $0/0$ nem szám, hanem csak annyit jelez, hogy a határértéket átalakítással kell kiszámolni. A $\sin h/h$ határértéke $1$, az $(1-\cos h)/h$-é $0$, a $(2h)/h$-é $2$, holott mindhárom „$0/0$ alakú”.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A derivált: definíció és jelölések</h2>
+
+<div class="box def" data-title="Derivált">
+<p>Az $f$ függvény <strong>deriváltja</strong> (differenciálhányadosa) az $x_0$ helyen a különbségi hányados határértéke, ha ez létezik és véges:</p>
+$$\begin{aligned}f'(x_0) &amp;= \lim_{h\to 0}\frac{f(x_0+h) - f(x_0)}{h} \\ &amp;= \lim_{\Delta x\to 0}\frac{\Delta f}{\Delta x}.\end{aligned}$$
+<p>Ha a határérték létezik, azt mondjuk, hogy $f$ <strong>deriválható</strong> (differenciálható) az $x_0$ helyen.</p>
+</div>
+<p>A derivált jelentése kétféle:</p>
+<ul>
+  <li><strong>Geometriailag</strong> $f'(x_0)$ a grafikon $x_0$-beli <strong>érintőjének meredeksége</strong>. Az érintő egyenlete: $y = f(x_0) + f'(x_0)\,(x - x_0)$.</li>
+  <li><strong>Fizikailag</strong> $f'(x_0)$ a <strong>pillanatnyi változási sebesség</strong>: megmutatja, hogy $x_0$ közelében az $x$ egységnyi megváltozására mekkora változás jut $f$-ben. Mértékegysége $f$ egysége osztva $x$ egységével (például m/s).</li>
+</ul>
+<p>Ha $f$ minden $x$ helyen deriválható, akkor az $x \mapsto f'(x)$ hozzárendelés egy új függvény, a <strong>deriváltfüggvény</strong>. Például $f(x) = x^2$ esetén tetszőleges $x$-re</p>
+$$\frac{(x+h)^2 - x^2}{h} = \frac{2xh + h^2}{h} = 2x + h \;\longrightarrow\; 2x,$$
+<p>tehát $(x^2)' = 2x$.</p>
+<p>Ugyanezt kaptuk szemléletesen az L3-ban az $x = t^2$ mozgásra: a sebesség $2t$.</p>
+
+<div class="box example" data-title="Két derivált a definícióból">
+<p>Számítsuk ki a definíció alapján az $f(x) = 1/x$ ($x \ne 0$) és a $g(x) = \sqrt{x}$ ($x \gt 0$) függvény deriváltját!</p>
+<p><strong>Megoldás.</strong> Az $1/x$ esetén közös nevezőre hozunk:</p>
+$$\begin{aligned}\frac{\frac{1}{x+h} - \frac1x}{h} &amp;= \frac{x - (x+h)}{h\,x(x+h)} \\ &amp;= \frac{-1}{x(x+h)} \;\longrightarrow\; -\frac{1}{x^2}.\end{aligned}$$
+<p>A $\sqrt x$ esetén a számlálót „gyöktelenítjük”: bővítünk $\sqrt{x+h}+\sqrt x$-szel, és kihasználjuk, hogy $(a-b)(a+b) = a^2 - b^2$:</p>
+$$\begin{aligned}&amp;\frac{\sqrt{x+h}-\sqrt x}{h} = \frac{(x+h) - x}{h\,(\sqrt{x+h}+\sqrt x)} \\ &amp;= \frac{1}{\sqrt{x+h}+\sqrt x} \;\longrightarrow\; \frac{1}{2\sqrt x}.\end{aligned}$$
+<p>Mindkét esetben a trükk ugyanaz: addig alakítunk, amíg a $h$-val való osztás el nem tűnik, és csak <em>utána</em> engedjük $h$-t nullához tartani. Tehát $(1/x)' = -1/x^2$ és $(\sqrt x)' = 1/(2\sqrt x)$.</p>
+</div>
+
+<h3>Jelölések: $f'$, $\dd f/\dd x$ és $\dot x$</h3>
+<p>A deriváltnak több jelölése is használatos. Mindegyiknek megvan a maga előnye:</p>
+<table>
+<tr><th>Jelölés</th><th>Kiolvasás</th><th>Mikor kényelmes?</th></tr>
+<tr><td>$f'(x)$, $y'$</td><td>„$f$ vessző $x$”</td><td>függvények tulajdonságainál, rövid számolásnál (Lagrange jelölése)</td></tr>
+<tr><td>$\dfrac{\dd f}{\dd x}$, $\dfrac{\dd y}{\dd x}$</td><td>„dé ef per dé iksz”</td><td>ha látszania kell, hogy <em>mi szerint</em> deriválunk, és a láncszabálynál (Leibniz jelölése)</td></tr>
+<tr><td>$\dot x$, $\dot v$, $\dot Q$</td><td>„iksz pont”</td><td>csak <strong>idő szerinti</strong> deriváltra: $\dot x = \dfrac{\dd x}{\dd t}$ (Newton jelölése)</td></tr>
+</table>
+<p>A derivált értékét egy adott helyen így is jelölhetjük: $f'(x_0) = \left.\dfrac{\dd f}{\dd x}\right|_{x = x_0}$. A fizikában a mennyiségek gyakran nem $x$-től, hanem az időtől, a helytől vagy egy szögtől függnek. Ezért mindig tisztázni kell, hogy melyik változó szerint deriválunk: $\dd y/\dd t$ és $\dd y/\dd x$ két különböző dolog.</p>
+
+<h3>A differenciál: mit jelent külön a $\dd x$ és a $\dd y$?</h3>
+<p>A $\dd y/\dd x$ jelölés nem tört, hanem egy határérték jele. Mégis kényelmes és pontos jelentést adhatunk a számlálónak és a nevezőnek külön is. Legyen $\dd x$ az $x$ változó egy tetszőleges (gondolatban kicsi) megváltozása, és legyen</p>
+$$\dd y = f'(x)\,\dd x.$$
+<p>Ez a <strong>differenciál</strong>: az a változás, amelyet akkor kapnánk, ha a görbe helyett az <em>érintőn</em> lépnénk tovább $\dd x$-szel (3. ábra). A függvény valódi megváltozása, $\Delta y$, ettől eltér, de az eltérés $\dd x$-nél is sokkal gyorsabban tűnik el. A derivált definíciója szerint ugyanis $\dfrac{\Delta y - \dd y}{\dd x} = \dfrac{\Delta y}{\dd x} - f'(x) \to 0$, ha $\dd x \to 0$. Ezért kis $\dd x$ esetén:</p>
+$$\Delta y \approx \dd y = f'(x)\,\dd x \qquad\text{(lineáris közelítés)}.$$
+
+<figure class="fig" id="f-differencial"><figcaption>3. ábra. A differenciál: $\dd y$ az érintő mentén mért megváltozás, $\Delta y$ a függvény valódi megváltozása, a kettő különbsége a „hiba”. Csökkentsd a $\dd x$ csúszkát! A hiba nemcsak maga tűnik el, hanem a $\dd x$-hez viszonyított aránya is nullához tart (ennél a függvénynél $(\Delta y - \dd y)/\dd x = 0{,}18\,\dd x$).</figcaption></figure>
+<script>
+Fig.make('#f-differencial', { x: [-0.8, 7.0], y: [-0.7, 4.3], width: 540,
+  params: { dx: { min: 0.2, max: 2.5, value: 1.5, step: 0.05, label: '\\dd x' } } }, (f, p) => {
+  const F = x => 0.3 + 0.18 * x * x, m = 0.72, x0 = 2, dx = p.dx, x1 = x0 + dx;   // az érintő T-ben véget ér, hogy a hiba felirata szabadon álljon
+  const c = v => v.toFixed(3).replace('.', '{,}');
+  f.axes({ xlabel: 'x', xlabelAt: 'nw', ylabel: 'y' });
+  f.plot(F, { domain: [0, 4.62], color: 'blue', label: 'y = f(x)', labelX: 4.0, labelAt: 'w' });
+  f.plot(x => F(x0) + m * (x - x0), { domain: [0.6, x1], color: 'green', dash: '7 5', width: 2 });
+  f.text([1.0, F(x0) + m * (1.0 - x0)], '\\text{érintő}', { anchor: 'se', color: 'green', size: 15 });
+  const P = [x0, F(x0)], C = [x1, F(x0)], T = [x1, F(x0) + m * dx], Q = [x1, F(x1)];
+  const dy = m * dx, Dy = Q[1] - P[1], err = Dy - dy, xa = x1 + 0.45, xb = x1 + 1.1;
+  f.line([x0, 0], P, { color: 'muted', width: 1, dash: '3 3' });
+  f.line([x1, 0], C, { color: 'muted', width: 1, dash: '3 3' });
+  f.text([x0, 0], 'x', { anchor: 's', size: 15 });
+  f.text([x1, 0], 'x + \\dd x', { anchor: 's', size: 15, offset: dx < 1 ? 27 : 7 });
+  f.line(P, C, { color: 'fg', width: 1.4 });
+  if (dx > 0.75) f.text([(x0 + x1) / 2, F(x0)], '\\dd x', { anchor: 's', size: 15 });
+  f.line(C, T, { color: 'green', width: 1.2 });
+  f.line(T, Q, { color: 'red', width: 1.2 });
+  f.line(C, [xb + 0.15, F(x0)], { color: 'muted', width: 1, dash: '3 3' });
+  f.line(T, [xa + 0.15, T[1]], { color: 'green', width: 1, dash: '3 3' });
+  f.line(Q, [xb + 0.15, Q[1]], { color: 'muted', width: 1, dash: '3 3' });
+  f.arrow([xa, F(x0)], [xa, T[1]], { color: 'green', width: 1.8, head: 8, double: true });
+  f.text([xa, (F(x0) + T[1]) / 2], '\\dd y', { anchor: 'e', color: 'green', offset: 6 });
+  f.arrow([xb, F(x0)], [xb, Q[1]], { color: 'red', width: 1.8, head: 8, double: true });
+  f.text([xb, (F(x0) + Q[1]) / 2], '\\Delta y', { anchor: 'e', color: 'red', offset: 6 });
+  if (err > 0.3) f.brace(Q, T, '\\text{hiba}');
+  else if (dx > 0.5) f.text(Q, '\\text{hiba}', { anchor: 'nw', size: 14, offset: 6 });
+  f.point(P, { label: 'P', at: 'nw' });
+  f.point(T, { color: 'green', r: 3.5 });
+  f.point(Q, { color: 'red', r: 3.5 });
+  f.text([0.15, 4.0], '\\Delta y - \\dd y = ' + c(err), { anchor: 'e', size: 15, bg: true });
+  f.text([0.15, 3.3], '\\dfrac{\\Delta y - \\dd y}{\\dd x} = ' + c(err / dx), { anchor: 'e', size: 15, bg: true });
+});
+</script>
+<p>A fizikusok így gondolkodnak: „$\dd t$ idő alatt a test $\dd x = v\,\dd t$ utat tesz meg”, „$\dd t$ idő alatt $\dd Q = I\,\dd t$ töltés halad át”. Ezek a kifejezések a differenciál jelentésében pontosak. Ezen a képen alapul a láncszabály kényelmes Leibniz-alakja és később az integrálás is.</p>
+<div class="box note">
+<p>A kis mennyiségekre vonatkozó, az L3-ban tanult közelítések mind lineáris közelítések. A $\sin x \approx x$ azt mondja ki, hogy a $\sin$ görbe érintője a $0$ pontban az $y = x$ egyenes. Az $(1+x)^n \approx 1 + nx$ szerint az $(1+x)^n$ görbe érintője a $0$ pontban $n$ meredekségű. Hamarosan deriválással is igazoljuk ezeket.</p>
+</div>
+
+<h3>A második derivált</h3>
+<p>A deriváltfüggvényt is deriválhatjuk. Ez a <strong>második derivált</strong>:</p>
+$$f''(x) = \big(f'(x)\big)', \qquad \frac{\dd^2 y}{\dd x^2} = \frac{\dd}{\dd x}\!\left(\frac{\dd y}{\dd x}\right),$$
+<p>idő szerint pedig $\ddot x = \dfrac{\dd^2 x}{\dd t^2}$.</p>
+<p>A második derivált azt mutatja meg, milyen gyorsan változik a meredekség, vagyis hogyan <em>görbül</em> a grafikon. A mozgásnál ez a gyorsulás: $a = \dot v = \ddot x$.</p>
+
+<div class="box warn">
+<p><strong>Nem minden függvény deriválható.</strong> Az $f(x) = \abs{x}$ függvény grafikonja a $0$-ban „megtörik”: jobbról a különbségi hányados $\abs{h}/h = +1$, balról $-1$. A két oldali határérték különbözik, ezért $f'(0)$ nem létezik. A fizikában ilyen töréspont például a helygrafikonon egy pillanatszerű ütközésnél jelenik meg. Ez idealizáció: a valóságban a sebesség rövid, de véges idő alatt változik meg. Ugyanígy: ahol egy függvény nem folytonos (ugrik), ott nem is deriválható.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az elemi függvények deriváltjai</h2>
+
+<h3>Konstans és lineáris függvény</h3>
+<p>Ha $f(x) = c$ állandó, akkor $\Delta f = 0$, tehát $c' = 0$. Ha $f(x) = mx + b$, akkor $\Delta f/h = m$ minden $h$-ra, tehát $(mx+b)' = m$: az egyenes érintője önmaga.</p>
+
+<h3>A hatványfüggvény: $x^n$</h3>
+<p>Legyen $n$ pozitív egész. Írjuk fel $(x+h)^n$-t $n$ tényezős szorzatként:</p>
+$$(x+h)^n = \underbrace{(x+h)(x+h)\cdots(x+h)}_{n\ \text{tényező}}.$$
+<p>A zárójeleket felbontva minden tagot úgy kapunk, hogy minden zárójelből vagy az $x$-et, vagy a $h$-t választjuk. Ha mindenhonnan $x$-et választunk, $x^n$ adódik. Ha pontosan egy zárójelből választjuk a $h$-t, az $n$-féleképpen tehető meg, és mindegyik $x^{n-1}h$-t ad. Ez összesen $n\,x^{n-1}h$. Minden további tagban legalább két $h$ szerepel, ezek összege $h^2 \cdot R$ alakú, ahol $R$ egy $x$-től és $h$-tól függő polinom. Így</p>
+$$\begin{aligned}\frac{(x+h)^n - x^n}{h} &amp;= \frac{n\,x^{n-1}h + h^2 R}{h} \\ &amp;= n\,x^{n-1} + h\,R \;\longrightarrow\; n\,x^{n-1}.\end{aligned}$$
+<div class="box law" data-title="A hatványfüggvény deriváltja">
+$$\left(x^n\right)' = n\,x^{n-1}.$$
+<p>Pozitív egész $n$-re most igazoltuk. Az $n = -1$ és az $n = 1/2$ esetet a definícióból már kiszámoltuk: $(x^{-1})' = -x^{-2}$ és $(x^{1/2})' = \tfrac12 x^{-1/2}$. Ezek is illeszkednek a képletbe. A szabály <strong>tetszőleges valós kitevőre</strong> igaz ($x \gt 0$ esetén); ezt a láncszabály után bizonyítjuk.</p>
+</div>
+<p>Példák: $(x^3)' = 3x^2$, $\left(x^{-2}\right)' = -2x^{-3}$, $\left(\sqrt[3]{x}\right)' = \left(x^{1/3}\right)' = \tfrac13 x^{-2/3}$.</p>
+
+<h3>A szinusz és a koszinusz</h3>
+<p>Az <a href="../L3/L3-mat-04-trigonometria-kozelitesek.html">addíciós tétel</a> szerint $\sin(x+h) = \sin x\cos h + \cos x \sin h$. Ezért</p>
+$$\begin{aligned}\frac{\sin(x+h) - \sin x}{h} &amp;= \cos x\cdot\underbrace{\frac{\sin h}{h}}_{\to\,1} \\ &amp;\quad - \sin x\cdot\underbrace{\frac{1-\cos h}{h}}_{\to\,0} \\ &amp;\longrightarrow \cos x.\end{aligned}$$
+<p>A koszinusznál ugyanígy, a $\cos(x+h) = \cos x\cos h - \sin x\sin h$ alakból:</p>
+$$\begin{aligned}\frac{\cos(x+h) - \cos x}{h} &amp;= -\sin x\cdot\frac{\sin h}{h} \\ &amp;\quad - \cos x\cdot\frac{1-\cos h}{h} \\ &amp;\longrightarrow -\sin x.\end{aligned}$$
+<div class="box law" data-title="A szögfüggvények deriváltja">
+$$(\sin x)' = \cos x, \qquad (\cos x)' = -\sin x.$$
+<p>(Itt $x$ radiánban értendő.)</p>
+</div>
+
+<figure class="fig" id="f-sin"><figcaption>4. ábra. Fent: a $\sin x$ grafikonja és érintője az $x_0$ helyen. Lent: az érintő meredeksége $x_0$ függvényében (piros nyom). A nyom pontosan a $\cos x$ grafikonját (szürke szaggatott) rajzolja ki. Indítsd el a lejátszást!</figcaption></figure>
+<script>
+Fig.make('#f-sin', { x: [-0.9, 7.4], y: [-1.6, 5.45], width: 600,
+  params: { x0: { min: 0, max: 6.28, value: 1, step: 0.01, label: 'x_0', animate: true, speed: 0.8 } } }, (f, p) => {
+  const PI = Math.PI, Y0 = 3.55, x0 = p.x0;
+  const c = v => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2).replace('.', '{,}').replace('-', '−');
+  const tf = v => ({ 1: '\\tfrac{\\pi}{2}', 2: '\\pi', 3: '\\tfrac{3\\pi}{2}', 4: '2\\pi' })[Math.round(v / (PI / 2))] || '';
+  const xt = [PI / 2, PI, 3 * PI / 2, 2 * PI];
+  // felső panel
+  f.axes({ origin: [0, Y0], xrange: [-0.5, 7.25], yrange: [Y0 - 1.4, Y0 + 1.6], xticks: xt, yticks: [Y0 - 1, Y0 + 1], xtickLabels: false, ytickLabels: false, xlabel: 'x', xlabelAt: 'nw', ylabel: 'y = \\sin x', originLabel: false });
+  f.text([0, Y0 + 1], '1', { anchor: 'w', size: 13, offset: 9 });
+  f.text([0, Y0 - 1], '-1', { anchor: 'w', size: 13, offset: 9 });
+  f.plot(x => Y0 + Math.sin(x), { domain: [0, 6.9], color: 'blue' });
+  // alsó panel
+  f.axes({ origin: [0, 0], xrange: [-0.5, 7.25], yrange: [-1.4, 1.6], xticks: xt, yticks: [-1, 1], tickFormat: v => (Math.abs(Math.abs(v) - 1) < 1e-9 ? String(v).replace('-', '-') : tf(v)), xlabel: 'x', xlabelAt: 'nw', ylabel: "y = (\\sin x)'", originLabel: false });
+  f.plot(Math.cos, { domain: [0, 6.9], color: 'muted', dash: '5 4', width: 1.6 });
+  f.text([5.6, Math.cos(5.6)], 'y = \\cos x', { anchor: 'nw', color: 'muted', size: 15 });
+  if (x0 > 0.02) f.plot(Math.cos, { domain: [0, x0], color: 'red', width: 2.6 });
+  const P = [x0, Y0 + Math.sin(x0)], m = Math.cos(x0);
+  const d = [1 / Math.hypot(1, m), m / Math.hypot(1, m)];
+  f.line([P[0] - 1.2 * d[0], P[1] - 1.2 * d[1]], [P[0] + 1.2 * d[0], P[1] + 1.2 * d[1]], { color: 'red', width: 2 });
+  f.line(P, [x0, m], { color: 'muted', width: 1, dash: '3 3' });
+  f.point(P, { color: 'blue' });
+  f.point([x0, m], { color: 'red' });
+  f.text([4.05, 5.3], '\\text{meredekség} = ' + c((Math.sin(x0 + 1e-6) - Math.sin(x0)) / 1e-6), { anchor: 'e', color: 'red', size: 15, bg: true });
+  f.text([4.05, 4.8], '\\cos x_0 = ' + c(m), { anchor: 'e', color: 'muted', size: 15, bg: true });
+});
+</script>
+<p>Az ábra szemléletesen is mutatja az összefüggést. Ahol a szinusz csúcsán az érintő vízszintes ($x = \pi/2$), ott a koszinusz nulla. A $0$-ban, ahol a szinusz a legmeredekebben emelkedik, a koszinusz $1$. Ahol a szinusz csökken, ott a koszinusz negatív.</p>
+
+<div class="box warn">
+<p><strong>Csak radiánban!</strong> A $(\sin x)' = \cos x$ levezetésében a $\sin h/h \to 1$ határértéket használtuk, és ez csak radiánban igaz. Fokban mérve ($x^\circ = \pi x/180$ radián) a derivált $\dfrac{\dd}{\dd x}\sin x^\circ = \dfrac{\pi}{180}\cos x^\circ$ lenne. Deriválásnál ezért a szöget <em>mindig</em> radiánban mérjük, és a körfrekvencia egysége is $\mathrm{rad/s} = 1/\mathrm{s}$.</p>
+</div>
+
+<h3>Az exponenciális függvény: $\e^x$</h3>
+<p>A hatványozás azonosságával $\e^{x+h} = \e^x\e^h$, tehát</p>
+$$\frac{\e^{x+h} - \e^x}{h} = \e^x \cdot \frac{\e^h - 1}{h}.$$
+<p>Elég tehát az $(\e^h-1)/h$ határértéket meghatározni. Vezessük be az $u = \e^h - 1$ jelölést. Ha $h \to 0$, akkor $u \to 0$, és $h = \ln(1+u)$. A logaritmus azonosságával ($\ln a^k = k\ln a$):</p>
+$$\begin{aligned}\frac{\e^h-1}{h} &amp;= \frac{u}{\ln(1+u)} = \frac{1}{\frac1u\ln(1+u)} \\ &amp;= \frac{1}{\ln\!\left[(1+u)^{1/u}\right]} \;\longrightarrow\; \frac{1}{\ln \e} = 1.\end{aligned}$$
+<div class="box law" data-title="Az exponenciális függvény deriváltja">
+$$\left(\e^x\right)' = \e^x.$$
+<p>Az $\e^x$ függvény változási sebessége minden pontban egyenlő a függvény értékével.</p>
+</div>
+<p>Ez a pontos alakja annak, amit az L3-ban szemléletesen láttunk: „az $\e^x$ meredeksége önmaga”. Más alapnál is $(a^{x})' = a^x\cdot\lim_{h\to0}(a^h-1)/h$, de ez a határérték nem $1$. Számoljuk ki kis $h$-ra:</p>
+<table>
+<tr><th>$a$</th><td>$2$</td><td>$\e \approx 2{,}718$</td><td>$3$</td><td>$10$</td></tr>
+<tr><th>$\dfrac{a^h-1}{h}$, $h = 0{,}001$</th><td>$0{,}6934$</td><td>$1{,}0005$</td><td>$1{,}0992$</td><td>$2{,}3052$</td></tr>
+<tr><th>$\ln a$</th><td>$0{,}6931$</td><td>$1$</td><td>$1{,}0986$</td><td>$2{,}3026$</td></tr>
+</table>
+<p>A határérték éppen $\ln a$. Ezt a láncszabállyal hamarosan be is bizonyítjuk. Az $\e$ szám tehát az az alap, amelyre az exponenciális függvény érintője a $0$ pontban pontosan $1$ meredekségű. Ezért nevezzük ezt az exponenciális függvényt (és a hozzá tartozó logaritmust) <em>természetes</em>nek.</p>
+
+<h3>A természetes logaritmus: $\ln x$</h3>
+<p>Legyen $x \gt 0$. A logaritmus azonosságaival:</p>
+$$\frac{\ln(x+h) - \ln x}{h} = \frac1h\ln\frac{x+h}{x} = \frac1h \ln\!\left(1 + \frac hx\right).$$
+<p>Legyen $u = h/x$, tehát $1/h = 1/(ux)$. Ha $h\to0$, akkor $u \to 0$:</p>
+$$\begin{aligned}\frac{1}{ux}\ln(1+u) &amp;= \frac1x\ln\!\left[(1+u)^{1/u}\right] \\ &amp;\longrightarrow \frac1x\ln \e = \frac1x.\end{aligned}$$
+<div class="box law" data-title="A természetes logaritmus deriváltja">
+$$(\ln x)' = \frac1x \qquad (x \gt 0).$$
+</div>
+<p>Figyelemre méltó, hogy a $-1$-edik hatvány „hiányzik” a hatványszabály eredményei közül. Az $x^n$ deriváltja $n x^{n-1}$, így $x^{-1}$ csak $n = 0$-ból jöhetne, de $n=0$-nál a szorzó nulla. Az $1/x$ függvény mégis derivált: a logaritmusé.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Deriválási szabályok</h2>
+<p>Az elemi függvényekből összeadással, szorzással, osztással és egymásba helyettesítéssel építjük fel a bonyolultabb függvényeket. Mindegyik műveletre van egy szabály, és ezekből már bármelyik ilyen függvény deriváltja megkapható.</p>
+
+<h3>Konstansszoros és összeg</h3>
+<p>Ha $f$ és $g$ deriválható, $c$ pedig állandó, akkor a különbségi hányadosokra $\dfrac{\Delta(cf)}{h} = c\,\dfrac{\Delta f}{h}$ és $\dfrac{\Delta(f+g)}{h} = \dfrac{\Delta f}{h} + \dfrac{\Delta g}{h}$. A határérték-szabályokból:</p>
+<div class="box law" data-title="Linearitás">
+$$(c\,f)' = c\,f', \qquad (f \pm g)' = f' \pm g'.$$
+</div>
+<p>Ezzel minden polinom deriválható, például $\left(4x^3 - 5x^2 + 7x - 2\right)' = 12x^2 - 10x + 7$. A fizikából ismert mozgásra:</p>
+$$\begin{gathered}x(t) = x_0 + v_0 t + \frac a2 t^2 \\ \Longrightarrow\quad \dot x = v_0 + a t,\qquad \ddot x = a.\end{gathered}$$
+<p>Ez az <a href="../L2/L2-mech-02-egyenletesen-gyorsulo-mozgas.html">egyenletesen változó mozgás</a> sebesség–idő képlete és a gyorsulás. Most a helyfüggvényből deriválással kaptuk meg őket.</p>
+
+<h3>A szorzatszabály</h3>
+<p>Ha $x$ $h$-val változik, akkor $f$ értéke $\Delta f$-fel, $g$ értéke $\Delta g$-vel változik. A szorzat megváltozása:</p>
+$$\begin{aligned}\Delta(fg) &amp;= (f+\Delta f)(g+\Delta g) - fg \\ &amp;= \Delta f\cdot g + f\cdot\Delta g + \Delta f\cdot\Delta g.\end{aligned}$$
+<p>Ezt az 5. ábra egy téglalap területének megváltozásaként mutatja. Osszunk $h$-val:</p>
+$$\begin{aligned}\frac{\Delta(fg)}{h} &amp;= \frac{\Delta f}{h}\,g + f\,\frac{\Delta g}{h} + \frac{\Delta f}{h}\,\Delta g \\ &amp;\longrightarrow f'g + fg' + f'\cdot 0.\end{aligned}$$
+<p>Az utolsó tag eltűnik, mert ha $h\to0$, akkor $\Delta g \to 0$: egy deriválható függvény folytonos is, hiszen $\Delta g = \dfrac{\Delta g}{h}\cdot h \to g'\cdot 0 = 0$.</p>
+
+<figure class="fig" id="f-szorzat"><figcaption>5. ábra. A szorzatszabály geometriai jelentése. Ha az $f$ és $g$ oldalú téglalap oldalai $\Delta f$-fel és $\Delta g$-vel nőnek, a terület két csíkkal ($g\,\Delta f$ és $f\,\Delta g$) és egy kis sarokkal ($\Delta f\,\Delta g$) nő. A sarok kicsiny mennyiségek szorzata, ezért a határátmenetben elhanyagolható.</figcaption></figure>
+<script>
+Fig.make('#f-szorzat', { x: [-1.5, 7.6], y: [-1.3, 4.35], width: 480 }, f => {
+  const W = 5, H = 3, dW = 1.6, dH = 1.0;
+  f.rect([0, 0], W, H, { fill: 'blue', fillOpacity: 0.14, width: 1.8 });
+  f.rect([W, 0], dW, H, { fill: 'green', fillOpacity: 0.25, width: 1.5 });
+  f.rect([0, H], W, dH, { fill: 'orange', fillOpacity: 0.25, width: 1.5 });
+  f.rect([W, H], dW, dH, { fill: 'red', fillOpacity: 0.3, width: 1.5 });
+  f.text([W / 2, H / 2], 'f\\cdot g', { size: 20 });
+  f.text([W + dW / 2, H / 2], 'g\\,\\Delta f', { size: 17, color: 'green' });
+  f.text([W / 2, H + dH / 2], 'f\\,\\Delta g', { size: 17, color: 'orange' });
+  f.text([W + dW / 2, H + dH / 2], '\\Delta f\\,\\Delta g', { size: 14, color: 'red' });
+  f.dim([0, 0], [W, 0], 'f', { offset: -0.55 });
+  f.dim([W, 0], [W + dW, 0], '\\Delta f', { offset: -0.55 });
+  f.dim([0, 0], [0, H], 'g', { offset: 0.55 });
+  f.dim([0, H], [0, H + dH], '\\Delta g', { offset: 0.55 });
+});
+</script>
+
+<div class="box law" data-title="Szorzatszabály">
+$$(f\cdot g)' = f'\cdot g + f\cdot g'.$$
+</div>
+<p>Példák: $\left(x^2\sin x\right)' = 2x\sin x + x^2\cos x$, és $\left(x\,\e^x\right)' = \e^x + x\,\e^x = (1+x)\,\e^x$.</p>
+
+<div class="box warn">
+<p>$(fg)' \ne f'g'$! Ez a „szabály” már a legegyszerűbb esetben is hamis: $(x\cdot x)' = (x^2)' = 2x$, míg $x'\cdot x' = 1$. A téglalapnál is látszik: a terület növekedése a két <em>csík</em> összege, nem a két oldalnövekmény szorzata.</p>
+</div>
+
+<h3>A hányadosszabály</h3>
+<p>Először az $1/g$ függvényt deriváljuk (ahol $g \ne 0$). Közös nevezőre hozással:</p>
+$$\begin{aligned}&amp;\frac{1}{h}\left(\frac{1}{g(x+h)} - \frac{1}{g(x)}\right) \\ &amp;= -\frac{g(x+h)-g(x)}{h}\cdot\frac{1}{g(x+h)\,g(x)} \\ &amp;\longrightarrow -\frac{g'(x)}{g(x)^2}.\end{aligned}$$
+<p>Most írjuk fel az $f/g$ hányadost $f\cdot(1/g)$ szorzatként, és alkalmazzuk a szorzatszabályt: $\left(\dfrac fg\right)' = \dfrac{f'}{g} - \dfrac{f g'}{g^2}$. Közös nevezőre hozva:</p>
+<div class="box law" data-title="Hányadosszabály">
+$$\left(\frac fg\right)' = \frac{f'g - f g'}{g^2},$$
+<p>speciálisan</p>
+$$\left(\frac1g\right)' = -\frac{g'}{g^2}.$$
+</div>
+
+<div class="box example" data-title="A tangens és a negatív kitevős hatványok">
+<p>(a) Deriváljuk a $\operatorname{tg} x = \sin x/\cos x$ függvényt! (b) Igazoljuk, hogy $(x^{-n})' = -n\,x^{-n-1}$ minden pozitív egész $n$-re!</p>
+<p><strong>Megoldás.</strong> (a) A hányadosszabállyal, a $\sin^2 x + \cos^2 x = 1$ azonosságot felhasználva:</p>
+$$\begin{aligned}(\operatorname{tg} x)' &amp;= \frac{\cos x\cdot\cos x - \sin x\cdot(-\sin x)}{\cos^2 x} \\ &amp;= \frac{1}{\cos^2 x} = 1 + \operatorname{tg}^2 x.\end{aligned}$$
+<p>A $0$-ban ez $1$, tehát az érintő ott az $y = x$ egyenes. Ez összhangban van a $\operatorname{tg} x \approx x$ közelítéssel.</p>
+<p>(b) $x^{-n} = 1/x^n$, így $\left(x^{-n}\right)' = -\dfrac{n x^{n-1}}{x^{2n}} = -n\,x^{-n-1}$. Ez ugyanaz, mint a hatványszabály $-n$ kitevőre.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A láncszabály</h2>
+<p>A fizikában a legtöbb függvény <strong>összetett</strong>: egy függvénybe egy másik függvény értékét helyettesítjük. Ilyen a $\sin(\omega t)$, ahol a $\sin$-be az $\omega t$ kerül, az $\e^{-t/\tau}$, ahol az exponenciálisba $-t/\tau$, vagy a $\sqrt{1+x^2}$. Általánosan: $y = f(u)$, ahol $u = g(x)$, vagyis $y = f\big(g(x)\big)$. Itt $f$ a <em>külső</em>, $g$ a <em>belső</em> függvény.</p>
+<p>Ha $x$ $\Delta x$-szel változik, akkor $u$ $\Delta u$-val, $y$ pedig $\Delta y$-nal. Ha $\Delta u \ne 0$, bővíthetünk:</p>
+$$\frac{\Delta y}{\Delta x} = \frac{\Delta y}{\Delta u}\cdot\frac{\Delta u}{\Delta x}.$$
+<p>Ha $\Delta x \to 0$, akkor $\Delta u \to 0$ ($g$ folytonos), ezért a jobb oldal első tényezője $f'(u)$-hoz, a második $g'(x)$-hez tart.</p>
+<div class="box law" data-title="Láncszabály">
+$$\Big(f\big(g(x)\big)\Big)' = f'\big(g(x)\big)\cdot g'(x),$$
+<p>Leibniz-alakban:</p>
+$$\frac{\dd y}{\dd x} = \frac{\dd y}{\dd u}\cdot\frac{\dd u}{\dd x}.$$
+<p>Szóban: <em>a külső függvény deriváltja a belső függvény helyén, szorozva a belső függvény deriváltjával.</em></p>
+</div>
+<p>A Leibniz-alak úgy néz ki, mintha a $\dd u$-val egyszerűsítenénk. A differenciálok nyelvén ez pontos is: $\dd y = f'(u)\,\dd u$ és $\dd u = g'(x)\,\dd x$, tehát $\dd y = f'(u)\,g'(x)\,\dd x$. Szemléletesen ez olyan, mint egy fogaskerék-áttétel: ha $u$ háromszor olyan gyorsan változik, mint $x$, és $y$ kétszer olyan gyorsan, mint $u$, akkor $y$ hatszor olyan gyorsan változik, mint $x$.</p>
+<div class="box note">
+<p>A fenti indoklásban feltettük, hogy kis $\Delta x$-re $\Delta u \ne 0$. Ha $g$ egy szakaszon állandó, ez nem teljesül. Ilyenkor azonban mindkét oldal nulla, a szabály tehát akkor is igaz. Pontos bizonyítás minden esetre adható, de a lényegen nem változtat.</p>
+</div>
+
+<div class="box example" data-title="Láncszabály lépésről lépésre">
+<p>Deriváljuk: (a) $\sin(\omega t)$ az idő szerint; (b) $\e^{kx}$; (c) $(1+x)^n$; (d) $\sqrt{1+x^2}$!</p>
+<p><strong>Megoldás.</strong></p>
+<p>(a) Külső: $\sin u$, belső: $u = \omega t$. $\dfrac{\dd}{\dd t}\sin(\omega t) = \cos(\omega t)\cdot\omega$.</p>
+<p>(b) Külső: $\e^u$, belső: $u = kx$. $\left(\e^{kx}\right)' = \e^{kx}\cdot k$. Az $\e^{kx}$ változási sebessége tehát arányos a függvény értékével, $k$ arányossági tényezővel.</p>
+<p>(c) Külső: $u^n$, belső: $u = 1+x$. $\left((1+x)^n\right)' = n(1+x)^{n-1}\cdot 1$. A $0$-ban ez $n$, tehát az érintő $y = 1 + nx$. Ez az $(1+x)^n \approx 1 + nx$ közelítés.</p>
+<p>(d) Külső: $\sqrt u$, belső: $u = 1+x^2$. $\left(\sqrt{1+x^2}\right)' = \dfrac{1}{2\sqrt{1+x^2}}\cdot 2x = \dfrac{x}{\sqrt{1+x^2}}$.</p>
+</div>
+
+<h3>A hatványszabály tetszőleges kitevőre, és az $a^x$ deriváltja</h3>
+<p>Ha $x \gt 0$, akkor $x = \e^{\ln x}$, ezért bármely valós $a$ kitevőre $x^a = \e^{a\ln x}$. A láncszabállyal:</p>
+$$\left(x^a\right)' = \e^{a\ln x}\cdot\frac ax = x^a\cdot\frac ax = a\,x^{a-1}.$$
+<p>Ugyanígy $a^x = \e^{x\ln a}$, tehát</p>
+$$\left(a^x\right)' = \e^{x\ln a}\cdot\ln a = a^x\ln a.$$
+<p>Ez a táblázatban talált $\ln a$ szorzó.</p>
+
+
+<h3>Fizikai jelentés: $v = \dot x$, $a = \dot v$, $I = \dot Q$</h3>
+<p>Mostantól a pillanatnyi mennyiségeket deriváltként definiáljuk. Az L1–L2-ben tanult hányadosok ($v = \Delta x/\Delta t$, $a = \Delta v/\Delta t$, $I = \Delta Q/\Delta t$) az átlagos értéket adják meg; állandó sebesség, gyorsulás, áram esetén ezek egyeznek a pillanatnyival:</p>
+<div class="box def" data-title="Pillanatnyi mennyiségek deriválttal">
+$$v = \dot x = \frac{\dd x}{\dd t}, \qquad a = \dot v = \ddot x = \frac{\dd^2 x}{\dd t^2},$$
+$$I = \dot Q = \frac{\dd Q}{\dd t}, \qquad P = \dot W = \frac{\dd W}{\dd t}.$$
+<p>Itt $x$ a helykoordináta (előjelesen), $Q$ az áramköri elemen (a vezeték keresztmetszetén) a választott pozitív irányban áthaladt töltés, $W$ a végzett munka.</p>
+</div>
+
+<div class="box example" data-title="A harmonikus rezgés sebessége és gyorsulása">
+<p>Egy rezgő test kitérése $x(t) = A\sin(\omega t + \varphi_0)$. Határozzuk meg a sebességét és a gyorsulását! Mekkora a legnagyobb sebesség és gyorsulás, ha $A = 4\unit{cm}$ és a frekvencia $f = 2{,}5\unit{Hz}$?</p>
+<p><strong>Megoldás.</strong> A láncszabállyal (a belső függvény $\omega t + \varphi_0$, deriváltja $\omega$):</p>
+$$\begin{aligned}v(t) &amp;= \dot x = A\omega\cos(\omega t+\varphi_0), \\ a(t) &amp;= \dot v = -A\omega^2\sin(\omega t+\varphi_0) = -\omega^2 x(t).\end{aligned}$$
+<p>Az <a href="../L2/L2-rezg-01-harmonikus-rezges.html">L2-ben</a> az $a = -\omega^2 x$ összefüggést a körmozgás vetületéből kaptuk. Itt két sornyi deriválásból következik. A sebesség amplitúdója $A\omega$, a gyorsulásé $A\omega^2$. A számokkal $\omega = 2\pi f = 5\pi\unit{1/s} \approx 15{,}71\unit{1/s}$, így</p>
+$$\begin{aligned}v_{\max} &amp;= A\omega = 0{,}04\cdot 15{,}71\unit{m/s} \\ &amp;\approx 0{,}628\unit{m/s}, \\ a_{\max} &amp;= A\omega^2 = 0{,}04\cdot 246{,}7\unit{m/s^2} \\ &amp;\approx 9{,}87\unit{m/s^2}.\end{aligned}$$
+<p>(Ez éppen $g$ körüli érték. Ha a lap függőlegesen rezeg, a ráhelyezett pénzérme akkor válik el tőle a felső szélső helyzet közelében, ha $a_{\max} \gt g$: ott a lap gyorsabban gyorsul lefelé, mint ahogy az érme szabadon esne. Itt $9{,}87\unit{m/s^2} \gt 9{,}81\unit{m/s^2}$, tehát az érme éppen elkezd ugrálni.)</p>
+</div>
+
+<figure class="fig" id="f-rezges"><figcaption>6. ábra. A harmonikus rezgés kitérése, sebessége és gyorsulása ($A = 1$, $\varphi_0 = 0$). Az $x$ görbe érintőjének meredeksége (kék) a $v$ pillanatnyi értéke, a $v$ görbe érintőjének meredeksége (narancs) az $a$ pillanatnyi értéke. Nagyobb $\omega$-nál a $v$ amplitúdója $\omega$-szoros, az $a$-é $\omega^2$-szeres lesz.</figcaption></figure>
+<script>
+Fig.make('#f-rezges', { x: [-1.4, 13.6], y: [-2.7, 9.5], width: 620,
+  params: { t: { min: 0, max: 12.3, value: 1.2, step: 0.01, label: 't', unit: 's', animate: true, speed: 1 },
+            w: { min: 0.5, max: 1.5, value: 1, step: 0.05, label: '\\omega', unit: '1/s' } } }, (f, p) => {
+  const w = p.w, t = p.t;
+  const X = s => Math.sin(w * s), Vv = s => w * Math.cos(w * s), Aa = s => -w * w * Math.sin(w * s), J = s => -w * w * w * Math.cos(w * s);
+  const panels = [
+    { c: 8.05, amp: 1.25, fn: X, d: Vv, col: 'green', tcol: 'blue', lab: 'x' },
+    { c: 4.55, amp: 1.75, fn: Vv, d: Aa, col: 'blue', tcol: 'orange', lab: 'v = \\dot x' },
+    { c: 0, amp: 2.45, fn: Aa, d: null, col: 'orange', lab: 'a = \\dot v' } ];
+  f.line([t, -2.5], [t, 9.3], { color: 'muted', width: 1, dash: '3 3' });
+  for (const P of panels) {
+    f.axes({ origin: [0, P.c], xrange: [-0.3, 13.3], yrange: [P.c - P.amp, P.c + P.amp], xlabel: 't', xlabelAt: 'nw', ylabel: P.lab, originLabel: false });
+    f.plot(s => P.c + P.fn(s), { domain: [0, 12.3], color: P.col, width: 2.2 });
+    const Q = [t, P.c + P.fn(t)];
+    if (P.d) {
+      const m = P.d(t), L = 0.9 / Math.hypot(1, m);
+      f.line([Q[0] - L, Q[1] - L * m], [Q[0] + L, Q[1] + L * m], { color: P.tcol, width: 2.4 });
+    }
+    f.point(Q, { color: P.col, r: 4.5 });
+  }
+});
+</script>
+
+<div class="box example" data-title="A kondenzátor kisülési árama">
+<p>Egy $C = 100\unit{\mu F}$ kapacitású, $U_0 = 12\unit{V}$-ra töltött kondenzátort $t = 0$-kor $R = 10\unit{k\Omega}$-os ellenálláson keresztül kisütünk. Az <a href="../L3/L3-elek-02-kondenzatorok-rc-kor.html">RC-körről tanultak</a> szerint a töltése $Q(t) = Q_0\,\e^{-t/\tau}$, ahol $\tau = RC$. Mekkora az áram a kisülés kezdetén és $t = 1\unit{s}$-nál?</p>
+<p><strong>Megoldás.</strong> $\tau = RC = 10^4\cdot10^{-4} = 1\unit{s}$, $Q_0 = CU_0 = 1{,}2\unit{mC}$. Amennyi töltés a kondenzátorról elfolyik, annyi halad át az ellenálláson. Az ellenálláson átfolyó áram tehát a kondenzátor töltésének <em>csökkenési</em> sebessége: $I = -\dot Q$. A láncszabállyal (a belső függvény $-t/\tau$, deriváltja $-1/\tau$):</p>
+$$\begin{aligned}I(t) = -\dot Q &amp;= \frac{Q_0}{\tau}\,\e^{-t/\tau} \\ &amp;= \frac{Q(t)}{RC} = \frac{U_C(t)}{R}.\end{aligned}$$
+<p>Az áram minden pillanatban $U_C/R$, ahogy Ohm törvénye szerint lennie kell. A deriválás tehát visszaadja azt a fizikai feltevést, amelyből az exponenciális kisülést kaptuk. (Ha az áramot egyszerűen $\dot Q$-nak írnánk, negatív számot kapnánk: a negatív előjel azt jelzi, hogy a töltés a kondenzátorról elfolyik.) Számokkal: $I(0) = Q_0/\tau = 1{,}2\unit{mA}$, és $I(1\unit{s}) = 1{,}2\cdot\e^{-1}\unit{mA} \approx 0{,}441\unit{mA}$.</p>
+<p>Érdemes megjegyezni a $\tau$ geometriai jelentését is (7. ábra): a $Q(t)$ görbe $t = 0$-beli érintője, $Q_0 - (Q_0/\tau)\,t$, éppen $t = \tau$-nál metszi a nulla szintet. Ha az áram a kezdeti értéken maradna, a kondenzátor $\tau$ idő alatt kisülne.</p>
+</div>
+
+<figure class="fig" id="f-kisules"><figcaption>7. ábra. A kondenzátor töltése kisülés közben ($Q_0 = 1{,}2\unit{mC}$, $\tau = 1\unit{s}$). A $t = 0$-beli érintő (zöld szaggatott) $t = \tau$-nál metszi a nulla szintet. A piros érintő meredeksége a csúszkával beállított pillanatban $\dot Q$, az áram $I = -\dot Q$. Figyeld meg: bármelyik pontban húzott érintő éppen $\tau$ idővel később éri el a nullát.</figcaption></figure>
+<script>
+Fig.make('#f-kisules', { x: [-0.7, 5.6], y: [-0.42, 1.75], width: 540, height: 340,
+  params: { t: { min: 0, max: 3, value: 0.7, step: 0.01, label: 't', unit: 's' } } }, (f, p) => {
+  const Q0 = 1.2, tau = 1, Q = s => Q0 * Math.exp(-s / tau), t = p.t, q = Q(t);
+  const c = v => v.toFixed(3).replace('.', '{,}');
+  f.axes({ xticks: [1, 2, 3, 4, 5], yticks: [0.4, 0.8, 1.2], grid: false, tickFormat: v => (v === 1 ? '\\tau' : String(v).replace('.', '{,}')),
+           xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'nw', ylabel: 'Q\\,(\\mathrm{mC})' });
+  f.plot(Q, { domain: [0, 5.3], color: 'blue', width: 2.4 });
+  f.line([0, Q0], [tau, 0], { color: 'green', width: 2, dash: '7 5' });
+  f.point([tau, 0], { color: 'green', r: 4 });
+  const s0 = Math.max(t - 0.45, t + tau - 1.4 * tau / q, 0);
+  f.line([s0, q * (1 - (s0 - t) / tau)], [t + tau, 0], { color: 'red', width: 2 });
+  f.line([t, 0], [t, q], { color: 'muted', width: 1, dash: '3 3' });
+  f.point([t, q], { color: 'red', r: 5 });
+  f.point([t + tau, 0], { color: 'red', r: 3.5 });
+  f.dim([t, 0], [t + tau, 0], '\\tau', { offset: -0.24, color: 'red' });
+  f.text([2.2, 1.36], '\\dot Q(t) = ' + c(-q / tau).replace('-', '−') + '\\,\\mathrm{mA}', { anchor: 'e', size: 15, color: 'red', bg: true });
+  f.text([2.2, 1.12], 'I = -\\dot Q = ' + c(q / tau) + '\\,\\mathrm{mA}', { anchor: 'e', size: 15, bg: true });
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Implicit deriválás és összefüggő változási sebességek</h2>
+<p>Néha két mennyiség között csak egy <strong>egyenlet</strong> teremt kapcsolatot, és nem fejezzük ki (vagy nem tudjuk kifejezni) egyiket a másik függvényeként. Ilyenkor az egyenlet mindkét oldalát deriváljuk, és $y$-t $x$ függvényének tekintjük: ahol $y$ szerepel, ott a láncszabály miatt megjelenik $y'$. Például</p>
+$$\frac{\dd}{\dd x}\left(y^2\right) = 2y\,y', \qquad \frac{\dd}{\dd x}\left(\e^{y}\right) = \e^{y}\,y',$$
+$$\frac{\dd}{\dd x}\left(xy\right) = y + x\,y'.$$
+<p>Ez az <strong>implicit deriválás</strong>.</p>
+
+<div class="box example" data-title="Kör érintője és a logaritmus újra">
+<p>(a) Határozzuk meg az $x^2 + y^2 = R^2$ körön az érintő meredekségét! (b) Deriváljuk implicit módon az $y = \ln x$ függvényt!</p>
+<p><strong>Megoldás.</strong> (a) Deriváljuk mindkét oldalt $x$ szerint: $2x + 2y\,y' = 0$, tehát $y' = -x/y$ (ahol $y \ne 0$). A középpontból a pontba mutató sugár meredeksége $y/x$. A két meredekség szorzata $-1$, tehát az érintő merőleges a sugárra, ahogy a geometriából tudjuk.</p>
+<p>(b) Ha $y = \ln x$, akkor $\e^y = x$. Deriválva ($x$ szerint, a bal oldalon a láncszabállyal): $\e^y\,y' = 1$, tehát $y' = 1/\e^y = 1/x$. Ez ugyanaz, mint amit a definícióból kaptunk. Ugyanígy járhatunk el mindig, ha $y$-t egy $f(y) = x$ egyenlet határozza meg: deriválva $f'(y)\,y' = 1$, azaz $y' = 1/f'(y)$.</p>
+</div>
+
+<h3>Összefüggő változási sebességek</h3>
+<p>Ha két, időben változó mennyiség között minden pillanatban fennáll egy összefüggés, akkor az összefüggést <strong>az idő szerint</strong> deriválva a változási sebességeik közötti kapcsolatot kapjuk. Ez a fizikában a <em>kényszerfeltételek</em> kezelésének alapja.</p>
+
+<div class="box example" data-title="Csúszó létra">
+<p>Egy $\ell = 5\unit{m}$ hosszú létra függőleges falnak támaszkodik. Alsó végét $0{,}4\unit{m/s}$ sebességgel húzzuk el a faltól. Milyen gyorsan mozog a létra felső vége abban a pillanatban, amikor az alsó vég $3\unit{m}$-re van a faltól?</p>
+<p><strong>Megoldás.</strong> Legyen az alsó vég távolsága a faltól $x(t)$, a felső vég magassága $y(t)$. Pitagorasz-tétele minden pillanatban érvényes:</p>
+$$x^2 + y^2 = \ell^2.$$
+<p>Deriváljuk mindkét oldalt az idő szerint ($\ell$ állandó):</p>
+$$2x\dot x + 2y\dot y = 0 \quad\Longrightarrow\quad \dot y = -\frac xy\,\dot x.$$
+<p>A kérdéses pillanatban $x = 3\unit{m}$, $y = \sqrt{25 - 9} = 4\unit{m}$, $\dot x = 0{,}4\unit{m/s}$, tehát</p>
+$$\dot y = -\frac34\cdot 0{,}4\unit{m/s} = -0{,}3\unit{m/s}.$$
+<p>A felső vég $0{,}3\unit{m/s}$ sebességgel csúszik lefelé. Ha a létra a földhöz közeledik ($y \to 0$), a képlet szerint $\abs{\dot y} \to \infty$. Ez lehetetlen. Valójában a létra teteje már korábban elválik a faltól, mert a fal nem tudja „húzni”. Ennek a pontos dinamikáját egy <a href="../L4/L4-mech-01-kinematika-derivalttal.html">későbbi leckében</a> vizsgáljuk.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Szélsőérték, második derivált, konvexitás</h2>
+
+<h3>Növekedés és fogyás</h3>
+<p>Ha egy szakasz minden pontjában $f'(x) \gt 0$, akkor ott minden érintő emelkedik, és a függvény <strong>szigorúan nő</strong>. Ha $f'(x) \lt 0$, akkor szigorúan csökken. (A pontos bizonyításhoz a Lagrange-féle középértéktétel kell. Ez kimondja, hogy minden húrral párhuzamos érintő is van valahol a két végpont között.)</p>
+
+<h3>Szélsőérték: ahol az érintő vízszintes</h3>
+<p>Tegyük fel, hogy $f$-nek egy belső $x_0$ pontban <strong>helyi maximuma</strong> van: a közelben sehol sem nagyobb, mint $f(x_0)$. Ekkor a jobbra induló húrok meredeksége $\le 0$ (lefelé vagy vízszintesen mennek), a balra induló húroké pedig $\ge 0$. Ha a függvény deriválható, a két oldali határérték egyenlő, ez csak úgy lehet, hogy</p>
+$$f'(x_0) = 0.$$
+<p>Helyi minimumnál ugyanígy. Ez a feltétel tehát <strong>szükséges</strong>, de nem <strong>elégséges</strong>. Az $f(x) = x^3$ függvénynek $f'(0) = 0$, mégsem szélsőértéke a $0$, mert a függvény mindvégig nő. Hogy egy $f'(x_0) = 0$ pont (<em>stacionárius pont</em>) valóban szélsőérték-e, kétféleképpen dönthetjük el:</p>
+<ul>
+  <li><strong>előjelváltás:</strong> ha $f'$ az $x_0$-ban pozitívból negatívba vált, ott maximum van, ha negatívból pozitívba, minimum;</li>
+  <li><strong>második derivált:</strong> ha $f''(x_0) \lt 0$, akkor maximum, ha $f''(x_0) \gt 0$, akkor minimum. Ha $f''(x_0) = 0$, ez a próba nem dönt.</li>
+</ul>
+<p>A második próba az elsőből következik. Az $f''$ az $f'$ deriváltja, ezért ha $f''(x_0) \lt 0$, akkor (az előző pont szerint, $f'$-re alkalmazva) $f'$ csökken $x_0$ körül. Mivel $f'(x_0) = 0$, az $f'$ előtte pozitív, utána negatív: az előjelváltás szerint ez maximum. Ha $f''(x_0) \gt 0$, ugyanígy minimum adódik.</p>
+
+<h3>Konvexitás és inflexiós pont</h3>
+<p>Ha egy szakaszon $f'' \gt 0$, akkor ott $f'$ nő: a meredekség balról jobbra haladva egyre nagyobb, a grafikon <strong>felfelé hajlik</strong>. Az ilyen függvényt <strong>konvexnek</strong> nevezzük. A konvex grafikon az érintői fölött halad, és bármely húrja a grafikon fölött van. Ha $f'' \lt 0$, a grafikon lefelé hajlik: a függvény <strong>konkáv</strong>. Az a pont, ahol a konvexitás iránya megváltozik ($f''$ előjelet vált), az <strong>inflexiós pont</strong>. Itt az érintő „átmetszi” a görbét.</p>
+
+<figure class="fig" id="f-szelso"><figcaption>8. ábra. Az $f(x) = 0{,}15x^3 - 1{,}35x$ függvény. Konkáv szakasza lila, konvex szakasza türkiz. Az érintő zöld, ahol a függvény nő ($f' \gt 0$), és piros, ahol csökken. A maximumnál és a minimumnál az érintő vízszintes. Az érintő vékony szaggatott meghosszabbításán látszik, hogy a konvex szakaszon a görbe az érintő fölött, a konkávon alatta halad, az inflexiós pontban pedig az érintő átmetszi a görbét.</figcaption></figure>
+<script>
+Fig.make('#f-szelso', { x: [-4.1, 4.3], y: [-2.4, 3.4], width: 580,
+  params: { x0: { min: -3.4, max: 3.4, value: -2.6, step: 0.02, label: 'x_0', animate: true, speed: 0.8 } } }, (f, p) => {
+  const F = x => 0.15 * x ** 3 - 1.35 * x, D = x => 0.45 * x * x - 1.35, D2 = x => 0.9 * x;
+  const c = v => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2).replace('.', '{,}').replace('-', '−');
+  f.axes({ xlabel: 'x', xlabelAt: 'nw', ylabel: 'y', originLabel: false });
+  f.plot(F, { domain: [-3.55, 0], color: 'purple', width: 2.8 });
+  f.plot(F, { domain: [0, 3.55], color: 'teal', width: 2.8 });
+  const r3 = Math.sqrt(3);
+  f.point([-r3, F(-r3)], { label: '\\text{max}', at: 'n' });
+  f.point([r3, F(r3)], { label: '\\text{min}', at: 's' });
+  f.point([0, 0], { hollow: true, r: 5 });
+  f.text([0.15, 0.15], '\\text{inflexiós pont}', { anchor: 'ne', size: 14 });
+  f.text([-1.9, -1.2], "\\text{konkáv: } f'' \\lt 0", { anchor: 'c', color: 'purple', size: 15 });
+  f.text([1.9, 1.2], "\\text{konvex: } f'' \\gt 0", { anchor: 'c', color: 'teal', size: 15 });
+  const x0 = p.x0, m = D(x0), L = 0.95 / Math.hypot(1, m), P = [x0, F(x0)];
+  const tc = Math.abs(m) < 0.03 ? 'fg' : (m > 0 ? 'green' : 'red');
+  // hosszú, vékony érintő a látható tartományra vágva
+  const tl = x => P[1] + m * (x - x0), yl = -2.3, yh = 3.3;
+  let ta = -4.0, tb = 4.2;
+  if (Math.abs(m) > 1e-9) { const xa = x0 + (yl - P[1]) / m, xb = x0 + (yh - P[1]) / m; ta = Math.max(ta, Math.min(xa, xb)); tb = Math.min(tb, Math.max(xa, xb)); }
+  f.line([ta, tl(ta)], [tb, tl(tb)], { color: tc, width: 1.3, dash: '6 4' });
+  f.line([P[0] - L, P[1] - L * m], [P[0] + L, P[1] + L * m], { color: tc, width: 2.4 });
+  f.point(P, { color: tc, r: 5 });
+  const s1 = Math.abs(m) < 0.03 ? '\\ (\\text{vízszintes érintő})' : (m > 0 ? '\\ (\\text{nő})' : '\\ (\\text{csökken})');
+  const s2 = Math.abs(D2(x0)) < 0.01 ? '' : (D2(x0) > 0 ? '\\ (\\text{konvex})' : '\\ (\\text{konkáv})');
+  f.text([0.55, 3.15], "f'(x_0) = " + c(m) + s1, { anchor: 'e', size: 15, color: tc, bg: true });
+  f.text([0.55, 2.62], "f''(x_0) = " + c(D2(x0)) + s2, { anchor: 'e', size: 15, bg: true });
+});
+</script>
+
+<div class="box law" data-title="Szélsőérték-feladatok receptje">
+<ol>
+  <li>Írd fel a vizsgált mennyiséget <strong>egyetlen</strong> változó függvényeként. A többi változót a feltételekből (kényszerekből) fejezd ki.</li>
+  <li>Állapítsd meg a változó fizikailag értelmes tartományát.</li>
+  <li>Oldd meg az $f'(x) = 0$ egyenletet.</li>
+  <li>Döntsd el, hogy maximum vagy minimum ($f''$ előjele vagy $f'$ előjelváltása). Hasonlítsd össze a tartomány <strong>végpontjaiban</strong> felvett értékekkel is.</li>
+  <li>Ellenőrizd az eredményt: van-e fizikai értelme, jó-e a határesetekben?</li>
+</ol>
+</div>
+
+<div class="box warn">
+<p>(1) Két változó van még a képletben, és a tanuló az egyiket „állandónak” tekintve deriválja, pedig a kényszer szerint az is változik. Előbb ki kell küszöbölni! (2) Az $f' = 0$ megoldását ellenőrzés nélkül maximumnak tekinteni. Lehet minimum vagy inflexió is. (3) A végpontok elfelejtése: egy zárt tartományon a legnagyobb érték lehet a végponton is, ahol $f' \ne 0$.</p>
+</div>
+
+<div class="box example" data-title="A maximális hajítási távolság">
+<p>Sík terepen $v_0$ kezdősebességgel, a vízszintessel $\alpha$ szöget bezárva hajítunk el egy testet (közegellenállás nincs). Melyik szögnél lesz a legnagyobb a hajítási távolság?</p>
+<p><strong>Megoldás.</strong> A <a href="../L2/L2-mech-04-hajitasok.html">ferde hajításnál</a> levezettük: $d(\alpha) = \dfrac{v_0^2}{g}\sin 2\alpha$, ahol $0 \le \alpha \le \pi/2$. A láncszabállyal</p>
+$$d'(\alpha) = \frac{2v_0^2}{g}\cos 2\alpha = 0,$$
+<p>ebből $2\alpha = \pi/2$, azaz $\alpha = \pi/4 = 45^\circ$.</p>
+<p>A második derivált $d''(\alpha) = -\dfrac{4v_0^2}{g}\sin 2\alpha$, ez $45^\circ$-nál negatív, tehát maximum. A végpontokon ($0^\circ$, $90^\circ$) $d = 0$. A legnagyobb távolság $d_{\max} = v_0^2/g$.</p>
+<p>Itt a deriválás nélkül is célba értünk ($\sin 2\alpha \le 1$). A módszer ereje ott mutatkozik meg, ahol nincs ilyen trükk. Ilyen a magasból vagy lejtőre történő hajítás: lásd a 11. és 12. feladatot!</p>
+</div>
+
+<div class="box example" data-title="A legrövidebb idő: a vízimentő">
+<p>A vízimentő az $A$ pontban áll a homokon, $a$ távolságra a parttól. Egy bajba jutott fürdőző a $B$ pontban van a vízben, $b$ távolságra a parttól. A két pont parttal párhuzamos távolsága $L$. A homokon $v_1$, a vízben $v_2$ sebességgel halad ($v_2 \lt v_1$). Hol érje el a vizet, hogy a lehető leghamarabb odaérjen?</p>
+<p><strong>Megoldás.</strong> Legyen a vízbe lépés $P$ pontjának távolsága a parton $x$, az $A$ pont parti vetületétől mérve (9. ábra). Az idő:</p>
+$$T(x) = \frac{\sqrt{a^2+x^2}}{v_1} + \frac{\sqrt{b^2+(L-x)^2}}{v_2},$$
+<p>ahol $0 \le x \le L$.</p>
+<p>Deriválva (láncszabály, mint a $\sqrt{1+x^2}$ példában; a második tagnál a belső függvény deriváltja $-2(L-x)$):</p>
+$$\begin{aligned}T'(x) &amp;= \frac{x}{v_1\sqrt{a^2+x^2}} - \frac{L-x}{v_2\sqrt{b^2+(L-x)^2}} \\ &amp;= \frac{\sin\alpha_1}{v_1} - \frac{\sin\alpha_2}{v_2},\end{aligned}$$
+<p>ahol $\alpha_1$ és $\alpha_2$ az út két szakaszának a partra merőleges egyenessel bezárt szöge (9. ábra). $x$ növelésével $\sin\alpha_1$ nő, $\sin\alpha_2$ csökken, tehát $T'$ szigorúan nő. $T'(0) \lt 0$ és $T'(L) \gt 0$, ezért egyetlen helyen lesz $T' = 0$, és ott $T$ minimális:</p>
+$$\boxed{\ \frac{\sin\alpha_1}{v_1} = \frac{\sin\alpha_2}{v_2}\ }$$
+<p>Ez pontosan a fénytörés <a href="../L2/L2-opt-01-geometriai-optika.html">Snellius–Descartes-törvénye</a>. Az $n = c/v$ törésmutatóval: $n_1\sin\alpha_1 = n_2\sin\alpha_2$. A fény két pont között úgy törik meg, hogy a lehető legrövidebb idő alatt jusson el egyikből a másikba (<em>Fermat-elv</em>, lásd a <a href="../L4/L4-opt-01-fermat-geometriai-optika.html">Fermat-elvről szóló leckét</a>). A vízimentőnek tehát nem az egyenes úton kell haladnia, hanem tovább kell futnia a homokon, ahol gyorsabb.</p>
+<p>Az ábra adataival ($a = 20\unit{m}$, $b = 15\unit{m}$, $L = 40\unit{m}$, $v_1 = 6\unit{m/s}$, $v_2 = 2\unit{m/s}$) az optimum $x \approx 35{,}4\unit{m}$-nél van, ahol $T_{\min} \approx 14{,}62\unit{s}$. Az egyenes út ($x = La/(a+b) \approx 22{,}9\unit{m}$) ideje $16{,}45\unit{s}$. A $T'(x) = 0$ egyenlet $x$-re általában negyedfokú, ezért numerikusan oldjuk meg: a csúszkával is megkereshető.</p>
+</div>
+
+<figure class="fig" id="f-mento"><figcaption>9. ábra. Fent: a vízimentő útja az $A$ pontból a $B$ pontba. Az $x$ távolságot az $A$ pont parti vetületétől (kis karika) mérjük. Lent: az út $T$ ideje a vízbe lépés $x$ helyének függvényében. Mozgasd az $x$ csúszkát! A minimumnál a két $\sin\alpha/v$ hányados egyenlő.</figcaption></figure>
+<script>
+Fig.make('#f-mento', { x: [-9, 50], y: [-56, 27], width: 480,
+  params: { x: { min: 0, max: 40, value: 22, step: 0.1, label: 'x', unit: 'm' } } }, (f, p) => {
+  const a = 20, b = 15, L = 40, v1 = 6, v2 = 2, x = p.x;
+  const T = s => Math.hypot(s, a) / v1 + Math.hypot(L - s, b) / v2;
+  const c = (v, n) => v.toFixed(n).replace('.', '{,}');
+  // felső panel: part
+  f.rect([-8.5, 0], 58, 26, { fill: 'yellow', fillOpacity: 0.13, color: 'none' });
+  f.rect([-8.5, -22], 58, 22, { fill: 'blue', fillOpacity: 0.12, color: 'none' });
+  f.line([-8.5, 0], [49.5, 0], { color: 'blue', width: 1.6 });
+  f.text([-8.5, 26], '\\text{homok: } v_1', { anchor: 'se', size: 14, offset: 3 });
+  f.text([-8.5, -9], '\\text{víz: } v_2', { anchor: 'se', size: 14, offset: 3 });
+  const A = [0, a], B = [L, -b], P = [x, 0];
+  f.dim([0, 0], [0, a], 'a', { offset: 3.5 });
+  f.dim([L, 0], [L, -b], 'b', { offset: 3.5 });
+  f.dim([0, 0], [L, 0], 'L', { offset: -18 });
+  if (x > 2.5) f.dim([0, 0], [x, 0], 'x', { offset: -4, color: 'red' });
+  f.point([0, 0], { hollow: true, r: 3.5 });
+  f.point([L, 0], { hollow: true, r: 3.5 });
+  f.line([x, 13], [x, -12], { color: 'muted', width: 1.1, dash: '5 4' });
+  f.line(A, P, { color: 'red', width: 2.4 });
+  f.line(P, B, { color: 'red', width: 2.4 });
+  if (x > 0.8) f.angle(P, [x, 10], A, { label: '\\alpha_1', r: 5.5 });
+  if (x < L - 0.8) f.angle(P, [x, -10], B, { label: '\\alpha_2', r: 5.5 });
+  f.point(A, { label: 'A', at: 'ne' });
+  f.point(B, { label: 'B', at: 'sw' });
+  f.point(P, { label: 'P', at: 'ne', color: 'red' });
+  // alsó panel: T(x) grafikon, ugyanazzal a vízszintes léptékkel
+  const gy = t => -52 + (t - 12) * 1.5, y0 = gy(12);
+  f.arrow([0, y0], [45, y0], { width: 1.5, head: 9 });
+  f.arrow([0, y0], [0, gy(26.5)], { width: 1.5, head: 9 });
+  for (const s of [10, 20, 30, 40]) { f.line([s, y0 - 0.5], [s, y0 + 0.5], { width: 1.2 }); f.text([s, y0], String(s), { anchor: 's', size: 13, offset: 9 }); }
+  for (const t of [15, 20, 25]) { f.line([-0.5, gy(t)], [0.5, gy(t)], { width: 1.2 }); f.text([0, gy(t)], String(t), { anchor: 'w', size: 13, offset: 9 }); f.line([0, gy(t)], [42, gy(t)], { color: 'grid', width: 1 }); }
+  f.text([0, y0], '12', { anchor: 'w', size: 13, offset: 9 });
+  f.text([0, gy(26.5)], 'T\\,(\\mathrm{s})', { anchor: 'ne', size: 14, offset: 8 });
+  f.text([45, y0], 'x\\,(\\mathrm{m})', { anchor: 's', size: 14, offset: 9 });
+  const pts = []; for (let i = 0; i <= 200; i++) { const s = L * i / 200; pts.push([s, gy(T(s))]); }
+  f.polyline(pts, { color: 'blue', width: 2.2 });
+  const xo = 35.449;
+  f.line([xo, y0], [xo, gy(T(xo))], { color: 'muted', width: 1, dash: '3 3' });
+  f.point([xo, gy(T(xo))], { color: 'blue', r: 3.5 });
+  f.text([xo, gy(T(xo))], 'T_{\\min}', { anchor: 'n', size: 14, color: 'blue', offset: 9 });
+  f.line([x, y0], [x, gy(T(x))], { color: 'red', width: 1, dash: '3 3' });
+  f.point([x, gy(T(x))], { color: 'red', r: 5 });
+  const s1 = x / Math.hypot(x, a), s2 = (L - x) / Math.hypot(L - x, b);
+  f.text([17, gy(25)], 'T = ' + c(T(x), 2) + '\\,\\mathrm{s}', { anchor: 'e', size: 15, bg: true });
+  f.text([17, gy(22.6)], '\\sin\\alpha_1/v_1 = ' + c(s1 / v1, 4), { anchor: 'e', size: 14, bg: true });
+  f.text([17, gy(20.4)], '\\sin\\alpha_2/v_2 = ' + c(s2 / v2, 4), { anchor: 'e', size: 14, bg: true });
+});
+</script>
+
+<div class="box example" data-title="Teljesítményillesztés">
+<p>Egy $\varepsilon$ elektromotoros erejű, $r$ belső ellenállású telepre $R$ ellenállású fogyasztót kapcsolunk. Mekkora $R$ mellett lesz a fogyasztón a teljesítmény a legnagyobb? Mennyi ez $\varepsilon = 12\unit{V}$, $r = 2\unit{\Omega}$ esetén?</p>
+<p><strong>Megoldás.</strong> Az áram $I = \varepsilon/(R+r)$, a fogyasztó teljesítménye</p>
+$$P(R) = I^2 R = \frac{\varepsilon^2 R}{(R+r)^2}, \qquad R \ge 0.$$
+<p>A hányadosszabállyal (a nevező deriváltja $\big((R+r)^2\big)' = 2(R+r)$):</p>
+$$\begin{aligned}P'(R) &amp;= \varepsilon^2\,\frac{(R+r)^2 - R\cdot 2(R+r)}{(R+r)^4} \\ &amp;= \varepsilon^2\,\frac{r - R}{(R+r)^3}.\end{aligned}$$
+<p>$P' = 0$ egyedül $R = r$-nél teljesül. $R \lt r$ esetén $P' \gt 0$, $R \gt r$ esetén $P' \lt 0$, tehát ez maximum. A határesetekben ($R = 0$ rövidzár, $R \to \infty$ szakadás) a teljesítmény nulla. A maximum:</p>
+$$P_{\max} = \frac{\varepsilon^2 r}{(2r)^2} = \frac{\varepsilon^2}{4r} = \frac{144}{8}\unit{W} = 18\unit{W}.$$
+<p>Ugyanezt az eredményt az <a href="../L3/L3-elek-03-halozatok-meromuszerek.html">L3-ban</a> a $P(I) = \varepsilon I - rI^2$ parabola csúcspontjából kaptuk. A deriválással azonban közvetlenül $R$ szerint dolgozhatunk, és nem kell ügyes változócserét találni. Illesztéskor a hatásfok $\eta = R/(R+r) = 50\%$: a teljesítmény fele a telepben hővé válik. Ezért az erőművek távol vannak az illesztéstől (ott a hatásfok fontos). Antennáknál és erősítőknél viszont a jel teljesítménye számít, ott illesztést alkalmaznak.</p>
+</div>
+
+<figure class="fig" id="f-illesztes"><figcaption>10. ábra. A fogyasztó teljesítménye a terhelő ellenállás függvényében ($\varepsilon = 12\unit{V}$, $r = 2\unit{\Omega}$). A maximum $R = r$-nél van, ahol az érintő vízszintes.</figcaption></figure>
+<script>
+Fig.make('#f-illesztes', { x: [-2.6, 22.8], y: [-3.2, 23.5], width: 560, height: 320 }, f => {
+  const e = 12, r = 2, P = R => e * e * R / ((R + r) ** 2);
+  f.axes({ xticks: 4, yticks: 5, grid: true, xlabel: 'R\\,(\\Omega)', xlabelAt: 'nw', ylabel: 'P\\,(\\mathrm{W})' });
+  f.plot(P, { domain: [0, 21.5], color: 'blue', width: 2.5 });
+  f.line([0, 18], [2, 18], { color: 'red', width: 1.2, dash: '4 3' });
+  f.line([2, 0], [2, 18], { color: 'red', width: 1.2, dash: '4 3' });
+  f.line([-0.3, 18], [5.5, 18], { color: 'green', width: 2 });
+  f.point([2, 18], { color: 'red', r: 5 });
+  f.text([2.6, 18.6], 'P_{\\max} = \\varepsilon^2/(4r) = 18\\,\\mathrm{W}', { anchor: 'ne', color: 'red', size: 15 });
+  f.text([2, 0], 'R = r', { anchor: 'ne', color: 'red', size: 14, offset: 10 });
+  f.text([12, P(12)], 'P(R)', { anchor: 'ne', color: 'blue', size: 15, offset: 10 });
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Határérték:</strong> $\lim_{x\to a} g(x) = L$, ha $g(x)$ tetszőlegesen közel kerül $L$-hez, amint $x$ elég közel van $a$-hoz ($x\ne a$). A $0/0$ alakot átalakítással kell feloldani. Nevezetes határértékek: $\dfrac{\sin h}{h}\to 1$, $\dfrac{1-\cos h}{h}\to 0$, $(1+u)^{1/u}\to \e$.</li>
+  <li><strong>Derivált:</strong> $f'(x_0) = \lim_{h\to0}\dfrac{f(x_0+h)-f(x_0)}{h}$. Ez az érintő meredeksége, illetve a pillanatnyi változási sebesség. Jelölések: $f'$, $\dfrac{\dd f}{\dd x}$, idő szerint $\dot x$. Differenciál: $\dd y = f'(x)\,\dd x$, és $\Delta y\approx \dd y$.</li>
+  <li><strong>Fizikai jelentés:</strong> $v = \dot x$, $a = \dot v = \ddot x$, $I = \dot Q$, $P = \dot W$. (Kisülő kondenzátor árama: $I = -\dot Q_C$.)</li>
+</ul>
+<table>
+<tr><th>$f(x)$</th><th>$f'(x)$</th><th>$f(x)$</th><th>$f'(x)$</th></tr>
+<tr><td>$c$</td><td>$0$</td><td>$\e^x$</td><td>$\e^x$</td></tr>
+<tr><td>$x^a$</td><td>$a\,x^{a-1}$</td><td>$a^x$</td><td>$a^x\ln a$</td></tr>
+<tr><td>$\sin x$</td><td>$\cos x$</td><td>$\ln x$</td><td>$\dfrac1x$</td></tr>
+<tr><td>$\cos x$</td><td>$-\sin x$</td><td>$\operatorname{tg} x$</td><td>$\dfrac{1}{\cos^2 x}$</td></tr>
+</table>
+<table>
+<tr><th>Szabály</th><th>Képlet</th></tr>
+<tr><td>linearitás</td><td>$(cf)' = cf'$, &nbsp; $(f\pm g)' = f'\pm g'$</td></tr>
+<tr><td>szorzat</td><td>$(fg)' = f'g + fg'$</td></tr>
+<tr><td>hányados</td><td>$\left(\dfrac fg\right)' = \dfrac{f'g-fg'}{g^2}$</td></tr>
+<tr><td>lánc</td><td>$\big(f(g(x))\big)' = f'(g(x))\,g'(x)$, &nbsp; $\dfrac{\dd y}{\dd x} = \dfrac{\dd y}{\dd u}\,\dfrac{\dd u}{\dd x}$</td></tr>
+<tr><td>implicit</td><td>$\dfrac{\dd}{\dd x}\big(y^2\big) = 2y\,y'$; &nbsp; ha $f(y) = x$, akkor $y' = \dfrac{1}{f'(y)}$</td></tr>
+</table>
+<ul>
+  <li><strong>Szélsőérték:</strong> belső pontban $f'(x_0) = 0$ (szükséges feltétel). Ha $f''(x_0)\lt 0$, maximum, ha $f''(x_0)\gt0$, minimum. A végpontokat külön meg kell vizsgálni.</li>
+  <li><strong>Konvexitás:</strong> $f''\gt0$: konvex (felfelé hajlik), $f''\lt 0$: konkáv. Ahol $f''$ előjelet vált, ott inflexiós pont van.</li>
+  <li><strong>Összefüggő változási sebességek:</strong> a mennyiségek közötti összefüggést az idő szerint deriváljuk (létra: $x\dot x + y\dot y = 0$).</li>
+  <li><strong>Tipikus hibák:</strong> $(fg)' \ne f'g'$; a láncszabálynál a belső derivált elhagyása (például $(\sin\omega t)' \ne \cos\omega t$); szögfüggvények deriválása fokban; $f' = 0$ ellenőrzés nélküli maximumnak tekintése; a kényszerfeltétel kiküszöbölése előtti deriválás.</li>
+  <li><strong>Szép eredmények:</strong> $45^\circ$-os optimális hajítási szög, a fénytörés törvénye mint a legrövidebb idő elve, teljesítményillesztés $R = r$-nél.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="Derivált a definícióból">
+  <p>Számítsd ki a derivált definíciója alapján (különbségi hányados, majd határérték) az $f(x) = 3x^2 - 2x$ függvény deriváltját az $x_0 = 2$ helyen!</p>
+  <div class="check" data-answer="10" data-tol="0.01" data-label="f'(2) ="></div>
+  <details class="hint"><p>Írd fel $f(2+h) - f(2)$-t, bontsd fel a zárójeleket, és egyszerűsíts $h$-val, mielőtt $h \to 0$-t vennéd.</p></details>
+  <details class="solution">
+  <p>$f(2) = 12 - 4 = 8$. $f(2+h) = 3(4 + 4h + h^2) - 2(2+h) = 8 + 10h + 3h^2$. Így</p>
+  $$\begin{aligned}\frac{f(2+h)-f(2)}{h} &amp;= \frac{10h + 3h^2}{h} \\ &amp;= 10 + 3h \;\longrightarrow\; 10.\end{aligned}$$
+  <p>Ellenőrzés a szabályokkal: $f'(x) = 6x - 2$, $f'(2) = 10$.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Szabályok gyakorlása">
+  <p>Deriváld a következő függvényeket, és számítsd ki a deriváltat a megadott helyen!</p>
+  <p>(a) $f(x) = x^2\,\e^{-x}$, $f'(1) = ?$ &nbsp;&nbsp; (b) $g(x) = \dfrac{\sin x}{x}$, $g'(\pi) = ?$ &nbsp;&nbsp; (c) $h(x) = \ln(\cos x)$, általánosan.</p>
+  <div class="check" data-answer="0.367879" data-tol="0.5%" data-label="f'(1) ="></div>
+  <div class="check" data-answer="-0.318310" data-tol="0.5%" data-label="g'(\pi) ="></div>
+  <details class="hint"><p>(a) Szorzatszabály, és $(\e^{-x})' = -\e^{-x}$ a láncszabállyal. (b) Hányadosszabály. (c) Láncszabály: a külső függvény $\ln u$, a belső $\cos x$.</p></details>
+  <details class="solution">
+  <p>(a) $f'(x) = 2x\,\e^{-x} + x^2\cdot(-\e^{-x}) = (2x - x^2)\,\e^{-x}$, így $f'(1) = \e^{-1} \approx 0{,}3679$.</p>
+  <p>(b) $g'(x) = \dfrac{x\cos x - \sin x}{x^2}$, így $g'(\pi) = \dfrac{\pi\cdot(-1) - 0}{\pi^2} = -\dfrac1\pi \approx -0{,}3183$.</p>
+  <p>(c) $h'(x) = \dfrac{1}{\cos x}\cdot(-\sin x) = -\operatorname{tg} x$ (ahol $\cos x \gt 0$).</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Függvényvizsgálat">
+  <p>Vizsgáld meg az $f(x) = x^3 - 3x$ függvényt! Hol nő és hol csökken? Hol van helyi szélsőértéke, és mekkora? Hol konvex, hol konkáv, hol van inflexiós pontja?</p>
+  <div class="check" data-answer="-1" data-tol="0.01" data-label="x_{\max} ="></div>
+  <div class="check" data-answer="2" data-tol="0.01" data-label="f(x_{\max}) ="></div>
+  <details class="hint"><p>$f'(x) = 3x^2 - 3$ előjelét a zérushelyei határozzák meg; a konvexitáshoz $f''(x) = 6x$.</p></details>
+  <details class="solution">
+  <p>$f'(x) = 3(x^2 - 1) = 3(x-1)(x+1)$. Ez pozitív, ha $x \lt -1$ vagy $x \gt 1$ (ott $f$ nő), és negatív, ha $-1 \lt x \lt 1$ (ott csökken). Az $x = -1$-ben $f'$ pozitívból negatívba vált: <strong>helyi maximum</strong>, $f(-1) = -1 + 3 = 2$. Az $x = 1$-ben <strong>helyi minimum</strong>, $f(1) = -2$.</p>
+  <p>$f''(x) = 6x$: negatív, ha $x \lt 0$ (konkáv), pozitív, ha $x \gt 0$ (konvex). Az inflexiós pont az origó. Ellenőrzés: $f''(-1) = -6 \lt 0$ (maximum), $f''(1) = 6 \gt 0$ (minimum). A grafikon alakja ugyanaz, mint a 8. ábrán.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Rezgő test">
+  <p>Egy test kitérése $x(t) = 0{,}05\unit{m}\cdot\cos(4\pi t/\mathrm{s})$. Mekkora a sebessége és a gyorsulása a $t = \tfrac{1}{24}\unit{s}$ időpontban (előjelesen)?</p>
+  <div class="check" data-answer="-0.31416" data-tol="1%" data-unit="\mathrm{m/s}" data-label="v ="></div>
+  <div class="check" data-answer="-6.8379" data-tol="1%" data-unit="\mathrm{m/s^2}" data-label="a ="></div>
+  <details class="hint"><p>$\omega = 4\pi\unit{1/s}$; $(\cos\omega t)' = -\omega\sin\omega t$. A $t = 1/24\unit{s}$-nál $\omega t = \pi/6$.</p></details>
+  <details class="solution">
+  <p>$v = \dot x = -A\omega\sin\omega t$ és $a = \dot v = -A\omega^2\cos\omega t$, ahol $A = 0{,}05\unit{m}$, $\omega = 4\pi\unit{1/s}$, és $\omega t = \pi/6$.</p>
+  $$\begin{aligned}v &amp;= -0{,}05\cdot 4\pi\cdot\tfrac12\unit{m/s} \\ &amp;= -0{,}1\pi\unit{m/s} \approx -0{,}314\unit{m/s}, \\ a &amp;= -0{,}05\cdot16\pi^2\cdot\tfrac{\sqrt3}{2}\unit{m/s^2} \\ &amp;\approx -6{,}84\unit{m/s^2}.\end{aligned}$$
+  <p>Ellenőrzés: $a = -\omega^2 x$, és $x = 0{,}05\cos(\pi/6) \approx 0{,}0433\unit{m}$, tehát $a \approx -157{,}9\cdot 0{,}0433 \approx -6{,}84\unit{m/s^2}$. A test a pozitív kitérésből a nyugalmi helyzet felé mozog, a gyorsulás is arrafelé mutat.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Kisülő kondenzátor">
+  <p>Egy kondenzátor töltése kisülés közben $Q(t) = Q_0\,\e^{-t/\tau}$, ahol $Q_0 = 2\unit{mC}$ és $\tau = 0{,}5\unit{s}$. (a) Mekkora az áramerősség nagysága $t = 1\unit{s}$-nál? (b) Mikor csökken az áram nagysága $1\unit{mA}$-re?</p>
+  <div class="check" data-answer="0.54134" data-tol="1%" data-unit="\mathrm{mA}" data-label="|I(1\,\mathrm{s})| ="></div>
+  <div class="check" data-answer="0.69315" data-tol="1%" data-unit="\mathrm{s}" data-label="t ="></div>
+  <details class="hint"><p>Az áram a töltés fogyásának sebessége: $I = -\dot Q$. Láncszabály: a belső függvény $-t/\tau$. (b)-nél vedd mindkét oldal természetes logaritmusát.</p></details>
+  <details class="solution">
+  <p>(a) A töltés fogy, ezért (mint a kidolgozott példában) $I(t) = -\dot Q = \dfrac{Q_0}{\tau}\e^{-t/\tau} = 4\unit{mA}\cdot \e^{-t/\tau}$; a $\dot Q$ maga negatív. A $t = 1\unit{s}$-nál $t/\tau = 2$, tehát $I = 4\,\e^{-2}\unit{mA} \approx 0{,}541\unit{mA}$.</p>
+  <p>(b) $4\,\e^{-t/\tau} = 1$, azaz $\e^{-t/\tau} = 1/4$, és $t = \tau\ln 4 = 0{,}5\cdot 1{,}386\unit{s} \approx 0{,}693\unit{s}$. (Ez két felezési idő, hiszen $T_{1/2} = \tau\ln 2$.)</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Késő ingaóra">
+  <p>Egy ingaóra pontosan jár. A nyári melegben az ingarúd hossza $0{,}1\%$-kal megnő. A differenciál segítségével becsüld meg: hány másodpercet késik az óra egy nap alatt? (Az inga lengésideje $T = 2\pi\sqrt{l/g}$.)</p>
+  <div class="check" data-answer="43.2" data-tol="2%" data-unit="\mathrm{s}" data-label="\text{késés} ="></div>
+  <details class="hint"><p>Számítsd ki $\dd T/\dd l$-t, és írd fel a relatív megváltozást: $\dd T/T = ?\cdot \dd l/l$.</p></details>
+  <details class="solution">
+  <p>$T = 2\pi g^{-1/2} l^{1/2}$, így $\dfrac{\dd T}{\dd l} = 2\pi g^{-1/2}\cdot\tfrac12 l^{-1/2} = \dfrac{T}{2l}$. Tehát</p>
+  $$\frac{\dd T}{T} = \frac12\,\frac{\dd l}{l} = 0{,}05\% = 5\cdot 10^{-4}.$$
+  <p>Az óra lengéseket számol, és minden lengést a régi $T$ időtartamnak vesz. Egy nap ($86\,400\unit{s}$) alatt ezért kb. $86\,400\cdot 5\cdot10^{-4} = 43{,}2\unit{s}$-ot késik. (A pontos számolás, $86\,400\cdot\left(1 - 1/\sqrt{1{,}001}\right)\unit{s}$, $43{,}17\unit{s}$-ot ad. Ilyen kis változásnál a differenciál kiváló közelítés.)</p>
+  <p>Általános tanulság: ha $y = C x^n$, akkor $\dfrac{\dd y}{y} = n\,\dfrac{\dd x}{x}$. A relatív változások a kitevővel szorzódnak.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Változó alap, változó kitevő">
+  <p>Deriváld az $f(x) = x^x$ ($x \gt 0$) függvényt! Számítsd ki $f'(2)$-t, és határozd meg, hol van a függvény minimuma!</p>
+  <div class="check" data-answer="6.77259" data-tol="0.5%" data-label="f'(2) ="></div>
+  <div class="check" data-answer="0.367879" data-tol="0.5%" data-label="x_{\min} ="></div>
+  <details class="hint"><p>Sem a hatványszabály ($x^n$, $n$ állandó), sem az exponenciális szabály ($a^x$, $a$ állandó) nem alkalmazható közvetlenül. Írd fel $x^x = \e^{x\ln x}$ alakban, vagy vedd mindkét oldal logaritmusát, és deriválj implicit módon.</p></details>
+  <details class="solution">
+  <p>$\ln f = x\ln x$. Implicit deriválással $\dfrac{f'}{f} = \ln x + x\cdot\dfrac1x = \ln x + 1$, tehát</p>
+  $$f'(x) = x^x\,(\ln x + 1),$$
+  <p>így $f'(2) = 4\,(\ln 2 + 1) \approx 6{,}773$.</p>
+  <p>$f' = 0$, ha $\ln x = -1$, azaz $x = 1/\e \approx 0{,}368$. Ettől balra $\ln x + 1 \lt 0$ (csökken), jobbra $\gt 0$ (nő), tehát ott minimum van, értéke $\e^{-1/\e} \approx 0{,}692$. (Ezt a fogást, amikor előbb logaritmust veszünk és utána deriválunk, <em>logaritmikus deriválásnak</em> nevezik.)</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="A világítótorony fénye">
+  <p>Egy világítótorony $d = 500\unit{m}$-re áll egy egyenes parttól, és a fényszórója egyenletesen forog, 10 másodpercenként egy teljes fordulatot tesz. Milyen gyorsan halad a fényfolt a parton abban a pillanatban, amikor a parton a toronyhoz legközelebbi ponttól $1\unit{km}$-re van?</p>
+  <div class="check" data-answer="1570.8" data-tol="1%" data-unit="\mathrm{m/s}" data-label="v ="></div>
+  <details class="hint"><p>Ha a fénysugár a parthoz húzott merőlegessel $\varphi$ szöget zár be, a fényfolt helye $x = d\operatorname{tg}\varphi$. Deriválj az idő szerint: $\dot\varphi = \omega$.</p></details>
+  <details class="solution">
+  <p>$x = d\operatorname{tg}\varphi$, így a láncszabállyal $\dot x = \dfrac{d}{\cos^2\varphi}\,\dot\varphi = d\,(1 + \operatorname{tg}^2\varphi)\,\omega = \omega\,\dfrac{d^2 + x^2}{d}$.</p>
+  <p>$\omega = 2\pi/10\unit{1/s} \approx 0{,}6283\unit{1/s}$, $x = 1000\unit{m}$:</p>
+  $$\begin{aligned}\dot x &amp;= 0{,}6283\cdot\frac{500^2 + 1000^2}{500}\unit{m/s} \\ &amp;\approx 1571\unit{m/s}.\end{aligned}$$
+  <p>A fényfolt a hangsebesség közel ötszörösével száguld, és messzebb tetszőlegesen gyors lehet, akár a fénysebességnél is gyorsabb. Ez nem mond ellent a relativitáselméletnek: a fényfolt nem test, és nem visz információt a part egyik pontjából a másikba.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Vízimentő a parton">
+  <p>A vízimentő a parton áll. A fürdőző a víz egy olyan pontján van, amely $d = 30\unit{m}$-re van a parttól, és a parton a vízimentőtől $L = 100\unit{m}$-re levő pontja előtt. A vízimentő a parton $v_1 = 7\unit{m/s}$, a vízben $v_2 = 2\unit{m/s}$ sebességgel halad. Mennyit fusson a parton, mielőtt beugrik a vízbe? Mennyi idő alatt ér oda?</p>
+  <div class="check" data-answer="91.056" data-tol="0.5%" data-unit="\mathrm{m}" data-label="x ="></div>
+  <div class="check" data-answer="28.660" data-tol="0.5%" data-unit="\mathrm{s}" data-label="T ="></div>
+  <details class="hint"><p>$T(x) = \dfrac{x}{v_1} + \dfrac{\sqrt{(L-x)^2 + d^2}}{v_2}$. A $T'(x) = 0$ feltételből a vízben megtett út szögére $\sin\theta = v_2/v_1$ adódik.</p></details>
+  <details class="solution">
+  <p>$T'(x) = \dfrac{1}{v_1} - \dfrac{L-x}{v_2\sqrt{(L-x)^2+d^2}} = 0$. Ha $\theta$ az úszás irányának a partra merőleges egyenessel bezárt szöge, akkor $\sin\theta = \dfrac{L-x}{\sqrt{(L-x)^2+d^2}} = \dfrac{v_2}{v_1}$. Ez a teljes visszaverődés határszögének megfelelője. Ebből</p>
+  $$\begin{aligned}L - x = d\operatorname{tg}\theta &amp;= \frac{d\,v_2}{\sqrt{v_1^2 - v_2^2}} \\ &amp;= \frac{30\cdot 2}{\sqrt{45}}\unit{m} \approx 8{,}94\unit{m},\end{aligned}$$
+  <p>tehát $x \approx 91{,}06\unit{m}$.</p>
+  <p>Az úszás hossza $\sqrt{8{,}94^2 + 30^2} \approx 31{,}30\unit{m}$, így $T = \dfrac{91{,}06}{7} + \dfrac{31{,}30}{2} \approx 13{,}01 + 15{,}65 \approx 28{,}66\unit{s}$.</p>
+  <p>Összehasonlításképp: ha a legközelebbi pontig fut és onnan merőlegesen úszik, $100/7 + 30/2 \approx 29{,}29\unit{s}$ kell. Ha rögtön egyenesen úszik, $52{,}2\unit{s}$. $T'' \gt 0$ (a második tag deriváltja $\dfrac{d^2}{v_2[(L-x)^2+d^2]^{3/2}} \gt 0$), tehát valóban minimum.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Kis rezgések egy molekulában">
+  <p>Két atom kölcsönhatási energiáját a távolságuk függvényében jól közelíti az $U(x) = U_0\left[\left(\dfrac ax\right)^{12} - 2\left(\dfrac ax\right)^{6}\right]$ függvény ($U_0, a \gt 0$). Az atomok között ható erő $F = -\dd U/\dd x$. (Ez a $\Delta U = -F\,\Delta x$ összefüggés határesete: a konzervatív erő munkája a potenciális energia csökkenése.) Hol van az egyensúlyi helyzet? Ott kis kitérésekre az erő jó közelítéssel $F \approx -D\,(x - x_0)$ alakú, mint egy rugónál. Mutasd meg, hogy $D = U''(x_0)$, és add meg a $D = c\cdot U_0/a^2$ alakban szereplő $c$ számot!</p>
+  <div class="check" data-answer="72" data-tol="0.01" data-label="c ="></div>
+  <details class="hint"><p>Egyensúlyban $F = 0$, azaz $U'(x_0) = 0$. Az $F(x) = -U'(x)$ függvény lineáris közelítése $x_0$ körül: $F(x) \approx F(x_0) + F'(x_0)(x - x_0)$.</p></details>
+  <details class="solution">
+  <p>Írjuk az $U$-t $U = U_0\left(a^{12}x^{-12} - 2a^6x^{-6}\right)$ alakban. Ekkor</p>
+  $$\begin{aligned}U'(x) &amp;= U_0\left(-12\,a^{12}x^{-13} + 12\,a^6x^{-7}\right) \\ &amp;= \frac{12\,U_0 a^6}{x^7}\left(1 - \frac{a^6}{x^6}\right).\end{aligned}$$
+  <p>$U' = 0$, ha $x_0 = a$: itt van az egyensúly, és $U(a) = -U_0$ (a kötési energia $U_0$). A differenciál szerint $F(x) \approx F(a) + F'(a)(x-a) = -U''(a)\,(x-a)$, tehát $D = U''(a)$. A második derivált:</p>
+  $$U''(x) = U_0\left(156\,a^{12}x^{-14} - 84\,a^6x^{-8}\right),$$
+  $$U''(a) = \frac{(156 - 84)\,U_0}{a^2} = 72\,\frac{U_0}{a^2}.$$
+  <p>Tehát $c = 72$. Mivel $U''(a) \gt 0$, a potenciális energiának minimuma van (stabil egyensúly), és ha az egyik atom sokkal nehezebb (nyugvónak tekinthető), a könnyebb, $m$ tömegű atom kis rezgésének körfrekvenciája $\omega = \sqrt{D/m}$. A lényeg: <em>a potenciális energia minimumánál a második derivált játssza a rugóállandó szerepét.</em></p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Hajítás magasból">
+  <p>Egy $h = 20\unit{m}$ magas szikla tetejéről $v_0 = 10\unit{m/s}$ sebességgel követ hajítunk ($g = 9{,}81\unit{m/s^2}$, közegellenállás nincs). Milyen $\alpha$ szögben kell elhajítani, hogy a lehető legmesszebb érjen földet? Mekkora ez a legnagyobb vízszintes távolság?</p>
+  <div class="check" data-answer="24.259" data-tol="0.5%" data-unit="^\circ" data-label="\alpha ="></div>
+  <div class="check" data-answer="22.620" data-tol="0.5%" data-unit="\mathrm{m}" data-label="x_{\max} ="></div>
+  <details class="hint"><p>A pálya egyenlete $y = h + x\operatorname{tg}\alpha - \dfrac{g x^2}{2v_0^2}(1 + \operatorname{tg}^2\alpha)$. A földet érés helyén $y = 0$. Ez az egyenlet <em>implicit</em> módon adja meg a távolságot $u = \operatorname{tg}\alpha$ függvényében. Deriválj $u$ szerint, és használd ki, hogy a maximumnál $\dd x/\dd u = 0$!</p></details>
+  <details class="solution">
+  <p>Legyen $u = \operatorname{tg}\alpha$ és $k = g/(2v_0^2)$. A földet érés feltétele: $0 = h + xu - kx^2(1+u^2)$, ahol $x = x(u)$. Deriváljuk $u$ szerint:</p>
+  $$0 = x'u + x - 2kx\,x'(1+u^2) - 2kx^2u.$$
+  <p>A maximumnál $x' = 0$, ezért $x = 2kx^2u$, azaz $x = \dfrac{1}{2ku} = \dfrac{v_0^2}{g u}$. Ezt visszahelyettesítve a földet érés feltételébe:</p>
+  $$0 = h + \frac{v_0^2}{g} - \frac{v_0^2}{2g}\left(1 + \frac{1}{u^2}\right),$$
+  <p>ebből</p>
+  $$\frac{1}{u^2} = \frac{v_0^2 + 2gh}{v_0^2}, \qquad \operatorname{tg}\alpha = \frac{v_0}{\sqrt{v_0^2 + 2gh}}.$$
+  <p>Számokkal $\sqrt{100 + 392{,}4} \approx 22{,}19\unit{m/s}$ (ez éppen a becsapódási sebesség!), $\operatorname{tg}\alpha \approx 0{,}4507$, tehát $\alpha \approx 24{,}26^\circ$, és</p>
+  $$\begin{aligned}x_{\max} &amp;= \frac{v_0^2}{g\operatorname{tg}\alpha} = \frac{v_0}{g}\sqrt{v_0^2 + 2gh} \\ &amp;\approx \frac{10}{9{,}81}\cdot 22{,}19\unit{m} \approx 22{,}62\unit{m}.\end{aligned}$$
+  <p>Ellenőrzés: $h = 0$ esetén $\operatorname{tg}\alpha = 1$, $\alpha = 45^\circ$ és $x_{\max} = v_0^2/g$, ahogy kell. $45^\circ$-os dobással itt csak $20{,}26\unit{m}$ lenne a távolság.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="5" data-title="Hajítás lejtőre">
+  <p>Egy $\beta = 30^\circ$-os lejtő aljáról $v_0 = 20\unit{m/s}$ sebességgel, a lejtő síkjában felfelé hajítunk el egy labdát ($g = 9{,}81\unit{m/s^2}$). Mekkora szöget zárjon be a kezdősebesség a vízszintessel, hogy a labda a lejtőn a lehető legmesszebb érjen földet? Mekkora ez a legnagyobb, a lejtő mentén mért távolság?</p>
+  <div class="check" data-answer="60" data-tol="0.3%" data-unit="^\circ" data-label="\alpha ="></div>
+  <div class="check" data-answer="27.183" data-tol="0.5%" data-unit="\mathrm{m}" data-label="s_{\max} ="></div>
+  <details class="hint"><p>A földet érés feltétele $y = x\operatorname{tg}\beta$. Fejezd ki a repülési időt, majd a lejtő menti távolságot $\alpha$ függvényében. Az addíciós tétel segít a deriváltat egyetlen szögfüggvénnyé összevonni.</p></details>
+  <details class="solution">
+  <p>$x = v_0\cos\alpha\, t$, $y = v_0\sin\alpha\, t - \tfrac g2 t^2$. Az $y = x\operatorname{tg}\beta$ feltételből ($t \ne 0$):</p>
+  $$\begin{aligned}t &amp;= \frac{2v_0}{g}\left(\sin\alpha - \cos\alpha\operatorname{tg}\beta\right) \\ &amp;= \frac{2v_0\sin(\alpha-\beta)}{g\cos\beta}.\end{aligned}$$
+  <p>A lejtő menti távolság $s = x/\cos\beta$, ahol $\beta \le \alpha \le 90^\circ$:</p>
+  $$s(\alpha) = \frac{2v_0^2}{g\cos^2\beta}\,\cos\alpha\,\sin(\alpha - \beta).$$
+  <p>Deriválva (szorzatszabály) és az addíciós tételt alkalmazva:</p>
+  $$\begin{aligned}s'(\alpha) &amp;= \frac{2v_0^2}{g\cos^2\beta}\big[\cos\alpha\cos(\alpha-\beta) \\ &amp;\qquad - \sin\alpha\sin(\alpha-\beta)\big] \\ &amp;= \frac{2v_0^2}{g\cos^2\beta}\cos(2\alpha - \beta).\end{aligned}$$
+
+  <p>$s' = 0$, ha $2\alpha - \beta = 90^\circ$, tehát $\alpha = 45^\circ + \beta/2 = 60^\circ$. Itt $s'$ pozitívból negatívba vált, és a végpontokon $s = 0$: ez maximum. Az optimális irány felezi a lejtő és a függőleges közötti szöget. A maximális távolsághoz a $2\cos\alpha\sin(\alpha-\beta) = \sin(2\alpha-\beta) - \sin\beta$ azonosságot használjuk:</p>
+  $$\begin{aligned}s_{\max} &amp;= \frac{v_0^2\,(1 - \sin\beta)}{g\cos^2\beta} = \frac{v_0^2}{g\,(1+\sin\beta)} \\ &amp;= \frac{400}{9{,}81\cdot 1{,}5}\unit{m} \approx 27{,}18\unit{m}.\end{aligned}$$
+  <p>Ellenőrzés: $\beta = 0$ esetén $45^\circ$ és $v_0^2/g$, ahogy sík terepen.</p>
+  </details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

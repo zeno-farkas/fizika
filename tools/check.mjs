@@ -3,7 +3,11 @@
 //   node tools/check.mjs                         minden lecke (lessons/L1..L5)
 //   node tools/check.mjs lessons/L1/x.html …     megadott fájlok
 //   node tools/check.mjs --shot lessons/L1/x.html
-//        → képernyőképek: tmp/shots/<id>.desktop.N.png és <id>.mobile.N.png (1400 px magas szeletek)
+//        → teljes oldal: tmp/shots/<id>/page.desktop.N.png és page.mobile.N.png (1400 px magas szeletek,
+//          minden <details> kinyitva, hogy a megoldásokban lévő ábrák is látszódjanak)
+//   node tools/check.mjs --figs lessons/L1/x.html
+//        → ábránként külön kép: tmp/shots/<id>/fig-NN-<id>.{desktop,mobile}.png, csúszkás ábráknál
+//          a csúszkák minimum- és maximumállásában is (…​.min.png, …​.max.png)
 //   --json                                       gépi feldolgozásra alkalmas kimenet
 //
 // Jelzi: KaTeX-hibák, ábrahibák, JS-hibák/konzolhibák, renderelatlan $ jelek,
@@ -16,6 +20,7 @@ import { spawn, spawnSync } from 'node:child_process';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const argv = process.argv.slice(2);
 const SHOT = argv.includes('--shot');
+const FIGS = argv.includes('--figs');
 const JSONOUT = argv.includes('--json');
 let files = argv.filter(a => !a.startsWith('--'));
 if (!files.length) {
@@ -83,6 +88,26 @@ const PROBE = `(() => {
   const wide = [];
   document.querySelectorAll('article *').forEach(e => { const r = e.getBoundingClientRect(); if (r.right > out.clientW + 2 && !e.closest('.katex-display,table,.toc')) wide.push(e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.split(' ')[0] : '')); });
   out.wide = [...new Set(wide)].slice(0, 8);
+  // túl széles kiemelt képletek (mobilon levágva/görgetve)
+  out.wideMath = [...document.querySelectorAll('.katex-display')].filter(e => e.scrollWidth > e.clientWidth + 2)
+    .map(e => (e.querySelector('annotation') || e).textContent.replace(/\\s+/g, ' ').replace(/\s+/g, ' ').slice(0, 90) + ' (' + e.scrollWidth + 'px > ' + e.clientWidth + 'px)');
+  out.wideTables = [...document.querySelectorAll('article table')].filter(e => e.scrollWidth > e.clientWidth + 2).length;
+  // ábrafeliratok: kilógnak-e a vászonból, takarják-e egymást
+  out.labelOut = []; out.labelOverlap = [];
+  document.querySelectorAll('.fig-canvas').forEach((cv, ci) => {
+    const fid = (cv.closest('figure') || {}).id || ('#' + ci);
+    const R = cv.getBoundingClientRect();
+    const ls = [...cv.querySelectorAll(':scope > .fig-label')].map(l => ({ r: l.getBoundingClientRect(), t: (l.querySelector('.katex-html') || l).textContent.trim().slice(0, 30) })).filter(x => x.r.width > 0);
+    for (const l of ls) {
+      const dx = Math.max(R.left - l.r.left, l.r.right - R.right), dy = Math.max(R.top - l.r.top, l.r.bottom - R.bottom);
+      if (dx > 3 || dy > 14) out.labelOut.push(fid + ': «' + l.t + '» ' + Math.round(Math.max(dx, dy)) + 'px-lel kilóg a vászonból ' + (dx > 3 ? '(vízszintesen – levágódik)' : '(függőlegesen)'));
+    }
+    for (let i = 0; i < ls.length; i++) for (let j = i + 1; j < ls.length; j++) {
+      const a = ls[i].r, b = ls[j].r;
+      const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      if (w > 2 && h > 2 && w * h > 0.25 * Math.min(a.width * a.height, b.width * b.height)) out.labelOverlap.push(fid + ': «' + ls[i].t + '» és «' + ls[j].t + '»');
+    }
+  });
   // üres vagy túl kicsi ábrák
   out.emptyFigs = [...document.querySelectorAll('figure.fig')].filter(f => !f.querySelector('.fig-canvas') && !f.querySelector('svg,img')).map(f => f.id || '?');
   return JSON.stringify(out);
@@ -117,6 +142,7 @@ try {
     const abs = path.resolve(root, f), rel = path.relative(root, abs), base = path.basename(abs, '.html');
     const src = fs.readFileSync(abs, 'utf8');
     const issues = staticChecks(abs, src);
+    const warnings = [];
     const shots = [];
     if (browser) {
       for (const [mode, w, h, mob] of [['desktop', 1280, 900, false], ['mobile', 390, 844, true]]) {
@@ -140,25 +166,62 @@ try {
           const nFig = (src.match(/Fig\.make\(/g) || []).length;
           if (res.canvases < nFig) issues.push(`${nFig} Fig.make hívás, de csak ${res.canvases} ábra jött létre`);
           res.emptyFigs.forEach(id => issues.push(`üres <figure id="${id}">`));
+          res.labelOut.forEach(t => issues.push('Ábrafelirat (desktop): ' + t));
+          res.labelOverlap.forEach(t => issues.push('Ábrafeliratok átfedése (desktop): ' + t));
+          res.wideMath.forEach(t => issues.push('Túl széles képlet (desktop): ' + t));
         } else {
           if (res.scrollW > res.clientW + 2) issues.push(`mobilon vízszintesen túlcsordul (${res.scrollW}px > ${res.clientW}px): ${res.wide.join(', ')}`);
+          res.labelOut.forEach(t => issues.push('Ábrafelirat (mobil): ' + t));
+          res.labelOverlap.forEach(t => issues.push('Ábrafeliratok átfedése (mobil): ' + t));
+          res.wideMath.forEach(t => issues.push('Túl széles képlet mobilon – tördeld (aligned) vagy rövidítsd: ' + t));
+          if (res.wideTables) warnings.push(`${res.wideTables} táblázat mobilon csak vízszintes görgetéssel fér el`);
+          errs.forEach(e => { if (!issues.includes(e)) issues.push('(mobil) ' + e); });
         }
+        if (SHOT || FIGS) {
+          await page.send('Runtime.evaluate', { expression: "document.querySelectorAll('details').forEach(d => d.open = true); document.body.classList.remove('toc-open')" });
+          await sleep(250);
+        }
+        const outDir = path.join(root, 'tmp', 'shots', base);
         if (SHOT) {
-          const outDir = path.join(root, 'tmp', 'shots'); fs.mkdirSync(outDir, { recursive: true });
-          const H = Math.min(res.height, 30000), seg = 1400;
+          fs.mkdirSync(outDir, { recursive: true });
+          const H0 = JSON.parse((await page.send('Runtime.evaluate', { expression: 'document.documentElement.scrollHeight', returnByValue: true })).result.value);
+          const H = Math.min(H0, 40000), seg = 1400;
           for (let y = 0, i = 1; y < H; y += seg, i++) {
             const shot = await page.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y, width: w, height: Math.min(seg, H - y), scale: 1 } });
-            const out = path.join(outDir, `${base}.${mode}.${i}.png`);
+            const out = path.join(outDir, `page.${mode}.${i}.png`);
             fs.writeFileSync(out, Buffer.from(shot.data, 'base64')); shots.push(path.relative(root, out));
+          }
+        }
+        if (FIGS) {
+          fs.mkdirSync(outDir, { recursive: true });
+          const n = JSON.parse((await page.send('Runtime.evaluate', { expression: "document.querySelectorAll('figure.fig').length", returnByValue: true })).result.value);
+          const rectOf = async i => JSON.parse((await page.send('Runtime.evaluate', { returnByValue: true, expression:
+            `(() => { const f = document.querySelectorAll('figure.fig')[${i}]; const r = f.getBoundingClientRect(); return JSON.stringify({ x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height, id: f.id || '', sliders: f.querySelectorAll('input[type=range]').length }); })()` })).result.value);
+          const setSliders = async (i, which) => page.send('Runtime.evaluate', { expression:
+            `(() => { const f = document.querySelectorAll('figure.fig')[${i}]; f.querySelectorAll('input[type=range]').forEach(s => { s.value = ${which === 'min' ? 's.min' : which === 'max' ? 's.max' : 's.defaultValue'}; s.dispatchEvent(new Event('input')); }); })()` });
+          for (let i = 0; i < n; i++) {
+            const r0 = await rectOf(i);
+            const states = r0.sliders ? ['', 'min', 'max'] : [''];
+            for (const st of states) {
+              if (st) { await setSliders(i, st); await sleep(150); }
+              const r = await rectOf(i);
+              if (r.w < 2 || r.h < 2) continue;
+              const pad = 6;
+              const shot = await page.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: Math.max(0, r.x - pad), y: Math.max(0, r.y - pad), width: r.w + 2 * pad, height: r.h + 2 * pad, scale: mode === 'mobile' ? 2 : 1 } });
+              const out = path.join(outDir, `fig-${String(i + 1).padStart(2, '0')}-${r.id || 'nn'}.${mode}${st ? '.' + st : ''}.png`);
+              fs.writeFileSync(out, Buffer.from(shot.data, 'base64')); shots.push(path.relative(root, out));
+            }
+            if (r0.sliders) await setSliders(i, 'default');
           }
         }
         await page.close();
       }
     }
-    results.push({ file: rel, ok: !issues.length, issues, shots });
+    results.push({ file: rel, ok: !issues.length, issues, warnings, shots });
     if (!JSONOUT) {
       console.log(issues.length ? `✗ ${rel}\n    - ${issues.join('\n    - ')}` : `✓ ${rel}`);
-      if (shots.length) console.log('    képek: ' + shots.join(' '));
+      if (warnings.length) console.log('    (figyelmeztetés: ' + warnings.join('; ') + ')');
+      if (shots.length) console.log(`    ${shots.length} kép: ${path.relative(root, path.join(root, 'tmp', 'shots', base))}/`);
     }
   }
 } finally {

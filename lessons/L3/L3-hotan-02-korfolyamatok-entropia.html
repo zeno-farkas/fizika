@@ -1,0 +1,819 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carnot-körfolyamat és entrópia</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// A lecke ábráinak közös segédfüggvényei
+window.HT = {
+  // szám tizedesvesszővel, KaTeX-hez
+  num: (x, d) => x.toFixed(d).replace('.', '{,}'),
+  // függőleges tengely beosztása kézzel (ha az y-koordináta át van skálázva)
+  yTicks(f, vals, toY, xAt, fmt) {
+    for (const v of vals) {
+      const y = toY(v);
+      f.line([xAt - f.u(4), y], [xAt + f.u(4), y], { width: 1.2 });
+      f.text([xAt, y], fmt ? fmt(v) : String(v), { anchor: 'w', size: 13, offset: 9 });
+    }
+  },
+  // nyílhegy egy pontsor közepén (irányjelzés görbén)
+  midArrow(f, pts, color, at) {
+    const i = Math.max(1, Math.min(pts.length - 2, Math.round((pts.length - 1) * (at || 0.5))));
+    f.arrow(pts[i - 1], pts[i + 1], { color, width: 2.4, head: 13 });
+  },
+  // Ottó/dízel: a 4→1 izochor szakasz környékének függőlegesen nagyított betétje.
+  // A V = r közelében mindkét adiabata p = p_0·(r/V)^κ alakú (p_0 = 1, ill. p4).
+  // o: {r, p4, k, S (fő ábra p-léptéke), pmax, box: [x0, y0, x1, y1] a fő ábra koordinátáiban}
+  zoom41(f, o) {
+    const { r, p4, k, S, pmax } = o, [x0, y0, x1, y1] = o.box;
+    const Va = 0.7 * r, Vb = 1.2 * r;
+    const ox = x0 + 0.9 * (o.u || 1), oy = y0 + 0.45 * (o.u || 1), w = x1 - ox - 0.25 * (o.u || 1), h = y1 - oy - 0.6 * (o.u || 1);
+    const X = V => ox + (V - Va) / (Vb - Va) * w, Y = p => oy + p / pmax * h;
+    // a nagyított tartomány a fő ábrán, és az összekötő vonalak
+    f.rect([Va, 0], Vb - Va, pmax / S, { color: 'muted', dash: '3 3', width: 1.1 });
+    f.line([Va, pmax / S], [x0, y0], { color: 'muted', dash: '3 3', width: 1 });
+    f.line([Vb, pmax / S], [x1, y0], { color: 'muted', dash: '3 3', width: 1 });
+    f.rect([x0, y0], x1 - x0, y1 - y0, { fill: 'fill', fillOpacity: 1, color: 'muted', width: 1.2 });
+    // a betét tengelyei
+    f.line([ox, oy], [x1 - 0.12 * (o.u || 1), oy], { width: 1.2 });
+    f.line([ox, oy], [ox, oy + h + 0.25 * (o.u || 1)], { width: 1.2 });
+    for (let q = 1; q < pmax; q++) {
+      f.line([ox - f.u(3), Y(q)], [ox + f.u(3), Y(q)], { width: 1 });
+      f.text([ox, Y(q)], String(q), { anchor: 'w', size: 12, offset: 6 });
+    }
+    f.text([ox, oy + h + 0.25 * (o.u || 1)], 'p/p_1', { anchor: 'e', size: 12, offset: 5 });
+    f.line([X(r), oy - f.u(3)], [X(r), oy + f.u(3)], { width: 1 });
+    f.text([X(r), oy], 'V = rV_2', { anchor: 's', size: 12, offset: 6 });
+    // a két adiabata vége (a keretbe vágva) és a bezárt terület
+    const N = 40, lo = [], up = [];
+    const Vc = Math.max(Va, r * Math.pow(p4 / pmax, 1 / k));
+    for (let i = 0; i <= N; i++) { const V = Va + (r - Va) * i / N; lo.push([X(V), Y(Math.pow(r / V, k))]); }
+    for (let i = 0; i <= N; i++) { const V = Vc + (r - Vc) * i / N; up.push([X(V), Y(p4 * Math.pow(r / V, k))]); }
+    const loC = lo.filter(q => q[0] >= X(Vc) - 1e-9);
+    f.polygon([...up, ...loC.reverse()], { fill: 'yellow', fillOpacity: 0.35, color: 'none' });
+    f.polyline(lo, { color: 'green', width: 2.4 }); f.polyline(up, { color: 'green', width: 2.4 });
+    // a 4→1 izochor hőleadás
+    f.line([X(r), Y(p4)], [X(r), Y(1)], { color: 'blue', width: 3 });
+    const pa = 1 + 0.32 * (p4 - 1);
+    f.arrow([X(r), Y(pa + 0.08)], [X(r), Y(pa - 0.08)], { color: 'blue', width: 2.4, head: 11 });
+    const pq = 1 + 0.68 * (p4 - 1);
+    f.arrow([X(r) + 0.15 * (o.u || 1), Y(pq)], [X(r) + 0.95 * (o.u || 1), Y(pq)], { color: 'blue', width: 2, head: 9, label: 'Q_\\text{le}', at: 'end', labelAt: 'e', offset: 4 });
+    f.point([X(r), Y(p4)], { label: '4', at: 'nw' }); f.point([X(r), Y(1)], { label: '1', at: 'e' });
+    f.text([(x0 + x1) / 2, y1], o.title || '\\text{a } 4\\to 1 \\text{ szakasz, függőlegesen nagyítva}', { anchor: 'n', size: 13, color: 'muted', offset: 4 });
+  }
+};
+</script>
+</head>
+<body data-lesson="L3-hotan-02-korfolyamatok-entropia">
+<article class="lesson">
+
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>Egy modern hőerőmű kazánjában a gőz kb. $550\,{}^\circ\mathrm{C}$-os, a hűtővíz kb. $30\,{}^\circ\mathrm{C}$-os. Ennek ellenére a tüzelőanyag energiájának jó, ha 40–45%-a válik villamos energiává; a többi hőként távozik a hűtőtornyon át. Pazarlás ez, vagy egy természeti törvény korlátja? És hogyan lehet, hogy egy hőszivattyú $1\unit{kWh}$ elektromos energiával $3$–$4\unit{kWh}$ hőt juttat a lakásba – nem sérti ez az energiamegmaradást?</p>
+<p>Az <a href="../L2/L2-hotan-05-hoerogepek-masodik-fotetel.html">előző hőtani leckékben</a> megismertük a körfolyamatokat, a hatásfokot és a II. főtételt, és <em>kimondtuk</em>, hogy két hőmérséklet között a legjobb gép a Carnot-gép. Most ezt be is látjuk. Ehhez az <a href="L3-hotan-01-idealis-gaz-folyamatok.html">ideális gáz izoterm és adiabatikus folyamataira</a> építünk. A lecke második felében bevezetjük az <strong>entrópiát</strong>. Ezzel a mennyiséggel a II. főtételt számokkal is meg lehet fogalmazni: megmondja, melyik folyamat mehet végbe magától, és melyik nem.</p>
+<div class="box note"><p><strong>Jelölések ebben a leckében.</strong> $T_m$ a meleg, $T_h$ a hideg hőtartály hőmérséklete (kelvinben!). $Q_m$ a meleg tartályból felvett, $Q_h$ a hideg tartálynak leadott hő <em>nagysága</em> (mindkettő pozitív szám). Az I. főtételt a megszokott alakban írjuk: $\Delta E = Q + W$, ahol $W$ a gázon végzett munka. A gáz (a gép) által végzett munkát $W' = -W$ jelöli. A hőerőgép hatásfoka tehát $\eta = W'/Q_\text{fel}$, ahol $W'$ az egy ciklus alatt végzett összes (nettó) munka.</p></div>
+</section>
+
+<section>
+<h2>Reverzibilis és irreverzibilis folyamatok</h2>
+<p>Ha egy lengő ingáról filmet készítünk, és visszafelé játsszuk le, semmi furcsát nem látunk. Ha viszont egy fékező autót, egy kihűlő teát vagy egy csepp tinta szétterjedését játsszuk le visszafelé, azonnal tudjuk, hogy a film fordítva megy. A természetben a folyamatok többsége csak az egyik irányban zajlik magától.</p>
+<div class="box def" data-title="Reverzibilis és irreverzibilis folyamat">
+<p>Egy folyamat <strong>reverzibilis</strong> (megfordítható), ha végig lehet vinni visszafelé is úgy, hogy a rendszer <em>és a környezete</em> is pontosan a kiinduló állapotába kerül vissza, és sehol semmilyen változás nem marad.</p>
+<p>Ha ez nem lehetséges, a folyamat <strong>irreverzibilis</strong> (megfordíthatatlan).</p>
+</div>
+<p>Minden valódi folyamat irreverzibilis. A reverzibilis folyamat határeset, amelyet csak megközelíteni lehet. Egy folyamat akkor közelít a reverzibilishez, ha teljesül három feltétel.</p>
+<ul>
+<li><strong>Kvázisztatikus:</strong> olyan lassú, hogy a gáz minden pillanatban egyensúlyban van, tehát a nyomása és a hőmérséklete mindenhol ugyanakkora. Csak ilyenkor ábrázolható a folyamat a $p$–$V$ diagramon vonallal.</li>
+<li><strong>Nincs súrlódás</strong> és más „disszipáció” (például elektromos ellenálláson keletkező hő).</li>
+<li><strong>Hőcsere csak (közel) azonos hőmérsékletű testek között</strong> történik. Ha a hő véges hőmérséklet-különbségen át áramlik, az mindig irreverzibilis: a hő magától soha nem áramlik vissza.</li>
+</ul>
+<p>Tipikus irreverzibilis folyamatok: súrlódás, hővezetés véges hőmérséklet-különbség mellett, a gáz kitágulása vákuumba (szabad tágulás), gázok és folyadékok keveredése, égés.</p>
+<div class="box warn"><p><strong>A lassúság nem elég.</strong> Egy jól szigetelt termoszban a tea nagyon lassan hűl ki, a folyamat mégis irreverzibilis, mert a hő a melegebb teából a hidegebb környezetbe áramlik, véges hőmérséklet-különbségen át. A tea maga ugyan minden pillanatban (belső) egyensúlyban van, de a környezetével nincs egyensúlyban. A reverzibilitáshoz az kell, hogy minden pillanatban egyensúly legyen a rendszer és a vele hőt vagy munkát cserélő környezet között is: a hőmérsékletük, illetve a nyomásuk csak hajszálnyit térjen el. Ekkor egy parányi változtatás (a dugattyúra tett egy porszem, a hőtartály hőmérsékletének egy hajszálnyi emelése) megfordítja a folyamat irányát.</p></div>
+</section>
+
+<section>
+<h2>A Carnot-körfolyamat</h2>
+<p>Hogyan működhet egy hőerőgép reverzibilisen, ha csak két hőtartálya van, egy $T_m$ és egy $T_h$ hőmérsékletű? A hőcsere csak egyenlő hőmérsékletek között lehet reverzibilis. Ezért a gáz csak akkor érintkezhet a meleg tartállyal, amikor maga is $T_m$ hőmérsékletű, és csak akkor a hideggel, amikor $T_h$ hőmérsékletű. A két hőmérséklet között a gázt hőcsere nélkül, vagyis <em>adiabatikusan</em> kell átvinni. Ez a gondolatmenet egyértelműen elvezet a Carnot-ciklushoz (Sadi Carnot, 1824), amely <strong>két izotermából és két adiabatából</strong> áll.</p>
+
+<h3>A négy lépés</h3>
+<figure class="fig" id="f-lepesek"><figcaption>1. ábra. A Carnot-ciklus négy lépése. A szaggatott vonal a dugattyú helyzete a lépés elején, a fekete nyíl a mozgásának iránya. Az izoterm lépésekben a henger alja hővezető, és egy hőtartályon áll; az adiabatikus lépésekben hőszigetelő alátéten áll.</figcaption></figure>
+<script>
+Fig.make('#f-lepesek', { x: [0, 22], y: [0, 17.6], width: 580 }, f => {
+  const panels = [
+    { ox: 0,  oy: 8.8, t: '1\\to 2:\\ \\text{izoterm tágulás}',        res: 'hot',  h0: 1.4, h1: 2.6, q: 'in',  gas: 'T_m' },
+    { ox: 11, oy: 8.8, t: '2\\to 3:\\ \\text{adiabatikus tágulás}',    res: 'ins',  h0: 2.6, h1: 4.2,           gas: 'T_m\\to T_h' },
+    { ox: 0,  oy: 0,   t: '3\\to 4:\\ \\text{izoterm összenyomás}',    res: 'cold', h0: 4.2, h1: 2.26, q: 'out', gas: 'T_h' },
+    { ox: 11, oy: 0,   t: '4\\to 1:\\ \\text{adiabatikus összenyomás}', res: 'ins',  h0: 2.26, h1: 1.4,           gas: 'T_h\\to T_m' },
+  ];
+  for (const P of panels) {
+    const X = x => P.ox + x, Y = y => P.oy + y;
+    const yb = 2.0;
+    // hőtartály vagy szigetelő
+    const rc = P.res === 'hot' ? 'red' : P.res === 'cold' ? 'blue' : 'gray';
+    f.rect([X(1.2), Y(0.6)], 5.6, 1.4, { fill: rc, fillOpacity: P.res === 'ins' ? 0.3 : 0.22, color: 'fg', width: 1.5 });
+    if (P.res === 'ins') for (let s = 1.5; s < 6.7; s += 0.45) f.line([X(s), Y(0.6)], [X(Math.min(s + 0.5, 6.8)), Y(2.0)], { color: 'muted', width: 1 });
+    const rl = P.res === 'hot' ? '\\text{meleg tartály}' : P.res === 'cold' ? '\\text{hideg tartály}' : '\\text{hőszigetelő}';
+    f.text([X(7.0), Y(P.res === 'ins' ? 1.75 : 1.3)], rl, { anchor: 'e', size: 14, color: rc === 'gray' ? 'muted' : rc });
+    if (P.res === 'ins') f.text([X(7.0), Y(0.8)], 'Q = 0', { anchor: 'e', size: 14, color: 'muted' });
+    if (P.res !== 'ins') f.text([X(2.1), Y(1.3)], P.res === 'hot' ? 'T_m' : 'T_h', { color: rc });
+    // gáz és henger
+    f.rect([X(2.2), Y(yb)], 3.6, P.h1, { fill: 'blue', fillOpacity: 0.12, color: 'none' });
+    f.polyline([[X(2.2), Y(6.7)], [X(2.2), Y(yb)], [X(5.8), Y(yb)], [X(5.8), Y(6.7)]], { width: 2.4 });
+    f.line([X(2.2), Y(yb + P.h0 + 0.17)], [X(5.8), Y(yb + P.h0 + 0.17)], { dash: '5 4', color: 'muted', width: 1.4 });
+    f.rect([X(2.25), Y(yb + P.h1)], 3.5, 0.35, { fill: 'gray', fillOpacity: 0.55, color: 'fg', width: 1.5 });
+    f.line([X(4.0), Y(yb + P.h1 + 0.35)], [X(4.0), Y(7.4)], { width: 3, color: 'gray' });
+    // dugattyú mozgása
+    f.arrow([X(6.5), Y(yb + P.h0 + 0.17)], [X(6.5), Y(yb + P.h1 + 0.17)], { width: 2.2 });
+    // hő
+    if (P.q === 'in') f.arrow([X(4.7), Y(0.95)], [X(4.7), Y(3.3)], { color: 'red', width: 3, label: 'Q_m', at: 'start', labelAt: 'e' });
+    if (P.q === 'out') f.arrow([X(4.7), Y(3.6)], [X(4.7), Y(0.95)], { color: 'blue', width: 3, label: 'Q_h', at: 'end', labelAt: 'e' });
+    f.text([X(P.q ? 3.15 : 4.0), Y(yb + (P.q ? 0.6 : Math.min(P.h0, P.h1) / 2))], P.gas, { size: 15 });
+    f.text([X(5.5), Y(8.15)], P.t, { size: 16 });
+  }
+});
+</script>
+
+<ol>
+<li><strong>$1\to 2$: izoterm tágulás $T_m$-en.</strong> A henger a meleg tartályon áll. A gáz lassan tágul, és közben $Q_m$ hőt vesz fel, így hőmérséklete végig $T_m$ marad. Az ideális gáz belső energiája csak a hőmérséklettől függ, ezért $\Delta E = 0$. Az I. főtétel szerint ekkor a felvett hő teljes egészében munkává alakul: $W'_{12} = Q_m$.</li>
+<li><strong>$2\to 3$: adiabatikus tágulás.</strong> A hengert hőszigetelő alátétre tesszük. A gáz tovább tágul, munkát végez, de hőt nem kap ($Q = 0$), ezért lehűl $T_h$-ra.</li>
+<li><strong>$3\to 4$: izoterm összenyomás $T_h$-n.</strong> A henger a hideg tartályon áll. A gázt lassan összenyomjuk; a rajta végzett munka hőként a hideg tartályba távozik: $Q_h = W_{34}$.</li>
+<li><strong>$4\to 1$: adiabatikus összenyomás.</strong> Szigetelve tovább nyomjuk össze a gázt. A rajta végzett munka felmelegíti $T_m$-re, és a gáz visszajut a kiinduló állapotba.</li>
+</ol>
+<p>A $4$ állapotot úgy kell megválasztani, hogy az $1$-be vezető adiabatán legyen. Pontosan ezért nem lehet a 3. lépést tetszőleges ideig folytatni.</p>
+
+<figure class="fig" id="f-carnot"><figcaption>2. ábra. A Carnot-ciklus a $p$–$V$ diagramon (egyatomos gáz, $nR = 0{,}2\unit{J/K}$, $T_m = 500\unit{K}$, $V_1 = 1\unit{dm^3}$). Piros: izoterma $T_m$-en, kék: izoterma $T_h$-n, zöld: adiabaták. A sárga terület a ciklus munkája. Változtasd a hideg tartály hőmérsékletét és a tágulás arányát!</figcaption></figure>
+<script>
+Fig.make('#f-carnot', { x: [-1.0, 11.0], y: [-0.85, 7.1], width: 600,
+  params: { th: { min: 250, max: 450, value: 300, step: 10, label: 'T_h', unit: 'K' },
+            r:  { min: 1.5, max: 3, value: 2.5, step: 0.1, label: 'V_2/V_1' } } }, (f, p) => {
+  const S = 18, nR = 0.2, Tm = 500, Th = p.th, k = 5 / 3, e = 1 / (k - 1);
+  const V1 = 1, V2 = p.r, c = Math.pow(Tm / Th, e), V3 = V2 * c, V4 = V1 * c;
+  const P = (T, V) => nR * T / V / S;
+  const iso = (T, a, b) => { const o = []; for (let i = 0; i <= 60; i++) { const V = a * Math.pow(b / a, i / 60); o.push([V, P(T, V)]); } return o; };
+  const adi = (a, b, Ta) => { const pa = nR * Ta / a; const o = []; for (let i = 0; i <= 60; i++) { const V = a * Math.pow(b / a, i / 60); o.push([V, pa * Math.pow(a / V, k) / S]); } return o; };
+  const s12 = iso(Tm, V1, V2), s23 = adi(V2, V3, Tm), s34 = iso(Th, V3, V4), s41 = adi(V4, V1, Th);
+  f.polygon([...s12, ...s23, ...s34, ...s41], { fill: 'yellow', fillOpacity: 0.35, color: 'none' });
+  f.axes({ xticks: 1, xrange: [0, 9.2], yrange: [0, 6.5], xlabel: 'V\\,(\\mathrm{dm^3})', ylabel: 'p\\,(\\mathrm{kPa})' });
+  HT.yTicks(f, [20, 40, 60, 80, 100], v => v / S, 0);
+  f.plot(V => P(Tm, V), { domain: [0.9, 9.0], color: 'red', dash: '5 5', width: 1.2, opacity: 0.6 });
+  f.plot(V => P(Th, V), { domain: [0.9, 9.0], color: 'blue', dash: '5 5', width: 1.2, opacity: 0.6 });
+  f.polyline(s12, { color: 'red', width: 3 }); f.polyline(s34, { color: 'blue', width: 3 });
+  f.polyline(s23, { color: 'green', width: 3 }); f.polyline(s41, { color: 'green', width: 3 });
+  HT.midArrow(f, s12, 'red'); HT.midArrow(f, s23, 'green'); HT.midArrow(f, s34, 'blue'); HT.midArrow(f, s41, 'green');
+  f.point(s12[0], { label: '1', at: 'sw' }); f.point(s23[0], { label: '2', at: 'ne' });
+  f.point(s34[0], { label: '3', at: 'ne' }); f.point(s41[0], { label: '4', at: 'sw' });
+  const Qm = nR * Tm * Math.log(V2 / V1), Qh = nR * Th * Math.log(V2 / V1), W = Qm - Qh;
+  f.text([9.2, 6.3], 'Q_m = nRT_m\\ln(V_2/V_1) = ' + HT.num(Qm, 1) + '\\unit{J}', { anchor: 'w' });
+  f.text([9.2, 5.65], 'Q_h = ' + HT.num(Qh, 1) + '\\unit{J},\\quad W\' = ' + HT.num(W, 1) + '\\unit{J}', { anchor: 'w' });
+  f.text([9.2, 5.0], '\\eta = 1 - T_h/T_m = ' + HT.num(100 * (1 - Th / Tm), 0) + '\\,\\%', { anchor: 'w', color: 'green' });
+  f.text([9.2, 4.35], 'V_3 = ' + HT.num(V3, 2) + '\\unit{dm^3}', { anchor: 'w', color: 'muted', size: 15 });
+});
+</script>
+
+<h3>Energiamérleg lépésenként</h3>
+<p>Az <a href="L3-hotan-01-idealis-gaz-folyamatok.html">előző leckéből</a> felhasználjuk, hogy az ideális gáz belső energiája $E = nC_VT$, hogy izoterm tágulásnál a gáz munkája $W' = nRT\ln(V_\text{vég}/V_\text{kezdő})$, és hogy adiabatán $TV^{\kappa-1} = \text{állandó}$. Adiabatikus lépésben $Q = 0$, így $\Delta E = W = -W'$, azaz a gáz munkája a belső energia csökkenése.</p>
+<table>
+<thead><tr><th>lépés</th><th>$Q$ (felvett hő)</th><th>$W'$ (a gáz munkája)</th><th>$\Delta E$</th></tr></thead>
+<tbody>
+<tr><td>$1\to2$ izoterm, $T_m$</td><td>$+Q_m = nRT_m\ln\dfrac{V_2}{V_1}$</td><td>$+Q_m$</td><td>$0$</td></tr>
+<tr><td>$2\to3$ adiabatikus</td><td>$0$</td><td>$+nC_V(T_m-T_h)$</td><td>$-nC_V(T_m-T_h)$</td></tr>
+<tr><td>$3\to4$ izoterm, $T_h$</td><td>$-Q_h = -nRT_h\ln\dfrac{V_3}{V_4}$</td><td>$-Q_h$</td><td>$0$</td></tr>
+<tr><td>$4\to1$ adiabatikus</td><td>$0$</td><td>$-nC_V(T_m-T_h)$</td><td>$+nC_V(T_m-T_h)$</td></tr>
+<tr><td><strong>összesen</strong></td><td>$Q_m - Q_h$</td><td>$W' = Q_m - Q_h$</td><td>$0$</td></tr>
+</tbody>
+</table>
+<p>A két adiabatikus lépés munkája <strong>kioltja egymást</strong>: ugyanannyi a hőmérséklet-változás, csak ellenkező irányú. A ciklus nettó munkája ezért $W' = Q_m - Q_h$. Ezt az I. főtétel bármely körfolyamatra megköveteli, hiszen egy teljes kör után $\Delta E = 0$.</p>
+
+<h3>A hatásfok levezetése az adiabaták arányaiból</h3>
+<p>A hatásfokhoz a $Q_h/Q_m$ arányra van szükség:</p>
+$$\frac{Q_h}{Q_m} = \frac{nRT_h\ln(V_3/V_4)}{nRT_m\ln(V_2/V_1)}.$$
+<p>A két logaritmus egyenlő, és ezt a két adiabata mutatja meg. A $2\to3$ adiabatán és a $4\to1$ adiabatán is $TV^{\kappa-1}$ állandó:</p>
+$$T_mV_2^{\kappa-1} = T_hV_3^{\kappa-1}, \qquad T_mV_1^{\kappa-1} = T_hV_4^{\kappa-1}.$$
+<p>Osszuk el az első egyenletet a másodikkal! A hőmérsékletek kiesnek:</p>
+$$\left(\frac{V_2}{V_1}\right)^{\kappa-1} = \left(\frac{V_3}{V_4}\right)^{\kappa-1} \quad\Longrightarrow\quad \frac{V_2}{V_1} = \frac{V_3}{V_4}.$$
+<p>A két izoterma tehát <em>ugyanolyan arányban</em> változtatja a térfogatot, így a logaritmusok egyszerűsíthetők:</p>
+$$\boxed{\;\frac{Q_h}{Q_m} = \frac{T_h}{T_m}\;} \qquad\text{vagyis}\qquad \frac{Q_m}{T_m} = \frac{Q_h}{T_h}.$$
+<div class="box law" data-title="A Carnot-gép hatásfoka">
+<p>A $T_m$ és $T_h$ hőmérsékletű tartályok között működő Carnot-gép hatásfoka</p>
+$$\begin{aligned} \eta_C &amp;= \frac{W'}{Q_m} = \frac{Q_m - Q_h}{Q_m} = 1 - \frac{Q_h}{Q_m}\\ &amp;= 1 - \frac{T_h}{T_m} = \frac{T_m - T_h}{T_m}. \end{aligned}$$
+<p>A hatásfok csak a két hőmérséklettől függ. Nem függ a gáz anyagától, mennyiségétől, a térfogatoktól és attól, hogy a gáz egy- vagy kétatomos.</p>
+</div>
+<p>A 2. ábrán ezt kipróbálhatod. Ha a $V_2/V_1$ arányt növeled, nő a terület, vagyis a munka, de a hatásfok nem változik, mert $Q_m$ is ugyanilyen arányban nő. Ha viszont $T_h$-t csökkented, a ciklus „lefelé nyúlik”, és a hatásfok nő.</p>
+<p>Két következmény rögtön látszik. A 100%-os hatásfokhoz $T_h = 0\unit{K}$ kellene, ez pedig elérhetetlen. Ezenkívül az számít, hogy a két hőmérséklet <em>aránya</em> mekkora, nem a különbségük: ugyanakkora, $100\unit{K}$-es különbség $400\unit{K}$ és $300\unit{K}$ között 25%-ot ad, $1100\unit{K}$ és $1000\unit{K}$ között viszont csak 9%-ot.</p>
+<div class="box warn"><p><strong>Mindig kelvinben!</strong> Az $\eta_C = 1 - T_h/T_m$ képletbe abszolút hőmérsékletet kell írni. Ha $100\,{}^\circ\mathrm{C}$ és $20\,{}^\circ\mathrm{C}$ között Celsius-fokokkal számolnánk, $1 - 20/100 = 80\%$ jönne ki. A helyes érték $1 - 293{,}15/373{,}15 = 21{,}4\%$.</p></div>
+
+<div class="box example" data-title="Egy Carnot-ciklus számokkal">
+<p>$0{,}5\unit{mol}$ kétatomos ideális gáz ($C_V = \tfrac52R$, $\kappa = 1{,}4$) Carnot-ciklust végez $T_m = 600\unit{K}$ és $T_h = 300\unit{K}$ között. Az izoterm tágulás $V_1 = 2{,}0\unit{dm^3}$-ről $V_2 = 6{,}0\unit{dm^3}$-re visz. Határozzuk meg a $V_3$ és $V_4$ térfogatot, a hőket, a munkát és a hatásfokot!</p>
+<details class="solution"><summary>Megoldás</summary>
+<p><strong>Térfogatok.</strong> Az adiabatán $T_mV_2^{0{,}4} = T_hV_3^{0{,}4}$, így $V_3 = V_2\,(T_m/T_h)^{1/0{,}4} = 6{,}0\cdot 2^{2{,}5} = 6{,}0\cdot 5{,}657 = 33{,}9\unit{dm^3}$. Ugyanígy $V_4 = 2{,}0\cdot 5{,}657 = 11{,}3\unit{dm^3}$. Ellenőrzés: $V_3/V_4 = 3 = V_2/V_1$.</p>
+<p><strong>Hők.</strong> $Q_m = nRT_m\ln 3 = 0{,}5\cdot 8{,}314\cdot 600\cdot 1{,}0986 = 2740\unit{J}$, és $Q_h = nRT_h\ln 3 = 1370\unit{J}$.</p>
+<p><strong>Adiabatikus munkák.</strong> $nC_V(T_m - T_h) = 0{,}5\cdot 20{,}79\cdot 300 = 3118\unit{J}$. A $2\to3$ lépésben ennyi munkát végez a gáz, a $4\to1$ lépésben ennyit végzünk rajta, így a kettő összege nulla.</p>
+<p><strong>Munka és hatásfok.</strong> $W' = Q_m - Q_h = 1370\unit{J}$, és $\eta = 1370/2740 = 50\%$. Ugyanez jön ki a képletből is: $1 - 300/600 = 50\%$.</p>
+<p>Figyeljük meg, hogy az adiabatikus lépésekben mozgó energia ($3118\unit{J}$) nagyobb, mint a ciklus nettó munkája. A valódi gépekben ezért a súrlódás és a többi veszteség különösen sokat ront a hatásfokon.</p>
+</details>
+</div>
+
+<div class="box example" data-title="Hőerőmű">
+<p>Mekkora lehet legfeljebb a bevezetőben említett hőerőmű hatásfoka, ha $t_m = 550\,{}^\circ\mathrm{C}$ és $t_h = 30\,{}^\circ\mathrm{C}$?</p>
+<p><em>Megoldás.</em> $T_m = 823\unit{K}$, $T_h = 303\unit{K}$, így $\eta_C = 1 - 303/823 = 0{,}632$, azaz 63%. A valódi erőmű 40–45%-ot ér el. A különbség oka, hogy a hőátadás véges hőmérséklet-különbségeken át zajlik (a lángtól a gőzig, a gőztől a hűtővízig), és vannak súrlódási veszteségek is. Az alsó korlátot viszont semmilyen mérnöki ügyesség nem tudja áttörni: a hő legalább $1 - 0{,}63 = 37\%$-át mindenképpen le kell adni a hideg tartálynak.</p>
+</div>
+<div class="box note"><p><strong>Az ideális gép teljesítménye nulla.</strong> A reverzibilis hőcseréhez az kell, hogy a gáz és a tartály hőmérséklete egyenlő legyen. Ekkor viszont a hő végtelen lassan áramlik. A Carnot-gép ezért elvi határ, amelyhez közelíteni lehet, de egy véges teljesítményű gépnek mindig kisebb a hatásfoka.</p></div>
+</section>
+
+<section>
+<h2>Miért nem lehet jobb gép a Carnot-gépnél?</h2>
+<p>Egy feltaláló azt állítja, hogy olyan $X$ gépet épített, amelynek két tartály között nagyobb a hatásfoka, mint a Carnot-gépé. Megmutatjuk, hogy ez ellentmond a II. főtételnek.</p>
+<p>Ehhez a Carnot-gép reverzibilitását használjuk ki. A Carnot-ciklus visszafelé is lefuttatható ($1\to4\to3\to2\to1$). Ekkor minden lépés megfordul: a gép munkát <em>kap</em>, a hideg tartályból $Q_h$ hőt vesz fel, a meleg tartálynak $Q_m$ hőt ad le, és $Q_m$, $Q_h$, $W'$ nagysága ugyanaz marad. Ez a gép hűtőgépként (vagy hőszivattyúként) működik.</p>
+<p>Legyen $\eta_X = 60\%$ és $\eta_C = 50\%$. Az $X$ gép $100\unit{J}$ hőt vesz fel a meleg tartályból, $60\unit{J}$ munkát végez, és $40\unit{J}$-t ad le a hideg tartálynak. Ezzel a $60\unit{J}$ munkával hajtjuk a visszafelé járó Carnot-gépet. Mivel a Carnot-gép előre járva $50\%$-os, visszafelé $60\unit{J}$ munkáért $120\unit{J}$-t ad a meleg tartálynak, és $60\unit{J}$-t vesz el a hidegből.</p>
+<figure class="fig" id="f-osszekapcsolt"><figcaption>3. ábra. Gondolatkísérlet. Balra a feltételezett, a Carnot-gépnél jobb $X$ gép a munkájával egy visszafelé járó Carnot-gépet ($C$) hajt. Jobbra az együttes hatás: $20\unit{J}$ hő megy át a hideg tartályból a melegbe úgy, hogy semmi más nem történik. Ez ellentmond a II. főtétel Clausius-féle megfogalmazásának.</figcaption></figure>
+<script>
+Fig.make('#f-osszekapcsolt', { x: [0, 24], y: [0, 12.4], width: 600 }, f => {
+  const res = (x0, w) => {
+    f.rect([x0, 10], w, 1.9, { fill: 'red', fillOpacity: 0.2, color: 'fg', width: 1.5 });
+    f.rect([x0, 0.5], w, 1.9, { fill: 'blue', fillOpacity: 0.2, color: 'fg', width: 1.5 });
+    f.text([x0 + w / 2, 10.95], '\\text{meleg tartály, } T_m', { color: 'red' });
+    f.text([x0 + w / 2, 1.45], '\\text{hideg tartály, } T_h', { color: 'blue' });
+  };
+  res(0.4, 10.6);
+  f.circle([3.2, 6.2], 1.1, { fill: 'orange', fillOpacity: 0.25, width: 2 }); f.text([3.2, 6.2], 'X', { size: 20 });
+  f.circle([8.4, 6.2], 1.1, { fill: 'green', fillOpacity: 0.2, width: 2 }); f.text([8.4, 6.2], 'C', { size: 20 });
+  f.arrow([3.2, 10], [3.2, 7.35], { color: 'red', width: 3, label: '100\\unit{J}', at: 'mid', labelAt: 'w' });
+  f.arrow([3.2, 5.05], [3.2, 2.4], { color: 'blue', width: 3, label: '40\\unit{J}', at: 'mid', labelAt: 'w' });
+  f.arrow([4.35, 6.2], [7.25, 6.2], { color: 'green', width: 3, label: 'W = 60\\unit{J}', at: 'mid', labelAt: 'n' });
+  f.arrow([8.4, 2.4], [8.4, 5.05], { color: 'blue', width: 3, label: '60\\unit{J}', at: 'mid', labelAt: 'e' });
+  f.arrow([8.4, 7.35], [8.4, 10], { color: 'red', width: 3, label: '120\\unit{J}', at: 'mid', labelAt: 'e' });
+  f.text([12.2, 6.2], '\\Longrightarrow', { size: 26 });
+  res(13.4, 10.2);
+  f.box([18.5, 6.2], 3.6, 1.9, { fill: 'gray', label: 'X + C' });
+  f.arrow([18.5, 2.4], [18.5, 5.25], { color: 'blue', width: 3, label: '20\\unit{J}', at: 'mid', labelAt: 'e' });
+  f.arrow([18.5, 7.15], [18.5, 10], { color: 'red', width: 3, label: '20\\unit{J}', at: 'mid', labelAt: 'e' });
+  f.text([20.6, 6.2], 'W = 0', { anchor: 'e', color: 'green' });
+});
+</script>
+<p>Tekintsük a két gépet együtt egyetlen gépnek. Egy ciklus alatt kívülről nem kap munkát, és nem is végez. A meleg tartály $120 - 100 = 20\unit{J}$ hőt kap, a hideg tartály $60 - 40 = 20\unit{J}$ hőt veszít. Az összetett gép tehát <strong>semmilyen más változás nélkül hőt szállít a hidegebb testről a melegebbre</strong>. A II. főtétel <a href="../L2/L2-hotan-05-hoerogepek-masodik-fotetel.html">Clausius-féle megfogalmazása</a> szerint ez lehetetlen. A kiinduló feltevés tehát hamis volt.</p>
+<p>A számok nem lényegesek. Ha $\eta_X \gt \eta_C$, akkor a visszafelé járó Carnot-gép a $W$ munkáért $W/\eta_C$ hőt ad a meleg tartálynak. Ez több, mint az $X$ gép által onnan elvett $W/\eta_X$, és a különbséget a hideg tartály fedezi.</p>
+<div class="box law" data-title="Carnot tétele" data-kind="Tétel">
+<p>(1) Két adott hőmérsékletű hőtartály között működő hőerőgépek közül egynek sem lehet nagyobb a hatásfoka, mint a reverzibilis gépé: $\eta \le 1 - T_h/T_m$.</p>
+<p>(2) Ugyanazon két tartály között <em>minden</em> reverzibilis gép hatásfoka egyenlő, a munkaközegtől függetlenül.</p>
+</div>
+<p>A (2) állítás onnan következik, hogy ha két reverzibilis gép közül az egyik jobb volna, a másikat visszafelé járatva ugyanezt az ellentmondást kapnánk. Ezért érvényes az ideális gázra levezetett $1 - T_h/T_m$ képlet bármilyen munkaközegre, például a vízgőzre is.</p>
+<div class="box history"><p>Sadi Carnot francia mérnök 1824-ben, 28 évesen írta meg „Elmélkedések a tűz mozgatóerejéről” című könyvét. Akkor még a hőt anyagnak (kalorikumnak) hitték. Carnot gondolatmenete mégis túlélte a tévedést, és Clausius és Kelvin húsz-harminc évvel később erre építette a termodinamika II. főtételét. Kelvin azt is észrevette, hogy mivel a reverzibilis gép hatásfoka független az anyagtól, a $Q_h/Q_m$ arány alkalmas egy anyagtól független, <em>abszolút</em> hőmérsékleti skála definiálására. Ez a mai kelvinskála.</p></div>
+</section>
+
+<section>
+<h2>A fordított Carnot-ciklus: hűtőgép és hőszivattyú</h2>
+<p>A visszafelé járó Carnot-gép munkát kap, $Q_h$ hőt vesz el a hideg tartályból, és $Q_m = Q_h + W$ hőt ad a melegnek. A $Q_m/Q_h = T_m/T_h$ összefüggés visszafelé is érvényes, hiszen ugyanazokon az állapotokon megyünk át. A <a href="../L2/L2-hotan-05-hoerogepek-masodik-fotetel.html">jósági tényező</a> azt mutatja meg, hogy mennyi hasznos hőt kapunk egységnyi befektetett munkáért. Hogy mi számít hasznosnak, az a gép céljától függ.</p>
+<ul>
+<li><strong>Hűtőgép:</strong> a hideg térből elvont $Q_h$ hő a hasznos:
+$$\varepsilon_\text{hűtő} = \frac{Q_h}{W} = \frac{Q_h}{Q_m - Q_h} = \frac{T_h}{T_m - T_h}.$$</li>
+<li><strong>Hőszivattyú:</strong> a meleg térbe (a lakásba) leadott $Q_m$ hő a hasznos:
+$$\varepsilon_\text{fűtő} = \frac{Q_m}{W} = \frac{Q_m}{Q_m - Q_h} = \frac{T_m}{T_m - T_h}.$$</li>
+</ul>
+<div class="box law" data-title="Ideális jósági tényezők">
+<p>A $T_h$ és $T_m$ között működő bármely hűtőgép, illetve hőszivattyú jósági tényezője legfeljebb</p>
+$$\varepsilon_\text{hűtő} \le \frac{T_h}{T_m - T_h},$$
+$$\varepsilon_\text{fűtő} \le \frac{T_m}{T_m - T_h} = \frac{1}{\eta_C}.$$
+<p>Egyenlőség a reverzibilis (Carnot-) gépre áll fenn. Mindig $\varepsilon_\text{fűtő} = \varepsilon_\text{hűtő} + 1$, mert $Q_m = Q_h + W$.</p>
+</div>
+<p>A felső korlátot ugyanaz a gondolatkísérlet adja, mint a hőerőgépnél. Egy a Carnot-gépnél jobb hűtőgépet egy előre járó Carnot-gép hajthatna, és a kettő együtt megint ingyen szállítana hőt a hidegből a melegbe. A képletekből látszik, hogy <strong>minél kisebb a hőmérséklet-különbség, annál jobb a jósági tényező</strong>. Ez a hőszivattyús fűtés fő szabálya.</p>
+<div class="box warn"><p><strong>A jósági tényező lehet 1-nél nagyobb, és ez nem sérti az energiamegmaradást.</strong> A hőszivattyú nem „termeli” a hőt, hanem a hideg környezetből (levegőből, talajból) <em>átszivattyúzza</em>. A lakásba jutó $Q_m$ hő a környezetből elvont $Q_h$ és a befektetett $W$ munka összege. A hatásfok ezzel szemben mindig kisebb 1-nél. Az I. főtétel miatt nem lehet nagyobb 1-nél (a gép nem adhat le több munkát, mint amennyi hőt felvett), a II. főtétel (Kelvin–Planck) miatt pedig 1 sem lehet, mert a gépnek hőt kell leadnia a hideg tartálynak.</p></div>
+
+<figure class="fig" id="f-hoszivattyu"><figcaption>4. ábra. A hőszivattyú ideális jósági tényezője a külső hőmérséklet függvényében (folytonos vonal). A szaggatott vonal egy valódi gépet közelít, amely az ideális érték kb. felét éri el. Állítsd be a fűtővíz $t_m$ hőmérsékletét (padlófűtés kb. $35\,{}^\circ\mathrm{C}$, hagyományos radiátor $55$–$65\,{}^\circ\mathrm{C}$) és a $t_h$ külső hőmérsékletet!</figcaption></figure>
+<script>
+Fig.make('#f-hoszivattyu', { x: [-24.5, 18.5], y: [-2.2, 21.4], width: 600,
+  params: { tm: { min: 30, max: 65, value: 35, step: 1, label: 't_m', unit: '°C' },
+            th: { min: -20, max: 10, value: -5, step: 1, label: 't_h', unit: '°C' } } }, (f, p) => {
+  const K = 1.15, eps = t => (p.tm + 273.15) / (p.tm - t);
+  f.axes({ xticks: 5, xrange: [-20, 13.2], yrange: [0, 19.2], origin: [-20, 0], zeroTick: true, originLabel: false,
+           xlabel: 't_h\\,(^\\circ\\mathrm{C})', ylabel: '\\varepsilon_\\text{fűtő}' });
+  HT.yTicks(f, [2, 4, 6, 8, 10, 12, 14, 16], v => v * K, -20);
+  f.plot(t => K * eps(t), { domain: [-20, 10], color: 'red', width: 2.6 });
+  f.plot(t => K * 0.5 * eps(t), { domain: [-20, 10], color: 'orange', width: 2.4, dash: '7 5' });
+  f.text([-12, K * eps(-12)], '\\text{ideális}', { anchor: 'n', color: 'red', size: 15, offset: 9 });
+  f.text([-12, K * 0.5 * eps(-12)], '\\text{valódi}', { anchor: 's', color: 'orange', size: 15, offset: 9 });
+  const e = eps(p.th);
+  f.line([p.th, 0], [p.th, K * e], { dash: '4 4', color: 'muted', width: 1.3 });
+  f.point([p.th, K * e], { color: 'red', r: 5 }); f.point([p.th, K * 0.5 * e], { color: 'orange', r: 5 });
+  f.text([-18.5, 18.4], '\\varepsilon_\\text{ideális} = T_m/(T_m - T_h) = ' + HT.num(p.tm + 273.15, 2) + '\\unit{K}/' + (p.tm - p.th) + '\\unit{K} = ' + HT.num(e, 2), { anchor: 'e' });
+  f.text([-18.5, 16.0], '\\varepsilon_\\text{valódi} \\approx ' + HT.num(e / 2, 2) + ':\\ 1\\unit{kWh}\\text{ áramból } ' + HT.num(e / 2, 1) + '\\unit{kWh}\\text{ hő}', { anchor: 'e', color: 'orange' });
+});
+</script>
+
+<div class="box example" data-title="Hőszivattyús fűtés">
+<p>Egy családi ház hővesztesége $t_h = -5\,{}^\circ\mathrm{C}$ külső hőmérsékletnél $9\unit{kW}$. A hőszivattyú a külső levegőből veszi a hőt, és a padlófűtés vizét $t_m = 35\,{}^\circ\mathrm{C}$-ra melegíti. (a) Mekkora az ideális jósági tényező? (b) Mekkora elektromos teljesítmény kell, ha a valódi gép az ideális jósági tényező felét éri el? (c) Hogyan változik ez, ha a ház hagyományos radiátorokkal $55\,{}^\circ\mathrm{C}$-os vízzel fűt? (d) Mennyi elektromos energia kell egy nap alatt az első esetben, és mennyi kellene közvetlen elektromos fűtéssel?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>(a) $T_m = 308{,}15\unit{K}$, $T_m - T_h = 40\unit{K}$, így $\varepsilon_\text{ideális} = 308{,}15/40 = 7{,}70$.</p>
+<p>(b) $\varepsilon_\text{valódi} \approx 3{,}85$. A lakásba juttatott $9\unit{kW}$ hőhöz $P_\text{el} = 9\unit{kW}/3{,}85 = 2{,}34\unit{kW}$ elektromos teljesítmény kell. A maradék $9 - 2{,}34 = 6{,}66\unit{kW}$-ot a hideg külső levegőből szivattyúzza át a gép.</p>
+<p>(c) $T_m = 328{,}15\unit{K}$, $T_m - T_h = 60\unit{K}$, így $\varepsilon_\text{ideális} = 5{,}47$, $\varepsilon_\text{valódi} \approx 2{,}73$ és $P_\text{el} = 3{,}29\unit{kW}$. A melegebb fűtővíz tehát kb. 40%-kal több áramot igényel. Ezért alacsony hőmérsékletű padló- vagy falfűtéssel érdemes hőszivattyút használni.</p>
+<p>(d) $24\unit{h}\cdot 2{,}34\unit{kW} = 56\unit{kWh}$. Közvetlen elektromos fűtéssel (fűtőszállal) $24\cdot 9 = 216\unit{kWh}$ kellene, közel négyszer annyi.</p>
+</details>
+</div>
+</section>
+
+<section>
+<h2>Az entrópia</h2>
+<h3>Egy mennyiség, amely a Carnot-ciklusban kiegyenlítődik</h3>
+<p>A Carnot-ciklus levezetésének legfontosabb eredménye a $Q_m/T_m = Q_h/T_h$ egyenlőség. Írjuk fel <strong>előjeles</strong> hőkkel: a gáz $T_m$-en $+Q_m$ hőt vesz fel, $T_h$-n $-Q_h$ hőt „vesz fel” (azaz $Q_h$-t lead). Ekkor</p>
+$$\frac{Q_m}{T_m} + \frac{-Q_h}{T_h} = 0.$$
+<p>A $Q/T$ hányados összege tehát egy teljes reverzibilis körön nulla, akárcsak a belső energia változása. Rudolf Clausius 1865-ben ebből a megfigyelésből vezette be az <strong>entrópia</strong> nevű állapotjelzőt.</p>
+<div class="box def" data-title="Entrópiaváltozás">
+<p>Ha egy rendszer $T$ hőmérsékleten <strong>reverzibilisen</strong> $Q$ hőt vesz fel, entrópiája</p>
+$$\Delta S = \frac{Q}{T}$$
+<p>értékkel változik ($Q \gt 0$ felvett, $Q \lt 0$ leadott hő). Az entrópia mértékegysége $\mathrm{J/K}$. Ha a hőmérséklet a folyamat során változik, a folyamatot sok kis lépésre bontjuk, amelyekben $T$ közel állandó, és a lépések $Q_i/T_i$ hányadosait összeadjuk: $\Delta S = \sum Q_i/T_i$.</p>
+</div>
+<p>Az entrópia <strong>állapotjelző</strong> (állapotfüggvény), ahogyan a belső energia is: értéke csak a rendszer állapotától függ, és nem attól, hogyan jutott oda. Ezt a Carnot-ciklus mutatja meg (5. ábra). Szeleteljük fel egy tetszőleges reverzibilis körfolyamat görbéjét sűrűn egymás mellé húzott adiabatákkal! Két szomszédos adiabata között a görbe egy-egy rövid darabját egy rövid izotermadarabbal helyettesítjük: a görbe felső részén egy melegebbel, az alsón egy hidegebbel. Így minden szelet egy keskeny Carnot-ciklus lesz. Ha mindegyiket ugyanabban a körüljárási irányban futtatjuk, akkor két szomszédos ciklus a közös adiabatájukat ellentétes irányban járja be, ezért ezek a szakaszok kiesnek. Együtt tehát a ciklusok csak a cikcakkos külső határvonalat járják be, amely a szeletek számának növelésével egyre jobban simul az eredeti görbéhez.</p>
+<p>Mindegyik keskeny Carnot-ciklusban $\sum Q/T = 0$, ezért az összegükben, vagyis az egész körfolyamatban is $\sum Q/T = 0$. Ebből következik, hogy két állapot ($A$ és $B$) között bármely reverzibilis úton ugyanannyi a $\Delta S$. Ha ugyanis az egyik úton $A$-ból $B$-be megyünk, a másikon pedig vissza, akkor egy körfolyamatot kapunk, amelyben $\sum Q/T = 0$. A visszaút $\sum Q/T$-je tehát pontosan ellentettje az odaúténak, vagyis a második úton $A$-ból $B$-be menve ugyanannyi jön ki, mint az elsőn. A részletes indoklás a <a href="../L4/L4-hotan-01-termodinamika-differencialis.html">későbbi, differenciálszámítást használó leckében</a> következik.</p>
+<figure class="fig" id="f-szeletek"><figcaption>5. ábra. Egy tetszőleges reverzibilis körfolyamat (szaggatott görbe) felbontása keskeny Carnot-ciklusokra. Zöld: adiabaták, piros: a melegebb, kék: a hidegebb izotermadarabok. A két fekete nyíl egy közös adiabatát mutat: a bal oldali ciklus lefelé, a jobb oldali felfelé járja be, így ez a szakasz kiesik. Növeld a szeletek számát: a cikcakkos határvonal egyre jobban simul a görbéhez.</figcaption></figure>
+<script>
+Fig.make('#f-szeletek', { x: [-0.7, 7.6], y: [-0.6, 5.95], width: 540,
+  params: { n: { min: 2, max: 20, value: 8, step: 1, label: '\\text{szeletek száma}' } } }, (f, p) => {
+  const V = Fig.V, k = 5 / 3, n = Math.round(p.n);
+  // a körfolyamat görbéje (egy kissé torzított, elforgatott ellipszis)
+  const cx = 3.9, cy = 2.45, a = 2.45, b = 1.1, ro = -36 * Math.PI / 180;
+  const P = t => { const q = 1 + 0.08 * Math.sin(3 * t + 0.5), x = a * q * Math.cos(t), y = b * q * Math.sin(t);
+    return [cx + x * Math.cos(ro) - y * Math.sin(ro), cy + x * Math.sin(ro) + y * Math.cos(ro)]; };
+  const M = 720, pts = [], C = q => q[1] * Math.pow(q[0], k);
+  for (let i = 0; i < M; i++) pts.push(P(2 * Math.PI * i / M));
+  const cv = pts.map(C);
+  let iMax = 0, iMin = 0; cv.forEach((c, i) => { if (c > cv[iMax]) iMax = i; if (c < cv[iMin]) iMin = i; });
+  // a c értékű adiabata metszéspontja a görbe két ívével
+  const cross = c => { const out = [];
+    for (let i = 0; i < M; i++) { const j = (i + 1) % M, c0 = cv[i], c1 = cv[j];
+      if ((c0 - c) * (c1 - c) <= 0 && c0 !== c1) out.push(V.lerp(pts[i], pts[j], (c - c0) / (c1 - c0))); }
+    return out; };
+  const Cmin = cv[iMin], Cmax = cv[iMax], cs = [];
+  for (let j = 0; j <= n; j++) cs.push(Cmin + (Cmax - Cmin) * j / n);
+  const Vof = (c, A) => Math.pow(c / A, 1 / (k - 1));     // adiabata (pV^k = c) és izoterma (pV = A) metszéspontja
+  const iso = (A, c0, c1) => { const o = []; for (let i = 0; i <= 12; i++) { const v = Vof(c0, A) + (Vof(c1, A) - Vof(c0, A)) * i / 12; o.push([v, A / v]); } return o; };
+  const adi = (c, A0, A1) => { const o = []; for (let i = 0; i <= 12; i++) { const A = A0 + (A1 - A0) * i / 12, v = Vof(c, A); o.push([v, A / v]); } return o; };
+  f.axes({ xrange: [0, 7.3], yrange: [0, 5.3], xlabel: 'V', ylabel: 'p', originLabel: '0' });
+  // halvány teljes adiabaták
+  for (const c of cs) f.plot(v => c / Math.pow(v, k), { domain: [Math.pow(c / 5.1, 1 / k), 7.2], color: 'green', width: 1, opacity: 0.3 });
+  const cyc = [];
+  for (let j = 0; j < n; j++) {
+    const cm = (cs[j] + cs[j + 1]) / 2, X = cross(cm).map(q => q[0] * q[1]);
+    const Ah = Math.max(...X), Ac = Math.min(...X);
+    cyc.push({ c0: cs[j], c1: cs[j + 1], Ah, Ac });
+  }
+  cyc.forEach((Z, j) => {
+    const top = iso(Z.Ah, Z.c0, Z.c1), right = adi(Z.c1, Z.Ah, Z.Ac), bot = iso(Z.Ac, Z.c1, Z.c0), left = adi(Z.c0, Z.Ac, Z.Ah);
+    f.polygon([...top, ...right, ...bot, ...left], { fill: j % 2 ? 'orange' : 'yellow', fillOpacity: 0.3, color: 'none' });
+    f.polyline(left, { color: 'green', width: 1.6 }); f.polyline(right, { color: 'green', width: 1.6 });
+  });
+  cyc.forEach(Z => { f.polyline(iso(Z.Ah, Z.c0, Z.c1), { color: 'red', width: 2.6 }); f.polyline(iso(Z.Ac, Z.c1, Z.c0), { color: 'blue', width: 2.6 }); });
+  f.polygon(pts, { color: 'fg', dash: '5 4', width: 1.3, fill: 'none' });
+  // egy közös adiabata: a két szomszédos ciklus ellentétes irányban járja be
+  const m = Math.floor(n / 2), L = cyc[m - 1], R = cyc[m], c = cs[m];
+  const A = (Math.max(L.Ac, R.Ac) + Math.min(L.Ah, R.Ah)) / 2, v0 = Vof(c, A), q0 = [v0, A / v0];
+  const dir = V.norm([1, -k * q0[1] / q0[0]]), nrm = V.norm([k * q0[1] / q0[0], 1]), d = 0.32, off = f.u(7);
+  const qL = V.sub(q0, V.mul(nrm, off)), qR = V.add(q0, V.mul(nrm, off));
+  f.arrow(V.sub(qL, V.mul(dir, d)), V.add(qL, V.mul(dir, d)), { width: 2, head: 9 });
+  f.arrow(V.add(qR, V.mul(dir, d)), V.sub(qR, V.mul(dir, d)), { width: 2, head: 9 });
+  f.text([7.3, 5.1], n + '\\text{ keskeny Carnot-ciklus}', { anchor: 'w', size: 15 });
+  f.text([7.3, 4.5], '\\text{mindegyikben } \\textstyle\\sum Q/T = 0', { anchor: 'w', size: 15, color: 'muted' });
+});
+</script>
+<p>Néhány egyszerű eset:</p>
+<ul>
+<li><strong>Reverzibilis adiabatikus folyamat:</strong> $Q = 0$, így $\Delta S = 0$. Az adiabata ezért állandó entrópiájú görbe.</li>
+<li><strong>Ideális gáz izoterm tágulása:</strong> $Q = W' = nRT\ln(V_2/V_1)$, így $\Delta S = nR\ln\dfrac{V_2}{V_1}$.</li>
+<li><strong>Halmazállapot-változás</strong> állandó hőmérsékleten, például a jég olvadása $0\,{}^\circ\mathrm{C}$-on: $\Delta S = \dfrac{L_o m}{T_o}$.</li>
+<li><strong>Melegítés $T_1$-ről $T_2$-re</strong> (állandó $c$ fajhővel): lásd a következő kitérőt.</li>
+</ul>
+<div class="box math" data-title="Entrópiaváltozás melegítéskor">
+<p>Bontsuk a melegítést kis $\Delta T_i$ lépésekre! Az egyes lépésekben $Q_i = cm\,\Delta T_i$, így</p>
+$$\Delta S = \sum_i \frac{cm\,\Delta T_i}{T_i} = cm\sum_i \frac{1}{T_i}\,\Delta T_i .$$
+<p>Minden tag egy vékony téglalap területe: a szélessége $\Delta T_i$, a magassága $1/T_i$. Az összeg tehát az $1/T$ függvény grafikonja alatti terület $T_1$ és $T_2$ között, felbontva vékony téglalapokra (<a href="L3-mat-02-valtozasi-sebesseg-terulet.html">görbe alatti terület</a>, 6. ábra). Minél több és keskenyebb a téglalap, annál pontosabban adja vissza a területet. Ez ugyanaz a terület, mint az izoterm munkánál, ahol az $1/V$ görbe alatti terület $V_1$ és $V_2$ között $\ln(V_2/V_1)$ volt. Ezért</p>
+$$\Delta S = cm\ln\frac{T_2}{T_1}.$$
+<figure class="fig" id="f-egyperT"><figcaption>6. ábra. Az $1/T$ görbe alatti terület $T_1 = 293\unit{K}$ és $T_2 = 353\unit{K}$ között (a vízszintes tengely $280\unit{K}$-nél kezdődik). A téglalapok területének összege $\sum \Delta T_i/T_i$; a lépések $n$ számát növelve egyre közelebb kerül a pontos $\ln(T_2/T_1)$ értékhez.</figcaption></figure>
+<script>
+Fig.make('#f-egyperT', { x: [-1.4, 10.1], y: [-0.9, 6.6], width: 520,
+  params: { n: { min: 1, max: 30, value: 3, step: 1, label: 'n' } } }, (f, p) => {
+  const n = Math.round(p.n), T1 = 293, T2 = 353, dT = (T2 - T1) / n;
+  const X = T => (T - 280) / 10, Y = T => 1300 / T;              // Y: 1/T (10^{-3} 1/K) 1,3-szeresen
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const Ti = T1 + i * dT; sum += dT / Ti;
+    f.rect([X(Ti), 0], dT / 10, Y(Ti), { fill: 'blue', fillOpacity: 0.22, color: n > 20 ? 'none' : 'blue', width: 1 });
+  }
+  f.axes({ xticks: [2, 4, 6, 8], xrange: [0, 8.8], yrange: [0, 5.2], tickFormat: v => String(280 + 10 * v), originLabel: '280',
+           xlabel: 'T\\,(\\mathrm{K})', ylabel: '1/T\\ (10^{-3}\\,\\mathrm{1/K})' });
+  f.line([0.25, -0.15], [0.4, 0.15], { width: 1.3 }); f.line([0.4, -0.15], [0.55, 0.15], { width: 1.3 });
+  HT.yTicks(f, [1, 2, 3], v => 1.3 * v, 0);
+  f.plot(x => Y(280 + 10 * x), { domain: [0.2, 8.6], color: 'red', width: 2.6 });
+  for (const [T, l] of [[T1, 'T_1'], [T2, 'T_2']]) { f.line([X(T), 0], [X(T), Y(T)], { dash: '4 4', color: 'muted', width: 1.2 }); f.text([X(T), Y(T)], l, { anchor: 'n', offset: 9 }); }
+  f.text([8.8, 6.15], n + '\\text{ lépésben: } \\textstyle\\sum \\Delta T_i/T_i = ' + HT.num(sum, 4), { anchor: 'w', color: 'blue' });
+  f.text([8.8, 5.45], '\\ln(T_2/T_1) = ' + HT.num(Math.log(T2 / T1), 4), { anchor: 'w', color: 'red' });
+});
+</script>
+<p>Kis hőmérséklet-változásnál jó közelítés: $\Delta S \approx \dfrac{cm\,\Delta T}{T_\text{átlag}} = \dfrac{Q}{T_\text{átlag}}$.</p>
+</div>
+
+<h3>Hogyan számoljuk irreverzibilis folyamatnál?</h3>
+<p>Mivel az entrópia állapotjelző, egy irreverzibilis folyamatban bekövetkező $\Delta S$-t úgy számolhatjuk ki, hogy <strong>kitalálunk egy reverzibilis folyamatot, amely ugyanabból a kezdőállapotból ugyanabba a végállapotba visz</strong>, és arra alkalmazzuk a $\Delta S = \sum Q/T$ képletet.</p>
+<p>Fontos példa a <strong>szabad tágulás</strong>. Egy hőszigetelt tartály egyik felében gáz van, a másik fele üres. Kihúzzuk a válaszfalat, és a gáz kitölti az egész tartályt. Ekkor $Q = 0$ és $W = 0$, így $\Delta E = 0$, és az ideális gáz hőmérséklete nem változik. Ugyanebbe a végállapotba egy reverzibilis izoterm tágulás is elvisz, így</p>
+$$\Delta S = nR\ln\frac{V_2}{V_1} = nR\ln 2 \gt 0,$$
+<p>pedig a gáz hőt egyáltalán nem vett fel ($Q = 0$).</p>
+<div class="box warn"><p><strong>A $\Delta S = Q/T$ képlet csak reverzibilis folyamatra igaz.</strong> Irreverzibilis folyamatban $\Delta S \gt Q/T_\text{k}$, ahol $T_\text{k}$ annak a környezetnek (tartálynak) a hőmérséklete, amelytől a rendszer a $Q$ hőt kapja. Ez akkor is igaz, ha $Q$ negatív: egy hidegebb környezetben irreverzibilisen hűlő test entrópiája csökken, de csak $\abs{Q}/T_\text{k}$-nál kisebb mértékben. Szabad tágulásnál például $Q = 0$, mégis $\Delta S \gt 0$. (Hogy miért, az a II. főtétel entrópiás alakjából derül ki, lásd lent: a tartály entrópiája $-Q/T_\text{k}$-val változik, és az összeg nem lehet negatív.)</p></div>
+
+<h3>Entrópiaváltozás hővezetéskor</h3>
+<div class="box example" data-title="Hő két nagy test között">
+<p>Egy $400\unit{K}$-es nagy fémtömbből $1000\unit{J}$ hő vezetődik át egy $300\unit{K}$-es nagy tömbbe. A tömbök olyan nagyok, hogy hőmérsékletük gyakorlatilag nem változik. Mennyivel változik a két tömb entrópiája?</p>
+<p><em>Megoldás.</em> Mindkét tömb állandó hőmérsékleten cserél hőt, és belső állapotuk szempontjából mindegy, honnan jön a hő. Ezért külön-külön használhatjuk a $Q/T$ képletet:</p>
+$$\Delta S_\text{meleg} = \frac{-1000\unit{J}}{400\unit{K}} = -2{,}50\unit{J/K},$$
+$$\Delta S_\text{hideg} = \frac{+1000\unit{J}}{300\unit{K}} = +3{,}33\unit{J/K}.$$
+<p>Együtt $\Delta S = +0{,}83\unit{J/K}$. A meleg test kevesebb entrópiát veszít, mint amennyit a hideg nyer, mert ugyanazt a hőt nagyobb hőmérséklettel osztjuk. Ha a hő a hidegből áramlana a melegbe, az összes entrópia $0{,}83\unit{J/K}$-nel <em>csökkenne</em>.</p>
+</div>
+
+<div class="box example" data-title="Meleg és hideg víz összekeverése">
+<p>$1\unit{kg}$ $80\,{}^\circ\mathrm{C}$-os és $1\unit{kg}$ $20\,{}^\circ\mathrm{C}$-os vizet összeöntünk egy hőszigetelt edényben ($c = 4180\unit{J/(kg\cdot K)}$). Mennyivel változik az összes entrópia?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>A közös hőmérséklet a kalorimetria szerint $50\,{}^\circ\mathrm{C} = 323{,}15\unit{K}$. A forró víz $353{,}15\unit{K}$-ről hűl le, a hideg $293{,}15\unit{K}$-ről melegszik fel:</p>
+$$\begin{aligned}
+\Delta S_1 &= cm\ln\frac{323{,}15}{353{,}15} = 4180\cdot(-0{,}08878) = -371{,}1\unit{J/K},\\
+\Delta S_2 &= cm\ln\frac{323{,}15}{293{,}15} = 4180\cdot 0{,}09743 = +407{,}3\unit{J/K}.
+\end{aligned}$$
+<p>Együtt $\Delta S = +36{,}2\unit{J/K} \gt 0$. Közelítő ellenőrzés: mindkét víz $Q = 4180\cdot 30 = 125\,400\unit{J}$ hőt cserél, az átlaghőmérsékletek $338{,}15\unit{K}$ és $308{,}15\unit{K}$. Ezekkel $-370{,}8\unit{J/K}$ és $+406{,}9\unit{J/K}$ adódik, nagyon közel a pontos értékekhez.</p>
+</details>
+</div>
+<figure class="fig" id="f-entropia"><figcaption>7. ábra. Két $1\unit{kg}$-os vízmennyiség összekeverésekor a meleg víz entrópiája csökken, a hidegé nő. A növekedés mindig nagyobb, így az összeg pozitív. Az összeg csak akkor nulla, ha a két hőmérséklet egyenlő.</figcaption></figure>
+<script>
+Fig.make('#f-entropia', { x: [0, 12], y: [-3.3, 3.6], width: 540,
+  params: { t1: { min: 30, max: 100, value: 80, step: 1, label: 't_1\\ (\\text{meleg})', unit: '°C' },
+            t2: { min: 0, max: 29, value: 20, step: 1, label: 't_2\\ (\\text{hideg})', unit: '°C' } } }, (f, p) => {
+  const c = 4180, S = 250, T1 = p.t1 + 273.15, T2 = p.t2 + 273.15, Tk = (T1 + T2) / 2;
+  const d1 = c * Math.log(Tk / T1), d2 = c * Math.log(Tk / T2), d = d1 + d2;
+  const bars = [[2.4, d1, 'red', '\\Delta S_1'], [6, d2, 'blue', '\\Delta S_2'], [9.6, d, 'green', '\\Delta S_1+\\Delta S_2']];
+  for (const [x, v, col, lab] of bars) {
+    const h = v / S;
+    if (Math.abs(h) > 0.005) f.rect([x - 1, Math.min(0, h)], 2, Math.abs(h), { fill: col, fillOpacity: 0.45, color: col, width: 1.6 });
+    f.text([x, h], (v >= 0 ? '+' : '') + HT.num(v, 1) + '\\unit{J/K}', { anchor: v >= 0 ? 'n' : 's', color: col, size: 15 });
+    f.text([x, 0], lab, { anchor: v >= 0 ? 's' : 'n', size: 15, offset: 9 });
+  }
+  f.line([0.6, 0], [11.4, 0], { width: 1.6 });
+  f.text([11.6, -1.9], 't_k = ' + HT.num(Tk - 273.15, 1) + '\\,{}^\\circ\\mathrm{C}', { anchor: 'w', color: 'muted' });
+  f.text([11.6, -2.65], '\\Delta S_\\text{össz} \\ge 0', { anchor: 'w', color: 'green' });
+});
+</script>
+
+<h3>A II. főtétel az entrópiával</h3>
+<div class="box law" data-title="A II. főtétel entrópiás alakja">
+<p><strong>Elszigetelt rendszer entrópiája nem csökkenhet:</strong></p>
+$$\Delta S_\text{elszigetelt} \ge 0.$$
+<p>Egyenlőség reverzibilis folyamatokban áll fenn, minden irreverzibilis folyamatban az összes entrópia nő.</p>
+</div>
+<p>Ha a rendszer nem elszigetelt, a környezetét is be kell vonni: a <em>rendszer + környezet</em> entrópiája nem csökkenhet. Egy test entrópiája csökkenhet (például a hűtőszekrényben megfagyó vízé), de csak akkor, ha közben máshol legalább ennyivel nő.</p>
+<p>Ez az egy egyenlőtlenség tartalmazza a II. főtétel korábban megismert megfogalmazásait.</p>
+<ul>
+<li><strong>Clausius:</strong> ha $Q$ hő magától a $T_h$ hőmérsékletű testről a $T_m$ hőmérsékletűre menne át, akkor $\Delta S = -Q/T_h + Q/T_m \lt 0$ volna. Ez tilos.</li>
+<li><strong>Kelvin–Planck:</strong> ha egy gép egyetlen $T$ hőmérsékletű tartályból $Q$ hőt venne fel, és azt teljesen munkává alakítaná, a tartály entrópiája $Q/T$-vel csökkenne, a gépé pedig egy kör után nem változna. Ez is tilos.</li>
+<li><strong>A Carnot-korlát:</strong> egy ciklus után a gép visszatér kezdőállapotába ($\Delta S_\text{gép} = 0$). Csak a tartályok entrópiája változik:
+$$\begin{aligned} \Delta S &amp;= -\frac{Q_m}{T_m} + \frac{Q_h}{T_h} \ge 0,\\ \text{ebből}\quad Q_h &amp;\ge Q_m\frac{T_h}{T_m},\\ \text{vagyis}\quad \eta &amp;= 1 - \frac{Q_h}{Q_m} \le 1 - \frac{T_h}{T_m}. \end{aligned}$$
+A gondolatkísérlet eredményét így két sorban is megkaphatjuk.</li>
+</ul>
+<p>A hőt a gép azért nem alakíthatja teljesen munkává, mert a felvett hővel entrópia is érkezik a gépbe, a munkával viszont nem távozik entrópia. Az entrópiától csak úgy szabadulhat meg a gép, ha hőt ad le egy hidegebb tartálynak. Mivel a hideg tartály hőmérséklete kisebb, ehhez kevesebb hő is elég: $Q_h = Q_m T_h/T_m$, és a különbség lehet munka.</p>
+</section>
+
+<section>
+<h2>Entrópia és valószínűség</h2>
+<p>Miért nő az entrópia? A választ a részecskemodell adja. Ludwig Boltzmann (1877) szerint az entrópia azt méri, hogy hányféle mikroszkopikus módon valósulhat meg egy adott makroszkopikus állapot.</p>
+<p>Vegyünk egy két egyenlő félre osztott dobozt és benne 4 megkülönböztethető molekulát (a, b, c, d). Mindegyik molekula egymástól függetlenül, egyenlő eséllyel van a bal vagy a jobb oldalon, ezért $2^4 = 16$ egyenlően valószínű elrendezés (<em>mikroállapot</em>) van. A makroszkopikus állapotot (<em>makroállapotot</em>) csak az adja meg, hány molekula van balra:</p>
+<table>
+<thead><tr><th>balra lévő molekulák</th><th>elrendezések (a bal oldalon lévők)</th><th>mikroállapotok száma</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>–</td><td>1</td></tr>
+<tr><td>1</td><td>a, b, c, d</td><td>4</td></tr>
+<tr><td>2</td><td>ab, ac, ad, bc, bd, cd</td><td>6</td></tr>
+<tr><td>3</td><td>abc, abd, acd, bcd</td><td>4</td></tr>
+<tr><td>4</td><td>abcd</td><td>1</td></tr>
+</tbody>
+</table>
+<p>Annak az esélye, hogy mind a négy molekula a bal oldalon legyen, $1/16$. Ez nem kicsi, 4 molekula gyakran gyűlik össze az egyik oldalon. $N$ molekulánál ez az esély $(1/2)^N$: $N = 100$-nál $7{,}9\cdot 10^{-31}$, egy mólnyi gáznál ($N \approx 6\cdot 10^{23}$) pedig $10^{-1{,}8\cdot 10^{23}}$. Ez a szám annyira kicsi, hogy a gyakorlatban soha nem fordul elő. A nagyon sok mikroállapottal megvalósítható, egyenletes eloszlás viszont a molekulák számának növekedésével egyre biztosabbá válik.</p>
+<figure class="fig" id="f-valoszinuseg"><figcaption>8. ábra. $N$ molekula közül $k$ van a doboz bal felében. Az oszlopok az egyes $k/N$ arányok valószínűségét mutatják, a legvalószínűbbhöz viszonyítva. Növeld $N$-et: az eloszlás egyre keskenyebb csúcs lesz az $1/2$ körül, a „minden molekula az egyik oldalon” állapot valószínűsége pedig elképesztően kicsivé válik.</figcaption></figure>
+<script>
+Fig.make('#f-valoszinuseg', { x: [-1.7, 12.8], y: [-0.9, 6.95], width: 580,
+  params: { N: { min: 4, max: 200, value: 4, step: 2, label: 'N' } } }, (f, p) => {
+  const N = Math.round(p.N), H = 4.6;
+  // ln C(N,k) iteratívan
+  const lc = [0]; for (let k = 1; k <= N; k++) lc.push(lc[k - 1] + Math.log((N - k + 1) / k));
+  const lmax = lc[Math.floor(N / 2)];
+  const w = 10 / (N + 1);
+  for (let k = 0; k <= N; k++) {
+    const h = H * Math.exp(lc[k] - lmax);
+    if (h * f.s > 0.4) f.rect([10 * k / N - 0.42 * w, 0], 0.84 * w, h, { fill: 'blue', fillOpacity: 0.45, color: N > 60 ? 'none' : 'blue', width: 1 });
+  }
+  f.axes({ xticks: 2.5, xrange: [-1.2, 11.3], yrange: [0, 6.2], origin: [-1.2, 0], originLabel: false, tickFormat: v => String(v / 10).replace('.', '{,}'),
+           xlabel: 'k/N', ylabel: '\\text{relatív valószínűség}' });
+  const lg = -N * Math.log10(2), ex = Math.floor(lg), man = Math.pow(10, lg - ex);
+  f.text([11.3, 6.0], 'P(\\text{mind balra}) = 2^{-' + N + '} \\approx ' + HT.num(man, 1) + '\\cdot 10^{' + ex + '}', { anchor: 'w' });
+  f.text([11.3, 5.35], '\\text{mikroállapotok száma: } 2^{' + N + '}', { anchor: 'w', color: 'muted', size: 15 });
+});
+</script>
+<p>A rendszer tehát nem azért kerül egyenletes állapotba, mert egy erő oda hajtaná. Egyszerűen azért, mert sokkal több mikroállapot tartozik hozzá, mint bármely „rendezett” makroállapothoz. A magától lezajló folyamatok a valószínűtlen makroállapotokból a valószínűbbek felé haladnak. Az entrópia ennek a valószínűségnek a mértéke.</p>
+<div class="box history" data-title="Boltzmann képlete">
+<p>Boltzmann sírkövén ez a képlet áll: $S = k\ln\Omega$, ahol $\Omega$ a makroállapothoz tartozó mikroállapotok száma, $k$ pedig a <a href="../L2/L2-hotan-03-kinetikus-gazelmelet.html">Boltzmann-állandó</a>. A szabad tágulásnál ellenőrizhetjük, hogy a képlet egyezik Clausius entrópiájával. Ha a térfogat kétszeresére nő, minden molekula kétszer annyi helyen lehet, így a mikroállapotok száma $2^N$-szeresére nő:</p>
+$$\begin{aligned} \Delta S &amp;= k\ln\left(2^N\Omega\right) - k\ln\Omega = k\ln 2^N\\ &amp;= Nk\ln 2 = nR\ln 2, \end{aligned}$$
+<p>mert $Nk = nN_Ak = nR$. Ez pontosan az az érték, amelyet korábban a reverzibilis izoterm úton kaptunk. Ezt a képletet itt csak előretekintésként mutatjuk meg; a statisztikus fizika részletesen tárgyalja.</p>
+</div>
+<p>Ezért nevezik az entrópiát gyakran a <strong>rendezetlenség</strong> mértékének. A rendezett állapotokhoz kevés mikroállapot tartozik: például ha minden molekula az egyik oldalon van, vagy ha a gyors molekulák a meleg, a lassúak a hideg testben gyűlnek össze. A „rendezetlen”, kiegyenlített állapotokhoz rengeteg. A hővezetés, a keveredés és a súrlódás mind a kiegyenlítődés irányába visz.</p>
+<div class="box warn"><p><strong>A „rendezetlenség” szemléltetés, nem definíció.</strong> Az entrópia pontos fizikai mennyiség ($\mathrm{J/K}$), nem a szoba rendetlensége. Egy élőlény vagy egy kristály rendezettebbé válhat, vagyis a saját entrópiája csökkenhet. Ehhez azonban energiát használ fel, és közben a környezet entrópiája még jobban nő. A II. főtétel csak az <em>elszigetelt</em> rendszer teljes entrópiájára tilt csökkenést.</p></div>
+</section>
+
+<section>
+<h2>Valódi motorok: Ottó- és dízel-körfolyamat</h2>
+<p>A gépkocsimotorok nem Carnot-ciklust futnak: az égés gyorsan és nagy hőmérséklet-különbségek mellett zajlik. Működésük jól közelíthető egy olyan körfolyamattal, amelyben a hengerben levegő van (ideális kétatomos gáz, $\kappa = 1{,}4$), és az égést kívülről közölt hő helyettesíti. A <strong>kompresszióviszony</strong> $r = V_1/V_2$, a henger legnagyobb és legkisebb térfogatának aránya.</p>
+
+<h3>Az Ottó-körfolyamat (benzinmotor)</h3>
+<ol>
+<li><strong>$1\to2$ adiabatikus sűrítés</strong> (sűrítési ütem): $T_2 = T_1r^{\kappa-1}$.</li>
+<li><strong>$2\to3$ izochor hőfelvétel</strong> (gyújtás, gyors égés, miközben a dugattyú alig mozdul): $Q_\text{fel} = nC_V(T_3 - T_2)$.</li>
+<li><strong>$3\to4$ adiabatikus tágulás</strong> (munkaütem): $T_3 = T_4r^{\kappa-1}$.</li>
+<li><strong>$4\to1$ izochor hőleadás</strong> (a kipufogást és a friss keverék beszívását modellezi): $Q_\text{le} = nC_V(T_4 - T_1)$.</li>
+</ol>
+<p>A hatásfok:</p>
+$$\begin{aligned} \eta_\text{Ottó} &amp;= 1 - \frac{Q_\text{le}}{Q_\text{fel}} = 1 - \frac{T_4 - T_1}{T_3 - T_2}\\ &amp;= 1 - \frac{T_4 - T_1}{r^{\kappa-1}(T_4 - T_1)} = 1 - \frac{1}{r^{\kappa-1}}. \end{aligned}$$
+<p>(A harmadik lépésben a két adiabatát használtuk: $T_2 = T_1r^{\kappa-1}$ és $T_3 = T_4r^{\kappa-1}$, így $T_3 - T_2 = r^{\kappa-1}(T_4 - T_1)$.) Az ideális Ottó-motor hatásfoka tehát csak a kompresszióviszonytól függ. Nagyobb $r$ jobb hatásfokot ad. A benzinmotorban azonban $r$ nem lehet 10–12-nél sokkal nagyobb, mert különben a sűrítéskor felforrósodó benzin–levegő keverék idő előtt, magától meggyulladna (kopogás).</p>
+<figure class="fig" id="f-otto"><figcaption>9. ábra. Az ideális Ottó-körfolyamat. A $V$ tengelyen a legkisebb térfogat ($V_2$) egységében, a $p$ tengelyen a kezdeti $p_1$ nyomás egységében mérünk ($T_1 = 300\unit{K}$, a gáz az égés végén $T_3 = 2000\unit{K}$-es). Az alapbeállítás ($r = 9$) éppen a mellette álló kidolgozott példa. A hőleadó $4\to1$ szakasz a lépték miatt nagyon rövid, ezért a jobb oldali betét függőlegesen nagyítva mutatja. Változtasd a kompresszióviszonyt!</figcaption></figure>
+<script>
+Fig.make('#f-otto', { x: [-1.6, 15.0], y: [-0.9, 9.5], width: 600,
+  params: { r: { min: 4, max: 12, value: 9, step: 0.5, label: 'r = V_1/V_2' } } }, (f, p) => {
+  const S = 10, k = 1.4, r = p.r, T1 = 300, T2 = T1 * Math.pow(r, k - 1), T3 = 2000, T4 = T3 / Math.pow(r, k - 1);
+  const p1 = 1, p2 = Math.pow(r, k), p3 = p2 * T3 / T2, p4 = p3 / Math.pow(r, k);
+  const adi = (Va, pa, Vb) => { const o = []; for (let i = 0; i <= 60; i++) { const V = Va * Math.pow(Vb / Va, i / 60); o.push([V, pa * Math.pow(Va / V, k) / S]); } return o; };
+  const s12 = adi(r, p1, 1), s34 = adi(1, p3, r);
+  f.polygon([...s12, ...s34], { fill: 'yellow', fillOpacity: 0.35, color: 'none' });
+  f.axes({ xticks: 2, xrange: [0, 13.4], yrange: [0, 8.6], xlabel: 'V/V_2', ylabel: 'p/p_1' });
+  HT.yTicks(f, [10, 20, 30, 40, 50, 60, 70, 80], v => v / S, 0);
+  f.polyline(s12, { color: 'green', width: 3 }); f.polyline(s34, { color: 'green', width: 3 });
+  f.line([1, p2 / S], [1, p3 / S], { color: 'red', width: 3 }); f.line([r, p4 / S], [r, p1 / S], { color: 'blue', width: 3 });
+  HT.midArrow(f, s12, 'green', 0.4); HT.midArrow(f, s34, 'green', 0.35);
+  f.arrow([1, (p2 + 0.45 * (p3 - p2)) / S], [1, (p2 + 0.55 * (p3 - p2)) / S], { color: 'red', width: 2.4, head: 13 });
+  f.point([r, p1 / S], { r: 3, label: '1', at: 'e' }); f.point([r, p4 / S], { r: 3, label: '4', at: 'ne' });
+  f.point([1, p2 / S], { label: '2', at: 'w' }); f.point([1, p3 / S], { label: '3', at: 'ne' });
+  let pl = (p2 + p3) / 2; for (let q = 5; q < 80; q += 10) if (q > p2 + 2 && q < p3 - 2 && Math.abs(q - pl) < 5.01) { pl = q; break; }
+  f.text([1, pl / S], 'Q_\\text{fel}', { anchor: 'w', color: 'red', offset: 4, size: 15 });
+  HT.zoom41(f, { r, p4, k, S, pmax: 4.5, box: [6.3, 1.9, 13.4, 5.75] });
+  f.text([13.4, 8.9], 'T_2 = ' + HT.num(T2, 0) + '\\unit{K},\\quad T_3 = ' + HT.num(T3, 0) + '\\unit{K},\\quad T_4 = ' + HT.num(T4, 0) + '\\unit{K}', { anchor: 'w', size: 15 });
+  f.text([13.4, 8.1], '\\eta_\\text{Ottó} = 1 - r^{-0{,}4} = ' + HT.num(100 * (1 - 1 / Math.pow(r, k - 1)), 1) + '\\,\\%', { anchor: 'w', color: 'green' });
+  f.text([13.4, 7.3], '\\eta_C(T_1, T_3) = 1 - T_1/T_3 = ' + HT.num(100 * (1 - T1 / T3), 1) + '\\,\\%', { anchor: 'w', color: 'muted', size: 15 });
+});
+</script>
+
+<div class="box example" data-title="Ottó-motor lépésenként">
+<p>Egy henger legnagyobb térfogata $V_1 = 0{,}50\unit{dm^3}$, a kompresszióviszony $r = 9$. A sűrítés kezdetén $p_1 = 100\unit{kPa}$ és $T_1 = 300\unit{K}$. Az égés után a gáz hőmérséklete $T_3 = 2000\unit{K}$. Számítsuk ki minden állapot hőmérsékletét, a felvett és a leadott hőt, a munkát és a hatásfokot! Hasonlítsuk össze a hatásfokot a $T_1$ és $T_3$ között működő Carnot-gépével!</p>
+<details class="solution"><summary>Megoldás</summary>
+<p><strong>Gázmennyiség.</strong> Számolhatunk mol nélkül is: $nC_V = \tfrac52 nR = \tfrac52\dfrac{p_1V_1}{T_1} = \tfrac52\cdot\dfrac{10^5\cdot 0{,}5\cdot 10^{-3}}{300} = 0{,}4167\unit{J/K}$. (Ez $n = 0{,}0200\unit{mol}$-nak felel meg.)</p>
+<p><strong>$1\to2$:</strong> $T_2 = 300\cdot 9^{0{,}4} = 300\cdot 2{,}408 = 722{,}5\unit{K}$, és $p_2 = p_1r^{\kappa} = 100\cdot 9^{1{,}4} = 2167\unit{kPa}$.</p>
+<p><strong>$2\to3$:</strong> $Q_\text{fel} = nC_V(T_3 - T_2) = 0{,}4167\cdot 1277{,}5 = 532\unit{J}$. A nyomás $p_3 = p_2T_3/T_2 = 6000\unit{kPa}$-ra nő.</p>
+<p><strong>$3\to4$:</strong> $T_4 = T_3/9^{0{,}4} = 2000/2{,}408 = 830{,}5\unit{K}$.</p>
+<p><strong>$4\to1$:</strong> $Q_\text{le} = nC_V(T_4 - T_1) = 0{,}4167\cdot 530{,}5 = 221\unit{J}$.</p>
+<p><strong>Eredmény.</strong> $W' = Q_\text{fel} - Q_\text{le} = 311\unit{J}$, és $\eta = 311/532 = 58{,}5\%$. A képlet ugyanezt adja: $1 - 9^{-0{,}4} = 1 - 1/2{,}408 = 58{,}5\%$. A Carnot-gép ugyanezen szélső hőmérsékletek között $1 - 300/2000 = 85\%$-os volna.</p>
+<p>Az Ottó-ciklus azért marad el a Carnot-ciklustól, mert a hőt nem a legnagyobb hőmérsékleten veszi fel, hanem egy egész hőmérséklet-tartományban ($722\unit{K}$-től $2000\unit{K}$-ig), és a leadás is $830\unit{K}$-től $300\unit{K}$-ig tartó tartományban történik. (A valódi benzinmotor hatásfoka a súrlódás, a hőveszteség és a nem ideális égés miatt még ennél is jóval kisebb, kb. 25–35%.)</p>
+</details>
+</div>
+
+<h3>A dízel-körfolyamat (vázlatosan)</h3>
+<p>A dízelmotor csak levegőt sűrít, ezért a kompresszióviszony sokkal nagyobb lehet: $r$ értéke kb. 15–22. A sűrítés végére a levegő olyan forró lesz, hogy a befecskendezett gázolaj magától meggyullad (lásd a <a href="L3-hotan-01-idealis-gaz-folyamatok.html">kompressziós gyújtást</a>). Az üzemanyagot a dugattyú lefelé mozgása közben fecskendezik be, és az égés úgy tart lépést a táguló térfogattal, hogy a nyomás közel állandó. Az ideális dízel-körfolyamat lépései:</p>
+<ol>
+<li>$1\to2$ adiabatikus sűrítés,</li>
+<li>$2\to3$ <strong>izobár</strong> hőfelvétel: $Q_\text{fel} = nC_p(T_3 - T_2)$,</li>
+<li>$3\to4$ adiabatikus tágulás,</li>
+<li>$4\to1$ izochor hőleadás: $Q_\text{le} = nC_V(T_4 - T_1)$.</li>
+</ol>
+<p>Ebből $\eta_\text{dízel} = 1 - \dfrac{T_4 - T_1}{\kappa\,(T_3 - T_2)}$. Ugyanakkora $r$ mellett a dízel-ciklus valamivel rosszabb, mint az Ottó-ciklus. Mivel azonban $r$ jóval nagyobb lehet, a dízelmotor a gyakorlatban jobb hatásfokú. (Számpélda a gyakorló feladatok között.)</p>
+<figure class="fig" id="f-dizel"><figcaption>10. ábra. Az ideális dízel-körfolyamat ($r = 16$, az izobár szakasz végén $V_3 = 2V_2$). Az Ottó-ciklustól a $2\to3$ szakasz különbözik: itt a hőfelvétel állandó nyomáson történik, tágulás közben. A rövid $4\to1$ szakaszt itt is a betét mutatja, függőlegesen nagyítva.</figcaption></figure>
+<script>
+Fig.make('#f-dizel', { x: [-1.8, 20.9], y: [-1.25, 11.3], width: 580 }, f => {
+  const S = 5.5, k = 1.4, r = 16, rho = 2;
+  const p2 = Math.pow(r, k), p4 = Math.pow(rho, k);
+  const adi = (Va, pa, Vb) => { const o = []; for (let i = 0; i <= 60; i++) { const V = Va * Math.pow(Vb / Va, i / 60); o.push([V, pa * Math.pow(Va / V, k) / S]); } return o; };
+  const s12 = adi(r, 1, 1), s34 = adi(rho, p2, r);
+  f.polygon([...s12, [rho, p2 / S], ...s34], { fill: 'yellow', fillOpacity: 0.35, color: 'none' });
+  f.axes({ xticks: [2, 4, 6, 8, 10, 12, 14], xrange: [0, 18.5], yrange: [0, 10.1], xlabel: 'V/V_2', ylabel: 'p/p_1' });
+  HT.yTicks(f, [10, 20, 30, 40, 50], v => v / S, 0);
+  f.polyline(s12, { color: 'green', width: 3 }); f.polyline(s34, { color: 'green', width: 3 });
+  f.line([1, p2 / S], [rho, p2 / S], { color: 'red', width: 3 }); f.line([r, p4 / S], [r, 1 / S], { color: 'blue', width: 3 });
+  HT.midArrow(f, s12, 'green', 0.45); HT.midArrow(f, s34, 'green', 0.4);
+  f.arrow([1.3, p2 / S], [1.7, p2 / S], { color: 'red', width: 2.4, head: 8 });
+  f.point([r, 1 / S], { r: 3, label: '1', at: 'e' }); f.point([r, p4 / S], { r: 3, label: '4', at: 'ne' });
+  f.point([1, p2 / S], { label: '2', at: 'nw' }); f.point([rho, p2 / S], { label: '3', at: 'ne' });
+  f.text([rho, p2 / S], 'Q_\\text{fel}\\ \\ (p = \\text{áll.})', { anchor: 'e', color: 'red', offset: 26 });
+  HT.zoom41(f, { r, p4, k, S, pmax: 3.5, u: 1.35, box: [8.6, 2.3, 18.5, 7.5] });
+});
+</script>
+
+<h3>Összetett körfolyamat hatásfoka lépésenként</h3>
+<p>Ha egy körfolyamat többféle szakaszból áll, a hatásfokot mindig ugyanígy számoljuk. Minden szakaszra felírjuk az I. főtételt, és meghatározzuk a $Q$ előjelét. Ezután összeadjuk a <strong>pozitív</strong> hőket ($Q_\text{fel}$) és a gáz munkáit ($W'$). Végül $\eta = W'/Q_\text{fel}$.</p>
+<div class="box warn"><p><strong>A hatásfok nevezőjébe csak a felvett hő kerül, nem a hőcserék előjeles összege.</strong> A $\sum Q$ összeg egy teljes kör után éppen $W'$, így ha ezzel osztanánk, mindig 100% jönne ki.</p></div>
+<div class="box example" data-title="Izochor, izoterm és izobár szakaszból álló ciklus">
+<p>Egyatomos ideális gáz kiinduló állapota $V_1 = 2{,}0\unit{dm^3}$, $p_1 = 100\unit{kPa}$, $T_1 = 300\unit{K}$. A gáz a következő körfolyamatot végzi: $1\to2$ izochor melegítés $p_2 = 300\unit{kPa}$-ig, $2\to3$ izoterm tágulás $p_3 = 100\unit{kPa}$-ig, $3\to1$ izobár összenyomás. Mekkora a hatásfok? Hogyan viszonyul a szélső hőmérsékletek közötti Carnot-hatásfokhoz?</p>
+<figure class="fig" id="f-osszetett"><figcaption>11. ábra. Izochor ($1\to2$), izoterm ($2\to3$) és izobár ($3\to1$) szakaszból álló körfolyamat.</figcaption></figure>
+<script>
+Fig.make('#f-osszetett', { x: [-1.4, 9.9], y: [-0.8, 6.35], width: 500 }, f => {
+  const S = 60, iso = []; for (let i = 0; i <= 60; i++) { const V = 2 * Math.pow(3, i / 60); iso.push([V, 600 / V / S]); }
+  f.polygon([[2, 100 / S], ...iso], { fill: 'yellow', fillOpacity: 0.35, color: 'none' });
+  f.axes({ xticks: 1, xrange: [0, 7.9], yrange: [0, 5.7], xlabel: 'V\\,(\\mathrm{dm^3})', ylabel: 'p\\,(\\mathrm{kPa})' });
+  HT.yTicks(f, [100, 200, 300], v => v / S, 0);
+  f.plot(V => 200 / V / S, { domain: [0.75, 7.6], color: 'muted', dash: '4 5', width: 1.2 });
+  f.text([6.2, 200 / 6.2 / S], 'T_1 = 300\\unit{K}', { anchor: 'n', color: 'muted', size: 13 });
+  f.line([2, 100 / S], [2, 300 / S], { color: 'red', width: 3 });
+  f.polyline(iso, { color: 'red', width: 3 });
+  f.line([6, 100 / S], [2, 100 / S], { color: 'blue', width: 3 });
+  f.arrow([2, 1.95 * 100 / S], [2, 2.1 * 100 / S], { color: 'red', width: 2.4, head: 13 });
+  HT.midArrow(f, iso, 'red', 0.45);
+  f.arrow([4.1, 100 / S], [3.9, 100 / S], { color: 'blue', width: 2.4, head: 13 });
+  f.point([2, 100 / S], { label: '1', at: 'sw' }); f.point([2, 300 / S], { label: '2', at: 'ne' }); f.point([6, 100 / S], { label: '3', at: 'ne' });
+  f.text([4.2, 600 / 4.2 / S], 'T_2 = 900\\unit{K}', { anchor: 'ne', color: 'red', size: 15 });
+});
+</script>
+<details class="solution"><summary>Megoldás</summary>
+<p>Az állapotok: $T_2 = 3T_1 = 900\unit{K}$ (izochor, a nyomás háromszorosára nő). Az izoterm szakaszon a nyomás harmadára csökken, így $V_3 = 6{,}0\unit{dm^3}$, és $T_3 = T_2 = 900\unit{K}$. Egyatomos gázra $E = \tfrac32 nRT = \tfrac32 pV$.</p>
+<table>
+<thead><tr><th>szakasz</th><th>$W'$</th><th>$\Delta E$</th><th>$Q = \Delta E + W'$</th></tr></thead>
+<tbody>
+<tr><td>$1\to2$ izochor</td><td>$0$</td><td>$\tfrac32V_1(p_2-p_1) = 600\unit{J}$</td><td>$+600\unit{J}$</td></tr>
+<tr><td>$2\to3$ izoterm</td><td>$p_2V_2\ln3 = 600\cdot 1{,}0986 = 659{,}2\unit{J}$</td><td>$0$</td><td>$+659{,}2\unit{J}$</td></tr>
+<tr><td>$3\to1$ izobár</td><td>$-p_1(V_3-V_1) = -400\unit{J}$</td><td>$\tfrac32p_1(V_1-V_3) = -600\unit{J}$</td><td>$-1000\unit{J}$</td></tr>
+</tbody>
+</table>
+<p>Felvett hő: $Q_\text{fel} = 600 + 659{,}2 = 1259{,}2\unit{J}$. A gáz munkája: $W' = 659{,}2 - 400 = 259{,}2\unit{J}$. Ellenőrzés: $Q_\text{fel} - Q_\text{le} = 1259{,}2 - 1000 = 259{,}2\unit{J}$. ✓</p>
+<p>Hatásfok: $\eta = 259{,}2/1259{,}2 = 20{,}6\%$. A $900\unit{K}$ és $300\unit{K}$ közötti Carnot-gép $1 - 300/900 = 66{,}7\%$-os volna. A különbség itt is abból adódik, hogy a hőcsere nagy része nem a szélső hőmérsékleteken történik.</p>
+</details>
+</div>
+</section>
+
+<section>
+<h2>Tipikus hibák</h2>
+<div class="box warn"><ul>
+<li><strong>Celsius-fok a képletben.</strong> Az $\eta_C$, $\varepsilon$ és $\Delta S = Q/T$ képletekbe mindig kelvint írunk. Hőmérséklet-<em>különbség</em> ($T_m - T_h$) számolható Celsius-fokban is, mert ugyanannyi.</li>
+<li><strong>A hűtőgép és a hőszivattyú összekeverése.</strong> A hűtőgép számlálójában $T_h$, a hőszivattyúéban $T_m$ áll. A kettő különbsége mindig pontosan 1.</li>
+<li><strong>A Carnot-hatásfok mint elérhető érték.</strong> Ez felső korlát, amelyet a valódi gépek nem érnek el, és véges teljesítménnyel nem is érhetnek el.</li>
+<li><strong>„Az entrópia mindig nő.”</strong> Csak az elszigetelt rendszer (rendszer + környezet) teljes entrópiája nem csökkenhet. Egy hűlő test entrópiája csökken.</li>
+<li><strong>$\Delta S = Q/T$ irreverzibilis folyamatra.</strong> Szabad tágulásnál $Q = 0$, mégis $\Delta S = nR\ln(V_2/V_1) \gt 0$. Ilyenkor egy reverzibilis helyettesítő utat kell keresni.</li>
+<li><strong>A hatásfok nevezője.</strong> $\eta = W'/Q_\text{fel}$: csak a felvett hőket adjuk össze, nem az összes hőcserét.</li>
+</ul></div>
+</section>
+
+<section>
+<h2>Összefoglalás</h2>
+<table>
+<thead><tr><th>fogalom</th><th>összefüggés</th><th>megjegyzés</th></tr></thead>
+<tbody>
+<tr><td>reverzibilis folyamat</td><td>visszafelé is lefuttatható, nyom nélkül</td><td>kvázisztatikus, súrlódásmentes, hőcsere csak egyenlő hőmérsékletek között</td></tr>
+<tr><td>Carnot-ciklus</td><td>2 izoterma + 2 adiabata; $\dfrac{Q_m}{T_m} = \dfrac{Q_h}{T_h}$</td><td>az adiabaták miatt $V_2/V_1 = V_3/V_4$</td></tr>
+<tr><td>Carnot-hatásfok</td><td>$\eta_C = 1 - \dfrac{T_h}{T_m}$</td><td>felső korlát minden hőerőgépre (Carnot tétele)</td></tr>
+<tr><td>ideális hűtőgép</td><td>$\varepsilon_\text{hűtő} = \dfrac{T_h}{T_m - T_h}$</td><td>$Q_h/W$</td></tr>
+<tr><td>ideális hőszivattyú</td><td>$\varepsilon_\text{fűtő} = \dfrac{T_m}{T_m - T_h} = \dfrac1{\eta_C}$</td><td>$Q_m/W$, mindig $\gt 1$</td></tr>
+<tr><td>Ottó-ciklus</td><td>$\eta = 1 - r^{1-\kappa}$</td><td>2 adiabata + 2 izochor</td></tr>
+<tr><td>dízel-ciklus</td><td>$\eta = 1 - \dfrac{T_4 - T_1}{\kappa(T_3 - T_2)}$</td><td>izobár hőfelvétel, nagyobb $r$</td></tr>
+<tr><td>entrópiaváltozás</td><td>$\Delta S = \dfrac{Q}{T}$, ill. $\sum\dfrac{Q_i}{T_i}$ (reverzibilisen)</td><td>állapotjelző, $\mathrm{J/K}$</td></tr>
+<tr><td>nevezetes esetek</td><td>izoterm: $nR\ln\dfrac{V_2}{V_1}$; melegítés: $cm\ln\dfrac{T_2}{T_1}$; adiabata: $0$</td><td>irreverzibilisnél reverzibilis helyettesítő úton</td></tr>
+<tr><td>II. főtétel</td><td>$\Delta S_\text{elszigetelt} \ge 0$</td><td>egyenlőség csak reverzibilis folyamatban</td></tr>
+<tr><td>valószínűségi kép</td><td>több mikroállapot ↔ nagyobb entrópia</td><td>Boltzmann: $S = k\ln\Omega$</td></tr>
+</tbody>
+</table>
+</section>
+
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>Ahol nincs más megadva: $R = 8{,}314\unit{J/(mol\cdot K)}$, a víz fajhője $c = 4180\unit{J/(kg\cdot K)}$, a jég olvadáshője $L_o = 334\unit{kJ/kg}$, a víz forráshője $L_f = 2256\unit{kJ/kg}$, és $T\,(\mathrm{K}) = t\,(^\circ\mathrm{C}) + 273{,}15$.</p>
+<h3>Emelt érettségi szint</h3>
+
+<div class="exercise" data-difficulty="1" data-title="Carnot-gép">
+<p>Egy Carnot-gép $500\unit{K}$-es és $300\unit{K}$-es tartály között működik, és ciklusonként $2000\unit{J}$ hőt vesz fel a meleg tartályból. Mekkora a hatásfoka, ciklusonként mennyi munkát végez, és mennyi hőt ad le a hideg tartálynak?</p>
+<div class="check" data-answer="40" data-tol="0.5" data-unit="\%" data-label="\eta ="></div>
+<div class="check" data-answer="800" data-tol="1%" data-unit="\mathrm{J}" data-label="W' ="></div>
+<details class="hint"><p>$\eta = 1 - T_h/T_m$, $W' = \eta Q_m$, $Q_h = Q_m - W'$.</p></details>
+<details class="solution"><p>$\eta = 1 - 300/500 = 0{,}40 = 40\%$. $W' = 0{,}40\cdot 2000 = 800\unit{J}$. $Q_h = 2000 - 800 = 1200\unit{J}$. Ellenőrzés: $Q_h/Q_m = 0{,}6 = T_h/T_m$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Fagyasztóláda">
+<p>Egy fagyasztó belsejében $-18\,{}^\circ\mathrm{C}$ van, a konyhában $25\,{}^\circ\mathrm{C}$. A falakon át folyamatosan $120\unit{W}$ hő szivárog be, ezt a gépnek el kell szállítania. Mekkora az ideális jósági tényező, és legalább mekkora elektromos teljesítmény kell?</p>
+<div class="check" data-answer="5.93" data-tol="1%" data-label="\varepsilon_\text{hűtő} ="></div>
+<div class="check" data-answer="20.2" data-tol="1.5%" data-unit="\mathrm{W}" data-label="P_\text{min} ="></div>
+<details class="hint"><p>$\varepsilon_\text{hűtő} = T_h/(T_m - T_h)$, és $P_\text{el} = P_h/\varepsilon_\text{hűtő}$, ahol $P_h = 120\unit{W}$ a beszivárgó hőteljesítmény (a másodpercenként beáramló hő). A teljesítményekre ugyanaz az arány érvényes, mint az energiákra, mert $\varepsilon = Q_h/W = (Q_h/t)/(W/t)$.</p></details>
+<details class="solution"><p>$T_h = 255{,}15\unit{K}$, $T_m - T_h = 43\unit{K}$, így $\varepsilon_\text{hűtő} = 255{,}15/43 = 5{,}93$. $P_\text{min} = P_h/\varepsilon_\text{hűtő} = 120\unit{W}/5{,}93 = 20{,}2\unit{W}$. A konyhába ekkor $120 + 20{,}2 = 140{,}2\unit{W}$ hő jut. (A valódi fagyasztó ennek többszörösét fogyasztja.)</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Gyanús találmány">
+<p>Egy feltaláló azt állítja, hogy gépe $450\unit{K}$-es és $300\unit{K}$-es tartály között ciklusonként $4{,}0\unit{kJ}$ felvett hőből $1{,}5\unit{kJ}$ munkát állít elő. Lehetséges ez? Legfeljebb mennyi munkát végezhet egy ilyen gép $4{,}0\unit{kJ}$ felvett hőből?</p>
+<div class="check" data-answer="1333" data-tol="1%" data-unit="\mathrm{J}" data-label="W'_\text{max} ="></div>
+<details class="hint"><p>Hasonlítsd össze az állított hatásfokot a Carnot-hatásfokkal.</p></details>
+<details class="solution"><p>Az állított hatásfok $1{,}5/4{,}0 = 37{,}5\%$. A Carnot-korlát $1 - 300/450 = 33{,}3\%$. Az állítás tehát ellentmond a II. főtételnek, a gép nem működhet így. A legnagyobb munka $W'_\text{max} = 4000\cdot\tfrac13 = 1333\unit{J}$. Entrópiával: a gép ciklusonként $4000/450 = 8{,}89\unit{J/K}$ entrópiát vesz el a meleg tartálytól. Ha $1500\unit{J}$ munkát végezne, a hideg tartály csak $2500/300 = 8{,}33\unit{J/K}$-t kapna, és az összes entrópia csökkenne.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Olvadó jég">
+<p>$0{,}50\unit{kg}$ $0\,{}^\circ\mathrm{C}$-os jég megolvad a $22\,{}^\circ\mathrm{C}$-os szobában. A szoba olyan nagy, hogy hőmérséklete nem változik. Mennyivel változik a jég (víz) entrópiája, a szoba entrópiája és az összes entrópia?</p>
+<div class="check" data-answer="611" data-tol="1%" data-unit="\mathrm{J/K}" data-label="\Delta S_\text{jég} ="></div>
+<div class="check" data-answer="45.6" data-tol="2%" data-unit="\mathrm{J/K}" data-label="\Delta S_\text{össz} ="></div>
+<details class="hint"><p>Olvadáskor a jég hőmérséklete állandó, ezért $\Delta S = Q/T_o$. A szoba ugyanezt a hőt adja le $295{,}15\unit{K}$-en.</p></details>
+<details class="solution"><p>$Q = L_om = 334\,000\cdot 0{,}50 = 167\,000\unit{J}$. A jég: $\Delta S_\text{jég} = 167\,000/273{,}15 = +611{,}4\unit{J/K}$. A szoba: $\Delta S_\text{szoba} = -167\,000/295{,}15 = -565{,}8\unit{J/K}$. Összesen $\Delta S = +45{,}6\unit{J/K} \gt 0$, a folyamat irreverzibilis (véges hőmérséklet-különbségen át zajló hővezetés), és magától végbemegy. (Az olvadás után a víz tovább melegszik, ezzel itt nem foglalkozunk.)</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Talajvizes hőszivattyú">
+<p>Egy hőszivattyú $2\,{}^\circ\mathrm{C}$-os talajvízből $40\,{}^\circ\mathrm{C}$-os fűtővizet állít elő. Valódi jósági tényezője az ideálisnak 55%-a. Mennyi hőt ad le $1\unit{kWh}$ elektromos energiával, és ebből mennyit vesz el a talajvízből?</p>
+<div class="check" data-answer="4.53" data-tol="1%" data-unit="\mathrm{kWh}" data-label="Q_m ="></div>
+<details class="hint"><p>$\varepsilon_\text{fűtő} = T_m/(T_m - T_h)$, a hideg oldalról elvont hő $Q_h = Q_m - W$.</p></details>
+<details class="solution"><p>$\varepsilon_\text{ideális} = 313{,}15/38 = 8{,}24$, a valódi $0{,}55\cdot 8{,}24 = 4{,}53$. $1\unit{kWh}$ áramból $Q_m = 4{,}53\unit{kWh}$ hő jut a fűtésbe, ebből $Q_h = 4{,}53 - 1 = 3{,}53\unit{kWh}$ a talajvízből származik.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Carnot-ciklus egyatomos gázzal">
+<p>$0{,}20\unit{mol}$ egyatomos ideális gáz ($\kappa = 5/3$) Carnot-ciklust végez $500\unit{K}$ és $300\unit{K}$ között. Az izoterm tágulás során a térfogat kétszeresére nő. (a) Mennyi hőt vesz fel a gáz ciklusonként? (b) Mennyi a ciklus munkája? (c) Hányszorosára nő a térfogat az adiabatikus tágulás során ($V_3/V_2$)?</p>
+<div class="check" data-answer="576" data-tol="1%" data-unit="\mathrm{J}" data-label="Q_m ="></div>
+<div class="check" data-answer="231" data-tol="1%" data-unit="\mathrm{J}" data-label="W' ="></div>
+<div class="check" data-answer="2.15" data-tol="1%" data-label="V_3/V_2 ="></div>
+<details class="hint"><p>$Q_m = nRT_m\ln(V_2/V_1)$; az adiabatán $TV^{2/3}$ állandó.</p></details>
+<details class="solution"><p>(a) $Q_m = 0{,}20\cdot 8{,}314\cdot 500\cdot\ln 2 = 576{,}3\unit{J}$.</p>
+<p>(b) $\eta = 1 - 300/500 = 0{,}4$, így $W' = 0{,}4\cdot 576{,}3 = 230{,}5\unit{J}$. (Ugyanez: $Q_h = nRT_h\ln 2 = 345{,}8\unit{J}$, és $W' = Q_m - Q_h$.)</p>
+<p>(c) $T_mV_2^{2/3} = T_hV_3^{2/3}$, így $V_3/V_2 = (T_m/T_h)^{3/2} = (5/3)^{1{,}5} = 2{,}15$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Ottó-motor">
+<p>Egy ideális Ottó-motor kompresszióviszonya $r = 10$, a munkaközeg levegő ($\kappa = 1{,}4$). A sűrítés kezdetén a hőmérséklet $290\unit{K}$. Mekkora a hatásfok, és mekkora a hőmérséklet a sűrítés végén?</p>
+<div class="check" data-answer="60.2" data-tol="0.5" data-unit="\%" data-label="\eta ="></div>
+<div class="check" data-answer="728" data-tol="1%" data-unit="\mathrm{K}" data-label="T_2 ="></div>
+<details class="hint"><p>$\eta = 1 - r^{1-\kappa}$, $T_2 = T_1r^{\kappa-1}$.</p></details>
+<details class="solution"><p>$r^{0{,}4} = 10^{0{,}4} = 2{,}512$. $\eta = 1 - 1/2{,}512 = 0{,}602 = 60{,}2\%$. $T_2 = 290\cdot 2{,}512 = 728\unit{K}$ ($455\,{}^\circ\mathrm{C}$). Egy ilyen forró benzin–levegő keverék már könnyen meggyulladhat magától, ezért nem lehet a benzinmotor $r$ értéke sokkal nagyobb.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Fürdővíz keverése">
+<p>Egy hőszigetelt kádban $2{,}0\unit{kg}$ $10\,{}^\circ\mathrm{C}$-os vizet $1{,}0\unit{kg}$ $70\,{}^\circ\mathrm{C}$-os vízzel keverünk össze. Mekkora a közös hőmérséklet, és mennyivel nő az összes entrópia?</p>
+<div class="check" data-answer="52.5" data-tol="2%" data-unit="\mathrm{J/K}" data-label="\Delta S ="></div>
+<details class="hint"><p>Előbb kalorimetriával a közös hőmérsékletet, majd mindkét részre $\Delta S = cm\ln(T_\text{vég}/T_\text{kezdő})$.</p></details>
+<details class="solution"><p>$2\cdot(t - 10) = 1\cdot(70 - t)$, így $t = 30\,{}^\circ\mathrm{C} = 303{,}15\unit{K}$.</p>
+<p>$\Delta S_\text{hideg} = 2\cdot 4180\cdot\ln\dfrac{303{,}15}{283{,}15} = 8360\cdot 0{,}06825 = +570{,}6\unit{J/K}$,</p>
+<p>$\Delta S_\text{meleg} = 4180\cdot\ln\dfrac{303{,}15}{343{,}15} = 4180\cdot(-0{,}12394) = -518{,}1\unit{J/K}$.</p>
+<p>Összesen $\Delta S = +52{,}5\unit{J/K}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Téglalap alakú körfolyamat">
+<p>Kétatomos ideális gáz ($C_V = \tfrac52R$, $C_p = \tfrac72R$) a $p$–$V$ síkon téglalapot jár be: $A(1\unit{dm^3};\ 100\unit{kPa}) \to B(1\unit{dm^3};\ 200\unit{kPa}) \to C(3\unit{dm^3};\ 200\unit{kPa}) \to D(3\unit{dm^3};\ 100\unit{kPa}) \to A$. Mekkora a hatásfok? Mekkora volna a legnagyobb és a legkisebb előforduló hőmérséklet között működő Carnot-gép hatásfoka?</p>
+<div class="check" data-answer="12.1" data-tol="0.3" data-unit="\%" data-label="\eta ="></div>
+<div class="check" data-answer="83.3" data-tol="0.3" data-unit="\%" data-label="\eta_C ="></div>
+<details class="hint"><p>A gáz az $A\to B$ és a $B\to C$ szakaszon vesz fel hőt. Izochor szakaszon $Q = \tfrac52V\Delta p$, izobáron $Q = \tfrac72p\Delta V$. A hőmérsékletek aránya a $pV$ szorzatok aránya.</p></details>
+<details class="solution"><p>A munka a téglalap területe: $W' = (200 - 100)\unit{kPa}\cdot 2\unit{dm^3} = 200\unit{J}$.</p>
+<p>Felvett hő: $Q_{AB} = \tfrac52\cdot 10^{-3}\cdot 10^5 = 250\unit{J}$, $Q_{BC} = \tfrac72\cdot 2\cdot 10^5\cdot 2\cdot 10^{-3} = 1400\unit{J}$, így $Q_\text{fel} = 1650\unit{J}$. (A másik két szakaszon a gáz $750\unit{J}$, illetve $700\unit{J}$ hőt ad le, összesen $1450\unit{J} = Q_\text{fel} - W'$.)</p>
+<p>$\eta = 200/1650 = 12{,}1\%$. A legnagyobb hőmérséklet $C$-ben, a legkisebb $A$-ban van, arányuk $\dfrac{p_CV_C}{p_AV_A} = 6$, így $\eta_C = 1 - 1/6 = 83{,}3\%$. A téglalapciklus nagyon rossz gép, mert a hőcsere nagy része a szélső hőmérsékletektől távol történik.</p></details>
+</div>
+
+<h3>Nem kötelező versenyrész</h3>
+<p>A következő feladatok Mikola- és KöMaL-típusúak, és csak a leckében eddig tanultakra építenek.</p>
+
+<div class="exercise" data-difficulty="4" data-title="Sorba kapcsolt Carnot-gépek">
+<p>Egy Carnot-gép $T_1 = 900\unit{K}$ és $T_2 = 600\unit{K}$ között működik. A $T_2$-n leadott teljes hőt egy második Carnot-gép veszi fel, amely $T_2$ és $T_3 = 300\unit{K}$ között működik. Mutasd meg, hogy a két gép együttes hatásfoka (az összes munka osztva a $T_1$-en felvett hővel) ugyanannyi, mint egy $T_1$ és $T_3$ között működő Carnot-gépé! Mennyi ez az érték?</p>
+<div class="check" data-answer="66.7" data-tol="0.3" data-unit="\%" data-label="\eta ="></div>
+<details class="hint"><p>Használd a $Q_h/Q_m = T_h/T_m$ arányt mindkét gépre egymás után.</p></details>
+<details class="solution"><p>Az első gép $Q_1$ hőt vesz fel, és $Q_2 = Q_1T_2/T_1$ hőt ad le. A második gép ezt veszi fel, és $Q_3 = Q_2T_3/T_2 = Q_1T_3/T_1$ hőt ad le. A teljes munka $W' = Q_1 - Q_3$, így</p>
+$$\eta = \frac{Q_1 - Q_3}{Q_1} = 1 - \frac{T_3}{T_1} = 1 - \frac{300}{900} = 66{,}7\%.$$
+<p>A közbülső tartály kiesik. A részhatásfokok ($\eta_1 = 1/3$, $\eta_2 = 1/2$) nem adódnak össze, hanem $1 - \eta = (1 - \eta_1)(1 - \eta_2) = \tfrac23\cdot\tfrac12 = \tfrac13$. A két reverzibilis gép együtt is reverzibilis, ezért nem lehet sem jobb, sem rosszabb, mint az egyetlen Carnot-gép.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Kazán vagy erőmű + hőszivattyú?">
+<p>A földgázt kétféleképpen használhatjuk fűtésre. (A) Egy 100%-os hatásfokú kazánban égetjük el a lakásban. (B) Egy 40%-os hatásfokú erőműben villamos energiát termelünk belőle, és azzal egy hőszivattyút hajtunk. A hőszivattyú $0\,{}^\circ\mathrm{C}$-os külső levegőből $40\,{}^\circ\mathrm{C}$-os fűtővizet állít elő, és jósági tényezője az ideális 50%-a. (a) Hányszor annyi hő jut a lakásba (B) esetben, mint (A) esetben? (b) Mennyi volna ez az arány, ha az erőmű is ideális Carnot-gép volna $800\unit{K}$ és $300\unit{K}$ között, és a hőszivattyú is ideális volna? (A villamos hálózat veszteségeit hagyjuk figyelmen kívül.)</p>
+<div class="check" data-answer="1.57" data-tol="1%" data-label="(a)\ \text{arány} ="></div>
+<div class="check" data-answer="4.89" data-tol="1%" data-label="(b)\ \text{arány} ="></div>
+<details class="hint"><p>Az égéshő $Q$-ból $\eta Q$ villamos energia lesz, ebből $\varepsilon\,\eta Q$ hő.</p></details>
+<details class="solution"><p>(a) $\varepsilon_\text{ideális} = 313{,}15/40 = 7{,}83$, a valódi $3{,}91$. A lakásba jutó hő: $0{,}40\cdot 3{,}91\,Q = 1{,}57\,Q$, vagyis 57%-kal több, mint a kazánnal.</p>
+<p>(b) $\eta_C = 1 - 300/800 = 0{,}625$, így $0{,}625\cdot 7{,}83 = 4{,}89$. Ennyiszer több hőt adhatna ugyanaz a tüzelőanyag! Ez sem az energiamegmaradást, sem a II. főtételt nem sérti: a többletet a külső levegő adja. A kazán azért pazarló, mert a nagy hőmérsékletű lángból közvetlenül melegít $40\,{}^\circ\mathrm{C}$-os vizet, és közben elvész a láng és a víz közötti nagy hőmérséklet-különbség „munkavégző képessége”.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Elvesztegetett munka">
+<p>$0{,}10\unit{mol}$ ideális gáz $300\unit{K}$-en egy hőszigetelt tartály harmadát tölti ki, a többi rész vákuum. A válaszfalat eltávolítjuk, és a gáz kitölti a tartályt. (a) Mennyivel nő a gáz entrópiája? (b) Ha ugyanezt a tágulást egy $300\unit{K}$-es tartállyal érintkező hengerben, dugattyúval, reverzibilisen hajtanánk végre, mennyi munkát nyerhetnénk? Mennyi ekkor a gáz + hőtartály entrópiaváltozása?</p>
+<div class="check" data-answer="0.913" data-tol="1%" data-unit="\mathrm{J/K}" data-label="\Delta S ="></div>
+<div class="check" data-answer="274" data-tol="1%" data-unit="\mathrm{J}" data-label="W' ="></div>
+<details class="hint"><p>A szabad tágulás végállapota ugyanaz, mint a $300\unit{K}$-es reverzibilis izoterm tágulásé.</p></details>
+<details class="solution"><p>(a) A hőmérséklet nem változik ($Q = 0$, $W = 0$, $\Delta E = 0$). Reverzibilis izotermán számolva $\Delta S = nR\ln 3 = 0{,}10\cdot 8{,}314\cdot 1{,}0986 = 0{,}913\unit{J/K}$. Ez egyben az elszigetelt rendszer teljes entrópiaváltozása.</p>
+<p>(b) $W' = nRT\ln 3 = 0{,}10\cdot 8{,}314\cdot 300\cdot 1{,}0986 = 274\unit{J}$. Ennyi hőt vesz fel a gáz a tartályból, így a tartály entrópiája $274/300 = 0{,}913\unit{J/K}$-nel csökken, a gázé ugyanennyivel nő: az összes változás nulla. A szabad tágulásnál ez a $274\unit{J} = T\,\Delta S$ munka végleg elveszett. Általában is igaz, hogy az irreverzibilitás „ára” a környezet hőmérsékletének és a keletkezett entrópiának a szorzata.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="5" data-title="Gőz és jég között">
+<p>Egy kis reverzibilis hőerőgép meleg tartálya $100\,{}^\circ\mathrm{C}$-on lecsapódó vízgőz, hideg tartálya $0\,{}^\circ\mathrm{C}$-os olvadó jég. A gép addig működik, amíg $1{,}0\unit{kg}$ jég meg nem olvad. Mennyi munkát végez eközben, és hány kg gőz csapódik le?</p>
+<div class="check" data-answer="122" data-tol="1%" data-unit="\mathrm{kJ}" data-label="W' ="></div>
+<div class="check" data-answer="0.202" data-tol="1%" data-unit="\mathrm{kg}" data-label="m_\text{gőz} ="></div>
+<details class="hint"><p>Halmazállapot-változás közben mindkét tartály hőmérséklete állandó, így a gép végig két rögzített hőmérséklet között működő Carnot-gép.</p></details>
+<details class="solution"><p>A hideg tartály felvett hője a jég olvadáshője: $Q_h = 334\unit{kJ}$. A reverzibilis gépre $Q_m/T_m = Q_h/T_h$, így $Q_m = 334\cdot 373{,}15/273{,}15 = 456{,}3\unit{kJ}$. A munka $W' = Q_m - Q_h = 122\unit{kJ}$ (a hatásfok $26{,}8\%$). A lecsapódó gőz tömege $m = Q_m/L_f = 456{,}3/2256 = 0{,}202\unit{kg}$.</p>
+<p>Entrópiával: a gőz $456{,}3/373{,}15 = 1{,}223\unit{kJ/K}$ entrópiát veszít, a jég $334/273{,}15 = 1{,}223\unit{kJ/K}$-t nyer, így az összes változás nulla, ahogyan reverzibilis folyamatnál kell.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="5" data-title="Dízelmotor lépésenként">
+<p>Egy ideális dízel-körfolyamatban ($\kappa = 1{,}4$) a kompresszióviszony $r = V_1/V_2 = 18$, az izobár hőfelvétel végén $V_3 = 2V_2$, a sűrítés kezdetén $T_1 = 300\unit{K}$. Határozd meg a $T_2$, $T_3$, $T_4$ hőmérsékletet és a hatásfokot! Hasonlítsd össze egy ugyanekkora kompresszióviszonyú (elméleti) Ottó-ciklussal!</p>
+<div class="check" data-answer="792" data-tol="1%" data-unit="\mathrm{K}" data-label="T_4 ="></div>
+<div class="check" data-answer="63.2" data-tol="0.4" data-unit="\%" data-label="\eta ="></div>
+<details class="hint"><p>Mindkét adiabatán $TV^{0{,}4}$ állandó; a $3\to4$ adiabatán a térfogat $V_3 = 2V_2$-ről $V_4 = V_1 = 18V_2$-re nő, azaz kilencszeresére. Izobár szakaszon $T \propto V$.</p></details>
+<details class="solution"><p>$T_2 = 300\cdot 18^{0{,}4} = 300\cdot 3{,}178 = 953\unit{K}$. Izobár tágulás a kétszeres térfogatig: $T_3 = 2T_2 = 1907\unit{K}$. A $3\to4$ adiabatán a térfogat kilencszeresére nő: $T_4 = T_3/9^{0{,}4} = 1907/2{,}408 = 792\unit{K}$.</p>
+$$\begin{aligned} \eta &amp;= 1 - \frac{nC_V(T_4 - T_1)}{nC_p(T_3 - T_2)} = 1 - \frac{792 - 300}{1{,}4\cdot(1907 - 953)}\\ &amp;= 1 - \frac{492}{1335} = 0{,}632. \end{aligned}$$
+<p>A dízel-ciklus hatásfoka tehát $63{,}2\%$. Egy $r = 18$-as Ottó-ciklus $1 - 18^{-0{,}4} = 68{,}5\%$-os volna. A benzinmotor azonban kopogás miatt csak $r \approx 10$-zel működhet, akkor pedig $60\%$-ot ad, így a dízelmotor jobb. (Érdekesség: $T_4/T_1 = 2^{1{,}4} = 2{,}64$. Ez nem véletlen, a két adiabata egyenletéből általánosan is levezethető.)</p></details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

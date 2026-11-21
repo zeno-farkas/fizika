@@ -1,0 +1,763 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Síkidomok és testek: kerület, terület, térfogat</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvények a lecke ábráihoz.
+// hu(x, d): szám tizedesvesszővel, TeX-hez (2{,}5); huTxt: sima szöveghez (2,5).
+window.hu = (x, d = 0) => x.toFixed(d).replace('.', '{,}');
+window.huTxt = (x, d = 0) => x.toFixed(d).replace('.', ',');
+// halvány négyzetrács egy téglalapon belül
+window.cellGrid = (f, x0, x1, y0, y1) => {
+  for (let x = x0; x <= x1 + 1e-9; x++) f.line([x, y0], [x, y1], { color: 'grid', width: 1 });
+  for (let y = y0; y <= y1 + 1e-9; y++) f.line([x0, y], [x1, y], { color: 'grid', width: 1 });
+};
+// ellipszisív pontjai (szögek fokban)
+window.ellPts = (c, rx, ry, a0, a1, n = 60) => {
+  const pts = [];
+  for (let i = 0; i <= n; i++) { const t = (a0 + (a1 - a0) * i / n) * Math.PI / 180; pts.push([c[0] + rx * Math.cos(t), c[1] + ry * Math.sin(t)]); }
+  return pts;
+};
+</script>
+</head>
+<body data-lesson="L1-mat-04-sikidomok-testek">
+<article class="lesson">
+
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>A pizzériában egy 32 cm átmérőjű pizza ugyanannyiba kerül, mint két 22 cm-es. Melyikkel kapsz több pizzát? Hány liter víz van egy 25 méteres kerti slagban? Hány liter festék kell egy gömb alakú víztorony lefestéséhez? Ezekre a kérdésekre ebben a leckében megtanulunk válaszolni.</p>
+<p>A fizikában is folyton szükségünk lesz ezekre a számolásokra: a <a href="L1-mech-01-suruseg.html">sűrűség</a> kiszámításához tudnunk kell egy golyó vagy egy henger térfogatát, a nyomáshoz egy felület területét. Ebben a leckében megtanulod:</p>
+<ul>
+  <li>hogyan számoljuk ki a háromszög és a trapéz területét,</li>
+  <li>mi az a $\pi$ (pí), és hogyan számoljuk ki a kör kerületét és területét,</li>
+  <li>hogyan számoljuk ki a hasáb és a henger térfogatát,</li>
+  <li>hogyan használjuk a gömb térfogatának és felszínének képletét,</li>
+  <li>mi történik a területtel és a térfogattal, ha egy testet kétszer, háromszor akkorára nagyítunk.</li>
+</ul>
+
+<div class="box math" data-title="Amire építünk">
+<p>A <strong>téglalap</strong> területe $T = a\cdot b$, kerülete $K = 2\cdot a + 2\cdot b$. A <strong>téglatest</strong> térfogata $V = a\cdot b\cdot c$. A területet négyzetcentiméterben ($\mathrm{cm^2}$), négyzetméterben ($\mathrm{m^2}$), a térfogatot köbcentiméterben ($\mathrm{cm^3}$), literben mérjük; az átváltásokat a <a href="L1-mat-01-mertekegysegek-atvaltas.html">mértékegységekről szóló leckében</a> tanultuk ($1\unit{dm^3} = 1\unit{l} = 1000\unit{cm^3}$).</p>
+<p><strong>Rövid írásmód:</strong> egy szám önmagával vett szorzatát így írjuk: $r\cdot r = r^2$ („$r$ négyzet”), és $r\cdot r\cdot r = r^3$ („$r$ köb”). Például $5^2 = 5\cdot 5 = 25$ és $2^3 = 2\cdot 2\cdot 2 = 8$. A négyzet területe ezért $T = a^2$, a kocka térfogata $V = a^3$.</p>
+</div>
+</section>
+
+<section>
+<h2>A háromszög területe</h2>
+<p>Rajzolj egy háromszöget négyzethálós papírra! Az egyik oldalát nevezzük <strong>alapnak</strong> ($a$). A szemközti csúcsból az alapra merőlegesen húzott szakasz a <strong>magasság</strong> ($m$). Most rajzolj a háromszög köré egy téglalapot, amelynek az egyik oldala az alap, a másik a magasság!</p>
+
+<figure class="fig" id="f-haromszog"><figcaption>1. ábra. Háromszög a köré rajzolt $a\times m$-es téglalapban (egy négyzet $1\unit{cm^2}$). A piros szaggatott vonal, a magasság, két részre vágja a háromszöget és a téglalapot is. Mindkét oldalon a világos rész ugyanakkora, mint a sötét: a háromszög a téglalap <em>fele</em>. Húzd a csúszkát: a csúcs vízszintesen mozog! A terület nem változik. A két szélső állásban derékszögű háromszöget kapsz.</figcaption></figure>
+<script>
+Fig.make('#f-haromszog', { x: [-0.6, 6.9], y: [-1.3, 5.2], width: 500,
+  params: { c: { min: 0, max: 6, value: 2, step: 0.5, label: '\\text{a csúcs helye}', unit: 'cm', format: v => huTxt(v, 1) } } }, (f, p) => {
+  const c = p.c, a = 6, m = 4;
+  cellGrid(f, 0, a, 0, m);
+  f.polygon([[0, 0], [c, m], [0, m]], { fill: 'blue', fillOpacity: 0.1, color: 'blue', width: 1.2, dash: '5 4' });
+  f.polygon([[c, m], [a, m], [a, 0]], { fill: 'green', fillOpacity: 0.1, color: 'green', width: 1.2, dash: '5 4' });
+  if (c > 0) f.polygon([[0, 0], [c, 0], [c, m]], { fill: 'blue', fillOpacity: 0.4, color: 'none' });
+  if (c < a) f.polygon([[c, 0], [a, 0], [c, m]], { fill: 'green', fillOpacity: 0.4, color: 'none' });
+  f.polygon([[0, 0], [a, 0], [c, m]], { width: 2.4 });
+  f.line([c, m], [c, 0], { color: 'red', width: 2, dash: '6 4' });
+  f.rightAngle([c, 0], [c, m], c > 3 ? [0, 0] : [a, 0], { color: 'red' });
+  f.text([c, m / 2], 'm', { anchor: c > 3 ? 'w' : 'e', color: 'red', offset: 8 });
+  f.point([c, m], { r: 5 });
+  f.dim([0, 0], [a, 0], 'a = 6\\unit{cm}', { offset: -0.45 });
+  f.text([3, 4.55], 'T = \\dfrac{a\\cdot m}{2} = \\dfrac{6\\cdot 4}{2} = 12\\unit{cm^2}', { anchor: 'n', size: 16 });
+});
+</script>
+
+<p>Számold meg a négyzeteket! A téglalap $6\cdot 4 = 24$ négyzetből áll. A magasság két kisebb téglalapra vágja. Mindkét kis téglalapot az átlója két egyforma derékszögű háromszögre bontja: egy sötétre és egy világosra. A háromszögünk a két sötét darabból áll, így <strong>pontosan fele</strong> a téglalapnak: 12 négyzet.</p>
+
+<div class="box law" data-title="A háromszög területe">
+<p>A háromszög területe az alap és a hozzá tartozó magasság szorzatának a fele:</p>
+$$T = \frac{a\cdot m}{2}.$$
+<p>Itt $a$ a háromszög egyik oldala, $m$ pedig a hozzá tartozó magasság: a szemközti csúcs távolsága az oldal egyenesétől (ha kell, az oldal meghosszabbításától), az oldalra merőlegesen mérve.</p>
+</div>
+
+<h3>Ha a magasság kilóg a háromszögből</h3>
+<p>Egy <em>tompaszögű</em> háromszögnél, ha alapnak a tompaszög melletti egyik oldalt választjuk, a magasság talppontja az alapon kívül, annak meghosszabbításán van. (A leghosszabb oldalhoz, a tompaszöggel szemközti oldalhoz tartozó magasság viszont a háromszögön belül marad.) A képlet ilyenkor is igaz, csak másképp látjuk be. Először nézzük meg, hogyan lesz egy <strong>paralelogrammából</strong> (ferde téglalapból) téglalap!</p>
+
+<figure class="fig" id="f-paralelogramma"><figcaption>2. ábra. A paralelogramma átdarabolása. Indítsd el az animációt! A narancssárga háromszöget levágjuk a bal oldalról, és átvisszük a jobb oldalra. Így egy $a$ alapú, $m$ magasságú téglalapot kapunk. A paralelogramma területe tehát $T = a\cdot m$.</figcaption></figure>
+<script>
+Fig.make('#f-paralelogramma', { x: [-0.6, 7.6], y: [-1.2, 4.2], width: 500,
+  params: { q: { min: 0, max: 1, value: 0, step: 0.01, label: '\\text{eltolás}', animate: true, speed: 0.3, loop: false, format: v => Math.round(v * 100) + ' %' } } }, (f, p) => {
+  const a = 5, m = 3, d = 2, sh = a * p.q;
+  f.polygon([[d, 0], [a, 0], [a + d, m], [d, m]], { fill: 'blue', fillOpacity: 0.3, width: 2 });
+  f.polygon([[0, 0], [d, 0], [d, m]], { color: 'muted', width: 1.2, dash: '5 4' });
+  f.polygon([[a, 0], [a + d, 0], [a + d, m]], { color: 'muted', width: 1.2, dash: '5 4' });
+  f.polygon([[sh, 0], [d + sh, 0], [d + sh, m]], { fill: 'orange', fillOpacity: 0.5, width: 2 });
+  f.line([d, m], [d, 0], { color: 'red', width: 2, dash: '6 4' });
+  f.rightAngle([d, 0], [d, m], [a, 0], { color: 'red' });
+  f.text([d, m / 2], 'm', { anchor: 'e', color: 'red', offset: 8 });
+  if (p.q < 0.5) f.dim([0, 0], [a, 0], 'a', { offset: -0.45 });
+  else f.dim([d, 0], [a + d, 0], 'a', { offset: -0.45 });
+  f.text([d + a / 2, m + 0.2], 'T = a\\cdot m', { anchor: 'n', size: 16 });
+});
+</script>
+
+<p>Egy tetszőleges háromszögből úgy kapunk paralelogrammát, hogy mellé illesztjük önmaga egy elforgatott másolatát (3. ábra). A háromszög tehát a paralelogramma fele: $T = a\cdot m : 2$, akkor is, ha a magasság kilóg.</p>
+
+<figure class="fig" id="f-tompa"><figcaption>3. ábra. Tompaszögű háromszög (kék). A magasság talppontja az alap meghosszabbításán (szürke szaggatott) van. A háromszög és elforgatott másolata (szaggatott) együtt egy $a$ alapú, $m$ magasságú paralelogrammát ad, ezért a háromszög területe ilyenkor is $a\cdot m/2$.</figcaption></figure>
+<script>
+Fig.make('#f-tompa', { x: [-0.7, 7.3], y: [-1.2, 3.7], width: 460 }, f => {
+  const A = [0, 0], B = [4, 0], C = [6, 3], D = [2, 3];
+  f.polygon([A, C, D], { fill: 'blue', fillOpacity: 0.08, color: 'blue', width: 1.4, dash: '6 4' });
+  f.line(B, [6.8, 0], { color: 'muted', width: 1.4, dash: '4 4' });
+  f.polygon([A, B, C], { fill: 'blue', fillOpacity: 0.35, width: 2.4 });
+  f.line(C, [6, 0], { color: 'red', width: 2, dash: '6 4' });
+  f.rightAngle([6, 0], C, B, { color: 'red' });
+  f.text([6, 1.5], 'm', { anchor: 'e', color: 'red', offset: 8 });
+  f.dim(A, B, 'a', { offset: -0.45 });
+  f.text([3.4, 0.8], '\\text{háromszög}', { anchor: 'c', size: 14 });
+  f.text([2.6, 2.2], '\\text{másolat}', { anchor: 'c', size: 14, color: 'muted' });
+});
+</script>
+
+<div class="box warn">
+<p><strong>A magasság nem ugyanaz, mint egy oldal!</strong> A ferde oldal hossza nem használható magasságként. A magasság mindig <em>merőleges</em> az alapra, és a szemközti csúcsig tart. Csak a derékszögű háromszögnél esik egybe a magasság egy oldallal: ott a két befogó egymás magassága.</p>
+<p><strong>Ne felejtsd el a 2-vel való osztást!</strong> Az $a\cdot m$ a téglalap (vagy a paralelogramma) területe, a háromszög ennek csak a fele.</p>
+</div>
+
+<div class="box example" data-title="Vitorla">
+<p>Egy háromszög alakú vitorla alsó éle $3\unit{m}$, a felső csúcsa $4\unit{m}$ magasan van az alsó él fölött. Mekkora a vitorla területe?</p>
+<p><strong>Megoldás.</strong> $a = 3\unit{m}$, $m = 4\unit{m}$:</p>
+$$T = \frac{a\cdot m}{2} = \frac{3\unit{m}\cdot 4\unit{m}}{2} = 6\unit{m^2}.$$
+<p>Figyeld meg a mértékegységet: méter szorozva méterrel négyzetméter.</p>
+</div>
+</section>
+
+<section>
+<h2>A trapéz területe</h2>
+<p>A <strong>trapéz</strong> olyan négyszög, amelynek két oldala párhuzamos. A két párhuzamos oldal az <strong>alapok</strong> ($a$ és $c$), a köztük lévő távolság a <strong>magasság</strong> ($m$). Ilyen alakú például egy lejtős tetejű kerítéselem, egy töltés keresztmetszete vagy a vödör oldalnézete.</p>
+<p>A trapézt egy átlóval két háromszögre vághatjuk. Mindkét háromszög magassága a trapéz magassága, $m$. Az egyiknek az alapja $a$, a másiké $c$:</p>
+$$T = \frac{a\cdot m}{2} + \frac{c\cdot m}{2} = \frac{(a + c)\cdot m}{2}.$$
+
+<figure class="fig" id="f-trapez"><figcaption>4. ábra. A trapézt az átló (szaggatott) két háromszögre bontja: a kék háromszög alapja $a$, a narancssárgáé $c$, a magasságuk ugyanaz az $m$. Húzd a csúszkát! Ha $c = 0$, a trapézból háromszög lesz, ha $c = a$, paralelogramma. A képlet mindkét esetben a már ismert eredményt adja.</figcaption></figure>
+<script>
+Fig.make('#f-trapez', { x: [-0.7, 8.7], y: [-2.5, 5.3], width: 520,
+  params: { c: { min: 0, max: 7, value: 3, step: 1, label: 'c', unit: 'cm' } } }, (f, p) => {
+  const a = 7, m = 4, c = p.c, T = (a + c) * m / 2;
+  cellGrid(f, 0, 8, 0, m);
+  f.polygon([[0, 0], [a, 0], [1 + c, m]], { fill: 'blue', fillOpacity: 0.35, color: 'none' });
+  if (c > 0) f.polygon([[0, 0], [1 + c, m], [1, m]], { fill: 'orange', fillOpacity: 0.45, color: 'none' });
+  f.line([0, 0], [1 + c, m], { color: 'fg', width: 1.4, dash: '6 4' });
+  f.polygon([[0, 0], [a, 0], [1 + c, m], [1, m]], { width: 2.4 });
+  f.line([1, m], [1, 0], { color: 'red', width: 2, dash: '6 4' });
+  f.rightAngle([1, 0], [1, m], [a, 0], { color: 'red' });
+  f.text([1, 2.6], 'm = 4\\unit{cm}', { anchor: 'e', color: 'red', offset: 6, size: 14, bg: true });
+  f.dim([0, 0], [a, 0], 'a = 7\\unit{cm}', { offset: -0.4 });
+  if (c > 0) f.dim([1, m], [1 + c, m], 'c = ' + c + '\\unit{cm}', { offset: 0.35 });
+  f.text([4, -1.75], 'T = \\dfrac{(a + c)\\cdot m}{2} = \\dfrac{(7 + ' + c + ')\\cdot 4}{2} = ' + hu(T) + '\\unit{cm^2}', { anchor: 'c', size: 16 });
+});
+</script>
+
+<div class="box law" data-title="A trapéz területe">
+<p>Ha a trapéz két párhuzamos oldala $a$ és $c$, a magassága $m$, akkor a területe</p>
+$$T = \frac{(a + c)\cdot m}{2}.$$
+<p>Szavakban: a két alap átlagát szorozzuk a magassággal.</p>
+</div>
+
+<div class="box example" data-title="Virágágyás">
+<p>Egy trapéz alakú virágágyás két párhuzamos oldala $5\unit{m}$ és $3\unit{m}$, a köztük lévő távolság $2\unit{m}$. Mekkora a területe?</p>
+<p><strong>Megoldás.</strong></p>
+$$T = \frac{(5\unit{m} + 3\unit{m})\cdot 2\unit{m}}{2} = \frac{8\unit{m}\cdot 2\unit{m}}{2} = 8\unit{m^2}.$$
+<p>Ellenőrzés a két háromszöggel: $5\cdot 2 : 2 = 5$ és $3\cdot 2 : 2 = 3$, összesen $8\unit{m^2}$.</p>
+</div>
+</section>
+
+<section>
+<h2>A kör kerülete és a π</h2>
+<p>A kör minden pontja ugyanolyan messze van a kör <strong>középpontjától</strong>. Ez a távolság a <strong>sugár</strong> ($r$). A kör két szemközti pontját a középponton át összekötő szakasz az <strong>átmérő</strong> ($d$). Az átmérő a sugár kétszerese: $d = 2\cdot r$. A kör <strong>kerülete</strong> ($K$) a körvonal hossza: ennyi fonal kell, ha körbe akarjuk keríteni.</p>
+
+<div class="box experiment" data-title="Mérd meg a π-t!">
+<p>Keress otthon néhány kerek tárgyat: poharat, konzervdobozt, tányért, esetleg egy kerékpárkereket. Tekerj körbe mindegyiken egy fonalat, jelöld meg filccel, hol ér össze, majd egyenesítsd ki, és mérd meg a hosszát vonalzóval. Ez a kerület. Mérd meg az átmérőt is (a tárgy legszélesebb részén), és oszd el a kerületet az átmérővel!</p>
+</div>
+
+<p>Egy ilyen mérés eredményei:</p>
+<table>
+<tr><th>tárgy</th><th>kerület, $K$ (cm)</th><th>átmérő, $d$ (cm)</th><th>$K : d$</th></tr>
+<tr><td>pohár</td><td>22,0</td><td>7,0</td><td>3,14</td></tr>
+<tr><td>konzervdoboz</td><td>31,5</td><td>10,0</td><td>3,15</td></tr>
+<tr><td>tányér</td><td>75,2</td><td>24,0</td><td>3,13</td></tr>
+<tr><td>kerékpárkerék</td><td>207</td><td>66</td><td>3,14</td></tr>
+</table>
+<p>Meglepő: a tárgyak egészen különböző méretűek, a hányados mégis mindig nagyon közel van a 3,14-hoz. A kis eltérések mérési hibából adódnak. A kör kerülete tehát <a href="L1-mat-02-aranyossag-grafikon.html">egyenesen arányos</a> az átmérőjével: kétszer akkora átmérőhöz kétszer akkora kerület tartozik.</p>
+
+<figure class="fig" id="f-gorgetes"><figcaption>5. ábra. Egy kör alakú dobozt végiggörgetünk az asztalon. A dobozra tekert piros fonal közben lefekszik az asztalra. Indítsd el az animációt! Egy teljes fordulat után a fonal hossza éppen a kerület: valamivel több, mint háromszor az átmérő ($K\approx 3{,}14\cdot d$).</figcaption></figure>
+<script>
+Fig.make('#f-gorgetes', { x: [-1.4, 7.7], y: [-1.5, 2.8], width: 560,
+  params: { q: { min: 0, max: 1, value: 0.4, step: 0.01, label: '\\text{fordulat}', animate: true, speed: 0.15, loop: false, format: v => huTxt(v, 2) } } }, (f, p) => {
+  const r = 1, L = 2 * Math.PI * r, x = L * p.q, c = [x, r];
+  f.ground([-1.4, 0], [7.7, 0]);
+  for (const k of [1, 2, 3]) {
+    f.line([2 * k, -0.1], [2 * k, 0.1], { width: 1.6 });
+    f.text([2 * k, 0], (k === 1 ? '' : k) + 'd', { anchor: 's', offset: 10, size: 14 });
+  }
+  f.line([L, -0.1], [L, -0.55], { color: 'red', width: 1.6 });
+  f.text([L, -0.55], 'K', { anchor: 's', offset: 6, color: 'red', size: 15 });
+  f.circle(c, r, { fill: 'gray', fillOpacity: 0.15, width: 2 });
+  f.line([x - r, r], [x + r, r], { color: 'muted', width: 1.3, dash: '4 3' });
+  f.point(c, { r: 3 });
+  f.text([x, r], 'd', { anchor: 'n', offset: 6, size: 15 });
+  if (p.q > 0) f.line([0, 0], [x, 0], { color: 'red', width: 4 });
+  if (p.q < 1) f.arc(c, r, -90, 270 - 360 * p.q, { color: 'red', width: 4 });
+  f.point([0, 0], { r: 4, color: 'red' });
+  f.text([-1.3, 2.45], '\\text{lefektetett fonal: } ' + hu(Math.PI * p.q, 2) + '\\cdot d', { anchor: 'e', size: 15, color: 'red' });
+});
+</script>
+
+<div class="box def" data-title="A π szám">
+<p>Bármely kör kerületének és átmérőjének hányadosa ugyanaz a szám. Ezt a számot a görög $\pi$ (pí) betűvel jelöljük:</p>
+$$\pi = \frac{K}{d} \approx 3{,}14.$$
+<p>A $\pi$ pontos értéke nem írható le véges tizedes törtként: $\pi = 3{,}14159265\ldots$, és a jegyek sosem ismétlődnek szabályosan. Fejben számolva a $3{,}14$ elég; számológépen használd a $\pi$ gombot!</p>
+</div>
+
+<p>A $\pi = K : d$ összefüggést <a href="L1-mat-03-kepletek-atrendezese.html">átrendezve</a> megkapjuk a kerület képletét. Mivel $d = 2\cdot r$:</p>
+<div class="box law" data-title="A kör kerülete">
+$$K = d\cdot\pi = 2\cdot r\cdot\pi.$$
+</div>
+
+<div class="box history">
+<p>Már az ókori egyiptomiak és babiloniak is tudták, hogy a kerület egy kicsit több, mint az átmérő háromszorosa. <strong>Arkhimédész</strong> (i. e. 3. század) a körbe és a kör köré rajzolt 96 oldalú sokszögek kerületéből kiszámította, hogy $\pi$ a $3\tfrac{10}{71}$ és a $3\tfrac{1}{7}$ között van. Ma számítógépekkel már sok billió jegyét ismerjük. A pí-nap március 14., mert angol írásmódban ez 3/14.</p>
+</div>
+
+<div class="box example" data-title="Hányat fordul a kerék?">
+<p>Egy kerékpár kerekének átmérője $70\unit{cm}$. Mekkora utat tesz meg a kerékpár, amíg a kerék egyet fordul? Hányat fordul a kerék $1\unit{km}$-es úton?</p>
+<p><strong>Megoldás.</strong> Egy fordulat alatt a kerékpár éppen a kerék kerületének megfelelő utat teszi meg:</p>
+$$K = d\cdot\pi = 70\unit{cm}\cdot\pi\approx 219{,}9\unit{cm}\approx 2{,}2\unit{m}.$$
+<p>$1\unit{km} = 1000\unit{m}$, így a fordulatok száma $1000\unit{m} : 2{,}199\unit{m}\approx 455$.</p>
+</div>
+
+<div class="box warn">
+<p><strong>Sugár vagy átmérő?</strong> A leggyakoribb hiba, hogy valaki az átmérőt írja be a sugár helyére (vagy fordítva). Mindig nézd meg, melyiket adták meg! Ha az átmérő $10\unit{cm}$, akkor a sugár $5\unit{cm}$, és $K = 2\cdot 5\unit{cm}\cdot\pi = 10\unit{cm}\cdot\pi\approx 31{,}4\unit{cm}$.</p>
+</div>
+</section>
+
+<section>
+<h2>A kör területe</h2>
+<p>A kört nem tudjuk kis négyzetekre szétvágni, de egy ügyes trükkel téglalappá alakíthatjuk. Vágjuk fel, mint egy tortát, sok egyforma <strong>körcikkre</strong>! A felső félkör cikkeit hegyükkel lefelé, az alsóét hegyükkel felfelé egymás mellé tesszük, felváltva.</p>
+
+<figure class="fig" id="f-korcikk"><figcaption>6. ábra. A kört körcikkekre vágjuk, és a cikkeket felváltva egymás mellé rakjuk. Növeld a cikkek számát! Az alakzat egyre jobban hasonlít egy téglalapra. Ennek magassága a sugár ($r$), hosszabbik oldala a kerület fele ($\pi\cdot r$): a kék cikkek íve felül, a narancssárgáké alul van.</figcaption></figure>
+<script>
+Fig.make('#f-korcikk', { x: [-0.8, 7.2], y: [-1.3, 6.3], width: 520,
+  params: { n: { min: 6, max: 40, value: 12, step: 2, label: '\\text{cikkek száma}' } } }, (f, p) => {
+  const V = Fig.V, n = p.n, r = 1.6, w = 360 / n, h = n / 2;
+  const sector = (apex, dir, col) => {
+    const pts = [apex];
+    for (let i = 0; i <= 12; i++) pts.push(V.add(apex, V.polar(r, dir - w / 2 + w * i / 12)));
+    f.polygon(pts, { fill: col, fillOpacity: col === 'blue' ? 0.35 : 0.45, width: 1.1 });
+  };
+  // a kör
+  const C = [3.2, 4.4];
+  for (let i = 0; i < n; i++) sector(C, w * i + w / 2, i < h ? 'blue' : 'orange');
+  f.circle(C, r, { width: 2 });
+  f.line(C, V.add(C, V.polar(r, 0)), { color: 'red', width: 2.2 });
+  f.text(V.add(C, [r / 2, 0]), 'r', { anchor: 's', color: 'red', offset: 6, bg: true });
+  // az átrendezett alak
+  // a szomszédos cikkek egyenes oldalai egybeesnek: a narancssárga cikk csúcsa
+  // a kék cikk sarkán van (magasság r·cos(w/2)), a csúcsok távolsága 2·r·sin(w/2)
+  const ha = w / 2 * Math.PI / 180, s = 2 * r * Math.sin(ha), y0 = r * Math.cos(ha);
+  const width = (h + 0.5) * s, left = 3.2 - width / 2, B0 = left + s / 2;
+  for (let i = 0; i < h; i++) {
+    sector([B0 + i * s, 0], 90, 'blue');
+    sector([B0 + s / 2 + i * s, y0], -90, 'orange');
+  }
+  f.dim([left - 0.15, 0], [left - 0.15, r], 'r', { offset: 0.25, labelColor: 'red' });
+  const yb = y0 - r - 0.1;
+  f.brace([B0 + h * s, yb], [B0, yb], '\\approx \\pi\\cdot r');
+  f.arrow([5.3, 3.4], [5.3, 2.3], { color: 'muted', width: 2 });
+});
+</script>
+
+<p>Minél több cikkre vágunk, annál jobban hasonlít az alakzat egy téglalapra. Ennek a „téglalapnak” a rövidebbik oldala a kör sugara ($r$), a hosszabbik oldala pedig a kerület fele, hiszen a kerület egyik fele felül, a másik alul van: $K : 2 = 2\cdot r\cdot\pi : 2 = \pi\cdot r$. A területe tehát $\pi\cdot r\cdot r = \pi\cdot r^2$.</p>
+
+<div class="box law" data-title="A kör területe">
+<p>Az $r$ sugarú kör területe</p>
+$$T = \pi\cdot r^2 = \pi\cdot r\cdot r.$$
+</div>
+
+<div class="box warn">
+<p><strong>$r^2$ nem ugyanaz, mint $2\cdot r$!</strong> $r^2 = r\cdot r$, tehát $5^2 = 25$ és nem $10$. Számológépen először a sugarat emeld négyzetre, utána szorozz $\pi$-vel.</p>
+<p><strong>Kerület vagy terület?</strong> A kerület hosszúság (cm, m), a terület négyzetegységben mérhető (cm², m²). A kerület képletében $r$ szerepel, a területében $r^2$. Ha nem vagy biztos a dolgodban, nézd meg a mértékegységet: $\mathrm{cm}\cdot\mathrm{cm} = \mathrm{cm^2}$.</p>
+</div>
+
+<div class="box example" data-title="Egy nagy vagy két kicsi pizza?">
+<p>Melyikből kapsz több pizzát: egy $32\unit{cm}$ átmérőjű pizzából vagy két $22\unit{cm}$-esből? (A pizzák ugyanolyan vastagok.)</p>
+<p><strong>Megoldás.</strong> A sugarak $16\unit{cm}$ és $11\unit{cm}$.</p>
+$$\begin{aligned}
+T_\text{nagy} &= \pi\cdot (16\unit{cm})^2 = \pi\cdot 256\unit{cm^2}\\
+&\approx 804\unit{cm^2},\\[4pt]
+2\cdot T_\text{kicsi} &= 2\cdot\pi\cdot (11\unit{cm})^2 = \pi\cdot 242\unit{cm^2}\\
+&\approx 760\unit{cm^2}.
+\end{aligned}$$
+<p>Az egy nagy pizza a több, pedig a két kicsi átmérője együtt $44\unit{cm}$, ami jóval több, mint $32\unit{cm}$! A terület ugyanis nem az átmérővel arányos, hanem a sugár négyzetével. Erről a lecke végén még lesz szó.</p>
+</div>
+</section>
+
+<section>
+<h2>A hasáb és a henger térfogata</h2>
+<p>A téglatest térfogatát már ismered: $V = a\cdot b\cdot c$. Gondold végig, miért ennyi! Az alaplap egy $a\cdot b$ területű téglalap. Ha például $a\cdot b = 12\unit{cm^2}$, akkor az alaplapra 12 darab $1\unit{cm^3}$-es kiskocka fér: ez egy 1 cm vastag réteg. Egy $c = 5\unit{cm}$ magas téglatestben 5 ilyen réteg van egymáson, vagyis $12\cdot 5 = 60$ kiskocka. Tehát:</p>
+$$V = \underbrace{a\cdot b}_{\text{alapterület}}\cdot\, c = T_\text{alap}\cdot m.$$
+<p>Ez a gondolat nemcsak téglalap alapú testekre igaz. Vegyünk egy 1 cm vastag réteget, amelynek az alaplapja bármilyen alakú! Az alaplapot gondolatban $1\unit{cm^2}$-es kis négyzetekre osztjuk; mindegyik négyzet fölött egy $1\unit{cm^3}$-es kiskocka áll. A szélén maradó apró darabokat egyre kisebb négyzetekkel tölthetjük ki, és ezek fölött is ugyanígy kis oszlopok állnak. Egy 1 cm vastag réteg tehát annyi $\mathrm{cm^3}$, ahány $\mathrm{cm^2}$ az alaplap területe: $T_\text{alap}\cdot 1\unit{cm}$. Ha $m$ ilyen réteg kerül egymásra, a térfogat $T_\text{alap}\cdot m$, akármilyen alakú is az alaplap.</p>
+<p>Egy pénzérmeoszlop jól mutatja ezt: minden érme egy vékony réteg, és az oszlop térfogata a rétegek térfogatának összege.</p>
+
+<figure class="fig" id="f-ermek"><figcaption>7. ábra. Tíz egyforma pénzérme egymáson. Húzd a csúszkát! Az oszlopot meg is dönthetjük: az érmék ugyanazok maradnak, ezért a térfogat sem változik. Csak az alapterület és a (függőlegesen mért) magasság számít: $V = T_\text{alap}\cdot m$.</figcaption></figure>
+<script>
+Fig.make('#f-ermek', { x: [-0.7, 7.3], y: [-0.85, 3.3], width: 480,
+  params: { s: { min: 0, max: 0.3, value: 0, step: 0.01, label: '\\text{döntés}', format: v => Math.round(v / 0.3 * 100) + ' %' } } }, (f, p) => {
+  const rx = 1.2, ry = 0.32, t = 0.22, N = 10, x0 = 1.4;
+  f.ground([-0.7, -ry - 0.02], [7.3, -ry - 0.02]);
+  for (let i = 0; i < N; i++) {
+    const cx = x0 + i * p.s, yb = i * t, yt = yb + t;
+    const sil = ellPts([cx, yb], rx, ry, 180, 360, 30).concat(ellPts([cx, yt], rx, ry, 0, 180, 30));
+    f.polygon(sil, { fill: 'fill', fillOpacity: 1, color: 'none' });
+    f.polygon(sil, { fill: 'orange', fillOpacity: i === N - 1 ? 0.3 : 0.45, width: 1.2 });
+    f.polyline(ellPts([cx, yt], rx, ry, 180, 360, 30), { width: 1 });
+  }
+  const top = N * t, xr = x0 + (N - 1) * p.s;
+  f.ellipse([xr, top], rx, ry, { fill: 'yellow', fillOpacity: 0.35, width: 1.2 });
+  f.text([xr, top + ry], 'T_\\text{alap}', { anchor: 'n', offset: 4 });
+  const xd = 5.9;
+  f.line([xr + rx + 0.05, top], [xd + 0.1, top], { color: 'muted', width: 1, dash: '3 3' });
+  f.line([x0 + rx, 0], [xd + 0.1, 0], { color: 'muted', width: 1, dash: '3 3' });
+  f.dim([xd, 0], [xd, top], 'm', { offset: 0, labelAt: 'e' });
+});
+</script>
+
+<p>Képzeld el, hogy egy síkidomot egyenesen felfelé tolunk: a nyoma egy test lesz, amelynek alja és teteje két egyforma, egymással párhuzamos <strong>alaplap</strong>. Ha az alaplap sokszög (háromszög, négyszög, hatszög…), a test neve <strong>hasáb</strong>; a téglatest is hasáb. Ha az alaplap kör, a test <strong>henger</strong>: ilyen egy konzervdoboz, egy cső vagy egy érmeoszlop.</p>
+
+<figure class="fig" id="f-hasabok"><figcaption>8. ábra. Háromszög alapú hasáb és henger. A két alaplap egyforma; az egyiket kékkel színeztük. A magasság ($m$) a két alaplap távolsága. A szaggatott vonalak a test mögött lévő, nem látható éleket mutatják.</figcaption></figure>
+<script>
+Fig.make('#f-hasabok', { x: [-1.1, 8.4], y: [-1.25, 4.1], width: 560 }, f => {
+  const D = [0.5, 0.5], P = (x, y, z) => [x + D[0] * z, y + D[1] * z], m = 2.6;
+  // hasáb
+  const A = P(0, 0, 0), B = P(2.8, 0, 0), C = P(1.1, 0, 2.0);
+  const A2 = P(0, m, 0), B2 = P(2.8, m, 0), C2 = P(1.1, m, 2.0);
+  f.polygon([A, B, B2, C2, A2], { fill: 'gray', fillOpacity: 0.12, color: 'none' });
+  f.polygon([A, B, B2, A2], { fill: 'gray', fillOpacity: 0.1, width: 2 });
+  for (const [u, v] of [[A, C], [B, C], [C, C2]]) f.line(u, v, { color: 'muted', width: 1.4, dash: '5 4' });
+  f.polygon([A2, B2, C2], { fill: 'blue', fillOpacity: 0.35, width: 2 });
+  f.text([(A2[0] + B2[0] + C2[0]) / 3, (A2[1] + B2[1] + C2[1]) / 3], 'T_\\text{alap}', { anchor: 'c', size: 14 });
+  f.dim(A, A2, 'm', { offset: 0.35 });
+  f.text([1.4, -0.25], '\\text{hasáb}', { anchor: 's', size: 15 });
+  // henger
+  const cx = 6.2, rx = 1.3, ry = 0.45;
+  f.polygon(ellPts([cx, 0], rx, ry, 180, 360).concat(ellPts([cx, m], rx, ry, 0, 180)), { fill: 'gray', fillOpacity: 0.15, color: 'none' });
+  f.line([cx - rx, 0], [cx - rx, m], { width: 2 });
+  f.line([cx + rx, 0], [cx + rx, m], { width: 2 });
+  f.polyline(ellPts([cx, 0], rx, ry, 180, 360), { width: 2 });
+  f.polyline(ellPts([cx, 0], rx, ry, 0, 180), { color: 'muted', width: 1.4, dash: '5 4' });
+  f.ellipse([cx, m], rx, ry, { fill: 'blue', fillOpacity: 0.35, width: 2 });
+  f.line([cx, m], [cx + rx, m], { color: 'red', width: 2 });
+  f.point([cx, m], { r: 3 });
+  f.text([cx + rx / 2, m], 'r', { anchor: 'n', color: 'red', offset: 4 });
+  f.dim([cx + rx, 0], [cx + rx, m], 'm', { offset: -0.35 });
+  f.text([cx, -0.25 - ry], '\\text{henger}', { anchor: 's', size: 15 });
+});
+</script>
+
+<div class="box law" data-title="A hasáb és a henger térfogata">
+<p>A hasáb és a henger térfogata az alapterület és a magasság szorzata:</p>
+$$V = T_\text{alap}\cdot m.$$
+<p>A henger alaplapja egy $r$ sugarú kör, amelynek területe $\pi\cdot r^2$, ezért</p>
+$$V_\text{henger} = \pi\cdot r^2\cdot m.$$
+</div>
+
+<div class="box example" data-title="Konzervdoboz">
+<p>Egy henger alakú konzervdoboz belső átmérője $8\unit{cm}$, magassága $10\unit{cm}$. Hány liter fér bele?</p>
+<p><strong>Megoldás.</strong> A sugár $r = 4\unit{cm}$. Először az alapterületet, aztán a térfogatot számoljuk:</p>
+$$\begin{aligned}
+T_\text{alap} &= \pi\cdot (4\unit{cm})^2 = \pi\cdot 16\unit{cm^2}\\
+&\approx 50{,}27\unit{cm^2},\\
+V &= T_\text{alap}\cdot m\approx 50{,}27\unit{cm^2}\cdot 10\unit{cm}\\
+&\approx 503\unit{cm^3}.
+\end{aligned}$$
+<p>Mivel $1\unit{l} = 1000\unit{cm^3}$, a dobozba kb. $0{,}5\unit{l}$ fér: ez egy „félliteres” doboz.</p>
+</div>
+
+<div class="box example" data-title="Sátor">
+<p>Egy sátor elölről nézve háromszög: az alja $2\unit{m}$ széles, a teteje $1{,}5\unit{m}$ magasan van. A sátor $2{,}5\unit{m}$ hosszú. Mekkora a sátor belsejének térfogata?</p>
+<figure class="fig" id="f-sator"><figcaption>9. ábra. A sátor egy fekvő, háromszög alapú hasáb. Az alaplap (kék) az elülső háromszög. A hasáb magassága ($m$) a két háromszöglap távolsága: itt vízszintes, a sátor hossza.</figcaption></figure>
+<script>
+Fig.make('#f-sator', { x: [-1.4, 5.2], y: [-0.85, 2.85], width: 440 }, f => {
+  const D = [0.5, 0.4], L = 2.5, P = (x, y, z) => [x + D[0] * z, y + D[1] * z];
+  const A = P(0, 0, 0), B = P(2, 0, 0), C = P(1, 1.5, 0), A2 = P(0, 0, L), B2 = P(2, 0, L), C2 = P(1, 1.5, L);
+  f.polygon([B, C, C2, B2], { fill: 'gray', fillOpacity: 0.25, width: 2 });   // jobb oldali tetőlap
+  for (const [u, v] of [[A, A2], [A2, B2], [A2, C2]]) f.line(u, v, { color: 'muted', width: 1.4, dash: '5 4' });
+  f.polygon([A, B, C], { fill: 'fill', fillOpacity: 1, color: 'none' });     // az elülső lap eltakarja a mögötte lévő éleket
+  f.polygon([A, B, C], { fill: 'blue', fillOpacity: 0.35, width: 2.2 });
+  f.text([1, 0.48], 'T_\\text{alap}', { anchor: 'c', size: 14 });
+  f.dim(A, B, '2\\unit{m}', { offset: -0.3 });
+  f.line(C, [-0.45, 1.5], { color: 'muted', width: 1, dash: '3 3' });
+  f.line(A, [-0.45, 0], { color: 'muted', width: 1 });
+  f.dim([-0.35, 0], [-0.35, 1.5], '1{,}5\\unit{m}', { offset: 0 , labelAt: 'e' });
+  f.dim(B, B2, 'm = 2{,}5\\unit{m}', { offset: -0.3, color: 'red', labelColor: 'red' });
+});
+</script>
+<p><strong>Megoldás.</strong> A sátor egy fekvő, háromszög alapú hasáb. Az „alaplapja” itt az elülső háromszög, a „magassága” pedig a sátor hossza: a két egyforma háromszöglap távolsága. (A hasáb magassága nem mindig függőleges!)</p>
+$$\begin{aligned}
+T_\text{alap} &= \frac{2\unit{m}\cdot 1{,}5\unit{m}}{2} = 1{,}5\unit{m^2},\\
+V &= 1{,}5\unit{m^2}\cdot 2{,}5\unit{m} = 3{,}75\unit{m^3}.
+\end{aligned}$$
+</div>
+</section>
+
+<section>
+<h2>A gömb térfogata és felszíne</h2>
+<p>A gömb felülete minden pontjában ugyanolyan messze van a középponttól: ez a gömb <strong>sugara</strong> ($r$). A gömb térfogatát és felszínét nem tudjuk egyszerű átdarabolással kiszámítani; a képletek bebizonyítását majd a középiskolában tanulod. Most <strong>képletként</strong> használjuk őket, és kísérlettel ellenőrizzük.</p>
+
+<div class="box law" data-title="A gömb térfogata és felszíne">
+<p>Az $r$ sugarú gömb térfogata és felszíne (a felülete teljes területe):</p>
+$$V = \frac{4}{3}\cdot\pi\cdot r^3, \qquad A = 4\cdot\pi\cdot r^2.$$
+</div>
+<p>A felszín képlete könnyen megjegyezhető: a gömb felszíne <strong>négyszer akkora</strong>, mint a „legnagyobb köre” (a középponton átmenő metszet, például a Föld Egyenlítője által határolt kör) területe, $\pi\cdot r^2$. Ha meghámozol egy narancsot, a héja nagyjából négy ugyanakkora sugarú kört tölt ki.</p>
+
+<figure class="fig" id="f-arkhimedesz"><figcaption>10. ábra. Gömb a köré írt hengerben. A henger sugara $r$, magassága $2r$. Arkhimédész felfedezte, hogy a gömb térfogata éppen a henger térfogatának kétharmada.</figcaption></figure>
+<script>
+Fig.make('#f-arkhimedesz', { x: [-2.6, 3.0], y: [-0.85, 3.65], width: 340 }, f => {
+  const r = 1.5, ry = 0.38;
+  f.polygon(ellPts([0, 0], r, ry, 180, 360).concat(ellPts([0, 2 * r], r, ry, 0, 180)), { fill: 'gray', fillOpacity: 0.1, color: 'none' });
+  f.polyline(ellPts([0, 0], r, ry, 0, 180), { color: 'muted', width: 1.3, dash: '5 4' });
+  f.circle([0, r], r, { fill: 'orange', fillOpacity: 0.35, width: 2 });
+  f.polyline(ellPts([0, r], r, ry, 0, 180), { color: 'muted', width: 1.2, dash: '4 3' });
+  f.polyline(ellPts([0, r], r, ry, 180, 360), { color: 'fg', width: 1.2 });
+  f.line([-r, 0], [-r, 2 * r], { width: 2 });
+  f.line([r, 0], [r, 2 * r], { width: 2 });
+  f.polyline(ellPts([0, 0], r, ry, 180, 360), { width: 2 });
+  f.ellipse([0, 2 * r], r, ry, { width: 2 });
+  f.line([0, r], [r, r], { color: 'red', width: 2 });
+  f.point([0, r], { r: 3 });
+  f.text([r / 2, r], 'r', { anchor: 'n', color: 'red', offset: 4, bg: true });
+  f.dim([r, 0], [r, 2 * r], '2r', { offset: -0.35 });
+});
+</script>
+
+<p>Ezt mi is ellenőrizhetjük! A henger térfogata $\pi\cdot r^2\cdot 2r = 2\cdot\pi\cdot r^3$, ennek kétharmada $\frac{2}{3}\cdot 2\cdot\pi\cdot r^3 = \frac{4}{3}\cdot\pi\cdot r^3$: éppen a gömb térfogata.</p>
+
+<div class="box history">
+<p><strong>Arkhimédész</strong> (kb. i. e. 287–212) a szicíliai Szirakúzában élt. Annyira büszke volt a gömbről és a hengerről szóló felfedezésére, hogy azt kérte, a sírkövére egy hengerbe írt gömböt véssenek. Cicero római politikus kb. 140 évvel később ez alapján ismerte fel a sírját a bozótban.</p>
+</div>
+
+<div class="box example" data-title="Focilabda">
+<p>Egy focilabda átmérője kb. $22\unit{cm}$. Mennyi levegő van benne, és mekkora a felszíne?</p>
+<p><strong>Megoldás.</strong> $r = 11\unit{cm}$, $r^3 = 11\cdot 11\cdot 11 = 1331$, $r^2 = 121$:</p>
+$$\begin{aligned}
+V &= \frac{4}{3}\cdot\pi\cdot 1331\unit{cm^3}\approx 5575\unit{cm^3}\approx 5{,}6\unit{l},\\
+A &= 4\cdot\pi\cdot 121\unit{cm^2}\approx 1521\unit{cm^2}\approx 0{,}15\unit{m^2}.
+\end{aligned}$$
+<p>(A térfogatot számológépen így érdemes beütni: $4 : 3\cdot\pi\cdot 1331$.)</p>
+</div>
+
+<h3>Ellenőrzés vízkiszorítással</h3>
+<p>Egy szabálytalan test térfogatát <a href="L1-meres-02-alapmennyisegek-merese.html">mérőhengerrel</a> mérhetjük meg: a vízbe merített test annyival emeli meg a vízszintet, amekkora a saját térfogata. Mérjük meg így egy golyó térfogatát, és hasonlítsuk össze a képlettel számolt értékkel!</p>
+
+<figure class="fig" id="f-meroedeny"><figcaption>11. ábra. Mérőedény 600 ml vízzel (a szaggatott vonal a golyó behelyezése előtti vízszint). Egy golyót teszünk bele. Változtasd a golyó sugarát! A vízszint annyival emelkedik, amennyi a golyó térfogata. Az edény beosztása 50 ml-es, a vízszintet a vonások között becsülve legfeljebb kb. 10 ml-re tudjuk leolvasni. A mért emelkedés ezért csak a leolvasás pontosságán belül egyezik meg a $\frac43\cdot\pi\cdot r^3$ képlettel számolt értékkel. Egy kis golyó (például $r = 1\unit{cm}$) által okozott emelkedés ebben az edényben szinte nem is látszik.</figcaption></figure>
+<script>
+Fig.make('#f-meroedeny', { x: [-4.2, 16.8], y: [-1.0, 17.4], width: 480,
+  params: { r: { min: 1, max: 3.5, value: 2.5, step: 0.1, label: 'r', unit: 'cm', format: v => huTxt(v, 1) } } }, (f, p) => {
+  const R = 5, A = Math.PI * R * R, H = 13.6;          // 1 egység = 1 cm
+  const Vg = 4 / 3 * Math.PI * p.r ** 3, h0 = 600 / A, h1 = (600 + Vg) / A;
+  f.rect([0, 0], 2 * R, h1, { fill: 'teal', fillOpacity: 0.22, color: 'none' });
+  f.line([0, h1], [2 * R, h1], { color: 'teal', width: 2 });
+  f.ball([R, p.r], p.r, { fill: 'gray', fillOpacity: 0.55 });
+  f.line([R, p.r], [R + p.r, p.r], { color: 'red', width: 2 });
+  f.text([R + p.r / 2, p.r], 'r', { anchor: 'n', color: 'red', offset: 4 });
+  f.line([0, h0], [2 * R + 0.4, h0], { color: 'fg', width: 1.4, dash: '6 4' });
+  for (let ml = 50; ml <= 1000; ml += 50) {
+    const y = ml / A, big = ml % 100 === 0;
+    f.line([0, y], [big ? 1.0 : 0.6, y], { width: 1.2 });
+    if (ml % 200 === 0) f.text([0, y], String(ml), { anchor: 'w', offset: 8, size: 13 });
+  }
+  f.text([-0.2, 1000 / A + 0.8], '\\text{ml}', { anchor: 'w', offset: 4, size: 13 });
+  f.polyline([[0, H], [0, 0], [2 * R, 0], [2 * R, H]], { width: 2.6 });
+  f.text([2 * R + 0.4, h0], '\\text{előtte}', { anchor: 'se', size: 14, offset: 4 });
+  f.text([2 * R + 0.4, h1], '\\text{utána}', { anchor: 'ne', size: 14, offset: 4, color: 'teal' });
+  const lv = Math.round((600 + Vg) / 10) * 10;          // leolvasás 10 ml-re becsülve
+  f.text([6.3, 16.6], '\\text{mért: kb. } ' + lv + ' - 600 = ' + (lv - 600) + '\\unit{ml}', { anchor: 'c', size: 15 });
+  f.text([6.3, 15.2], '\\text{számolt: } \\tfrac43\\cdot\\pi\\cdot r^3 = ' + hu(Vg, 1) + '\\unit{cm^3}', { anchor: 'c', size: 15 });
+});
+</script>
+
+<div class="box experiment" data-title="Próbáld ki otthon!">
+<p>Tölts egy literes mérőedénybe félig vizet, és olvasd le a vízszintet. Tegyél bele egy elég nagy, gömb alakú tárgyat: egy teniszlabdát, egy narancsot vagy egy 6–8 cm-es gyurmagolyót! Ami úszik (például a labda vagy a narancs), azt egy vékony pálcával nyomd teljesen a víz alá. Olvasd le újra a vízszintet: a különbség a test térfogata ($1\unit{ml} = 1\unit{cm^3}$). Mérd meg mérőszalaggal a golyó kerületét is, számold ki belőle a sugarat ($r = K : (2\cdot\pi)$), majd a térfogatot a képlettel! Mennyire egyezik a két eredmény? Gondolj a leolvasás pontosságára is!</p>
+<p>Egy kis üveggolyó csak néhány $\mathrm{cm^3}$ vizet szorít ki: ezt a literes edény beosztásán nem lehet leolvasni. Kis golyóhoz használj 100 ml-es, 1 ml-es beosztású mérőhengert, vagy tegyél bele egyszerre 10 egyforma golyót, és a vízszint változását oszd el 10-zel.</p>
+</div>
+</section>
+
+<section>
+<h2>Nagyítás: a terület és a térfogat változása</h2>
+<p>Építs egy kockát négy egyforma kockacukorból… Nem megy? Valóban: ha egy kocka élét kétszeresére növeljük, akkor <strong>nyolc</strong> kiskocka kell hozzá! Az alsó rétegben $2\cdot 2 = 4$ darab van, és két ilyen réteg kerül egymásra.</p>
+
+<figure class="fig" id="f-kocka"><figcaption>12. ábra. A bal oldali kiskockából épített nagyobb kocka. Húzd a csúszkát! Ha az él $k$-szorosára nő, akkor egy lapon $k\cdot k = k^2$ kis négyzet van, a kocka pedig $k\cdot k\cdot k = k^3$ kiskockából áll.</figcaption></figure>
+<script>
+Fig.make('#f-kocka', { x: [-0.6, 8.6], y: [-0.95, 7.7], width: 520,
+  params: { k: { min: 1, max: 4, value: 2, step: 1, label: 'k' } } }, (f, p) => {
+  const k = p.k, D = [0.5, 0.35];
+  const cube = (X0, n) => {
+    const P = (x, y, z) => [X0 + x + D[0] * z, y + D[1] * z];
+    f.polygon([P(0, 0, 0), P(n, 0, 0), P(n, n, 0), P(0, n, 0)], { fill: 'blue', fillOpacity: 0.25, color: 'none' });
+    f.polygon([P(0, n, 0), P(n, n, 0), P(n, n, n), P(0, n, n)], { fill: 'blue', fillOpacity: 0.1, color: 'none' });
+    f.polygon([P(n, 0, 0), P(n, 0, n), P(n, n, n), P(n, n, 0)], { fill: 'blue', fillOpacity: 0.45, color: 'none' });
+    for (let i = 1; i < n; i++) {
+      f.line(P(i, 0, 0), P(i, n, 0), { width: 1 }); f.line(P(0, i, 0), P(n, i, 0), { width: 1 });
+      f.line(P(i, n, 0), P(i, n, n), { width: 1 }); f.line(P(0, n, i), P(n, n, i), { width: 1 });
+      f.line(P(n, 0, i), P(n, n, i), { width: 1 }); f.line(P(n, i, 0), P(n, i, n), { width: 1 });
+    }
+    f.polygon([P(0, 0, 0), P(n, 0, 0), P(n, 0, n), P(n, n, n), P(0, n, n), P(0, n, 0)], { width: 2 });
+    f.polyline([P(0, n, 0), P(n, n, 0), P(n, 0, 0)], { width: 2 });
+    f.line(P(n, n, 0), P(n, n, n), { width: 2 });
+    return P;
+  };
+  cube(0, 1);
+  f.dim([0, 0], [1, 0], 'a', { offset: -0.35 });
+  const X0 = 2.3;
+  cube(X0, k);
+  f.dim([X0, 0], [X0 + k, 0], k === 1 ? 'a' : k + '\\cdot a', { offset: -0.35 });
+  f.text([-0.4, 7.25], '\\text{élhossz: } ' + (k === 1 ? 'a' : k + '\\cdot a'), { anchor: 'e', size: 15 });
+  f.text([-0.4, 6.6], '\\text{egy lap: } k^2 = ' + k * k + '\\text{ kis négyzet}', { anchor: 'e', size: 15, color: 'teal' });
+  f.text([-0.4, 5.95], '\\text{térfogat: } k^3 = ' + k * k * k + '\\text{ kiskocka}', { anchor: 'e', size: 15, color: 'blue' });
+});
+</script>
+
+<p>Ugyanez igaz minden alakzatra, nemcsak a kockára. Ha egy alakzat minden méretét $k$-szorosára nagyítjuk (a forma nem változik, csak a mérete), akkor minden kis négyzetből $k^2$ darab lesz, és minden kiskockából $k^3$ darab.</p>
+
+<div class="box law" data-title="Nagyítás">
+<p>Ha egy síkidom vagy test minden hosszúságát $k$-szorosára nagyítjuk, akkor</p>
+<ul>
+<li>a hosszúságok (kerület, élek, átmérő) $k$-szorosukra,</li>
+<li>a területek (felszín is) $k^2$-szeresükre,</li>
+<li>a térfogat $k^3$-szeresére nő.</li>
+</ul>
+</div>
+<p>Ellenőrizzük a képletekkel! Ha egy kör sugara kétszeres lesz ($2r$), a területe $\pi\cdot(2r)^2 = \pi\cdot 2r\cdot 2r = 4\cdot\pi\cdot r^2$: négyszeres. Ha egy gömb sugara kétszeres lesz, a térfogata $\frac43\cdot\pi\cdot 2r\cdot 2r\cdot 2r = 8\cdot\frac43\cdot\pi\cdot r^3$: nyolcszoros. Ezért volt több az egy nagy pizza: a $32\unit{cm}$-es pizza átmérője kb. másfélszerese a $22\unit{cm}$-esének, a területe viszont több mint kétszerese.</p>
+
+<div class="box example" data-title="Két narancs">
+<p>Az egyik narancs átmérője $6\unit{cm}$, a másiké $9\unit{cm}$. Hányszor annyi a nagyobbik héja és a belseje? (Tekintsük őket gömbnek.)</p>
+<p><strong>Megoldás.</strong> $k = 9 : 6 = 1{,}5$. A héj (felszín): $k^2 = 1{,}5\cdot 1{,}5 = 2{,}25$-szörös. A belseje (térfogat): $k^3 = 1{,}5\cdot 1{,}5\cdot 1{,}5 = 3{,}375$-szörös, vagyis több mint háromszoros!</p>
+<p>Ellenőrzés a képletekkel: $r = 3\unit{cm}$-nél $A\approx 113{,}1\unit{cm^2}$, $V\approx 113{,}1\unit{cm^3}$; $r = 4{,}5\unit{cm}$-nél $A\approx 254{,}5\unit{cm^2}$, $V\approx 381{,}7\unit{cm^3}$. A hányadosok: $254{,}5 : 113{,}1\approx 2{,}25$ és $381{,}7 : 113{,}1\approx 3{,}375$.</p>
+</div>
+
+<div class="box history">
+<p>Jonathan Swift regényében <strong>Gulliver</strong> a liliputiak országába kerül, ahol mindenki tizenkétszer kisebb nála. A liliputi tudósok kiszámolták, hogy Gulliver ételadagja $12\cdot 12\cdot 12 = 1728$ liliputi adaggal egyenlő. Jól számoltak: a test térfogata (és vele a tömege) $12^3$-szeres.</p>
+</div>
+
+<div class="box note">
+<p><strong>Miért fázik hamarabb az egér, mint az elefánt?</strong> Egy állatot a teste belseje melegít, és a bőrén, vagyis a felületén keresztül hűl. Nagyításkor a térfogat gyorsabban nő ($k^3$), mint a felszín ($k^2$), ezért egy nagy állatnak a testéhez képest kicsi a felülete. A kis állatok a testükhöz képest nagy felületen hűlnek: sokat kell enniük, hogy melegen maradjanak. Ugyanezért olvad el hamarabb a kis jégkocka, mint a nagy jégtömb.</p>
+</div>
+</section>
+
+<section>
+<h2>Összefoglalás</h2>
+<table>
+<tr><th>alakzat</th><th>képletek</th></tr>
+<tr><td>háromszög ($a$ alap, $m$ magasság)</td><td><div>$T = \dfrac{a\cdot m}{2}$</div><div>$K$: az oldalak összege</div></td></tr>
+<tr><td>trapéz ($a$, $c$ párhuzamos oldalak, $m$ magasság)</td><td><div>$T = \dfrac{(a+c)\cdot m}{2}$</div><div>$K$: az oldalak összege</div></td></tr>
+<tr><td>kör ($r$ sugár, $d = 2r$)</td><td><div>$K = 2\cdot r\cdot\pi$</div><div>$K = d\cdot\pi$</div><div>$T = \pi\cdot r^2$</div></td></tr>
+<tr><td>hasáb</td><td><div>$V = T_\text{alap}\cdot m$</div></td></tr>
+<tr><td>henger ($r$ sugár, $m$ magasság)</td><td><div>$V = \pi\cdot r^2\cdot m$</div></td></tr>
+<tr><td>gömb ($r$ sugár)</td><td><div>$A = 4\cdot\pi\cdot r^2$</div><div>$V = \dfrac{4}{3}\cdot\pi\cdot r^3$</div></td></tr>
+</table>
+<ul>
+<li>A <strong>magasság</strong> mindig merőleges az alapra; nem azonos a ferde oldallal.</li>
+<li>A <strong>$\pi$</strong> a kör kerületének és átmérőjének hányadosa, minden körre ugyanaz: $\pi\approx 3{,}14$.</li>
+<li>Figyelj, hogy <strong>sugarat vagy átmérőt</strong> adtak-e meg; $r^2 = r\cdot r$, nem $2\cdot r$.</li>
+<li>A <strong>mértékegység</strong> ellenőrzi a képletet: a kerület cm, a terület cm², a térfogat cm³ ($1\unit{l} = 1000\unit{cm^3}$).</li>
+<li><strong>Nagyítás</strong> $k$-szorosára: a hosszúság $k$-szoros, a terület $k^2$-szeres, a térfogat $k^3$-szeres.</li>
+</ul>
+</section>
+
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="Zászló">
+<p>Egy háromszög alakú zászló egyik oldala $40\unit{cm}$, a hozzá tartozó magasság $30\unit{cm}$. Mekkora a zászló területe?</p>
+<div class="check" data-answer="600" data-tol="0.5%" data-unit="\mathrm{cm^2}" data-label="T ="></div>
+<details class="hint"><p>$T = a\cdot m : 2$.</p></details>
+<details class="solution">
+$$\begin{aligned}
+T &= \frac{a\cdot m}{2} = \frac{40\unit{cm}\cdot 30\unit{cm}}{2}\\
+&= \frac{1200\unit{cm^2}}{2} = 600\unit{cm^2}.
+\end{aligned}$$
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Trapéz alakú kert">
+<p>Egy kert trapéz alakú. A két párhuzamos oldala $12\unit{m}$ és $8\unit{m}$, a köztük lévő távolság $6\unit{m}$. Mekkora a kert területe?</p>
+<div class="check" data-answer="60" data-tol="0.5%" data-unit="\mathrm{m^2}" data-label="T ="></div>
+<details class="hint"><p>Add össze a két párhuzamos oldalt, szorozd a magassággal, és oszd 2-vel.</p></details>
+<details class="solution">
+$$\begin{aligned}
+T &= \frac{(a + c)\cdot m}{2} = \frac{(12\unit{m} + 8\unit{m})\cdot 6\unit{m}}{2}\\
+&= \frac{20\cdot 6}{2}\unit{m^2} = 60\unit{m^2}.
+\end{aligned}$$
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Kerek asztal">
+<p>Egy kerek asztallap sugara $60\unit{cm}$. a) Milyen hosszú díszszalag kell a széle körbefutó szegélyhez? b) Hány négyzetméter az asztallap területe?</p>
+<div class="check" data-answer="3.77" data-tol="1%" data-unit="\mathrm{m}" data-label="\text{a) } K ="></div>
+<div class="check" data-answer="1.131" data-tol="1%" data-unit="\mathrm{m^2}" data-label="\text{b) } T ="></div>
+<details class="hint"><p>Számolj méterben: $r = 0{,}6\unit{m}$. A szegély a kerület, a lap a terület.</p></details>
+<details class="solution">
+<p>a) $K = 2\cdot r\cdot\pi = 2\cdot 0{,}6\unit{m}\cdot\pi = 1{,}2\unit{m}\cdot\pi\approx 3{,}77\unit{m}$.</p>
+<p>b) $T = \pi\cdot r^2 = \pi\cdot 0{,}6\unit{m}\cdot 0{,}6\unit{m} = \pi\cdot 0{,}36\unit{m^2}\approx 1{,}13\unit{m^2}$.</p>
+<p>(Centiméterben számolva: $T = \pi\cdot 3600\unit{cm^2}\approx 11\,310\unit{cm^2}$, és mivel $1\unit{m^2} = 10\,000\unit{cm^2}$, ez ugyanúgy $1{,}13\unit{m^2}$.)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Kerékpárkerék">
+<p>Egy kerékpár kerekének átmérője $66\unit{cm}$. Hányat fordul a kerék, amíg a kerékpár $1\unit{km}$ utat tesz meg?</p>
+<div class="check" data-answer="482" data-tol="2" data-unit="" data-label="\text{fordulat:}"></div>
+<details class="hint"><p>Egy fordulat alatt a kerékpár a kerék kerületének megfelelő utat teszi meg. Váltsd át az 1 km-t centiméterre!</p></details>
+<details class="solution">
+<p>Egy fordulat: $K = d\cdot\pi = 66\unit{cm}\cdot\pi\approx 207{,}3\unit{cm}$.</p>
+<p>$1\unit{km} = 1000\unit{m} = 100\,000\unit{cm}$, így a fordulatok száma $100\,000 : 207{,}3\approx 482$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Víz a slagban">
+<p>Egy kerti locsolócső (slag) belső átmérője $2\unit{cm}$, hossza $25\unit{m}$. Hány liter víz van a teljesen megtöltött csőben?</p>
+<div class="check" data-answer="7.854" data-tol="1%" data-unit="\mathrm{l}" data-label="V ="></div>
+<details class="hint"><p>A cső belseje egy hosszú henger. Számolj centiméterben ($25\unit{m} = 2500\unit{cm}$), és a végén válts literre.</p></details>
+<details class="solution">
+<p>A sugár $r = 1\unit{cm}$, a „magasság” a cső hossza: $m = 2500\unit{cm}$.</p>
+$$\begin{aligned}
+T_\text{alap} &= \pi\cdot (1\unit{cm})^2\approx 3{,}14\unit{cm^2},\\
+V &= \pi\cdot 1\unit{cm^2}\cdot 2500\unit{cm}\approx 7854\unit{cm^3}.
+\end{aligned}$$
+<p>$1\unit{l} = 1000\unit{cm^3}$, így $V\approx 7{,}85\unit{l}$, majdnem 8 liter.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Acélgolyó a mérőhengerben">
+<p>Egy acélgolyó átmérője $3\unit{cm}$. a) Mekkora a térfogata? b) A golyót egy mérőhengerbe tesszük, amelyben $50\unit{ml}$ víz van. Mennyit mutat ezután a mérőhenger?</p>
+<div class="check" data-answer="14.14" data-tol="1%" data-unit="\mathrm{cm^3}" data-label="\text{a) } V ="></div>
+<div class="check" data-answer="64.1" data-tol="0.5%" data-unit="\mathrm{ml}" data-label="\text{b)}"></div>
+<details class="hint"><p>A sugár $1{,}5\unit{cm}$. $1\unit{cm^3} = 1\unit{ml}$.</p></details>
+<details class="solution">
+<p>a) $r^3 = 1{,}5\cdot 1{,}5\cdot 1{,}5 = 3{,}375$, így $V = \dfrac43\cdot\pi\cdot 3{,}375\unit{cm^3}\approx 14{,}14\unit{cm^3}$.</p>
+<p>b) A golyó $14{,}14\unit{cm^3} = 14{,}14\unit{ml}$ vizet szorít ki, a vízszint $50 + 14{,}1\approx 64{,}1\unit{ml}$-hez emelkedik.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Festékigény">
+<p>Egy víztorony tartálya $5\unit{m}$ sugarú gömb. A festék dobozán ez áll: „1 liter $8\unit{m^2}$ lefestésére elegendő.” a) Mekkora a lefestendő felület? b) Hány liter festék kell? c) Hány 5 literes vödör festéket kell venni?</p>
+<div class="check" data-answer="314.16" data-tol="0.5%" data-unit="\mathrm{m^2}" data-label="\text{a) } A ="></div>
+<div class="check" data-answer="39.27" data-tol="1%" data-unit="\mathrm{l}" data-label="\text{b)}"></div>
+<div class="check" data-answer="8" data-tol="0.5" data-unit="" data-label="\text{c)}"></div>
+<details class="hint"><p>A felszín: $A = 4\cdot\pi\cdot r^2$. Ezt oszd el 8-cal. Vödröt csak egészet lehet venni!</p></details>
+<details class="solution">
+<p>a) $A = 4\cdot\pi\cdot (5\unit{m})^2 = 4\cdot\pi\cdot 25\unit{m^2} = 100\cdot\pi\unit{m^2}\approx 314\unit{m^2}$.</p>
+<p>b) $314{,}16 : 8\approx 39{,}3$ liter festék kell.</p>
+<p>c) $39{,}3 : 5\approx 7{,}9$, tehát 7 vödör nem elég: <strong>8 vödröt</strong> kell venni (40 liter).</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Úszómedence">
+<p>Egy úszómedence $25\unit{m}$ hosszú és $10\unit{m}$ széles. A sekélyebbik végén $1\unit{m}$, a mélyebbik végén $2\unit{m}$ mély, és az alja egyenletesen lejt. Hány köbméter víz kell a megtöltéséhez? Hány liter ez?</p>
+<figure class="fig" id="f-medence"><figcaption>13. ábra. A medence ferdén felülről nézve (a mélységet a jobb láthatóság kedvéért kétszeresre nagyítva rajzoltuk). Az elülső oldalfalat színeztük; a medence szélessége erre a falra merőleges. A szaggatott vonalak a nem látható éleket mutatják.</figcaption></figure>
+<script>
+Fig.make('#f-medence', { x: [-3.2, 31.6], y: [-6.3, 5.0], width: 560 }, f => {
+  const e = 2, D = [0.5, 0.4], W = 10, P = (x, d, z) => [x + D[0] * z, -e * d + D[1] * z];   // d: mélység (m)
+  const A = P(0, 0, 0), B = P(25, 0, 0), Bd = P(25, 2, 0), Ad = P(0, 1, 0);
+  const A2 = P(0, 0, W), B2 = P(25, 0, W), Bd2 = P(25, 2, W), Ad2 = P(0, 1, W);
+  f.polygon([A, B, B2, A2], { fill: 'teal', fillOpacity: 0.12, width: 1.6 });          // vízfelszín
+  for (const [u, v] of [[A2, Ad2], [Ad2, Bd2], [Ad, Ad2]]) f.line(u, v, { color: 'muted', width: 1.3, dash: '5 4' });
+  f.polygon([B, Bd, Bd2, B2], { fill: 'gray', fillOpacity: 0.2, width: 2 });         // mély végfal
+  f.polygon([A, B, Bd, Ad], { fill: 'teal', fillOpacity: 0.4, width: 2.2 });          // elülső oldalfal
+  f.text(V0(A, Ad), '1\\unit{m}', { anchor: 'e', offset: 8, size: 15, bg: true });
+  f.text(V0(B, Bd), '2\\unit{m}', { anchor: 'e', offset: 6, size: 15, bg: true });
+  f.line(Ad, [0, -5.3], { color: 'muted', width: 1, dash: '3 3' });
+  f.line(Bd, [25, -5.3], { color: 'muted', width: 1, dash: '3 3' });
+  f.dim([0, -5], [25, -5], '25\\unit{m}', { offset: 0, labelAt: 'n' });
+  f.dim(A, A2, '', { offset: 0.35 });
+  f.text([3.0, 2.15], '10\\unit{m}\\ \\text{(szélesség)}', { anchor: 'e', offset: 4, size: 15, bg: true });
+  function V0(p, q) { return Fig.V.mid(p, q); }
+});
+</script>
+<div class="check" data-answer="375" data-tol="0.5%" data-unit="\mathrm{m^3}" data-label="V ="></div>
+<details class="hint"><p>A medence egy fekvő hasáb. Az alaplapja a színezett oldalfal trapéza, a „magassága” a medence szélessége.</p></details>
+<details class="solution">
+<p>Az oldalfal egy trapéz: a párhuzamos oldalak a két végfal ($1\unit{m}$ és $2\unit{m}$), a köztük lévő távolság a medence hossza ($25\unit{m}$):</p>
+$$T_\text{alap} = \frac{(1\unit{m} + 2\unit{m})\cdot 25\unit{m}}{2} = 37{,}5\unit{m^2}.$$
+<p>A hasáb „magassága” a medence szélessége, $10\unit{m}$:</p>
+$$V = 37{,}5\unit{m^2}\cdot 10\unit{m} = 375\unit{m^3}.$$
+<p>$1\unit{m^3} = 1000\unit{dm^3} = 1000\unit{l}$, így ez $375\,000$ liter víz.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Literes doboz">
+<p>Egy henger alakú doboz alapkörének sugara $5\unit{cm}$. Milyen magasnak kell lennie, hogy pontosan $1$ liter férjen bele?</p>
+<div class="check" data-answer="12.73" data-tol="1%" data-unit="\mathrm{cm}" data-label="m ="></div>
+<details class="hint"><p>$1\unit{l} = 1000\unit{cm^3}$. Számold ki az alapterületet, majd fejezd ki a magasságot a $V = T_\text{alap}\cdot m$ képletből.</p></details>
+<details class="solution">
+<p>$T_\text{alap} = \pi\cdot (5\unit{cm})^2 = \pi\cdot 25\unit{cm^2}\approx 78{,}54\unit{cm^2}$.</p>
+<p>A $V = T_\text{alap}\cdot m$ képletből a magasság:</p>
+$$m = \frac{V}{T_\text{alap}} = \frac{1000\unit{cm^3}}{78{,}54\unit{cm^2}}\approx 12{,}7\unit{cm}.$$
+<p>Ellenőrzés: $78{,}54\unit{cm^2}\cdot 12{,}73\unit{cm}\approx 1000\unit{cm^3}$. ✓</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Kocka nagyítva">
+<p>Egy $10\unit{cm}$ élű kocka alakú doboz külsejének lefestéséhez $15\unit{g}$ festék kell, és pontosan $1$ liter víz fér bele. Mennyi festék kell egy $30\unit{cm}$ élű, ugyanilyen alakú dobozhoz, és hány liter víz fér bele?</p>
+<div class="check" data-answer="135" data-tol="0.5%" data-unit="\mathrm{g}" data-label="\text{festék:}"></div>
+<div class="check" data-answer="27" data-tol="0.5%" data-unit="\mathrm{l}" data-label="\text{víz:}"></div>
+<details class="hint"><p>Az él háromszoros: $k = 3$. A festék a felülettel, a víz a térfogattal arányos.</p></details>
+<details class="solution">
+<p>$k = 30 : 10 = 3$. A felület $k^2 = 9$-szeres, így $9\cdot 15\unit{g} = 135\unit{g}$ festék kell. A térfogat $k^3 = 27$-szeres, így $27$ liter víz fér bele.</p>
+<p>Ellenőrzés: $30\unit{cm} = 3\unit{dm}$, a térfogat $3\cdot 3\cdot 3\unit{dm^3} = 27\unit{dm^3} = 27\unit{l}$. ✓</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Palacsinták">
+<p>Egy nagy palacsinta átmérője $30\unit{cm}$, egy kicsié $10\unit{cm}$; egyforma vastagok. Hány kis palacsintát lehet sütni abból a tésztából, amelyből egy nagy készül?</p>
+<div class="check" data-answer="9" data-tol="0.5" data-unit="" data-label="\text{darab:}"></div>
+<details class="hint"><p>Ugyanolyan vastag palacsintáknál a tészta mennyisége a palacsinta területével arányos.</p></details>
+<details class="solution">
+<p>A nagy palacsinta átmérője háromszoros, $k = 3$, így a területe $k^2 = 9$-szeres. Tehát <strong>9</strong> kis palacsinta jön ki belőle (és nem 3!).</p>
+<p>Képlettel: $T_\text{nagy} = \pi\cdot 15^2 = 225\cdot\pi\unit{cm^2}$, $T_\text{kicsi} = \pi\cdot 5^2 = 25\cdot\pi\unit{cm^2}$, a hányadosuk $225 : 25 = 9$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Golyó a dobozban">
+<p>Egy $3\unit{cm}$ sugarú golyót olyan henger alakú dobozba csomagolnak, amelybe éppen belefér: a doboz belső sugara $3\unit{cm}$, magassága $6\unit{cm}$. Mekkora térfogatú üres hely marad a dobozban? A doboz térfogatának hányad része ez?</p>
+<div class="check" data-answer="56.55" data-tol="1%" data-unit="\mathrm{cm^3}" data-label="V_\text{üres} ="></div>
+<details class="hint"><p>Számold ki külön a henger és a golyó térfogatát, és vond ki egymásból. Emlékezz Arkhimédész felfedezésére!</p></details>
+<details class="solution">
+<p>A doboz: $V_\text{henger} = \pi\cdot 3^2\cdot 6\unit{cm^3} = 54\cdot\pi\unit{cm^3}\approx 169{,}6\unit{cm^3}$.</p>
+<p>A golyó: $V_\text{golyó} = \dfrac43\cdot\pi\cdot 27\unit{cm^3} = 36\cdot\pi\unit{cm^3}\approx 113{,}1\unit{cm^3}$.</p>
+<p>Az üres hely: $54\cdot\pi - 36\cdot\pi = 18\cdot\pi\approx 56{,}5\unit{cm^3}$.</p>
+<p>Arány: $18 : 54 = \dfrac13$. A doboz harmada üres. Ez Arkhimédész tételéből is következik: a golyó a henger $\frac23$ része, tehát $\frac13$ marad üresen. (Ez a doboz méretétől függetlenül mindig így van.)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Vascső">
+<p>Egy vascső külső átmérője $10\unit{cm}$, belső átmérője $8\unit{cm}$, hossza $2\unit{m}$. Hány köbcentiméter vas van a csőben?</p>
+<div class="check" data-answer="5655" data-tol="1%" data-unit="\mathrm{cm^3}" data-label="V ="></div>
+<details class="hint"><p>A cső alaplapja egy körgyűrű: a nagy kör területéből vond ki a lyuk (a kis kör) területét. A „magasság” a cső hossza, centiméterben.</p></details>
+<details class="solution">
+<p>A sugarak $5\unit{cm}$ és $4\unit{cm}$. Az alaplap (körgyűrű) területe:</p>
+$$\begin{aligned}
+T_\text{alap} &= \pi\cdot 5^2 - \pi\cdot 4^2 = \pi\cdot (25 - 16)\\
+&= 9\cdot\pi\unit{cm^2}\approx 28{,}27\unit{cm^2}.
+\end{aligned}$$
+<p>A hossz $2\unit{m} = 200\unit{cm}$, így</p>
+$$\begin{aligned}
+V &= 9\cdot\pi\unit{cm^2}\cdot 200\unit{cm}\\
+&= 1800\cdot\pi\unit{cm^3}\approx 5655\unit{cm^3}.
+\end{aligned}$$
+<p>Ez kb. $5{,}7\unit{dm^3}$ vas. (Ha a <a href="L1-mech-01-suruseg.html">sűrűség</a> leckében megtanulod, hogy $1\unit{cm^3}$ vas tömege kb. $7{,}9\unit{g}$, ki is számíthatod, hogy a cső kb. 45 kg.)</p>
+</details>
+</div>
+</section>
+</article>
+</body>
+</html>

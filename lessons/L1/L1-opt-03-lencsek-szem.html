@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lencsék, képszerkesztés, a szem</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvények a lecke ábráihoz.
+// hu(x, d): szám tizedesvesszővel, TeX-hez (2{,}5); huTxt: sima szöveghez (2,5).
+window.hu = (x, d = 0) => x.toFixed(d).replace('.', '{,}');
+window.huTxt = (x, d = 0) => x.toFixed(d).replace('.', ',');
+window.Opt = (() => {
+  const V = Fig.V;
+  // szakasz levágása az ábra látható tartományára (Liang–Barsky)
+  const clip = (f, p, q) => {
+    let t0 = 0, t1 = 1;
+    const dx = q[0] - p[0], dy = q[1] - p[1];
+    const P = [-dx, dx, -dy, dy], Q = [p[0] - f.x0, f.x1 - p[0], p[1] - f.y0, f.y1 - p[1]];
+    for (let i = 0; i < 4; i++) {
+      if (Math.abs(P[i]) < 1e-12) { if (Q[i] < 0) return null; continue; }
+      const r = Q[i] / P[i];
+      if (P[i] < 0) { if (r > t1) return null; if (r > t0) t0 = r; }
+      else { if (r < t0) return null; if (r < t1) t1 = r; }
+    }
+    return [[p[0] + t0 * dx, p[1] + t0 * dy], [p[0] + t1 * dx, p[1] + t1 * dy]];
+  };
+  // fénysugár-szakasz (dash: szaggatott meghosszabbítás, nyílhegy nélkül)
+  const seg = (f, p, q, o = {}) => {
+    const c = clip(f, p, q); if (!c) return;
+    if (o.dash) f.line(c[0], c[1], { color: o.color || 'orange', width: 1.4, dash: '5 4', opacity: o.opacity });
+    else f.ray(c, { color: o.color || 'orange', width: o.width });
+  };
+  // félegyenes p-ből d irányban az ábra széléig
+  const half = (f, p, d, o) => seg(f, p, V.add(p, V.mul(V.norm(d), 500)), o);
+
+  // valódi alakú lencse: bal felület x = -d/2 + a1·y², jobb felület x = d/2 - a2·y² (a > 0: domború)
+  const lensPoly = (x0, a1, a2, h, d, N = 90) => {
+    const pts = [];
+    for (let i = 0; i <= N; i++) { const y = h - 2 * h * i / N; pts.push([x0 - d / 2 + a1 * y * y, y]); }
+    for (let i = 0; i <= N; i++) { const y = -h + 2 * h * i / N; pts.push([x0 + d / 2 - a2 * y * y, y]); }
+    return pts;
+  };
+  // a fenti lencse hátsó fókuszpontjának helye (vastag lencse képlete, a tengely közelében)
+  const lensFocus = (x0, a1, a2, d, n = 1.5) => {
+    const c1 = 2 * a1, c2 = -2 * a2;
+    const phi = (n - 1) * (c1 - c2 + (n - 1) * d * c1 * c2 / n);
+    return x0 + d / 2 + (1 - (n - 1) * d * c1 / n) / phi;
+  };
+  // sugárkövetés sokszög alakú üvegtesteken át (Snellius–Descartes-törvény, n = 1,5)
+  const trace = (p, d, polys, n = 1.5) => {
+    const pts = [p]; let inside = -1; d = V.norm(d);
+    for (let it = 0; it < 12; it++) {
+      let best = null;
+      polys.forEach((P, k) => {
+        for (let i = 0; i < P.length; i++) {
+          const a = P[i], e = V.sub(P[(i + 1) % P.length], a), w = V.sub(a, p);
+          const det = -d[0] * e[1] + d[1] * e[0];
+          if (Math.abs(det) < 1e-12) continue;
+          const s = (-w[0] * e[1] + w[1] * e[0]) / det, u = (d[0] * w[1] - d[1] * w[0]) / det;
+          if (s > 1e-7 && u >= 0 && u <= 1 && (!best || s < best.s)) best = { s, k, e };
+        }
+      });
+      if (!best) break;
+      p = V.add(p, V.mul(d, best.s)); pts.push(p);
+      let nr = V.norm(V.perp(best.e)); if (V.dot(nr, d) > 0) nr = V.mul(nr, -1);
+      const eta = inside < 0 ? 1 / n : n, ci = -V.dot(nr, d), kk = 1 - eta * eta * (1 - ci * ci);
+      if (kk < 0) d = V.add(d, V.mul(nr, 2 * ci));
+      else { d = V.norm(V.add(V.mul(d, eta), V.mul(nr, eta * ci - Math.sqrt(kk)))); inside = inside < 0 ? best.k : -1; }
+    }
+    return { pts, d };
+  };
+  // képszerkesztés vékony lencsével a három nevezetes sugárral
+  // o: {F, t, T, type:'conv'|'div', lensH, twoF, rays:[1,2,3]}
+  const build = (f, o) => {
+    const F = o.F, t = o.t, T = o.T, conv = o.type !== 'div';
+    const rays = o.rays || [1, 2, 3], col = ['orange', 'blue', 'green'];
+    const P = [-t, T], O = [0, 0];
+    f.axis(0);
+    f.lens(0, o.lensH, { type: conv ? 'converging' : 'diverging' });
+    let k = null, H = null;
+    if (!(conv && Math.abs(t - F) < 1e-6)) { k = conv ? F * t / (t - F) : -F * t / (t + F); H = -T * k / t; }
+    const Q = k !== null ? [k, H] : null, real = Q && k > 0;
+    // 1. a tengellyel párhuzamos sugár
+    if (rays.includes(1)) {
+      const A = [0, T];
+      seg(f, P, A, { color: col[0] });
+      half(f, A, conv ? [F, -T] : [F, T], { color: col[0] });
+      if (!conv) seg(f, A, [-F, 0], { color: col[0], dash: true });
+      else if (Q && !real) seg(f, A, Q, { color: col[0], dash: true });
+    }
+    // 2. a fókuszponton át (gyűjtő) / a túloldali fókuszpont felé (szóró) haladó sugár
+    if (rays.includes(2) && (Q || !conv)) {
+      const B = [0, conv ? -T * F / (t - F) : T * F / (t + F)];
+      if (conv && t < F) seg(f, [-F, 0], P, { color: col[1], dash: true });
+      seg(f, P, B, { color: col[1] });
+      half(f, B, [1, 0], { color: col[1] });
+      if (!conv) seg(f, B, [F, 0], { color: col[1], dash: true, opacity: 0.6 });
+      if (Q && !real) seg(f, B, Q, { color: col[1], dash: true });
+    }
+    // 3. a középponton át haladó sugár
+    if (rays.includes(3)) {
+      half(f, P, [t, -T], { color: col[2] });
+      if (Q && !real && conv) seg(f, O, Q, { color: col[2], dash: true });
+    }
+    // fókuszpontok
+    const pl = (x, lab, at) => f.point([x, 0], { r: 3.5, label: lab, at });
+    pl(-F, 'F', o.fAt ? o.fAt[0] : 's'); pl(F, "F'", o.fAt ? o.fAt[1] : 's');
+    if (o.twoF) { pl(-2 * F, '2F', 's'); pl(2 * F, "2F'", 'n'); }
+    // tárgy és kép
+    const oa = o.objAt || (conv && t < F ? { at: 'mid', labelAt: 'e' } : { at: 'end' });
+    f.objectArrow(-t, T, Object.assign({ label: o.objLabel === undefined ? 'T' : o.objLabel }, oa));
+    const inView = Q && k > f.x0 && k < f.x1 && Math.abs(H) < Math.max(f.y1, -f.y0);
+    // valódi kép: a felirat a képnyíl közepére, jobbra kerül (ott nem halad sugár)
+    const ia = o.imgAt || (conv && real ? { at: 'mid', labelAt: 'e' } : conv ? { at: 'end' } : { at: 'end', labelAt: 'se' });
+    if (inView) f.objectArrow(k, H, Object.assign({ color: 'purple', dash: real ? null : '6 4', label: o.imgLabel === undefined ? 'K' : o.imgLabel }, ia));
+    return { k, H, real, inView };
+  };
+  return { clip, seg, half, lensPoly, lensFocus, trace, build };
+})();
+</script>
+</head>
+<body data-lesson="L1-opt-03-lencsek-szem">
+<article class="lesson">
+
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>Egy esőcsepp a falevélen felnagyítja a levél erezetét. Nagyítóval a napfényt egyetlen fényes pontba lehet gyűjteni, és ott a papír meg is perzselődik. A szemüveg segít élesen látni, a fényképezőgép pedig apró, éles képet készít a tájról. Mindegyikben ugyanaz az eszköz dolgozik: egy <strong>lencse</strong>. Sőt, a saját szemedben is van egy!</p>
+<p>Ebben a leckében megtanuljuk:</p>
+<ul>
+  <li>mi a különbség a gyűjtőlencse és a szórólencse között, és mi a fókuszpont,</li>
+  <li>hogyan lehet három „nevezetes” fénysugárral megszerkeszteni a lencse képét,</li>
+  <li>mi a valódi és mi a látszólagos kép, és mit jelent a nagyítás,</li>
+  <li>hogyan működik a nagyító, a vetítő és a fényképezőgép,</li>
+  <li>hogyan lát a szem, mi a rövidlátás és a távollátás, és hogyan segít a szemüveg.</li>
+</ul>
+<p>Mindehhez a <a href="L1-opt-02-fenytores-szinek.html">fénytörésre</a> lesz szükségünk: ha a fény ferdén lép át levegőből üvegbe, akkor az üvegben a beesési merőlegeshez közelebb halad; üvegből levegőbe lépve pedig a merőlegestől távolabb.</p>
+</section>
+
+<section>
+<h2>Gyűjtőlencse és szórólencse</h2>
+<div class="box def" data-title="Lencse">
+<p>A <strong>lencse</strong> átlátszó anyagból (üvegből, műanyagból) készült test, amelyet két görbe felület (vagy egy görbe és egy sík felület) határol.</p>
+<ul>
+  <li>A <strong>gyűjtőlencse</strong> a közepén vastagabb, mint a szélén.</li>
+  <li>A <strong>szórólencse</strong> a szélén vastagabb, mint a közepén.</li>
+</ul>
+</div>
+
+<figure class="fig" id="f-alakok"><figcaption>1. ábra. Lencsék keresztmetszete. Felső sor: gyűjtőlencsék (középen vastagabbak). Alsó sor: szórólencsék (a szélükön vastagabbak). A „domború” felület kifelé, a „homorú” befelé görbül.</figcaption></figure>
+<script>
+Fig.make('#f-alakok', { x: [0, 12], y: [-6.3, 3.2], width: 480 }, f => {
+  const shape = (cx, cy, a1, a2, d, col) => {
+    const pts = Opt.lensPoly(cx, a1, a2, 1.25, d, 40).map(p => [p[0], p[1] + cy]);
+    f.polygon(pts, { color: col, width: 1.8, fill: col, fillOpacity: 0.15 });
+  };
+  const cols = [2, 6, 10];
+  const conv = [[0.3, 0.3, 1.0], [0.42, 0, 0.8], [0.6, -0.25, 0.75]];
+  const div = [[-0.3, -0.3, 0.2], [-0.42, 0, 0.2], [0.25, -0.6, 0.2]];
+  const nc = [['kétszer', 'domború'], ['sík-', 'domború'], ['homorú-', 'domború']];
+  const nd = [['kétszer', 'homorú'], ['sík-', 'homorú'], ['domború-', 'homorú']];
+  cols.forEach((x, i) => {
+    shape(x, 1.5, ...conv[i], 'blue');
+    f.text([x, -0.05], '\\text{' + nc[i][0] + '}', { anchor: 'c', size: 14 });
+    f.text([x, -0.75], '\\text{' + nc[i][1] + '}', { anchor: 'c', size: 14 });
+    shape(x, -3.3, ...div[i], 'teal');
+    f.text([x, -4.85], '\\text{' + nd[i][0] + '}', { anchor: 'c', size: 14 });
+    f.text([x, -5.55], '\\text{' + nd[i][1] + '}', { anchor: 'c', size: 14 });
+  });
+});
+</script>
+
+<h3>Miért gyűjti össze a fényt a gyűjtőlencse?</h3>
+<p>Az előző leckében láttuk, hogy a <strong>prizma</strong> a rajta áthaladó fénysugarat kétszer töri meg (belépéskor és kilépéskor), és mindkétszer a <strong>vastagabb része felé</strong> téríti el. Egy gyűjtőlencsét elképzelhetünk úgy, mintha prizmadarabokból raknánk össze:</p>
+<ul>
+  <li>a lencse közepe olyan, mint egy vékony, sík üveglap: a rajta merőlegesen átmenő fény nem törik meg;</li>
+  <li>a tengely fölötti darabok vastagabb része lefelé, a tengely alattiaké felfelé néz, ezért a fényt a tengely felé térítik;</li>
+  <li>minél távolabb van egy darab a tengelytől, annál ferdébbek a lapjai, és annál jobban téríti el a fényt.</li>
+</ul>
+
+<figure class="fig" id="f-prizma"><figcaption>2. ábra. A gyűjtőlencse „prizmákból összerakva”. A sugarak útját a fénytörés törvényével számoltuk ki. A középső lapon a fény egyenesen megy át; a szélső darabok jobban térítenek el, ezért a sugarak a lencse mögött majdnem egy pontban találkoznak. A szaggatott vonal a valódi lencse körvonala.</figcaption></figure>
+<script>
+Fig.make('#f-prizma', { x: [-3.2, 6.6], y: [-2.05, 2.05], width: 520 }, f => {
+  const mir = P => P.map(q => [q[0], -q[1]]).reverse();
+  const slab = [[-0.5, -0.42], [0.5, -0.42], [0.5, 0.42], [-0.5, 0.42]];
+  const t1 = [[-0.5, 0.47], [0.5, 0.47], [0.4, 1.02], [-0.4, 1.02]];
+  const t2 = [[-0.4, 1.07], [0.4, 1.07], [0.2, 1.67], [-0.2, 1.67]];
+  const polys = [slab, t1, t2, mir(t1), mir(t2)];
+  f.axis(0);
+  f.curve([[0, 1.75], [-0.56, 0.9], [-0.62, 0], [-0.56, -0.9], [0, -1.75], [0.56, -0.9], [0.62, 0], [0.56, 0.9]], { close: true, color: 'muted', width: 1.2, dash: '4 4' });
+  for (const P of polys) f.polygon(P, { color: 'blue', width: 1.6, fill: 'blue', fillOpacity: 0.15 });
+  for (const y of [1.33, 0.745, 0, -0.745, -1.33]) {
+    const r = Opt.trace([-3.2, y], [1, 0], polys);
+    const last = r.pts[r.pts.length - 1], c = Opt.clip(f, last, Fig.V.add(last, Fig.V.mul(r.d, 30)));
+    f.ray(r.pts.concat([c[1]]));
+  }
+});
+</script>
+
+<h3>A fókuszpont</h3>
+<p>A lencse közepén átmenő, a lencsére merőleges egyenes a lencse <strong>optikai tengelye</strong>. Ha a lencsére a tengellyel párhuzamos sugarak esnek (például a nagyon messzi Nap sugarai), akkor a gyűjtőlencse után ezek egy pontban találkoznak.</p>
+
+<figure class="fig" id="f-gyujto"><figcaption>3. ábra. A tengellyel párhuzamos sugarak a gyűjtőlencse után a fókuszpontban ($F'$) találkoznak. A sugarak útját a fénytörés törvényével számoltuk. Változtasd a lencse domborúságát! Minél domborúbb a lencse, annál közelebb kerül hozzá a fókuszpont, vagyis annál kisebb a fókusztávolság. (A lencse szélén átmenő sugarak egy kicsit közelebb metszik a tengelyt; a szerkesztéseknél ezt elhanyagoljuk. A bal oldali $F$ fókuszpont ugyanilyen messze van a lencse előtt, nagy fókusztávolságnál kívül esik az ábrán. 1 egység = 1 cm.)</figcaption></figure>
+<script>
+Fig.make('#f-gyujto', { x: [-4.6, 10.4], y: [-2.2, 2.1], width: 600,
+  params: { a: { min: 0.065, max: 0.15, value: 0.13, step: 0.005, label: '\\text{domborúság}',
+    format: v => 'f ≈ ' + huTxt(Opt.lensFocus(0, v, v, 0.12 + 2 * v * 1.44), 1) + ' cm' } } }, (f, p) => {
+  const V = Fig.V, h = 1.2, d = 0.12 + 2 * p.a * h * h;
+  const L = Opt.lensPoly(0, p.a, p.a, h, d, 400), xF = Opt.lensFocus(0, p.a, p.a, d);
+  f.axis(0);
+  f.polygon(L, { color: 'blue', width: 1.6, fill: 'blue', fillOpacity: 0.15 });
+  for (const y of [0.75, 0.5, 0.25, 0, -0.25, -0.5, -0.75]) {
+    const r = Opt.trace([-3, y], [1, 0], [L]);   // a sugarakat az F pont után indítjuk, hogy a felirata szabadon maradjon
+    const last = r.pts[r.pts.length - 1], c = Opt.clip(f, last, V.add(last, V.mul(r.d, 40)));
+    const mid = V.add(last, V.mul(r.d, (xF - last[0]) / r.d[0]));
+    f.ray(r.pts.concat([mid]));
+    f.ray([mid, c[1]], { arrows: f.x1 - xF > 3 });   // rövid szakaszon nem kell nyíl (ne torlódjanak)
+  }
+  f.point([xF, 0], { r: 4.5, color: 'red', label: "F'", at: 'n', offset: 10 });
+  if (xF < 4.3) f.point([-xF, 0], { r: 3.5, label: 'F', at: 's', offset: 10 });
+  f.line([xF, -0.2], [xF, -1.7], { color: 'muted', width: 1, dash: '3 3' });
+  f.dim([0, -1.6], [xF, -1.6], 'f', { offset: 0, labelAt: 's' });
+});
+</script>
+
+<div class="box def" data-title="Fókuszpont és fókusztávolság">
+<p>A tengellyel párhuzamosan érkező sugarak a gyűjtőlencse után egy pontban, a <strong>fókuszpontban</strong> (gyújtópontban) metszik egymást. Jele: $F$.</p>
+<p>A fókuszpont és a lencse közepének távolsága a <strong>fókusztávolság</strong>. Jele: $f$, mértékegysége a méter, de a gyakorlatban centiméterben vagy milliméterben adjuk meg.</p>
+<p>A lencsének <strong>mindkét oldalán</strong> van egy fókuszpont, ugyanakkora távolságra. (Ha a fény jobbról érkezne, a bal oldali fókuszpontban gyűlne össze.) A rajzokon a bal oldalit $F$-fel, a jobb oldalit $F'$-vel jelöljük.</p>
+</div>
+<p>A domborúbb lencse jobban töri a fényt: kisebb a fókusztávolsága, azt mondjuk, hogy „erősebb”.</p>
+
+<div class="box experiment" data-title="Keresd meg a fókuszpontot napfénnyel!">
+<p>Tarts egy nagyítót (gyűjtőlencsét) a napfényben egy papírlap fölé! Távolítsd és közelítsd a lencsét, amíg a papíron látható fényfolt a legkisebb és legfényesebb lesz. Ekkor a papír éppen a fókuszpontban van. Mérd meg vonalzóval a lencse és a papír távolságát: ez a <strong>fókusztávolság</strong>.</p>
+<p>Ha nincs napsütés, egy távoli ablakkal vagy lámpával is működik: a fehér falon vagy papíron megjelenik a kicsi, fordított képe, és a lencse–papír távolság ekkor is közel a fókusztávolság.</p>
+</div>
+<div class="box warn">
+<p><strong>Soha ne nézz a Napba, se szabad szemmel, se lencsén át!</strong> A lencse a szemedben is egy pontba gyűjtené a napfényt, és ez maradandó vakságot okozhat. A fókuszban a papír meg is gyulladhat – csak felnőtt jelenlétében, gyúlékony anyagoktól távol kísérletezz!</p>
+</div>
+
+<h3>A szórólencse</h3>
+<p>A szórólencse a szélén vastagabb, ezért a fényt a tengelytől <em>elfelé</em> téríti. A párhuzamos sugarak a lencse után széttartanak, mintha mind egyetlen pontból jönnének a lencse <em>előtt</em>. Ez a pont a szórólencse fókuszpontja. A sugarak valójában nem mennek át rajta, csak úgy látszik, mintha onnan indultak volna: ezért <strong>látszólagos fókuszpontnak</strong> is nevezik.</p>
+
+<figure class="fig" id="f-szoro"><figcaption>4. ábra. A szórólencse után a párhuzamos sugarak széttartanak. A szaggatott meghosszabbításaik a lencse előtti $F$ fókuszpontban metszik egymást. (A sugarak útját itt is a fénytörés törvényével számoltuk; a lencse szélén átmenő sugarak meghosszabbításai egy hajszállal közelebb metszik a tengelyt.) Itt a papír nem gyullad meg: sehol sem gyűlik össze a fény.</figcaption></figure>
+<script>
+Fig.make('#f-szoro', { x: [-6.0, 6.0], y: [-2.3, 2.1], width: 560 }, f => {
+  const V = Fig.V, a = -0.1, h = 1.35, d = 0.16, x0 = -4.3;   // a sugarakat az F pont után indítjuk, hogy a felirata szabadon maradjon
+  const L = Opt.lensPoly(0, a, a, h, d, 400), xF = Opt.lensFocus(0, a, a, d);
+  f.axis(0);
+  f.polygon(L, { color: 'teal', width: 1.6, fill: 'teal', fillOpacity: 0.15 });
+  f.ray([[x0, 0], [f.x1, 0]]);                 // a tengely mentén haladó sugár nem törik meg
+  for (const y of [0.75, 0.5, 0.25, -0.25, -0.5, -0.75]) {
+    const r = Opt.trace([x0, y], [1, 0], [L]);
+    const last = r.pts[r.pts.length - 1], c = Opt.clip(f, last, V.add(last, V.mul(r.d, 40)));
+    f.ray(r.pts.concat([c[1]]));
+    const s = (xF - last[0]) / r.d[0]; f.line(last, V.add(last, V.mul(r.d, s)), { color: 'orange', width: 1.2, dash: '5 4' });
+  }
+  f.point([xF, 0], { r: 4.5, color: 'red', label: 'F', at: 'n', offset: 10 });
+  f.point([-xF, 0], { r: 3.5, label: "F'", at: 'n' });
+  f.line([xF, -0.25], [xF, -1.8], { color: 'muted', width: 1, dash: '3 3' });
+  f.dim([xF, -1.7], [0, -1.7], 'f', { offset: 0, labelAt: 's' });
+});
+</script>
+
+<div class="box note" data-title="Hogyan rajzoljuk a lencsét?">
+<p>A valóságban a fény a lencse két felületén kétszer törik meg. A szerkesztéseknél azonban <strong>vékony lencsét</strong> képzelünk el: a lencsét egy függőleges vonal jelöli, és a sugár irányváltozását egyszer, a lencse középvonalán rajzoljuk meg. A gyűjtőlencse jele a vonal két végén <strong>kifelé</strong> mutató nyílhegy, a szórólencséé <strong>befelé</strong> mutató (V alakú) jel (lásd az 5. és a 6. ábrát).</p>
+</div>
+</section>
+
+<section>
+<h2>A nevezetes sugármenetek</h2>
+<p>Egy lencsén sokféle irányból érkezhet fény. Három sugárról azonban rajzolás nélkül is tudjuk, merre megy tovább. Ezek a <strong>nevezetes sugarak</strong>.</p>
+<div class="box law" data-title="A gyűjtőlencse nevezetes sugarai">
+<ol>
+  <li>A <strong>tengellyel párhuzamosan</strong> érkező sugár a lencse után a <strong>túloldali fókuszponton</strong> ($F'$) halad át.</li>
+  <li>A <strong>fókuszponton</strong> ($F$) át érkező sugár a lencse után a <strong>tengellyel párhuzamosan</strong> halad tovább.</li>
+  <li>A lencse <strong>középpontján</strong> átmenő sugár <strong>nem változtat irányt</strong>.</li>
+</ol>
+</div>
+<p>Miért igazak ezek?</p>
+<ul>
+  <li>Az 1. szabály maga a fókuszpont meghatározása.</li>
+  <li>A 2. szabály a fény egy fontos tulajdonságából következik: <strong>a fény útja megfordítható</strong>. Ha egy sugár A-ból B-be egy bizonyos úton jut el, akkor B-ből A-ba indítva ugyanazon az úton halad visszafelé. Fordítsuk meg az 1. szabály sugarát: az $F'$-ből induló sugár a lencse után a tengellyel párhuzamosan megy. A vékony lencse két fókuszpontja ugyanolyan messze van tőle (akkor is, ha a két felülete különböző görbületű, mint a sík-domború lencséé), ezért ugyanez igaz a túloldali $F$-en átmenő sugárra is.</li>
+  <li>A 3. szabálynál: a lencse közepén a két felület majdnem párhuzamos, mint egy vékony ablaküveg. Az ablaküveg nem változtatja meg a fény irányát (a kis oldalirányú eltolódás vékony lencsénél elhanyagolható).</li>
+</ul>
+
+<figure class="fig" id="f-nevezetes"><figcaption>5. ábra. A gyűjtőlencse nevezetes sugarai. A csúszkával válaszd ki, melyik szabályt mutassa az ábra! Az 1–3. állásban több sugár is látható, amelyek mind ugyanazt a szabályt követik. A 4. állásban mindhárom nevezetes sugár egy tárgy csúcsából indul – és a lencse után egy pontban találkoznak.</figcaption></figure>
+<script>
+Fig.make('#f-nevezetes', { x: [-8, 8], y: [-3.1, 3.1], width: 560,
+  params: { s: { min: 1, max: 4, value: 2, step: 1, label: '\\text{szabály}',
+    format: v => ['1. párhuzamos', '2. fókuszon át', '3. középponton át', 'mindhárom'][v - 1] } } }, (f, p) => {
+  const F = 3, col = ['orange', 'blue', 'green'][p.s - 1] || 'orange';
+  if (p.s === 4) { Opt.build(f, { F, t: 5.5, T: 1.8, lensH: 2.7, fAt: ['s', 'n'] }); return; }
+  f.axis(0);
+  f.lens(0, 2.7, { type: 'converging' });
+  if (p.s === 1) for (const y of [2.1, 1.3, 0.6, -0.9, -1.7]) { Opt.seg(f, [-8, y], [0, y], { color: col }); Opt.half(f, [0, y], [F, -y], { color: col }); }
+  if (p.s === 2) for (const y of [2.3, 1.4, 0.6, -1.0, -2.0]) { Opt.seg(f, [-4 * F, -3 * y], [0, y], { color: col }); Opt.half(f, [0, y], [1, 0], { color: col }); }
+  // a 3. állásban a sugarak úgy választva, hogy ne fussanak át a fókuszpontok feliratán
+  if (p.s === 3) for (const y of [2.6, -0.6, -1.4, -2.5]) { Opt.seg(f, [-8, y], [0, 0], { color: col }); Opt.half(f, [0, 0], [8, -y], { color: col }); }
+  f.point([-F, 0], { r: 3.5, label: 'F', at: p.s === 2 ? 'sw' : p.s === 3 ? 'n' : 's' });
+  f.point([F, 0], { r: 3.5, label: "F'", at: 's' });
+});
+</script>
+
+<div class="box law" data-title="A szórólencse nevezetes sugarai">
+<ol>
+  <li>A <strong>tengellyel párhuzamosan</strong> érkező sugár a lencse után úgy halad tovább, mintha a lencse <strong>előtti</strong> $F$ fókuszpontból jönne.</li>
+  <li>A <strong>túloldali fókuszpont</strong> ($F'$) <strong>felé tartó</strong> sugár a lencse után a <strong>tengellyel párhuzamosan</strong> halad.</li>
+  <li>A lencse <strong>középpontján</strong> átmenő sugár <strong>nem változtat irányt</strong>.</li>
+</ol>
+</div>
+<p>Itt is az 1. szabály a fókuszpont meghatározása, a 3. ugyanúgy igaz, mint a gyűjtőlencsénél, a 2. pedig az 1. szabály sugarának megfordításából következik: a visszafelé haladó sugár a túloldali fókuszpont felé tart, és a lencse után párhuzamos lesz.</p>
+
+<figure class="fig" id="f-nevezetes-szoro"><figcaption>6. ábra. A szórólencse nevezetes sugarai. A szaggatott vonalak a sugarak meghosszabbításai: ezeken a fény nem halad, csak megmutatják, honnan látszik jönni (1.), illetve hova tartott volna (2.) a sugár.</figcaption></figure>
+<script>
+Fig.make('#f-nevezetes-szoro', { x: [-8, 8], y: [-3.1, 3.1], width: 560,
+  params: { s: { min: 1, max: 4, value: 2, step: 1, label: '\\text{szabály}',
+    format: v => ['1. párhuzamos', '2. F′ felé', '3. középponton át', 'mindhárom'][v - 1] } } }, (f, p) => {
+  const F = 3, col = ['orange', 'blue', 'green'][p.s - 1] || 'orange';
+  if (p.s === 4) { Opt.build(f, { F, t: 5.5, T: 2.2, type: 'div', lensH: 2.7, fAt: ['s', 's'] }); return; }
+  f.axis(0);
+  f.lens(0, 2.7, { type: 'diverging' });
+  if (p.s === 1) for (const y of [1.4, 0.7, -0.8]) { Opt.seg(f, [-8, y], [0, y], { color: col }); Opt.half(f, [0, y], [F, y], { color: col }); Opt.seg(f, [0, y], [-F, 0], { color: col, dash: true }); }
+  if (p.s === 2) for (const y of [2.0, 1.0, -1.5]) { Opt.seg(f, [-8, y * (F + 8) / F], [0, y], { color: col }); Opt.half(f, [0, y], [1, 0], { color: col }); Opt.seg(f, [0, y], [F, 0], { color: col, dash: true, opacity: 0.6 }); }
+  if (p.s === 3) for (const y of [2.6, -0.6, -1.4, -2.5]) { Opt.seg(f, [-8, y], [0, 0], { color: col }); Opt.half(f, [0, 0], [8, -y], { color: col }); }
+  f.point([-F, 0], { r: 3.5, label: 'F', at: p.s === 3 ? 'n' : 's' });
+  f.point([F, 0], { r: 3.5, label: "F'", at: 's' });
+});
+</script>
+</section>
+
+<section>
+<h2>Képszerkesztés gyűjtőlencsével</h2>
+<p>Egy megvilágított tárgy minden pontjából minden irányba indulnak fénysugarak. Amelyek közülük a lencsére esnek, azokat a lencse (jó közelítéssel) <strong>egyetlen pontba</strong> gyűjti össze: ez a tárgypont <strong>képe</strong>. A tárgy minden pontjának megvan így a maga képpontja, és ezek együtt adják a tárgy képét.</p>
+<p>Egy képpont megtalálásához nem kell az összes sugarat megrajzolni: elég <strong>két nevezetes sugár</strong>, és megnézzük, hol metszik egymást. A harmadik sugár csak ellenőrzés.</p>
+
+<div class="box note" data-title="A képszerkesztés lépései">
+<ol>
+  <li>Rajzold meg az optikai tengelyt, a lencsét és a két fókuszpontot. A tárgyat egy, a tengelyen álló nyíl jelképezi.</li>
+  <li>A nyíl csúcsából rajzolj két (vagy három) nevezetes sugarat a lencséig, majd a szabályok szerint tovább.</li>
+  <li>Ahol a lencse után a sugarak metszik egymást, ott van a csúcs képe.</li>
+  <li>Ha a lencse után a sugarak széttartanak, hosszabbítsd meg őket <em>visszafelé</em> (szaggatott vonallal): a meghosszabbítások metszéspontja adja a képet.</li>
+  <li>A tengelyen lévő talppont képe is a tengelyen van, a csúcs képe alatt vagy fölött.</li>
+</ol>
+</div>
+
+<p>A tárgy és a lencse távolsága a <strong>tárgytávolság</strong> ($t$), a kép és a lencse távolsága a <strong>képtávolság</strong> ($k$). A tárgy magassága a <strong>tárgynagyság</strong> ($T$), a képé a <strong>képnagyság</strong> ($K$).</p>
+
+<figure class="fig" id="f-szerk"><figcaption>7. ábra. Képszerkesztés gyűjtőlencsével ($f = 3\unit{cm}$, a tárgy $2\unit{cm}$ magas, 1 négyzet = 1 cm). Mozgasd a tárgyat a csúszkával, és figyeld, hol keletkezik a kép, és milyen! A <span style="color:var(--fig-orange)">narancs</span> sugár a tengellyel párhuzamosan érkezik, a <span style="color:var(--fig-blue)">kék</span> a fókuszponton át, a <span style="color:var(--fig-green)">zöld</span> a középponton át halad. Ha $t$ kisebb, mint $f$, a sugarak széttartanak, és a szaggatott meghosszabbításaik adják a (látszólagos) képet.</figcaption></figure>
+<script>
+Fig.make('#f-szerk', { x: [-13, 14], y: [-6.8, 6.8], width: 600,
+  params: { t: { min: 1.5, max: 12, value: 8, step: 0.1, label: 't', unit: 'cm', format: v => huTxt(v, 1) } } }, (f, p) => {
+  const F = 3, T = 2, t = Math.round(p.t * 10) / 10;
+  f.grid(1);
+  const r = Opt.build(f, { F, t, T, lensH: 6.3, twoF: true, fAt: ['sw', 'n'] });
+  const lines = [];
+  if (r.k === null) lines.push(['\\text{nincs kép: a sugarak}', 'fg'], ['\\text{a lencse után párhuzamosak}', 'fg']);
+  else {
+    const N = Math.abs(r.H) / T, kk = Math.abs(r.k);
+    let kind;
+    if (!r.real) kind = '\\text{látszólagos, egyenes állású, nagyított}';
+    else if (Math.abs(t - 2 * F) < 0.05) kind = '\\text{valódi, fordított, azonos nagyságú}';
+    else kind = '\\text{valódi, fordított, ' + (N > 1 ? 'nagyított' : 'kicsinyített') + '}';
+    lines.push(['k = ' + hu(kk, 1) + '\\unit{cm}' + (r.real ? '' : '\\ \\text{(a lencse előtt)}'), 'purple']);
+    lines.push(['K = ' + hu(Math.abs(r.H), 1) + '\\unit{cm},\\quad N = ' + hu(N, 2), 'purple']);
+    if (!r.inView) lines.push(['\\text{(a kép az ábrán kívül esik)}', 'muted']);
+    lines.push([kind, 'fg']);
+  }
+  lines.forEach((l, i) => f.text([-12.7, -3.2 - 0.95 * i], l[0], { anchor: 'e', offset: 0, size: 15, color: l[1], bg: true }));
+});
+</script>
+
+<p>Próbáld ki a csúszkával: ahogy a tárgy a messzeségből közeledik a lencséhez, a kép egyre távolabb kerül a lencsétől, és egyre nagyobb lesz. Ha a tárgy éppen a fókuszpontban van ($t = f$), a lencse után a sugarak párhuzamosan haladnak, és sehol sem keletkezik kép. Ha még közelebb toljuk ($t$ kisebb, mint $f$), a sugarak a lencse után széttartanak.</p>
+
+<h3>Valódi és látszólagos kép</h3>
+<div class="box def" data-title="Valódi és látszólagos kép">
+<p><strong>Valódi kép</strong> ott keletkezik, ahol a lencséből kilépő fénysugarak <em>valóban</em> összetalálkoznak. A valódi kép <strong>ernyőn felfogható</strong>: ha oda egy papírlapot vagy falat teszünk, megjelenik rajta a kép.</p>
+<p><strong>Látszólagos kép</strong> ott van, ahonnan a széttartó sugarak <em>kiindulni látszanak</em>: ott csak a sugarak meghosszabbításai találkoznak. A látszólagos képet <strong>ernyőn nem lehet felfogni</strong>, de a lencsén át belenézve látjuk.</p>
+</div>
+<p>Látszólagos képpel már találkoztál: a <a href="L1-opt-01-fenyterjedes-tukrok.html">síktükör</a> mögötti képed is ilyen. A tükör mögé tett papíron nem jelenik meg semmi, mégis „ott” látod magad.</p>
+
+<h3>A nagyítás</h3>
+<div class="box def" data-title="Nagyítás">
+<p>A <strong>nagyítás</strong> megmutatja, hányszor nagyobb a kép a tárgynál:</p>
+$$N = \frac{K}{T} = \frac{\text{képnagyság}}{\text{tárgynagyság}}.$$
+<p>Ha $N$ nagyobb 1-nél, a kép <strong>nagyított</strong>; ha kisebb 1-nél, <strong>kicsinyített</strong>. Mivel két hosszúság hányadosa, a nagyításnak nincs mértékegysége.</p>
+</div>
+<p>A képről még azt is megmondjuk, hogy <strong>egyenes állású</strong> (ugyanúgy áll, mint a tárgy) vagy <strong>fordított</strong> (fejjel lefelé áll). A 7. ábra csúszkájával végigpróbálva ezt a táblázatot kapjuk:</p>
+<table>
+<tr><th>tárgy</th><th>kép helye</th><th>a kép</th></tr>
+<tr><td>$t$ nagyobb, mint $2f$</td><td>$f$ és $2f$ között, a túloldalon</td><td>valódi, fordított, kicsinyített – pl. fényképezőgép, szem</td></tr>
+<tr><td>$t = 2f$</td><td>$k = 2f$</td><td>valódi, fordított, azonos nagyságú – pl. másolás 1:1 méretben</td></tr>
+<tr><td>$t$ az $f$ és $2f$ között</td><td>$2f$-nél messzebb, a túloldalon</td><td>valódi, fordított, nagyított – pl. vetítő</td></tr>
+<tr><td>$t = f$</td><td>nincs kép</td><td>a sugarak párhuzamosak – pl. zseblámpa, reflektor</td></tr>
+<tr><td>$t$ kisebb, mint $f$</td><td>a tárgy oldalán, a tárgy mögött</td><td>látszólagos, egyenes állású, nagyított – pl. nagyító</td></tr>
+</table>
+<p>Egy könnyen megjegyezhető szabály: <strong>a gyűjtőlencse valódi képe mindig fordított, a látszólagos képe mindig egyenes állású.</strong></p>
+
+<div class="box example" data-title="Szerkesztés négyzetrácson">
+<p>Egy gyűjtőlencse fókusztávolsága $f = 2\unit{cm}$. Előtte $t = 6\unit{cm}$-re egy $T = 2\unit{cm}$ magas tárgy áll. Szerkeszd meg a képet! Hol keletkezik, mekkora, és milyen?</p>
+<details class="solution">
+<p>A négyzetrácson (1 négyzet = 1 cm) megrajzoljuk a tengelyt, a lencsét, a fókuszpontokat 2 cm-re a lencsétől, és a tárgyat 6 cm-re. A tárgy csúcsából indítjuk a három nevezetes sugarat:</p>
+<figure class="fig" id="f-pelda1"><figcaption>8. ábra. A kidolgozott példa szerkesztése. A három sugár a lencse után egy pontban metszi egymást: ott van a kép csúcsa.</figcaption></figure>
+<script>
+Fig.make('#f-pelda1', { x: [-7, 5.6], y: [-2.3, 2.9], width: 520 }, f => {
+  f.grid(1);
+  Opt.build(f, { F: 2, t: 6, T: 2, lensH: 2.1, fAt: ['s', 'n'] });
+});
+</script>
+<p>Leolvasva: a kép a lencse túloldalán, $k = 3\unit{cm}$-re keletkezik, és $K = 1\unit{cm}$ magas, fejjel lefelé áll. A nagyítás:</p>
+$$N = \frac{K}{T} = \frac{1\unit{cm}}{2\unit{cm}} = 0{,}5.$$
+<p>A kép tehát <strong>valódi, fordított, kicsinyített</strong> (fele akkora, mint a tárgy). Ez egyezik a táblázattal: a tárgy $2f = 4\unit{cm}$-nél messzebb van, a kép pedig $f$ és $2f$ között keletkezik.</p>
+</details>
+</div>
+
+<div class="box example" data-title="Hangya a nagyító alatt">
+<p>Egy 4 mm hosszú hangyát nagyítóval nézünk. A hangya képe a nagyítóban 1,2 cm hosszúnak látszik. Mekkora a nagyítás?</p>
+<p>Először azonos mértékegységre váltunk: $K = 1{,}2\unit{cm} = 12\unit{mm}$, $T = 4\unit{mm}$.</p>
+$$N = \frac{K}{T} = \frac{12\unit{mm}}{4\unit{mm}} = 3.$$
+<p>A nagyító háromszoros nagyítást ad. (A kép itt látszólagos: a nagyítón át látjuk, de papíron nem lehetne felfogni.)</p>
+</div>
+
+<div class="box warn">
+<p><strong>„A kép mindig a fókuszpontban keletkezik.”</strong> Nem! A fókuszpontban csak a tengellyel párhuzamos sugarak találkoznak, vagyis csak a nagyon távoli tárgyak (pl. a Nap) képe van ott. Közelebbi tárgy képe a fókuszpontnál távolabb keletkezik – nézd meg a 7. ábrán!</p>
+<p><strong>„A képet csak a három nevezetes sugár hozza létre.”</strong> Nem! A tárgypontból a lencse minden részére esik fény, és ezek mind a képpontba jutnak. A nevezetes sugarak csak a szerkesztés eszközei, mert ezek útját könnyű megrajzolni. Akkor is használhatjuk őket, ha a rajzon „lelógnak” a lencséről: a vékony lencsét ilyenkor gondolatban meghosszabbítjuk.</p>
+</div>
+</section>
+
+<section>
+<h2>A szórólencse képe</h2>
+<p>A szórólencse után a sugarak mindig széttartanak, ezért a szórólencse képe mindig <strong>látszólagos</strong>. A szerkesztés ugyanúgy megy, csak a szórólencse szabályait használjuk, és a sugarakat visszafelé hosszabbítjuk meg.</p>
+
+<figure class="fig" id="f-szerk-szoro"><figcaption>9. ábra. Képszerkesztés szórólencsével ($f = 3\unit{cm}$). Mozgasd a tárgyat! Bárhol van, a kép mindig látszólagos, egyenes állású és kicsinyített, és mindig a lencse és az $F$ fókuszpont között keletkezik. A szaggatott <span style="color:var(--fig-blue)">kék</span> vonal azt mutatja, merre haladna a 2. sugár a lencse nélkül.</figcaption></figure>
+<script>
+Fig.make('#f-szerk-szoro', { x: [-13, 8], y: [-3.3, 3.5], width: 600,
+  params: { t: { min: 2, max: 12, value: 7, step: 0.1, label: 't', unit: 'cm', format: v => huTxt(v, 1) } } }, (f, p) => {
+  const F = 3, T = 2, t = Math.round(p.t * 10) / 10;
+  f.grid(1);
+  const r = Opt.build(f, { F, t, T, type: 'div', lensH: 3.1 });
+  f.text([-12.7, -1.4], 'k = ' + hu(-r.k, 1) + '\\unit{cm}\\ \\text{(a lencse előtt)}', { anchor: 'e', offset: 0, size: 15, color: 'purple', bg: true });
+  f.text([-12.7, -2.35], 'K = ' + hu(r.H, 1) + '\\unit{cm},\\quad N = ' + hu(r.H / T, 2), { anchor: 'e', offset: 0, size: 15, color: 'purple', bg: true });
+});
+</script>
+<p>A szórólencse képe tehát mindig <strong>látszólagos, egyenes állású és kicsinyített</strong>. Ezt használja ki az ajtókém (kukucskáló): kicsinyített, de széles látószögű képet ad a folyosóról.</p>
+</section>
+
+<section>
+<h2>A nagyító és a vetítő</h2>
+<h3>A nagyító</h3>
+<p>A <strong>nagyító</strong> egy kis fókusztávolságú gyűjtőlencse. A nézett tárgyat a lencse és a fókuszpont közé tesszük ($t$ kisebb, mint $f$). A lencséből kilépő sugarak széttartanak, és a szemünkbe jutva úgy látszanak, mintha egy nagyobb, egyenes állású tárgyról jönnének: a <strong>látszólagos képről</strong>.</p>
+
+<figure class="fig" id="f-nagyito"><figcaption>10. ábra. A nagyító működése ($f = 3\unit{cm}$, $t = 2\unit{cm}$). A tárgy csúcsából a lencsén át a szembe jutó sugarak meghosszabbításai (szaggatott vonal) a látszólagos kép csúcsában találkoznak. A szem a sugarakat onnan „látja jönni”: háromszor akkorának látjuk a tárgyat.</figcaption></figure>
+<script>
+Fig.make('#f-nagyito', { x: [-7.8, 8.4], y: [-1.8, 3.9], width: 580 }, f => {
+  const V = Fig.V, F = 3, P = [-2, 1], Q = [-6, 3], E = 5.35;
+  f.axis(0);
+  f.lens(0, 2.2, { type: 'converging' });
+  f.point([-F, 0], { r: 3.5, label: 'F', at: 's' }); f.point([F, 0], { r: 3.5, label: "F'", at: 's' });
+  for (const e of [0.32, 0, -0.32]) {
+    const yL = Q[1] + (e - Q[1]) * (0 - Q[0]) / (E - Q[0]);
+    f.ray([P, [0, yL]], { arrows: e === 0 }); f.ray([[0, yL], [E, e]]);
+    f.line([0, yL], Q, { color: 'orange', width: 1.2, dash: '5 4' });
+  }
+  f.objectArrow(-2, 1, { label: 'T', at: 'end' });
+  f.objectArrow(-6, 3, { color: 'purple', dash: '6 4', label: 'K', at: 'end' });
+  f.text([-6, -0.15], '\\text{látszólagos kép}', { anchor: 's', size: 14, color: 'purple' });
+  f.text([0, 2.35], '\\text{nagyító}', { anchor: 'n', size: 14, color: 'blue' });
+  // szem
+  f.circle([6.55, 0], 1.1, { width: 1.8, fill: 'fill' });
+  f.ellipse([5.68, 0], 0.13, 0.42, { color: 'blue', width: 1.4, fill: 'blue', fillOpacity: 0.2 });
+  f.line([5.55, 0.5], [5.55, 0.95], { color: 'brown', width: 3 }); f.line([5.55, -0.5], [5.55, -0.95], { color: 'brown', width: 3 });
+  f.text([6.55, -1.1], '\\text{szem}', { anchor: 's', size: 14 });
+});
+</script>
+<p>Egy jó nagyítóval kb. 2–10-szeres nagyítást lehet elérni. Minél kisebb a fókusztávolsága (minél domborúbb), annál jobban nagyít.</p>
+
+<h3>A vetítő</h3>
+<p>A <strong>vetítő</strong> (diavetítő, projektor) a kis képet nagyítva veti a vászonra. Az erősen megvilágított dia (vagy a projektorban egy kis kijelző) az objektív előtt, az $f$ és $2f$ közötti tartományban van. Így a vásznon <strong>valódi, fordított, nagyított</strong> kép keletkezik.</p>
+
+<figure class="fig" id="f-vetito"><figcaption>11. ábra. A vetítő vázlata ($f = 2\unit{cm}$, a dia 2,6 cm-re van a lencsétől). A diát fejjel lefelé tesszük be, hogy a vásznon a kép egyenesen álljon. (Nem méretarányos: a valóságban a vászon sok méterre van.)</figcaption></figure>
+<script>
+Fig.make('#f-vetito', { x: [-5.4, 10.0], y: [-1.9, 3.9], width: 580 }, f => {
+  const F = 2, P = [-2.6, -0.9], k = 2 * 2.6 / 0.6, Q = [k, 3];
+  f.axis(0);
+  // lámpa és fénykúp
+  f.polygon([[-4.4, 0], [-2.75, 1.25], [-2.75, -1.25]], { color: 'none', fill: 'yellow', fillOpacity: 0.25 });
+  f.circle([-4.4, 0], 0.42, { fill: 'yellow', fillOpacity: 0.7, width: 1.5 });
+  f.text([-4.4, -0.45], '\\text{lámpa}', { anchor: 's', size: 14 });
+  // dia
+  f.rect([-2.95, -1.25], 0.7, 2.5, { width: 1.4, fill: 'fill' });
+  f.text([-2.6, -1.25], '\\text{dia}', { anchor: 's', size: 14 });
+  f.lens(0, 1.45, { type: 'converging' });
+  f.text([0, -1.45], '\\text{objektív}', { anchor: 's', size: 14, color: 'blue' });
+  f.point([-F, 0], { r: 3.5, label: 'F', at: 'n' }); f.point([F, 0], { r: 3.5, label: "F'", at: 's' });
+  f.ray([P, [0, P[1]], Q]);
+  f.ray([P, Q], { color: 'green' });
+  f.objectArrow(-2.6, -0.9, { width: 2.2 });
+  // vászon
+  f.ground([k, -1.0], [k, 3.6], { side: 'right' });
+  f.text([k, -1.0], '\\text{vászon}', { anchor: 's', size: 14 });
+  f.objectArrow(k - 0.2, 3, { color: 'purple', label: '\\text{kép}', at: 'mid', labelAt: 'w' });
+});
+</script>
+<p>A fényképezőgép éppen fordítva működik: ott a tárgy messze van ($t$ nagyobb, mint $2f$), és a kép kicsinyített. A vetítő és a fényképezőgép fénysugarai ugyanazok, csak a fény ellenkező irányban halad bennük – ez is a fény útjának megfordíthatóságát mutatja.</p>
+</section>
+
+<section>
+<h2>A szem</h2>
+<p>A szemünk egy kb. 2,4 cm átmérőjű, majdnem gömb alakú szerv. Optikai szempontból olyan, mint egy kis fényképezőgép: elöl egy erős gyűjtőlencse-rendszer, hátul egy fényérzékeny réteg.</p>
+
+<figure class="fig" id="f-szem"><figcaption>12. ábra. Az emberi szem felépítése (vízszintes metszet, a fény balról érkezik).</figcaption></figure>
+<script>
+Fig.make('#f-szem', { x: [-7.2, 6.6], y: [-3.5, 3.4], width: 560 }, f => {
+  const V = Fig.V, R = 2.4;
+  f.circle([0, 0], R, { color: 'none', fill: 'teal', fillOpacity: 0.07 });
+  // látóideg
+  const n1 = V.polar(R - 0.05, -9), n2 = V.polar(R - 0.05, -28);
+  f.polygon([n1, [4.1, n1[1] - 0.35], [4.1, n2[1] - 0.35], n2], { width: 1.6, fill: 'yellow', fillOpacity: 0.35 });
+  // ínhártya és szaruhártya
+  f.arc([0, 0], R, -146.4, 146.4, { width: 2.4 });
+  f.arc([-1.2, 0], 1.55, 121, 239, { width: 2.4, color: 'blue' });
+  // ideghártya
+  f.arc([0, 0], 2.22, -125, 125, { color: 'red', width: 3 });
+  // szivárványhártya
+  f.line([-1.87, 0.42], [-1.87, 1.5], { color: 'brown', width: 6, cap: 'butt' });
+  f.line([-1.87, -0.42], [-1.87, -1.5], { color: 'brown', width: 6, cap: 'butt' });
+  // szemlencse, sugárizom, függesztőrostok
+  f.ellipse([-1.4, 0], 0.32, 0.95, { color: 'blue', width: 1.6, fill: 'blue', fillOpacity: 0.2 });
+  for (const s of [1, -1]) {
+    f.line([-1.4, s * 0.93], [-1.45, s * 1.6], { color: 'muted', width: 1 });
+    f.ellipse([-1.45, s * 1.75], 0.24, 0.17, { color: 'red', width: 1.2, fill: 'red', fillOpacity: 0.4 });
+  }
+  // sárgafolt és vakfolt
+  f.ellipse([2.2, 0], 0.1, 0.22, { color: 'orange', width: 1.4, fill: 'yellow', fillOpacity: 0.9 });
+  const vb = V.polar(2.22, -18.5);
+  f.point(vb, { r: 4, color: 'fg' });
+  // feliratok vezetővonallal
+  const L = (a, b, tex, anchor) => { f.line(a, b, { color: 'muted', width: 1 }); f.text(b, '\\text{' + tex + '}', { anchor, size: 14 }); };
+  L([-2.62, 0.75], [-4.0, 2.3], 'szaruhártya', 'nw');
+  L([-1.95, 0], [-3.55, 0], 'pupilla', 'w');
+  L([-1.87, -1.05], [-3.9, -2.45], 'szivárványhártya', 's');
+  L([-1.3, -0.75], [-0.7, -2.95], 'szemlencse', 's');
+  L([-1.45, 1.9], [-1.1, 2.85], 'sugárizom', 'n');
+  L(V.polar(2.22, 52), [2.75, 2.55], 'ideghártya', 'e');
+  L([2.3, 0.05], [3.0, 0.65], 'sárgafolt', 'e');
+  L(vb, [2.75, -2.45], 'vakfolt', 'se');
+  f.text([4.1, -1.05], '\\text{látóideg}', { anchor: 'e', size: 14 });
+  f.text([0.5, 0.75], '\\text{üvegtest}', { anchor: 'c', size: 14, color: 'muted' });
+});
+</script>
+
+<ul>
+  <li><strong>Szaruhártya:</strong> a szem átlátszó, domború „ablaka”. Meglepő, de a fénytörés nagyobb része (kb. kétharmada) itt történik.</li>
+  <li><strong>Szivárványhártya és pupilla:</strong> a szivárványhártya (írisz) a szem színes része, a közepén lévő nyílás a pupilla. Erős fényben a pupilla összeszűkül, sötétben kitágul (kb. 2 és 8 mm között): így szabályozza a szembe jutó fény mennyiségét.</li>
+  <li><strong>Szemlencse:</strong> rugalmas, átlátszó gyűjtőlencse. A <strong>sugárizom</strong> segítségével a domborúsága változtatható.</li>
+  <li><strong>Üvegtest:</strong> átlátszó, kocsonyás anyag, amely kitölti a szemgolyót.</li>
+  <li><strong>Ideghártya (retina):</strong> a szem hátsó falát borító fényérzékeny réteg. Fényérzékelő sejtjei a csapok (színlátás, erős fényben) és a pálcikák (gyenge fényben, színek nélkül). Az ingert a <strong>látóideg</strong> viszi az agyba.</li>
+  <li><strong>Sárgafolt:</strong> az ideghártya legérzékenyebb helye, ide esik annak a képe, amire éppen nézünk. <strong>Vakfolt:</strong> ahol a látóideg kilép, ott nincsenek fényérzékelő sejtek.</li>
+</ul>
+<p>A tárgyak messzebb vannak a szemtől, mint a szemlencse fókusztávolságának kétszerese, ezért az ideghártyán <strong>valódi, fordított, kicsinyített</strong> kép keletkezik (13. ábra). Hogy a világot mégsem fejjel lefelé látjuk, az az agy munkája: a születésünk óta így „tanulta meg” értelmezni a képet.</p>
+
+<figure class="fig" id="f-szemkep"><figcaption>13. ábra. A kép a szemben. A tárgy csúcsából a szembe jutó sugarakat a szemlencse az ideghártya egyetlen pontjába gyűjti. A <span style="color:var(--fig-green)">zöld</span> sugár a lencse középpontján át irány­változás nélkül halad. A tárgy csúcsának képe az ideghártya <em>alsó</em> részére kerül: a kép fordított és kicsinyített. (Egyszerűsített, nem méretarányos rajz: a szaruhártyát és a szemlencsét együtt egy lencse jelképezi.)</figcaption></figure>
+<script>
+Fig.make('#f-szemkep', { x: [-7.5, 5.1], y: [-2.7, 3.25], width: 560 }, f => {
+  const t = 6, T = 2.4, R = 3.2, cx = (R - 0.7) / 2, rx = (R + 0.7) / 2, ry = 2.1;
+  // a képpont az ideghártyára essen: k és H = -T·k/t a szemgolyó (ellipszis) hátsó falán
+  let k = R;
+  for (let i = 0; i < 30; i++) { const H = -T * k / t; k = cx + rx * Math.sqrt(1 - (H / ry) ** 2); }
+  const H = -T * k / t, F = t * k / (t + k), P = [-t, T], Q = [k, H];
+  f.axis(0);
+  // szemgolyó és ideghártya
+  f.ellipse([cx, 0], rx, ry, { width: 2, fill: 'teal', fillOpacity: 0.07 });
+  const retina = [];
+  for (let i = 0; i <= 40; i++) { const a = (-50 + 100 * i / 40) * Math.PI / 180; retina.push([cx + rx * Math.cos(a), ry * Math.sin(a)]); }
+  f.polyline(retina, { color: 'red', width: 3 });
+  f.text([cx + rx * Math.cos(-1.0), ry * Math.sin(-1.0)], '\\text{ideghártya}', { anchor: 's', size: 13, color: 'red' });
+  // szemlencse
+  f.polygon(Opt.lensPoly(0, 0.14, 0.14, 1.25, 0.5, 30), { color: 'blue', width: 1.5, fill: 'blue', fillOpacity: 0.2 });
+  f.line([0.1, 1.05], [0.9, 2.55], { color: 'muted', width: 1 });
+  f.text([0.9, 2.55], '\\text{szemlencse}', { anchor: 'n', size: 13, color: 'blue' });
+  // sugarak a tárgy csúcsából: a lencse különböző pontjain át mind a képpontba jutnak
+  const yF = -T * F / (t - F);                 // a fókuszponton át haladó sugár itt éri el a lencsét
+  f.ray([P, [0, 0.9], Q]);
+  f.ray([P, [0, yF], Q]);
+  f.ray([P, [0, 0], Q], { color: 'green' });
+  // tárgy és kép
+  f.objectArrow(-t, T, { label: '\\text{tárgy}', at: 'end', labelAt: 'n' });
+  f.objectArrow(k, H, { color: 'purple', width: 2.5 });
+  f.line([k + 0.1, H / 2], [R + 0.45, H / 2], { color: 'muted', width: 1 });
+  f.text([R + 0.45, H / 2], '\\text{kép}', { anchor: 'e', size: 13, color: 'purple' });
+});
+</script>
+
+<h3>Hogyan állítja élesre a szem a képet?</h3>
+<p>A fényképezőgépben a lencse és az érzékelő távolsága változtatható. A szemben a lencse és az ideghártya távolsága állandó – a szem ezért a <strong>lencse domborúságát</strong> változtatja meg. Távoli tárgy nézésekor a sugárizom ellazul, a lencse laposabb. Közeli tárgy nézésekor a sugárizom megfeszül, a rugalmas lencse domborúbb lesz, a fókusztávolsága csökken. Ez a szem <strong>alkalmazkodása</strong> (idegen szóval akkomodációja). A 15. ábrán ezt is megfigyelheted.</p>
+<p>Az ép szem a végtelen távolságtól kb. 10–15 cm-ig mindent élesen lát. Olvasáskor a legkényelmesebb, ha a szöveg kb. <strong>25 cm</strong>-re van a szemünktől: ez a <strong>tisztánlátás távolsága</strong>.</p>
+
+<div class="box experiment" data-title="Keresd meg a vakfoltodat!">
+<p>Csukd be (vagy takard le) a <strong>bal</strong> szemedet, és a jobb szemeddel nézz mereven az alábbi ábrán a keresztre! Közben lassan közelítsd az arcodat a képernyőhöz (vagy távolítsd). Egy bizonyos távolságban a fekete pont eltűnik: ekkor a képe éppen a vakfoltodra esik. (Ha nem találod, próbáld közelebbről kezdeni, kb. a két jel távolságának háromszorosáról.)</p>
+<figure class="fig" id="f-vakfolt"><figcaption>14. ábra. Vakfoltkereső: nézd a keresztet a jobb szemeddel!</figcaption></figure>
+<script>
+Fig.make('#f-vakfolt', { x: [0, 10], y: [-1, 1], width: 420 }, f => {
+  f.line([1.2, 0], [2.2, 0], { width: 4 }); f.line([1.7, -0.5], [1.7, 0.5], { width: 4 });
+  f.circle([8.3, 0], 0.42, { color: 'fg', fill: 'fg', width: 1 });
+});
+</script>
+</div>
+</section>
+
+<section>
+<h2>Rövidlátás, távollátás, szemüveg</h2>
+<p>Ha a szemgolyó hossza és a szemlencse erőssége nem illik össze, a kép nem az ideghártyán, hanem előtte vagy mögötte keletkezik. Az ideghártyára ilyenkor nem pontok, hanem kis foltok esnek: a kép <strong>elmosódott</strong>.</p>
+
+<figure class="fig" id="f-hibak"><figcaption>15. ábra. Az ép, a rövidlátó, a távollátó és az idős szem (egyszerűsített, nem méretarányos modell: a szaruhártyát és a szemlencsét együtt egy lencse jelképezi). Állítsd be a szem típusát, a tárgy távolságát és a szemüveget! Figyeld meg, hogyan változik a szemlencse domborúsága, amikor a szem alkalmazkodik, és hol találkoznak a sugarak. A rövidlátó és a távollátó szem a saját szemüvegével közelre és távolra is élesen lát.</figcaption></figure>
+<script>
+Fig.make('#f-hibak', { x: [-10.6, 6.0], y: [-2.3, 3.3], width: 600,
+  params: {
+    e: { min: 0, max: 3, value: 1, step: 1, label: '\\text{szem}', format: v => ['ép', 'rövidlátó', 'távollátó', 'idős'][v] },
+    o: { min: 0, max: 1, value: 0, step: 1, label: '\\text{tárgy}', format: v => ['távoli', 'közeli'][v] },
+    g: { min: 0, max: 1, value: 0, step: 1, label: '\\text{szemüveg}', format: v => ['nincs', 'van'][v] } } }, (f, p) => {
+  const V = Fig.V;
+  const R = [3, 4.5, 2.4, 3][p.e];            // a lencse és az ideghártya távolsága
+  // a szemlencse erőssége (1/fókusztávolság): ellazulva, ill. legjobban domborítva;
+  // az idős szem lencséje már alig tud domborodni
+  const Pmin = 1 / 3, Pmax = Pmin + [1 / 7, 1 / 7, 1 / 7, 1 / 40][p.e];
+  // a szemüveg fókusztávolsága (negatív: szórólencse). A rövidlátó és a távollátó szemüvegével
+  // közelre és távolra is éles a kép; az idős szem olvasószemüvegével csak közelre.
+  const fg = [0, -7.6, 14, 7.6][p.e];
+  const gl = p.g === 1 && p.e > 0, xg = -1.4, xs = -9;
+  // szemgolyó
+  const cx = (R - 0.7) / 2, rx = (R + 0.7) / 2, ry = 1.75;
+  f.ellipse([cx, 0], rx, ry, { width: 2, fill: 'teal', fillOpacity: 0.07 });
+  const retina = [];
+  for (let i = 0; i <= 40; i++) { const a = (-50 + 100 * i / 40) * Math.PI / 180; retina.push([cx + rx * Math.cos(a), ry * Math.sin(a)]); }
+  f.polyline(retina, { color: 'red', width: 3 });
+  f.text([cx + rx * Math.cos(-1.0), ry * Math.sin(-1.0)], '\\text{ideghártya}', { anchor: 's', size: 13, color: 'red' });
+  // sugarak (vékony lencsék, tengelyközeli közelítés)
+  const hs = [0.8, 0.4, 0, -0.4, -0.8];
+  const paths = hs.map(h => {
+    let x, y, m;
+    if (p.o === 0) { x = f.x0; y = h; m = 0; }
+    else { x = xs; y = 0; m = h / ((gl ? xg : 0) - xs); }
+    const pts = [[x, y]];
+    if (gl) { y += m * (xg - x); x = xg; pts.push([x, y]); m -= y / fg; }
+    y += m * (0 - x); x = 0; pts.push([x, y]);
+    return { pts, y, m };
+  });
+  const ref = paths[0], Pneed = 1 / R + ref.m / ref.y;
+  const P = Math.min(Pmax, Math.max(Pmin, Pneed));
+  const s = 1 / (P - ref.m / ref.y);          // a sugarak találkozási helye a lencse mögött
+  const sharp = Math.abs(s - R) < 0.03;
+  const hit = (y, m) => {                      // hol éri el a sugár az ideghártyát
+    let a = cx, b = R + 0.5;
+    for (let i = 0; i < 40; i++) { const c = (a + b) / 2, yy = y + m * c; if ((c - cx) ** 2 / rx ** 2 + yy * yy / ry ** 2 < 1) a = c; else b = c; }
+    return [a, y + m * a];
+  };
+  for (const r of paths) {
+    const m2 = r.m - r.y * P, end = hit(r.y, m2);
+    f.ray(r.pts.concat([end]));
+    if (s > end[0] + 0.05 && s < f.x1) f.line(end, [s, 0], { color: 'orange', width: 1.2, dash: '4 3' });
+  }
+  if (!sharp && s < f.x1) f.point([s, 0], { r: 3.5, color: 'purple' });
+  // szemlencse (domborúbb, ha erősebb)
+  const dl = 0.36 + (P - Pmin) * 4.2;
+  f.polygon(Opt.lensPoly(0, (dl - 0.06) / 2, (dl - 0.06) / 2, 1.0, dl, 30), { color: 'blue', width: 1.5, fill: 'blue', fillOpacity: 0.2 });
+  // szemüveg
+  if (gl) {
+    const ag = fg < 0 ? -0.12 : 0.12;
+    f.polygon(Opt.lensPoly(xg, ag, ag, 1.25, fg < 0 ? 0.12 : 0.46, 30), { color: 'teal', width: 1.5, fill: 'teal', fillOpacity: 0.2 });
+    f.text([xg, -1.3], '\\text{' + (fg < 0 ? 'szórólencse' : 'gyűjtőlencse') + '}', { anchor: 's', size: 13, color: 'teal' });
+  }
+  if (p.o === 1) { f.point([xs, 0], { r: 5, color: 'red' }); f.text([xs, 0], '\\text{közeli tárgy}', { anchor: 's', offset: 10, size: 13 }); }
+  else f.text([f.x0 + 0.2, -1.3], '\\text{távoli tárgy fénye}', { anchor: 'e', offset: 0, size: 13 });
+  // állapot
+  let st, sc;
+  if (sharp) { st = '\\text{éles kép az ideghártyán}'; sc = 'green'; }
+  else { st = '\\text{elmosódott: a kép az ideghártya ' + (s < R ? 'előtt' : 'mögött') + ' van}'; sc = 'red'; }
+  const lt = P <= Pmin + 1e-9 ? 'ellazult, lapos' : P >= Pmax - 1e-9 ? 'a lehető legdomborúbb' : 'domborúbb (alkalmazkodik)';
+  f.text([f.x0 + 0.2, 2.9], st, { anchor: 'e', offset: 0, size: 15, color: sc });
+  f.text([f.x0 + 0.2, 2.25], '\\text{szemlencse: ' + lt + '}', { anchor: 'e', offset: 0, size: 14, color: 'blue' });
+  if (p.g === 1 && p.e === 0) f.text([f.x0 + 0.2, 1.65], '\\text{(az ép szemnek nem kell szemüveg)}', { anchor: 'e', offset: 0, size: 13, color: 'muted' });
+  else if (p.e === 3) f.text([f.x0 + 0.2, 1.65], '\\text{(a szemlencse alig tud domborodni)}', { anchor: 'e', offset: 0, size: 13, color: 'muted' });
+});
+</script>
+
+<div class="box def" data-title="Rövidlátás és távollátás">
+<p><strong>Rövidlátás:</strong> a szemgolyó túl hosszú (vagy a szem fénytörése túl erős). A <em>távoli</em> tárgyak képe az ideghártya <em>előtt</em> keletkezik, ezért elmosódott. Közelre jól lát – innen a neve: csak „rövid” távolságra lát élesen. Javítása: <strong>szórólencsés</strong> szemüveg, amely a sugarakat kissé széttartóvá teszi, így a kép hátrébb, az ideghártyára kerül.</p>
+<p><strong>Távollátás:</strong> a szemgolyó túl rövid (vagy a fénytörése túl gyenge). A <em>közeli</em> tárgyak képe az ideghártya <em>mögött</em> keletkezne, ezért elmosódott; távolra (a szemlencse megerőltetésével) jól lát. Javítása: <strong>gyűjtőlencsés</strong> szemüveg, amely besegít a fény összegyűjtésébe. A jól megválasztott szemüveggel a távollátó közelre és távolra is élesen lát.</p>
+</div>
+<p>Idősebb korban a szemlencse veszít a rugalmasságából, már nem tud eléggé domborúvá válni. Ilyenkor a közeli szöveg elmosódik, és „karnyújtásnyira” kell tartani: ez az <strong>időskori távollátás</strong>. Ezen gyűjtőlencsés <strong>olvasószemüveg</strong> segít, de csak közelre: távolra nézve elmosódottá tenné a képet, ezért ilyenkor leveszik. (A 15. ábrán az „idős” szemet választva ezt ki is próbálhatod.)</p>
+<div class="box note">
+<p>A szemüvegrecepten a lencse erősségét egy előjeles szám mutatja: a <strong>+</strong> jelű lencse gyűjtő, a <strong>−</strong> jelű szóró. (A szám pontos jelentését, a dioptriát, a következő szinten tanuljuk.) A kontaktlencse ugyanígy működik, csak közvetlenül a szaruhártyán ül.</p>
+</div>
+<div class="box warn">
+<p>„A rövidlátó közelre nem lát jól.” Fordítva! A rövidlátó <em>közelre</em> lát jól, és a <em>távoli</em> tárgyakat látja elmosódottan. A távollátó pedig a <em>közeli</em> tárgyakkal van bajban.</p>
+</div>
+</section>
+
+<section>
+<h2>A fényképezőgép és a szem</h2>
+<p>A fényképezőgép <strong>objektívje</strong> egy (több lencséből álló) gyűjtőlencse-rendszer. A fényképezett tárgyak messzebb vannak a fókusztávolság kétszeresénél, ezért a gép hátulján lévő <strong>érzékelőn</strong> (régen a filmen) valódi, fordított, kicsinyített kép keletkezik.</p>
+
+<figure class="fig" id="f-fenykep"><figcaption>16. ábra. Élességállítás a fényképezőgépben ($f = 2\unit{cm}$). Közelítsd a tárgyat a csúszkával! Az objektív lencséje távolodik az érzékelőtől, hogy a kép éles maradjon. (A szem ezzel szemben a lencse domborúságát változtatja, lásd a 15. ábrát.)</figcaption></figure>
+<script>
+Fig.make('#f-fenykep', { x: [-17.6, 1.7], y: [-3.1, 3.9], width: 600,
+  params: { t: { min: 6, max: 14, value: 10, step: 0.1, label: 't', unit: 'cm', format: v => huTxt(v, 1) } } }, (f, p) => {
+  const F = 2, T = 3, t = p.t, k = F * t / (t - F), H = -T * k / t, xl = -k, xo = -k - t;
+  f.axis(0);
+  // gépváz, objektívcső, érzékelő
+  f.rect([-1.9, -2.2], 2.5, 4.4, { width: 1.8, fill: 'gray', fillOpacity: 0.15 });
+  f.rect([xl - 0.3, -1.65], -1.9 - (xl - 0.3), 3.3, { width: 1.5, fill: 'gray', fillOpacity: 0.08 });
+  f.line([0, -1.7], [0, 1.7], { color: 'green', width: 4 });
+  f.text([0, 2.3], '\\text{érzékelő}', { anchor: 'n', size: 13, color: 'green' });
+  f.lens(xl, 1.25, { type: 'converging' });
+  f.text([xl - 0.6, 1.75], '\\text{objektív}', { anchor: 'n', size: 13, color: 'blue' });
+  // fénynyaláb a tárgy csúcsából
+  const P = [xo, T], Q = [0, H];
+  for (const y of [1.1, 0, -1.1]) f.ray([P, [xl, y], Q], { color: y ? 'orange' : 'green' });
+  f.objectArrow(xo, T, { label: '\\text{tárgy}', at: 'end', labelAt: 'n' });
+  f.objectArrow(-0.14, H, { color: 'purple', width: 2.2 });
+  f.line([xl, -1.7], [xl, -2.75], { color: 'muted', width: 1, dash: '3 3' });
+  f.dim([xl, -2.6], [0, -2.6], '', { offset: 0 });
+  f.text([xl - 0.3, -2.6], 'k = ' + hu(k, 2) + '\\unit{cm}', { anchor: 'w', size: 14 });
+});
+</script>
+
+<table>
+<tr><th></th><th>szem</th><th>fényképező&shy;gép</th></tr>
+<tr><td>képalkotás</td><td>szaruhártya és szemlencse</td><td>objektív (lencse&shy;rendszer)</td></tr>
+<tr><td>fény&shy;mennyiség</td><td>pupilla (a szivárvány&shy;hártya nyílása)</td><td>rekesz (állítható nyílás)</td></tr>
+<tr><td>ernyő</td><td>ideghártya (csapok, pálcikák)</td><td>érzékelő (régen: film)</td></tr>
+<tr><td>élesség</td><td>a szemlencse domborúsága változik</td><td>az objektív és az érzékelő távolsága változik</td></tr>
+<tr><td>a kép</td><td>valódi, fordított, kicsinyített</td><td>valódi, fordított, kicsinyített</td></tr>
+<tr><td>belső tér</td><td>sötét érhártya a szem falában</td><td>belül fekete gépváz</td></tr>
+</table>
+<div class="box history">
+<p>A <strong>camera obscura</strong> („sötét kamra”) a fényképezőgép őse: egy sötét doboz, amelynek egyik falán kis lyuk van. A lyukon átjutó fény a szemközti falon halvány, fordított képet rajzol a külvilágról, lencse nélkül is (a fény egyenes vonalú terjedése miatt). A lencse azért kell, hogy a kép egyszerre legyen fényes és éles. A festők a 16–17. században rajzoláshoz is használták.</p>
+</div>
+</section>
+
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li>A <strong>gyűjtőlencse</strong> középen vastagabb, a párhuzamos sugarakat a <strong>fókuszpontban</strong> gyűjti össze. A <strong>szórólencse</strong> a szélén vastagabb, a párhuzamos sugarakat széttartóvá teszi (látszólagos fókuszpont). A fókuszpont és a lencse távolsága a <strong>fókusztávolság</strong> ($f$).</li>
+  <li><strong>Nevezetes sugarak</strong> (gyűjtőlencse): párhuzamos → $F'$-n át; $F$-en át → párhuzamos; középponton át → egyenesen. Szórólencse: párhuzamos → mintha $F$-ből jönne; $F'$ felé tartó → párhuzamos; középponton át → egyenesen.</li>
+  <li><strong>Képszerkesztés:</strong> a tárgy csúcsából indított két nevezetes sugár metszéspontja (vagy visszafelé húzott meghosszabbításaiké) a kép csúcsa.</li>
+  <li><strong>Valódi kép:</strong> a sugarak valóban találkoznak, ernyőn felfogható. <strong>Látszólagos kép:</strong> a sugarak csak onnan látszanak jönni, ernyőn nem fogható fel.</li>
+  <li><strong>Nagyítás:</strong> $N = K/T$ (képnagyság / tárgynagyság).</li>
+  <li>Gyűjtőlencse: $t$ nagyobb $2f$-nél → kicsinyített valódi kép (fényképezőgép, szem); $f$ és $2f$ között → nagyított valódi kép (vetítő); $t$ kisebb $f$-nél → nagyított látszólagos kép (nagyító). A szórólencse képe mindig látszólagos, egyenes állású, kicsinyített.</li>
+  <li>A <strong>szem</strong> az ideghártyán valódi, fordított, kicsinyített képet hoz létre, és a szemlencse domborúságának változtatásával állítja élesre (alkalmazkodás).</li>
+  <li><strong>Rövidlátás:</strong> távolra rossz, a kép az ideghártya előtt → szórólencse. <strong>Távollátás:</strong> közelre rossz, a kép az ideghártya mögött → gyűjtőlencse.</li>
+</ul>
+</section>
+
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="Gyűjtő vagy szóró?">
+<p>Melyik gyűjtőlencse, melyik szórólencse? a) egy üveglencse, amely középen 5 mm, a szélén 1 mm vastag; b) egy műanyag lencse, amely középen 1 mm, a szélén 4 mm vastag; c) egy sík-domború lencse; d) egy esőcsepp a falevélen (alul sík, felül domború); e) egy vízzel teli, hengeres pohár, ha oldalról nézünk át rajta.</p>
+<details class="hint"><p>Csak azt kell megnézni, hol vastagabb: középen vagy a szélén.</p></details>
+<details class="solution">
+<p>a) Középen vastagabb: <strong>gyűjtő</strong>. b) A szélén vastagabb: <strong>szóró</strong>. c) A sík-domború lencse középen vastagabb: <strong>gyűjtő</strong>. d) Az esőcsepp is középen a legvastagabb: <strong>gyűjtő</strong> – ezért nagyítja fel a levél erezetét. e) A pohár vízszintes metszete kör, amely középen a legvastagabb: vízszintes irányban <strong>gyűjtőként</strong> viselkedik (ezért látszik a mögötte lévő ceruza szélesebbnek).</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Fókusz a napfényben">
+<p>Petra egy nagyítóval a napfényt papírra gyűjti. A fényfolt akkor a legkisebb, amikor a lencse 12 cm-re van a papírtól. a) Mekkora a lencse fókusztávolsága? b) Petra ezután ugyanezzel a lencsével egy 5 m-re lévő ablak képét akarja felfogni a papíron. Közelebb vagy távolabb kell-e tartania a papírt, mint 12 cm? Milyen lesz a kép?</p>
+<div class="check" data-answer="12" data-tol="1%" data-unit="\mathrm{cm}" data-label="f ="></div>
+<details class="hint"><p>A Nap sugarai a lencséhez érve gyakorlatilag párhuzamosak. Hova gyűjti a lencse a párhuzamos sugarakat? A b) részhez nézd meg a táblázatot: hol a kép, ha a tárgy messzebb van $2f$-nél?</p></details>
+<details class="solution">
+<p>a) A párhuzamos napsugarak a fókuszpontban gyűlnek össze, így a legkisebb fényfolt helye a fókuszpont: $f = 12\unit{cm}$.</p>
+<p>b) Az ablak $500\unit{cm}$-re van, ez sokkal több, mint $2f = 24\unit{cm}$. A kép ezért $f$ és $2f$ között, de a fókuszponthoz nagyon közel keletkezik: a papírt <strong>egy kicsivel</strong> (csak néhány milliméterrel) <strong>távolabb</strong> kell tartani, mint 12 cm. (A pontos értéket a következő szinten a leképezési törvénnyel ki is tudjuk majd számolni.) A kép valódi, fordított és erősen kicsinyített.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Szerkesztés: nagyított kép">
+<p>Egy gyűjtőlencse fókusztávolsága $f = 2\unit{cm}$. Egy $T = 1\unit{cm}$ magas tárgy $t = 3\unit{cm}$-re áll a lencsétől. Szerkeszd meg a képet négyzetrácsos füzetben (1 négyzet = 1 cm, vagy nagyobb rajzhoz 1 cm = 2 négyzet)! Mekkora a képtávolság és a nagyítás? Milyen a kép?</p>
+<div class="check" data-answer="6" data-tol="3%" data-unit="\mathrm{cm}" data-label="k ="></div>
+<div class="check" data-answer="2" data-tol="3%" data-unit="" data-label="N ="></div>
+<details class="hint"><p>A tárgy csúcsából indíts egy, a tengellyel párhuzamos sugarat és egy, a középponton átmenő sugarat. Meddig kell meghosszabbítanod őket, hogy találkozzanak?</p></details>
+<details class="solution">
+<figure class="fig" id="f-meg3"><figcaption>17. ábra. A 3. feladat szerkesztése (1 négyzet = 1 cm).</figcaption></figure>
+<script>
+Fig.make('#f-meg3', { x: [-4.6, 8.4], y: [-2.8, 2.8], width: 520 }, f => {
+  f.grid(1);
+  Opt.build(f, { F: 2, t: 3, T: 1, lensH: 2.4, fAt: ['sw', 'n'] });
+});
+</script>
+<p>A párhuzamos sugár a lencse után $F'$-n át halad, a középponti sugár egyenesen megy tovább. A két sugár a lencsétől $k = 6\unit{cm}$-re metszi egymást, 2 cm-rel a tengely alatt. (A fókuszon át induló harmadik sugár a lencsét 2 cm-rel a tengely alatt éri el, és onnan párhuzamosan haladva ugyanide jut – ez az ellenőrzés.)</p>
+<p>$K = 2\unit{cm}$, tehát $N = \dfrac{K}{T} = \dfrac{2\unit{cm}}{1\unit{cm}} = 2$. A kép <strong>valódi, fordított, kétszeresre nagyított</strong>. Ez egyezik a táblázattal: a tárgy $f$ és $2f$ között van, a kép $2f = 4\unit{cm}$-nél messzebb keletkezik.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="A nagyító képe">
+<p>Egy nagyító fókusztávolsága $f = 4\unit{cm}$. Egy $T = 1\unit{cm}$ magas betűt $t = 2\unit{cm}$-re tartunk tőle. Szerkeszd meg a képet! Hol van a kép, mekkora, és milyen?</p>
+<div class="check" data-answer="4" data-tol="3%" data-unit="\mathrm{cm}" data-label="k ="></div>
+<div class="check" data-answer="2" data-tol="3%" data-unit="" data-label="N ="></div>
+<details class="hint"><p>A sugarak a lencse után széttartanak. Hosszabbítsd meg őket visszafelé, a tárgy oldalára!</p></details>
+<details class="solution">
+<figure class="fig" id="f-meg4"><figcaption>18. ábra. A 4. feladat szerkesztése. A szaggatott meghosszabbítások a lencse előtt, 4 cm-re metszik egymást.</figcaption></figure>
+<script>
+Fig.make('#f-meg4', { x: [-6.4, 6.6], y: [-1.6, 3.0], width: 520 }, f => {
+  f.grid(1);
+  Opt.build(f, { F: 4, t: 2, T: 1, lensH: 2.6, fAt: ['s', 's'] });
+});
+</script>
+<p>A párhuzamos sugár a lencse után $F'$ felé halad, a középponti sugár egyenesen megy tovább, a fókuszpontból „induló” sugár pedig a lencse után párhuzamos. Ezek a lencse után széttartanak. Visszafelé meghosszabbítva őket a lencse <em>előtt</em>, $k = 4\unit{cm}$-re metszik egymást, 2 cm-rel a tengely fölött (ez éppen az $F$ fókuszpont fölött van).</p>
+<p>$K = 2\unit{cm}$, $N = \dfrac{2\unit{cm}}{1\unit{cm}} = 2$. A kép <strong>látszólagos, egyenes állású, kétszeresre nagyított</strong>, és a tárgy oldalán, a tárgy mögött van.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Szórólencse képe">
+<p>Egy szórólencse fókusztávolsága $f = 3\unit{cm}$. Egy $T = 3\unit{cm}$ magas tárgy $t = 6\unit{cm}$-re van tőle. Szerkeszd meg a képet! Hol van, és mekkora?</p>
+<div class="check" data-answer="2" data-tol="3%" data-unit="\mathrm{cm}" data-label="k ="></div>
+<div class="check" data-answer="1" data-tol="3%" data-unit="\mathrm{cm}" data-label="K ="></div>
+<details class="hint"><p>Használd a középponton átmenő sugarat és az $F'$ felé tartó sugarat (ez a lencsén 1 cm magasan halad át, mert a tárgy csúcsát az $F'$ ponttal összekötő egyenesen van).</p></details>
+<details class="solution">
+<figure class="fig" id="f-meg5"><figcaption>19. ábra. Az 5. feladat szerkesztése (1 négyzet = 1 cm).</figcaption></figure>
+<script>
+Fig.make('#f-meg5', { x: [-7.2, 5.4], y: [-1.4, 4.3], width: 520 }, f => {
+  f.grid(1);
+  Opt.build(f, { F: 3, t: 6, T: 3, type: 'div', lensH: 3.7, fAt: ['s', 's'] });
+});
+</script>
+<p>Az $F'$ felé tartó (kék) sugár a lencsét 1 cm magasan éri el, onnan a tengellyel párhuzamosan halad; visszafelé meghosszabbítva 1 cm magasan fut. A középponti (zöld) sugár egyenesen megy. A kettő a lencse előtt $k = 2\unit{cm}$-re metszi egymást, 1 cm magasan. (A párhuzamos sugár $F$-ből induló meghosszabbítása is itt halad át.)</p>
+<p>A kép tehát $k = 2\unit{cm}$-re van a lencse előtt, $K = 1\unit{cm}$ magas: <strong>látszólagos, egyenes állású, kicsinyített</strong>, a nagyítás $N = 1/3$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="A diavetítő">
+<p>Egy dia képe 24 mm magas. A vetítő a vásznon 1,2 m magas képet készít róla. a) Mekkora a nagyítás? b) Hogyan kell a diát a vetítőbe tenni, hogy a vásznon a kép ne fejjel lefelé álljon? c) A vetítő objektívjének fókusztávolsága 10 cm. Milyen távolságok között lehet a dia az objektívtől?</p>
+<div class="check" data-answer="50" data-tol="1%" data-unit="" data-label="N ="></div>
+<details class="hint"><p>a) Váltsd át a két hosszúságot azonos mértékegységre! c) Nézd meg a táblázatban, hol kell lennie a tárgynak, hogy nagyított valódi képet kapjunk.</p></details>
+<details class="solution">
+<p>a) $K = 1{,}2\unit{m} = 1200\unit{mm}$, $T = 24\unit{mm}$:</p>
+$$N = \frac{K}{T} = \frac{1200\unit{mm}}{24\unit{mm}} = 50.$$
+<p>b) A gyűjtőlencse valódi képe fordított, ezért a diát <strong>fejjel lefelé</strong> kell betenni (és jobb–bal irányban is fordítva).</p>
+<p>c) Nagyított valódi kép akkor keletkezik, ha a dia $f$ és $2f$ között van: <strong>10 cm és 20 cm között</strong>. (Mivel a nagyítás nagy, a dia közelebb lesz a 10 cm-hez.)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Kinek milyen a szeme?">
+<p>Anna és Bálint szemüveget visel. Ha Anna szemüvegén át egy könyvre nézünk, a betűk nagyobbnak látszanak. Bálint szemüvegén át a betűk kisebbnek látszanak. Milyen lencse van a két szemüvegben? Ki rövidlátó, ki távollátó?</p>
+<details class="hint"><p>Melyik lencse ad nagyított, és melyik kicsinyített látszólagos képet?</p></details>
+<details class="solution">
+<p>Anna szemüvege nagyít, mint egy nagyító: ez <strong>gyűjtőlencse</strong>. Gyűjtőlencse a távollátás javítására kell, tehát Anna <strong>távollátó</strong>.</p>
+<p>Bálint szemüvege kicsinyít: a szórólencse képe mindig kicsinyített, tehát ez <strong>szórólencse</strong>. Bálint <strong>rövidlátó</strong>.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="A rövidlátó szemüvege">
+<p>Márk rövidlátó: szemüveg nélkül legfeljebb 50 cm-ig lát élesen; a messzebbi tárgyakat elmosódottan látja. Milyen szemüveglencse segít neki, és mekkora legyen a fókusztávolsága? (A szemüveg legyen nagyon közel a szeméhez, a távolságukat hanyagold el.)</p>
+<div class="check" data-answer="50" data-tol="2%" data-unit="\mathrm{cm}" data-label="f ="></div>
+<details class="hint"><p>A távoli tárgyakról párhuzamos sugarak érkeznek. A szemüvegnek ezeket úgy kell átalakítania, mintha 50 cm-ről jönnének. Melyik lencse csinál a párhuzamos sugarakból olyanokat, amelyek egy pontból látszanak jönni? Hol van ez a pont?</p></details>
+<details class="solution">
+<p>Márk szeme az 50 cm-ről jövő fényt még élesen képezi le. A távoli tárgyakról érkező párhuzamos sugarakat tehát olyanná kell alakítani, mintha egy 50 cm-re lévő pontból indulnának.</p>
+<p>Pontosan ezt teszi a <strong>szórólencse</strong>: a párhuzamos sugarakat úgy téríti el, mintha a lencse előtti fókuszpontból jönnének. Ha a fókuszpont 50 cm-re van, akkor a lencse (és vele a szem) előtt 50 cm-re látszik a „forrás”.</p>
+<p>Tehát szórólencse kell, $f = 50\unit{cm}$ fókusztávolsággal.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Bélyeg életnagyságban">
+<p>Egy bélyeggyűjtő a bélyegeiről pontosan <strong>azonos méretű</strong> képet akar készíteni egy $f = 5\unit{cm}$ fókusztávolságú objektívvel. Milyen messze legyen a bélyeg az objektívtől, és milyen messze legyen az objektív az érzékelőtől?</p>
+<div class="check" data-answer="10" data-tol="2%" data-unit="\mathrm{cm}" data-label="t ="></div>
+<div class="check" data-answer="10" data-tol="2%" data-unit="\mathrm{cm}" data-label="k ="></div>
+<details class="hint"><p>Melyik tárgytávolságnál lett a 7. ábrán a kép azonos nagyságú?</p></details>
+<details class="solution">
+<p>A kép akkor azonos nagyságú ($N = 1$), ha a tárgy a fókusztávolság kétszeresén van: $t = 2f = 2\cdot 5\unit{cm} = 10\unit{cm}$. Ekkor a kép is $k = 2f = 10\unit{cm}$-re keletkezik a lencse túloldalán – ide kell kerülnie az érzékelőnek.</p>
+<p>Szerkesztéssel ellenőrizhető: a párhuzamos sugár és a középponti sugár éppen a $2F'$ pont alatt, a tárgy magasságával egyező mélységben metszik egymást. (Ez a <em>makrófotózás</em> egyik alapbeállítása.)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Félig letakart lencse">
+<p>Egy gyűjtőlencse egy gyertya éles képét veti a falra. Ezután a lencse <strong>felső felét</strong> letakarjuk egy kartonlappal. Mi történik a képpel? Eltűnik a kép fele? Melyik fele?</p>
+<details class="hint"><p>A gyertyaláng egyetlen pontjából a lencse minden részére esik fény, és ez a fény mind ugyanabba a képpontba jut. Mi marad meg, ha a lencse felét letakarjuk?</p></details>
+<details class="solution">
+<p>A kép <strong>nem fogy el félig</strong>: továbbra is a teljes gyertya látszik, ugyanott és ugyanakkorának, csak <strong>halványabb</strong> lesz.</p>
+<p>Ennek oka: a láng minden pontjából a lencse alsó felére is jut fény, és ez a fény is ugyanabba a képpontba gyűlik össze. A letakarás csak azt csökkenti, hogy egy képpontba mennyi fény jut. (Ha szerkesztéshez a felső részen áthaladó nevezetes sugarat használtuk, az most „nincs meg” – de a képpont helyét a lencse alsó felén átmenő sugarak ugyanúgy kijelölik.)</p>
+<p>Hasonlóan működik a fényképezőgép rekesze és a szem pupillája is: kisebb nyílásnál a kép ugyanaz marad, csak kevesebb fény jut bele.</p>
+</details>
+</div>
+
+</section>
+
+</article>
+</body>
+</html>

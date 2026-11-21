@@ -1,0 +1,938 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Áramkör, áramerősség, feszültség</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+
+<script>
+// számformázás tizedesvesszővel: TeX-be (hu) és csúszka-kijelzőbe (huT)
+function hu(x, d) { return x.toFixed(d).replace('.', '{,}'); }
+function huT(x, d) { return x.toFixed(d).replace('.', ','); }
+
+// ---- szemléletes (valósághű) rajzelemek ----
+// fekvő elem: x = bal vége, y = középvonal, w = test hossza, h = vastagság.
+// Alapállásban a − pólus (lapos vége) balra, a + pólus (kis gomb) jobbra néz; flip: fordítva.
+function cellPic(f, x, y, w, h, lab, flip) {
+  const cw = 0.28, bx = flip ? x + cw : x;
+  f.rect([bx, y - h / 2], w, h, { fill: 'gray', fillOpacity: 0.22, width: 1.6 });
+  f.rect([flip ? bx : bx + 0.7 * w, y - h / 2], 0.3 * w, h, { fill: 'orange', fillOpacity: 0.45, width: 1.6 });
+  f.rect([flip ? x : x + w, y - 0.18 * h], cw, 0.36 * h, { fill: 'gray', fillOpacity: 0.7, width: 1.4 });
+  f.text([bx + (flip ? 0.15 : 0.85) * w, y], '+', { anchor: 'c', size: 20 });
+  f.text([bx + (flip ? 0.87 : 0.13) * w, y], '-', { anchor: 'c', size: 20 });
+  if (lab) f.text([bx + 0.42 * w, y], lab, { anchor: 'c', size: 14 });
+  return flip ? { minus: [x + cw + w, y], plus: [x, y] } : { minus: [x, y], plus: [x + w + cw, y] };
+}
+// izzó: c = az üvegbúra középpontja, r = sugara; visszaadja a két érintkező helyét
+function bulbPic(f, c, r, on) {
+  const V = Fig.V, cx = c[0], cy = c[1];
+  if (on) {
+    f.circle(c, 1.55 * r, { color: 'none', fill: 'yellow', fillOpacity: 0.4 });
+    for (let k = 0; k < 9; k++) {
+      const a = 10 + k * 20;
+      f.line(V.add(c, V.polar(1.7 * r, a)), V.add(c, V.polar(2.1 * r, a)), { color: 'orange', width: 2 });
+    }
+  }
+  const glass = [];
+  for (let a = -63; a <= 243; a += 6) glass.push(V.add(c, V.polar(r, a)));
+  glass.push([cx - 0.454 * r, cy - 1.1 * r], [cx + 0.454 * r, cy - 1.1 * r]);
+  f.polygon(glass, { width: 1.6, fill: on ? 'yellow' : 'fill', fillOpacity: on ? 0.55 : 1 });
+  // izzószál a tartóhuzalokon
+  f.line([cx - 0.2 * r, cy - 1.1 * r], [cx - 0.36 * r, cy + 0.05 * r], { width: 1 });
+  f.line([cx + 0.2 * r, cy - 1.1 * r], [cx + 0.36 * r, cy + 0.05 * r], { width: 1 });
+  const fil = [];
+  for (let i = 0; i <= 10; i++) fil.push([cx - 0.36 * r + 0.072 * r * i, cy + 0.05 * r + (i % 2 ? 0.1 * r : -0.1 * r) * (i % 10 ? 1 : 0)]);
+  f.polyline(fil, { color: on ? 'orange' : 'fg', width: on ? 2.2 : 1.4 });
+  // menetes fémfoglalat és a talp csúcsa
+  f.rect([cx - 0.45 * r, cy - 1.8 * r], 0.9 * r, 0.7 * r, { fill: 'gray', fillOpacity: 0.55, width: 1.5 });
+  for (let k = 0; k < 3; k++) f.line([cx - 0.45 * r, cy - 1.7 * r + k * 0.2 * r], [cx + 0.45 * r, cy - 1.6 * r + k * 0.2 * r], { width: 1 });
+  f.polygon([[cx - 0.3 * r, cy - 1.8 * r], [cx + 0.3 * r, cy - 1.8 * r], [cx + 0.15 * r, cy - 1.95 * r], [cx - 0.15 * r, cy - 1.95 * r]], { width: 1.3, fill: 'fg' });
+  return { side: [cx - 0.45 * r, cy - 1.45 * r], tip: [cx, cy - 1.95 * r] };
+}
+// függőleges késes kapcsoló: a = forgáspont (alul), b = érintkező (felül)
+function switchPic(f, a, b, closed) {
+  const V = Fig.V;
+  f.rect([a[0] - 0.4, a[1] - 0.25], 0.8, b[1] - a[1] + 0.5, { fill: 'brown', fillOpacity: 0.18, width: 1.3, color: 'brown' });
+  const L = b[1] - a[1];
+  const end = closed ? b : V.add(a, V.polar(L, 125));
+  f.line(a, end, { width: 3.4 });
+  f.circle(end, 0.12, { fill: 'red', fillOpacity: 0.8, width: 1.2 });
+  f.point(a, { r: 4 }); f.point(b, { r: 4, hollow: !closed });
+}
+</script>
+</head>
+<body data-lesson="L1-elek-02-aramkor-aram-feszultseg">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Mikor világít az izzó?</h2>
+<p>Egy zseblámpában elemek, egy kis izzó, fémcsíkok és egy nyomógomb van. Ha megnyomod a gombot, a lámpa világít, ha elengeded, kialszik. Miért kell az elemnek mindkét végét bekötni? És mit jelent az elem oldalára írt „1,5 V”?</p>
+<p>Az <a href="../L1/L1-elek-01-elektromos-toltes.html">előző leckében</a> megismerted az elektromos töltéseket és az elektront, és láttad, hogy a fémek jó <b>vezetők</b>, a műanyagok, az üveg és a gumi pedig <b>szigetelők</b>. Most a töltéseket <b>mozgásba hozzuk</b>. Ebben a leckében megtanulod</p>
+<ul>
+  <li>mitől lesz egy áramkör „zárt”, és miért csak akkor világít az izzó;</li>
+  <li>hogyan rajzoljunk áramkört egyszerű, szabványos jelekkel;</li>
+  <li>mi az elektromos áram, mit mutat az <b>áramerősség</b> és a <b>feszültség</b>;</li>
+  <li>hogyan kell bekötni az <b>ampermérőt</b> és a <b>voltmérőt</b>.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A zárt áramkör</h2>
+<p>Építsük meg a legegyszerűbb áramkört: egy elem, egy izzó, két vezeték és egy kapcsoló. Az 1. ábra felső része azt mutatja, hogyan néz ki valóságban, az alsó része pedig ugyanezt egyszerűsített jelekkel, <b>kapcsolási rajzon</b>. Kapcsold be és ki a kapcsolót a csúszkával!</p>
+
+<figure class="fig" id="f-elso"><figcaption>1. ábra. Egyszerű áramkör: fent szemléletes rajzon, lent kapcsolási rajzon. Az izzó csak akkor világít, ha a kapcsoló zárva van.</figcaption></figure>
+<script>
+Fig.make('#f-elso', { x: [0, 13], y: [0.2, 12.6], width: 500,
+  params: { k: { min: 0, max: 1, step: 1, value: 1, label: '\\text{kapcsoló}', format: v => v ? 'zárva' : 'nyitva' } } }, (f, p) => {
+  const on = p.k === 1, W = { width: 2.5 };
+  // --- szemléletes rajz ---
+  const B = cellPic(f, 4.6, 6.6, 3.4, 1.2, '1{,}5\\,\\mathrm{V}');
+  const L = bulbPic(f, [6.5, 10.6], 0.8, on);
+  f.wire([B.minus, [2.4, 6.6], [2.4, 7.4]], W);
+  switchPic(f, [2.4, 7.4], [2.4, 8.8], on);
+  f.wire([[2.4, 8.8], [2.4, 9.44], L.side], W);
+  f.wire([L.tip, [6.5, 8.5], [10.8, 8.5], [10.8, 6.6], B.plus], W);
+  f.text([6.3, 6.0], '\\text{elem}', { anchor: 's' });
+  f.text([7.5, 10.6], '\\text{izzó}', { anchor: 'e', offset: 14 });
+  f.text([2.9, 8.1], '\\text{kapcsoló}', { anchor: 'e', offset: 6 });
+  f.text([8.6, 8.5], '\\text{vezeték}', { anchor: 'n' });
+  f.line([0.3, 5.0], [12.7, 5.0], { color: 'grid', width: 1.2, dash: '6 5' });
+  // --- kapcsolási rajz ---
+  if (on) f.circle([6.5, 4], 0.55, { color: 'none', fill: 'yellow', fillOpacity: 0.55 });
+  f.battery([10.8, 1], [2.2, 1], { label: '\\text{elem}', labelAt: 's' });
+  f.text([6.82, 1.45], '+', { anchor: 'n', offset: 2, size: 16 });
+  f.text([6.18, 1.45], '-', { anchor: 'n', offset: 2, size: 16 });
+  f.switch([2.2, 1], [2.2, 4], { closed: on, label: '\\text{kapcsoló}', labelAt: 'e' });
+  f.lamp([2.2, 4], [10.8, 4], { label: '\\text{izzó}', labelAt: 's', labelOffset: 25 });
+  f.wire([[10.8, 4], [10.8, 1]]);
+});
+</script>
+
+<p>Az izzóban egy vékony fémszál, az <b>izzószál</b> van; egyik vége a talp csúcsához, a másik a menetes foglalathoz csatlakozik. Az izzó akkor világít, ha a töltések <b>átáramlanak az izzószálon</b>, vagyis körbeérnek: az elem egyik pólusától az izzón át vissza a másik pólusig.</p>
+
+<div class="box def" data-title="Áramkör">
+  <p>Az <b>áramkör</b> részei:</p>
+  <ul>
+    <li><b>áramforrás</b> (elem, akkumulátor, tápegység): ez hajtja a töltéseket. Két kivezetése, két <b>pólusa</b> van: a pozitív ($+$) és a negatív ($-$) pólus;</li>
+    <li><b>fogyasztó</b> (izzó, motor, csengő): ebben az áram valami hasznosat végez: világít, forog, melegít;</li>
+    <li><b>vezeték</b>: szigetelő burkolatú fémhuzal (általában réz);</li>
+    <li><b>kapcsoló</b>: ezzel zárjuk vagy nyitjuk a kört.</li>
+  </ul>
+  <p>Az áramkör <b>zárt</b>, ha a töltések az áramforrás egyik pólusától megszakítás nélkül, vezetőkön át eljuthatnak a másik pólusig. Ha valahol megszakad (nyitott kapcsoló, elszakadt vezeték, szigetelő a vezetők között), az áramkör <b>nyitott</b>, és nem folyik áram.</p>
+</div>
+
+<h3>Világít, vagy nem világít?</h3>
+<p>Nézzünk meg öt bekötést! Előbb tippelj: zárt-e a kör, és átmegy-e a töltés az izzószálon? Utána állítsd a „válasz” csúszkát „mutasd” állásba!</p>
+
+<figure class="fig" id="f-esetek"><figcaption>2. ábra. Öt bekötés szemléletes és kapcsolási rajzon. A karika be nem kötött vezetékvéget jelöl.</figcaption></figure>
+<script>
+Fig.make('#f-esetek', { x: [0, 13], y: [0.2, 13.5], width: 500,
+  params: { e: { min: 1, max: 5, step: 1, value: 1, label: '\\text{eset}', format: v => v + '.' },
+            v: { min: 0, max: 1, step: 1, value: 0, label: '\\text{válasz}', format: v => v ? 'mutasd' : 'rejtve' } } }, (f, p) => {
+  const e = p.e, show = p.v === 1, on = show && e === 1, W = { width: 2.5 };
+  const Wr = show ? { width: 2.5, color: 'red' } : W;
+  const head = ['\\text{világít}', '\\text{nem világít: a kör nyitott}', '\\text{nem világít, és ez rövidzár!}',
+                '\\text{nem világít: mindkét vezeték a }{-}\\text{ póluson}', '\\text{nem világít: a szigetelő megszakítja a kört}'];
+  if (show) f.text([6.5, 13.0], '\\text{' + e + '. eset: }' + head[e - 1], { anchor: 'c', color: e === 1 ? 'green' : 'red' });
+  else f.text([6.5, 13.0], '\\text{' + e + '. eset: világít az izzó?}', { anchor: 'c' });
+  // --- szemléletes rajz ---
+  const B = cellPic(f, 4.6, 6.6, 3.4, 1.2, '1{,}5\\,\\mathrm{V}');
+  const L = bulbPic(f, [6.5, 10.6], 0.8, on);
+  const Bwire = [L.tip, [6.5, 8.5], [10.8, 8.5], [10.8, 6.6], B.plus];
+  if (e === 1) { f.wire([B.minus, [2.4, 6.6], [2.4, 9.44], L.side], W); f.wire(Bwire, W); }
+  if (e === 2) f.wire(Bwire, W);
+  if (e === 3) {
+    f.wire([B.minus, [2.4, 6.6], [2.4, L.tip[1]], L.tip], Wr); f.wire(Bwire, Wr);
+    f.point(L.tip, { r: 4.5, color: show ? 'red' : 'fg' });
+    if (show) f.text([6.6, 7.85], '\\text{a vezetékek melegszenek}', { anchor: 'c', color: 'red', size: 14 });
+  }
+  if (e === 4) {
+    f.wire([[4.6, 6.85], [2.4, 6.85], [2.4, 9.44], L.side], W);
+    f.wire([L.tip, [6.5, 8.5], [10.8, 8.5], [10.8, 5.6], [3.4, 5.6], [3.4, 6.35], [4.6, 6.35]], W);
+  }
+  if (e === 5) {
+    f.wire([B.minus, [2.4, 6.6], [2.4, 7.5]], W);
+    f.rect([2.15, 7.5], 0.5, 1.1, { fill: 'yellow', fillOpacity: 0.7, width: 1.4 });
+    f.text([2.75, 8.05], '\\text{műanyag}', { anchor: 'e', size: 15 });
+    f.wire([[2.4, 8.6], [2.4, 9.44], L.side], W); f.wire(Bwire, W);
+  }
+  f.line([0.3, 5.0], [12.7, 5.0], { color: 'grid', width: 1.2, dash: '6 5' });
+  // --- kapcsolási rajz ---
+  const hollow = q => f.point(q, { r: 4, hollow: true });
+  if (on) f.circle([6.5, 4], 0.55, { color: 'none', fill: 'yellow', fillOpacity: 0.55 });
+  if (e === 4) {
+    f.battery([8.6, 1], [4.0, 1]); hollow([8.6, 1]);
+    f.text([6.62, 1.45], '+', { anchor: 'n', offset: 2, size: 16 }); f.text([5.98, 1.45], '-', { anchor: 'n', offset: 2, size: 16 });
+    f.wire([[4.0, 1], [2.2, 1], [2.2, 4]]);
+    f.lamp([2.2, 4], [10.8, 4]);
+    f.wire([[10.8, 4], [10.8, 2.2], [3.3, 2.2], [3.3, 1]]); f.node([3.3, 1]);
+    return;
+  }
+  f.battery([10.8, 1], [2.2, 1], e === 3 && show ? { color: 'red' } : {});
+  f.text([6.82, 1.45], '+', { anchor: 'n', offset: 2, size: 16 }); f.text([6.18, 1.45], '-', { anchor: 'n', offset: 2, size: 16 });
+  if (e === 1) { f.wire([[2.2, 1], [2.2, 4]]); f.lamp([2.2, 4], [10.8, 4]); f.wire([[10.8, 4], [10.8, 1]]); }
+  if (e === 2) { hollow([2.2, 1]); f.lamp([2.2, 4], [10.8, 4]); hollow([2.2, 4]); f.wire([[10.8, 4], [10.8, 1]]); }
+  if (e === 3) {
+    f.wire([[2.2, 1], [2.2, 3.2], [10.8, 3.2], [10.8, 1]], show ? { color: 'red' } : {});
+    f.node([6.5, 3.2]); f.lamp([6.5, 3.2], [6.5, 4.7]); hollow([6.5, 4.7]);
+  }
+  if (e === 5) {
+    f.wire([[2.2, 1], [2.2, 2.0]]); hollow([2.2, 2.0]); f.wire([[2.2, 3.0], [2.2, 4]]); hollow([2.2, 3.0]);
+    f.lamp([2.2, 4], [10.8, 4]); f.wire([[10.8, 4], [10.8, 1]]);
+  }
+});
+</script>
+
+<p>Csak az 1. esetben világít az izzó. Mi a hiba a többiben?</p>
+<ol start="2">
+  <li><b>Csak egy vezeték van:</b> a kör nyitott.</li>
+  <li><b>Mindkét vezeték az izzó talpának csúcsához fut:</b> a töltések az egyik vezetékből egyenesen a másikba jutnak, az izzószálat kikerülik. Ez <b>rövidzár</b>: az áramforrás két pólusa a fogyasztót kikerülve, csak vezetéken át van összekötve. Ilyenkor nagyon erős áram folyik, a vezeték felmelegszik, az elem gyorsan lemerül. Rövidzárat <b>soha ne</b> csinálj!</li>
+  <li><b>Mindkét vezeték az elem $-$ pólusára csatlakozik:</b> egyetlen pólus nem hajtja körbe a töltéseket.</li>
+  <li><b>A vezetékbe szigetelő került:</b> a műanyag megszakítja a kört. Egy fémkulccsal a helyén az izzó világítana.</li>
+</ol>
+
+<div class="box experiment" data-title="Vezető vagy szigetelő? Próbáld ki!">
+  <p>Szükséged lesz egy $4{,}5\unit{V}$-os laposelemre, egy zseblámpaizzóra és két, kb. 20 cm-es, végén lecsupaszított vezetékre (alufóliacsíkok is jók). Kösd össze az elemet és az izzót, mint az 1. ábrán, de az egyik vezetéket vágd ketté. A két szabad vég közé szorítsd sorra: pénzérmét, gemkapcsot, radírt, ceruzabelet, fogpiszkálót. Ha az izzó világít, a tárgy vezető. (A ceruzabél gyengébben vezet: az izzó halványan világít.)</p>
+  <p><b>Csak elemmel kísérletezz!</b> A konnektor $230\unit{V}$-os feszültsége életveszélyes.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A kapcsolási rajz</h2>
+<p>A szemléletes rajz lassan készül, és bonyolult áramkörnél áttekinthetetlen. Ezért <b>kapcsolási rajzot</b> használunk: minden alkatrésznek egyszerű, az egész világon egyformán értett jele van. Ezen csak az számít, hogy <b>mi mivel van összekötve</b>.</p>
+
+<figure class="fig" id="f-jelek"><figcaption>3. ábra. A kapcsolási rajz leggyakoribb jelei. Az ellenállás jelével a következő leckében részletesen foglalkozunk.</figcaption></figure>
+<script>
+Fig.make('#f-jelek', { x: [0, 12], y: [0, 14.9], width: 480 }, f => {
+  const rows = [
+    ['elem', 'a hosszabb vonal a + pólus', (a, b, y) => { f.battery(a, b);
+      f.text([1.48, y + 0.32], '+', { anchor: 'c', size: 15 }); f.text([2.32, y + 0.32], '-', { anchor: 'c', size: 15 }); }],
+    ['telep', 'több elem egymás után kötve', (a, b) => { f.battery(a, [1.9, a[1]]); f.battery([1.9, a[1]], b); }],
+    ['vezeték', 'egyenes vonal, derékszögű sarkok', (a, b) => f.wire([a, b])],
+    ['elágazás', 'a pont: itt össze vannak kötve', (a, b, y) => { f.wire([a, b]); f.wire([[1.9, y], [1.9, y - 0.45]]); f.node([1.9, y]); }],
+    ['keresztező vezetékek', 'nincs pont: nincsenek összekötve', (a, b, y) => { f.wire([a, b]); f.wire([[1.9, y + 0.42], [1.9, y - 0.42]]); }],
+    ['kapcsoló, nyitva', 'a kör megszakad', (a, b) => f.switch(a, b)],
+    ['kapcsoló, zárva', 'a kör zárt', (a, b) => f.switch(a, b, { closed: true })],
+    ['izzó', 'fogyasztó: világít', (a, b) => f.lamp(a, b)],
+    ['motor', 'fogyasztó: forog', (a, b) => f.meter(a, b, 'M')],
+    ['ellenállás', 'általános fogyasztó', (a, b) => f.resistor(a, b)],
+    ['ampermérő', 'áramerősséget mér', (a, b) => f.meter(a, b, 'A')],
+    ['voltmérő', 'feszültséget mér', (a, b) => f.meter(a, b, 'V')],
+  ];
+  const top = 14.0, h = 1.15;
+  f.text([1.9, 14.45], '\\text{jel}', { anchor: 'c', size: 15, color: 'muted' });
+  f.text([3.8, 14.45], '\\text{neve és jelentése}', { anchor: 'e', size: 15, color: 'muted', offset: 0 });
+  f.line([0.2, top], [11.8, top], { color: 'muted', width: 1.2 });
+  rows.forEach((r, i) => {
+    const y = top - h / 2 - i * h;
+    r[2]([0.4, y], [3.4, y], y);
+    f.text([3.8, y + 0.2], '\\text{' + r[0] + '}', { anchor: 'e', offset: 0, size: 16 });
+    f.text([3.8, y - 0.25], '\\text{' + r[1] + '}', { anchor: 'e', offset: 0, size: 13, color: 'muted' });
+    f.line([0.2, y - h / 2], [11.8, y - h / 2], { color: 'grid', width: 1 });
+  });
+});
+</script>
+
+<p>A kapcsolási rajz szabályai:</p>
+<ul>
+  <li>A vezetékeket <b>egyenes vonallal</b> rajzoljuk, a sarkoknál derékszögben fordulunk. A vezeték valódi hossza és alakja nem számít.</li>
+  <li>Az összekötött vezetékek találkozásához (csomópont) <b>pontot</b> teszünk; pont nélkül keresztező vonalak nincsenek összekötve.</li>
+  <li>Az elem jelén a <b>hosszabb, vékonyabb vonal a pozitív</b>, a rövidebb, vastagabb vonal a negatív pólus.</li>
+</ul>
+
+<div class="box example" data-title="Rajzoljuk le a zseblámpát!">
+  <p>Egy zseblámpában két ceruzaelem van egymás után (az egyik $+$ pólusa a másik $-$ pólusához ér), egy izzó és egy nyomógomb. Rajzoljuk le a kapcsolási rajzát!</p>
+  <details class="solution"><p>A két elem egy telepet alkot (két elemjel egymás mellett). A telep, a nyomógomb és az izzó egyetlen körben követik egymást (4. ábra). A sorrend nem számít: ha a kapcsolót az izzó másik oldalára rajzoljuk, ugyanazt az áramkört kapjuk.</p>
+  <figure class="fig" id="f-zseblampa"><figcaption>4. ábra. A zseblámpa kapcsolási rajza: két elemből álló telep, nyomógomb és izzó egy körben.</figcaption></figure>
+  <script>
+  Fig.make('#f-zseblampa', { x: [0, 10], y: [-0.1, 5.3], width: 380 }, f => {
+    f.battery([6.5, 1], [5.0, 1]); f.battery([5.0, 1], [3.5, 1]);
+    f.text([6.0, 1.45], '+', { anchor: 'n', offset: 2, size: 16 }); f.text([4.0, 1.45], '-', { anchor: 'n', offset: 2, size: 16 });
+    f.text([5.0, 1], '\\text{telep}', { anchor: 's', offset: 22 });
+    f.wire([[6.5, 1], [8.5, 1], [8.5, 4]]);
+    f.lamp([8.5, 4], [1.5, 4], { label: '\\text{izzó}', labelAt: 'n' });
+    f.switch([1.5, 4], [1.5, 1], { closed: false, label: '\\text{nyomógomb}', labelAt: 'e' });
+    f.wire([[1.5, 1], [3.5, 1]]);
+  });
+  </script>
+  </details>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Mi az elektromos áram?</h2>
+<p>A fémekben rengeteg <b>szabad elektron</b> van: ezek nem kötődnek egy-egy atomhoz, hanem a fém belsejében cikáznak. Ez <a href="../L1/L1-hotan-01-anyag-reszecskei.html">rendezetlen mozgás</a>: összességében egyik irányba sem halad több töltés, mint a másikba, tehát nincs áram.</p>
+<p>Ha a vezetéket egy elem két pólusához kötjük, az elem „hajtani” kezdi az elektronokat: a negatív pólus taszítja, a pozitív vonzza őket. A cikázás megmarad, de rárakódik egy lassú, közös <b>sodródás</b> a $+$ pólus felé (5. ábra).</p>
+
+<figure class="fig" id="f-rendezett"><figcaption>5. ábra. Szabad elektronok (kék) egy vezetékdarabban; a szürke pöttyök a fém helyükön maradó atomjai. Indítsd el a lejátszást, majd kösd be az elemet! (A sodródást az ábra erősen felnagyítja.)</figcaption></figure>
+<script>
+Fig.make('#f-rendezett', { x: [0, 14], y: [0.6, 6.2], width: 560,
+  params: { e: { min: 0, max: 1, step: 1, value: 0, label: '\\text{elem}', format: v => v ? 'bekötve' : 'nincs bekötve' },
+            t: { min: 0, max: 10, step: 0.05, value: 1.3, label: 't', unit: 's', animate: true, speed: 1, format: v => huT(v, 1) } } }, (f, p) => {
+  const xa = 1.4, xb = 12.6, ya = 1.6, yb = 3.8, W = xb - xa;
+  f.rect([xa - 0.2, ya - 0.2], W + 0.4, yb - ya + 0.4, { fill: 'orange', fillOpacity: 0.13, color: 'brown', width: 1.6 });
+  for (let i = 0; i < 12; i++) for (let j = 0; j < 3; j++)
+    f.circle([xa + 0.45 + i * 0.93, ya + 0.35 + j * 0.75], 0.09, { color: 'none', fill: 'gray', fillOpacity: 0.6 });
+  // determinisztikus „véletlen”: ugyanahhoz az (i, k)-hoz mindig ugyanaz a szám
+  const rnd = (i, k, s) => { const z = Math.sin(i * 127.1 + k * 311.7 + s * 74.7) * 43758.5453; return z - Math.floor(z); };
+  const N = 14, T = 0.22, A = 0.5, vd = p.e ? 0.55 : 0, span = W - 1.0;
+  const wrap = x => xa + 0.5 + (((x - xa - 0.5) % span) + span) % span;
+  const zig = (i, t) => {                  // cikázás: töréspontok T másodpercenként
+    const k = Math.floor(t / T), u = t / T - k;
+    const w = kk => [A * (2 * rnd(i, kk, 1) - 1), A * (2 * rnd(i, kk, 2) - 1)];
+    const a = w(k), b = w(k + 1);
+    return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+  };
+  for (let i = 0; i < N; i++) {
+    const hx = xa + 0.5 + (i + 0.5) * span / N, hy = ya + 0.55 + (i % 3) * 0.55;
+    const pos = t => { const z = zig(i, t); return [wrap(hx - vd * t) + z[0], hy + z[1]]; };
+    // nyom: az elmúlt 0,6 s útja (a törésponttal együtt)
+    let seg = [];
+    for (let j = 12; j >= 0; j--) {
+      const tt = p.t - j * 0.05;
+      if (tt < 0) continue;
+      const q = pos(tt);
+      if (seg.length && Math.abs(q[0] - seg[seg.length - 1][0]) > 2) { f.polyline(seg, { color: 'blue', width: 1.2, opacity: 0.35 }); seg = []; }
+      seg.push(q);
+    }
+    if (seg.length > 1) f.polyline(seg, { color: 'blue', width: 1.2, opacity: 0.35 });
+    f.charge(pos(p.t), '-', { r: f.u(9) });
+  }
+  if (p.e) {
+    f.text([0.6, 2.7], '+', { anchor: 'c', size: 30, color: 'red' });
+    f.text([13.4, 2.7], '-', { anchor: 'c', size: 30, color: 'blue' });
+    f.arrow([8.6, 4.45], [5.4, 4.45], { color: 'blue', width: 2.4, label: '\\text{sodródás}', at: 'mid', labelAt: 'n', labelSize: 15 });
+    f.text([7, 5.75], '\\text{rendezetlen + rendezett mozgás: áram folyik}', { anchor: 'c', size: 15 });
+  } else {
+    f.text([7, 5.75], '\\text{csak rendezetlen mozgás: nincs áram}', { anchor: 'c', size: 15 });
+  }
+});
+</script>
+
+<div class="box def" data-title="Elektromos áram">
+  <p>Az <b>elektromos áram</b> a töltések <b>rendezett</b> (egy irányba történő) mozgása. A fémekben a szabad elektronok mozognak; a fém atomjai a helyükön maradnak.</p>
+</div>
+
+<h3>Merre folyik az áram?</h3>
+<p>Az elektronok a külső áramkörben (a vezetékekben és a fogyasztóban) az elem <b>negatív pólusától a pozitív felé</b> mozognak. A fizikusok azonban már jóval az elektron felfedezése (1897) előtt megállapodtak abban, hogy az áram irányát fordítva vesszük:</p>
+
+<div class="box law" data-title="Az áram iránya (megállapodás)">
+  <p>Az áram iránya a külső áramkörben az áramforrás <b>pozitív pólusától</b> a fogyasztón át a <b>negatív pólus</b> felé mutat. A fémekben az elektronok ezzel <b>ellentétes</b> irányban mozognak.</p>
+</div>
+
+<figure class="fig" id="f-irany"><figcaption>6. ábra. Ugyanabban az áramkörben: a megállapodás szerinti áramirány (piros) és az elektronok mozgásának iránya (kék). Váltogasd a csúszkával!</figcaption></figure>
+<script>
+Fig.make('#f-irany', { x: [0, 13], y: [-0.9, 6.0], width: 500,
+  params: { n: { min: 0, max: 2, step: 1, value: 2, label: '\\text{nyilak}', format: v => ['áram', 'elektronok', 'mindkettő'][v] } } }, (f, p) => {
+  const L = 2, R = 11, B = 1, T = 4.6;
+  f.circle([6.5, T], 0.55, { color: 'none', fill: 'yellow', fillOpacity: 0.55 });
+  f.battery([L, T], [L, B], { label: '\\text{elem}', labelAt: 'w' });
+  f.text([L + 0.45, 3.2], '+', { anchor: 'c', size: 16 }); f.text([L + 0.45, 2.45], '-', { anchor: 'c', size: 16 });
+  f.lamp([L, T], [R, T], { label: '\\text{izzó}', labelAt: 'n', labelOffset: 25 });
+  f.wire([[R, T], [R, B], [L, B]]);
+  const d = 0.45, red = { color: 'red', width: 2.2, head: 11 }, blue = { color: 'blue', width: 2.2, head: 11 };
+  if (p.n !== 1) {                         // áram: + → izzó → − (belül)
+    f.arrow([3.0, T - d], [4.8, T - d], red); f.arrow([8.2, T - d], [10.0, T - d], red);
+    f.arrow([R - d, 3.7], [R - d, 1.9], red);
+    f.arrow([8.0, B + d], [5.0, B + d], Object.assign({ label: '\\text{az áram iránya}', at: 'mid', labelAt: 'n', labelSize: 15 }, red));
+  }
+  if (p.n !== 0) {                         // elektronok: − → izzó → + (kívül)
+    f.arrow([10.0, T + d], [8.2, T + d], blue);
+    f.arrow([R + d, 1.9], [R + d, 3.7], blue);
+    f.arrow([5.0, B - d], [8.0, B - d], Object.assign({ label: '\\text{az elektronok mozgása}', at: 'mid', labelAt: 's', labelSize: 15 }, blue));
+  }
+});
+</script>
+
+<p>Ez nem okoz hibát: ha negatív töltések mennek balra, az ugyanolyan hatású, mintha pozitívak mennének jobbra.</p>
+
+<div class="box warn">
+  <p><b>Gyakori tévhit:</b> „Az izzó elhasználja az áramot, ezért az izzó után kevesebb áram folyik vissza az elembe.” <b>Nem így van!</b> Amennyi töltés belép az izzóba, ugyanannyi lép ki belőle. Ami „elfogy”, az az elem <i>energiája</i>, amelyből az izzó fényt és hőt készít. (Ezt hamarosan méréssel is ellenőrizzük.)</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az áramerősség</h2>
+<p>Az áram lehet „gyenge” vagy „erős”, mint egy patak vagy egy folyó. Attól függ, mennyi töltés halad át adott idő alatt a vezető egy képzeletbeli metszetén (ez a vezeték <b>keresztmetszete</b>).</p>
+
+<p>A töltés mértékegysége a <b>coulomb</b> (ejtsd: kulomb), jele $\mathrm{C}$. $1\unit{C}$ töltést kb. 6,24 trillió ($6\,240\,000\,000\,000\,000\,000$) elektron hordoz együtt, ezért a 7. ábrán egy kék pötty egy hatalmas, $1\unit{C}$ töltésű „elektroncsomag”.</p>
+
+<figure class="fig" id="f-aram"><figcaption>7. ábra. Az áramerősség szemléltetése. Minden pötty 1 C töltésű elektroncsomag; a $t = 0$ óta átjutottak halványak. Indítsd el a lejátszást!</figcaption></figure>
+<script>
+Fig.make('#f-aram', { x: [0, 14], y: [0, 6.2], width: 560,
+  params: { I: { min: 1, max: 4, step: 1, value: 2, label: 'I', unit: 'A' },
+            t: { min: 0, max: 8, step: 0.1, value: 3, label: 't', unit: 's', animate: true, speed: 1, format: v => huT(v, 1) } } }, (f, p) => {
+  f.rect([0.5, 1.6], 13, 1.6, { fill: 'orange', fillOpacity: 0.13, color: 'brown', width: 1.6 });
+  const v = p.I;                                   // 1 egység = két szomszédos pötty távolsága
+  for (let k = -12; k <= 60; k++) {
+    const x = 7 + k - v * p.t;                     // t = 0-kor a k = 0 pötty épp a síkon van
+    if (x < 0.85 || x > 13.15) continue;
+    const passed = k >= 1 && x < 7 - 1e-9;
+    if (passed) f.group(g => g.charge([x, 2.4], '-'), { opacity: 0.35 });
+    else f.charge([x, 2.4], '-');
+  }
+  f.ellipse([7, 2.4], 0.3, 0.95, { color: 'purple', width: 2.2, dash: '6 4' });
+  f.text([7, 1.6], '\\text{keresztmetszet}', { anchor: 's', color: 'purple', size: 15 });
+  const n = Math.floor(v * p.t + 1e-9);
+  f.text([7, 5.7], 't = ' + hu(p.t, 1) + '\\unit{s}\\text{ alatt átjutott } ' + n + '\\text{ pötty: } Q = ' + n + '\\unit{C}', { anchor: 'c', size: 16 });
+  f.text([7, 5.0], 'I\\cdot t = ' + p.I + '\\unit{A}\\cdot ' + hu(p.t, 1) + '\\unit{s} = ' + hu(p.I * p.t, 1) + '\\unit{C}', { anchor: 'c', size: 15, color: 'muted' });
+  f.arrow([5.4, 3.8], [1.4, 3.8], { color: 'blue', label: '\\text{az elektronok mozgása}', at: 'mid', labelAt: 'n', labelSize: 15 });
+  f.arrow([9.8, 0.85], [13.0, 0.85], { color: 'red', width: 2.4, label: '\\text{az áram iránya}', at: 'mid', labelAt: 's', labelSize: 15 });
+  f.charge([1.0, 0.75], '-');
+  f.text([1.25, 0.75], '= 1\\unit{C}', { anchor: 'e', size: 15 });
+});
+</script>
+
+<p>Ha a csúszkán $I = 2\unit{A}$ áll, másodpercenként 2 pötty, azaz $2\unit{C}$ töltés jut át; $3\unit{s}$ alatt $6\unit{C}$. (Egész pöttyöket számolunk, ezért ez csak egész másodperceknél egyezik pontosan az $I\cdot t$ értékkel.)</p>
+
+<div class="box def" data-title="Áramerősség">
+  <p>Az <b>áramerősség</b> megmutatja, mennyi töltés halad át a vezető keresztmetszetén egy másodperc alatt. Ha $t$ idő alatt $Q$ töltés halad át, akkor</p>
+  $$I = \frac{Q}{t}.$$
+  <p>Jele: $I$. Mértékegysége az <b>amper</b>, jele $\mathrm{A}$:</p>
+  $$1\unit{A} = 1\unit{\frac{C}{s}}.$$
+  <p>Az áramerősség $1\unit{A}$, ha a vezető keresztmetszetén másodpercenként $1\unit{C}$ töltés halad át.</p>
+</div>
+
+<p>A képlet olyan, mint a <a href="../L1/L1-mech-02-egyenletes-mozgas.html">sebesség</a> $v = s/t$ képlete. Kis áramoknál a <a href="../L1/L1-mat-01-mertekegysegek-atvaltas.html">milli- előtagot</a> használjuk:</p>
+$$1\unit{mA} = 0{,}001\unit{A},\qquad 1\unit{A} = 1000\unit{mA}.$$
+
+<table>
+  <tr><th>Mi?</th><th>Áramerősség (körülbelül)</th></tr>
+  <tr><td>LED-es jelzőfény</td><td>$20\unit{mA} = 0{,}02\unit{A}$</td></tr>
+  <tr><td>zseblámpaizzó</td><td>$0{,}3\unit{A}$</td></tr>
+  <tr><td>mobiltelefon töltése</td><td>$1$–$2\unit{A}$</td></tr>
+  <tr><td>az autó indítómotorja</td><td>$100$–$200\unit{A}$</td></tr>
+  <tr><td>villám (egy pillanatra)</td><td>több tízezer amper</td></tr>
+</table>
+
+<div class="box example" data-title="Mekkora az áramerősség?">
+  <p>Egy kis motor vezetékének keresztmetszetén 1 perc alatt $30\unit{C}$ töltés halad át. Mekkora az áramerősség?</p>
+  <p><b>Megoldás.</b> Ismert: $Q = 30\unit{C}$, $t = 1\unit{perc} = 60\unit{s}$. Keresett: $I$.</p>
+  $$I = \frac{Q}{t} = \frac{30\unit{C}}{60\unit{s}} = 0{,}5\unit{A}.$$
+</div>
+
+<div class="box example" data-title="Mennyi töltés halad át?">
+  <p>Egy zseblámpaizzón $0{,}3\unit{A}$ erősségű áram folyik. Mennyi töltés halad át rajta 10 perc alatt?</p>
+  <p><b>Megoldás.</b> Ismert: $I = 0{,}3\unit{A}$, $t = 10\unit{perc} = 600\unit{s}$. Keresett: $Q$. Az $I = Q/t$ képletet <a href="../L1/L1-mat-03-kepletek-atrendezese.html">átrendezzük</a>: mindkét oldalt megszorozzuk $t$-vel.</p>
+  $$Q = I\cdot t = 0{,}3\unit{A}\cdot 600\unit{s} = 180\unit{C}.$$
+  <p><b>Ellenőrzés:</b> $180\unit{C} : 600\unit{s} = 0{,}3\unit{A}$. ✓</p>
+</div>
+
+<div class="box note">
+  <p><b>Lassú elektronok:</b> a vezetékben az elektronok csak kb. tized millimétert sodródnak másodpercenként. A lámpa mégis azonnal kigyullad, mert a vezeték tele van szabad elektronokkal, és a kapcsoló zárásakor a kör minden pontján egyszerre indulnak el.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az áramerősség mérése: az ampermérő</h2>
+<p>Az áramerősséget <b>ampermérővel</b> mérjük. A mérendő áramnak <b>át kell folynia</b> a műszeren, ezért a kört megszakítjuk, és a műszert a résbe iktatjuk. Így az áram egymás után halad át a fogyasztón és a műszeren: ez a <b>soros</b> kapcsolás.</p>
+
+<div class="box law" data-title="Az ampermérő bekötése">
+  <p>Az ampermérőt <b>sorosan</b> kötjük a fogyasztóval, így ugyanaz az áram folyik át rajta, mint a fogyasztón.</p>
+</div>
+
+<p>Hová tegyük az ampermérőt: az izzó elé vagy mögé? Vizsgáld meg a csúszkával!</p>
+
+<figure class="fig" id="f-ampermero"><figcaption>8. ábra. Az ampermérő négy lehetséges helye; a műszer mindig sorosan van bekötve. A piros nyilak az áram irányát jelzik.</figcaption></figure>
+<script>
+Fig.make('#f-ampermero', { x: [0, 13], y: [0.1, 5.6], width: 500,
+  params: { h: { min: 1, max: 4, step: 1, value: 1, label: '\\text{hely}', format: v => v + '.' } } }, (f, p) => {
+  const L = 1.6, R = 10.6, B = 1, T = 4.6, rd = '0{,}25\\unit{A}', h = p.h;
+  f.circle([6.1, T], 0.55, { color: 'none', fill: 'yellow', fillOpacity: 0.55 });
+  f.battery([L, T], [L, B], { label: '\\text{elem}', labelAt: 'w' });
+  f.text([2.05, 3.2], '+', { anchor: 'c', size: 16 }); f.text([2.05, 2.45], '-', { anchor: 'c', size: 16 });
+  f.lamp([4.6, T], [7.6, T], { label: '\\text{izzó}', labelAt: 'n', labelOffset: 25 });
+  f.switch([7.6, B], [4.6, B], { closed: true, label: '\\text{kapcsoló}', labelAt: 's' });
+  f.wire([[4.6, B], [L, B]]);
+  if (h === 2) f.meter([L, T], [4.6, T], 'A', { label: rd, labelAt: 'n' }); else f.wire([[L, T], [4.6, T]]);
+  if (h === 3) f.meter([7.6, T], [R, T], 'A', { label: rd, labelAt: 'n' }); else f.wire([[7.6, T], [R, T]]);
+  if (h === 1) f.meter([R, T], [R, B], 'A', { label: rd, labelAt: 'e' }); else f.wire([[R, T], [R, B]]);
+  if (h === 4) f.meter([R, B], [7.6, B], 'A', { label: rd, labelAt: 's' }); else f.wire([[R, B], [7.6, B]]);
+  const ar = { color: 'red', width: 1.8, head: 9 };
+  f.arrow([5.2, 3.95], [7.0, 3.95], ar);
+  f.arrow([9.95, 3.6], [9.95, 2.0], ar);
+  f.arrow([7.0, 1.65], [5.2, 1.65], ar);
+});
+</script>
+
+<p>Az ampermérő mindegyik helyen ugyanannyit, $0{,}25\unit{A}$-t mutat: a töltések sehol sem fogynak el és nem gyűlnek fel, ezért minden keresztmetszeten ugyanannyi töltés halad át másodpercenként. <b>Egy elágazás nélküli áramkörben mindenhol ugyanakkora az áramerősség.</b></p>
+
+<div class="box warn">
+  <p><b>Az ampermérőt soha ne kösd a fogyasztó mellé, vagyis a fogyasztó két kivezetésére (ezt hamarosan párhuzamos kapcsolásnak fogjuk hívni), és soha ne kösd közvetlenül az elem két pólusára!</b> Az ampermérő szinte nem akadályozza a töltések áramlását, ezért a töltések a fogyasztó helyett a műszeren át rohannak: a fogyasztó nem működik, és ha nincs más fogyasztó a körben, rövidzár keletkezik, a műszer tönkremehet.</p>
+</div>
+
+<div class="box note">
+  <p><b>Mire figyelj méréskor?</b></p>
+  <ul>
+    <li>A műszer $+$ kivezetését az áramforrás $+$ pólusa felőli oldalra kösd (fordítva a mutató visszafelé térne ki).</li>
+    <li>A műszernek <b>méréshatára</b> van. Ha nem tudod, mekkora lesz az áram, a legnagyobb méréshatárral kezdd.</li>
+  </ul>
+</div>
+
+<div class="box history">
+  <p>Az amper <b>André-Marie Ampère</b> francia, a volt <b>Alessandro Volta</b> olasz fizikus nevét őrzi. Volta 1800-ban építette az első elemet réz- és cinklemezekből, köztük sós vizes posztóval.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A feszültség</h2>
+<p>A töltéseket az áramforrás hajtja körbe. Egy ceruzaelemre kötött izzó halványan pislákol, egy laposelemre kötve fényesen világít: a laposelem erősebben hajt. Ezt a „hajtóerőt” a <b>feszültség</b> jellemzi.</p>
+
+<div class="box def" data-title="Feszültség">
+  <p>A <b>feszültség</b> megmutatja, milyen erősen hajtja az áramforrás a töltéseket az áramkörben. Jele: $U$. Mértékegysége a <b>volt</b>, jele $\mathrm{V}$.</p>
+  <p>A feszültség mindig <b>két pont között</b> van: például az elem két pólusa között, vagy az izzó két kivezetése között.</p>
+  <p>Egy fogyasztó két kivezetése közötti feszültség azt mutatja, mekkora „hajtás” jut az áramkörnek erre a szakaszára, vagyis mennyire „nyomja át” az elem a töltéseket a fogyasztón. (A vízkörben ez a turbina két oldala közötti nyomáskülönbség, l. a 11. ábrát.)</p>
+</div>
+
+<p>Az elemre írt „1,5 V” azt jelenti, hogy két pólusa között $1{,}5\unit{V}$ a feszültség. Előtagokkal: $1\unit{kV} = 1000\unit{V}$, $1\unit{mV} = 0{,}001\unit{V}$.</p>
+
+<table>
+  <tr><th>Áramforrás</th><th>Feszültség (körülbelül)</th></tr>
+  <tr><td>ceruzaelem</td><td>$1{,}5\unit{V}$</td></tr>
+  <tr><td>laposelem</td><td>$4{,}5\unit{V}$</td></tr>
+  <tr><td>USB-töltő</td><td>$5\unit{V}$</td></tr>
+  <tr><td>autóakkumulátor</td><td>$12\unit{V}$</td></tr>
+  <tr><td>konnektor (hálózat)</td><td>$230\unit{V}$</td></tr>
+  <tr><td>nagyfeszültségű távvezeték</td><td>akár $400\unit{kV} = 400\,000\unit{V}$</td></tr>
+</table>
+
+<h3>Elemek egymás után: a telep</h3>
+<p>Ha több elemet úgy kötünk egymás után, hogy az egyik $+$ pólusa a következő $-$ pólusához csatlakozik, a feszültségük <b>összeadódik</b>. Az így kapott áramforrás a <b>telep</b>. A laposelem is ilyen: belsejében három $1{,}5\unit{V}$-os cella van egymás után kötve:</p>
+$$1{,}5\unit{V} + 1{,}5\unit{V} + 1{,}5\unit{V} = 3\cdot 1{,}5\unit{V} = 4{,}5\unit{V}.$$
+
+<figure class="fig" id="f-telep"><figcaption>9. ábra. Egymás után kötött elemek, lent a kapcsolási rajzuk. A nyilak mutatják, merre hajt egy-egy elem. Fordíts meg egy elemet!</figcaption></figure>
+<script>
+Fig.make('#f-telep', { x: [0, 13], y: [-0.1, 6.0], width: 520,
+  params: { n: { min: 1, max: 4, step: 1, value: 3, label: '\\text{elemek száma}', format: v => v + ' db' },
+            r: { min: 0, max: 1, step: 1, value: 0, label: '\\text{fordított elem}', format: v => v ? 'van' : 'nincs' } } }, (f, p) => {
+  const n = p.n, fl = i => p.r === 1 && n >= 2 && i === 1;   // a 2. elemet fordítjuk meg
+  const w = 2.4, cw = 0.28, step = w + cw, x0 = 6.5 - n * step / 2, yc = 4.0;
+  const fmtV = x => Number.isInteger(x) ? String(x) : hu(x, 1);
+  let sum = 0;
+  const terms = [];
+  for (let i = 0; i < n; i++) {
+    const x = x0 + i * step, flip = fl(i);
+    cellPic(f, x, yc, w, 1.0, null, flip);
+    f.text([x + step / 2, yc - 0.5], '1{,}5\\unit{V}', { anchor: 's', size: 14, color: 'muted' });
+    const a = [x + 0.45, yc + 0.95], b = [x + step - 0.45, yc + 0.95];
+    f.arrow(flip ? b : a, flip ? a : b, { color: flip ? 'red' : 'green', width: 2.4 });
+    sum += flip ? -1.5 : 1.5;
+    terms.push((i ? (flip ? ' - ' : ' + ') : '') + '1{,}5');
+  }
+  // kapcsolási rajz: a telep jele
+  const ys = 1.7, sw = 1.3, s0 = 6.5 - n * sw / 2;
+  f.wire([[2.0, ys], [s0, ys]]); f.wire([[s0 + n * sw, ys], [11.0, ys]]);
+  for (let i = 0; i < n; i++) f.battery([s0 + (i + 1) * sw, ys], [s0 + i * sw, ys], { flip: fl(i) });
+  f.point([2.0, ys], { r: 4, hollow: true }); f.point([11.0, ys], { r: 4, hollow: true });
+  f.text([6.5, 0.35], 'U = ' + terms.join('') + (n > 1 ? ' = ' + fmtV(sum) : '') + '\\unit{V}', { anchor: 'c', size: 16 });
+  if (p.r === 1 && n === 1) f.text([6.5, 5.6], '\\text{egy elemnél nincs mivel szemben hajtania}', { anchor: 'c', size: 14, color: 'muted' });
+});
+</script>
+
+<div class="box example" data-title="Hány elem kell?">
+  <p>Egy játékautóhoz $6\unit{V}$-os telep kell. Hány darab $1{,}5\unit{V}$-os ceruzaelemet kell egymás után beletenni?</p>
+  <p><b>Megoldás.</b> Annyi elem kell, ahányszor $1{,}5\unit{V}$ megvan a $6\unit{V}$-ban:</p>
+  $$6\unit{V} : 1{,}5\unit{V} = 4.$$
+  <p>Tehát <b>4 elem</b> kell. Ellenőrzés: $4\cdot 1{,}5\unit{V} = 6\unit{V}$. ✓ A fordítva betett elem a többivel szemben hajt (9. ábra), és a telep feszültsége kisebb lesz.</p>
+</div>
+
+<div class="box note">
+  <p><b>Kitekintés:</b> $1{,}5\unit{V}$ feszültségnél minden coulomb töltés $1{,}5\unit{J}$ <a href="../L1/L1-mech-11-munka-energia-teljesitmeny.html">energiát</a> visz az elemtől a fogyasztóba, $4{,}5\unit{V}$-nál már $4{,}5\unit{J}$-t.</p>
+</div>
+
+<div class="box warn">
+  <p><b>A feszültség nem ugyanaz, mint az áram!</b> Egy polcon fekvő elemnek is $1{,}5\unit{V}$ a feszültsége, pedig nem folyik belőle áram. Helyesen: „az izzó <i>két vége között</i> $4{,}5\unit{V}$ a feszültség” és „az izzón <i>átfolyik</i> $0{,}3\unit{A}$ áram”; a feszültség nem „folyik”.</p>
+</div>
+
+<div class="box warn">
+  <p><b>Életveszély!</b> A konnektor $230\unit{V}$-os feszültsége halálos lehet. Ne dugj bele semmit, ne nyúlj sérült vezetékhez, és ne használj elektromos eszközt vizes kézzel!</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A feszültség mérése: a voltmérő</h2>
+<p>A feszültséget <b>voltmérővel</b> mérjük. A voltmérő két kivezetését arra a két pontra kötjük, amelyek között mérni akarunk, például a fogyasztó két kivezetésére. A kört nem kell megszakítani: a voltmérő a fogyasztó „mellé” kerül. Ez a <b>párhuzamos</b> kapcsolás.</p>
+
+<div class="box law" data-title="A voltmérő bekötése">
+  <p>A voltmérőt <b>párhuzamosan</b> kötjük azzal az alkatrésszel, amelynek a feszültségét mérjük: a műszer két kivezetését az alkatrész két kivezetésére kapcsoljuk.</p>
+</div>
+
+<figure class="fig" id="f-voltmero"><figcaption>10. ábra. A voltmérő mindig két pont közé, párhuzamosan kerül.</figcaption></figure>
+<script>
+Fig.make('#f-voltmero', { x: [0, 13.4], y: [-0.55, 7.2], width: 500,
+  params: { h: { min: 1, max: 3, step: 1, value: 1, label: '\\text{mit mérünk?}', format: v => ['', 'izzó', 'elem', 'vezeték'][v] } } }, (f, p) => {
+  const L = 1.6, R = 10.6, B = 1.6, T = 4.4, h = p.h;
+  f.circle([6.1, T], 0.55, { color: 'none', fill: 'yellow', fillOpacity: 0.55 });
+  f.battery([R, B], [L, B], { label: '\\text{elem}', labelAt: 'n' });
+  f.text([6.42, 0.95], '+', { anchor: 'c', size: 16 }); f.text([5.78, 0.95], '-', { anchor: 'c', size: 16 });
+  f.lamp([L, T], [R, T], { label: '\\text{izzó}', labelAt: 's', labelOffset: 25 });
+  f.wire([[L, B], [L, T]]); f.wire([[R, B], [R, T]]);
+  const vc = 'purple';
+  if (h === 1) {
+    f.wire([[4.6, T], [4.6, 6.0]], { color: vc }); f.wire([[7.6, T], [7.6, 6.0]], { color: vc });
+    f.meter([4.6, 6.0], [7.6, 6.0], 'V', { label: '4{,}5\\unit{V}', labelAt: 'n', labelColor: vc });
+    f.node([4.6, T]); f.node([7.6, T]);
+  }
+  if (h === 2) {
+    f.wire([[4.6, B], [4.6, 0.1]], { color: vc }); f.wire([[7.6, B], [7.6, 0.1]], { color: vc });
+    f.meter([4.6, 0.1], [7.6, 0.1], 'V', { color: vc });
+    f.text([7.9, 0.1], '4{,}5\\unit{V}', { anchor: 'e', color: vc });
+    f.node([4.6, B]); f.node([7.6, B]);
+  }
+  if (h === 3) {
+    f.wire([[R, 3.8], [11.9, 3.8]], { color: vc }); f.wire([[R, 2.2], [11.9, 2.2]], { color: vc });
+    f.meter([11.9, 3.8], [11.9, 2.2], 'V');
+    f.text([11.9, 3.0], '0\\unit{V}', { anchor: 'e', offset: 20, color: vc });
+    f.node([R, 3.8]); f.node([R, 2.2]);
+  }
+});
+</script>
+
+<p>Mit tanulhatunk az ábrából?</p>
+<ul>
+  <li>Az elem két pólusa között $4{,}5\unit{V}$ a feszültség (ez egy laposelem).</li>
+  <li>Az izzó két kivezetése között is $4{,}5\unit{V}$: az elem teljes „hajtása” az izzóra jut. (Valódi mérésnél kicsit kevesebbet mérnénk.)</li>
+  <li>Egy vezetékdarab két vége között (szinte) $0\unit{V}$: a jó vezetőn szinte semmilyen hajtás nem kell.</li>
+</ul>
+
+<div class="box warn">
+  <p><b>A voltmérőt ne kösd sorosan!</b> A voltmérő szinte nem enged át áramot, ezért sorosan bekötve a körben szinte megszűnik az áram: az izzó nem világít, a műszer nagyjából az elem feszültségét mutatja. Baj nem történik, de rossz a mérés.</p>
+</div>
+
+<table>
+  <tr><th>Ampermérő</th><th>Voltmérő</th></tr>
+  <tr><td>áramerősséget ($I$) mér, amperben ($\mathrm{A}$)</td><td>feszültséget ($U$) mér, voltban ($\mathrm{V}$)</td></tr>
+  <tr><td><b>sorosan</b> kötjük: a kört megszakítjuk, és a műszert beiktatjuk</td><td><b>párhuzamosan</b> kötjük: a két pontra, amelyek között mérünk</td></tr>
+  <tr><td>a teljes mérendő áram átfolyik rajta</td><td>szinte semmi áram nem folyik át rajta</td></tr>
+</table>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Vízkör-analógia</h2>
+<p>Az áramot nem látjuk, ezért segít, ha zárt csőben körbeáramló vízhez hasonlítjuk. A 11. ábrán egy <b>szivattyú</b> hajtja körbe a vizet, amely megforgat egy <b>turbinát</b> (vízkereket); a csőben egy <b>csap</b> is van.</p>
+
+<figure class="fig" id="f-vizkor"><figcaption>11. ábra. Vízkör. A cső színe a nyomást mutatja (piros: nagy, kék: kis), a négy kis óra nyomásmérő. Állítsd a szivattyút és a csapot, és indítsd el a lejátszást!</figcaption></figure>
+<script>
+Fig.make('#f-vizkor', { x: [0, 14], y: [-0.3, 8.8], width: 560,
+  params: { q: { min: 0, max: 3, step: 1, value: 2, label: '\\text{szivattyú}', format: v => ['ki', 'gyenge', 'közepes', 'erős'][v] },
+            c: { min: 0, max: 1, step: 1, value: 1, label: '\\text{csap}', format: v => v ? 'nyitva' : 'zárva' },
+            t: { min: 0, max: 20, step: 0.1, value: 2, label: 't', unit: 's', animate: true, speed: 1, format: v => huT(v, 1) } } }, (f, p) => {
+  const V = Fig.V;
+  const x0 = 2, x1 = 12, y0 = 1.5, y1 = 7;
+  const P = [7, y0], Tu = [7, y1], Va = [x0, 4.25];
+  const flow = p.c === 1 ? 0.55 * p.q : 0;          // a víz sebessége (egység/s)
+  // a körpálya pontjai ívhossz szerint: alul balról jobbra, fel, felül balra, le
+  const Lb = x1 - x0, Ls = y1 - y0, Ltot = 2 * (Lb + Ls);
+  const at = s => {
+    s = ((s % Ltot) + Ltot) % Ltot;
+    if (s < Lb) return [x0 + s, y0];
+    if (s < Lb + Ls) return [x1, y0 + s - Lb];
+    if (s < 2 * Lb + Ls) return [x1 - (s - Lb - Ls), y1];
+    return [x0, y1 - (s - 2 * Lb - Ls)];
+  };
+  // a cső s0 → s1 szakasza (a sarkokkal együtt)
+  const pipe = (s0, s1, color) => {
+    const pts = [at(s0)];
+    for (let k = 0; k < 3; k++) for (const c of [0, Lb, Lb + Ls, 2 * Lb + Ls]) {
+      const s = c + k * Ltot;
+      if (s > s0 && s < s1) pts.push(at(s));
+    }
+    pts.push(at(s1));
+    f.polyline(pts, { color, width: 20, opacity: 0.22, cap: 'butt' });
+  };
+  const sP = 5, sT = Lb + Ls + 5, sV = 2 * Lb + Ls + (y1 - Va[1]);
+  const sEnd = p.c ? sT : sV;                      // eddig tart a nagy nyomású szakasz
+  if (p.q > 0) { pipe(sP, sEnd, 'red'); pipe(sEnd, sP + Ltot, 'blue'); }
+  else f.polygon([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], { color: 'blue', width: 20, opacity: 0.22 });
+  // nyomásmérők: lev = 1 nagy, 0 kis nyomás
+  const gauge = (base, c, lev) => {
+    f.line(base, c, { width: 3, color: 'muted' });
+    f.circle(c, 0.42, { fill: 'fill', width: 1.6 });
+    f.arc(c, 0.3, 30, 150, { width: 1, color: 'muted' });
+    const col = p.q === 0 ? 'fg' : lev ? 'red' : 'blue';
+    f.line(c, V.add(c, V.polar(0.33, p.q === 0 ? 150 : lev ? 40 : 140)), { color: col, width: 2.2 });
+    f.point(c, { r: 2 });
+  };
+  const N = 40;
+  for (let i = 0; i < N; i++) {
+    const q = at(i * Ltot / N + flow * p.t);
+    if (V.len(V.sub(q, P)) < 1.0 || V.len(V.sub(q, Tu)) < 1.0 || V.len(V.sub(q, Va)) < 0.6) continue;
+    f.point(q, { r: 3.2, color: 'blue' });
+  }
+  // nyomásmérők a turbina és a csap két oldalán
+  gauge([8.9, y1], [8.9, y1 + 1.15], 1);                 // turbina előtt
+  gauge([5.1, y1], [5.1, y1 + 1.15], p.c ? 0 : 1);       // turbina után
+  gauge([x0, 5.7], [x0 - 1.15, 5.7], p.c ? 0 : 1);       // csap előtt
+  gauge([x0, 2.8], [x0 - 1.15, 2.8], 0);                 // csap után
+  // szivattyú
+  f.circle(P, 0.85, { fill: 'fill', width: 2 });
+  const a = -70 * p.q * p.t;
+  for (let k = 0; k < 4; k++) f.line(V.add(P, V.polar(0.15, a + 90 * k)), V.add(P, V.polar(0.7, a + 90 * k + 30)), { width: 2.2, color: 'teal' });
+  f.point(P, { r: 3.5 });
+  f.text([7, y0 - 0.85], '\\text{szivattyú}', { anchor: 's' });
+  // turbina
+  f.circle(Tu, 0.85, { fill: 'fill', width: 2 });
+  const b = -60 * flow * p.t;
+  for (let k = 0; k < 6; k++) f.line(Tu, V.add(Tu, V.polar(0.78, b + 60 * k)), { width: 2, color: 'brown' });
+  f.circle(Tu, 0.2, { fill: 'brown', fillOpacity: 1, width: 1 });
+  f.text([7, y1 + 0.85], '\\text{turbina}', { anchor: 'n' });
+  // csap
+  const vf = p.c ? 'fill' : 'fg';
+  f.polygon([[x0 - 0.42, 4.8], [x0 + 0.42, 4.8], Va], { fill: vf, width: 1.8 });
+  f.polygon([[x0 - 0.42, 3.7], [x0 + 0.42, 3.7], Va], { fill: vf, width: 1.8 });
+  f.text([x0 + 0.45, 4.25], '\\text{csap (' + (p.c ? 'nyitva' : 'zárva') + ')}', { anchor: 'e' });
+  // nyomások és áramlás
+  if (p.q > 0) {
+    f.text([x1 - 0.45, 5.5], '\\text{nagy nyomás}', { anchor: 'w', color: 'red' });
+    f.text([x0 + 0.45, 2.45], '\\text{kis nyomás}', { anchor: 'e', color: 'blue' });
+    if (!p.c) f.text([x0 + 0.45, 5.95], '\\text{nagy nyomás}', { anchor: 'e', color: 'red' });
+  }
+  if (flow > 0) {
+    const hd = { color: 'blue', width: 2.6, head: 13 };
+    f.arrow([9.4, y0 - 0.6], [10.6, y0 - 0.6], hd); f.arrow([x1 + 0.6, 3.6], [x1 + 0.6, 4.8], hd);
+    f.arrow([4.0, y1 + 0.6], [2.8, y1 + 0.6], hd);
+  }
+  f.text([7, 3.5], flow > 0 ? '\\text{a víz áramlik}' : '\\text{a víz áll}', { anchor: 'c', color: 'muted' });
+});
+</script>
+
+<p>Ha a szivattyú erősebben hajt, a víz gyorsabban áramlik, a turbina gyorsabban forog. Nyitott csapnál a nyomás a turbinán esik le, ahogy a feszültség az izzón. Ha a csapot elzárod, a víz <b>mindenhol egyszerre</b> megáll, de a nyomáskülönbség megmarad: most a csap két oldala között van. Ugyanígy nyitott kapcsolónál nem folyik áram, de az elem feszültsége megvan, és a kapcsoló két érintkezője között mérhető.</p>
+
+<table>
+  <tr><th>Vízkör</th><th>Áramkör</th></tr>
+  <tr><td>szivattyú</td><td>áramforrás (elem)</td></tr>
+  <tr><td>cső</td><td>vezeték</td></tr>
+  <tr><td>turbina (vízkerék)</td><td>fogyasztó (izzó, motor)</td></tr>
+  <tr><td>csap</td><td>kapcsoló</td></tr>
+  <tr><td>a víz körbeáramlása</td><td>elektromos áram</td></tr>
+  <tr><td>a csövön másodpercenként átfolyó víz mennyisége</td><td>áramerősség</td></tr>
+  <tr><td>a két pont közti <a href="../L1/L1-mech-06-nyomas.html">nyomáskülönbség</a>, amely hajtja a vizet</td><td>feszültség</td></tr>
+  <tr><td>vízóra: a csőbe építjük, a víz átfolyik rajta</td><td>ampermérő: sorosan</td></tr>
+  <tr><td>nyomásmérő: a két pontra csatlakoztatjuk</td><td>voltmérő: párhuzamosan</td></tr>
+</table>
+
+<div class="box note">
+  <p>Az analógia megmutatja, miért nem „fogy el” az áram: a turbina után ugyanannyi víz folyik tovább, mint amennyi beléje folyt; a turbina a víz <i>munkavégző képességét</i> használja fel, nem magát a vizet. <b>De minden hasonlat sántít:</b> az elvágott vezetékből a töltések nem „folynak ki”, egyszerűen megáll az áram.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li>Az <b>áramkör</b> részei: <b>áramforrás</b> (két pólusa van: $+$ és $-$), <b>fogyasztó</b>, <b>vezeték</b> és <b>kapcsoló</b>. Áram csak <b>zárt</b> áramkörben folyik.</li>
+  <li><b>Rövidzár</b>: a két pólus a fogyasztót kikerülve, csak vezetékkel van összekötve. Veszélyes!</li>
+  <li>A <b>kapcsolási rajz</b> egyszerű, szabványos jelekkel mutatja, mi mivel van összekötve (3. ábra).</li>
+  <li>Az <b>elektromos áram</b> a töltések rendezett mozgása. A fémekben a szabad elektronok mozognak, a $-$ pólustól a $+$ felé; az áram <b>iránya</b> megállapodás szerint a $+$ pólustól a fogyasztón át a $-$ pólus felé mutat.</li>
+  <li>Az <b>áramerősség</b> az egy másodperc alatt átáramló töltés: $I = \dfrac{Q}{t}$, mértékegysége az amper: $1\unit{A} = 1\unit{C/s}$. Elágazás nélküli körben mindenhol ugyanakkora.</li>
+  <li>A <b>feszültség</b> ($U$) az áramforrás „hajtóereje”; mindig két pont között van. Mértékegysége a volt ($\mathrm{V}$). Egymás után kötött elemek feszültsége összeadódik.</li>
+  <li><b>Ampermérő</b>: sorosan (a kört megszakítva). <b>Voltmérő</b>: párhuzamosan (a két pontra).</li>
+  <li><b>Vízkör</b>: szivattyú ↔ elem, turbina ↔ fogyasztó, csap ↔ kapcsoló, nyomáskülönbség ↔ feszültség.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="A zseblámpa részei">
+  <p>Egy zseblámpában a következő részek vannak: két ceruzaelem, egy izzó, egy nyomógomb, egy rugó és két fémcsík, valamint egy műanyag tok. Melyik rész az áramkör melyik eleme (áramforrás, fogyasztó, vezeték, kapcsoló)? Melyik rész nem tartozik az áramkörhöz? Miért fémből van a rugó, és miért műanyagból a tok?</p>
+  <details class="hint"><p>Gondold végig, min halad át a töltés az elem egyik pólusától a másikig!</p></details>
+  <details class="solution">
+    <p><b>Áramforrás</b>: a két ceruzaelem (telep); <b>fogyasztó</b>: az izzó; <b>kapcsoló</b>: a nyomógomb; <b>vezeték</b>: a rugó és a fémcsíkok. A tok nem része az áramkörnek, csak tartja és védi a részeket.</p>
+    <p>A rugón át folyik az áram, ezért vezető. A tok szigetelő, hogy a töltések ne rajta vagy a kezünkön át találjanak utat.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Átváltások">
+  <p>a) Hány amper a $250\unit{mA}$? b) Hány milliamper a $0{,}08\unit{A}$? c) Hány volt a $0{,}4\unit{kV}$?</p>
+  <div class="check" data-answer="0.25" data-tol="0.5%" data-unit="\mathrm{A}" data-label="a)"></div>
+  <div class="check" data-answer="80" data-tol="0.5%" data-unit="\mathrm{mA}" data-label="b)"></div>
+  <div class="check" data-answer="400" data-tol="0.5%" data-unit="\mathrm{V}" data-label="c)"></div>
+  <details class="hint"><p>$1\unit{A} = 1000\unit{mA}$ és $1\unit{kV} = 1000\unit{V}$.</p></details>
+  <details class="solution">
+    <p>a) $250\unit{mA} = 250 : 1000\unit{A} = 0{,}25\unit{A}$.</p>
+    <p>b) $0{,}08\unit{A} = 0{,}08\cdot 1000\unit{mA} = 80\unit{mA}$.</p>
+    <p>c) $0{,}4\unit{kV} = 0{,}4\cdot 1000\unit{V} = 400\unit{V}$.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Töltés és áramerősség">
+  <p>a) Egy vezeték keresztmetszetén 6 másodperc alatt $18\unit{C}$ töltés halad át. Mekkora az áramerősség?</p>
+  <p>b) Egy kis motoron $0{,}5\unit{A}$ erősségű áram folyik. Mennyi töltés halad át rajta 2 perc alatt?</p>
+  <div class="check" data-answer="3" data-tol="0.5%" data-unit="\mathrm{A}" data-label="a) I ="></div>
+  <div class="check" data-answer="60" data-tol="0.5%" data-unit="\mathrm{C}" data-label="b) Q ="></div>
+  <details class="hint"><p>a) $I = Q/t$. b) $Q = I\cdot t$, de előbb váltsd át a percet másodpercre!</p></details>
+  <details class="solution">
+    <p>a) $I = \dfrac{Q}{t} = \dfrac{18\unit{C}}{6\unit{s}} = 3\unit{A}$.</p>
+    <p>b) $t = 2\unit{perc} = 120\unit{s}$, így $Q = I\cdot t = 0{,}5\unit{A}\cdot 120\unit{s} = 60\unit{C}$.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Olvasd le a műszert!">
+  <p>Az ábrán egy mutatós ampermérő skálája látható. A méréshatár $1\unit{A}$. Mekkora áramot mutat a műszer amperben és milliamperben?</p>
+  <figure class="fig" id="f-mutato"><figcaption>12. ábra. Mutatós ampermérő skálája.</figcaption></figure>
+  <script>
+  Fig.make('#f-mutato', { x: [-5, 5], y: [-1.5, 5.4], width: 400 }, f => {
+    const V = Fig.V;
+    f.rect([-4.8, -1.3], 9.6, 6.5, { fill: 'gray', fillOpacity: 0.08, width: 1.6 });
+    f.arc([0, 0], 4, 30, 150, { width: 1.6 });
+    for (let i = 0; i <= 50; i++) {
+      const v = i * 0.02, ang = 150 - 120 * v, len = i % 5 === 0 ? 0.45 : 0.22;
+      f.line(V.polar(4, ang), V.polar(4 - len, ang), { width: i % 5 === 0 ? 1.6 : 1 });
+      if (i % 10 === 0) f.text(V.polar(4.5, ang), hu(v, v === 0 || v === 1 ? 0 : 1), { anchor: 'c', size: 15 });
+    }
+    f.line([0, 0], V.polar(3.9, 150 - 120 * 0.64), { color: 'red', width: 2.2 });
+    f.point([0, 0], { r: 5 });
+    f.text([0, 1.4], '\\mathrm{A}', { anchor: 'c', size: 28 });
+    f.text([0, -0.75], '\\text{méréshatár: } 1\\unit{A}', { anchor: 'c', size: 14, color: 'muted' });
+  });
+  </script>
+  <div class="check" data-answer="0.64" data-tol="1%" data-unit="\mathrm{A}" data-label="I ="></div>
+  <div class="check" data-answer="640" data-tol="1%" data-unit="\mathrm{mA}" data-label="I ="></div>
+  <details class="hint"><p>Számold meg, hány kis osztás van két számozott vonás ($0$ és $0{,}2$) között! Egy kis osztás mennyit ér?</p></details>
+  <details class="solution">
+    <p>A $0$ és a $0{,}2$ között 10 kis osztás van, tehát egy kis osztás $0{,}2\unit{A} : 10 = 0{,}02\unit{A}$-t ér. (A hosszabb vonások $0{,}1\unit{A}$-enként követik egymást.) A mutató a $0{,}6$ után a második kis vonásnál áll: $0{,}6\unit{A} + 2\cdot 0{,}02\unit{A} = 0{,}64\unit{A}$.</p>
+    <p>Milliamperben: $0{,}64\cdot 1000 = 640\unit{mA}$.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Hová kössük a műszert?">
+  <p>Az ábrán egy áramkör kapcsolási rajza látható: elem, izzó, motor és kapcsoló. Az 1–4. pontokra csatlakoztathatjuk a műszereket.</p>
+  <figure class="fig" id="f-hova"><figcaption>13. ábra. Áramkör izzóval és motorral; a lila pontokra köthetünk műszert.</figcaption></figure>
+  <script>
+  Fig.make('#f-hova', { x: [0, 12], y: [0.1, 6.0], width: 480 }, f => {
+    f.battery([1.5, 5], [1.5, 1], { label: '\\text{elem}', labelAt: 'w' });
+    f.text([1.95, 3.35], '+', { anchor: 'c', size: 16 }); f.text([1.95, 2.6], '-', { anchor: 'c', size: 16 });
+    f.wire([[1.5, 5], [3.3, 5]]);
+    f.lamp([3.3, 5], [7.3, 5], { label: '\\text{izzó}', labelAt: 's' });
+    f.wire([[7.3, 5], [10, 5]]);
+    f.meter([10, 5], [10, 1], 'M', { label: '\\text{motor}', labelAt: 'e' });
+    f.wire([[10, 1], [7.5, 1]]);
+    f.switch([7.5, 1], [4.5, 1], { closed: true, label: '\\text{kapcsoló}', labelAt: 's' });
+    f.wire([[4.5, 1], [1.5, 1]]);
+    [[[2.5, 5], 'n'], [[8.6, 5], 'n'], [[8.6, 1], 's'], [[2.8, 1], 's']].forEach(([q, an], i) =>
+      f.point(q, { r: 5, color: 'purple', label: '\\mathbf{' + (i + 1) + '}', at: an, offset: 9 }));
+  });
+  </script>
+  <p>a) Melyik két pontra kell kötni a voltmérőt, ha az <b>izzó</b> feszültségét akarjuk mérni? b) Ha a <b>motor</b> feszültségét? c) Ha az <b>elem</b> feszültségét? d) Hová kell kötni az ampermérőt, ha a motoron átfolyó áramot akarjuk mérni?</p>
+  <details class="hint"><p>A voltmérőt arra a két pontra kell kötni, amelyek között <i>csak</i> a vizsgált alkatrész van (és esetleg vezeték).</p></details>
+  <details class="solution">
+    <p>a) Az <b>1. és a 2.</b> pontra: e két pont között csak az izzó van.</p>
+    <p>b) A <b>2. és a 3.</b> pontra: köztük a motor (és vezeték, amelynek feszültsége szinte nulla).</p>
+    <p>c) Az <b>1. és a 4.</b> pontra: köztük a bal oldalon csak az elem van.</p>
+    <p>d) Az ampermérőt <b>sorosan</b> kell bekötni: a kört bárhol megszakíthatjuk (például a 2. vagy a 3. pontnál), mert elágazás nélküli körben mindenhol ugyanakkora az áram. Az ampermérőt ne kössük a motor mellé (a 2. és a 3. pontra): akkor a töltések a motor helyett a műszeren át folynának, vagyis a motort rövidre zárnánk. A motor leállna, és a műszer nem a motor áramát mérné.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Helyes-e a kapcsolás?">
+  <p>Három tanuló szeretné megmérni, mekkora áram folyik át az izzón és mekkora az izzó feszültsége. Az alábbi kapcsolásokat készítették. Melyik helyes? Mi történik a hibás kapcsolásokban: világít-e az izzó, és mit mutat a műszer?</p>
+  <figure class="fig" id="f-hiba-a"><figcaption>14. ábra. Anna kapcsolása.</figcaption></figure>
+  <script>
+  Fig.make('#f-hiba-a', { x: [0, 10], y: [0.2, 6.1], width: 380 }, f => {
+    f.battery([8.5, 1], [1.5, 1]); f.text([5.32, 1.45], '+', { anchor: 'n', offset: 2, size: 16 }); f.text([4.68, 1.45], '-', { anchor: 'n', offset: 2, size: 16 });
+    f.wire([[1.5, 1], [1.5, 4]]); f.wire([[8.5, 1], [8.5, 4]]);
+    f.lamp([1.5, 4], [8.5, 4], { label: '\\text{izzó}', labelAt: 's' });
+    f.wire([[3.2, 4], [3.2, 5.3]]); f.wire([[6.8, 4], [6.8, 5.3]]);
+    f.meter([3.2, 5.3], [6.8, 5.3], 'A'); f.node([3.2, 4]); f.node([6.8, 4]);
+  });
+  </script>
+  <figure class="fig" id="f-hiba-b"><figcaption>15. ábra. Bence kapcsolása.</figcaption></figure>
+  <script>
+  Fig.make('#f-hiba-b', { x: [0, 10], y: [0.2, 4.9], width: 380 }, f => {
+    f.battery([8.5, 1], [1.5, 1]); f.text([5.32, 1.45], '+', { anchor: 'n', offset: 2, size: 16 }); f.text([4.68, 1.45], '-', { anchor: 'n', offset: 2, size: 16 });
+    f.wire([[1.5, 1], [1.5, 4]]);
+    f.lamp([1.5, 4], [8.5, 4], { label: '\\text{izzó}', labelAt: 's' });
+    f.meter([8.5, 4], [8.5, 1], 'V');
+  });
+  </script>
+  <figure class="fig" id="f-hiba-c"><figcaption>16. ábra. Csilla kapcsolása.</figcaption></figure>
+  <script>
+  Fig.make('#f-hiba-c', { x: [0, 10], y: [0.2, 6.1], width: 380 }, f => {
+    f.battery([8.5, 1], [1.5, 1]); f.text([5.32, 1.45], '+', { anchor: 'n', offset: 2, size: 16 }); f.text([4.68, 1.45], '-', { anchor: 'n', offset: 2, size: 16 });
+    f.wire([[1.5, 1], [1.5, 4]]);
+    f.lamp([1.5, 4], [8.5, 4], { label: '\\text{izzó}', labelAt: 's' });
+    f.meter([8.5, 4], [8.5, 1], 'A');
+    f.wire([[3.2, 4], [3.2, 5.3]]); f.wire([[6.8, 4], [6.8, 5.3]]);
+    f.meter([3.2, 5.3], [6.8, 5.3], 'V'); f.node([3.2, 4]); f.node([6.8, 4]);
+  });
+  </script>
+  <details class="hint"><p>Melyik műszer van sorosan, melyik párhuzamosan bekötve? Az ampermérő szinte nem akadályozza az áramot, a voltmérő szinte nem enged át áramot.</p></details>
+  <details class="solution">
+    <p><b>Anna (14. ábra) – hibás.</b> Az ampermérőt párhuzamosan kötötte az izzóval. A töltések az izzó helyett a szinte akadálytalan műszeren át áramlanak, és mivel más fogyasztó nincs a körben, ez rövidzár. Az izzó <b>nem világít</b>, a műszer tönkremehet, az elem gyorsan lemerül.</p>
+    <p><b>Bence (15. ábra) – hibás.</b> A voltmérőt sorosan kötötte. A körben gyakorlatilag nem folyik áram: az izzó <b>nem világít</b>. A műszer körülbelül az elem feszültségét mutatja, nem az izzóét. Baj nem történik, de a mérés rossz.</p>
+    <p><b>Csilla (16. ábra) – helyes.</b> Az ampermérő sorosan, a voltmérő párhuzamosan van az izzóval. Az izzó világít, és mindkét műszer azt méri, amit kell.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Telep elemekből">
+  <p>a) Hány darab $1{,}5\unit{V}$-os elemet kell egymás után kötni, hogy $9\unit{V}$-os telepet kapjunk? b) Mekkora a feszültsége egy olyan telepnek, amelyet négy darab, egyenként $1{,}2\unit{V}$-os akkumulátorból állítottunk össze egymás után kötve?</p>
+  <div class="check" data-answer="6" data-tol="0.1" data-unit="\text{db}" data-label="a)"></div>
+  <div class="check" data-answer="4.8" data-tol="0.5%" data-unit="\mathrm{V}" data-label="b) U ="></div>
+  <details class="hint"><p>Egymás után kötött elemek feszültsége összeadódik.</p></details>
+  <details class="solution">
+    <p>a) $9\unit{V} : 1{,}5\unit{V} = 6$, tehát <b>6 elem</b> kell. (A téglalap alakú 9 V-os elem belsejében is hat kis cella van egymás után kötve.)</p>
+    <p>b) $U = 4\cdot 1{,}2\unit{V} = 4{,}8\unit{V}$.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Gondolkodj a vízkörrel!">
+  <p>Válaszolj a vízkör-analógia (11. ábra) segítségével!</p>
+  <p>a) Mi felel meg a vízkörben a nyitott kapcsolónak? Mi történik ilyenkor a víz áramlásával, és megszűnik-e a nyomáskülönbség?</p>
+  <p>b) Mi felel meg a vízkörben annak, ha nagyobb feszültségű elemet teszünk az áramkörbe? Mi történik ekkor (ugyanazzal az izzóval) az áramerősséggel?</p>
+  <p>c) Kati szerint „a turbina után kevesebb víz folyik, mint előtte, hiszen a turbina felhasználja a vizet”. Igaza van? Mit jelent ez az áramkörre?</p>
+  <details class="hint"><p>Kapcsoló ↔ csap, feszültség ↔ nyomáskülönbség, áramerősség ↔ másodpercenként átfolyó víz.</p></details>
+  <details class="solution">
+    <p>a) Az elzárt csap. A víz mindenhol megáll, de a nyomáskülönbség megmarad, most a csap két oldala között. Ugyanígy nyitott kapcsolónál megvan az elem feszültsége (a kapcsoló két érintkezője között), de áram nem folyik.</p>
+    <p>b) Az erősebben hajtó szivattyú (nagyobb nyomáskülönbség): több víz áramlik át másodpercenként. Az áramkörben nagyobb feszültségnél nagyobb áram folyik át az izzón, és az fényesebben világít.</p>
+    <p>c) Nincs igaza: amennyi víz befolyik a turbinába, annyi ki is folyik. A turbina a víz nyomásából származó munkavégző képességét használja fel: a víz a turbina után kisebb nyomású, de ugyanannyi és ugyanolyan gyorsan folyik tovább. Az áramkörben ugyanígy: az izzó előtt és után ugyanakkora az áramerősség (8. ábra); az izzó az elem energiáját alakítja fénnyé és hővé, a töltéseket nem „fogyasztja el”.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="A telefon akkumulátora">
+  <p>A mobiltelefonok akkumulátorán gyakran a „mAh” (milliamperóra) egység szerepel. Egy telefon akkumulátorán ez áll: $3000\unit{mAh}$. Ez azt jelenti, hogy az akkumulátor 1 órán át $3000\unit{mA}$ áramot tud adni (vagy 2 órán át $1500\unit{mA}$-t). A mAh tehát (áramerősség)·(idő), vagyis <b>töltés</b>.</p>
+  <p>a) Hány coulomb töltés áramlik át a telefonon, amíg a teljesen feltöltött akkumulátor teljesen lemerül? b) Hány óráig működik a telefon, ha átlagosan $250\unit{mA}$ áramot vesz fel?</p>
+  <div class="check" data-answer="10800" data-tol="0.5%" data-unit="\mathrm{C}" data-label="a) Q ="></div>
+  <div class="check" data-answer="12" data-tol="0.5%" data-unit="\text{óra}" data-label="b) t ="></div>
+  <details class="hint"><p>a) Váltsd át: $3000\unit{mA} = 3\unit{A}$ és $1\unit{óra} = 3600\unit{s}$, majd $Q = I\cdot t$. b) Hányszor van meg a $250\unit{mA}$ a $3000\unit{mA}$-ben?</p></details>
+  <details class="solution">
+    <p>a) A $3000\unit{mAh}$ azt jelenti, hogy $I = 3000\unit{mA} = 3\unit{A}$ áram $t = 1\unit{óra} = 3600\unit{s}$ ideig folyhat:</p>
+    $$Q = I\cdot t = 3\unit{A}\cdot 3600\unit{s} = 10\,800\unit{C}.$$
+    <p>b) $250\unit{mA}$ a $3000\unit{mA}$-nek a tizenketted része ($3000 : 250 = 12$), ezért az akkumulátor 12-szer olyan sokáig bírja, mint 1 óra: <b>12 órán át</b>.</p>
+    <p>Ellenőrzés: $t = Q : I = 10\,800\unit{C} : 0{,}25\unit{A} = 43\,200\unit{s} = 12$ óra. ✓</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Lassú elektronok">
+  <p>Egy autóban az akkumulátortól a lámpáig $2\unit{m}$ hosszú vezeték fut. Tegyük fel, hogy az elektronok a vezetékben $0{,}1\unit{mm/s}$ sebességgel sodródnak. a) Mennyi idő alatt jutna el egy elektron az akkumulátortól a lámpáig? Add meg másodpercben és órában (egy tizedesjegyre kerekítve)! b) Miért gyullad ki mégis azonnal a lámpa, amikor zárjuk a kapcsolót?</p>
+  <div class="check" data-answer="20000" data-tol="0.5%" data-unit="\mathrm{s}" data-label="a) t ="></div>
+  <div class="check" data-answer="5.6" data-tol="1%" data-unit="\text{óra}" data-label="a) t ="></div>
+  <details class="hint"><p>Váltsd át a $2\unit{m}$-t milliméterre, és használd a $t = s/v$ képletet! Egy órában $3600\unit{s}$ van.</p></details>
+  <details class="solution">
+    <p>a) $s = 2\unit{m} = 2000\unit{mm}$, $v = 0{,}1\unit{mm/s}$, így</p>
+    $$t = \frac{s}{v} = \frac{2000\unit{mm}}{0{,}1\unit{mm/s}} = 20\,000\unit{s}.$$
+    <p>Órában: $20\,000 : 3600 \approx 5{,}56$, kerekítve kb. $5{,}6$ óra!</p>
+    <p>b) A vezeték és az izzószál már a kapcsolás előtt is tele van szabad elektronokkal, és a kör zárásakor <b>a kör minden pontján egyszerre</b> indulnak el. Nem az akkumulátornál lévőknek kell odaérniük, ahogy a vízzel teli csőből is azonnal folyik a víz, ha kinyitjuk a csapot.</p>
+  </details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

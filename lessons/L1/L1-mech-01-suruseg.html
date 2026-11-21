@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A sűrűség</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvények a lecke ábráihoz.
+// hu(x, d): szám tizedesvesszővel, TeX-hez (2{,}5); huTxt: sima szöveghez (2,5).
+window.hu = (x, d = 0) => x.toFixed(d).replace('.', '{,}');
+window.huTxt = (x, d = 0) => x.toFixed(d).replace('.', ',');
+// 3D-hatású kocka (ferde vetület): bal alsó elülső sarok p, él s, mélység d.
+window.cube3d = (f, p, s, d, o) => {
+  const [x, y] = p;
+  const st = Object.assign({ width: 1.5 }, o);
+  f.polygon([[x, y + s], [x + s, y + s], [x + s + d, y + s + d], [x + d, y + s + d]], Object.assign({}, st, { fillOpacity: (o.fillOpacity || 0.3) * 0.6 }));
+  f.polygon([[x + s, y], [x + s + d, y + d], [x + s + d, y + s + d], [x + s, y + s]], Object.assign({}, st, { fillOpacity: (o.fillOpacity || 0.3) * 1.35 }));
+  f.rect([x, y], s, s, st);
+};
+</script>
+</head>
+<body data-lesson="L1-mech-01-suruseg">
+<article class="lesson">
+
+<section>
+<h2>Mi nehezebb: egy kiló vas vagy egy kiló toll?</h2>
+<p>Ezzel a találós kérdéssel sokakat be lehet csapni. Aki gyorsan rávágja, hogy „a vas”, az téved: <strong>egy kilogramm vas és egy kilogramm toll tömege ugyanannyi</strong>, hiszen mindkettő 1 kg.</p>
+<p>Mégis érezzük, hogy van valami igazság a „vas nehéz, a toll könnyű” mondásban. Egy kiló vas elfér a markodban, egy kiló tollal viszont meg lehet tölteni egy párnát. A különbség tehát nem a tömegben van, hanem abban, hogy <em>mekkora helyet foglal el</em> ugyanakkora tömegű anyag.</p>
+<p>Ebben a leckében megtanuljuk:</p>
+<ul>
+  <li>hogyan hasonlítsuk össze az anyagokat abból a szempontból, hogy „mennyire nehezek”,</li>
+  <li>mi a <strong>sűrűség</strong>, hogyan számoljuk ki, és mi a mértékegysége,</li>
+  <li>hogyan számoljuk ki a sűrűségből egy test tömegét vagy térfogatát,</li>
+  <li>hogyan magyarázza a sűrűséget a részecskemodell,</li>
+  <li>hogyan dönthető el egy mérésből, hogy egy korona valóban színaranyból van-e.</li>
+</ul>
+</section>
+
+<section>
+<h2>Kísérlet: három egyforma kocka</h2>
+<p>Vegyünk három pontosan ugyanakkora kockát: egyet alumíniumból, egyet vasból és egyet fából (fenyőből). Mindegyik éle $a = 2\unit{cm}$, így a <a href="L1-meres-02-alapmennyisegek-merese.html">térfogatuk</a> is egyforma:</p>
+$$V = a\cdot a\cdot a = 2\unit{cm}\cdot 2\unit{cm}\cdot 2\unit{cm} = 8\unit{cm^3}.$$
+<p>Tegyük őket egy-egy digitális mérlegre!</p>
+
+<figure class="fig" id="f-kockak"><figcaption>1. ábra. Alumínium-, vas- és fakocka a mérlegen. Állítsd a csúszkával a kockák élét 1, 2 vagy 3 cm-re! A nagyobb kocka tömege nagyobb, de az utolsó sor (1 cm³ → … g, vagyis egy köbcentiméter tömege) nem változik: az csak az anyagtól függ.</figcaption></figure>
+<script>
+Fig.make('#f-kockak', { x: [0, 15], y: [-1.9, 6.0], width: 600,
+  params: { a: { min: 1, max: 3, value: 2, step: 1, label: 'a', unit: 'cm' } } }, (f, p) => {
+  const mats = [
+    { n: 'alumínium', r: 2.7, c: 'gray', op: 0.22, x: 2.5 },
+    { n: 'vas', r: 7.8, c: 'gray', op: 0.62, x: 7.5 },
+    { n: 'fa', r: 0.5, c: 'orange', op: 0.32, x: 12.5 },
+  ];
+  const V = p.a * p.a * p.a, s = 0.85 * p.a, d = 0.33 * s;
+  f.text([7.5, 5.55], 'a = ' + p.a + '\\unit{cm}, \\qquad V = ' + V + '\\unit{cm^3}', { size: 16 });
+  for (const m of mats) {
+    // mérleg
+    f.rect([m.x - 1.95, 0], 3.9, 1.0, { fill: 'muted', fillOpacity: 0.15, width: 1.6 });
+    f.rect([m.x - 1.45, 0.18], 2.9, 0.64, { fill: 'fill', width: 1.2 });
+    f.text([m.x, 0.5], hu(m.r * V, 1) + '\\,\\mathrm{g}', { size: 15, color: 'green' });
+    f.rect([m.x - 1.75, 1.0], 3.5, 0.14, { fill: 'fg', fillOpacity: 0.5, width: 1.2 });
+    // kocka
+    cube3d(f, [m.x - (s + d) / 2, 1.14], s, d, { fill: m.c, fillOpacity: m.op });
+    f.text([m.x, 0], '\\text{' + m.n + '}', { anchor: 's', offset: 8, size: 15 });
+    f.text([m.x, -1.0], '1\\,\\mathrm{cm^3} \\to ' + hu(m.r, 1) + '\\,\\mathrm{g}', { anchor: 's', offset: 6, size: 14, color: 'blue' });
+  }
+});
+</script>
+
+<p>Az eredmény (2 cm-es kockákkal):</p>
+<table>
+<tr><th>anyag</th><th>térfogat, $V$</th><th>tömeg, $m$</th><th>1 cm³ tömege</th></tr>
+<tr><td>alumínium</td><td>8 cm³</td><td>21,6 g</td><td>21,6 g : 8 = 2,7 g</td></tr>
+<tr><td>vas</td><td>8 cm³</td><td>62,4 g</td><td>62,4 g : 8 = 7,8 g</td></tr>
+<tr><td>fa (fenyő)</td><td>8 cm³</td><td>4,0 g</td><td>4,0 g : 8 = 0,5 g</td></tr>
+</table>
+<p>Mit tanulunk ebből?</p>
+<ul>
+  <li><strong>Ugyanakkora térfogatú testek tömege különböző lehet</strong>, ha más anyagból vannak. A vaskocka közel háromszor annyi tömegű, mint az alumíniumkocka, és több mint tizenötször annyi, mint a fakocka.</li>
+  <li>Ha a tömeget elosztjuk a térfogattal (a 8 cm³-rel), megkapjuk, hogy <strong>1 cm³ anyagnak mekkora a tömege</strong>. Ez a szám az 1. ábrán akkor sem változik, ha más méretű kockát választunk: <strong>csak az anyagtól függ.</strong></li>
+</ul>
+</section>
+
+<section>
+<h2>Egy anyag, egy egyenes</h2>
+<p>Most csak alumíniumot vizsgáljunk, de különböző méretű darabokat. Megmérjük mindegyik tömegét és (például <a href="L1-meres-02-alapmennyisegek-merese.html">mérőhengerrel</a>) a térfogatát:</p>
+<table>
+<tr><th>térfogat, $V$ (cm³)</th><td>1</td><td>2</td><td>5</td><td>10</td><td>20</td></tr>
+<tr><th>tömeg, $m$ (g)</th><td>2,7</td><td>5,4</td><td>13,5</td><td>27</td><td>54</td></tr>
+<tr><th>$m : V$ (g/cm³)</th><td>2,7</td><td>2,7</td><td>2,7</td><td>2,7</td><td>2,7</td></tr>
+</table>
+<p>Kétszer akkora térfogatú darab tömege kétszer akkora, tízszer akkoráé tízszer akkora. A tömeg és a térfogat hányadosa mindig ugyanannyi. Ez éppen az <a href="L1-mat-02-aranyossag-grafikon.html">egyenes arányosság</a>:</p>
+<div class="box law" data-title="A tömeg és a térfogat kapcsolata">
+<p>Ugyanabból az anyagból készült testek <strong>tömege egyenesen arányos a térfogatukkal</strong>. Ezért a tömeg és a térfogat hányadosa állandó:</p>
+$$\frac{m}{V} = \text{állandó}.$$
+<p>Ez az állandó anyagonként általában különböző.</p>
+</div>
+<p>Ha a mért értékeket tömeg–térfogat grafikonon ábrázoljuk (vízszintesen a térfogat, függőlegesen a tömeg), akkor minden anyag pontjai egy-egy <strong>origón átmenő egyenesre</strong> esnek.</p>
+
+<figure class="fig" id="f-mV"><figcaption>2. ábra. Négy anyag tömeg–térfogat grafikonja közös tengelyeken. A kék karikák a fenti táblázat mért értékei: egy egyenesre esnek. Húzd a csúszkát! A függőleges szaggatott vonal mentén leolvashatod, mekkora az egyes anyagokból készült, egyforma térfogatú testek tömege.</figcaption></figure>
+<script>
+Fig.make('#f-mV', { x: [-1.4, 13.4], y: [-9, 89], width: 560, height: 400,
+  params: { V: { min: 0, max: 10, value: 4, step: 0.5, label: 'V', unit: 'cm³', format: v => huTxt(v, 1) } } }, (f, p) => {
+  f.axes({ xticks: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], yticks: 10, grid: true, xrange: [-0.3, 13.1], yrange: [-2, 86],
+    xlabel: 'V\\,(\\mathrm{cm^3})', ylabel: 'm\\,(\\mathrm{g})' });
+  const mats = [
+    { n: 'vas', r: 7.8, c: 'red', ly: 78 },
+    { n: 'alumínium', r: 2.7, c: 'blue', ly: 27 },
+    { n: 'víz', r: 1.0, c: 'teal', ly: 12.5 },
+    { n: 'fa', r: 0.5, c: 'orange', ly: 2.5 },
+  ];
+  f.line([p.V, 0], [p.V, 7.8 * p.V], { color: 'muted', width: 1.3, dash: '5 4' });
+  mats.forEach((m, i) => {
+    f.plot(V => m.r * V, { domain: [0, 10], color: m.c, width: 2.6 });
+    f.text([10, m.ly], '\\text{' + m.n + '}', { anchor: 'e', offset: 9, color: m.c, size: 14 });
+    f.point([p.V, m.r * p.V], { r: 5, color: m.c });
+    f.text([0.4, 78 - 7.5 * i], '\\text{' + m.n + ': } ' + hu(m.r * p.V, 1) + '\\unit{g}', { anchor: 'e', color: m.c, size: 14, bg: true });
+  });
+  // az alumínium mért pontjai a fenti táblázatból
+  [1, 2, 5, 10].forEach(v => f.point([v, 2.7 * v], { r: 4.5, hollow: true, color: 'blue' }));
+});
+</script>
+
+<p>A 2. ábrán jól látszik: <strong>minél nagyobb az 1 cm³ anyag tömege, annál meredekebb az egyenes.</strong> A vas egyenese a legmeredekebb, a fáé a leglaposabb.</p>
+</section>
+
+<section>
+<h2>A sűrűség</h2>
+<p>Az előző kísérletek megmutatták, hogy a tömeg és a térfogat hányadosa csak az anyagtól függ. Ez a hányados olyan fontos, hogy külön nevet kapott.</p>
+<div class="box def" data-title="Sűrűség">
+<p>Egy anyag <strong>sűrűsége</strong> a belőle készült test tömegének és térfogatának hányadosa:</p>
+$$\rho = \frac{m}{V} \qquad \left(\text{sűrűség} = \frac{\text{tömeg}}{\text{térfogat}}\right)$$
+<p>A sűrűség megmutatja, hogy <strong>egységnyi térfogatú (például 1 cm³ vagy 1 m³) anyagnak mekkora a tömege</strong>. Jele $\rho$, a görög „ró” betű.</p>
+<p>Mértékegysége a képletből adódik: $\dfrac{\text{gramm}}{\text{köbcentiméter}} = \unit{\dfrac{g}{cm^3}}$, vagy SI-egységekben $\unit{\dfrac{kg}{m^3}}$.</p>
+</div>
+<p>A sűrűség az <strong>anyagra jellemző mennyiség</strong>, nem a testre. Egy alumíniumkanál és egy alumíniumlétra tömege nagyon különböző, de a sűrűségük ugyanannyi: $2{,}7\unit{g/cm^3}$. Ha egy fahasábot kettéfűrészelünk, mindkét fél tömege és térfogata is a felére csökken, a hányados – a sűrűség – nem változik.</p>
+
+<div class="box warn">
+<p><strong>A sűrűség nem a tömeg!</strong> „A vas nehezebb, mint a fa” – ez így pontatlan. Egy nagy fagerenda tömege sokkal nagyobb, mint egy vasszögé. Helyesen: <em>a vas sűrűsége nagyobb, mint a fáé</em>, vagyis ugyanakkora térfogatú vas tömege nagyobb, mint ugyanakkora térfogatú fáé.</p>
+</div>
+
+<h3>A meredekség a sűrűséget mutatja</h3>
+<p>A tömeg–térfogat grafikonon vegyünk két pontot az egyenesen, és rajzoljunk közéjük egy derékszögű háromszöget (mint a 3. ábrán). A háromszög vízszintes oldala megmutatja, mennyivel nőtt a térfogat, a függőleges oldala pedig, hogy ezalatt mennyivel nőtt a tömeg. A kettő hányadosát az egyenes <strong>meredekségének</strong> nevezzük:</p>
+$$\text{meredekség} = \frac{\text{a tömeg növekedése}}{\text{a térfogat növekedése}}.$$
+<p>Ez éppen az anyag sűrűsége: ha a térfogat 1 cm³-rel nő, a tömeg $\rho$ grammal nő.</p>
+
+<figure class="fig" id="f-meredek"><figcaption>3. ábra. Válassz anyagot a csúszkával! A háromszög vízszintes oldala 3 cm³ térfogat-növekedés (1 cm³-től 4 cm³-ig), a függőleges oldala az ehhez tartozó tömegnövekedés. A kettő hányadosa, a meredekség, az anyag sűrűsége. Figyeld a függőleges tengely beosztását: hogy a háromszög mindig jól látsszon, anyagonként más. Ezért itt az egyenesek dőlése nem hasonlítható össze – a közös tengelyes összevetést a 2. ábra mutatja.</figcaption></figure>
+<script>
+(() => {
+  // s: a függőleges beosztás lépése (g), yMax: a tengely teteje (g) – anyagonként más
+  const M = [
+    { n: 'fa', r: 0.5, c: 'orange', s: 0.5, yMax: 3 }, { n: 'víz', r: 1.0, c: 'teal', s: 1, yMax: 6 },
+    { n: 'alumínium', r: 2.7, c: 'blue', s: 2, yMax: 16 }, { n: 'vas', r: 7.8, c: 'red', s: 5, yMax: 45 },
+    { n: 'ólom', r: 11.3, c: 'purple', s: 10, yMax: 70 }, { n: 'arany', r: 19.3, c: 'brown', s: 20, yMax: 120 },
+  ];
+  Fig.make('#f-meredek', { x: [-0.9, 6.9], y: [-14, 112], width: 540, height: 400,
+    params: { k: { min: 0, max: 5, value: 2, step: 1, label: '\\text{anyag}', format: v => M[v].n } } }, (f, p) => {
+    const m = M[p.k], r = m.r, q = 100 / m.yMax;   // q: 1 g ennyi rajzegység
+    const yt = [];
+    for (let v = m.s; v <= m.yMax + 1e-9; v += m.s) yt.push(v * q);
+    f.axes({ xticks: [1, 2, 3, 4, 5], yticks: yt, grid: true, xrange: [-0.15, 6.7], yrange: [-3, 108],
+      ytickFormat: v => String(Math.round(v / q * 100) / 100).replace('.', '{,}'),
+      xlabel: 'V\\,(\\mathrm{cm^3})', ylabel: 'm\\,(\\mathrm{g})' });
+    f.plot(V => r * V * q, { domain: [0, 5.2], color: m.c, width: 3 });
+    const dm = 3 * r;
+    f.polygon([[1, r * q], [4, r * q], [4, 4 * r * q]], { color: m.c, width: 1.6, fill: m.c, fillOpacity: 0.12 });
+    f.text([2.5, r * q], '3\\unit{cm^3}', { anchor: 's', offset: 6, color: m.c, size: 14, bg: true });
+    f.text([4, 2.5 * r * q], hu(dm, 1) + '\\unit{g}', { anchor: 'e', offset: 6, color: m.c, size: 14, bg: true });
+    f.text([0.25, 101], '\\text{' + m.n + '}', { anchor: 'e', color: m.c, size: 16 });
+    f.text([0.25, 91], '\\text{meredekség: } ' + hu(dm, 1) + '\\unit{g} : 3\\unit{cm^3}', { anchor: 'e', size: 14, bg: true });
+    f.text([0.25, 81], '= ' + hu(r, 1) + '\\unit{g/cm^3} = \\rho', { anchor: 'e', size: 14, color: m.c, bg: true });
+  });
+})();
+</script>
+
+<div class="box law" data-title="Meredekség és sűrűség">
+<p>A tömeg–térfogat grafikon egyenesének <strong>meredeksége az anyag sűrűsége</strong>. Közös tengelyeken (azonos beosztásnál) a meredekebb egyenes a nagyobb sűrűségű anyagé.</p>
+<p>Ha a beosztás más (mint a 3. ábrán anyagonként), a dőlésből nem szabad következtetni: ilyenkor a háromszög oldalait kell leolvasni, és elosztani egymással.</p>
+</div>
+
+<h3>Mértékegységek és átváltás</h3>
+<p>A hétköznapokban és az iskolában a $\mathrm{g/cm^3}$ a kényelmes egység, mert kis darabokat mérünk grammban és köbcentiméterben. Az SI-mértékegység viszont a $\mathrm{kg/m^3}$. Hogyan váltjuk át őket egymásba? Gondoljunk a <strong>vízre</strong>!</p>
+
+<figure class="fig" id="f-dm3"><figcaption>4. ábra. Egy 10 cm élű kocka térfogata 1 dm³ = 1 liter. Ebbe $10\cdot 10\cdot 10 = 1000$ darab 1 cm³-es kis kocka fér (egy ilyet pirossal jelöltünk). Ha a kis kockákban levő víz 1-1 g, akkor az egy liter víz tömege 1000 g = 1 kg.</figcaption></figure>
+<script>
+Fig.make('#f-dm3', { x: [-0.8, 15.6], y: [-1.3, 7.3], width: 560 }, f => {
+  const S = 5, D = 1.6, c = S / 10;           // 1 cm = 0,5 egység; a mélység ferdén, rövidítve
+  const dd = D / 10;
+  // lapok
+  f.polygon([[0, S], [S, S], [S + D, S + D], [D, S + D]], { fill: 'teal', fillOpacity: 0.12, width: 1.6 });
+  f.polygon([[S, 0], [S + D, D], [S + D, S + D], [S, S]], { fill: 'teal', fillOpacity: 0.25, width: 1.6 });
+  f.rect([0, 0], S, S, { fill: 'teal', fillOpacity: 0.18, width: 1.6 });
+  // rács
+  for (let i = 1; i < 10; i++) {
+    f.line([i * c, 0], [i * c, S], { color: 'muted', width: 0.7 });
+    f.line([0, i * c], [S, i * c], { color: 'muted', width: 0.7 });
+    f.line([i * c, S], [i * c + D, S + D], { color: 'muted', width: 0.7 });
+    f.line([i * dd, S + i * dd], [S + i * dd, S + i * dd], { color: 'muted', width: 0.7 });
+    f.line([S, i * c], [S + D, i * c + D], { color: 'muted', width: 0.7 });
+    f.line([S + i * dd, i * dd], [S + i * dd, S + i * dd], { color: 'muted', width: 0.7 });
+  }
+  // a kis kocka a bal felső elülső sarokban
+  f.rect([0, S - c], c, c, { fill: 'red', fillOpacity: 0.7, color: 'red', width: 1.4 });
+  f.polygon([[0, S], [c, S], [c + dd, S + dd], [dd, S + dd]], { fill: 'red', fillOpacity: 0.5, color: 'red', width: 1.2 });
+  f.dim([0, -0.15], [S, -0.15], '10\\unit{cm}', { offset: 0, labelAt: 's' });
+  f.dim([S + 0.2, -0.1], [S + D + 0.2, D - 0.1], '10\\unit{cm}', { offset: 0, labelAt: 'se' });
+  // magyarázat
+  const tx = 8.6;
+  f.text([tx, 6.3], '\\text{egy kis kocka:}', { anchor: 'e', size: 15, color: 'red' });
+  f.text([tx, 5.4], '1\\unit{cm^3}\\ \\text{víz} \\to 1\\unit{g}', { anchor: 'e', size: 15, color: 'red' });
+  f.text([tx, 3.8], '\\text{a nagy kocka:}', { anchor: 'e', size: 15 });
+  f.text([tx, 2.9], '1\\unit{dm^3} = 1000\\unit{cm^3}', { anchor: 'e', size: 15 });
+  f.text([tx, 2.0], '1\\unit{dm^3}\\ \\text{víz} \\to 1000\\unit{g} = 1\\unit{kg}', { anchor: 'e', size: 15 });
+});
+</script>
+
+<p>A víz sűrűsége tehát $1\unit{g/cm^3}$: minden köbcentiméterének 1 g a tömege. Mennyi ez $\mathrm{kg/m^3}$-ben? <a href="L1-mat-01-mertekegysegek-atvaltas.html">Emlékezz</a>: $1\unit{m^3} = 1000\unit{dm^3} = 1\,000\,000\unit{cm^3}$.</p>
+<ul>
+  <li>1 cm³ víz tömege 1 g,</li>
+  <li>1 dm³ (1 liter) víz tömege 1000 g = 1 kg,</li>
+  <li>1 m³ víz tömege 1000 dm³ · 1 kg/dm³ = 1000 kg (ez 1 tonna!).</li>
+</ul>
+<p>Ugyanaz a víz tehát $1\unit{g/cm^3}$ és $1000\unit{kg/m^3}$ sűrűségű is: a két szám ugyanazt a sűrűséget fejezi ki más egységben.</p>
+<div class="box law" data-title="Átváltás">
+$$1\unit{\frac{g}{cm^3}} = 1\unit{\frac{kg}{dm^3}} = 1000\unit{\frac{kg}{m^3}}$$
+<ul>
+<li>$\mathrm{g/cm^3}$-ből $\mathrm{kg/m^3}$-be: <strong>szorzunk 1000-rel</strong>. Például az alumíniumé: $2{,}7\unit{g/cm^3} = 2700\unit{kg/m^3}$.</li>
+<li>$\mathrm{kg/m^3}$-ből $\mathrm{g/cm^3}$-be: <strong>osztunk 1000-rel</strong>. Például a jégé: $920\unit{kg/m^3} = 0{,}92\unit{g/cm^3}$.</li>
+</ul>
+</div>
+
+<div class="box warn">
+<p>Ha rossz irányba váltunk, azt kapjuk, hogy a víz sűrűsége $0{,}001\unit{kg/m^3}$. Gondold végig józan ésszel: egy 1 m élű kockányi víz (kb. öt teli fürdőkádnyi) tömege nem 1 gramm, hanem 1 tonna! <strong>A $\mathrm{kg/m^3}$-ben kifejezett szám mindig ezerszer nagyobb.</strong></p>
+</div>
+
+<h3>A képlet átrendezése</h3>
+<p>A $\rho = \dfrac{m}{V}$ képletből <a href="L1-mat-03-kepletek-atrendezese.html">átrendezéssel</a> a tömeget és a térfogatot is kifejezhetjük:</p>
+<ul>
+<li>Mindkét oldalt megszorozzuk $V$-vel: $\quad m = \rho\cdot V$ (tömeg = sűrűség × térfogat).</li>
+<li>Az $m = \rho\cdot V$ mindkét oldalát elosztjuk $\rho$-val: $\quad V = \dfrac{m}{\rho}$ (térfogat = tömeg : sűrűség).</li>
+</ul>
+<p>A mértékegységeknek „össze kell illeniük”: ha a sűrűség $\mathrm{g/cm^3}$-ben van, a tömeget grammban, a térfogatot köbcentiméterben számoljuk; ha $\mathrm{kg/m^3}$-ben, akkor kilogrammban és köbméterben.</p>
+</section>
+
+<section>
+<h2>Az anyagok sűrűségtáblázata</h2>
+<p>Mivel a sűrűség az anyagra jellemző, a mért értékeket táblázatba lehet gyűjteni. Néhány anyag sűrűsége szobahőmérsékleten (kerekítve):</p>
+<table>
+<tr><th>anyag</th><th>$\rho$ (g/cm³)</th><th>$\rho$ (kg/m³)</th></tr>
+<tr><td>levegő</td><td>0,0012</td><td>1,2</td></tr>
+<tr><td>parafa</td><td>0,2</td><td>200</td></tr>
+<tr><td>fenyőfa (száraz)</td><td>0,5</td><td>500</td></tr>
+<tr><td>tölgyfa (száraz)</td><td>0,7</td><td>700</td></tr>
+<tr><td>benzin</td><td>0,74</td><td>740</td></tr>
+<tr><td>alkohol</td><td>0,79</td><td>790</td></tr>
+<tr><td>étolaj</td><td>0,92</td><td>920</td></tr>
+<tr><td>jég</td><td>0,92</td><td>920</td></tr>
+<tr><td>víz</td><td>1,00</td><td>1000</td></tr>
+<tr><td>tengervíz</td><td>1,03</td><td>1030</td></tr>
+<tr><td>méz</td><td>1,4</td><td>1400</td></tr>
+<tr><td>beton</td><td>2,4</td><td>2400</td></tr>
+<tr><td>üveg</td><td>2,5</td><td>2500</td></tr>
+<tr><td>alumínium</td><td>2,7</td><td>2700</td></tr>
+<tr><td>vas, acél</td><td>7,8</td><td>7800</td></tr>
+<tr><td>réz</td><td>8,9</td><td>8900</td></tr>
+<tr><td>ezüst</td><td>10,5</td><td>10 500</td></tr>
+<tr><td>ólom</td><td>11,3</td><td>11 300</td></tr>
+<tr><td>higany</td><td>13,6</td><td>13 600</td></tr>
+<tr><td>arany</td><td>19,3</td><td>19 300</td></tr>
+</table>
+<p>Érdemes megjegyezni néhány „mérföldkövet”: a víz $1\unit{g/cm^3}$, a fák és az olajok ennél kisebb, a kőzetek és az üveg 2–3, a vas kb. 8, az arany kb. 19 g/cm³ sűrűségű. A gázok sűrűsége ezerszer kisebb, mint a folyadékoké.</p>
+<div class="box note">
+<p>A táblázat értékei kerekítettek. A fák sűrűsége például erősen függ a fa fajtájától és a nedvességtartalmától. A sűrűség a hőmérséklettel is kicsit változik: a víz sűrűsége csak 4 °C körül pontosan $1{,}000\unit{g/cm^3}$, szobahőmérsékleten $0{,}998\unit{g/cm^3}$ – a számolásainkban ezt nyugodtan vehetjük $1\unit{g/cm^3}$-nek.</p>
+</div>
+</section>
+
+<section>
+<h2>Miért más az anyagok sűrűsége? A részecskemodell</h2>
+<p>Az előző leckében megtanultuk, hogy minden anyag apró <a href="L1-hotan-01-anyag-reszecskei.html">részecskékből</a> (atomokból, molekulákból) áll. A részecskemodellel a sűrűség is megmagyarázható. Egy anyag sűrűsége két dologtól függ:</p>
+<ol>
+<li><strong>Mekkora egy részecske tömege?</strong> Minél nagyobb a részecskék tömege, annál nagyobb a sűrűség.</li>
+<li><strong>Milyen szorosan vannak egymás mellett a részecskék?</strong> Minél több részecske jut 1 cm³-re, annál nagyobb a sűrűség.</li>
+</ol>
+
+<figure class="fig" id="f-atomok"><figcaption>5. ábra. Az alumínium és az arany atomjai (nagyon nagy nagyításban, vázlatosan). A két fém atomjai majdnem pontosan ugyanakkorák, és ugyanúgy, szorosan egymás mellett helyezkednek el, így ugyanakkora térfogatban kb. ugyanannyi atom van. Az alsó sávok egy-egy atom tömegét hasonlítják össze: egy aranyatom tömege kb. 7-szer akkora, mint egy alumíniumatomé – ezért az arany sűrűsége is kb. 7-szer akkora.</figcaption></figure>
+<script>
+Fig.make('#f-atomok', { x: [-0.3, 12.7], y: [-2.9, 6.5], width: 520 }, f => {
+  // m: egy atom tömege az alumíniumatoméhoz viszonyítva (27 : 197 ≈ 1 : 7,3)
+  const panel = (x0, fill, op, name, rho, m, mTex) => {
+    f.rect([x0, 0], 5.4, 5.4, { width: 1.6, color: 'muted' });
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++)
+      f.circle([x0 + 0.7 + i * 1.0, 0.7 + j * 1.0], 0.47, { fill, fillOpacity: op, width: 1.2 });
+    f.text([x0 + 2.7, 5.4], '\\text{' + name + '}', { anchor: 'n', offset: 8, size: 16 });
+    f.text([x0 + 2.7, 0], '\\rho = ' + rho + '\\unit{g/cm^3}', { anchor: 's', offset: 8, size: 15 });
+    f.text([x0, -1.55], '\\text{1 atom tömege:}', { anchor: 'e', offset: 0, size: 13, color: 'muted' });
+    f.rect([x0, -2.45], 0.6 * m, 0.4, { fill: 'purple', fillOpacity: 0.55, color: 'purple', width: 1.2 });
+    f.text([x0 + 0.6 * m, -2.25], mTex, { anchor: 'e', offset: 6, size: 14, color: 'purple' });
+  };
+  panel(0, 'gray', 0.3, 'alumínium', '2{,}7', 1, '1');
+  panel(6.9, 'yellow', 0.85, 'arany', '19{,}3', 7.3, '7{,}3');
+});
+</script>
+
+<p>A halmazállapot is számít. A légnemű anyagokban (gázokban) a részecskék sokkal messzebb vannak egymástól, mint a folyadékokban és a szilárd testekben, ezért 1 cm³ gázban sokkal kevesebb részecske van. Ezért olyan kicsi a gázok sűrűsége: a levegőé kb. 800-szor kisebb, mint a vízé. Ha 1 cm³ (1 g) vizet felforralunk, kb. 1700 cm³ vízgőz lesz belőle – a tömege közben nem változik, csak a molekulák távolodnak el egymástól.</p>
+
+<figure class="fig" id="f-gaz"><figcaption>6. ábra. Két egyforma keret, mindkettőben vízmolekulák (vázlatosan). Bal oldalt folyékony víz: a molekulák szorosan egymás mellett vannak. Húzd a csúszkát! Ha ugyanakkora térfogatba kevesebb molekula jut (ahogy a gőzben), akkor kisebb a tömege, így a sűrűsége is. A valódi vízgőzben a molekulák még sokkal ritkábbak: ahol a vízben 1700 molekula van, ott a gőzben csak kb. 1.</figcaption></figure>
+<script>
+(() => {
+  // a jobb oldali keret helyei: kissé elmozdított 5×5-ös rács, kevert sorrendben
+  let seed = 11;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const cells = [];
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) cells.push([i, j]);
+  for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
+  const jit = cells.map(() => [(rnd() - 0.5) * 0.24, (rnd() - 0.5) * 0.24]);
+  const N = 25;
+  Fig.make('#f-gaz', { x: [-0.3, 12.7], y: [-1.3, 6.5], width: 520,
+    params: { n: { min: 1, max: 25, value: 4, step: 1, label: 'n', unit: 'molekula' } } }, (f, p) => {
+    const frame = (x0, k, pos, name) => {
+      f.rect([x0, 0], 5.4, 5.4, { width: 1.6, color: 'muted' });
+      for (let t = 0; t < k; t++) {
+        const [i, j] = pos[t];
+        f.circle([x0 + 0.7 + i * 1.0 + (pos === cells ? jit[t][0] : 0), 0.7 + j * 1.0 + (pos === cells ? jit[t][1] : 0)], 0.42,
+          { fill: 'teal', fillOpacity: 0.45, color: 'teal', width: 1.2 });
+      }
+      f.text([x0 + 2.7, 5.4], name, { anchor: 'n', offset: 8, size: 15 });
+      f.text([x0 + 2.7, 0], '\\rho = ' + hu(k / N, 2) + '\\unit{g/cm^3}', { anchor: 's', offset: 8, size: 15, color: 'teal' });
+    };
+    const grid = [];
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) grid.push([i + (j % 2 ? 0.04 : -0.04), j]);
+    frame(0, N, grid, '\\text{víz: 25 molekula}');
+    frame(6.9, p.n, cells, '\\text{' + p.n + ' molekula}');
+  });
+})();
+</script>
+<div class="box history">
+<p><strong>A jég különc.</strong> A legtöbb anyag szilárd halmazállapotban kicsit sűrűbb, mint folyékonyan, mert a részecskéi szorosabban rendeződnek el. A víz kivétel: a jégben a vízmolekulák egy „szellős”, üreges rácsba állnak össze, ezért a jég sűrűsége ($0{,}92\unit{g/cm^3}$) kisebb, mint a vízé. Ezért a jég úszik a vízen (hogy miért úsznak a kisebb sűrűségű testek, azt a <a href="L1-mech-09-felhajtoero.html">felhajtóerőről szóló leckében</a> látjuk), és ezért fagy be a tó felülről. Ugyanez az oka annak is, hogy szétreped a fagyban a vízzel teli üveg: a megfagyó víz térfogata kb. 9%-kal nő.</p>
+</div>
+</section>
+
+<section>
+<h2>Kidolgozott példák</h2>
+
+<div class="box example" data-title="Mennyi víz van az akváriumban?">
+<p>Egy téglatest alakú akvárium belső méretei: 50 cm × 30 cm × 40 cm. Mekkora a tömege a benne levő víznek, ha színültig tele van?</p>
+<p><strong>Megoldás.</strong> A víz térfogata a téglatest térfogata:</p>
+$$V = 50\unit{cm}\cdot 30\unit{cm}\cdot 40\unit{cm} = 60\,000\unit{cm^3}.$$
+<p>A víz sűrűsége $\rho = 1\unit{g/cm^3}$. A tömeget keressük, ezért az $m = \rho\cdot V$ alakot használjuk:</p>
+$$\begin{aligned}
+m = \rho\cdot V &= 1\unit{\frac{g}{cm^3}}\cdot 60\,000\unit{cm^3}\\
+&= 60\,000\unit{g} = 60\unit{kg}.
+\end{aligned}$$
+<p>Ez annyi, mint egy felnőtt ember tömege! Ezért kell az akváriumot erős állványra tenni.</p>
+<p><strong>Ellenőrzés másképp:</strong> $60\,000\unit{cm^3} = 60\unit{dm^3} = 60$ liter, és 1 liter víz 1 kg, tehát 60 kg. ✓</p>
+</div>
+
+<div class="box example" data-title="Belefér-e a méz az üvegbe?">
+<p>Anna 1 kg mézet vett. Otthon egy 0,75 literes üvegbe szeretné átönteni. Belefér-e? A méz sűrűsége $1{,}4\unit{g/cm^3}$.</p>
+<p><strong>Megoldás.</strong> Most a térfogatot keressük: $V = \dfrac{m}{\rho}$. A tömeget grammban adjuk meg, hogy illeszkedjen a $\mathrm{g/cm^3}$-hez: $m = 1\unit{kg} = 1000\unit{g}$.</p>
+$$V = \frac{m}{\rho} = \frac{1000\unit{g}}{1{,}4\unit{g/cm^3}} \approx 714\unit{cm^3}.$$
+<p>Az üveg térfogata $0{,}75\unit{l} = 0{,}75\unit{dm^3} = 750\unit{cm^3}$. Mivel $714\unit{cm^3}$ kevesebb, mint $750\unit{cm^3}$, <strong>a méz belefér</strong>, sőt még marad egy kis hely.</p>
+<p>(Ha víz volna, az 1 kg víz 1000 cm³ lenne, és nem férne bele. A méz sűrűbb, ezért ugyanakkora tömege kisebb helyet foglal el.)</p>
+</div>
+
+<div class="box example" data-title="Milyen fémből van?">
+<p>Egy fémdarab tömege a digitális mérleg szerint $44{,}5\unit{g}$. A térfogatát mérőhengerrel mérjük: a vízszint a fémdarab belehelyezése előtt 50 cm³-nél, utána 55 cm³-nél áll. Milyen fémből lehet a darab?</p>
+<p><strong>Megoldás.</strong> A fémdarab térfogata a vízszint emelkedése (<a href="L1-meres-02-alapmennyisegek-merese.html">kiszorításos térfogatmérés</a>):</p>
+$$V = 55\unit{cm^3} - 50\unit{cm^3} = 5\unit{cm^3}.$$
+$$\rho = \frac{m}{V} = \frac{44{,}5\unit{g}}{5\unit{cm^3}} = 8{,}9\unit{\frac{g}{cm^3}}.$$
+<p>A sűrűségtáblázatban ennyi a <strong>réz</strong> sűrűsége. A darab tehát valószínűleg rézből van.</p>
+</div>
+
+<div class="box experiment" data-title="Próbáld ki otthon!">
+<p>Mérd meg egy krumpli, egy kavics vagy egy radír sűrűségét!</p>
+<ol>
+<li>Konyhai mérleggel mérd meg a tárgy tömegét grammban.</li>
+<li>Önts egy mérőpohárba annyi vizet, hogy a tárgy biztosan elmerüljön benne, és olvasd le a vízszintet. Engedd bele óvatosan a tárgyat, és olvasd le újra. Ha a tárgy magától nem merül el, egy vékony pálcával nyomd teljesen a víz alá. A két érték különbsége a tárgy térfogata (<a href="L1-meres-02-alapmennyisegek-merese.html">kiszorításos térfogatmérés</a>). A mérőpohár beosztása milliliterben van: $1\unit{ml} = 1\unit{cm^3}$.</li>
+<li>Számold ki: $\rho = m : V$. Keresd meg a sűrűségtáblázatban, melyik anyagéhoz van közel az eredményed!</li>
+</ol>
+<p>Tipp: minél nagyobb a tárgy, annál pontosabb a mérés, mert a vízszint-emelkedést a beosztásról így kisebb hibával olvashatod le.</p>
+<p><strong>Gondolkodj el:</strong> mit sejtesz, mi történik egy olyan tárggyal, amelynek a sűrűsége $1\unit{g/cm^3}$ (a víz sűrűsége) alatti: lemerül a vízben, vagy úszik? Nézd meg, melyik tárgyad merült el magától! Hogy miért van így, a <a href="L1-mech-09-felhajtoero.html">felhajtóerőről szóló leckében</a> derül ki.</p>
+</div>
+
+<h3>Arany-e a korona?</h3>
+<p>A legenda szerint Hierón, Szürakuszai királya aranykoronát csináltatott. Gyanakodott azonban, hogy az ötvös az arany egy részét elcserélte olcsóbb ezüstre. A tudós Arkhimédészt kérte meg, hogy derítse ki az igazat – úgy, hogy a koronát nem szabad megrongálni.</p>
+<p>A tömeget könnyű megmérni, de hogyan mérjük meg egy cirádás korona térfogatát? Arkhimédész ötlete: a koronát merítsük vízbe! Pontosan annyi víz szorul ki, amekkora a korona térfogata. A 7. ábrán a színültig telt edényből a kiszorított víz egy mérőhengerbe folyik.</p>
+
+<figure class="fig" id="f-korona"><figcaption>7. ábra. A korona térfogatának mérése túlfolyó edénnyel. A színültig telt edénybe engedett korona annyi vizet szorít ki, amekkora a térfogata. A kifolyó víz térfogatát a mérőhengerről olvassuk le: 64 cm³.</figcaption></figure>
+<script>
+Fig.make('#f-korona', { x: [-0.6, 12.6], y: [-1.3, 7.4], width: 520 }, f => {
+  // túlfolyó edény
+  f.polygon([[0.5, 0], [5.5, 0], [5.5, 4.6], [0.5, 4.6]], { fill: 'teal', fillOpacity: 0.2, color: 'none' });
+  f.polyline([[0.5, 5.6], [0.5, 0], [5.5, 0], [5.5, 4.45]], { width: 2 });
+  f.polyline([[5.5, 4.85], [5.5, 5.6]], { width: 2 });
+  f.polygon([[5.5, 4.45], [7.0, 3.95], [7.0, 4.25], [5.5, 4.85]], { fill: 'teal', fillOpacity: 0.2, color: 'none' });
+  f.line([5.5, 4.45], [7.0, 3.95], { width: 2 });
+  f.line([5.5, 4.85], [7.0, 4.25], { width: 2 });
+  f.line([0.5, 4.6], [5.5, 4.6], { color: 'teal', width: 1.4 });
+  // korona
+  const cx = 3, yb = 1.0;
+  f.polygon([[cx - 1.3, yb], [cx + 1.3, yb], [cx + 1.3, yb + 1.5], [cx + 0.85, yb + 0.9], [cx + 0.45, yb + 1.75],
+    [cx, yb + 1.0], [cx - 0.45, yb + 1.75], [cx - 0.85, yb + 0.9], [cx - 1.3, yb + 1.5]], { fill: 'yellow', fillOpacity: 0.8, width: 1.6 });
+  for (const x of [-0.75, 0, 0.75]) f.circle([cx + x, yb + 0.4], 0.13, { fill: 'red', fillOpacity: 0.8, width: 1 });
+  f.line([cx, yb + 1.0], [cx, 6.9], { width: 1.3, color: 'muted' });
+  f.text([cx, 6.9], '\\text{korona: } m = 1000\\unit{g}', { anchor: 'n', offset: 4, size: 15 });
+  // cseppek
+  f.circle([7.3, 3.55], 0.09, { fill: 'teal', fillOpacity: 0.8, color: 'teal', width: 1 });
+  f.circle([7.3, 3.05], 0.09, { fill: 'teal', fillOpacity: 0.8, color: 'teal', width: 1 });
+  // mérőhenger: 0–100 cm³ → 0–3 egység
+  const x0 = 6.6, x1 = 8.0, k = 3 / 100;
+  f.rect([x0, 0], x1 - x0, 64 * k, { fill: 'teal', fillOpacity: 0.3, color: 'none' });
+  f.polyline([[x0, 3.4], [x0, 0], [x1, 0], [x1, 3.4]], { width: 1.8 });
+  for (let v = 10; v <= 100; v += 10) {
+    const big = v % 20 === 0;
+    f.line([x1, v * k], [x1 - (big ? 0.35 : 0.2), v * k], { width: 1, color: 'muted' });
+    if (big) f.text([x1, v * k], String(v), { anchor: 'e', offset: 4, size: 12, color: 'muted' });
+  }
+  f.line([x0, 64 * k], [x1, 64 * k], { color: 'teal', width: 1.8 });
+  f.text([x1 + 0.1, 3.4], '\\mathrm{cm^3}', { anchor: 'ne', offset: 4, size: 12, color: 'muted' });
+  f.text([3, 0], '\\text{túlfolyó edény}', { anchor: 's', offset: 8, size: 14 });
+  f.text([7.3, 0], '\\text{mérőhenger}', { anchor: 's', offset: 8, size: 14 });
+  f.arrow([11.6, 64 * k], [x1 + 1.05, 64 * k], { color: 'teal', width: 1.6, head: 8 });
+  f.text([10.8, 64 * k], '64\\unit{cm^3}', { anchor: 'n', offset: 8, size: 15, color: 'teal' });
+});
+</script>
+
+<div class="box example" data-title="Arany-e a korona?">
+<p>Tegyük fel, hogy a korona tömege $1000\unit{g}$, és $64\unit{cm^3}$ vizet szorít ki. Színaranyból van-e? (Az arany sűrűsége $19{,}3\unit{g/cm^3}$.)</p>
+<p><strong>1. megoldás (a sűrűség kiszámítása).</strong></p>
+$$\rho = \frac{m}{V} = \frac{1000\unit{g}}{64\unit{cm^3}} \approx 15{,}6\unit{\frac{g}{cm^3}}.$$
+<p>Ez jóval kisebb, mint az arany $19{,}3\unit{g/cm^3}$-es sűrűsége. A korona tehát <strong>nem színarany</strong>: kisebb sűrűségű fém (például ezüst, $10{,}5\unit{g/cm^3}$) is van benne.</p>
+<p><strong>2. megoldás (mekkora lenne a színarany korona térfogata?).</strong> Ha a korona 1000 g színaranyból készült volna, a térfogata</p>
+$$V = \frac{m}{\rho} = \frac{1000\unit{g}}{19{,}3\unit{g/cm^3}} \approx 51{,}8\unit{cm^3}$$
+<p>lenne. A valódi korona térfogata 64 cm³, vagyis jóval nagyobb – az ötvös csalt.</p>
+</div>
+
+<div class="box history">
+<p>A történet szerint Arkhimédész (Kr. e. 287–212) fürdés közben jött rá a megoldásra, amikor látta, hogy a kádból kifolyik a víz, amikor belemerül. Örömében állítólag ruha nélkül szaladt végig a városon, és azt kiáltozta: „Heuréka!” – azaz „Megtaláltam!”. Hogy valóban így történt-e, nem tudjuk, de a módszer működik.</p>
+</div>
+</section>
+
+<section>
+<h2>Átlagsűrűség</h2>
+<p>Eddig olyan testekről volt szó, amelyek egyetlen anyagból készültek, és nincs bennük üreg. Mit mondhatunk egy üreges vasgolyóról, egy levegővel teli labdáról vagy az emberi testről? Ilyenkor is eloszthatjuk a test teljes tömegét a teljes térfogatával – ezt <strong>átlagsűrűségnek</strong> nevezzük.</p>
+<div class="box def" data-title="Átlagsűrűség">
+<p>Egy több anyagból álló vagy üreges test <strong>átlagsűrűsége</strong> a test teljes tömegének és teljes térfogatának (az üregeket is beleértve) hányadosa:</p>
+$$\rho_\text{átl} = \frac{m_\text{összes}}{V_\text{összes}}.$$
+<p>Ez akkora sűrűség, amekkora akkor lenne, ha a test tömege egyenletesen oszlana el a teljes térfogatában.</p>
+</div>
+
+<figure class="fig" id="f-ureges"><figcaption>8. ábra. Egy 3 cm sugarú vasgolyó keresztmetszete, belsejében $r$ sugarú gömb alakú üreggel. Húzd a csúszkát! Minél nagyobb az üreg, annál kisebb a golyó tömege és az átlagsűrűsége. A jobb oldali oszlop az átlagsűrűséget mutatja, összevetve a vas és a víz sűrűségével.</figcaption></figure>
+<script>
+Fig.make('#f-ureges', { x: [-4.2, 10.4], y: [-5.6, 4.4], width: 560,
+  params: { r: { min: 0, max: 2.9, value: 2, step: 0.1, label: 'r', unit: 'cm', format: v => huTxt(v, 1) } } }, (f, p) => {
+  const R = 3, rho = 7.8, gv = x => 4 / 3 * Math.PI * x * x * x;
+  const Vk = gv(R), Vu = gv(p.r), m = rho * (Vk - Vu), ra = m / Vk;
+  const c = [-0.6, 0.3];
+  f.circle(c, R, { fill: 'gray', fillOpacity: 0.55, width: 1.8 });
+  if (p.r > 0) f.circle(c, p.r, { fill: 'fill', width: 1.4 });
+  f.point(c, { r: 2.5 });
+  f.line(c, Fig.V.add(c, [0, R]), { width: 1.2, color: 'fg' });
+  f.text(Fig.V.add(c, [0, R]), 'R = 3\\unit{cm}', { anchor: 'ne', offset: 3, size: 14 });
+  if (p.r > 0.4) {
+    f.line(c, Fig.V.add(c, [p.r, 0]), { width: 1.4, color: 'blue' });
+    f.text(Fig.V.add(c, [p.r / 2, 0]), 'r', { anchor: 'n', offset: 4, size: 15, color: 'blue' });
+  }
+  // oszlop: 0–8 g/cm³ → -2,7 … 3,7
+  const b0 = -2.9, k = 0.75, bx = 4.6, bw = 0.9;
+  f.rect([bx, b0], bw, 8.6 * k, { width: 1.3, color: 'muted' });
+  f.rect([bx, b0], bw, ra * k, { fill: 'orange', fillOpacity: 0.6, color: 'orange', width: 1.4 });
+  f.text([bx + bw / 2, b0 + 8.6 * k], '\\rho_\\text{átl}', { anchor: 'n', offset: 6, size: 15 });
+  for (const [v, lab] of [[0, '0'], [1, '1\\ \\text{(víz)}'], [7.8, '7{,}8\\ \\text{(vas)}']]) {
+    f.line([bx - 0.15, b0 + v * k], [bx + bw + 0.15, b0 + v * k], { width: 1.4, color: v === 1 ? 'teal' : 'fg', dash: v === 1 ? '4 3' : null });
+    f.text([bx + bw + 0.15, b0 + v * k], lab, { anchor: 'e', offset: 5, size: 13, color: v === 1 ? 'teal' : 'fg' });
+  }
+  f.text([bx - 0.15, b0 + ra * k], hu(ra, 2), { anchor: 'w', offset: 5, size: 15, color: 'orange', bg: true });
+  f.text([bx + bw / 2, b0], '\\mathrm{g/cm^3}', { anchor: 's', offset: 6, size: 13, color: 'muted' });
+  // adatok
+  f.text([3.1, -4.2], 'V_\\text{golyó} = ' + hu(Vk, 1) + '\\unit{cm^3}, \\quad V_\\text{üreg} = ' + hu(Vu, 1) + '\\unit{cm^3}', { size: 15 });
+  f.text([3.1, -5.1], 'm = ' + hu(m, 0) + '\\unit{g}, \\quad \\rho_\\text{átl} = ' + hu(ra, 2) + '\\unit{g/cm^3}', { size: 15, color: 'orange' });
+});
+</script>
+
+<div class="box example" data-title="Üreges vasgolyó">
+<p>Egy vasgolyó sugara $R = 3\unit{cm}$, a belsejében egy $r = 2\unit{cm}$ sugarú gömb alakú üreg van. Mekkora a golyó tömege és átlagsűrűsége?</p>
+<p><strong>Megoldás.</strong> A <a href="L1-mat-04-sikidomok-testek.html">gömb térfogata</a> $V = \frac{4}{3}\cdot\pi\cdot r^3$. A teljes golyó (az üreggel együtt) és az üreg térfogata:</p>
+$$\begin{aligned}
+V_\text{golyó} &= \tfrac{4}{3}\cdot\pi\cdot (3\unit{cm})^3 \approx 113{,}1\unit{cm^3},\\
+V_\text{üreg} &= \tfrac{4}{3}\cdot\pi\cdot (2\unit{cm})^3 \approx 33{,}5\unit{cm^3}.
+\end{aligned}$$
+<p>A vas térfogata a kettő különbsége: $V_\text{vas} = 113{,}1\unit{cm^3} - 33{,}5\unit{cm^3} = 79{,}6\unit{cm^3}$. A golyó tömege (az üregben levő levegő tömege elhanyagolható):</p>
+$$\begin{aligned}
+m = \rho_\text{vas}\cdot V_\text{vas} &= 7{,}8\unit{\frac{g}{cm^3}}\cdot 79{,}6\unit{cm^3}\\
+&\approx 621\unit{g}.
+\end{aligned}$$
+<p>Az átlagsűrűség:</p>
+$$\rho_\text{átl} = \frac{m}{V_\text{golyó}} = \frac{621\unit{g}}{113{,}1\unit{cm^3}} \approx 5{,}5\unit{\frac{g}{cm^3}}.$$
+<p>Ez kisebb, mint a vas sűrűsége. Ha valaki csak a golyó tömegét és külső méretét ismeri, és a sűrűségtáblázatból próbálná kitalálni, miből van, könnyen tévedhetne – ezért gyanakodjunk, ha egy test átlagsűrűsége egyik anyagéval sem egyezik: lehet benne üreg, vagy több anyagból áll.</p>
+</div>
+
+<p>Az átlagsűrűségnek sok hétköznapi szerepe van:</p>
+<ul>
+<li><strong>Az emberi test</strong> átlagsűrűsége kb. $1\unit{g/cm^3}$, közel ugyanannyi, mint a vízé. Egy 50 kg-os diák térfogata tehát kb. $50\,000\unit{cm^3} = 50$ liter.</li>
+<li><strong>Egy acélhajó</strong> az acélfalak mellett rengeteg levegőt is tartalmaz, így az átlagsűrűsége sokkal kisebb, mint az acélé. A 8. ábrán is kipróbálhatod: elég nagy üreggel a vasgolyó átlagsűrűsége a víz sűrűsége alá csökken. Később látni fogjuk, hogy ennek köszönhető, hogy a hajó nem süllyed el.</li>
+</ul>
+<div class="box warn">
+<p>Átlagsűrűség számolásakor <strong>nem a sűrűségeket kell átlagolni</strong>! Ha egy testben 1 g/cm³-es és 3 g/cm³-es anyag is van, az átlagsűrűség csak akkor 2 g/cm³, ha a két anyag térfogata egyenlő. Mindig az összes tömeget osszuk el az összes térfogattal.</p>
+</div>
+</section>
+
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li>Ugyanabból az anyagból készült testek <strong>tömege egyenesen arányos a térfogatukkal</strong>; a tömeg–térfogat grafikon origón átmenő egyenes.</li>
+<li>A <strong>sűrűség</strong> az egységnyi térfogatú anyag tömege. Az <strong>anyagra jellemző</strong>, nem függ a test méretétől.</li>
+<li>A tömeg–térfogat grafikon <strong>meredeksége a sűrűség</strong>: közös tengelyeken a meredekebb egyenes a sűrűbb anyagé.</li>
+<li>A sűrűség a részecskemodell szerint attól függ, hogy mekkora egy részecske tömege, és milyen szorosan helyezkednek el a részecskék.</li>
+<li>A <strong>sűrűségtáblázat</strong> alapján a mért sűrűségből következtethetünk arra, milyen anyagból lehet a test (de különböző anyagoknak is lehet egyforma a sűrűsége, például az étolajnak és a jégnek).</li>
+<li>Több anyagból álló vagy üreges test <strong>átlagsűrűsége</strong> az összes tömeg osztva az összes térfogattal.</li>
+</ul>
+<table>
+<tr><th>mit keresünk?</th><th>képlet</th><th>jellemző mértékegység</th></tr>
+<tr><td>sűrűség</td><td>$\rho = \dfrac{m}{V}$</td><td>$\mathrm{g/cm^3}$, $\mathrm{kg/m^3}$</td></tr>
+<tr><td>tömeg</td><td>$m = \rho\cdot V$</td><td>$\mathrm{g}$, $\mathrm{kg}$</td></tr>
+<tr><td>térfogat</td><td>$V = \dfrac{m}{\rho}$</td><td>$\mathrm{cm^3}$, $\mathrm{m^3}$</td></tr>
+<tr><td>átváltás</td><td>$1\unit{g/cm^3} = 1000\unit{kg/m^3}$</td><td>g/cm³ → kg/m³: ×1000</td></tr>
+<tr><td>átlagsűrűség</td><td>$\rho_\text{átl} = \dfrac{m_\text{összes}}{V_\text{összes}}$</td><td>$\mathrm{g/cm^3}$, $\mathrm{kg/m^3}$</td></tr>
+</table>
+</section>
+
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>A szükséges sűrűségeket a sűrűségtáblázatban találod.</p>
+
+<div class="exercise" data-difficulty="1" data-title="Igaz vagy hamis?">
+<p>Döntsd el, igaz vagy hamis! Indokold!</p>
+<p>a) Egy kilogramm vas tömege nagyobb, mint egy kilogramm fáé.<br>
+b) Ha egy alumíniumrudat kettévágunk, a darabok sűrűsége a rúd sűrűségének a fele.<br>
+c) Ugyanakkora térfogatú vas tömege nagyobb, mint az alumíniumé.<br>
+d) Egy nagy tölgyfa gerenda sűrűsége nagyobb, mint egy kis tölgyfa pálcikáé.</p>
+<details class="hint"><p>Gondold meg: a tömegről, a térfogatról vagy a sűrűségről szól az állítás? A sűrűség az anyagtól függ, nem a test méretétől.</p></details>
+<details class="solution">
+<p>a) <strong>Hamis.</strong> Mindkettő tömege 1 kg. A vas csak kisebb helyet foglal el, mert nagyobb a sűrűsége.</p>
+<p>b) <strong>Hamis.</strong> Mindkét darab tömege és térfogata is a felére csökken, a hányadosuk, a sűrűség nem változik: $2{,}7\unit{g/cm^3}$ marad.</p>
+<p>c) <strong>Igaz.</strong> A vas sűrűsége ($7{,}8\unit{g/cm^3}$) nagyobb, mint az alumíniumé ($2{,}7\unit{g/cm^3}$), vagyis 1 cm³ vas tömege nagyobb, mint 1 cm³ alumíniumé.</p>
+<p>d) <strong>Hamis.</strong> A gerenda tömege nagyobb, de a sűrűségük ugyanaz, mert ugyanabból az anyagból vannak.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Milyen anyag?">
+<p>Egy 40 cm³ térfogatú fémkocka tömege 108 g. Mekkora a sűrűsége? Milyen fémből lehet?</p>
+<div class="check" data-answer="2.7" data-tol="1%" data-unit="\mathrm{g/cm^3}" data-label="\rho ="></div>
+<details class="hint"><p>$\rho = m/V$, majd keresd meg az eredményt a táblázatban.</p></details>
+<details class="solution">
+<p>$\rho = \dfrac{m}{V} = \dfrac{108\unit{g}}{40\unit{cm^3}} = 2{,}7\unit{\dfrac{g}{cm^3}}$. Ez az <strong>alumínium</strong> sűrűsége.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Átváltások">
+<p>a) Hány kg/m³ az étolaj $0{,}92\unit{g/cm^3}$-es sűrűsége? b) Hány g/cm³ az ólom $11\,300\unit{kg/m^3}$-es sűrűsége? c) Hány g/cm³ a levegő $1{,}2\unit{kg/m^3}$-es sűrűsége?</p>
+<div class="check" data-answer="920" data-tol="0.5%" data-unit="\mathrm{kg/m^3}" data-label="a)"></div>
+<div class="check" data-answer="11.3" data-tol="0.5%" data-unit="\mathrm{g/cm^3}" data-label="b)"></div>
+<div class="check" data-answer="0.0012" data-tol="1%" data-unit="\mathrm{g/cm^3}" data-label="c)"></div>
+<details class="hint"><p>$1\unit{g/cm^3} = 1000\unit{kg/m^3}$. A kg/m³-ben kifejezett szám a nagyobb.</p></details>
+<details class="solution">
+<p>a) $0{,}92\cdot 1000 = 920$, tehát $0{,}92\unit{g/cm^3} = 920\unit{kg/m^3}$.</p>
+<p>b) $11\,300 : 1000 = 11{,}3$, tehát $11\,300\unit{kg/m^3} = 11{,}3\unit{g/cm^3}$.</p>
+<p>c) $1{,}2 : 1000 = 0{,}0012$, tehát $1{,}2\unit{kg/m^3} = 0{,}0012\unit{g/cm^3}$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Tele a tank">
+<p>Egy autó tankjába 50 liter benzin fér. Mekkora a tele tankban levő benzin tömege?</p>
+<div class="check" data-answer="37" data-tol="1%" data-unit="\mathrm{kg}" data-label="m ="></div>
+<details class="hint"><p>50 liter = 50 dm³ = 50 000 cm³. A benzin sűrűsége $0{,}74\unit{g/cm^3}$. Használd: $m = \rho\cdot V$.</p></details>
+<details class="solution">
+<p>$V = 50\unit{l} = 50\unit{dm^3} = 50\,000\unit{cm^3}$, $\rho = 0{,}74\unit{g/cm^3}$.</p>
+$$\begin{aligned}
+m = \rho\cdot V &= 0{,}74\unit{\frac{g}{cm^3}}\cdot 50\,000\unit{cm^3}\\
+&= 37\,000\unit{g} = 37\unit{kg}.
+\end{aligned}$$
+<p>Másképp: 1 liter benzin tömege 0,74 kg, így 50 literé $50\cdot 0{,}74\unit{kg} = 37\unit{kg}$. Ez kevesebb, mint 50 liter víz tömege (50 kg), mert a benzin sűrűsége kisebb.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Egy kiló alumínium">
+<p>a) Mekkora a térfogata 1 kg alumíniumnak? b) Belefér-e egy belül 7 cm élű, kocka alakú dobozba?</p>
+<div class="check" data-answer="370.4" data-tol="1%" data-unit="\mathrm{cm^3}" data-label="V ="></div>
+<details class="hint"><p>$V = m/\rho$, a tömeget grammban írd be. A doboz térfogata $7\cdot 7\cdot 7$ cm³.</p></details>
+<details class="solution">
+<p>a) $m = 1000\unit{g}$, $\rho = 2{,}7\unit{g/cm^3}$:</p>
+$$V = \frac{m}{\rho} = \frac{1000\unit{g}}{2{,}7\unit{g/cm^3}} \approx 370{,}4\unit{cm^3}.$$
+<p>b) A doboz térfogata $7\unit{cm}\cdot 7\unit{cm}\cdot 7\unit{cm} = 343\unit{cm^3}$. Ez kisebb, mint 370,4 cm³, tehát <strong>nem fér bele</strong>.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Két ismeretlen anyag grafikonja">
+<p>A 9. ábrán két anyag, A és B tömeg–térfogat grafikonja látható. Az A egy szilárd anyag, a B egy folyadék.</p>
+<figure class="fig" id="f-AB"><figcaption>9. ábra. Az A (lila) és a B (zöld) anyag tömeg–térfogat grafikonja.</figcaption></figure>
+<script>
+Fig.make('#f-AB', { x: [-9, 70], y: [-16, 176], width: 480, height: 380 }, f => {
+  f.axes({ xticks: 10, yticks: [20, 40, 60, 80, 100, 120, 140, 160], grid: true, xrange: [-2, 67], yrange: [-4, 170],
+    xlabel: 'V\\,(\\mathrm{cm^3})', ylabel: 'm\\,(\\mathrm{g})' });
+  f.plot(V => 2.5 * V, { domain: [0, 60], color: 'purple', width: 2.6, label: '\\text{A}', labelX: 60, labelAt: 'w' });
+  f.plot(V => 0.8 * V, { domain: [0, 60], color: 'green', width: 2.6, label: '\\text{B}', labelX: 60, labelAt: 'n' });
+});
+</script>
+<p>a) Melyiknek nagyobb a sűrűsége? b) Mekkora az A és a B sűrűsége? Mi lehet a két anyag? c) Mekkora a tömege 30 cm³ A anyagnak?</p>
+<div class="check" data-answer="2.5" data-tol="1%" data-unit="\mathrm{g/cm^3}" data-label="\rho_A ="></div>
+<div class="check" data-answer="0.8" data-tol="1%" data-unit="\mathrm{g/cm^3}" data-label="\rho_B ="></div>
+<div class="check" data-answer="75" data-tol="1%" data-unit="\mathrm{g}" data-label="m ="></div>
+<details class="hint"><p>Keress olyan pontot az egyeneseken, ahol mindkét érték pontosan rácsvonalra esik (például $V = 40\unit{cm^3}$ az A-nál, $V = 50\unit{cm^3}$ a B-nél).</p></details>
+<details class="solution">
+<p>a) Az A egyenese a meredekebb, ezért az A sűrűsége nagyobb.</p>
+<p>b) Az A egyenese a $V = 40\unit{cm^3}$-nél éppen a $100\unit{g}$-os rácsvonalon halad át: $\rho_A = 100\unit{g} : 40\unit{cm^3} = 2{,}5\unit{g/cm^3}$ – ez az <strong>üveg</strong> sűrűsége. A B egyenese a $V = 50\unit{cm^3}$-nél a $40\unit{g}$-on halad át: $\rho_B = 40\unit{g} : 50\unit{cm^3} = 0{,}8\unit{g/cm^3}$ – ez a folyadékok közül az <strong>alkoholé</strong> ($0{,}79\unit{g/cm^3}$) a legközelebb.</p>
+<p>c) $m = \rho_A\cdot V = 2{,}5\unit{g/cm^3}\cdot 30\unit{cm^3} = 75\unit{g}$. (A grafikonról is leolvasható: a 30 cm³-nél az A egyenese a 60 és a 80 g közötti részen, éppen 75 g-nál jár.)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="A szoba levegője">
+<p>Egy szoba 5 m hosszú, 4 m széles és 2,5 m magas. Mekkora a szobában levő levegő tömege? (A levegő sűrűsége $1{,}2\unit{kg/m^3}$.) Mielőtt kiszámolod, tippeld meg: inkább 1 kg, 10 kg vagy 100 kg körüli?</p>
+<div class="check" data-answer="60" data-tol="1%" data-unit="\mathrm{kg}" data-label="m ="></div>
+<details class="hint"><p>Számold ki a szoba térfogatát m³-ben, és mivel a sűrűség kg/m³-ben adott, a tömeg kg-ban jön ki.</p></details>
+<details class="solution">
+<p>$V = 5\unit{m}\cdot 4\unit{m}\cdot 2{,}5\unit{m} = 50\unit{m^3}$.</p>
+$$m = \rho\cdot V = 1{,}2\unit{\frac{kg}{m^3}}\cdot 50\unit{m^3} = 60\unit{kg}.$$
+<p>A szobában levő levegő tömege 60 kg – annyi, mint egy felnőtt emberé! A levegőnek tehát nagyon is van tömege, csak a sűrűsége kicsi, ezért nagy térfogat kell ahhoz, hogy a tömege számottevő legyen.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Alumíniumrúd">
+<p>Egy henger alakú alumíniumrúd átmérője 2 cm, hossza 50 cm. Mekkora a tömege?</p>
+<div class="check" data-answer="424" data-tol="1%" data-unit="\mathrm{g}" data-label="m ="></div>
+<details class="hint"><p>A <a href="L1-mat-04-sikidomok-testek.html">henger térfogata</a> alapterület × magasság, az alap egy $r = 1\unit{cm}$ sugarú kör: $T = \pi\cdot r^2$.</p></details>
+<details class="solution">
+<p>A sugár az átmérő fele: $r = 1\unit{cm}$. Az alapterület $T = \pi\cdot r^2 = \pi\cdot (1\unit{cm})^2 \approx 3{,}14\unit{cm^2}$.</p>
+<p>A térfogat: $V = T\cdot h \approx 3{,}14\unit{cm^2}\cdot 50\unit{cm} \approx 157\unit{cm^3}$.</p>
+$$m = \rho\cdot V \approx 2{,}7\unit{\frac{g}{cm^3}}\cdot 157\unit{cm^3} \approx 424\unit{g}.$$
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Ólommal nehezített fa">
+<p>Egy 200 cm³ térfogatú tölgyfa hasábra (sűrűsége most $0{,}6\unit{g/cm^3}$) egy 10 cm³ térfogatú ólomdarabot erősítenek. Mekkora az így kapott test átlagsűrűsége? Nagyobb vagy kisebb ez a víz sűrűségénél?</p>
+<div class="check" data-answer="1.11" data-tol="1%" data-unit="\mathrm{g/cm^3}" data-label="\rho_\text{átl} ="></div>
+<details class="hint"><p>Számold ki külön a fa és az ólom tömegét, majd az összes tömeget oszd el az összes térfogattal. Ne a két sűrűséget átlagold!</p></details>
+<details class="solution">
+<p>A fa tömege: $m_\text{fa} = 0{,}6\unit{g/cm^3}\cdot 200\unit{cm^3} = 120\unit{g}$.</p>
+<p>Az ólom tömege: $m_\text{ólom} = 11{,}3\unit{g/cm^3}\cdot 10\unit{cm^3} = 113\unit{g}$.</p>
+<p>Összesen: $m = 120\unit{g} + 113\unit{g} = 233\unit{g}$, $V = 200\unit{cm^3} + 10\unit{cm^3} = 210\unit{cm^3}$.</p>
+$$\rho_\text{átl} = \frac{233\unit{g}}{210\unit{cm^3}} \approx 1{,}11\unit{\frac{g}{cm^3}}.$$
+<p>Ez <strong>nagyobb</strong>, mint a víz sűrűsége, pedig a fa sűrűsége kisebb nála. A kis ólomdarab tömege majdnem akkora, mint a jóval nagyobb fahasábé! (Ha a két sűrűséget átlagolnánk, $(0{,}6 + 11{,}3) : 2 \approx 6$ g/cm³ jönne ki – ez teljesen rossz.)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Üreges-e a golyó?">
+<p>Egy vasgolyó térfogata (külső méretei alapján számolva) 50 cm³, a tömege 312 g. a) Tömör-e a golyó? b) Ha üreges, mekkora az üreg térfogata?</p>
+<div class="check" data-answer="10" data-tol="1%" data-unit="\mathrm{cm^3}" data-label="V_\text{üreg} ="></div>
+<details class="hint"><p>Számold ki, mekkora lenne egy 50 cm³-es tömör vasgolyó tömege. Ezután: mekkora térfogatú vasnak 312 g a tömege?</p></details>
+<details class="solution">
+<p>a) Ha tömör lenne, a tömege $m = 7{,}8\unit{g/cm^3}\cdot 50\unit{cm^3} = 390\unit{g}$ lenne. A golyó tömege csak 312 g, tehát <strong>üreges</strong>. (Másképp: az átlagsűrűsége $312 : 50 = 6{,}24\unit{g/cm^3}$, ami kisebb a vasénál.)</p>
+<p>b) A golyóban levő vas térfogata:</p>
+$$V_\text{vas} = \frac{m}{\rho} = \frac{312\unit{g}}{7{,}8\unit{g/cm^3}} = 40\unit{cm^3}.$$
+<p>Az üreg térfogata a külső térfogat és a vas térfogatának különbsége: $V_\text{üreg} = 50\unit{cm^3} - 40\unit{cm^3} = 10\unit{cm^3}$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="5" data-title="Mennyi ezüst van a koronában?">
+<p>A kidolgozott példában szereplő korona tömege 1000 g, térfogata 64 cm³. Tegyük fel, hogy csak aranyból ($19{,}3\unit{g/cm^3}$) és ezüstből ($10{,}5\unit{g/cm^3}$) áll. Hány gramm ezüstöt kevert az aranyhoz a csaló ötvös?</p>
+<div class="check" data-answer="281" data-tol="1%" data-unit="\mathrm{g}" data-label="m_\text{ezüst} ="></div>
+<details class="hint"><p>Indulj ki a színarany koronából (1000 g arany, kb. 51,8 cm³). Mennyivel nő a térfogat, ha 1 g aranyat 1 g ezüstre cserélünk? Hányszor kell ezt a cserét elvégezni, hogy a térfogat 64 cm³ legyen?</p></details>
+<details class="solution">
+<p><strong>1. lépés – színarany korona.</strong> 1000 g arany térfogata $1000 : 19{,}3 \approx 51{,}81\unit{cm^3}$. A valódi korona ennél $64 - 51{,}81 = 12{,}19\unit{cm^3}$-rel nagyobb.</p>
+<p><strong>2. lépés – egy gramm cseréje.</strong> 1 g arany térfogata $1 : 19{,}3 \approx 0{,}05181\unit{cm^3}$, 1 g ezüsté $1 : 10{,}5 \approx 0{,}09524\unit{cm^3}$. Ha 1 g aranyat 1 g ezüstre cserélünk, a tömeg nem változik, a térfogat pedig $0{,}09524 - 0{,}05181 = 0{,}04343\unit{cm^3}$-rel nő.</p>
+<p><strong>3. lépés – hány grammot cseréltek?</strong> A $12{,}19\unit{cm^3}$-es többlethez $12{,}19 : 0{,}04343 \approx 281$ gramm aranyat kellett ezüstre cserélni.</p>
+<p>A koronában tehát kb. <strong>281 g ezüst</strong> és $1000 - 281 = 719$ g arany van.</p>
+<p><strong>Ellenőrzés:</strong> $719 : 19{,}3 \approx 37{,}3\unit{cm^3}$ arany és $281 : 10{,}5 \approx 26{,}8\unit{cm^3}$ ezüst, összesen $64{,}1\unit{cm^3} \approx 64\unit{cm^3}$. ✓ (Az apró eltérés a kerekítésből adódik.)</p>
+</details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

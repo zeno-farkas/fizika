@@ -113,7 +113,7 @@ window.CURRICULUM = {
     "A modell mint egyszerűsítés: a térkép és a „pontszerű” autó",
     "Gyakorlás: jelenségek csoportosítása, mennyiségek és egységek párosítása, megoldásokkal"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-mat-01-mertekegysegek-atvaltas",
@@ -144,7 +144,7 @@ window.CURRICULUM = {
     "Az idő átváltása: óra, perc, másodperc, és miért nem tízes",
     "Kidolgozott példák és 15 gyakorló átváltás megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-meres-02-alapmennyisegek-merese",
@@ -178,7 +178,7 @@ window.CURRICULUM = {
     "Miért átlagolunk? Tíz időmérés táblázata, átlag és legnagyobb eltérés; hány jegyet érdemes megadni?",
     "Otthoni mérési feladatok (füzetlap vastagsága 100 lap alapján, kanál térfogata) megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-mat-02-aranyossag-grafikon",
@@ -210,7 +210,7 @@ window.CURRICULUM = {
     "Leolvasás a grafikonról: közbülső értékek; hőmérséklet–idő grafikon értelmezése",
     "Gyakorlás: táblázatból döntsük el, melyik arányosság áll fenn; grafikonrajzolás, megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-mat-03-kepletek-atrendezese",
@@ -243,7 +243,7 @@ window.CURRICULUM = {
     "Gyakori hibák (fordított tört) és ellenőrzés mértékegységgel",
     "15 átrendezési gyakorlat növekvő nehézséggel, megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-mat-04-sikidomok-testek",
@@ -276,7 +276,7 @@ window.CURRICULUM = {
     "Nagyítás: a kétszer akkora élű kocka térfogata nyolcszoros (kiskockákból rakott SVG)",
     "Gyakorló feladatok: csőben lévő víz térfogata, golyó térfogata, festékigény, megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-hotan-01-anyag-reszecskei",
@@ -307,7 +307,7 @@ window.CURRICULUM = {
     "Brown-mozgás animáció JS-ben: a láthatatlan ütközések nyoma",
     "Kérdések és magyarázós feladatok (miért érezzük a parfüm illatát?), megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-mech-01-suruseg",
@@ -344,7 +344,7 @@ window.CURRICULUM = {
     "Kidolgozott példák: tömeg kiszámítása sűrűségből és térfogatból, anyagazonosítás (arany-e a korona?)",
     "Gyakorló feladatok: üreges golyó, átlagsűrűség, megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-mech-02-egyenletes-mozgas",
@@ -377,7 +377,7 @@ window.CURRICULUM = {
     "Út–idő grafikon: meredekebb egyenes, nagyobb sebesség (interaktív SVG két járművel)",
     "Feladatok: menetidő, utolérés grafikonnal, megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-mech-03-valtozo-mozgas",
@@ -409,7 +409,7 @@ window.CURRICULUM = {
     "Ejtési kísérlet: minden test egyformán gyorsul, ha a levegő nem zavar (ábra: toll és kalapács vákuumban)",
     "Gyakorlás: grafikonelemzés, átlagsebesség-csapdák, megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-mech-04-kolcsonhatas-ero",
@@ -442,7 +442,7 @@ window.CURRICULUM = {
     "A gravitációs erő és a súly: a 10 N/kg; mi változna a Holdon?",
     "Feladatok: erőnyilak rajzolása, súly kiszámítása, rugós mérés értelmezése, megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-mech-05-eredo-ero-surlodas",
@@ -474,7 +474,7 @@ window.CURRICULUM = {
     "Közegellenállás: ejtőernyő, kerékpáros testtartása, áramvonalas forma",
     "Feladatok: eredő erő, egyenletes húzás erőigénye, megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-mech-06-nyomas",
@@ -505,7 +505,7 @@ window.CURRICULUM = {
     "Kidolgozott példák: álló ember és elefánt nyomása",
     "Gyakorló feladatok megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-mech-07-folyadekok-nyomasa",
@@ -537,7 +537,7 @@ window.CURRICULUM = {
     "Pascal törvénye, a hidraulikus emelő és a fékrendszer (ábra két dugattyúval)",
     "Feladatok: búvár nyomása, nyomás a gát alján, emelő, megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-mech-08-legnyomas",
@@ -571,7 +571,7 @@ window.CURRICULUM = {
     "Szívószál, pipetta, tapadókorong, kútszivattyú: miért legfeljebb kb. 10 m mélyről lehet vizet felszívni?",
     "A gáz nyomása részecskemodellel; feladatok megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-mech-09-felhajtoero",
@@ -605,7 +605,7 @@ window.CURRICULUM = {
     "Hajók, tengeralattjáró, hőlégballon",
     "Feladatok: úszó jégtömb bemerülő része, test sűrűsége erőmérővel, megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-mech-10-emelo-egyszeru-gepek",
@@ -637,7 +637,7 @@ window.CURRICULUM = {
     "A lejtő és a csavar: kisebb erő, hosszabb út",
     "Feladatok: egyensúlyi emelő, csigasor erőigénye, megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-mech-11-munka-energia-teljesitmeny",
@@ -674,7 +674,7 @@ window.CURRICULUM = {
     "Hatásfok: hasznos és befektetett energia aránya",
     "Feladatok: emelés munkája, motor teljesítménye, megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-hotan-02-homerseklet-hotagulas",
@@ -706,7 +706,7 @@ window.CURRICULUM = {
     "A víz 4 °C-os rendellenessége és a tavak élővilága (SVG: rétegzett tó télen)",
     "Gyakorló kérdések magyarázattal"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-hotan-03-ho-fajho",
@@ -739,7 +739,7 @@ window.CURRICULUM = {
     "A hőterjedés három módja (ábra: kályha, termosz, Nap); hőszigetelés a házban",
     "Feladatok: vízforralás energiája, egyszerű keverés, megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-hotan-04-halmazallapot-valtozasok",
@@ -773,7 +773,7 @@ window.CURRICULUM = {
     "Kukta és hegyi forralás: a forráspont nyomásfüggése; a víz körforgása",
     "Feladatok: jég megolvasztása és felmelegítése, többlépéses energiamérleg, megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-elek-01-elektromos-toltes",
@@ -807,7 +807,7 @@ window.CURRICULUM = {
     "Megosztás: miért vonzza a töltött rúd a papírdarabkát? (töltéseloszlás-ábra)",
     "Villám és villámhárító; gyakorló kérdések magyarázattal"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-elek-02-aramkor-aram-feszultseg",
@@ -838,7 +838,7 @@ window.CURRICULUM = {
     "Vízkör-analógia: szivattyú, cső, turbina (SVG)",
     "Feladatok: rajz alapján hová kell a műszer, helyes-e a kapcsolás, megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-elek-03-ellenallas-ohm-torveny",
@@ -872,7 +872,7 @@ window.CURRICULUM = {
     "Párhuzamos kapcsolás: a lakás konnektorai",
     "Feladatok: áram és feszültség kiszámítása vegyes egyszerű kapcsolásokban, megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-elek-04-elektromos-munka-teljesitmeny",
@@ -905,7 +905,7 @@ window.CURRICULUM = {
     "Rövidzár és biztosíték (kapcsolási rajz); biztonsági szabályok",
     "Feladatok: készülékek költsége, biztosíték kiválasztása, megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-elek-05-magnesesseg-elektromagnes",
@@ -938,7 +938,7 @@ window.CURRICULUM = {
     "Áramvezető hinta mágnespatkóban: az áramra erő hat",
     "Az elektromotor működése lépésenként (animált SVG); Jedlik Ányos villamdelejes forgonya; gyakorló kérdések"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-elek-06-indukcio-generator",
@@ -971,7 +971,7 @@ window.CURRICULUM = {
     "A transzformátor: két tekercs közös vasmagon; nagyfeszültségű távvezeték, kisebb áram, kisebb veszteség",
     "Gyakorló kérdések magyarázattal"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-elek-07-energiaforrasok-eromuvek",
@@ -1006,7 +1006,7 @@ window.CURRICULUM = {
     "Üvegházhatás és éghajlatváltozás kvalitatívan (ábra: beérkező és kisugárzott energia)",
     "Háztartási energiamérleg: egy család havi fogyasztása, takarékossági lehetőségek; feladatok megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-rezg-01-rezges-hang",
@@ -1040,7 +1040,7 @@ window.CURRICULUM = {
     "Hangmagasság és hangerősség; az emberi hallástartomány",
     "Feladatok: villámlás távolsága, visszhang, megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-opt-01-fenyterjedes-tukrok",
@@ -1072,7 +1072,7 @@ window.CURRICULUM = {
     "A síktükör képének szerkesztése (SVG szerkesztés lépésről lépésre)",
     "Feladatok: árnyékhossz, mekkora tükör kell az egész alakhoz, megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-opt-02-fenytores-szinek",
@@ -1103,7 +1103,7 @@ window.CURRICULUM = {
     "Prizma és szivárvány; miért piros a piros alma?",
     "Gyakorló kérdések és sugármenet-rajzolás megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-opt-03-lencsek-szem",
@@ -1133,7 +1133,7 @@ window.CURRICULUM = {
     "A fényképezőgép és a szem összehasonlítása",
     "Gyakorló szerkesztési feladatok megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L1-csill-01-fold-hold-naprendszer",
@@ -1167,7 +1167,7 @@ window.CURRICULUM = {
     "Pályán tartó erő: kötélen pörgetett labda és gravitáció",
     "Feladatok: a fény útja a Naptól, fázisok kirakása, megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L2-mat-01-normalalak-becsles",
@@ -1546,7 +1546,7 @@ window.CURRICULUM = {
     "Feladatok: kosárlabdadobás, szikláról elhajított kő, megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L2-mech-05-newton-torvenyek",
@@ -3190,7 +3190,7 @@ window.CURRICULUM = {
     "Gyakorló feladatok emelt érettségi szinten, megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L3-hotan-03-gozok-fazisok",
@@ -4051,7 +4051,7 @@ window.CURRICULUM = {
     "Szélsőérték-feladatok: maximális hajítási távolság, legrövidebb idő, teljesítményillesztés",
     "Gyakorló feladatsor megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L4-mech-01-kinematika-derivalttal",
@@ -5394,7 +5394,7 @@ window.CURRICULUM = {
     "Foucault-inga: precesszió a földrajzi szélesség függvényében (animáció); légköri örvények",
     "Olimpiai szintű feladatok megoldással"
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "L5-mech-02-merev-test-terben",

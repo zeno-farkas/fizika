@@ -1,0 +1,941 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Belső energia, hő és fajhő</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvények a lecke ábráihoz.
+// hu(x, d): szám tizedesvesszővel, TeX-hez (2{,}5); huTxt: sima szöveghez (2,5).
+window.hu = (x, d = 0) => x.toFixed(d).replace('.', '{,}');
+window.huTxt = (x, d = 0) => x.toFixed(d).replace('.', ',');
+// ezres tagolás TeX-hez: 50400 → 50\,400
+window.th = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\\,');
+// Ismételhető „véletlen” számok (minden betöltéskor ugyanazok), hogy az ábrák ne ugráljanak.
+window.rng = seed => () => {
+  seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+  let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+};
+// visszaverődés a falakról: a v értéket az [a, b] szakaszba „hajtjuk vissza”
+window.fold = (v, a, b) => {
+  const L = b - a; let u = (v - a) % (2 * L); if (u < 0) u += 2 * L;
+  return a + (u < L ? u : 2 * L - u);
+};
+// folyadékos hőmérő: gömb az (x, y0) pontban, cső y1-ig; frac: a csőből a piros oszlop része (0..1)
+window.thermo = (f, x, y0, y1, frac, o = {}) => {
+  const w = o.w || 0.34, r = o.r || 0.36;
+  f.rect([x - w / 2, y0], w, y1 - y0, { fill: 'fill', color: 'fg', width: 1.4 });
+  const yc = y0 + Math.max(0, Math.min(1, frac)) * (y1 - y0 - 0.12);
+  f.rect([x - w / 2 + 0.07, y0], w - 0.14, yc - y0, { fill: 'red', fillOpacity: 0.85, color: 'none' });
+  f.circle([x, y0], r, { fill: 'red', fillOpacity: 0.85, color: 'fg', width: 1.4 });
+};
+</script>
+</head>
+<body data-lesson="L1-hotan-03-ho-fajho">
+<article class="lesson">
+
+<section>
+<h2>Mi melegíti fel a vizet?</h2>
+<p>Teát főzöl: a víz a gázláng fölött néhány perc alatt felforr, a kész tea az asztalon lassan kihűl. A teába tett fémkanál nyele felforrósodik. Ha télen összedörzsölöd a tenyered, felmelegszik. A strandon délben a homok égeti a talpad, a víz viszont hűs.</p>
+<p>Mi az, ami a lángból a vízbe „átmegy”? Miért melegszik lassabban a víz, mint a homok? Ebben a leckében megtanuljuk:</p>
+<ul>
+<li>mi a <strong>belső energia</strong> és a <strong>hő</strong>, és miben különbözik a hő a hőmérséklettől,</li>
+<li>mikor kerül két test <strong>termikus egyensúlyba</strong>,</li>
+<li>mi a <strong>fajhő</strong>, és hogyan számolunk vele ($Q = c\cdot m\cdot\Delta T$, keverés),</li>
+<li>a hőterjedés három módját (<strong>hővezetés, hőáramlás, hősugárzás</strong>) és a <strong>hőszigetelést</strong>,</li>
+<li>mennyi energiát ad egy tüzelőanyag (<strong>fűtőérték</strong>).</li>
+</ul>
+</section>
+
+<section>
+<h2>A belső energia</h2>
+<p>Idézzük fel: minden anyag <a href="L1-hotan-01-anyag-reszecskei.html">részecskékből</a> áll, amelyek állandóan, rendezetlenül mozognak, és <a href="L1-hotan-02-homerseklet-hotagulas.html">minél magasabb a hőmérséklet</a>, annál gyorsabban. A szobahőmérsékletű levegő molekulái átlagosan kb. 500 m/s-mal száguldanak – gyorsabban, mint egy utasszállító repülőgép!</p>
+<p>Minden mozgó testnek van <a href="L1-mech-11-munka-energia-teljesitmeny.html">mozgási energiája</a>, tehát minden részecskének is. A részecskék ráadásul vonzzák egymást, mintha apró rugók kötnék össze őket, és a megfeszített rugónak is van energiája. Ha mindezt összeadjuk az összes részecskére, megkapjuk a test belső energiáját.</p>
+
+<div class="box def" data-title="Belső energia">
+<p>Egy test <strong>belső energiája</strong> a testet alkotó összes részecske energiájának összege: a rendezetlen mozgásuk (mozgási) energiája és a kölcsönhatásukból (vonzásukból) származó energia együtt. Jele $E_\text{b}$, mértékegysége – mint minden energiáé – a joule ($\mathrm{J}$).</p>
+<p>Ugyanabból az anyagból és ugyanolyan halmazállapotban egy test belső energiája <strong>annál nagyobb</strong>,</p>
+<ul>
+<li>minél <strong>magasabb a hőmérséklete</strong> (gyorsabbak a részecskék),</li>
+<li>minél <strong>nagyobb a tömege</strong> (több részecskéből áll).</li>
+</ul>
+<p>(Később látni fogjuk, hogy olvadáskor vagy forráskor a hőmérséklet változása nélkül is nő a belső energia.)</p>
+</div>
+
+<figure class="fig" id="f-reszecske"><figcaption>1. ábra. Gázrészecskék egy zárt dobozban (modell). A nyilak a részecskék sebességét mutatják. Állítsd be a hőmérsékletet, és indítsd el az animációt! Melegebb gázban a részecskék gyorsabbak, ezért nagyobb a belső energia. (Az ábra erősen túloz: a valóságban 100 °C-on a részecskék csak kb. 17%-kal gyorsabbak, mint 0 °C-on.)</figcaption></figure>
+<script>
+(() => {
+  const R = rng(3), N = 20, P = [];
+  for (let i = 0; i < N; i++) P.push({ x: 0.6 + 8.8 * R(), y: 0.6 + 4.8 * R(), a: 2 * Math.PI * R(), v: 0.6 + 0.8 * R() });
+  Fig.make('#f-reszecske', { x: [-0.3, 14.3], y: [-0.7, 7.0], width: 540,
+    params: { T: { min: 0, max: 100, value: 20, step: 1, label: 'T', unit: '°C' },
+              t: { min: 0, max: 30, value: 0, step: 0.05, label: 't', unit: 's', animate: true, speed: 1, format: v => huTxt(v, 1) } } }, (f, p) => {
+    const V = Fig.V, k = 0.4 + 0.012 * p.T, rp = 0.26;
+    const pos = (q, t) => [fold(q.x + k * q.v * Math.cos(q.a) * t, rp, 10 - rp), fold(q.y + k * q.v * Math.sin(q.a) * t, rp, 6 - rp)];
+    f.rect([0, 0], 10, 6, { fill: 'teal', fillOpacity: 0.07, color: 'none' });
+    for (const q of P) {
+      const a = pos(q, p.t), d = V.norm(V.sub(pos(q, p.t + 0.01), a));
+      f.circle(a, rp, { fill: 'blue', fillOpacity: 0.6, color: 'blue', width: 1.3 });
+      f.arrow(V.add(a, V.mul(d, rp)), V.add(a, V.mul(d, rp + 0.7 * k * q.v)), { color: 'orange', width: 1.8, head: 8 });
+    }
+    f.rect([0, 0], 10, 6, { width: 2.4 });
+    // hőmérő
+    thermo(f, 11.6, 0.5, 6.0, p.T / 100 * 0.86 + 0.07);
+    for (const T of [0, 50, 100]) {
+      const y = 0.5 + (T / 100 * 0.86 + 0.07) * (6.0 - 0.5 - 0.12);
+      f.line([11.85, y], [12.1, y], { width: 1.2 });
+      f.text([12.1, y], String(T), { anchor: 'e', size: 13, offset: 4 });
+    }
+    f.text([11.6, 6.0], '{}^\\circ\\mathrm{C}', { anchor: 'n', size: 14, offset: 6 });
+    f.text([5, 6], 'T = ' + p.T + '\\unit{^\\circ C}', { anchor: 'n', offset: 8, size: 16 });
+  });
+})();
+</script>
+
+<div class="box example" data-title="Kád vagy csésze?">
+<p>Melyiknek nagyobb a belső energiája: egy csésze 80 °C-os teának vagy egy kádnyi 40 °C-os fürdővíznek?</p>
+<p><strong>Megoldás.</strong> A tea részecskéi átlagosan gyorsabbak, de a kádban több százszor annyi víz, vagyis több százszor annyi részecske van. A kád vizének belső energiája ezért <strong>sokkal nagyobb</strong>, pedig hidegebb.</p>
+<p>Tehát <strong>a hőmérséklet és a belső energia nem ugyanaz</strong>: a hőmérséklet a részecskék átlagos gyorsaságát mutatja, a belső energia az összes részecske együttes energiáját.</p>
+</div>
+
+<h3>Hogyan változtatható meg a belső energia?</h3>
+<p>Kétféleképpen növelhetjük egy test belső energiáját:</p>
+<ol>
+<li><strong>Munkavégzéssel.</strong> Ha összedörzsölöd a tenyered, a <a href="L1-mech-05-eredo-ero-surlodas.html">súrlódási erő</a> ellenében munkát végzel, és a bőröd felmelegszik. A fékező kerékpár fékbetétje is felforrósodik: a kerékpár mozgási energiája <a href="L1-mech-11-munka-energia-teljesitmeny.html">átalakul</a> a fékbetét és a kerék belső energiájává.</li>
+<li><strong>Hőközléssel.</strong> A láng fölé tett víz úgy melegszik fel, hogy senki sem végez rajta munkát: a melegebb testből (a lángból és a lábasból) energia jut át a hidegebbe (a vízbe). Ezt az energiát nevezzük <strong>hőnek</strong>.</li>
+</ol>
+
+<div class="box history">
+<p><strong>James Prescott Joule</strong> (1818–1889) angol fizikus híres kísérletében süllyedő súlyokkal forgatott egy lapátkereket egy hőszigetelt edényben lévő vízben (2. ábra). A súlyok helyzeti energiát vesztettek, a lapátok keverték a vizet, és a víz kicsit felmelegedett. Joule megmérte, mennyi munka mennyivel melegíti fel a vizet, és kiderült: a munka és a hő <strong>ugyanannak, az energiának két megjelenési formája</strong>. Róla nevezték el az energia mértékegységét. (Kiszámolhatod a 11. feladatban.)</p>
+</div>
+
+<figure class="fig" id="f-joule"><figcaption>2. ábra. Joule kísérlete (vázlat). A süllyedő súly zsinórja a csigán át forgatja a tengelyt, a lapátkerék keveri a vizet. A súly helyzeti energiája a víz belső energiájává alakul.</figcaption></figure>
+<script>
+Fig.make('#f-joule', { x: [-0.5, 14.5], y: [-0.7, 8.2], width: 560 }, f => {
+  f.ground([-0.5, 0], [14.5, 0]);
+  // hőszigetelt edény: vastag fal és fedő
+  f.rect([5.0, 0], 5.0, 5.0, { fill: 'gray', fillOpacity: 0.35, width: 1.6 });
+  f.rect([5.45, 0.45], 4.1, 4.55, { fill: 'fill', color: 'fg', width: 1.2 });
+  f.rect([5.45, 0.45], 4.1, 3.6, { fill: 'teal', fillOpacity: 0.25, color: 'none' });
+  f.line([5.45, 4.05], [9.55, 4.05], { color: 'teal', width: 1.4 });
+  f.rect([4.9, 5.0], 5.2, 0.35, { fill: 'gray', fillOpacity: 0.55, width: 1.4 });
+  // tengely, lapátok, dob
+  f.line([7.5, 0.8], [7.5, 6.7], { width: 2.4 });
+  for (const y of [1.5, 2.4, 3.3]) f.rect([6.4, y], 2.2, 0.16, { fill: 'brown', fillOpacity: 0.7, color: 'brown', width: 1 });
+  f.rect([7.2, 5.75], 0.6, 0.75, { fill: 'brown', fillOpacity: 0.45, color: 'brown', width: 1.4 });
+  for (const y of [5.95, 6.15, 6.35]) f.line([7.2, y], [7.8, y], { color: 'brown', width: 1 });
+  // csiga a mennyezeten, zsinór
+  f.ground([1.4, 7.6], [3.0, 7.6], { side: 'above' });
+  f.pulley([2.2, 5.7], 0.6, { mount: [2.2, 7.6] });
+  f.line([2.2, 6.3], [7.2, 6.3], { width: 1.4 });
+  f.line([1.6, 5.7], [1.6, 3.6], { width: 1.4 });
+  // súly és a leérkezési helye
+  f.rect([1.0, 2.5], 1.2, 1.1, { fill: 'gray', fillOpacity: 0.5, width: 1.6 });
+  f.text([1.6, 3.05], '21\\unit{kg}', { anchor: 'c', size: 13 });
+  f.text([1.0, 3.05], '\\text{súly}', { anchor: 'w', size: 14, offset: 6 });
+  f.rect([1.0, 0.5], 1.2, 1.1, { color: 'muted', width: 1.2, dash: '5 4' });
+  f.arrow([1.6, 2.4], [1.6, 1.7], { color: 'red', width: 2.2, head: 9 });
+  f.dim([2.75, 2.5], [2.75, 0.5], 'h = 2\\unit{m}', { offset: 0 });
+  // hőmérő
+  thermo(f, 5.8, 1.0, 5.95, 0.3, { w: 0.24, r: 0.27 });
+  f.text([5.65, 5.7], '\\text{hőmérő}', { anchor: 'w', size: 14, offset: 6 });
+  // feliratok
+  f.line([8.6, 3.38], [10.4, 3.9], { color: 'muted', width: 1.1 });
+  f.text([10.4, 3.9], '\\text{lapátkerék}', { anchor: 'e', size: 14, offset: 4 });
+  f.line([9.8, 1.6], [10.4, 1.6], { color: 'muted', width: 1.1 });
+  f.text([10.4, 1.85], '\\text{hőszigetelt}', { anchor: 'e', size: 14, offset: 4 });
+  f.text([10.4, 1.3], '\\text{edény}', { anchor: 'e', size: 14, offset: 4 });
+  f.text([9.3, 0.8], '\\text{víz}', { anchor: 'w', size: 14, color: 'teal', offset: 2 });
+});
+</script>
+</section>
+
+<section>
+<h2>A hő: energiaátadás</h2>
+<p>Tegyünk forró vasdarabot hideg vízbe! A határukon a vas gyors részecskéi nekiütköznek a víz lassabb részecskéinek, és „meglökik” őket: a víz részecskéi gyorsulnak, a vaséi lassulnak. A vas belső energiája csökken, a vízé nő, amíg a hőmérsékletük ki nem egyenlítődik.</p>
+
+<figure class="fig" id="f-hatar"><figcaption>3. ábra. Két érintkező test részecskéi (modell). A forró test részecskéi hevesebben rezegnek (hosszabb nyilak). A határon az ütközések révén energia jut át a forró testből a hidegbe: ez a hő.</figcaption></figure>
+<script>
+Fig.make('#f-hatar', { x: [-0.3, 12.3], y: [-1.4, 7.4], width: 520 }, f => {
+  const V = Fig.V, R = rng(8);
+  f.rect([0.5, 0], 5.5, 4.6, { fill: 'red', fillOpacity: 0.12, color: 'none' });
+  f.rect([6, 0], 5.5, 4.6, { fill: 'blue', fillOpacity: 0.10, color: 'none' });
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 10; i++) {
+    const hot = i < 5, c = [1.05 + i * 1.1, 0.62 + j * 1.12];
+    const L = (hot ? 0.45 : 0.18) + (hot ? 0.15 : 0.08) * R(), d = V.polar(1, 360 * R());
+    // a nyíl hegye ne lógjon ki a testből: a kilógó irányt visszatükrözzük
+    const x0 = hot ? 0.5 : 6, tip = V.add(c, V.mul(d, 0.26 + L));
+    if (tip[0] < x0 + 0.05 || tip[0] > x0 + 5.45) d[0] = -d[0];
+    if (tip[1] < 0.05 || tip[1] > 4.55) d[1] = -d[1];
+    f.circle(c, 0.26, { fill: hot ? 'red' : 'blue', fillOpacity: 0.55, color: hot ? 'red' : 'blue', width: 1.2 });
+    f.arrow(V.add(c, V.mul(d, 0.26)), V.add(c, V.mul(d, 0.26 + L)), { color: 'fg', width: 1.4, head: 7 });
+  }
+  f.rect([0.5, 0], 5.5, 4.6, { width: 2 });
+  f.rect([6, 0], 5.5, 4.6, { width: 2 });
+  f.arrow([3.6, 5.6], [8.4, 5.6], { color: 'orange', width: 4, head: 16 });
+  f.text([6, 5.6], 'Q\\ (\\text{hő})', { anchor: 'n', offset: 12, color: 'orange', size: 17 });
+  f.text([3.25, 0], '\\text{forró test: gyors részecskék}', { anchor: 's', offset: 8, color: 'red', size: 14 });
+  f.text([8.75, 0], '\\text{hideg test: lassú részecskék}', { anchor: 's', offset: 8, color: 'blue', size: 14 });
+});
+</script>
+
+<div class="box def" data-title="Hő">
+<p><strong>Hőnek</strong> nevezzük azt az energiát, amely két test között a <strong>hőmérséklet-különbség miatt</strong> adódik át: a melegebb test belső energiájából a hidegebb testébe. Jele $Q$, mértékegysége a joule ($\mathrm{J}$). Nagyobb egységek: $1\unit{kJ} = 1000\unit{J}$ (kilojoule), $1\unit{MJ} = 1\,000\,000\unit{J}$ (megajoule).</p>
+<p>Magától a hő mindig a <strong>melegebb</strong> testből a <strong>hidegebb</strong> felé áramlik, soha fordítva.</p>
+</div>
+
+<div class="box warn">
+<p><strong>„A test sok hőt tartalmaz.”</strong> Helytelen! A testnek <em>belső energiája</em> van; hő az, ami <em>átadódik</em>. Helyesen: a test hőt <em>kap</em> vagy hőt <em>ad le</em>.</p>
+<p><strong>„A hideg beáramlik az ablakon.”</strong> A hideg nem anyag és nem energia: a meleg szobából áramlik ki hő a hidegebb külvilág felé.</p>
+<p><strong>„A hő és a hőmérséklet ugyanaz.”</strong> Nem! A hőmérséklet (°C) azt mutatja, mennyire meleg egy test, a hő (J) átadott energia. A csillagszóró szikrája ezerfokos is lehet, mégsem éget meg, mert nagyon kevés energiát ad át.</p>
+</div>
+
+<h3>A hőmérséklet kiegyenlítődése</h3>
+<p>Egy fémdobozba 0,2 kg 80 °C-os vizet töltünk, és a dobozt 20 °C-os hideg vízzel teli tálba tesszük. Mindkét víz hőmérsékletét percenként leolvassuk. A forró víz hűl, a hideg melegszik, végül mindkét hőmérő ugyanannyit mutat, és ezután már nem változik semmi.</p>
+
+<figure class="fig" id="f-kiegy"><figcaption>4. ábra. A forró és a hideg víz hőmérséklete az idő függvényében. Változtasd a hideg víz tömegét! Minél több a hideg víz, annál közelebb van a közös hőmérséklet (szaggatott vonal) a 20 °C-hoz.</figcaption></figure>
+<script>
+Fig.make('#f-kiegy', { x: [-1.9, 13.4], y: [-12, 101], width: 540, height: 340,
+  params: { m: { min: 0.2, max: 1.8, value: 0.6, step: 0.2, label: 'm_\\text{hideg}', unit: 'kg', format: v => huTxt(v, 1) } } }, (f, p) => {
+  const Te = (0.2 * 80 + p.m * 20) / (0.2 + p.m), tau = 15 * 0.2 * p.m / (0.2 + p.m);
+  f.axes({ xticks: 2, yticks: 10, grid: true, xrange: [-0.3, 13.1], yrange: [-3, 99],
+    xlabel: 't\\,(\\text{perc})', ylabel: 'T\\,({}^\\circ\\mathrm{C})' });
+  f.line([0, Te], [12, Te], { color: 'green', width: 1.8, dash: '7 5' });
+  f.plot(t => Te + (80 - Te) * Math.exp(-t / tau), { domain: [0, 12], color: 'red', width: 2.8 });
+  f.plot(t => Te - (Te - 20) * Math.exp(-t / tau), { domain: [0, 12], color: 'blue', width: 2.8 });
+  f.text([0.35, 86], '\\text{forró víz (0,2 kg)}', { anchor: 'e', color: 'red', size: 14, bg: true });
+  f.text([0.35, 11], '\\text{hideg víz (' + huTxt(p.m, 1) + ' kg)}', { anchor: 'e', color: 'blue', size: 14, bg: true });
+  f.text([12, 94], 'T_\\text{közös} = ' + hu(Te, 0) + '\\unit{^\\circ C}', { anchor: 'w', color: 'green', size: 15, bg: true });
+});
+</script>
+
+<div class="box def" data-title="Termikus egyensúly">
+<p>Ha két különböző hőmérsékletű test érintkezik, a melegebb lehűl, a hidegebb felmelegszik, amíg a hőmérsékletük <strong>egyenlő nem lesz</strong>. Ekkor már nincs hőátadás: a két test <strong>termikus egyensúlyban</strong> van. A közös hőmérséklet a két kezdeti hőmérséklet között van.</p>
+</div>
+<p>Ha a testek a környezetükkel nem cserélnek energiát (például jól szigetelt edényben vannak), akkor az <a href="L1-mech-11-munka-energia-teljesitmeny.html">energia megmaradása</a> miatt a melegebb test által elveszített energia mind a hidegebbhez kerül:</p>
+<div class="box law" data-title="Hőmérleg">
+$$Q_\text{leadott} = Q_\text{felvett}$$
+<p>A melegebb test által leadott hő egyenlő a hidegebb által felvett hővel, ha nincs veszteség.</p>
+</div>
+<p>Ezért kell a hőmérőt egy ideig a vízben tartani: akkor mutatja a víz hőmérsékletét, amikor már termikus egyensúlyba került vele.</p>
+</section>
+
+<section>
+<h2>A fajhő</h2>
+<h3>Víz és olaj melegítése</h3>
+<p>Mitől függ, mennyi energia kell egy test felmelegítéséhez? Két egyforma pohárba 200 g vizet, illetve 200 g étolajat töltünk, mindkettő 20 °C-os. Mindkettőbe egyforma elektromos merülőforralót teszünk, amelyek percenként <strong>ugyanannyi</strong>, 8400 J energiát adnak le, és percenként leolvassuk a hőmérőket.</p>
+
+<figure class="fig" id="f-olaj"><figcaption>5. ábra. Azonos tömegű víz és olaj melegítése egyforma merülőforralókkal. Indítsd el az animációt! Az olaj kb. kétszer olyan gyorsan melegszik, mint a víz.</figcaption></figure>
+<script>
+Fig.make('#f-olaj', { x: [-0.4, 12.4], y: [-1.1, 9.5], width: 500,
+  params: { t: { min: 0, max: 4, value: 1.5, step: 0.05, label: 't', unit: 'perc', animate: true, speed: 0.4, loop: false, format: v => huTxt(v, 1) } } }, (f, p) => {
+  const cups = [{ x0: 0.8, name: '\\text{víz, 200 g}', fill: 'teal', rate: 10 }, { x0: 7.2, name: '\\text{olaj, 200 g}', fill: 'yellow', rate: 21 }];
+  for (const c of cups) {
+    const T = 20 + c.rate * p.t, x1 = c.x0 + 4;
+    f.rect([c.x0, 0], 4, 3.4, { fill: c.fill, fillOpacity: c.fill === 'yellow' ? 0.45 : 0.22, color: 'none' });
+    f.polyline([[c.x0, 4.6], [c.x0, 0], [x1, 0], [x1, 4.6]], { width: 2.4 });
+    // merülőforraló: spirál a pohár alján, vezetékek kifelé
+    f.spring([c.x0 + 0.55, 0.7], [c.x0 + 3.45, 0.7], { coils: 6, amp: 0.25, color: 'red', width: 2 });
+    f.polyline([[c.x0 + 0.55, 0.7], [c.x0 + 0.55, 5.6], [c.x0 - 0.2, 6.3]], { width: 1.6, color: 'muted' });
+    f.polyline([[c.x0 + 3.45, 0.7], [c.x0 + 3.45, 5.6], [x1 + 0.2, 6.3]], { width: 1.6, color: 'muted' });
+    // hőmérő
+    thermo(f, c.x0 + 2, 1.6, 8.4, T / 120, { w: 0.3, r: 0.32 });
+    for (let k = 0; k <= 120; k += 20) {
+      const y = 1.6 + k / 120 * (8.4 - 1.6 - 0.12);
+      f.line([c.x0 + 2.15, y], [c.x0 + 2.4, y], { width: 1 });
+    }
+    f.text([c.x0 + 2, 8.4], 'T = ' + hu(T, 0) + '\\unit{^\\circ C}', { anchor: 'n', offset: 8, size: 16, color: 'red' });
+    f.text([c.x0 + 2, 0], c.name, { anchor: 's', offset: 8, size: 15 });
+  }
+  f.text([6, 5], 't = ' + hu(p.t, 1) + '\\ \\text{perc}', { anchor: 'c', size: 16 });
+});
+</script>
+
+<p>A mérési eredmények:</p>
+<table>
+<tr><th>idő (perc)</th><td>0</td><td>1</td><td>2</td><td>3</td><td>4</td></tr>
+<tr><th>víz (°C)</th><td>20</td><td>30</td><td>40</td><td>50</td><td>60</td></tr>
+<tr><th>olaj (°C)</th><td>20</td><td>41</td><td>62</td><td>83</td><td>104</td></tr>
+</table>
+
+<figure class="fig" id="f-olajgraf"><figcaption>6. ábra. A mérési eredmények közös tengelyeken. Mindkét folyadék percenként ugyanannyi energiát kap, mégis az olaj percenként 21 °C-kal, a víz csak 10 °C-kal melegszik.</figcaption></figure>
+<script>
+Fig.make('#f-olajgraf', { x: [-0.9, 5.3], y: [-14, 124], width: 500, height: 360 }, f => {
+  f.axes({ xticks: 1, yticks: 20, grid: true, xrange: [-0.15, 5.1], yrange: [-4, 122],
+    xlabel: 't\\,(\\text{perc})', ylabel: 'T\\,({}^\\circ\\mathrm{C})' });
+  f.plot(t => 20 + 10 * t, { domain: [0, 4.4], color: 'teal', width: 2.8 });
+  f.plot(t => 20 + 21 * t, { domain: [0, 4.4], color: 'orange', width: 2.8 });
+  for (let t = 0; t <= 4; t++) { f.point([t, 20 + 10 * t], { color: 'teal', r: 4 }); f.point([t, 20 + 21 * t], { color: 'orange', r: 4 }); }
+  f.text([4.4, 64], '\\text{víz}', { anchor: 'n', color: 'teal', size: 15 });
+  f.text([4.4, 112.4], '\\text{olaj}', { anchor: 'e', color: 'orange', size: 15, offset: 9 });
+  // meredekségi háromszögek
+  f.polygon([[3, 50], [4, 50], [4, 60]], { color: 'teal', width: 1.5, fill: 'teal', fillOpacity: 0.15 });
+  f.text([4, 55], '+10\\unit{^\\circ C}', { anchor: 'e', color: 'teal', size: 14, offset: 6 });
+  f.text([3.5, 50], '1\\ \\text{perc}', { anchor: 's', color: 'teal', size: 13, offset: 5 });
+  f.polygon([[2, 62], [3, 62], [3, 83]], { color: 'orange', width: 1.5, fill: 'orange', fillOpacity: 0.15 });
+  f.text([3, 72.5], '+21\\unit{^\\circ C}', { anchor: 'e', color: 'orange', size: 14, offset: 6 });
+  f.text([2.5, 62], '1\\ \\text{perc}', { anchor: 's', color: 'orange', size: 13, offset: 5 });
+});
+</script>
+
+<p>Mit tanulhatunk a kísérletből?</p>
+<ul>
+<li>A víz minden percben ugyanannyi energiát kapott, és mindig 10 °C-kal melegedett: a felvett hő <a href="L1-mat-02-aranyossag-grafikon.html">egyenesen arányos</a> a hőmérséklet-változással.</li>
+<li>Kétszer annyi víz ugyanakkora melegítéséhez kétszer annyi energia kellene: a felvett hő <strong>egyenesen arányos a tömeggel</strong> is.</li>
+<li>Az olaj ugyanannyi energiától kb. kétszer annyira melegedett, mint a víz: a szükséges hő <strong>függ az anyagtól</strong> is.</li>
+</ul>
+<p>Mennyi energia kell 1 kg víz 1 °C-os melegítéséhez? A 0,2 kg víz 1 perc alatt 8400 J-t kapott, és 10 °C-kal melegedett. 1 kg ötször ennyi víz, ehhez $5\cdot 8400\unit{J} = 42\,000\unit{J}$ kell a 10 °C-hoz, ennek tizede, $4200\unit{J}$ pedig 1 °C-hoz. Ez a szám a víz <strong>fajhője</strong>.</p>
+
+<div class="box def" data-title="Fajhő">
+<p>Egy anyag <strong>fajhője</strong> megmutatja, mennyi energia (hő) szükséges <strong>1 kg</strong> anyag hőmérsékletének <strong>1 °C-kal</strong> való emeléséhez. Jele $c$, mértékegysége</p>
+$$\unit{\frac{J}{kg\cdot{}^\circ C}}$$
+<p>(olvasd: „joule per kilogramm-celsiusfok”).</p>
+<p>A víz fajhője $c_\text{víz} = 4200\unit{\frac{J}{kg\cdot{}^\circ C}}$: 1 kg víz 1 °C-kal való felmelegítéséhez 4200 J energia kell. Ugyanennyi energiát ad le 1 kg víz, amikor 1 °C-kal lehűl.</p>
+<p>A fajhő – a sűrűséghez hasonlóan – az <strong>anyagra</strong> jellemző mennyiség.</p>
+</div>
+
+<table>
+<tr><th>anyag</th><th>fajhő $\left(\dfrac{\mathrm{J}}{\mathrm{kg}\cdot{}^\circ\mathrm{C}}\right)$</th></tr>
+<tr><td>víz</td><td>4200</td></tr>
+<tr><td>alkohol</td><td>2400</td></tr>
+<tr><td>jég</td><td>2100</td></tr>
+<tr><td>étolaj</td><td>kb. 2000</td></tr>
+<tr><td>fa</td><td>kb. 1700</td></tr>
+<tr><td>levegő</td><td>1000</td></tr>
+<tr><td>alumínium</td><td>900</td></tr>
+<tr><td>üveg</td><td>840</td></tr>
+<tr><td>homok, kő</td><td>kb. 800</td></tr>
+<tr><td>vas</td><td>460</td></tr>
+<tr><td>réz</td><td>385</td></tr>
+<tr><td>ólom, arany</td><td>130</td></tr>
+</table>
+
+<h3>A hő kiszámítása</h3>
+<p>Ha 1 kg anyag 1 °C-os melegítéséhez $c$ joule kell, akkor</p>
+<ul>
+<li>$m$ kilogramm anyag 1 °C-os melegítéséhez $m$-szer ennyi, $c\cdot m$ joule kell,</li>
+<li>$m$ kilogramm anyag $\Delta T$ fokos melegítéséhez ennek még $\Delta T$-szerese, $c\cdot m\cdot\Delta T$ joule kell.</li>
+</ul>
+<p>Itt $\Delta T$ (olvasd: „delta té”) a <strong>hőmérséklet-változás</strong>. Ahogy a <a href="L1-mech-03-valtozo-mozgas.html">sebességváltozásnál</a>, a $\Delta$ most is változást jelöl. A hőmérsékletet ebben a leckében $T$-vel jelöljük, és °C-ban mérjük.</p>
+
+<div class="box law" data-title="A felmelegítéshez szükséges hő">
+$$Q = c\cdot m\cdot\Delta T$$
+<p>ahol $Q$ a felvett (vagy lehűléskor leadott) hő joule-ban, $c$ a fajhő, $m$ a tömeg kilogrammban, $\Delta T$ a hőmérséklet-változás °C-ban:</p>
+$$\Delta T = T_\text{vég} - T_\text{kezd}\quad\text{(melegedéskor)},$$
+$$\Delta T = T_\text{kezd} - T_\text{vég}\quad\text{(hűléskor)}.$$
+<p>Mindkét esetben a nagyobb hőmérsékletből vonjuk ki a kisebbet, így $\Delta T$ és $Q$ pozitív szám.</p>
+</div>
+
+<figure class="fig" id="f-cellak"><figcaption>7. ábra. A $Q = c\cdot m\cdot\Delta T$ képlet szemléltetése. Minden kis téglalap (cella) azt jelenti: 1 kg anyag 1 °C-kal melegszik, ehhez $c$ joule kell. $m$ kilogramm $\Delta T$ fokos melegítése $m\cdot\Delta T$ cella. Állítsd be a tömeget, a hőmérséklet-változást és az anyagot!</figcaption></figure>
+<script>
+(() => {
+  const M = [{ n: 'víz', c: 4200, col: 'teal' }, { n: 'alumínium', c: 900, col: 'gray' }, { n: 'vas', c: 460, col: 'red' }];
+  Fig.make('#f-cellak', { x: [-1.6, 12.6], y: [-3.4, 9.3], width: 500,
+    params: { m: { min: 1, max: 5, value: 3, step: 1, label: 'm', unit: 'kg' },
+              d: { min: 1, max: 8, value: 4, step: 1, label: '\\Delta T', unit: '°C' },
+              k: { min: 0, max: 2, value: 0, step: 1, label: '\\text{anyag}', format: v => M[v].n } } }, (f, p) => {
+    const A = M[p.k], W = 2;          // egy cella 2 egység széles (1 kg), 1 egység magas (1 °C)
+    for (let i = 0; i <= 5; i++) f.line([i * W, 0], [i * W, 8], { color: 'muted', width: 1, opacity: 0.4 });
+    for (let j = 0; j <= 8; j++) f.line([0, j], [10, j], { color: 'muted', width: 1, opacity: 0.4 });
+    f.rect([0, 0], p.m * W, p.d, { fill: A.col, fillOpacity: 0.28, color: 'none' });
+    for (let i = 1; i < p.m; i++) f.line([i * W, 0], [i * W, p.d], { width: 1.2 });
+    for (let j = 1; j < p.d; j++) f.line([0, j], [p.m * W, j], { width: 1.2 });
+    f.rect([0, 0], p.m * W, p.d, { color: A.col, width: 2.6 });
+    f.text([W / 2, 0.5], th(A.c) + '\\unit{J}', { anchor: 'c', size: 13 });
+    for (let i = 0; i <= 5; i++) f.text([i * W, 0], String(i), { anchor: 's', size: 13, offset: 6 });
+    for (let j = 0; j <= 8; j += 2) f.text([0, j], String(j), { anchor: 'w', size: 13, offset: 6 });
+    f.text([10.2, 0.45], 'm\\,(\\mathrm{kg})', { anchor: 'e', size: 13, offset: 4 });
+    f.text([0, 8.2], '\\Delta T\\,({}^\\circ\\mathrm{C})', { anchor: 'n', size: 13, offset: 4 });
+    f.text([5, -1.3], '\\text{cellák: } m\\cdot\\Delta T = ' + p.m + '\\cdot ' + p.d + ' = ' + (p.m * p.d), { anchor: 'c', size: 15 });
+    f.text([5, -2.5], 'Q = ' + (p.m * p.d) + '\\cdot ' + th(A.c) + '\\unit{J} = ' + th(p.m * p.d * A.c) + '\\unit{J}', { anchor: 'c', size: 15, color: A.col === 'gray' ? 'fg' : A.col });
+  });
+})();
+</script>
+
+<div class="box example" data-title="Teavíz forralása">
+<p>A vízforralóba 1,5 liter, vagyis 1,5 kg 20 °C-os vizet töltünk. a) Mennyi hő szükséges ahhoz, hogy a víz 100 °C-ra melegedjen? b) A forraló teljesítménye 2000 W. Legalább mennyi ideig tart a melegítés?</p>
+<p><strong>Megoldás.</strong> a) $c = 4200\unit{\frac{J}{kg\cdot{}^\circ C}}$, $m = 1{,}5\unit{kg}$, $\Delta T = 100\unit{^\circ C} - 20\unit{^\circ C} = 80\unit{^\circ C}$.</p>
+$$\begin{aligned} Q &= c\cdot m\cdot\Delta T \\ &= 4200\unit{\frac{J}{kg\cdot{}^\circ C}}\cdot 1{,}5\unit{kg}\cdot 80\unit{^\circ C} \\ &= 504\,000\unit{J} = 504\unit{kJ}. \end{aligned}$$
+<p>(A mértékegységek: a kg és a °C kiesik, marad a J.)</p>
+<p>b) A 2000 W teljesítmény azt jelenti, hogy a forraló <a href="L1-mech-11-munka-energia-teljesitmeny.html">másodpercenként</a> 2000 J energiát ad le. A $P = \dfrac{Q}{t}$ képletből <a href="L1-mat-03-kepletek-atrendezese.html">átrendezéssel</a>:</p>
+$$t = \frac{Q}{P} = \frac{504\,000\unit{J}}{2000\unit{W}} = 252\unit{s} = 4{,}2\unit{perc}.$$
+<p>A valóságban kicsit tovább tart, mert az energia egy része a forraló falát és a levegőt melegíti: a <strong>hatásfok</strong> kisebb 100%-nál.</p>
+</div>
+
+<div class="box example" data-title="Mennyivel melegszik?">
+<p>Egy 2 kg-os vasdarab 46 000 J hőt vesz fel. Mennyivel nő a hőmérséklete?</p>
+<p><strong>Megoldás.</strong> Most $\Delta T$ az ismeretlen. A $Q = c\cdot m\cdot\Delta T$ képlet mindkét oldalát elosztjuk $c\cdot m$-mel:</p>
+$$\begin{aligned} \Delta T &= \frac{Q}{c\cdot m} = \frac{46\,000\unit{J}}{460\unit{\frac{J}{kg\cdot{}^\circ C}}\cdot 2\unit{kg}} \\ &= \frac{46\,000}{920}\unit{^\circ C} = 50\unit{^\circ C}. \end{aligned}$$
+<p><strong>Ellenőrzés</strong> visszahelyettesítéssel: $460\cdot 2\cdot 50 = 46\,000$. ✓ A vas hőmérséklete 50 °C-kal nő. Ugyanennyi hőtől 2 kg víz csak $46\,000 : (4200\cdot 2) \approx 5{,}5$ °C-kal melegedne.</p>
+</div>
+
+<div class="box warn">
+<p><strong>Gyakori hibák a $Q = c\cdot m\cdot\Delta T$ használatakor:</strong></p>
+<ul>
+<li>A végső hőmérsékletet írják $\Delta T$ helyére. A képletbe a hőmérséklet <em>változása</em> kell: 20 °C-ról 100 °C-ra melegítve $\Delta T = 80\unit{^\circ C}$, nem $100\unit{^\circ C}$.</li>
+<li>Grammban írják be a tömeget. A fajhő kilogrammra vonatkozik, ezért a tömeget kg-ban kell megadni: $200\unit{g} = 0{,}2\unit{kg}$.</li>
+<li>1 liter víz tömege 1 kg – de ez csak a vízre igaz (a víz sűrűsége $1\unit{kg/dm^3}$), az olajra vagy az alkoholra nem.</li>
+</ul>
+</div>
+</section>
+
+<section>
+<h2>A víz nagy fajhője</h2>
+<p>A táblázatból látszik, hogy a víz fajhője szokatlanul nagy: ötször akkora, mint a homoké, és kilencszer akkora, mint a vasé. Ugyanannyi energiától tehát 1 kg víz kb. ötödannyira melegszik fel, mint 1 kg homok – és lehűléskor sokkal több energiát ad le. Ezért égeti a talpad délben a homok, miközben a víz hűs (8. ábra).</p>
+
+<figure class="fig" id="f-part"><figcaption>8. ábra. A homok felszínének és a tó vizének hőmérséklete egy nyári napon (szemléltető adatok). A homok nappal felforrósodik, éjjel lehűl, a víz alig változik.</figcaption></figure>
+<script>
+Fig.make('#f-part', { x: [-3.4, 26.2], y: [-7, 53], width: 520, height: 320 }, f => {
+  f.axes({ xticks: [6, 12, 18, 24], yticks: 10, grid: true, xrange: [-0.6, 25.8], yrange: [-2, 52],
+    xlabel: '\\text{óra}', ylabel: 'T\\,({}^\\circ\\mathrm{C})' });
+  const sand = h => 29 - 13 * Math.cos(2 * Math.PI * (h - 2) / 24);
+  const water = h => 24 - 1.5 * Math.cos(2 * Math.PI * (h - 5) / 24);
+  f.plot(sand, { domain: [0, 24], color: 'orange', width: 2.8 });
+  f.plot(water, { domain: [0, 24], color: 'blue', width: 2.8 });
+  f.text([14, sand(14)], '\\text{homok}', { anchor: 'n', color: 'orange', size: 15, offset: 8 });
+  f.text([20.5, water(20.5)], '\\text{víz}', { anchor: 'n', color: 'blue', size: 15, offset: 6 });
+  f.text([12, 0], '\\text{dél}', { anchor: 'n', size: 13, offset: 4, color: 'muted' });
+});
+</script>
+
+<p>A víz nagy fajhőjének fontos következményei vannak:</p>
+<ul>
+<li><strong>Éghajlat.</strong> A tengerek és a nagy tavak nyáron lassan melegszenek fel, télen lassan hűlnek ki, és közben melegítik a környéküket. Ezért a tengerparton enyhébb a tél és hűvösebb a nyár, mint a kontinens belsejében.</li>
+<li><strong>Fűtés és hűtés.</strong> A központi fűtésben a víz szállítja az energiát a kazántól a radiátorokig, az autó motorját pedig vízzel hűtik: kevés víz is sok energiát visz el, miközben csak kicsit változik a hőmérséklete.</li>
+</ul>
+</section>
+
+<section>
+<h2>Keverés: a közös hőmérséklet</h2>
+<p>Ha meleg vizet hideg vízzel keverünk, beáll a közös hőmérséklet. A hőmérleg szerint (veszteség nélkül) a meleg víz által leadott hő egyenlő a hideg víz által felvett hővel.</p>
+
+<div class="box example" data-title="Mennyi hideg vizet öntsünk hozzá?">
+<p>Egy lábasban 2 kg 80 °C-os víz van. Mennyi 20 °C-os vizet kell hozzáöntenünk, hogy a keverék 40 °C-os legyen?</p>
+<p><strong>Megoldás.</strong> A meleg víz 80 °C-ról 40 °C-ra hűl, $\Delta T_\text{meleg} = 40\unit{^\circ C}$. Az általa leadott hő:</p>
+$$Q_\text{leadott} = 4200\cdot 2\cdot 40\unit{J} = 336\,000\unit{J}.$$
+<p>A hideg víz 20 °C-ról 40 °C-ra melegszik, $\Delta T_\text{hideg} = 20\unit{^\circ C}$. A hőmérleg szerint ugyanennyi hőt vesz fel:</p>
+$$4200\cdot m\cdot 20 = 336\,000.$$
+<p>A bal oldalon $4200\cdot 20 = 84\,000$ áll, így $84\,000\cdot m = 336\,000$, ahonnan</p>
+$$m = \frac{336\,000}{84\,000} = 4\unit{kg}.$$
+<p>4 kg (4 liter) hideg vizet kell hozzáönteni.</p>
+</div>
+
+<p>Figyeld meg: a 4200-as fajhő mindkét oldalon szerepelt, ezért el is hagyhattuk volna! Ha <strong>ugyanabból az anyagból</strong> keverünk két adagot, a hőmérleg egyszerűbb:</p>
+<div class="box law" data-title="Keverési szabály (azonos anyagokra)">
+$$m_\text{meleg}\cdot\Delta T_\text{meleg} = m_\text{hideg}\cdot\Delta T_\text{hideg}$$
+<p>ahol $\Delta T_\text{meleg}$ a meleg víz lehűlése, $\Delta T_\text{hideg}$ a hideg víz felmelegedése.</p>
+</div>
+<p>Ez ugyanolyan alakú, mint az <a href="L1-mech-10-emelo-egyszeru-gepek.html">emelő egyensúlyának</a> feltétele (erő · erőkar = erő · erőkar). Képzeljünk el egy mérleghintát, amelynek mentén hőmérsékletskála fut, és a két vízadagot a kezdeti hőmérsékleténél „ültetjük” rá. A hinta a közös hőmérsékletnél van egyensúlyban: a nagyobb tömegű adaghoz közelebb.</p>
+
+<figure class="fig" id="f-hinta"><figcaption>9. ábra. „Hőmérséklet-mérleghinta” két vízadag keverésére. A dobozok a vízadagok tömegét jelzik a kezdeti hőmérsékletüknél, az alátámasztás a közös hőmérsékletnél van (a hinta saját súlyát elhanyagoljuk). Alul a két hőmérséklet-változás látható. Változtasd a tömegeket és a hőmérsékleteket!</figcaption></figure>
+<script>
+Fig.make('#f-hinta', { x: [-1.0, 11.0], y: [-3.0, 5.2], width: 540,
+  params: { m1: { min: 1, max: 4, value: 1, step: 0.5, label: 'm_\\text{meleg}', unit: 'kg', format: v => huTxt(v, 1) },
+            T1: { min: 50, max: 100, value: 80, step: 5, label: 'T_\\text{meleg}', unit: '°C' },
+            m2: { min: 1, max: 4, value: 3, step: 0.5, label: 'm_\\text{hideg}', unit: 'kg', format: v => huTxt(v, 1) },
+            T2: { min: 0, max: 30, value: 20, step: 5, label: 'T_\\text{hideg}', unit: '°C' } } }, (f, p) => {
+  const Te = (p.m1 * p.T1 + p.m2 * p.T2) / (p.m1 + p.m2), X = T => T / 10;
+  const r1 = Math.round(Te * 10) / 10;
+  const by = 1.85, bt = 0.18;                  // gerenda alja és vastagsága
+  // alátámasztás
+  f.polygon([[X(Te), by], [X(Te) - 0.45, 0.9], [X(Te) + 0.45, 0.9]], { fill: 'gray', fillOpacity: 0.35, width: 1.6 });
+  f.line([X(Te) - 0.6, 0.9], [X(Te) + 0.6, 0.9], { width: 2 });
+  // gerenda: csak a két doboz között (súlytalannak tekintjük)
+  const xa = Math.min(X(p.T1), X(p.T2)) - 0.7, xb = Math.max(X(p.T1), X(p.T2)) + 0.7;
+  f.rect([xa, by], xb - xa, bt, { fill: 'brown', fillOpacity: 0.4, color: 'brown', width: 1.4 });
+  // dobozok
+  const bx = (T, m, col, lab) => {
+    const h = 0.45 * m;
+    f.rect([X(T) - 0.55, by + bt], 1.1, h, { fill: col, fillOpacity: 0.3, color: col, width: 1.8 });
+    f.text([X(T), by + bt + h], hu(m, m % 1 ? 1 : 0) + '\\unit{kg}', { anchor: 'n', size: 13, offset: 5 });
+    f.text([X(T), by + bt + h + 0.48], T + '\\unit{^\\circ C}', { anchor: 'n', size: 14, offset: 6, color: col });
+  };
+  bx(p.T1, p.m1, 'red'); bx(p.T2, p.m2, 'blue');
+  // hőmérséklet-változások
+  // (a rövid szakaszt nyílhegyek nélkül, egyszerű vonalként rajzoljuk)
+  const seg = (a, b, col) => {
+    if (Math.abs(b - a) < 0.8) f.line([a, 0.2], [b, 0.2], { color: col, width: 2 });
+    else f.arrow([a, 0.2], [b, 0.2], { color: col, width: 1.6, head: 8, double: true });
+  };
+  seg(X(p.T2), X(Te), 'blue'); seg(X(Te), X(p.T1), 'red');
+  f.line([X(Te), 0.05], [X(Te), 0.35], { color: 'green', width: 2 });
+  // a két felirat a nyilak alá kerül; ha túl közel volnának, széthúzzuk őket
+  let lb = (X(p.T2) + X(Te)) / 2, lr = (X(Te) + X(p.T1)) / 2;
+  const gap = 2.1;
+  if (lr - lb < gap) { const c = (lb + lr) / 2; lb = c - gap / 2; lr = c + gap / 2; }
+  const fmt = v => hu(v, Math.abs(v - Math.round(v)) > 0.01 ? 1 : 0) + '\\unit{^\\circ C}';
+  f.text([lb, 0.2], fmt(Te - p.T2), { anchor: 's', size: 13, offset: 6, color: 'blue' });
+  f.text([lr, 0.2], fmt(p.T1 - Te), { anchor: 's', size: 13, offset: 6, color: 'red' });
+  // hőmérsékletskála
+  f.line([0, -1.1], [10, -1.1], { width: 1.3 });
+  for (let T = 0; T <= 100; T += 10) {
+    f.line([X(T), -1.18], [X(T), -1.02], { width: 1.1 });
+    if (T % 20 === 0) f.text([X(T), -1.1], String(T), { anchor: 's', size: 12, offset: 6 });
+  }
+  f.text([10, -1.1], '{}^\\circ\\mathrm{C}', { anchor: 'ne', size: 12, offset: 6 });
+  f.point([X(Te), -1.1], { color: 'green', r: 5 });
+  f.text([5, -2.5], 'T_\\text{közös} = ' + hu(r1, r1 % 1 ? 1 : 0) + '\\unit{^\\circ C}', { anchor: 'c', size: 16, color: 'green' });
+});
+</script>
+
+<div class="box example" data-title="Meleg és hideg víz összeöntése">
+<p>1 kg 80 °C-os vizet 3 kg 20 °C-os vízzel keverünk össze. Mekkora lesz a közös hőmérséklet? (A veszteségektől eltekintünk.)</p>
+<p><strong>Megoldás.</strong> A meleg víz $\Delta T_\text{meleg}$-et hűl, a hideg $\Delta T_\text{hideg}$-et melegszik. A keverési szabály szerint</p>
+$$1\cdot\Delta T_\text{meleg} = 3\cdot\Delta T_\text{hideg},$$
+<p>vagyis a meleg víz <strong>háromszor annyit</strong> változik, mint a hideg, mert harmadannyi van belőle. A két változás együtt éppen a két kezdeti hőmérséklet különbségét adja ki, $80\unit{^\circ C} - 20\unit{^\circ C} = 60\unit{^\circ C}$-ot (nézd meg a 9. ábrán!). Ebbe $\Delta T_\text{meleg}$ helyére $3\cdot\Delta T_\text{hideg}$-et írunk:</p>
+$$\Delta T_\text{hideg} + 3\cdot\Delta T_\text{hideg} = 60\unit{^\circ C}.$$
+<p>Egy $\Delta T_\text{hideg}$ meg három $\Delta T_\text{hideg}$ az összesen négy:</p>
+$$4\cdot\Delta T_\text{hideg} = 60\unit{^\circ C},\qquad \Delta T_\text{hideg} = 15\unit{^\circ C}.$$
+<ul>
+<li>A hideg víz 15 °C-ot melegszik: $20\unit{^\circ C} + 15\unit{^\circ C} = 35\unit{^\circ C}$.</li>
+<li>A meleg víz $3\cdot 15\unit{^\circ C} = 45\unit{^\circ C}$-ot hűl: $80\unit{^\circ C} - 45\unit{^\circ C} = 35\unit{^\circ C}$. ✓</li>
+</ul>
+<p>A közös hőmérséklet <strong>35 °C</strong>. Ezt mutatja a 9. ábra kezdeti beállítása is.</p>
+</div>
+
+<div class="box note">
+<p>A valóságban a keverék kicsit hidegebb lesz, mert a meleg víz az edényt és a levegőt is melegíti. <em>Különböző</em> anyagok (például forró vas és víz) keverésekor a fajhő nem hagyható el: a leadott és a felvett hőt külön kell kiszámolni $Q = c\cdot m\cdot\Delta T$-vel (lásd a 10. feladatot).</p>
+</div>
+</section>
+
+<section>
+<h2>A hőterjedés három módja</h2>
+<p>A hő háromféleképpen juthat el egyik helyről a másikra: <strong>hővezetéssel</strong>, <strong>hőáramlással</strong> és <strong>hősugárzással</strong>.</p>
+
+<h3>Hővezetés</h3>
+<p>Ha egy fémrúd egyik végét gyertyalángba tartjuk, a másik vége is felmelegszik, pedig a rúd anyaga nem mozdul el. A láng felőli részecskék hevesebben rezegnek, és meglökik a szomszédaikat, azok a saját szomszédaikat, és így tovább: az energia részecskéről részecskére adódik tovább, mint a kézről kézre adott vödör.</p>
+
+<figure class="fig" id="f-vezetes"><figcaption>10. ábra. Hővezetés egy 30 cm-es rúdban (egyszerűsített modell). A rúd alá viasszal szögecseket ragasztottunk; ahol a rúd eléri a kb. 60 °C-ot, a viasz megolvad, és a szögecs leesik. Válassz anyagot, és indítsd el az animációt! (Minél pirosabb, annál forróbb.)</figcaption></figure>
+<script>
+(() => {
+  // erfc közelítése (Abramowitz–Stegun 7.1.26)
+  const erfc = z => { const t = 1 / (1 + 0.3275911 * z); return t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-z * z); };
+  const M = [{ n: 'réz', D: 1.1e-4 }, { n: 'vas', D: 2.3e-5 }, { n: 'üveg', D: 3.4e-7 }];
+  const X0 = 0.6, pins = [1.8, 3.2, 4.6, 6.0, 7.4, 8.8];
+  Fig.make('#f-vezetes', { x: [-0.9, 12.1], y: [-0.8, 5.6], width: 520,
+    params: { k: { min: 0, max: 2, value: 0, step: 1, label: '\\text{anyag}', format: v => M[v].n },
+              t: { min: 0, max: 120, value: 40, step: 1, label: 't', unit: 's', animate: true, speed: 15, loop: false } } }, (f, p) => {
+    const D = M[p.k].D;
+    const T = x => { if (p.t <= 0) return 20; const xm = Math.max(0, x - X0) * 0.03; return 20 + 380 * erfc(xm / (2 * Math.sqrt(D * p.t))); };
+    f.line([-0.9, 0], [12.1, 0], { width: 1.6, color: 'muted' });
+    // állvány a jobb végen
+    f.line([10.6, 0], [10.6, 3.6], { width: 2.2 });
+    f.line([10.0, 3.6], [10.6, 3.6], { width: 2.2 });
+    // gyertya (a láng a rúd után kerül rá, hogy körülölelje a rúd végét)
+    f.rect([0.3, 0], 0.6, 2.5, { fill: 'yellow', fillOpacity: 0.5, width: 1.4 });
+    f.line([0.6, 2.5], [0.6, 2.7], { width: 1.4 });
+    // rúd, színezve a hőmérséklet szerint
+    const ry = 3.6, rh = 0.36;
+    f.rect([0, ry], 10, rh, { fill: 'gray', fillOpacity: 0.2, color: 'none' });
+    for (let x = 0; x < 10; x += 0.1) {
+      const op = Math.min(1, (T(x + 0.05) - 20) / 300);
+      if (op > 0.01) f.rect([x, ry], 0.1, rh, { fill: 'red', fillOpacity: op, color: 'none' });
+    }
+    f.rect([0, ry], 10, rh, { width: 1.6 });
+    f.curve([[0.6, 2.65], [0.3, 3.05], [0.6, 3.85], [0.9, 3.05], [0.6, 2.65]], { fill: 'orange', fillOpacity: 0.6, color: 'orange', width: 1.2 });
+    // szögecsek
+    for (const x of pins) {
+      if (T(x) < 60) {
+        f.ellipse([x, ry - 0.08], 0.2, 0.12, { fill: 'yellow', fillOpacity: 0.8, color: 'brown', width: 1 });
+        f.line([x, ry - 0.15], [x, ry - 1.0], { width: 2 });
+        f.line([x - 0.16, ry - 0.15], [x + 0.16, ry - 0.15], { width: 2.4 });
+      } else {
+        f.line([x - 0.42, 0.08], [x + 0.42, 0.08], { width: 2 });
+        f.line([x - 0.42, 0.0], [x - 0.42, 0.22], { width: 2.4 });
+      }
+    }
+    f.text([0, 5.5], '\\text{' + M[p.k].n + 'rúd}', { anchor: 'se', size: 15 });
+    f.text([10, 5.5], 't = ' + Math.round(p.t) + '\\unit{s}', { anchor: 'sw', size: 15 });
+  });
+})();
+</script>
+
+<div class="box def" data-title="Hővezetés">
+<p><strong>Hővezetéskor</strong> az energia az anyag részecskéiről a szomszédos részecskékre adódik át, miközben maga az anyag nem mozdul el. Főleg szilárd testekben jelentős.</p>
+<ul>
+<li><strong>Jó hővezetők</strong> a fémek: az ezüst, a réz, az alumínium, a vas.</li>
+<li><strong>Rossz hővezetők</strong> (hőszigetelők): a fa, a műanyag, az üveg, a víz és különösen a levegő.</li>
+</ul>
+</div>
+<p>Ezért készül a lábas fémből, a nyele pedig fából vagy műanyagból.</p>
+
+<div class="box warn">
+<p><strong>„A fémkorlát hidegebb, mint a fapad.”</strong> Ha régóta ugyanabban a hidegben vannak, a hőmérsékletük egyenlő! A fém azért <em>érződik</em> hidegebbnek, mert jó hővezető: gyorsan elvezeti az energiát a kezünkből. A tapintásunk nem a hőmérsékletet érzi, hanem azt, milyen gyorsan veszít (vagy kap) energiát a bőrünk.</p>
+</div>
+
+<h3>Hőáramlás</h3>
+<p>Folyadékokban és gázokban a hő másképp is terjedhet. A radiátor melletti levegő felmelegszik, <a href="L1-hotan-02-homerseklet-hotagulas.html">kitágul</a>, kisebb lesz a sűrűsége, ezért a <a href="L1-mech-09-felhajtoero.html">felhajtóerő</a> felfelé viszi. A helyére hidegebb levegő áramlik, amely szintén felmelegszik és felszáll. A mennyezet alatt a meleg levegő szétterül, az ablaknál lehűl és lesüllyed: a levegő körbeáramlik, és magával viszi a belső energiáját.</p>
+
+<figure class="fig" id="f-szoba"><figcaption>11. ábra. Hőáramlás egy szobában. A meleg levegő a radiátornál felszáll, az ablaknál lehűlve lesüllyed, és a padló mentén visszaáramlik. A radiátor hősugárzással is melegít (hullámos nyíl).</figcaption></figure>
+<script>
+Fig.make('#f-szoba', { x: [-0.6, 12.8], y: [-0.7, 8.3], width: 520 }, f => {
+  // falak, padló, mennyezet
+  f.rect([0, 0], 12, 7.6, { fill: 'gray', fillOpacity: 0.05, width: 2.6 });
+  // ablak a jobb falon
+  f.rect([11.85, 3.0], 0.3, 3.0, { fill: 'teal', fillOpacity: 0.35, color: 'teal', width: 2 });
+  f.text([11.75, 6.1], '\\text{ablak}', { anchor: 'sw', size: 13, offset: 4, color: 'teal' });
+  // radiátor
+  f.rect([0.25, 0.8], 0.75, 2.6, { fill: 'red', fillOpacity: 0.3, color: 'red', width: 1.8 });
+  for (let y = 1.1; y < 3.3; y += 0.35) f.line([0.3, y], [0.95, y], { color: 'red', width: 1 });
+  f.text([0.62, 0.8], '\\text{radiátor}', { anchor: 'se', size: 13, offset: 4, color: 'red' });
+  // körbeáramló levegő
+  const loop = [[1.5, 2.0], [1.7, 4.8], [2.6, 6.6], [6, 7.0], [9.6, 6.8], [11.0, 5.6], [11.2, 3.0], [10.6, 1.0], [6, 0.55], [2.4, 0.7], [1.5, 2.0]];
+  f.curve(loop, { color: 'muted', width: 1.4, dash: '6 5' });
+  f.arrow([1.6, 3.4], [1.85, 5.2], { color: 'red', width: 3, head: 13 });
+  f.arrow([5.2, 6.95], [7.4, 6.95], { color: 'red', width: 3, head: 13 });
+  f.arrow([11.18, 5.0], [11.18, 3.2], { color: 'blue', width: 3, head: 13 });
+  f.arrow([7.4, 0.55], [5.0, 0.58], { color: 'blue', width: 3, head: 13 });
+  f.text([2.0, 4.4], '\\text{meleg levegő felszáll}', { anchor: 'e', size: 14, color: 'red', offset: 10 });
+  f.text([10.9, 4.2], '\\text{lehűlt levegő}', { anchor: 'w', size: 14, color: 'blue', offset: 10 });
+  f.text([10.9, 4.2], '\\text{leszáll}', { anchor: 'sw', size: 14, color: 'blue', offset: 16 });
+  // hősugárzás
+  f.wave([1.15, 2.1], [5.2, 2.1], { lambda: 0.7, amp: 0.18, color: 'orange', width: 2.2, arrow: true });
+  f.text([3.2, 2.1], '\\text{hősugárzás}', { anchor: 's', size: 14, color: 'orange', offset: 12 });
+});
+</script>
+
+<div class="box def" data-title="Hőáramlás">
+<p><strong>Hőáramláskor</strong> a meleg folyadék vagy gáz maga áramlik el, és magával viszi a belső energiáját. Csak folyadékokban és gázokban jöhet létre: a meleg (kisebb sűrűségű) rész felfelé, a hideg lefelé áramlik.</p>
+</div>
+<p>Hőáramlás keveri össze a fazékban melegedő vizet, és ez viszi fel a kéményben a füstöt. Ezért van a radiátor a szoba <em>alján</em>: az onnan felszálló meleg levegő az egész szobát átjárja.</p>
+
+<h3>Hősugárzás</h3>
+<p>A Nap és a Föld között a világűr nagyrészt üres: nincs ott anyag, amely vezethetné vagy áramlással szállíthatná a hőt. A Nap energiája <strong>sugárzás</strong> formájában érkezik hozzánk. Így érezzük a tábortűz melegét is az arcunkon.</p>
+
+<figure class="fig" id="f-nap"><figcaption>12. ábra. A Nap energiája hősugárzással, az üres világűrön át jut el a Földre, kb. 8 perc alatt. (Az ábra nem méretarányos.)</figcaption></figure>
+<script>
+Fig.make('#f-nap', { x: [-0.6, 12.6], y: [-2.5, 2.7], width: 520 }, f => {
+  for (let a = -80; a <= 80; a += 20) {
+    const d = Fig.V.polar(1, a);
+    f.line(Fig.V.add([0.4, 0], Fig.V.mul(d, 1.85)), Fig.V.add([0.4, 0], Fig.V.mul(d, 2.25)), { color: 'orange', width: 2 });
+  }
+  f.circle([0.4, 0], 1.65, { fill: 'yellow', fillOpacity: 0.9, color: 'orange', width: 2 });
+  f.text([0.4, 0], '\\text{Nap}', { anchor: 'c', size: 15 });
+  for (const y of [-0.9, 0, 0.9]) f.wave([2.9, y], [9.7, y * 0.35], { lambda: 0.75, amp: 0.14, color: 'orange', width: 2, arrow: true });
+  f.circle([11.0, 0], 0.85, { fill: 'blue', fillOpacity: 0.45, color: 'blue', width: 1.6 });
+  f.curve([[10.6, 0.4], [11.0, 0.65], [11.3, 0.2], [10.9, -0.2], [10.5, 0.0]], { close: true, fill: 'green', fillOpacity: 0.6, color: 'green', width: 1 });
+  f.text([11.0, -0.85], '\\text{Föld}', { anchor: 's', size: 15, offset: 6 });
+  f.text([6.3, 1.3], '\\text{világűr: itt nincs anyag}', { anchor: 'n', size: 14, color: 'muted', offset: 8 });
+  f.text([6.3, -1.3], '\\text{hősugárzás}', { anchor: 's', size: 14, color: 'orange', offset: 8 });
+});
+</script>
+
+<div class="box def" data-title="Hősugárzás">
+<p><strong>Hősugárzáskor</strong> az energiát sugárzás szállítja (ugyanolyan természetű, mint a fény). Ehhez nem kell anyag: az üres téren is áthalad. Minden test sugároz, és minél melegebb, annál többet.</p>
+<ul>
+<li>A <strong>sötét, matt</strong> felületek a rájuk eső sugárzás nagy részét elnyelik, és felmelegszenek.</li>
+<li>A <strong>világos, fényes</strong> (tükröző) felületek a sugárzás nagy részét visszaverik.</li>
+</ul>
+</div>
+<p>Ezért melegszik fel nyáron jobban a fekete autó, mint a fehér, és ezért fényes a mentőfólia, amelyet a kihűlés ellen a sérültekre terítenek.</p>
+
+<h3>Hőszigetelés: a termosz</h3>
+<p>Sokszor éppen az a cél, hogy a hő <em>ne</em> terjedjen: a tea maradjon forró, a fagyi hideg, a ház meleg. Ez a <strong>hőszigetelés</strong>. A jó hőszigetelés mindhárom hőterjedési módot gátolja; mesteri példája a termosz.</p>
+
+<figure class="fig" id="f-termosz"><figcaption>13. ábra. A termosz metszete. A két üvegfal közötti légüres tér (vákuum) megakadályozza a hővezetést és a hőáramlást, a tükröző falak visszaverik a hősugárzást, a dugó pedig felül zárja el az utat.</figcaption></figure>
+<script>
+Fig.make('#f-termosz', { x: [-0.5, 12.5], y: [-0.6, 10.2], width: 480 }, f => {
+  // külső burkolat
+  f.rect([0.3, 0], 4.6, 8.2, { fill: 'gray', fillOpacity: 0.12, width: 2 });
+  // külső és belső üvegfal (tükröző), közöttük vákuum
+  f.polygon([[1.2, 7.65], [0.8, 7.25], [0.8, 0.45], [4.4, 0.45], [4.4, 7.25], [4.0, 7.65]], { fill: 'fill', color: 'gray', width: 3.4 });
+  f.polyline([[1.2, 7.65], [1.2, 0.85], [4.0, 0.85], [4.0, 7.65]], { color: 'gray', width: 3.4 });
+  // tea
+  f.rect([1.32, 0.97], 2.56, 4.6, { fill: 'orange', fillOpacity: 0.35, color: 'none' });
+  f.line([1.32, 5.57], [3.88, 5.57], { color: 'orange', width: 1.4 });
+  // dugó
+  f.rect([1.32, 6.7], 2.56, 2.0, { fill: 'brown', fillOpacity: 0.55, color: 'brown', width: 1.8 });
+  f.rect([1.1, 8.7], 3.0, 0.45, { fill: 'brown', fillOpacity: 0.8, color: 'brown', width: 1.8 });
+  // feliratok vezetővonallal
+  const lab = (pt, y, l1, l2) => {
+    f.line(pt, [5.9, y], { color: 'muted', width: 1.1 });
+    f.point(pt, { r: 3, color: 'muted' });
+    f.text([6.0, y], l1, { anchor: 'e', size: 14, offset: 4 });
+    if (l2) f.text([6.0, y - 0.62], l2, { anchor: 'e', size: 14, offset: 4, color: 'muted' });
+  };
+  lab([3.6, 8.2], 9.2, '\\text{dugó}', '\\text{rossz hővezető}');
+  lab([4.2, 6.6], 6.9, '\\text{vákuum a falak között}', '\\text{nincs vezetés, áramlás}');
+  lab([4.02, 4.0], 4.5, '\\text{tükröző fal}', '\\text{visszaveri a sugárzást}');
+  lab([2.6, 2.4], 2.0, '\\text{forró tea}', null);
+});
+</script>
+
+<h3>Hőszigetelés a házban és a ruházatban</h3>
+<p>Télen a fűtött házból a hő a falakon, a tetőn, az ablakokon és a padlón át szökik ki. Minél jobban szigetelt a ház, annál kevesebb energia kell a fűtésre.</p>
+
+<figure class="fig" id="f-haz"><figcaption>14. ábra. Hőveszteség egy családi háznál télen. A nyilak vastagsága azt jelzi, merre mennyi energia szökik ki. Kapcsold be a szigetelést (sárga réteg, többrétegű ablak)!</figcaption></figure>
+<script>
+Fig.make('#f-haz', { x: [-1.4, 14.4], y: [-1.7, 9.4], width: 540,
+  params: { s: { min: 0, max: 1, value: 0, step: 1, label: '\\text{szigetelés}', format: v => (v ? 'van' : 'nincs') } } }, (f, p) => {
+  const ins = p.s === 1;
+  f.ground([-1.4, 0], [14.4, 0]);
+  // falak és födém
+  f.rect([3, 0], 0.4, 5, { fill: 'brown', fillOpacity: 0.35, width: 1.4 });
+  f.rect([10.6, 0], 0.4, 5, { fill: 'brown', fillOpacity: 0.35, width: 1.4 });
+  f.rect([3, 5], 8, 0.35, { fill: 'brown', fillOpacity: 0.35, width: 1.4 });
+  // ablak a jobb falon
+  f.rect([10.6, 1.8], 0.4, 1.8, { fill: 'teal', fillOpacity: 0.45, color: 'teal', width: 1.6 });
+  if (ins) {
+    f.rect([2.55, 0], 0.45, 5.35, { fill: 'yellow', fillOpacity: 0.75, color: 'orange', width: 1 });
+    f.rect([11.0, 0], 0.45, 1.8, { fill: 'yellow', fillOpacity: 0.75, color: 'orange', width: 1 });
+    f.rect([11.0, 3.6], 0.45, 1.75, { fill: 'yellow', fillOpacity: 0.75, color: 'orange', width: 1 });
+    f.rect([3.4, 5.35], 7.2, 0.4, { fill: 'yellow', fillOpacity: 0.75, color: 'orange', width: 1 });
+    f.line([10.8, 1.8], [10.8, 3.6], { color: 'teal', width: 1.4 });
+    f.rect([3.4, 0], 7.2, 0.3, { fill: 'yellow', fillOpacity: 0.75, color: 'orange', width: 1 });
+  }
+  // tető
+  f.polyline([[1.9, 4.6], [7, 8.4], [12.1, 4.6]], { width: 2.6, color: 'brown' });
+  // hőveszteség-nyilak
+  const W = ins ? { roof: 2, wall: 2.2, win: 2.6, floor: 1.6 } : { roof: 7, wall: 7, win: 5, floor: 3.5 };
+  const ar = (a, b, w, lab, at) => {
+    f.arrow(a, b, { color: 'red', width: w, head: 10 + 1.4 * w });
+    f.text(b, '\\text{' + lab + '}', { anchor: at, size: 14, offset: 6 });
+  };
+  ar([6.2, 4.4], [4.1, 7.6], W.roof, 'tető', 'w');
+  ar([3.6, 2.6], [0.9, 2.6], W.wall, 'fal', 'n');
+  ar([10.4, 2.7], [13.2, 2.7], W.win, 'ablak', 'n');
+  ar([7, 0.4], [7, -1.3], W.floor, 'padló', 'e');
+  f.text([7, 3.4], '\\text{bent: } 20\\unit{^\\circ C}', { anchor: 'c', size: 15 });
+  f.text([12.8, 8.6], '\\text{kint: } {-5}\\unit{^\\circ C}', { anchor: 'c', size: 15, color: 'blue' });
+});
+</script>
+
+<p>A legtöbb jó hőszigetelő titka a <strong>bezárt levegő</strong>: a levegő nagyon rossz hővezető, és ha apró üregekbe zárjuk, áramolni sem tud. Ilyen a falakra ragasztott habosított polisztirol, a madarak tollazata, az állatok bundája és a pulóver.</p>
+
+<div class="box warn">
+<p><strong>„A pulóver melegít.”</strong> A pulóver nem termel energiát! A testünk termel energiát, a pulóver csak <em>lassítja</em> ennek távozását a szálai között bezárt levegővel. Ezért a bundába csavart jégkocka is <em>lassabban</em> olvad el, mint a csupasz.</p>
+</div>
+</section>
+
+<section>
+<h2>A fűtőérték</h2>
+<p>Ha tüzelőanyagot (fát, szenet, földgázt, benzint) égetünk el, a kémiai energiája hővé alakul. Hogy mennyi energia nyerhető belőle, az a tüzelőanyag fajtájától és tömegétől függ.</p>
+
+<div class="box def" data-title="Fűtőérték">
+<p>Egy tüzelőanyag <strong>fűtőértéke</strong> megmutatja, mennyi energia szabadul fel <strong>1 kg</strong> anyag tökéletes elégetésekor. Mértékegysége $\unit{J/kg}$, a gyakorlatban inkább $\unit{MJ/kg}$. Az $m$ tömegű tüzelőanyag elégetésekor felszabaduló energia:</p>
+$$Q = \text{fűtőérték}\cdot m.$$
+</div>
+
+<table>
+<tr><th>tüzelőanyag</th><th>fűtőérték (kb.)</th></tr>
+<tr><td>száraz tűzifa</td><td>15 MJ/kg</td></tr>
+<tr><td>barnaszén</td><td>12 MJ/kg</td></tr>
+<tr><td>kőszén</td><td>30 MJ/kg</td></tr>
+<tr><td>benzin, gázolaj</td><td>43 MJ/kg</td></tr>
+<tr><td>földgáz</td><td>34 MJ 1 m³ gázra</td></tr>
+<tr><td>hidrogén</td><td>120 MJ/kg</td></tr>
+</table>
+
+<div class="box example" data-title="Fürdővíz fával melegítve">
+<p>Egy kádba 100 kg vizet szeretnénk 15 °C-ról 40 °C-ra melegíteni egy fatüzelésű vízmelegítővel. A vízmelegítő hatásfoka 50%: a fa energiájának csak a fele jut a vízbe. Mennyi száraz tűzifát kell elégetni?</p>
+<p><strong>Megoldás.</strong> 1. lépés: a víznek szükséges (hasznos) hő:</p>
+$$\begin{aligned} Q_\text{hasznos} &= 4200\cdot 100\cdot 25\unit{J} \\ &= 10\,500\,000\unit{J} = 10{,}5\unit{MJ}. \end{aligned}$$
+<p>2. lépés: mivel a <a href="L1-mech-11-munka-energia-teljesitmeny.html">hatásfok</a> 50%, a fának kétszer ennyi energiát kell adnia: $Q_\text{fa} = 2\cdot 10{,}5\unit{MJ} = 21\unit{MJ}$.</p>
+<p>3. lépés: 1 kg fa 15 MJ-t ad, tehát kb.</p>
+$$m = \frac{21\unit{MJ}}{15\unit{MJ/kg}} = 1{,}4\unit{kg}$$
+<p>tűzifát kell elégetni.</p>
+</div>
+
+<div class="box history">
+<p><strong>Az étel is „tüzelőanyag”.</strong> A csomagoláson feltüntetett „energiatartalom” azt mutatja, mennyi energiát nyer az ételből a testünk: egy tábla (100 g) csokoládéé kb. 2200 kJ.</p>
+</div>
+</section>
+
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li>A <strong>belső energia</strong> a test összes részecskéje energiájának összege. Azonos anyagnál és halmazállapotnál nagyobb, ha magasabb a hőmérséklet, és ha nagyobb a tömeg. Munkavégzéssel és hőközléssel változtatható meg.</li>
+<li>A <strong>hő</strong> ($Q$, joule) a hőmérséklet-különbség miatt átadott energia; magától mindig a melegebb testből a hidegebbe áramlik. A hő nem azonos a hőmérséklettel.</li>
+<li>Az érintkező testek <strong>termikus egyensúlyba</strong> kerülnek: a hőmérsékletük kiegyenlítődik. Veszteség nélkül $Q_\text{leadott} = Q_\text{felvett}$.</li>
+<li>A <strong>fajhő</strong> ($c$) megmutatja, mennyi hő kell 1 kg anyag 1 °C-os melegítéséhez. A víz fajhője nagyon nagy: $4200\unit{\frac{J}{kg\cdot{}^\circ C}}$.</li>
+<li>Azonos anyagok keverésekor $m_\text{meleg}\cdot\Delta T_\text{meleg} = m_\text{hideg}\cdot\Delta T_\text{hideg}$.</li>
+<li>A <strong>fűtőérték</strong> 1 kg tüzelőanyag elégetésekor felszabaduló energia.</li>
+</ul>
+<table>
+<tr><th>mennyiség</th><th>képlet</th></tr>
+<tr><td>felvett vagy leadott hő (J)</td><td>$Q = c\cdot m\cdot\Delta T$</td></tr>
+<tr><td>hőmérséklet-változás (°C)</td><td>$\Delta T = Q : (c\cdot m)$</td></tr>
+<tr><td>fajhő $\left(\frac{\mathrm{J}}{\mathrm{kg}\cdot{}^\circ\mathrm{C}}\right)$</td><td>$c = Q : (m\cdot\Delta T)$</td></tr>
+<tr><td>égéskor felszabaduló energia (J)</td><td>$Q = \text{fűtőérték}\cdot m$</td></tr>
+</table>
+<table>
+<tr><th>hőterjedés</th><th>hogyan?</th><th>gátolja</th></tr>
+<tr><td>hővezetés</td><td>részecskéről részecskére</td><td>rossz hővezető (levegő, fa, műanyag), vákuum</td></tr>
+<tr><td>hőáramlás</td><td>a meleg folyadék, gáz áramlik</td><td>bezárt levegő, vákuum, fedő, dugó</td></tr>
+<tr><td>hősugárzás</td><td>sugárzás, üres téren is</td><td>tükröző, világos felület</td></tr>
+</table>
+</section>
+
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="Igaz vagy hamis?">
+<p>Döntsd el, melyik állítás igaz, melyik hamis! A hamisakat javítsd ki!</p>
+<p>a) A forró tea sok hőt tartalmaz. b) A hő magától mindig a melegebb testből a hidegebbe áramlik. c) Egy kádnyi langyos víz belső energiája nagyobb, mint egy csésze forró teáé. d) A termikus egyensúlyban a két test hőmérséklete egyenlő. e) A fajhő megmutatja, milyen meleg az anyag.</p>
+<details class="hint"><p>Idézd fel a belső energia, a hő és a fajhő meghatározását!</p></details>
+<details class="solution">
+<p>a) <strong>Hamis.</strong> A teának belső energiája van; hőt akkor ad le, amikor hűl.</p>
+<p>b) <strong>Igaz.</strong></p>
+<p>c) <strong>Igaz.</strong> A kádban sokkal több részecske van, ezért az összes energiájuk nagyobb.</p>
+<p>d) <strong>Igaz.</strong> Ezért nincs köztük tovább hőátadás.</p>
+<p>e) <strong>Hamis.</strong> A fajhő azt mutatja meg, mennyi energia kell 1 kg anyag 1 °C-os melegítéséhez. Hogy milyen meleg, azt a hőmérséklet mutatja.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Melyik hőterjedés?">
+<p>Melyik hőterjedési mód a legfontosabb az alábbi esetekben? a) A forró levesbe tett fémkanál nyele felforrósodik. b) A tűzhelyen melegített fazékban a víz alulról felfelé kavarog. c) A napon hagyott fekete biciklinyereg felforrósodik. d) A kandalló előtt ülve melegszik az arcunk. e) A kémény felfelé viszi a füstöt.</p>
+<details class="hint"><p>Szilárd testben részecskéről részecskére? Folyadék vagy gáz áramlik? Üres téren is átjutna?</p></details>
+<details class="solution">
+<p>a) <strong>Hővezetés</strong> (a fém jó hővezető). b) <strong>Hőáramlás</strong>: az alul felmelegedett víz felszáll. c) <strong>Hősugárzás</strong>: a fekete felület elnyeli a napsugárzást. d) <strong>Hősugárzás</strong>. e) <strong>Hőáramlás</strong>: a forró füstgáz kisebb sűrűségű, ezért felszáll.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Hőszigetelés">
+<p>a) Miért szigetel jobban a kétrétegű (két üvegtáblás) ablak, mint az egyrétegű? b) Miért tartja a termosz hidegen a fagyit is? c) Miért tart melegen a pehelypaplan?</p>
+<details class="hint"><p>Gondolj a bezárt levegőre és a termosz felépítésére (13. ábra)!</p></details>
+<details class="solution">
+<p>a) A két üvegtábla közé zárt levegő rossz hővezető, és a szűk résben áramolni sem tud: gátolja a <strong>hővezetést</strong> és a <strong>hőáramlást</strong>.</p>
+<p>b) A termosz befelé sem engedi a hőt: a vákuum gátolja a <strong>hővezetést</strong> és a <strong>hőáramlást</strong>, a tükröző fal visszaveri a <strong>hősugárzást</strong>. Így a meleg környezetből alig jut hő a fagyihoz.</p>
+<p>c) A paplan nem termel energiát, de a pihék közé zárt levegő rossz hővezető, és áramolni sem tud, ezért lassan távozik a testünk energiája.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Vízforralás">
+<p>A vízforralóba 0,8 liter 15 °C-os vizet töltünk, és felforraljuk (100 °C-ig melegítjük). a) Mennyi hőt vesz fel a víz? b) Legalább mennyi ideig tart a melegítés egy 1800 W teljesítményű forralóval?</p>
+<div class="check" data-answer="285600" data-tol="0.5%" data-unit="\mathrm{J}" data-label="a)\ Q ="></div>
+<div class="check" data-answer="158.7" data-tol="1%" data-unit="\mathrm{s}" data-label="b)\ t ="></div>
+<details class="hint"><p>0,8 liter víz tömege 0,8 kg. $\Delta T = 100\unit{^\circ C} - 15\unit{^\circ C}$. A b) részben $t = Q : P$.</p></details>
+<details class="solution">
+<p>a) $m = 0{,}8\unit{kg}$, $\Delta T = 85\unit{^\circ C}$:</p>
+$$Q = 4200\cdot 0{,}8\cdot 85\unit{J} = 285\,600\unit{J} \approx 286\unit{kJ}.$$
+<p>b) A forraló másodpercenként 1800 J-t ad le:</p>
+$$t = \frac{Q}{P} = \frac{285\,600\unit{J}}{1800\unit{W}} \approx 158{,}7\unit{s},$$
+<p>ez kb. 2 perc 39 másodperc (a valóságban kicsit több, mert a hatásfok kisebb 100%-nál).</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Ugyanannyi hő, más anyag">
+<p>a) 21 000 J hőt közlünk 0,5 kg vízzel. Mennyivel nő a hőmérséklete? b) Mennyivel nőne ugyanennyi hőtől 0,5 kg alumínium hőmérséklete?</p>
+<div class="check" data-answer="10" data-tol="1%" data-unit="{}^\circ\mathrm{C}" data-label="a)\ \Delta T ="></div>
+<div class="check" data-answer="46.67" data-tol="1%" data-unit="{}^\circ\mathrm{C}" data-label="b)\ \Delta T ="></div>
+<details class="hint"><p>Rendezd át a képletet: $\Delta T = \dfrac{Q}{c\cdot m}$.</p></details>
+<details class="solution">
+<p>a)</p>
+$$\begin{aligned} \Delta T &= \frac{21\,000\unit{J}}{4200\unit{\frac{J}{kg\cdot{}^\circ C}}\cdot 0{,}5\unit{kg}} \\ &= \frac{21\,000}{2100}\unit{^\circ C} = 10\unit{^\circ C}. \end{aligned}$$
+<p>b)</p>
+$$\begin{aligned} \Delta T &= \frac{21\,000\unit{J}}{900\unit{\frac{J}{kg\cdot{}^\circ C}}\cdot 0{,}5\unit{kg}} \\ &= \frac{21\,000}{450}\unit{^\circ C} \approx 46{,}7\unit{^\circ C}. \end{aligned}$$
+<p>Az alumínium kb. 4,7-szer annyira melegszik, mert a fajhője ennyiszer kisebb ($4200 : 900 \approx 4{,}7$).</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Melyik fém?">
+<p>Egy 200 g-os fémdarab 1840 J hő felvételekor 20 °C-kal melegszik. Mekkora a fajhője? A táblázat alapján melyik fémből lehet?</p>
+<div class="check" data-answer="460" data-tol="1%" data-unit="\mathrm{\frac{J}{kg\cdot{}^\circ C}}" data-label="c ="></div>
+<details class="hint"><p>$c = \dfrac{Q}{m\cdot\Delta T}$. A tömeget írd kilogrammban!</p></details>
+<details class="solution">
+<p>$m = 200\unit{g} = 0{,}2\unit{kg}$.</p>
+$$\begin{aligned} c &= \frac{Q}{m\cdot\Delta T} = \frac{1840\unit{J}}{0{,}2\unit{kg}\cdot 20\unit{^\circ C}} \\ &= \frac{1840}{4}\unit{\frac{J}{kg\cdot{}^\circ C}} = 460\unit{\frac{J}{kg\cdot{}^\circ C}}. \end{aligned}$$
+<p>Ez a <strong>vas</strong> fajhője.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Tűzifa és szén">
+<p>a) Mennyi energia szabadul fel 3 kg száraz tűzifa elégetésekor? b) Hány kg barnaszenet kellene elégetni ugyanennyi energiához? (A fűtőértékeket lásd a táblázatban.)</p>
+<div class="check" data-answer="45" data-tol="1%" data-unit="\mathrm{MJ}" data-label="a)\ Q ="></div>
+<div class="check" data-answer="3.75" data-tol="1%" data-unit="\mathrm{kg}" data-label="b)\ m ="></div>
+<details class="hint"><p>$Q = \text{fűtőérték}\cdot m$. A tűzifa fűtőértéke 15 MJ/kg, a barnaszéné 12 MJ/kg.</p></details>
+<details class="solution">
+<p>a) 1 kg tűzifa 15 MJ-t ad, 3 kg háromszor ennyit:</p>
+$$Q = 15\unit{MJ/kg}\cdot 3\unit{kg} = 45\unit{MJ}.$$
+<p>b) 1 kg barnaszén 12 MJ-t ad, tehát</p>
+$$m = \frac{45\unit{MJ}}{12\unit{MJ/kg}} = 3{,}75\unit{kg}.$$
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Két adag víz">
+<p>3 kg 70 °C-os vizet 2 kg 20 °C-os vízzel keverünk össze. Mekkora lesz a közös hőmérséklet, ha a veszteségektől eltekintünk?</p>
+<div class="check" data-answer="50" data-tol="0.2" data-unit="{}^\circ\mathrm{C}" data-label="T_\text{közös} ="></div>
+<details class="hint"><p>A keverési szabály szerint $3\cdot\Delta T_\text{meleg} = 2\cdot\Delta T_\text{hideg}$, és a két változás összege a két kezdeti hőmérséklet különbsége, $70\unit{^\circ C} - 20\unit{^\circ C} = 50\unit{^\circ C}$. Fejezd ki $\Delta T_\text{hideg}$-et $\Delta T_\text{meleg}$ segítségével!</p></details>
+<details class="solution">
+<p>A keverési szabály: $2\cdot\Delta T_\text{hideg} = 3\cdot\Delta T_\text{meleg}$. Mindkét oldalt 2-vel osztva:</p>
+$$\Delta T_\text{hideg} = 1{,}5\cdot\Delta T_\text{meleg}.$$
+<p>(A hideg vízből van kevesebb, ezért az változik többet.) A két változás összege a kezdeti hőmérsékletek különbsége, 50 °C:</p>
+$$\begin{aligned} \Delta T_\text{meleg} + 1{,}5\cdot\Delta T_\text{meleg} &= 50\unit{^\circ C} \\ 2{,}5\cdot\Delta T_\text{meleg} &= 50\unit{^\circ C} \\ \Delta T_\text{meleg} &= 20\unit{^\circ C}, \end{aligned}$$
+<p>és $\Delta T_\text{hideg} = 1{,}5\cdot 20\unit{^\circ C} = 30\unit{^\circ C}$.</p>
+<p>A meleg víz 20 °C-ot hűl: $70\unit{^\circ C} - 20\unit{^\circ C} = 50\unit{^\circ C}$.<br>
+A hideg víz 30 °C-ot melegszik: $20\unit{^\circ C} + 30\unit{^\circ C} = 50\unit{^\circ C}$. ✓</p>
+<p>Ellenőrzés: $3\cdot 20 = 60$ és $2\cdot 30 = 60$. ✓ A közös hőmérséklet <strong>50 °C</strong>. (Beállíthatod a 9. ábrán is.)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Fürdővíz keverése">
+<p>A kádban 40 kg 14 °C-os hideg víz van. Mennyi 70 °C-os meleg vizet kell hozzáengedni, hogy a fürdővíz 38 °C-os legyen?</p>
+<div class="check" data-answer="30" data-tol="1%" data-unit="\mathrm{kg}" data-label="m_\text{meleg} ="></div>
+<details class="hint"><p>Számold ki a két hőmérséklet-változást: a hideg víz 14 °C-ról 38 °C-ra melegszik, a meleg 70 °C-ról 38 °C-ra hűl. Utána használd a keverési szabályt!</p></details>
+<details class="solution">
+<p>$\Delta T_\text{hideg} = 38 - 14 = 24\unit{^\circ C}$, $\Delta T_\text{meleg} = 70 - 38 = 32\unit{^\circ C}$. A keverési szabály:</p>
+$$m_\text{meleg}\cdot 32 = 40\cdot 24 = 960,$$
+$$m_\text{meleg} = \frac{960}{32} = 30\unit{kg}.$$
+<p>30 kg (30 liter) meleg vizet kell hozzáengedni. Ellenőrzés: $30\cdot 32 = 960 = 40\cdot 24$. ✓</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Forró alumínium a vízben">
+<p>Egy 0,4 kg-os, 100 °C-os alumíniumdarabot 1 kg vízbe teszünk. A termikus egyensúly beálltakor a közös hőmérséklet 30 °C. a) Mennyi hőt adott le az alumínium? b) Mennyivel melegedett a víz? c) Mekkora volt a víz kezdeti hőmérséklete? (A veszteségektől eltekintünk.)</p>
+<div class="check" data-answer="25200" data-tol="0.5%" data-unit="\mathrm{J}" data-label="a)\ Q ="></div>
+<div class="check" data-answer="6" data-tol="1%" data-unit="{}^\circ\mathrm{C}" data-label="b)\ \Delta T ="></div>
+<div class="check" data-answer="24" data-tol="0.1" data-unit="{}^\circ\mathrm{C}" data-label="c)\ T_\text{kezd} ="></div>
+<details class="hint"><p>Két különböző anyag: a fajhőket nem hagyhatod el. Előbb számold ki az alumínium leadott hőjét; a víz ugyanennyit vett fel.</p></details>
+<details class="solution">
+<p>a) Az alumínium 100 °C-ról 30 °C-ra hűlt, $\Delta T = 70\unit{^\circ C}$:</p>
+$$Q_\text{leadott} = 900\cdot 0{,}4\cdot 70\unit{J} = 25\,200\unit{J}.$$
+<p>b) A víz ugyanennyit vett fel:</p>
+$$\Delta T_\text{víz} = \frac{25\,200\unit{J}}{4200\unit{\frac{J}{kg\cdot{}^\circ C}}\cdot 1\unit{kg}} = 6\unit{^\circ C}.$$
+<p>c) A víz 6 °C-ot melegedett, és 30 °C-os lett, tehát kezdetben $30 - 6 = 24\unit{^\circ C}$-os volt.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Joule kísérlete">
+<p>Egy Joule-féle kísérletben (2. ábra) egy 21 kg-os súly 2 m magasról lassan süllyed le, és közben a lapátkerékkel 0,5 kg vizet kever. A súlyt 25-ször egymás után felhúzzák és leengedik. A súly helyzeti energiájának csökkenése teljes egészében a víz belső energiáját növeli. a) Mennyi helyzeti energiát veszít összesen a súly? ($g \approx 10\unit{N/kg}$) b) Mennyivel melegszik fel a víz?</p>
+<div class="check" data-answer="10500" data-tol="0.5%" data-unit="\mathrm{J}" data-label="a)\ E ="></div>
+<div class="check" data-answer="5" data-tol="1%" data-unit="{}^\circ\mathrm{C}" data-label="b)\ \Delta T ="></div>
+<details class="hint"><p>Egy süllyedéskor a helyzeti energia csökkenése $m\cdot g\cdot h$. Ezt szorozd 25-tel, majd $\Delta T = \dfrac{Q}{c\cdot m_\text{víz}}$.</p></details>
+<details class="solution">
+<p>a) Egy süllyedéskor: $E_\text{h} = m\cdot g\cdot h = 21\unit{kg}\cdot 10\unit{N/kg}\cdot 2\unit{m} = 420\unit{J}$. 25-ször:</p>
+$$E = 25\cdot 420\unit{J} = 10\,500\unit{J}.$$
+<p>b) Ez az energia a víz belső energiáját növeli, ugyanúgy, mintha 10 500 J hőt kapott volna:</p>
+$$\begin{aligned} \Delta T &= \frac{10\,500\unit{J}}{4200\unit{\frac{J}{kg\cdot{}^\circ C}}\cdot 0{,}5\unit{kg}} \\ &= \frac{10\,500}{2100}\unit{^\circ C} = 5\unit{^\circ C}. \end{aligned}$$
+<p>Sok munka kell tehát kis melegedéshez. Joule kísérletében a melegedés még kisebb volt, ezért nagyon pontos hőmérő kellett.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Teafőzés gázzal">
+<p>Kiránduláson gázfőzőn 2 kg 10 °C-os vizet forralunk fel. A gáz fűtőértéke 46 MJ/kg, a főző hatásfoka 40%. a) Mennyi hőt vesz fel a víz, amíg 100 °C-os lesz? b) Mennyi energiát kell a gáznak leadnia? c) Hány gramm gáz ég el?</p>
+<div class="check" data-answer="756000" data-tol="0.5%" data-unit="\mathrm{J}" data-label="a)\ Q ="></div>
+<div class="check" data-answer="1890000" data-tol="0.5%" data-unit="\mathrm{J}" data-label="b)\ Q_\text{gáz} ="></div>
+<div class="check" data-answer="41.1" data-tol="1%" data-unit="\mathrm{g}" data-label="c)\ m ="></div>
+<details class="hint"><p>40% hatásfok: a gáz energiájának 40%-a jut a vízbe. Ha a víz $Q$ hőt kap, a gáznak $Q : 0{,}4$ energiát kell leadnia.</p></details>
+<details class="solution">
+<p>a) $\Delta T = 90\unit{^\circ C}$:</p>
+$$Q = 4200\cdot 2\cdot 90\unit{J} = 756\,000\unit{J}.$$
+<p>b) Ez a gáz energiájának 40%-a, vagyis $0{,}4$ része:</p>
+$$Q_\text{gáz} = \frac{756\,000\unit{J}}{0{,}4} = 1\,890\,000\unit{J} = 1{,}89\unit{MJ}.$$
+<p>c) 1 kg gáz 46 MJ-t ad:</p>
+$$m = \frac{1{,}89\unit{MJ}}{46\unit{MJ/kg}} \approx 0{,}0411\unit{kg} \approx 41\unit{g}.$$
+<p>Kb. 41 g gáz ég el.</p>
+</details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

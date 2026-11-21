@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tehetetlenség, kölcsönhatás és erő</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvények a lecke ábráihoz.
+// hu(x, d): szám tizedesvesszővel, TeX-hez (2{,}5); huTxt: sima szöveghez (2,5).
+window.hu = (x, d = 0) => x.toFixed(d).replace('.', '{,}');
+window.huTxt = (x, d = 0) => x.toFixed(d).replace('.', ',');
+// kis kocsi: c = a kocsi alja közepén, w szélesség
+window.cart = (f, c, w, o = {}) => {
+  f.rect([c[0] - w / 2, c[1] + 0.3], w, 0.35, { fill: o.fill || 'gray', fillOpacity: 0.25, width: 1.6 });
+  for (const dx of [-w / 2 + 0.4, w / 2 - 0.4]) f.circle([c[0] + dx, c[1] + 0.18], 0.18, { fill: 'fill', width: 1.5 });
+};
+</script>
+</head>
+<body data-lesson="L1-mech-04-kolcsonhatas-ero">
+<article class="lesson">
+
+<section>
+<h2>Miért dőlsz előre, ha fékez a busz?</h2>
+<p>Állsz a buszon, és nem kapaszkodsz. A busz hirtelen fékez – és te előrebillensz, pedig senki nem lökött meg. Ha a busz hirtelen elindul, hátrabillensz. A bűvész egyetlen rántással kihúzza az abroszt a terített asztalról, és a tányérok a helyükön maradnak. Ez sem varázslat, hanem fizika.</p>
+<p>Ebben a leckében megtanuljuk:</p>
+<ul>
+  <li>mi a <strong>tehetetlenség</strong>, és miért a <strong>tömeg</strong> a mértéke,</li>
+  <li>mi a <strong>kölcsönhatás</strong>, és miért hat mindig mindkét test a másikra,</li>
+  <li>mi az <strong>erő</strong>, hogyan rajzoljuk le erőnyíllal, és hogyan mérjük <strong>rugós erőmérővel</strong>,</li>
+  <li>mi a <strong>gravitációs erő</strong> és a <strong>súly</strong>, és miben különbözik a súly a tömegtől.</li>
+</ul>
+</section>
+
+<section>
+<h2>A tehetetlenség</h2>
+<h3>A fékező busz</h3>
+<p>Képzeljünk el egy buszt, amely $5\unit{m/s}$ sebességgel halad. A padlóján egy játékautó áll, amelynek a kerekei nagyon könnyen forognak. A játékautó a busszal együtt halad, ugyanakkora sebességgel. A $t = 0$ pillanatban a sofőr fékez. A busz <a href="L1-mech-03-valtozo-mozgas.html">lassul</a>, 1 másodperc alatt megáll. És a játékautó?</p>
+
+<figure class="fig" id="f-busz"><figcaption>1. ábra. A busz fékez, a padlóján álló játékautó (piros) tovább gurul. Indítsd el az animációt! A játékautó kerekei könnyen forognak, ezért a padló alig fékezi; ezt a kis fékezést most elhanyagoljuk. Így a játékautó $5\unit{m/s}$-mal halad tovább, a busz viszont lassul, ezért a játékautó <em>a buszhoz képest</em> előregurul. A szaggatott vonal: a játékautó helye a buszban a fékezés kezdetén. A talajon a számok méterben vannak.</figcaption></figure>
+<script>
+Fig.make('#f-busz', { x: [-0.8, 15.6], y: [-1.5, 5.6], width: 600,
+  params: { t: { min: 0, max: 1.4, value: 0.8, step: 0.02, label: 't', unit: 's', animate: true, speed: 0.35, format: v => huTxt(v, 2) } } }, (f, p) => {
+  const t = p.t, v0 = 5, a = 5;
+  const tb = Math.min(t, v0 / a);
+  const xb = v0 * tb - a * tb * tb / 2;          // a busz hátulja (m)
+  const vb = v0 - a * tb;                        // a busz sebessége
+  const xl = 2 + v0 * t;                         // a játékautó helye (m)
+  f.ground([-0.8, 0], [15.6, 0]);
+  for (let x = 0; x <= 14; x += 2) {
+    f.line([x, 0], [x, -0.3], { color: 'muted', width: 1.2 });
+    f.text([x, -0.3], String(x), { anchor: 's', size: 12, offset: 4, color: 'muted' });
+  }
+  // busz
+  const L = 12;
+  f.polygon([[xb, 0.55], [xb + L, 0.55], [xb + L, 3.0], [xb + L - 0.6, 3.7], [xb, 3.7]], { fill: 'yellow', fillOpacity: 0.3, width: 1.8 });
+  for (const c of [1.3, 3.3, 5.3, 7.3, 9.3]) f.rect([xb + c - 0.8, 2.15], 1.6, 1.15, { fill: 'fill', width: 1.3 });
+  f.polygon([[xb + 10.7, 2.15], [xb + 11.75, 2.15], [xb + 11.75, 3.0], [xb + 11.3, 3.3], [xb + 10.7, 3.3]], { fill: 'fill', width: 1.3 });
+  for (const c of [2, 9.8]) f.circle([xb + c, 0.5], 0.5, { fill: 'gray', fillOpacity: 0.6, width: 1.5 });
+  f.line([xb + 0.1, 1.05], [xb + L - 0.1, 1.05], { color: 'muted', width: 1.4 });
+  // a játékautó kezdeti helye a buszban (xl: a játékautó közepe)
+  f.line([xb + 2, 1.05], [xb + 2, 2.05], { color: 'muted', width: 1.2, dash: '3 3' });
+  f.polygon([[xl - 0.5, 1.2], [xl + 0.5, 1.2], [xl + 0.5, 1.42], [xl + 0.2, 1.42], [xl + 0.05, 1.62], [xl - 0.35, 1.62], [xl - 0.5, 1.42]],
+    { fill: 'red', fillOpacity: 0.55, width: 1.4 });
+  for (const dx of [-0.28, 0.28]) f.circle([xl + dx, 1.18], 0.13, { fill: 'fill', width: 1.3 });
+  // sebességnyilak (1 m/s = 0,5 egység)
+  f.arrow([xl + 0.6, 1.37], [xl + 0.6 + 0.5 * v0, 1.37], { color: 'blue', width: 2.4 });
+  f.text([xl + 0.6 + 0.25 * v0, 1.37], '5\\unit{m/s}', { anchor: 'n', offset: 8, size: 13, color: 'blue' });
+  if (vb > 0.05) {
+    f.arrow([xb + 4, 4.3], [xb + 4 + 0.5 * vb, 4.3], { color: 'blue', width: 2.4 });
+    f.text([xb + 4 + 0.5 * vb, 4.3], '\\text{busz: }' + hu(vb, 1) + '\\unit{m/s}', { anchor: 'e', size: 14, color: 'blue' });
+  } else {
+    f.text([xb + 4, 4.3], '\\text{a busz áll}', { anchor: 'e', size: 14, color: 'blue' });
+  }
+  const rel = xl - (xb + 2);
+  f.text([-0.6, 5.2], '\\text{a játékautó a buszhoz képest: }' + hu(rel, 1) + '\\unit{m}\\text{-t gurult előre}', { anchor: 'e', size: 14 });
+});
+</script>
+
+<p>A játékautót senki nem lökte előre: egyszerűen <strong>megtartotta a sebességét</strong>, amíg a busz lelassult alatta. Veled is ez történik: a lábadat a padló lefékezi, de a felsőtested tovább halad – ezért billensz előre. Ha a busz hirtelen elindul, a lábadat a padló viszi magával, a felsőtested viszont a helyén marad – ezért hátrabillensz.</p>
+
+<div class="box def" data-title="Tehetetlenség">
+<p>A testeknek az a tulajdonsága, hogy <strong>maguktól nem változtatják meg a mozgásállapotukat</strong>: a nyugvó test nyugalomban marad, a mozgó test ugyanakkora sebességgel, ugyanabba az irányba halad tovább – a <strong>tehetetlenség</strong>.</p>
+<p>A <strong>mozgásállapot</strong> a test sebessége: annak nagysága és iránya együtt. A mozgásállapot megváltozik, ha a test elindul, megáll, gyorsul, lassul vagy irányt változtat.</p>
+</div>
+
+<h3>Az abrosz és a pénzérme</h3>
+<p>Ha az abroszt <em>lassan</em> húzzuk, a tányérok vele mennek. Ha viszont nagyon gyorsan rántjuk ki, az abrosz csak egy pillanatig hat a tányérokra, és ennyi idő alatt alig mozdítja el őket: tehetetlenségük miatt a helyükön maradnak. (Otthon ne terített asztallal próbáld ki, hanem így:)</p>
+
+<div class="box experiment" data-title="Próbáld ki otthon: érme a pohárban">
+<p>Tegyél egy kártyalapot (vagy egy darab kartonpapírt) egy üres pohár szájára, a közepére pedig egy pénzérmét. Pöccintsd meg a kártya szélét erősen, vízszintesen! A kártya elrepül, az érme pedig beleesik a pohárba: a kártya túl rövid ideig hatott rá ahhoz, hogy magával vigye.</p>
+</div>
+
+<figure class="fig" id="f-erme"><figcaption>2. ábra. A kártyát gyors pöccintéssel kilőjük az érme alól. Az érme tehetetlensége miatt nem mozdul el oldalra, hanem beleesik a pohárba.</figcaption></figure>
+<script>
+Fig.make('#f-erme', { x: [-4.2, 4.2], y: [-0.4, 3.4], width: 420 }, f => {
+  f.ground([-4.2, 0], [4.2, 0]);
+  // pohár
+  f.polygon([[-0.9, 0], [0.9, 0], [1.15, 2.2], [-1.15, 2.2]], { fill: 'teal', fillOpacity: 0.1, color: 'fg', width: 1.8 });
+  // kártya (már kifelé repül)
+  f.rect([-1.5, 2.2], 3.2, 0.1, { fill: 'orange', fillOpacity: 0.3, width: 1.2, opacity: 0.35, dash: '4 3' });
+  f.rect([1.2, 2.45], 3.0, 0.1, { fill: 'orange', fillOpacity: 0.5, width: 1.4 });
+  f.arrow([1.8, 2.85], [3.6, 2.85], { color: 'red', width: 2.2 });
+  f.text([2.7, 2.85], '\\text{a kártya elrepül}', { anchor: 'n', size: 13, color: 'red' });
+  // pöccintés
+  f.arrow([-3.9, 2.25], [-1.8, 2.25], { color: 'muted', width: 2 });
+  f.text([-2.85, 2.25], '\\text{pöcc!}', { anchor: 'n', size: 13, color: 'muted' });
+  // érme: régi és új helyzet
+  f.rect([-0.35, 2.3], 0.7, 0.14, { fill: 'yellow', fillOpacity: 0.4, width: 1.2, opacity: 0.4 });
+  f.rect([-0.35, 0.9], 0.7, 0.14, { fill: 'yellow', fillOpacity: 0.9, width: 1.4 });
+  f.arrow([0, 2.15], [0, 1.2], { color: 'blue', width: 1.8, dash: '4 3' });
+  f.text([0, 1.65], '\\text{érme}', { anchor: 'w', size: 13, offset: 10 });
+});
+</script>
+
+<h3>A tehetetlenség törvénye</h3>
+<p>A gurított golyó előbb-utóbb megáll – mintha „magától” állna meg. Valójában a talaj és a levegő <em>fékezi</em>. Minél simább a talaj, annál tovább gurul; a jégen a korong nagyon messzire csúszik. Ha semmi sem fékezné, sosem állna meg.</p>
+<div class="box law" data-title="Newton I. törvénye (a tehetetlenség törvénye)">
+<p>Minden test megtartja nyugalmi állapotát vagy egyenes vonalú egyenletes mozgását mindaddig, amíg egy másik test hatása ezt meg nem változtatja.</p>
+</div>
+<p>A mozgásállapot tehát <em>magától</em> nem változik, ehhez mindig kell egy másik test. Az egyenletes mozgást viszont nem kell „hajtani”: ha semmi sem fékezi a testet, magától is egyenletesen halad tovább. (Hogy mi történik, ha egyszerre több test hat rá, azt a <a href="L1-mech-05-eredo-ero-surlodas.html">következő leckében</a> nézzük meg.)</p>
+
+<div class="box note">
+<p><strong>Mihez képest?</strong> Gondolj vissza a fékező buszra! A játékautó a <em>talajhoz</em> képest nem változtatta meg a sebességét, csak a fékező buszhoz képest látszott úgy, mintha „magától” elindult volna előre. A mozgást mindig valamilyen <a href="L1-mech-02-egyenletes-mozgas.html">vonatkoztatási testhez</a> viszonyítjuk. A tehetetlenség törvényét a talajhoz (a Földhöz) viszonyítva mondjuk ki, nem egy fékező, gyorsuló vagy kanyarodó járműhöz.</p>
+</div>
+
+<div class="box warn">
+<p>„A mozgó testet hajtani kell, különben megáll.” Ez a hétköznapi tapasztalat félrevezető. A biciklit azért kell hajtani, mert a levegő és az út fékezi. A világűrben, ahol nincs levegő, egy elindított űrszonda hajtómű nélkül is évtizedekig száguld tovább.</p>
+</div>
+
+<div class="box history">
+<p>Az ókori görög <strong>Arisztotelész</strong> szerint a testek természetes állapota a nyugalom, a mozgást folyamatosan fenn kell tartani. Csaknem kétezer évig így gondolták. <strong>Galileo Galilei</strong> (1564–1642) lejtőn guruló golyókkal kísérletezve jött rá, hogy a golyót csak a fékező hatások lassítják. <strong>Isaac Newton</strong> (1643–1727) 1687-ben fogalmazta meg a róla elnevezett három törvényt; a tehetetlenség törvénye az első.</p>
+</div>
+
+<h3>A tömeg a tehetetlenség mértéke</h3>
+<p>Próbálj meg elindítani egy üres és egy teli bevásárlókocsit! Az üreset könnyű meglökni; a telit nehezebb elindítani, és ha már gurul, megállítani is. A tele kocsinak <em>nagyobb a tehetetlensége</em>.</p>
+<div class="box def" data-title="A tömeg mint a tehetetlenség mértéke">
+<p>Minél nagyobb egy test <strong>tömege</strong>, annál nehezebb megváltoztatni a mozgásállapotát: annál nagyobb a tehetetlensége. A tömeg tehát a test tehetetlenségének <strong>mértéke</strong>.</p>
+<p>A tömeg jele $m$, mértékegysége a <strong>kilogramm</strong> ($\mathrm{kg}$). <a href="L1-meres-02-alapmennyisegek-merese.html">Mérlegen</a> mérjük.</p>
+</div>
+</section>
+
+<section>
+<h2>Kölcsönhatás: mindig kettőn áll a vásár</h2>
+<p>A tehetetlenség törvénye szerint egy test mozgásállapota csak egy <em>másik test</em> hatására változhat meg. Nézzük meg közelebbről, mi történik ilyenkor a másik testtel!</p>
+
+<h3>Két görkorcsolyázó</h3>
+<p>Anna és az apukája görkorcsolyával állnak egymással szemben, egy sima, vízszintes téren. Anna két kézzel ellöki magától az apukáját. Mi történik? Nemcsak az apukája gurul el – Anna is elgurul, az ellenkező irányba! Pedig Anna csak tolt, őt senki nem tolta… vagy mégis?</p>
+
+<figure class="fig" id="f-korcsolya"><figcaption>3. ábra. Két görkorcsolyázó ellöki egymást. A <span style="color:var(--fig-red)">piros</span> nyilak a lökés közbeni hatásokat mutatják: Anna tolja az apukáját, és az apukája is tolja Annát. A két piros nyíl mindig egyforma hosszú. A <span style="color:var(--fig-blue)">kék</span> nyilak a lökés <em>utáni</em> sebességek. Változtasd a tömegeket!</figcaption></figure>
+<script>
+Fig.make('#f-korcsolya', { x: [-7.2, 7.2], y: [-1.7, 5.3], width: 600,
+  params: { mA: { min: 30, max: 90, value: 40, step: 5, label: 'm_\\text{Anna}', unit: 'kg' },
+            mB: { min: 30, max: 90, value: 80, step: 5, label: 'm_\\text{apa}', unit: 'kg' } } }, (f, p) => {
+  f.ground([-7.2, 0], [7.2, 0]);
+  const H = m => 2.9 + (m - 30) / 60 * 1.1;     // testmagasság a tömegből (csak a rajzhoz)
+  const hA = H(p.mA), hB = H(p.mB), xA = -2.3, xB = 2.3;
+  const hy = Math.min(hA, hB) - 1.05;           // a kezek magassága
+  const person = (x, h, m, col) => {
+    const w = (m - 30) / 60;
+    f.circle([x, h - 0.32], 0.32, { fill: col, fillOpacity: 0.35, width: 1.6 });
+    const sh = [x, h - 0.85], hip = [x, h * 0.42];
+    f.line([x, h - 0.64], hip, { width: 4 + 6 * w, color: col, opacity: 0.85 });
+    f.polyline([[x - 0.45, 0.25], hip, [x + 0.45, 0.25]], { width: 2.6 });
+    for (const dx of [-0.45, 0.45]) {
+      f.line([x + dx - 0.35, 0.18], [x + dx + 0.35, 0.18], { width: 2 });
+      f.point([x + dx - 0.22, 0.07], { r: 2.5 }); f.point([x + dx + 0.22, 0.07], { r: 2.5 });
+    }
+    f.line(sh, [-Math.sign(x) * 0.06, hy], { width: 2.6 });
+  };
+  person(xA, hA, p.mA, 'orange');
+  person(xB, hB, p.mB, 'green');
+  f.text([xA, hA], '\\text{Anna}', { anchor: 'n', size: 14, offset: 6 });
+  f.text([xB, hB], '\\text{apa}', { anchor: 'n', size: 14, offset: 6 });
+  // a lökés közben: egyforma erős, ellentétes hatások (a kezeknél)
+  f.arrow([-0.1, hy + 0.3], [-1.6, hy + 0.3], { color: 'red', width: 2.8 });
+  f.arrow([0.1, hy + 0.3], [1.6, hy + 0.3], { color: 'red', width: 2.8 });
+  f.text([-6.9, 4.6], '\\text{apa tolja Annát}', { anchor: 'e', size: 13, color: 'red' });
+  f.text([6.9, 4.6], '\\text{Anna tolja apát}', { anchor: 'w', size: 13, color: 'red' });
+  // a lökés után: a sebességek (1 m/s = 0,9 egység)
+  const K = 120, vA = K / p.mA, vB = K / p.mB;
+  f.arrow([xA, -0.6], [xA - 0.9 * vA, -0.6], { color: 'blue', width: 2.6 });
+  f.arrow([xB, -0.6], [xB + 0.9 * vB, -0.6], { color: 'blue', width: 2.6 });
+  f.text([xA - 0.45 * vA, -0.6], hu(vA, 1) + '\\unit{m/s}', { anchor: 's', size: 14, color: 'blue', offset: 6 });
+  f.text([xB + 0.45 * vB, -0.6], hu(vB, 1) + '\\unit{m/s}', { anchor: 's', size: 14, color: 'blue', offset: 6 });
+});
+</script>
+
+<p>Anna keze nyomja az apukáját, de közben az apukája is visszanyomja Anna kezét. <strong>Mindkettőjük mozgásállapota megváltozik:</strong> ellenkező irányba indulnak el. (Ha Anna egy falat tolna meg, akkor is hátragurulna – a fal is visszatolná.) A kisebb tömegű gurul el gyorsabban: a nagyobb tömegű testnek nagyobb a tehetetlensége.</p>
+
+<h3>Mágnes és vasgolyó</h3>
+<p>Tegyünk egy mágnest és egy vasgolyót egy-egy könnyen guruló kiskocsira, egymás közelébe. Ha elengedjük a kocsikat, <em>mindkettő</em> elindul a másik felé. Nemcsak a mágnes vonzza a vasgolyót, hanem a vasgolyó is a mágnest!</p>
+
+<figure class="fig" id="f-magnes"><figcaption>4. ábra. A mágnes vonzza a vasgolyót, és a vasgolyó is vonzza a mágnest. A két hatást egyforma hosszú, ellentétes irányú nyilak mutatják.</figcaption></figure>
+<script>
+Fig.make('#f-magnes', { x: [-6.4, 6.4], y: [-0.9, 3.5], width: 560 }, f => {
+  f.ground([-6.4, 0], [6.4, 0]);
+  cart(f, [-2.6, 0], 2.6);
+  cart(f, [2.6, 0], 2.6);
+  // rúdmágnes
+  f.rect([-3.8, 0.65], 1.2, 0.7, { fill: 'blue', fillOpacity: 0.45, width: 1.6 });
+  f.rect([-2.6, 0.65], 1.2, 0.7, { fill: 'red', fillOpacity: 0.45, width: 1.6 });
+  f.text([-3.2, 1.0], '\\mathrm{S}', { size: 15 });
+  f.text([-2.0, 1.0], '\\mathrm{N}', { size: 15 });
+  f.text([-2.6, 1.35], '\\text{mágnes}', { anchor: 'n', size: 13, offset: 22 });
+  // vasgolyó
+  f.ball([2.6, 1.15], 0.5, { fill: 'gray', fillOpacity: 0.6 });
+  f.text([2.6, 1.65], '\\text{vasgolyó}', { anchor: 'n', size: 13, offset: 22 });
+  // párosával rajzolt nyilak
+  f.arrow([-1.4, 1.0], [0.2, 1.0], { color: 'red', width: 2.8 });
+  f.arrow([2.1, 1.15], [0.5, 1.15], { color: 'red', width: 2.8 });
+  f.text([-6.2, 3.05], '\\text{a golyó vonzza a mágnest}', { anchor: 'e', size: 13, color: 'red' });
+  f.text([6.2, 3.05], '\\text{a mágnes vonzza a golyót}', { anchor: 'w', size: 13, color: 'red' });
+});
+</script>
+
+<div class="box def" data-title="Kölcsönhatás">
+<p>Ha egy test hat egy másikra, akkor a másik is hat az elsőre: a hatás mindig <strong>kölcsönös</strong>. Ezért ezt a jelenséget <strong>kölcsönhatásnak</strong> nevezzük. Kölcsönhatásban mindig (legalább) két test vesz részt.</p>
+<p>A kölcsönhatás következménye lehet:</p>
+<ul>
+<li>a <strong>mozgásállapot megváltozása</strong>: a test elindul, megáll, gyorsul, lassul vagy irányt változtat (a meglökött korcsolyázó, a megrúgott labda);</li>
+<li>az <strong>alakváltozás</strong>: a test megnyúlik, összenyomódik, elhajlik (a meghúzott rugó, a megnyomott gyurma, a teniszütő húrja).</li>
+</ul>
+<p>Gyakran a kettő együtt történik: a megrúgott labda egy pillanatra be is horpad, és el is repül.</p>
+</div>
+
+<div class="box note">
+<p>A Föld vonzza a leejtett almát – és az alma is vonzza a Földet! A Föld tömege azonban olyan óriási, hogy a mozgásállapota ettől gyakorlatilag nem változik (ahogy a 3. ábrán is a nehezebb korcsolyázó gurul el lassabban).</p>
+</div>
+</section>
+
+<section>
+<h2>Az erő</h2>
+<p>A kölcsönhatás lehet erősebb vagy gyengébb. Egy gyenge lökéstől a korcsolyázó lassan gurul el, egy erősebbtől gyorsan; egy gyenge húzás kicsit, egy erős jobban megnyújtja a rugót. A kölcsönhatás erősségét egy új fizikai mennyiséggel, az <strong>erővel</strong> jellemezzük.</p>
+<div class="box def" data-title="Erő">
+<p>Az <strong>erő</strong> a kölcsönhatás erősségét (mértékét) megadó fizikai mennyiség. Megmutatja, hogy egy test milyen erősen és milyen irányban hat egy másik testre.</p>
+<p>Jele: $F$ (az angol <em>force</em> szóból). Mértékegysége a <strong>newton</strong>, jele $\mathrm{N}$ (Isaac Newton tiszteletére).</p>
+</div>
+<p>Hogy mekkora 1 newton? Körülbelül akkora erővel nyomja a tenyeredet egy 100 grammos tábla csoki, ha a kezedben tartod. Egy 1 literes üveg víz kb. 10 N-nal húzza a kezedet, egy 50 kg-os gyerek kb. 500 N-nal nyomja a padlót. (Hogy ezek a számok honnan jönnek, azt a lecke végén látjuk majd.)</p>
+
+<h3>Az erőnyíl</h3>
+<p>Nem mindegy, hogy egy ládát előre vagy hátra tolunk: az erőnek <strong>iránya</strong> van. Az sem mindegy, hogy egy ajtót a kilincsénél vagy a zsanér mellett nyomunk meg: a kilincsnél könnyen kinyílik, a zsanér mellett alig mozdul. Számít tehát az is, hogy a test <em>melyik pontjában</em> hat az erő.</p>
+<div class="box def" data-title="Az erő jellemzői">
+<p>Egy erőt három dolog határoz meg:</p>
+<ul>
+<li>a <strong>nagysága</strong> (hány newton),</li>
+<li>az <strong>iránya</strong> (merre hat),</li>
+<li>a <strong>támadáspontja</strong> (a test melyik pontjában hat).</li>
+</ul>
+<p>Az erőt <strong>erőnyíllal</strong> ábrázoljuk. A nyíl a támadáspontból indul, az erő irányába mutat, a hossza pedig az erő nagyságával arányos. Azt az egyenest, amelyen az erőnyíl fekszik, az erő <strong>hatásvonalának</strong> nevezzük. Az erőt az ábrákon gyakran nyíllal a betű fölött jelöljük: $\vec F$.</p>
+</div>
+
+<figure class="fig" id="f-eronyil"><figcaption>5. ábra. Egy ládát kötéllel ferdén felfelé húzunk, 40 N erővel. Az erőnyíl részei: támadáspont (ahol a kötél a ládához kapcsolódik), irány (merre mutat a nyílhegy), hossz (az erő nagysága a lépték szerint) és hatásvonal (a nyíl egyenese, itt a kötél vonala). A lépték 1 egység ↔ 10 N, ezért a 40 N-os erő nyila 4 egység hosszú.</figcaption></figure>
+<script>
+Fig.make('#f-eronyil', { x: [-3.4, 8.0], y: [-1.6, 4.8], width: 560 }, f => {
+  const V = Fig.V;
+  f.ground([-3.4, 0], [8.0, 0]);
+  f.box([-1.4, 0.8], 3.0, 1.6, { fill: 'brown', fillOpacity: 0.25 });
+  f.text([-1.9, 0.35], '\\text{láda}', { size: 15 });
+  const A = [0.1, 1.3], d = V.polar(1, 30), B = V.add(A, V.mul(d, 4));
+  // hatásvonal
+  const E = V.add(A, V.mul(d, 5.8));
+  f.line(A, E, { color: 'muted', width: 1.2, dash: '6 5' });
+  f.text(E, '\\text{hatásvonal}', { anchor: 'e', size: 13, color: 'muted', offset: 6 });
+  // kötél
+  f.line(A, V.add(A, V.mul(d, 5.0)), { color: 'brown', width: 1.6 });
+  // erőnyíl
+  f.arrow(A, B, { color: 'red', width: 3.4 });
+  f.point(A, { r: 5, color: 'red' });
+  f.text(A, '\\text{támadáspont}', { anchor: 'sw', size: 13, offset: 6 });
+  f.text(B, '\\vec F', { anchor: 'nw', color: 'red', offset: 8 });
+  f.text(V.add(B, V.mul(d, 0.2)), '\\text{irány}', { anchor: 'se', size: 13, offset: 12 });
+  // hossz méretvonallal
+  const n = V.perp(d);
+  f.dim(V.add(A, V.mul(n, -0.55)), V.add(B, V.mul(n, -0.55)), '', { offset: 0, color: 'red' });
+  f.text(V.add(V.mid(A, B), V.mul(n, -0.55)), '\\text{hossz: } 4 \\text{ egység} \\leftrightarrow 40\\unit{N}', { anchor: 'se', size: 13, offset: 8, color: 'red' });
+  // lépték
+  f.line([5.0, -1.0], [6.0, -1.0], { width: 2.4 });
+  f.line([5.0, -0.85], [5.0, -1.15], { width: 1.5 }); f.line([6.0, -0.85], [6.0, -1.15], { width: 1.5 });
+  f.text([5.0, -1.0], '\\text{lépték:}', { anchor: 'w', size: 13, offset: 8 });
+  f.text([6.0, -1.0], '10\\unit{N}', { anchor: 'e', size: 13, offset: 8 });
+});
+</script>
+
+<p>Az erőnyíl hosszához <strong>léptéket</strong> kell választanunk, ahogy egy térképen is megadjuk, hogy 1 cm hány kilométernek felel meg. Ha a lépték „1 cm ↔ 10 N”, akkor egy 30 N-os erő nyila 3 cm hosszú, egy 45 N-os erőé 4,5 cm. A léptéket mindig írd az ábra mellé!</p>
+
+<figure class="fig" id="f-leptek"><figcaption>6. ábra. Erőnyíl rajzolása léptékkel. Állítsd be az erő nagyságát és a léptéket! Ugyanaz az erő más léptékkel más hosszú nyíl – lépték nélkül az erőnyílból nem olvasható le az erő nagysága.</figcaption></figure>
+<script>
+(() => {
+  const scales = [5, 10, 20];
+  Fig.make('#f-leptek', { x: [-1.4, 13.4], y: [-1.6, 2.4], width: 580,
+    params: { F: { min: 5, max: 60, value: 35, step: 5, label: 'F', unit: 'N' },
+              k: { min: 0, max: 2, value: 1, step: 1, label: '\\text{lépték}', format: v => '1 kocka ↔ ' + scales[v] + ' N' } } }, (f, p) => {
+    const L = scales[p.k], len = p.F / L;
+    for (let x = -1; x <= 13; x++) f.line([x, -1], [x, 2], { color: 'grid', width: 1 });
+    for (let y = -1; y <= 2; y++) f.line([-1, y], [13, y], { color: 'grid', width: 1 });
+    f.point([0, 0.5], { r: 5, color: 'red' });
+    if (len > 0) f.arrow([0, 0.5], [len, 0.5], { color: 'red', width: 3.4 });
+    f.text([0, 1.5], 'F = ' + p.F + '\\unit{N}', { anchor: 'e', size: 15, color: 'red', bg: true });
+    f.text([0, -0.5], '\\text{a nyíl hossza: } ' + p.F + ' : ' + L + ' = ' + String(Math.round(len * 100) / 100).replace('.', '{,}') + '\\text{ kocka}', { anchor: 'e', size: 15, bg: true });
+  });
+})();
+</script>
+
+<div class="box example" data-title="Erőnyíl rajzolása">
+<p>Egy szánkót vízszintesen előre húzunk 35 N erővel. Milyen hosszú erőnyilat rajzoljunk, ha a lépték 1 cm ↔ 10 N? És ha 1 cm ↔ 5 N?</p>
+<p><strong>Megoldás.</strong> Az első léptéknél minden 10 N-hoz 1 cm tartozik: $35 : 10 = 3{,}5$, tehát a nyíl <strong>3,5 cm</strong> hosszú. A második léptéknél $35 : 5 = 7$, a nyíl <strong>7 cm</strong>. A nyíl mindkét esetben a szánkón, a kötél rögzítési pontjában kezdődik, és vízszintesen előre mutat.</p>
+</div>
+
+<h3>Erő és ellenerő</h3>
+<p>Most már az erő nyelvén is elmondhatjuk, amit a korcsolyázóknál és a mágnesnél láttunk. A 3. és 4. ábra piros nyilai erőnyilak voltak: minden kölcsönhatásban két erő lép fel, egy-egy mindkét testre. Ezeket gyakran <strong>erőnek és ellenerőnek</strong> nevezzük.</p>
+<div class="box law" data-title="Newton III. törvénye (a kölcsönhatás törvénye)">
+<p>Ha egy A test erővel hat egy B testre, akkor a B test is erővel hat az A testre. A két erő</p>
+<ul>
+<li><strong>egyenlő nagyságú</strong>,</li>
+<li><strong>ellentétes irányú</strong>,</li>
+<li>mindig <strong>egyszerre</strong> lép fel és szűnik meg,</li>
+<li>és <strong>két különböző testre</strong> hat: az egyik az A-ra, a másik a B-re.</li>
+</ul>
+</div>
+
+<div class="box warn">
+<p><strong>„A nagyobb test nagyobb erővel hat.”</strong> Nem! Ha egy teherautó szélvédőjének nekirepül egy szúnyog, a teherautó ugyanakkora erővel hat a szúnyogra, mint a szúnyog a teherautóra. A következmény viszont nagyon különböző: a szúnyog szétlapul, a teherautó mozgása észrevehetetlenül változik.</p>
+<p><strong>„Az erő a test tulajdonsága, benne van.”</strong> Nem! Az erő mindig két test között lép fel. Erőről beszélve mondd meg: <em>melyik test hat melyikre</em>. A repülő labdában nincs „benne” a rúgás ereje: a labda a tehetetlensége miatt repül tovább.</p>
+</div>
+</section>
+
+<section>
+<h2>A rugós erőmérő</h2>
+<p>Hogyan mérhetjük meg az erőt? Használjuk ki, hogy az erő <em>alakváltozást</em> okoz! Akasszunk egy csavarrugó végére egyforma nehezékeket, egyet, kettőt, hármat… Mindegyik nehezék ugyanakkora, kb. 1 N erővel húzza lefelé a rugót (ezek 100 g-os nehezékek). Közben vonalzóval mérjük, mennyivel lett hosszabb a rugó.</p>
+
+<figure class="fig" id="f-rugo"><figcaption>7. ábra. Nehezékek a rugón, mindegyik kb. 1 N erővel húz. A terheletlen rugó 8 cm hosszú (szaggatott vonal). Akassz fel egyre több nehezéket! A <span style="color:var(--fig-red)">piros</span> méretvonal a megnyúlás: minden újabb nehezék 2 cm-rel nyújtja tovább a rugót.</figcaption></figure>
+<script>
+Fig.make('#f-rugo', { x: [-7.4, 7.4], y: [-2.3, 22.3], width: 380,
+  params: { n: { min: 0, max: 5, value: 3, step: 1, label: '\\text{nehezékek}', format: v => v + ' db' } } }, (f, p) => {
+  const top = 21, L0 = 8, end = top - L0 - 2 * p.n;
+  f.ground([-4.2, top], [2.6, top], { side: 'above' });
+  // vonalzó (a 0 a felfüggesztés magasságában)
+  f.rect([-6.6, top - 20.6], 2.2, 21.2, { fill: 'yellow', fillOpacity: 0.2, width: 1.3 });
+  for (let k = 0; k <= 20; k++) {
+    f.line([-4.4, top - k], [k % 2 ? -4.8 : -5.1, top - k], { width: 1 });
+    if (k % 2 === 0) f.text([-5.2, top - k], String(k), { anchor: 'w', size: 12, offset: 3 });
+  }
+  f.text([-5.5, top - 20.6], '\\mathrm{cm}', { anchor: 's', size: 12, offset: 4 });
+  // terheletlen vég
+  f.line([-4.3, top - L0], [2.6, top - L0], { color: 'muted', width: 1.2, dash: '5 4' });
+  f.text([2.6, top - L0], '\\text{terheletlen}', { anchor: 'e', size: 12, color: 'muted', offset: 5 });
+  // rugó és mutató
+  f.spring([0, top], [0, end], { coils: 12, amp: 0.55, lead: 0.6 });
+  f.line([-4.3, end], [-0.2, end], { color: 'blue', width: 1.6 });
+  f.point([-4.4, end], { r: 4, color: 'blue' });
+  f.circle([0, end - 0.25], 0.25, { width: 1.6 });
+  // nehezékek
+  let y = end - 0.5;
+  for (let i = 0; i < p.n; i++) {
+    f.line([0, y], [0, y - 0.2], { width: 1.6 });
+    f.box([0, y - 0.55], 2.2, 0.7, { fill: 'gray', fillOpacity: 0.5 });
+    y -= 0.9;
+  }
+  // megnyúlás
+  if (p.n > 0) {
+    f.line([0.3, end], [2.3, end], { color: 'muted', width: 1, dash: '3 3' });
+    f.dim([2.0, top - L0], [2.0, end], '', { offset: 0, color: 'red' });
+    f.text([2.0, (top - L0 + end) / 2], '\\Delta l = ' + 2 * p.n + '\\unit{cm}', { anchor: 'e', size: 15, color: 'red', offset: 8 });
+  }
+  f.text([1.4, 19.0], 'F = ' + p.n + '\\unit{N}', { anchor: 'e', size: 16 });
+  f.text([1.4, 17.6], '\\text{hossz: }' + (L0 + 2 * p.n) + '\\unit{cm}', { anchor: 'e', size: 15, color: 'blue' });
+});
+</script>
+
+<p>A <strong>megnyúlás</strong> azt mutatja meg, mennyivel lett hosszabb a rugó az eredeti hosszához képest. Jele $\Delta l$ (olvasd: „delta el”): ahogy a <a href="L1-mech-03-valtozo-mozgas.html">sebességváltozásnál</a> ($\Delta v$), a $\Delta$ itt is változást jelöl, most a hossz ($l$) változását:</p>
+$$\Delta l = \text{megnyújtott hossz} - \text{eredeti hossz}.$$
+<p>Egy valódi mérés eredményei ($F$ a rugót húzó erő, $\Delta l$ a megnyúlás):</p>
+<table>
+<tr><th>$F$ (N)</th><th>hossz (cm)</th><th>$\Delta l$ (cm)</th></tr>
+<tr><td>0</td><td>8,0</td><td>0</td></tr>
+<tr><td>1</td><td>10,0</td><td>2,0</td></tr>
+<tr><td>2</td><td>12,1</td><td>4,1</td></tr>
+<tr><td>3</td><td>13,9</td><td>5,9</td></tr>
+<tr><td>4</td><td>16,0</td><td>8,0</td></tr>
+<tr><td>5</td><td>18,1</td><td>10,1</td></tr>
+</table>
+<p>Ábrázoljuk a megnyúlást az erő függvényében <a href="L1-mat-02-aranyossag-grafikon.html">grafikonon</a>!</p>
+
+<figure class="fig" id="f-rugograf"><figcaption>8. ábra. A rugó megnyúlása a húzóerő függvényében. A mért pontok (piros) egy origón átmenő egyenesre esnek (a kis eltérés mérési hiba): a megnyúlás egyenesen arányos az erővel. Ennél a rugónál minden 1 N-hoz 2 cm megnyúlás tartozik.</figcaption></figure>
+<script>
+Fig.make('#f-rugograf', { x: [-0.8, 6.3], y: [-1.3, 12.4], width: 480, height: 360 }, f => {
+  f.axes({ xticks: 1, yticks: 2, grid: true, xlabel: 'F\\,(\\mathrm{N})', ylabel: '\\Delta l\\,(\\mathrm{cm})' });
+  f.plot(F => 2 * F, { domain: [0, 5.6], color: 'blue', width: 2.2 });
+  f.text([4.6, 9.2], '\\text{1 N-onként 2 cm}', { anchor: 'w', size: 14, color: 'blue', offset: 14 });
+  [[1, 2.0], [2, 4.1], [3, 5.9], [4, 8.0], [5, 10.1]].forEach(q => f.point(q, { r: 5, color: 'red' }));
+});
+</script>
+
+<div class="box law" data-title="A rugó megnyúlása">
+<p>Egy rugó <strong>megnyúlása egyenesen arányos</strong> a rugót nyújtó erővel: kétszer akkora erő kétszer akkora, háromszor akkora erő háromszor akkora megnyúlást okoz. A hányados állandó:</p>
+$$\frac{\Delta l}{F} = \text{állandó}.$$
+<p>Ez az állandó megmutatja, hogy 1 N erő hány centiméterrel nyújtja meg a rugót. Egy „puha” rugónál ez nagy szám, egy „kemény” rugónál kicsi.</p>
+</div>
+
+<p>És mit tesz a rugó? Newton III. törvénye szerint ha a nehezék húzza a rugót, akkor a rugó is húzza a nehezéket, ugyanakkora erővel, felfelé. Ezt az erőt <strong>rugóerőnek</strong> nevezzük. A megnyújtott rugó annál nagyobb erővel húz vissza, minél jobban megnyújtottuk: <strong>a rugóerő is egyenesen arányos a megnyúlással.</strong> (Ugyanez igaz akkor is, ha a rugót összenyomjuk: ekkor a rugó visszatol.)</p>
+
+<div class="box warn">
+<p><strong>A rugó <em>hossza</em> nem arányos az erővel, csak a <em>megnyúlása</em>!</strong> A fenti rugó 2 N-nál 12 cm, 4 N-nál 16 cm hosszú – ez nem kétszer annyi. A megnyúlás viszont 4 cm és 8 cm: ez valóban kétszeres. Számolás előtt mindig vond le az eredeti hosszt!</p>
+</div>
+
+<div class="box note">
+<p>A rugó, a gumiszalag, a teniszlabda <strong>rugalmas</strong>: a terhelés után visszanyeri az alakját. A gyurma nem: <strong>maradandó alakváltozást</strong> szenved. Az arányosság a rugónál is csak addig igaz, amíg nem nyújtjuk túl; túl nagy erőtől a rugó is maradandóan megnyúlik.</p>
+</div>
+
+<h3>Így lesz a rugóból erőmérő</h3>
+<p>Mivel a megnyúlás arányos az erővel, a rugó mellé egyenletes beosztású skálát rajzolhatunk: ahol a rugó vége 1 N-nál áll, oda „1 N”-t írunk, ahol 2 N-nál, oda „2 N”-t, és így tovább. Ez a <strong>rugós erőmérő</strong> (dinamométer): a rugó egy csőben van, a végén egy mutató jelzi a skálán, mekkora erő húzza a kampót.</p>
+
+<div class="box example" data-title="Rugós mérés">
+<p>A 8. ábra rugójára ismeretlen erővel hatunk, és a rugó hossza 15 cm lesz. Mekkora az erő? Milyen hosszú lesz a rugó 4,5 N erő hatására?</p>
+<p><strong>Megoldás.</strong> A rugó eredeti hossza 8 cm, tehát a megnyúlás $\Delta l = 15\unit{cm} - 8\unit{cm} = 7\unit{cm}$. Ennél a rugónál 1 N-hoz 2 cm megnyúlás tartozik, így 7 cm-hez $7 : 2 = 3{,}5$ N tartozik: $F = 3{,}5\unit{N}$.</p>
+<p>4,5 N hatására a megnyúlás $4{,}5\cdot 2\unit{cm} = 9\unit{cm}$, a rugó hossza tehát $8\unit{cm} + 9\unit{cm} = 17\unit{cm}$.</p>
+</div>
+
+<h3>Két erőmérő egymásba akasztva</h3>
+<p>Az erőmérővel a kölcsönhatás törvényét is ellenőrizhetjük. Akasszunk egymásba két erőmérőt! Anna a bal oldalit, Bence a jobb oldalit húzza. Akármilyen erősen húzzák, a két erőmérő <strong>mindig ugyanannyit mutat</strong>. Az A erőmérő kampója ugyanakkora erővel húzza a B-t, mint a B kampója az A-t – ellentétes irányban.</p>
+
+<figure class="fig" id="f-ketmero"><figcaption>9. ábra. Két egymásba akasztott rugós erőmérő. Mindkettő 20 N-t mutat. A két <span style="color:var(--fig-red)">piros</span> nyíl az erő és az ellenerő, mindkettő a saját támadáspontjából, a kampóból indul: a felső az A kampójára hat (a B kampója húzza jobbra), az alsó a B kampójára (az A kampója húzza balra).</figcaption></figure>
+<script>
+Fig.make('#f-ketmero', { x: [-10.6, 10.6], y: [-2.2, 2.2], width: 600 }, f => {
+  const meter = (x0, flip, name) => {
+    // ház x0 … x0+5 (flip: tükrözve), a skála 0…40 N
+    const s = flip ? -1 : 1, X = u => x0 + s * u;
+    f.rect([Math.min(X(0), X(5)), -0.45], 5, 0.9, { fill: 'fill', width: 1.6 });
+    f.spring([X(0.2), 0], [X(3.0), 0], { coils: 7, amp: 0.25, lead: 0.1, color: 'muted', width: 1.3 });
+    for (let k = 0; k <= 4; k++) f.line([X(1.6 + 0.8 * k), 0.45], [X(1.6 + 0.8 * k), 0.2], { width: 1 });
+    f.text([X(1.6), 0.45], '0', { anchor: 'n', size: 12, offset: 3 });
+    f.text([X(3.2), 0.45], '20', { anchor: 'n', size: 12, offset: 3 });
+    f.text([X(4.8), 0.45], '40', { anchor: 'n', size: 12, offset: 3 });
+    f.line([X(3.2), 0.4], [X(3.2), -0.4], { color: 'blue', width: 2.4 });
+    f.line([X(3.0), 0], [X(6.34), 0], { width: 1.8 });    // rúd a kampóig
+    f.line([X(0), 0], [X(-1.2), 0], { width: 1.8 });      // fogantyú felé
+    f.text([X(1.0), -0.45], '\\text{' + name + '}', { anchor: 's', size: 14, offset: 4 });
+    f.text([X(3.2), -0.45], '20\\unit{N}', { anchor: 's', size: 14, offset: 4, color: 'blue' });
+  };
+  meter(-7.0, false, 'A');
+  meter(7.0, true, 'B');
+  // a két kampó (gyűrű) egymásba akasztva
+  f.circle([-0.28, 0], 0.38, { width: 2 });
+  f.circle([0.28, 0], 0.38, { width: 2 });
+  // erő és ellenerő, mindkettő a saját kampójából indul:
+  // a B kampója jobbra húzza az A kampóját (felül), az A kampója balra a B-ét (alul)
+  f.arrow([-0.28, 0.52], [1.8, 0.52], { color: 'red', width: 2.8 });
+  f.arrow([0.28, -0.52], [-1.8, -0.52], { color: 'red', width: 2.8 });
+  f.text([0.75, 1.3], '\\text{B húzza A-t}', { anchor: 'n', size: 13, color: 'red' });
+  f.text([-0.75, -1.3], '\\text{A húzza B-t}', { anchor: 's', size: 13, color: 'red' });
+  // kezek
+  f.arrow([-8.2, 0], [-10.2, 0], { color: 'muted', width: 2.2 });
+  f.text([-9.2, 0], '\\text{Anna}', { anchor: 's', size: 13, offset: 8 });
+  f.arrow([8.2, 0], [10.2, 0], { color: 'muted', width: 2.2 });
+  f.text([9.2, 0], '\\text{Bence}', { anchor: 's', size: 13, offset: 8 });
+});
+</script>
+</section>
+
+<section>
+<h2>A gravitációs erő és a súly</h2>
+<h3>A Föld vonz minden testet</h3>
+<p>Ha elengedsz egy követ, leesik. A Föld vonzza a követ – ez is kölcsönhatás, a <strong>gravitációs kölcsönhatás</strong>. Különlegessége, hogy a testeknek nem kell érintkezniük: a Föld a levegőben repülő madarat, a feldobott labdát, a Holdat is vonzza.</p>
+<p>Akasszunk erőmérőre különböző tömegű testeket! Azt tapasztaljuk, hogy az erőmérő minden kilogrammnyi tömegre kb. 10 N-t mutat: az 1 kg-os test 10 N-nal, a 2 kg-os 20 N-nal, a fél kilogrammos 5 N-nal húzza a kampót.</p>
+<p>De miért árulja el ez a Föld vonzóerejét? A felakasztott test nyugalomban van: a Föld lefelé húzza, a rugó felfelé tartja. Ha a két hatás nem volna egyforma erős, az erősebbik „győzne”, és a test a tehetetlenség törvénye szerint elindulna lefelé vagy felfelé. Mivel a test áll, a rugó ugyanakkora erővel tartja, mint amekkorával a Föld húzza – az erőmérő tehát a Föld vonzóerejének nagyságát mutatja. (Hogy pontosan hogyan hat együtt több erő, azt a <a href="L1-mech-05-eredo-ero-surlodas.html">következő leckében</a> vizsgáljuk.) A Föld vonzóereje tehát <strong>egyenesen arányos a test tömegével</strong>.</p>
+<div class="box law" data-title="A gravitációs erő">
+<p>A Föld minden testet vonz. Ezt az erőt <strong>gravitációs erőnek</strong> nevezzük, jele $F_\text{g}$. Iránya függőlegesen lefelé mutat, a Föld közepe felé. A Föld felszínén minden kilogramm tömegre kb. 10 N gravitációs erő jut:</p>
+$$F_\text{g} = m\cdot 10\unit{\frac{N}{kg}}.$$
+<p>(Pontosabban $9{,}81\unit{N/kg}$, de mi a 10 N/kg kerekített értékkel számolunk.)</p>
+</div>
+<p>A mértékegység is stimmel, a kilogrammal „egyszerűsítünk”: $\mathrm{kg}\cdot \dfrac{\mathrm{N}}{\mathrm{kg}} = \mathrm{N}$.</p>
+<div class="box note">
+<p>Talán feltűnt, hogy a 10-es szám már szerepelt: a <a href="L1-mech-03-valtozo-mozgas.html">szabadon eső test</a> gyorsulása is kb. $10\unit{m/s^2}$. Ez nem véletlen egyezés! Hogy miért ugyanaz a két szám, azt később, Newton II. törvényénél értjük meg.</p>
+</div>
+
+<div class="box example" data-title="Mekkora erővel vonz a Föld?">
+<p>Mekkora gravitációs erő hat egy 50 kg-os tanulóra és egy 250 g-os tábla csokira?</p>
+<p><strong>Megoldás.</strong> A tanulóra:</p>
+$$F_\text{g} = m\cdot 10\unit{\frac{N}{kg}} = 50\unit{kg}\cdot 10\unit{\frac{N}{kg}} = 500\unit{N}.$$
+<p>A csokinál először váltsunk kilogrammra: $250\unit{g} = 0{,}25\unit{kg}$. Így</p>
+$$F_\text{g} = 0{,}25\unit{kg}\cdot 10\unit{\frac{N}{kg}} = 2{,}5\unit{N}.$$
+<p>Ebből látszik az is, amit korábban mondtunk: egy 100 g-os (0,1 kg-os) testre $0{,}1\cdot 10 = 1$ N gravitációs erő hat.</p>
+</div>
+
+<h3>A súly</h3>
+<p>A Föld vonzása miatt a test nyomja az asztalt, amelyen fekszik, vagy húzza a fonalat, amelyen lóg. Ennek az erőnek külön neve van.</p>
+<div class="box def" data-title="Súly">
+<p>A test <strong>súlya</strong> az az erő, amellyel a test nyomja a vízszintes alátámasztást, vagy húzza a felfüggesztést. Jele gyakran $G$, mértékegysége a newton.</p>
+<p>Ha a test nyugalomban van (és más nem tolja, nem húzza), a súlya <strong>ugyanakkora</strong>, mint a rá ható gravitációs erő: $G = m\cdot 10\unit{N/kg}$. Ennek oka ugyanaz, mint az erőmérőnél: a nyugvó testet az alátámasztás pontosan akkora erővel tartja felfelé, amekkorával a Föld lefelé húzza, a test pedig ugyanekkora erővel nyomja vissza az alátámasztást.</p>
+</div>
+
+<figure class="fig" id="f-konyv"><figcaption>10. ábra. Könyv az asztalon. A gravitációs erő ($F_\text{g}$, <span style="color:var(--fig-red)">piros</span>) a <em>könyvre</em> hat, támadáspontja a könyv közepén van. A súly ($G$, <span style="color:var(--fig-blue)">kék</span>) az <em>asztalra</em> hat, támadáspontja az érintkezési felületen van. A szaggatott <span style="color:var(--fig-green)">zöld</span> nyíl az az erő, amellyel az asztal felfelé tartja a könyvet. $F_\text{g}$ és $G$ egyforma nagy és más-más testre hat, de <strong>nem erő és ellenerő</strong>: mindkettő lefelé mutat! $G$ ellenereje a zöld nyíl.</figcaption></figure>
+<script>
+Fig.make('#f-konyv', { x: [-6.4, 6.4], y: [-3.1, 2.9], width: 520 }, f => {
+  f.ground([-6.4, -3.0], [6.4, -3.0]);
+  // asztal
+  f.rect([-5.9, -0.3], 11.8, 0.3, { fill: 'brown', fillOpacity: 0.35, width: 1.6 });
+  f.rect([-5.7, -3.0], 0.3, 2.7, { fill: 'brown', fillOpacity: 0.35, width: 1.4 });
+  f.rect([5.4, -3.0], 0.3, 2.7, { fill: 'brown', fillOpacity: 0.35, width: 1.4 });
+  // könyv
+  f.box([-1.2, 0.45], 4.4, 0.9, { fill: 'green', fillOpacity: 0.2 });
+  f.text([-2.45, 0.45], '\\text{könyv}', { size: 15 });
+  // gravitációs erő a könyv közepén
+  f.point([-1.2, 0.45], { r: 4, color: 'red' });
+  f.arrow([-1.2, 0.45], [-1.2, -1.75], { color: 'red', width: 3 });
+  f.text([-1.2, -1.75], 'F_\\text{g}', { anchor: 's', color: 'red', offset: 6 });
+  f.text([-1.45, -0.75], '\\text{a Föld húzza}', { anchor: 'w', size: 13, color: 'red' });
+  f.text([-1.45, -1.3], '\\text{a könyvet}', { anchor: 'w', size: 13, color: 'red' });
+  // súly az érintkezési felületen (az asztalra hat)
+  f.point([0.6, 0], { r: 4, color: 'blue' });
+  f.arrow([0.6, 0], [0.6, -2.2], { color: 'blue', width: 3 });
+  f.text([0.6, -2.2], 'G', { anchor: 's', color: 'blue', offset: 6 });
+  f.text([0.85, -0.75], '\\text{a könyv nyomja}', { anchor: 'e', size: 13, color: 'blue' });
+  f.text([0.85, -1.3], '\\text{az asztalt}', { anchor: 'e', size: 13, color: 'blue' });
+  // az asztal tartja a könyvet (G ellenereje, a könyvre hat)
+  f.arrow([0.15, 0], [0.15, 2.2], { color: 'green', width: 2.4, dash: '6 4' });
+  f.text([0.4, 2.15], '\\text{az asztal tartja}', { anchor: 'e', size: 13, color: 'green' });
+  f.text([0.4, 1.6], '\\text{a könyvet}', { anchor: 'e', size: 13, color: 'green' });
+});
+</script>
+
+<div class="box warn">
+<p><strong>A gravitációs erő és a súly NEM erő és ellenerő!</strong> Nézd meg, melyik test melyikre hat:</p>
+<ul>
+<li>$F_\text{g}$-t a Föld fejti ki a könyvre. Az ellenereje az az erő, amellyel a könyv vonzza a Földet (felfelé).</li>
+<li>$G$-t a könyv fejti ki az asztalra. Az ellenereje az az erő, amellyel az asztal felfelé tartja a könyvet (a 10. ábra zöld nyila; a <a href="L1-mech-05-eredo-ero-surlodas.html">következő leckében</a> tartóerőnek nevezzük).</li>
+</ul>
+<p>Erő és ellenerő mindig ellentétes irányú – $F_\text{g}$ és $G$ viszont egyaránt lefelé mutat. Azért egyforma nagyok, mert a könyv nyugalomban van, nem Newton III. törvénye miatt. Hogy nem mindig egyformák, azt a liftben érezheted: amikor a lift hirtelen elindul felfelé, egy pillanatra erősebben nyomod a padlót, vagyis nagyobb a súlyod, pedig a Föld ugyanúgy vonz.</p>
+</div>
+
+<h3>Tömeg és súly: nem ugyanaz!</h3>
+<p>A hétköznapokban azt mondjuk: „a súlyom 50 kiló”. A fizikában ez pontatlan: az 50 kg a <strong>tömeged</strong>, a súlyod pedig kb. 500 N. A különbség egy másik égitesten derül ki igazán.</p>
+<p>A Hold is vonz minden testet, de sokkal gyengébben, mint a Föld: a Hold felszínén minden kilogrammra csak kb. 1,6 N jut (ez körülbelül a földi érték hatoda). Egy 50 kg-os tanuló súlya a Holdon csak</p>
+$$G_\text{Hold} = 50\unit{kg}\cdot 1{,}6\unit{\frac{N}{kg}} = 80\unit{N}.$$
+<p>A tömege viszont a Holdon is 50 kg: ugyanannyi anyagból áll, és ugyanolyan nehéz elindítani vagy megállítani – a tehetetlensége nem változik.</p>
+
+<figure class="fig" id="f-hold"><figcaption>11. ábra. Egy-egy ugyanakkora tömegű zsák rugós erőmérőn (balra) és kétkarú mérlegen (jobbra). Állítsd be a tömeget és a helyszínt! Az erőmérő a súlyt méri newtonban: a Holdon kevesebbet mutat. A kétkarú mérleg a zsákot ismert tömegű mérősúllyal hasonlítja össze; a Hold mindkettőt ugyanannyiszor gyengébben húzza, ezért a mérleg a Holdon is egyensúlyban van.</figcaption></figure>
+<script>
+Fig.make('#f-hold', { x: [-9.8, 9.2], y: [-0.7, 11.2], width: 600,
+  params: { m: { min: 0.5, max: 5, value: 3, step: 0.5, label: 'm', unit: 'kg', format: v => huTxt(v, 1) },
+            h: { min: 0, max: 1, value: 0, step: 1, label: '\\text{hely}', format: v => v ? 'Hold' : 'Föld' } } }, (f, p) => {
+  const gg = p.h ? 1.6 : 10, F = p.m * gg;
+  f.ground([-9.8, 0], [9.2, 0], { color: p.h ? 'gray' : 'green' });
+  f.text([-0.3, 10.6], (p.h ? '\\text{a Holdon: } 1{,}6' : '\\text{a Földön: } 10') + '\\unit{N/kg}', { anchor: 'c', size: 16 });
+  // --- rugós erőmérő (0…50 N) ---
+  const xm = -6.2, top = 9.4, k = 0.1;           // 1 N = 0,1 egység
+  f.ground([xm - 1.4, top], [xm + 1.4, top], { side: 'above' });
+  f.rect([xm - 0.5, top - 6.2], 1.0, 6.0, { fill: 'fill', width: 1.6 });
+  const y0 = top - 0.6;
+  for (let v = 0; v <= 50; v += 5) {
+    const y = y0 - k * v;
+    f.line([xm + 0.5, y], [xm + (v % 10 ? 0.25 : 0.1), y], { width: 1 });
+    if (v % 10 === 0) f.text([xm + 0.5, y], v === 50 ? '50\\,\\mathrm{N}' : String(v), { anchor: 'e', size: 12, offset: 4 });
+  }
+  const yp = y0 - k * F;
+  f.spring([xm - 0.15, top - 0.2], [xm - 0.15, yp], { coils: 9, amp: 0.2, lead: 0.1, width: 1.3 });
+  f.line([xm - 0.45, yp], [xm + 0.45, yp], { color: 'red', width: 2.6 });
+  f.line([xm - 0.15, yp], [xm - 0.15, top - 6.8], { width: 1.6 });
+  const sz = 0.45 + 0.12 * p.m;                  // a zsák fél oldalhossza (csak a rajzhoz)
+  f.box([xm - 0.15, top - 6.8 - sz], 2 * sz, 2 * sz, { fill: 'orange', fillOpacity: 0.4 });
+  f.text([xm - 0.15 + sz, top - 6.8 - sz], hu(p.m, 1) + '\\,\\mathrm{kg}', { anchor: 'e', size: 13, offset: 6 });
+  f.text([xm - 0.6, 6.2], '\\text{erőmérő:}', { anchor: 'w', size: 14, offset: 4 });
+  f.text([xm - 0.6, 5.4], hu(F, F % 1 ? 1 : 0) + '\\unit{N}', { anchor: 'w', size: 16, color: 'red', offset: 4 });
+  // --- kétkarú mérleg (a tányérok a kar végein, oszlopokon) ---
+  const xc = 4.0, yb = 5.6;
+  f.polygon([[xc - 1.0, 0], [xc + 1.0, 0], [xc, yb]], { fill: 'gray', fillOpacity: 0.25, width: 1.6 });
+  f.line([xc - 3.6, yb], [xc + 3.6, yb], { width: 2.6 });
+  f.point([xc, yb], { r: 4 });
+  const pan = x => {
+    f.line([x, yb], [x, yb + 0.45], { width: 2 });
+    f.line([x - 1.3, yb + 0.45], [x + 1.3, yb + 0.45], { width: 2.6 });
+  };
+  pan(xc - 3.3); pan(xc + 3.3);
+  f.box([xc - 3.3, yb + 0.45 + sz], 2 * sz, 2 * sz, { fill: 'orange', fillOpacity: 0.4 });
+  f.text([xc - 3.3, yb + 0.45 + 2 * sz], hu(p.m, 1) + '\\,\\mathrm{kg}', { anchor: 'n', size: 13, offset: 5 });
+  f.box([xc + 3.3, yb + 0.95], 2.3, 1.0, { fill: 'gray', fillOpacity: 0.35 });
+  f.text([xc + 3.3, yb + 0.95], hu(p.m, 1) + '\\,\\mathrm{kg}', { size: 12 });
+  f.text([xc + 3.3, yb + 1.45], '\\text{mérősúly}', { anchor: 'n', size: 12, offset: 4, color: 'muted' });
+  f.text([xc, 1.6], '\\text{egyensúlyban: } m = ' + hu(p.m, 1) + '\\unit{kg}', { anchor: 'c', size: 14, bg: true });
+});
+</script>
+
+<table>
+<tr><th></th><th>tömeg</th><th>súly</th></tr>
+<tr><td>mi ez?</td><td>a tehetetlenség mértéke</td><td>erő: ennyivel nyomja vagy húzza a test a tartóját</td></tr>
+<tr><td>jele, egysége</td><td>$m$, $\mathrm{kg}$</td><td>$G$, $\mathrm{N}$</td></tr>
+<tr><td>mérése</td><td>kétkarú mérleg</td><td>rugós erőmérő</td></tr>
+<tr><td>iránya</td><td>nincs</td><td>van (nyugvó testnél lefelé)</td></tr>
+<tr><td>a Holdon</td><td>ugyanannyi</td><td>kb. hatod annyi</td></tr>
+</table>
+
+<div class="box warn">
+<p>„Ez a zsák 20 kg súlyú.” A fizikában a súly erő, newtonban mérjük. Helyesen: a zsák <em>tömege</em> 20 kg, a <em>súlya</em> a Földön kb. $20\unit{kg}\cdot 10\unit{N/kg} = 200\unit{N}$. A hétköznapi „fogytam két kilót” mondat valójában a tömegről szól.</p>
+</div>
+
+<div class="box example" data-title="Űrhajós a Holdon">
+<p>Egy űrhajós tömege a szkafanderével együtt 150 kg. Mekkora a súlya a Földön és a Holdon? Mekkora a tömege a Holdon?</p>
+<p><strong>Megoldás.</strong> A Földön: $G = 150\unit{kg}\cdot 10\unit{N/kg} = 1500\unit{N}$. A Holdon: $G_\text{Hold} = 150\unit{kg}\cdot 1{,}6\unit{N/kg} = 240\unit{N}$. Ez akkora, mint a Földön egy 24 kg-os gyerek súlya: az űrhajós a nehéz szkafanderrel együtt is sokkal könnyebbnek érzi magát a Holdon, mint a Földön szkafander nélkül. Ezért tudtak az Apollo-program űrhajósai könnyedén ugrálni a Holdon. A tömege a Holdon is <strong>150 kg</strong>.</p>
+</div>
+
+<div class="box history">
+<p><strong>Súlytalanság.</strong> Az űrállomáson az űrhajósok lebegnek, pedig a Föld ott is majdnem ugyanúgy vonzza őket, mint a felszínen. Az űrállomás azonban velük együtt folyamatosan „esik” a Föld körül, ezért nem nyomják a padlót: a súlyuk nulla. A tömegük viszont megvan: egy lebegő, nagy tömegű műszert ott is nehéz elindítani.</p>
+</div>
+</section>
+
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li><strong>Tehetetlenség:</strong> a testek maguktól nem változtatják meg a mozgásállapotukat (sebességük nagyságát és irányát).</li>
+<li><strong>Newton I. törvénye:</strong> minden test megtartja nyugalmi állapotát vagy egyenes vonalú egyenletes mozgását, amíg egy másik test hatása ezt meg nem változtatja.</li>
+<li>A <strong>tömeg</strong> ($m$, kg) a tehetetlenség mértéke: nagyobb tömegű testnek nehezebb megváltoztatni a mozgásállapotát.</li>
+<li><strong>Kölcsönhatás:</strong> ha egy test hat egy másikra, a másik is hat rá. Következménye mozgásállapot-változás és/vagy alakváltozás.</li>
+<li>Az <strong>erő</strong> ($F$) a kölcsönhatás erősségét adja meg; mértékegysége a <strong>newton</strong> ($\mathrm{N}$). Jellemzői: nagyság, irány, támadáspont. <strong>Erőnyíllal</strong> ábrázoljuk, a hossza a lépték szerint arányos a nagyságával.</li>
+<li><strong>Newton III. törvénye:</strong> az erő és az ellenerő egyenlő nagyságú, ellentétes irányú, egyszerre lép fel, és két különböző testre hat.</li>
+<li>A rugó <strong>megnyúlása</strong> ($\Delta l$ = megnyújtott hossz − eredeti hossz) <strong>egyenesen arányos</strong> az erővel; a rugóerő is arányos a megnyúlással. Ezen alapul a <strong>rugós erőmérő</strong>.</li>
+</ul>
+<table>
+<tr><th>mennyiség</th><th>képlet</th></tr>
+<tr><td>gravitációs erő a Földön (N)</td><td>$F_\text{g} = m\cdot 10\unit{N/kg}$</td></tr>
+<tr><td>súly nyugvó testnél (N)</td><td>$G = m\cdot 10\unit{N/kg}$</td></tr>
+<tr><td>súly a Holdon (N)</td><td>$G = m\cdot 1{,}6\unit{N/kg}$</td></tr>
+<tr><td>rugó megnyúlása</td><td>$\dfrac{\Delta l}{F} = \text{állandó}$</td></tr>
+</table>
+<ul>
+<li>A <strong>gravitációs erő</strong> a testre hat (a Föld húzza), a <strong>súly</strong> az alátámasztásra vagy a felfüggesztésre (a test nyomja, húzza). Nyugvó testnél egyenlő nagyok.</li>
+<li>A <strong>tömeg</strong> (kg, kétkarú mérleg) nem függ a helytől; a <strong>súly</strong> (N, erőmérő) igen: a Holdon kb. hatoda a földinek.</li>
+</ul>
+</section>
+
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="Tehetetlenség a hétköznapokban">
+<p>Magyarázd meg a tehetetlenséggel!</p>
+<p>a) Miért kell biztonsági övet használni az autóban? b) Miért száll le a víz a kezedről, ha erősen megrázod? c) Miért szorul rá a kalapács feje a nyelére, ha a nyél végét néhányszor a földhöz ütjük?</p>
+<details class="hint"><p>Mindegyik esetben keresd meg, melyik test áll meg (vagy indul el) hirtelen, és melyik akarja megtartani a mozgásállapotát.</p></details>
+<details class="solution">
+<p>a) Ha az autó hirtelen fékez, az utas a tehetetlensége miatt tovább halad előre, és nekiütközhet a kormánynak, a szélvédőnek. Az öv hat rá, és az autóval együtt lassítja le.</p>
+<p>b) Rázáskor a kezed hirtelen megáll vagy irányt vált, a vízcseppek viszont tovább haladnak, ezért leválnak a bőrödről.</p>
+<p>c) A nyél a földhöz ütődve hirtelen megáll, a kalapácsfej viszont tovább mozog lefelé, és rácsúszik a nyélre.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Ki hat kire?">
+<p>Minden esetben nevezd meg a kölcsönhatásban részt vevő két testet, és mondd meg, mi az ellenerő!</p>
+<p>a) Belerúgsz egy labdába. b) Az úszó a forduló után ellöki magát a medence falától. c) A kalapács beveri a szöget. d) A Föld vonzza a lehulló almát.</p>
+<details class="hint"><p>Az ellenerőt mindig a <em>másik</em> test fejti ki az <em>első</em> testre, ellentétes irányban.</p></details>
+<details class="solution">
+<p>a) Láb és labda: a láb előre hat a labdára, a labda hátrafelé a lábra (ezt érzed, ha mezítláb rúgsz).</p>
+<p>b) Úszó és fal: az úszó tolja a falat, a fal tolja az úszót – ezért indul el.</p>
+<p>c) Kalapács és szög: a kalapács lefelé hat a szögre, a szög felfelé a kalapácsra – ezért áll meg a kalapács.</p>
+<p>d) Föld és alma: a Föld lefelé vonzza az almát, az alma ugyanakkora erővel felfelé a Földet (de a Föld óriási tömege miatt ennek nincs észrevehető hatása).</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Súly a Földön és a Holdon">
+<p>Egy tanuló tömege 45 kg. a) Mekkora a súlya a Földön? b) Mekkora lenne a súlya a Holdon? c) Mekkora lenne a tömege a Holdon? (A Földön 10 N/kg, a Holdon 1,6 N/kg.)</p>
+<div class="check" data-answer="450" data-tol="0.5%" data-unit="\mathrm{N}" data-label="a)"></div>
+<div class="check" data-answer="72" data-tol="0.5%" data-unit="\mathrm{N}" data-label="b)"></div>
+<div class="check" data-answer="45" data-tol="0.5%" data-unit="\mathrm{kg}" data-label="c)"></div>
+<details class="hint"><p>Minden kilogrammra a Földön 10 N, a Holdon 1,6 N jut. A tömeg nem függ a helytől.</p></details>
+<details class="solution">
+<p>a) $G = 45\unit{kg}\cdot 10\unit{N/kg} = 450\unit{N}$.</p>
+<p>b) $G_\text{Hold} = 45\unit{kg}\cdot 1{,}6\unit{N/kg} = 72\unit{N}$.</p>
+<p>c) A tömeg a Holdon is <strong>45 kg</strong>: ugyanannyi anyagból áll, és a tehetetlensége is ugyanakkora.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Erőnyíl rajzolása">
+<p>Egy szekrényt vízszintesen jobbra tolunk 60 N erővel. a) Milyen hosszú erőnyilat kell rajzolnunk, ha a lépték 1 cm ↔ 20 N? b) Egy másik ábrán ugyanilyen léptékkel 4,5 cm hosszú erőnyíl látható. Mekkora erőt ábrázol?</p>
+<div class="check" data-answer="3" data-tol="1%" data-unit="\mathrm{cm}" data-label="a)"></div>
+<div class="check" data-answer="90" data-tol="1%" data-unit="\mathrm{N}" data-label="b)"></div>
+<details class="hint"><p>Hányszor van meg a 20 N a 60 N-ban? A b) részben: minden centiméter 20 N-t ér.</p></details>
+<details class="solution">
+<p>a) $60 : 20 = 3$, tehát a nyíl <strong>3 cm</strong> hosszú. A támadáspont a szekrényen van, ahol a kezünk nyomja, a nyíl vízszintesen jobbra mutat.</p>
+<p>b) $4{,}5\cdot 20\unit{N} = 90\unit{N}$.</p>
+<figure class="fig" id="f-szekreny"><figcaption>12. ábra. A 60 N-os toló erő nyila 1 cm ↔ 20 N léptékkel (egy kocka 1 cm). A támadáspont a szekrény bal oldalán van, ahol a kéz nyomja; a nyíl a toló erő irányába, jobbra mutat.</figcaption></figure>
+<script>
+Fig.make('#f-szekreny', { x: [-3.6, 6.6], y: [-0.9, 4.6], width: 460 }, f => {
+  for (let x = -3; x <= 6; x++) f.line([x, 0], [x, 4.4], { color: 'grid', width: 1 });
+  for (let y = 1; y <= 4; y++) f.line([-3.4, y], [6.4, y], { color: 'grid', width: 1 });
+  f.ground([-3.6, 0], [6.6, 0]);
+  f.box([3.8, 2.0], 3.6, 4.0, { fill: 'brown', fillOpacity: 0.2 });
+  f.text([3.8, 3.4], '\\text{szekrény}', { size: 14 });
+  f.point([2.0, 2.0], { r: 5, color: 'red' });
+  f.arrow([2.0, 2.0], [5.0, 2.0], { color: 'red', width: 3.2 });
+  f.text([3.5, 2.0], 'F = 60\\unit{N}', { anchor: 'n', color: 'red', size: 14, offset: 8 });
+  f.dim([2.0, 1.2], [5.0, 1.2], '3\\unit{cm}', { offset: 0, color: 'red', labelColor: 'red', labelAt: 's' });
+  f.text([2.0, 2.0], '\\text{kéz}', { anchor: 'w', size: 13, color: 'muted', offset: 10 });
+  f.line([-3.0, 3.8], [-2.0, 3.8], { width: 2.4 });
+  f.text([-2.0, 3.8], '1\\unit{cm} \\leftrightarrow 20\\unit{N}', { anchor: 'e', size: 13, offset: 8 });
+});
+</script>
+<p>Figyelj: a nyíl a szekrényen kezdődik (a támadáspontban), nem a kezünkben. A szekrényre ható erőt rajzoljuk.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Mit akasztottunk fel?">
+<p>Egy testet rugós erőmérőre akasztunk. Az erőmérő 3,5 N-t mutat. Mekkora a test tömege grammban?</p>
+<div class="check" data-answer="350" data-tol="1%" data-unit="\mathrm{g}" data-label="m ="></div>
+<details class="hint"><p>Minden 1 kg-ra 10 N jut. Hány kilogrammra jut 3,5 N? Azután váltsd át grammra.</p></details>
+<details class="solution">
+<p>Az erőmérő a test súlyát mutatja: $G = 3{,}5\unit{N}$. Mivel $G = m\cdot 10\unit{N/kg}$, a tömeget úgy kapjuk, hogy a súlyt elosztjuk 10 N/kg-mal:</p>
+$$\begin{aligned} m &= \frac{G}{10\unit{N/kg}} = \frac{3{,}5\unit{N}}{10\unit{N/kg}} \\ &= 0{,}35\unit{kg} = 350\unit{g}. \end{aligned}$$
+<p>Ellenőrzés: $0{,}35\unit{kg}\cdot 10\unit{N/kg} = 3{,}5\unit{N}$. ✓</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Egy másik rugó">
+<p>Egy rugó terheletlenül 12 cm hosszú. 2 N erő hatására 15 cm hosszú lesz. a) Mekkora a megnyúlás 2 N-nál? b) Hány cm-t nyúlik 1 N hatására? c) Milyen hosszú lesz a rugó 5 N hatására? d) Mekkora erő hatására lesz a rugó 18 cm hosszú?</p>
+<div class="check" data-answer="3" data-tol="1%" data-unit="\mathrm{cm}" data-label="a)"></div>
+<div class="check" data-answer="1.5" data-tol="1%" data-unit="\mathrm{cm}" data-label="b)"></div>
+<div class="check" data-answer="19.5" data-tol="0.5%" data-unit="\mathrm{cm}" data-label="c)"></div>
+<div class="check" data-answer="4" data-tol="1%" data-unit="\mathrm{N}" data-label="d)"></div>
+<details class="hint"><p>Mindig a megnyúlással számolj (megnyújtott hossz − 12 cm), ne a hosszal! A megnyúlás arányos az erővel.</p></details>
+<details class="solution">
+<p>a) $\Delta l = 15\unit{cm} - 12\unit{cm} = 3\unit{cm}$.</p>
+<p>b) 2 N-hoz 3 cm tartozik, tehát 1 N-hoz ennek a fele: $3 : 2 = 1{,}5\unit{cm}$.</p>
+<p>c) 5 N hatására a megnyúlás $5\cdot 1{,}5\unit{cm} = 7{,}5\unit{cm}$, a hossz $12\unit{cm} + 7{,}5\unit{cm} = 19{,}5\unit{cm}$.</p>
+<p>d) A megnyúlás $18\unit{cm} - 12\unit{cm} = 6\unit{cm}$. Minden 1,5 cm-hez 1 N tartozik: $6 : 1{,}5 = 4$, tehát $F = 4\unit{N}$.</p>
+<p>(Gyakori hiba lenne c)-ben így számolni: „2 N-nál 15 cm, akkor 5 N-nál $15 : 2\cdot 5 = 37{,}5$ cm”. Ez rossz, mert a <em>hossz</em> nem arányos az erővel, csak a megnyúlás.)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Hibás mérés">
+<p>Egy rugó megnyúlását mérték különböző erőknél:</p>
+<table>
+<tr><th>$F$ (N)</th><th>$\Delta l$ (cm)</th></tr>
+<tr><td>0</td><td>0</td></tr>
+<tr><td>1</td><td>1,5</td></tr>
+<tr><td>2</td><td>3,0</td></tr>
+<tr><td>3</td><td>5,1</td></tr>
+<tr><td>4</td><td>6,0</td></tr>
+<tr><td>5</td><td>7,5</td></tr>
+</table>
+<p>a) Ábrázold a mérést grafikonon! Melyik mérés lehetett hibás? Mennyi lehetett helyesen? b) Mekkora erő nyújtja meg a rugót 3,6 cm-rel?</p>
+<div class="check" data-answer="4.5" data-tol="1%" data-unit="\mathrm{cm}" data-label="a) helyesen"></div>
+<div class="check" data-answer="2.4" data-tol="1%" data-unit="\mathrm{N}" data-label="b)"></div>
+<details class="hint"><p>Melyik pont nem esik az origón átmenő egyenesre? A többi pontból állapítsd meg, hány cm jut 1 N-ra.</p></details>
+<details class="solution">
+<p>a) A pontok – egy kivételével – egy origón átmenő egyenesre esnek: 1 N-onként 1,5 cm. A 3 N-hoz tartozó 5,1 cm kilóg: helyesen $3\cdot 1{,}5\unit{cm} = 4{,}5\unit{cm}$ lenne.</p>
+<figure class="fig" id="f-hibas"><figcaption>13. ábra. A mérési pontok. A 3 N-nál mért pont (lila) nem illeszkedik az egyenesre: ez a hibás mérés.</figcaption></figure>
+<script>
+Fig.make('#f-hibas', { x: [-0.8, 6.3], y: [-1.0, 9.4], width: 460, height: 320 }, f => {
+  f.axes({ xticks: 1, yticks: 1, grid: true, xlabel: 'F\\,(\\mathrm{N})', ylabel: '\\Delta l\\,(\\mathrm{cm})' });
+  f.plot(F => 1.5 * F, { domain: [0, 5.7], color: 'blue', width: 2 });
+  [[1, 1.5], [2, 3.0], [4, 6.0], [5, 7.5]].forEach(q => f.point(q, { r: 5, color: 'red' }));
+  f.point([3, 5.1], { r: 6, color: 'purple' });
+  f.text([3, 5.1], '5{,}1', { anchor: 'w', size: 13, color: 'purple', offset: 10, bg: true });
+  f.point([3, 4.5], { r: 5, hollow: true, color: 'blue' });
+});
+</script>
+<p>b) 1 N-hoz 1,5 cm megnyúlás tartozik. 3,6 cm-ben az 1,5 cm megvan $3{,}6 : 1{,}5 = 2{,}4$-szer, tehát $F = 2{,}4\unit{N}$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Konyhai mérleg a Holdon">
+<p>Egy rugós konyhai mérleg skálája kilogrammban van beosztva. A Földön úgy készítették, hogy amikor 1 kg-os test van rajta (és 10 N-nal nyomja), „1 kg”-ot mutasson. Az űrhajósok felviszik a Holdra, és ráteszik egy 3 kg tömegű lisztes zsákot. a) Hány kilogrammot mutat a mérleg? b) Mit mutatna ugyanott egy kétkarú mérleg?</p>
+<div class="check" data-answer="0.48" data-tol="1%" data-unit="\mathrm{kg}" data-label="a)"></div>
+<div class="check" data-answer="3" data-tol="1%" data-unit="\mathrm{kg}" data-label="b)"></div>
+<details class="hint"><p>A rugós mérleg valójában erőt mér (a rugó összenyomódását), és ezt „fordítja le” kilogrammra úgy, hogy minden 10 N-t 1 kg-nak vesz. Mekkora erővel nyomja a zsák a Holdon?</p></details>
+<details class="solution">
+<p>a) A Holdon a zsák súlya $G = 3\unit{kg}\cdot 1{,}6\unit{N/kg} = 4{,}8\unit{N}$. A mérleg ezt úgy jelzi ki, mintha a Földön lenne, ahol minden 10 N 1 kg-nak felel meg: $4{,}8 : 10 = 0{,}48$. A mérleg tehát <strong>0,48 kg</strong>-ot mutat – ami hibás, hiszen a zsák tömege nem változott.</p>
+<p>b) A kétkarú mérleg a zsákot ismert tömegű mérősúlyokkal hasonlítja össze. A Hold a zsákot és a mérősúlyokat is ugyanannyiszor gyengébben vonzza, ezért a mérleg ugyanúgy egyensúlyban lesz, mint a Földön: <strong>3 kg</strong>-ot mutat. (Lásd a 11. ábrát.)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Erőmérő a falon">
+<p>a) Két egymásba akasztott erőmérőt Anna balra, Bence jobbra húz. Anna erőmérője 30 N-t mutat. Mit mutat Bencéé? b) Most a bal oldali erőmérőt leakasztjuk, és Bence erőmérőjének bal végét egy falba vert kampóhoz akasztjuk. Bence ugyanúgy, ugyanolyan erősen húzza, mint előbb. Mit mutat most az erőmérő: 15 N-t, 30 N-t vagy 60 N-t?</p>
+<div class="check" data-answer="30" data-tol="1%" data-unit="\mathrm{N}" data-label="a)"></div>
+<div class="check" data-answer="30" data-tol="1%" data-unit="\mathrm{N}" data-label="b)"></div>
+<details class="hint"><p>Gondolj a kölcsönhatás törvényére: a két kampó egyforma nagy erővel húzza egymást. A b) részben a fal ugyanazt a szerepet játssza, mint előbb Anna.</p></details>
+<details class="solution">
+<p>a) <strong>30 N</strong>-t. A két erőmérő kampója egymást húzza, és Newton III. törvénye szerint a két erő egyenlő nagyságú (9. ábra).</p>
+<p>b) <strong>30 N</strong>-t. Az erőmérő azt mutatja, mekkora erővel húzzák a kampóját: Bence 30 N-nal. A fal ugyanazt teszi, amit előbb Anna: tartja a másik végét. Az a) részben is mindkét végét húzták, mégis 30 N-t mutatott – az erőmérő nem adja össze a két végén ható erőt. (Gyakori tévedés a 60 N: „két erő hat, összeadódnak”.)</p>
+</details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

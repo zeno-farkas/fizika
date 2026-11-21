@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Képletek használata és átrendezése</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvények a lecke ábráihoz.
+// hu(x, d): szám tizedesvesszővel, TeX-hez (2{,}5); huTxt: sima szöveghez (2,5).
+window.hu = (x, d = 0) => x.toFixed(d).replace('.', '{,}');
+window.huTxt = (x, d = 0) => x.toFixed(d).replace('.', ',');
+// Szám a lehető legkevesebb tizedesjeggyel (legfeljebb d), TeX-hez.
+window.huS = (x, d = 2) => String(Math.round(x * 10 ** d) / 10 ** d).replace('.', '{,}');
+
+// Kétkarú mérleg: a serpenyők a kar végein álló rudakon vannak (felül nincs semmi, ami a terhet takarná).
+// o: { pivot, L (fél karhossz), tilt (fok, + = a jobb kar felemelkedik), left(f, [x, y]), right(f, [x, y]) }
+// left/right: a serpenyő felső lapjának közepét kapja, ide rajzolhatjuk a terhet.
+window.balance = (f, o) => {
+  const V = Fig.V, P = o.pivot, L = o.L, th = o.tilt || 0;
+  // talp és oszlop
+  f.polygon([[P[0] - 1.25, 0], [P[0] + 1.25, 0], [P[0] + 0.45, 0.4], [P[0] - 0.45, 0.4]], { fill: 'gray', fillOpacity: 0.3, width: 1.6 });
+  f.rect([P[0] - 0.13, 0.4], 0.26, P[1] - 0.4, { fill: 'gray', fillOpacity: 0.3, width: 1.4 });
+  const R = V.add(P, V.polar(L, th)), Lf = V.sub(P, V.polar(L, th));
+  // serpenyők a rudak tetején
+  const tray = (E, draw) => {
+    const top = [E[0], E[1] + 0.85];
+    f.line(E, [E[0], top[1] - 0.12], { width: 2.2, color: 'muted' });
+    f.polygon([[top[0] - 1.6, top[1]], [top[0] + 1.6, top[1]], [top[0] + 1.35, top[1] - 0.18], [top[0] - 1.35, top[1] - 0.18]], { fill: 'gray', fillOpacity: 0.45, width: 1.6 });
+    draw(f, top);
+  };
+  f.line(Lf, R, { width: 5, color: 'brown' });
+    // mutató: a karra merőleges; egyensúlyban függőlegesen felfelé áll, a fix jelre mutat
+  f.line(V.add(P, [0, 1.05]), V.add(P, [0, 1.3]), { width: 1.6 });
+  f.line(P, V.add(P, V.polar(0.95, th + 90)), { width: 2.2, color: 'red' });
+  f.circle(P, 0.15, { fill: 'fill', width: 1.6 });
+  tray(Lf, o.left);
+  tray(R, o.right);
+};
+// zsák (ismeretlen tömegű teher): alja középen [x, y]
+window.sack = (f, b, o = {}) => {
+  const [x, y] = b, w = 0.42, h = 1.05;
+  f.curve([[x - 0.12, y + h - 0.12], [x - w * 0.8, y + h * 0.55], [x - w, y + 0.18], [x - w * 0.7, y], [x + w * 0.7, y],
+    [x + w, y + 0.18], [x + w * 0.8, y + h * 0.55], [x + 0.12, y + h - 0.12]], { fill: o.color || 'orange', fillOpacity: 0.35, width: 1.6, opacity: o.opacity });
+  f.polyline([[x - 0.12, y + h - 0.12], [x - 0.2, y + h], [x + 0.2, y + h], [x + 0.12, y + h - 0.12]], { width: 1.6, opacity: o.opacity });
+  if (o.label !== false) f.text([x, y + 0.42], o.label || 'x', { anchor: 'c', size: 17 });
+};
+</script>
+</head>
+<body data-lesson="L1-mat-03-kepletek-atrendezese">
+<article class="lesson">
+
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>Lili új szobát kap. Azt tudja, hogy a szoba alapterülete $12\unit{m^2}$, és a szoba egyik fala 3 m hosszú. Milyen hosszú a másik fal? Elfér-e ott a 3,5 m hosszú polca?</p>
+<p>A terület képletét ismered: a téglalap területe a két oldal szorzata. Ebből a képletből azonban a <em>területet</em> tudjuk kiszámolni, Lili viszont az egyik <em>oldalt</em> keresi. Ilyenkor a képletet <strong>át kell rendezni</strong>.</p>
+<p>A fizikában nagyon sok képlettel fogsz találkozni. Ebben a leckében megtanuljuk:</p>
+<ul>
+  <li>mit jelentenek a betűk egy képletben,</li>
+  <li>hogyan helyettesítünk be egy képletbe számokat <em>mértékegységgel együtt</em>,</li>
+  <li>hogyan rendezünk át egy képletet úgy, hogy a keresett mennyiség egyedül maradjon,</li>
+  <li>hogyan ellenőrizzük, hogy jó-e az eredmény.</li>
+</ul>
+</section>
+
+<section>
+<h2>Miért írunk betűket?</h2>
+<p>Egy képlet valójában egy <strong>rövid mondat</strong>. A „téglalap területe egyenlő a két oldalának a szorzatával” mondat helyett ezt írjuk:</p>
+$$T = a\cdot b.$$
+<p>Itt $T$ a terület, $a$ és $b$ a téglalap két oldala. A képlet minden téglalapra igaz: kicsire és nagyra, füzetlapra és focipályára is. A betűk helyére mindig az adott téglalap adatait írjuk be.</p>
+
+<figure class="fig" id="f-terulet"><figcaption>1. ábra. A $T = a\cdot b$ képlet jelentése. Húzd a csúszkákat! Ha az oldalak egész centiméterek, a téglalap $a$ darab oszlopra és $b$ darab sorra bontható; minden kis négyzet $1\unit{cm^2}$. A kis négyzetek száma éppen $a\cdot b$.</figcaption></figure>
+<script>
+Fig.make('#f-terulet', { x: [-2.1, 9.0], y: [-1.6, 6.2], width: 480,
+  params: { a: { min: 1, max: 8, value: 6, step: 1, label: 'a', unit: 'cm' },
+            b: { min: 1, max: 5, value: 4, step: 1, label: 'b', unit: 'cm' } } }, (f, p) => {
+  const a = p.a, b = p.b;
+  f.rect([0, 0], a, b, { fill: 'blue', fillOpacity: 0.12, color: 'blue', width: 2.2 });
+  for (let i = 1; i < a; i++) f.line([i, 0], [i, b], { color: 'blue', width: 1, opacity: 0.5 });
+  for (let j = 1; j < b; j++) f.line([0, j], [a, j], { color: 'blue', width: 1, opacity: 0.5 });
+  f.dim([0, -0.5], [a, -0.5], 'a = ' + a + '\\unit{cm}', { offset: 0, labelAt: 's' });
+  f.dim([-0.5, 0], [-0.5, b], 'b = ' + b + '\\unit{cm}', { offset: 0, labelAt: 'w' });
+  f.text([8.8, 5.7], 'T = a\\cdot b = ' + a + '\\unit{cm}\\cdot ' + b + '\\unit{cm} = ' + (a * b) + '\\unit{cm^2}', { anchor: 'w', size: 16, color: 'blue' });
+});
+</script>
+
+<div class="box def" data-title="A betű mint mennyiség">
+<p>Egy képletben minden betű egy <strong>mennyiséget</strong> jelöl, például egy hosszúságot, egy területet vagy egy árat. A betű helyére a mennyiség értékét írjuk: <strong>mérőszámot és mértékegységet</strong>, például $a = 6\unit{cm}$.</p>
+<ul>
+<li>Egy feladaton belül ugyanaz a betű mindig ugyanazt a mennyiséget jelenti.</li>
+<li>A kis- és a nagybetű nem ugyanaz: a $T$ (terület) és a $t$ (később: idő) két különböző mennyiség.</li>
+<li>A szorzás jelét sokszor elhagyjuk: $ab$ ugyanazt jelenti, mint $a\cdot b$, és $3x$ ugyanazt, mint $3\cdot x$.</li>
+<li>A törtvonal osztást jelent: $\dfrac{a}{b} = a : b$.</li>
+</ul>
+</div>
+
+<h3>Egy példa a boltból</h3>
+<p>Ha a boltban 4 füzetet veszel, és egy füzet 250 Ft-ba kerül, akkor $4\cdot 250\unit{Ft} = 1000\unit{Ft}$-ot fizetsz. Szavakkal:</p>
+$$\text{fizetendő összeg} = \text{egységár}\cdot \text{mennyiség}.$$
+<p>Rövidebben, betűkkel: legyen $f$ a fizetendő összeg, $e$ az egységár (egy darab vagy egy kilogramm ára), $n$ a mennyiség (darab vagy kilogramm). Ekkor</p>
+$$f = e\cdot n.$$
+<p>Ez a képlet egy <a href="L1-mat-02-aranyossag-grafikon.html">egyenes arányosságot</a> ír le: kétszer annyi füzet kétszer annyiba kerül. A hányados $\dfrac{f}{n}$ mindig ugyanannyi, éppen az egységár; az $e$ tehát az arányossági tényező.</p>
+<div class="box note">
+<p>Fizikában a betűk nagy része nemzetközi hagyomány: $V$ a térfogat (latinul <em>volumen</em>), $m$ a tömeg, $t$ az idő (latinul <em>tempus</em>). A terület jele nálunk $T$, más könyvekben $A$. A betű megválasztása megállapodás kérdése – de mindig meg kell mondani, melyik betű mit jelent.</p>
+</div>
+</section>
+
+<section>
+<h2>Behelyettesítés lépésről lépésre</h2>
+<p><strong>Behelyettesítésnek</strong> nevezzük, amikor a képletben a betűk helyére beírjuk az ismert értékeket. Ezt mindig <em>mértékegységgel együtt</em> tesszük. A mértékegységekkel ugyanúgy számolunk, mint a számokkal: összeszorozzuk és elosztjuk őket. Például</p>
+$$\mathrm{cm}\cdot\mathrm{cm} = \mathrm{cm^2}, \qquad \mathrm{cm}\cdot\mathrm{cm}\cdot\mathrm{cm} = \mathrm{cm^3}.$$
+
+<div class="box law" data-title="A behelyettesítés lépései">
+<ol>
+<li>Írd fel a képletet betűkkel.</li>
+<li>Írd ki az adatokat: melyik betű mennyi (mérőszám és mértékegység).</li>
+<li>Ha kell, <a href="L1-mat-01-mertekegysegek-atvaltas.html">váltsd át</a> a mértékegységeket úgy, hogy összeilljenek (például minden hosszúság cm-ben vagy minden m-ben legyen).</li>
+<li>Írd be az értékeket a betűk helyére, mértékegységgel együtt.</li>
+<li>Számold ki külön a számokat, és külön a mértékegységeket.</li>
+<li>Válaszolj egy mondattal, és nézd meg: józan ésszel elképzelhető-e az eredmény?</li>
+</ol>
+</div>
+
+<figure class="fig" id="f-akvarium"><figcaption>2. ábra. Téglatest alakú akvárium. A téglatest térfogata a három élének szorzata: $V = a\cdot b\cdot c$.</figcaption></figure>
+<script>
+Fig.make('#f-akvarium', { x: [-3.4, 8.2], y: [-1.4, 5.7], width: 480 }, f => {
+  // 1 ábra-egység = 10 cm; a mélységet ferdén, rövidítve rajzoljuk
+  const a = 5, c = 4, d = [1.55, 1.1];
+  const A = [0, 0], B = [a, 0], C = [a, c], D = [0, c];
+  const add = (p) => Fig.V.add(p, d);
+  // víz
+  const w = 3.4;
+  f.polygon([[0, 0], [a, 0], add([a, 0]), add([a, w]), [a, w], [0, w]], { color: 'none', fill: 'teal', fillOpacity: 0.18 });
+  f.polygon([[0, w], [a, w], add([a, w]), add([0, w])], { color: 'teal', width: 1, fill: 'teal', fillOpacity: 0.18 });
+  // hátsó (takart) élek
+  f.line(add(A), add(B), { dash: '5 4', width: 1.4, color: 'muted' });
+  f.line(add(A), add(D), { dash: '5 4', width: 1.4, color: 'muted' });
+  f.line(A, add(A), { dash: '5 4', width: 1.4, color: 'muted' });
+  // látható élek
+  f.polygon([A, B, C, D], { width: 2 });
+  f.polyline([D, add(D), add(C), add(B), B], { width: 2 });
+  f.line(C, add(C), { width: 2 });
+  // méretek
+  f.dim([0, -0.45], [a, -0.45], 'a = 50\\unit{cm}', { offset: 0, labelAt: 's' });
+  f.dim([-0.45, 0], [-0.45, c], 'c = 40\\unit{cm}', { offset: 0, labelAt: 'w' });
+  f.dim(Fig.V.add(B, [0.3, -0.2]), Fig.V.add(add(B), [0.3, -0.2]), 'b = 30\\unit{cm}', { offset: 0, labelAt: 'se' });
+});
+</script>
+
+<div class="box example" data-title="Az akvárium térfogata">
+<p>Egy téglatest alakú akvárium belső méretei: hossza 50 cm, szélessége 30 cm, magassága 40 cm. Mekkora a térfogata? Számoljunk cm-ben és m-ben is!</p>
+<p><strong>1. Képlet:</strong> $V = a\cdot b\cdot c$.</p>
+<p><strong>2. Adatok:</strong> $a = 50\unit{cm}$, $b = 30\unit{cm}$, $c = 40\unit{cm}$. Mind cm-ben van, átváltani nem kell.</p>
+<p><strong>3–4. Behelyettesítés:</strong></p>
+$$\begin{aligned} V &= 50\unit{cm}\cdot 30\unit{cm}\cdot 40\unit{cm} \\ &= (50\cdot 30\cdot 40)\,(\mathrm{cm\cdot cm\cdot cm}) \\ &= 60\,000\unit{cm^3}. \end{aligned}$$
+<p><strong>Ugyanez méterben:</strong> $a = 50\unit{cm} = 0{,}5\unit{m}$, $b = 0{,}3\unit{m}$, $c = 0{,}4\unit{m}$.</p>
+$$\begin{aligned} V &= 0{,}5\unit{m}\cdot 0{,}3\unit{m}\cdot 0{,}4\unit{m} \\ &= 0{,}06\unit{m^3}. \end{aligned}$$
+<p><strong>A két eredmény ugyanaz:</strong> $0{,}06\unit{m^3} = 60\unit{dm^3} = 60\,000\unit{cm^3}$. Mivel $1\unit{dm^3} = 1$ liter, az akvárium <strong>60 literes</strong>. Ez egy közepes méretű akváriumnak megfelel. ✓</p>
+</div>
+
+<div class="box warn">
+<p><strong>Vegyes mértékegységek.</strong> Ha egy doboz 2 m hosszú és 50 cm széles, az alapterülete <em>nem</em> $2\cdot 50 = 100$. Mi lenne a mértékegység? „m·cm”? Ilyen egységet nem használunk. Előbb egyeztetni kell: $2\unit{m}\cdot 0{,}5\unit{m} = 1\unit{m^2}$, vagy $200\unit{cm}\cdot 50\unit{cm} = 10\,000\unit{cm^2}$. A kettő ugyanaz, hiszen $1\unit{m^2} = 10\,000\unit{cm^2}$.</p>
+</div>
+</section>
+
+<section>
+<h2>Az egyenlet olyan, mint egy mérleg</h2>
+<p>Egy képlet, például $T = a\cdot b$, egy <strong>egyenlet</strong>: az egyenlőségjel két oldalán ugyanakkora mennyiség áll. Ezt egy kétkarú mérleggel szemléltethetjük. Ha a két serpenyőben ugyanakkora tömeg van, a mérleg egyensúlyban van.</p>
+<p>Tegyünk a mérleg bal serpenyőjébe 3 egyforma zsákot, a jobb serpenyőjébe egy 12 kg-os mérősúlyt. Egy zsák tömege $x$, ezt nem ismerjük. Mekkora $x$, ha a mérleg egyensúlyban van?</p>
+
+<figure class="fig" id="f-merleg"><figcaption>3. ábra. Bal oldalon 3 egyforma, egyenként $x$ tömegű zsák, jobb oldalon egy $12\unit{kg}$-os mérősúly. Próbálgasd, mekkora $x$ mellett lesz egyensúly! Ha a bal oldal nehezebb, a bal kar lesüllyed. A piros mutató egyensúlyban függőlegesen áll, és a felette lévő kis jelre mutat.</figcaption></figure>
+<script>
+Fig.make('#f-merleg', { x: [-6.2, 6.2], y: [-0.3, 6.1], width: 540,
+  params: { x: { min: 2, max: 6, value: 3, step: 0.5, label: 'x', unit: 'kg', format: v => huTxt(v, 1) } } }, (f, p) => {
+  const left = 3 * p.x, right = 12;
+  const tilt = Math.max(-11, Math.min(11, 2.6 * (left - right)));
+  balance(f, { pivot: [0, 2.3], L: 3.7, tilt,
+    left: (f, t) => { for (const dx of [-1.0, 0, 1.0]) sack(f, [t[0] + dx, t[1]]); },
+    right: (f, t) => {
+      const [x, y] = t;
+      f.polygon([[x - 0.75, y], [x + 0.75, y], [x + 0.5, y + 0.9], [x - 0.5, y + 0.9]], { fill: 'gray', fillOpacity: 0.55, width: 1.6 });
+      f.circle([x, y + 1.08], 0.18, { width: 1.6, fill: 'gray', fillOpacity: 0.55 });
+      f.text([x, y + 0.45], '12\\,\\mathrm{kg}', { anchor: 'c', size: 14 });
+    } });
+  f.text([-3.7, 0.55], '3x = ' + huS(left, 1) + '\\unit{kg}', { anchor: 'c', size: 15 });
+  f.text([3.7, 0.55], '12\\unit{kg}', { anchor: 'c', size: 15 });
+  let msg, col;
+  if (left > right) { msg = '\\text{a bal oldal nehezebb}'; col = 'red'; }
+  else if (left < right) { msg = '\\text{a jobb oldal nehezebb}'; col = 'red'; }
+  else { msg = '\\text{egyensúly: } 3x = 12\\unit{kg}'; col = 'green'; }
+  f.text([0, 5.7], msg, { anchor: 'c', size: 16, color: col });
+});
+</script>
+
+<p>Próbálgatással rájöhetsz, hogy egyensúly $x = 4\unit{kg}$-nál van. De van ennél okosabb út is, ami nem igényel próbálgatást:</p>
+$$3x = 12\unit{kg}.$$
+<p>Ha a mérleg mindkét oldalán a terhet három egyenlő részre osztjuk, és mindkét oldalon csak egy részt hagyunk meg, a mérleg egyensúlyban marad. A bal oldalon egy zsák marad, a jobb oldalon $12\unit{kg} : 3 = 4\unit{kg}$.</p>
+
+<figure class="fig" id="f-osztas"><figcaption>4. ábra. Az egyenlet megoldása mérleggel. A jobb serpenyőben 12 darab 1 kg-os, kocka alakú mérősúly van. Léptesd a csúszkát! 1. lépés: $3x = 12\unit{kg}$. 2. lépés: mindkét oldalt három egyenlő részre osztjuk. 3. lépés: mindkét oldalon csak egy rész marad – a mérleg végig egyensúlyban van, tehát $x = 4\unit{kg}$.</figcaption></figure>
+<script>
+Fig.make('#f-osztas', { x: [-6.2, 6.2], y: [-0.3, 6.1], width: 540,
+  params: { k: { min: 1, max: 3, value: 1, step: 1, label: '\\text{lépés}', format: v => v + '.' } } }, (f, p) => {
+  const k = p.k, gx = [-1.0, 0, 1.0];
+  const cols = ['orange', 'green', 'purple'];
+  balance(f, { pivot: [0, 2.3], L: 3.7, tilt: 0,
+    left: (f, t) => {
+      gx.forEach((dx, i) => {
+        const ghost = k === 3 && i !== 1;
+        sack(f, [t[0] + dx, t[1]], { color: k >= 2 ? cols[i] : 'orange', opacity: ghost ? 0.18 : 1, label: ghost ? false : 'x' });
+      });
+      if (k === 2) for (const dx of [-0.5, 0.5]) f.line([t[0] + dx, t[1] + 0.05], [t[0] + dx, t[1] + 1.35], { dash: '4 3', width: 1.4, color: 'muted' });
+    },
+    right: (f, t) => {
+      const s = 0.36;
+      gx.forEach((dx, i) => {
+        const ghost = k === 3 && i !== 1;
+        for (let r = 0; r < 2; r++) for (let c = 0; c < 2; c++)
+          f.rect([t[0] + dx - s + c * s, t[1] + r * s], s, s, { fill: k >= 2 ? cols[i] : 'gray', fillOpacity: ghost ? 0.08 : 0.5, width: 1.3, opacity: ghost ? 0.25 : 1 });
+      });
+      if (k === 2) for (const dx of [-0.5, 0.5]) f.line([t[0] + dx, t[1] + 0.05], [t[0] + dx, t[1] + 1.35], { dash: '4 3', width: 1.4, color: 'muted' });
+    } });
+  const L = ['3x', '3x : 3', 'x'][k - 1], R = ['12\\unit{kg}', '12\\unit{kg} : 3', '4\\unit{kg}'][k - 1];
+  f.text([-3.7, 0.55], L, { anchor: 'c', size: 16 });
+  f.text([3.7, 0.55], R, { anchor: 'c', size: 16 });
+  const msg = ['3x = 12\\unit{kg}', '\\text{mindkét oldalt osztjuk 3-mal}', 'x = 4\\unit{kg}'][k - 1];
+  f.text([0, 5.7], msg, { anchor: 'c', size: 16, color: k === 3 ? 'green' : 'fg' });
+});
+</script>
+
+<div class="box law" data-title="Az egyenlet átrendezésének aranyszabálya">
+<p>Az egyenlet <strong>mindkét oldalával ugyanazt a műveletet</strong> végezzük. Ekkor az egyenlőség megmarad – a mérleg egyensúlyban marad.</p>
+<ul>
+<li>Mindkét oldalhoz hozzáadhatjuk vagy mindkét oldalból kivonhatjuk ugyanazt.</li>
+<li>Mindkét oldalt <strong>megszorozhatjuk</strong> ugyanazzal a számmal.</li>
+<li>Mindkét oldalt <strong>eloszthatjuk</strong> ugyanazzal a számmal – de nullával nem, mert nullával nem lehet osztani.</li>
+</ul>
+</div>
+<p>Hogy melyik műveletet válasszuk, azt az dönti el, hogyan „kapaszkodik” a keresett betűhöz a többi szám:</p>
+<ul>
+<li>$x + 3 = 7$: a 3 <em>hozzá van adva</em> az $x$-hez, ezért <strong>kivonjuk</strong>: $x = 7 - 3 = 4$.</li>
+<li>$3x = 12$: a 3 <em>meg van szorozva</em> az $x$-szel, ezért <strong>osztunk</strong>: $x = 12 : 3 = 4$.</li>
+<li>$\dfrac{x}{2} = 5$: az $x$ <em>el van osztva</em> 2-vel, ezért <strong>szorzunk</strong> 2-vel: $x = 5\cdot 2 = 10$. (A mérlegen: ha fél zsák 5 kg, akkor egy egész zsák 10 kg.)</li>
+</ul>
+<p>Mindig az <strong>ellentétes műveletet</strong> használjuk: az összeadást kivonással, a szorzást osztással, az osztást szorzással „tüntetjük el”.</p>
+</section>
+
+<section>
+<h2>Képlet kifejezése egy betűre</h2>
+<p>Egy képletet <strong>kifejezni</strong> valamelyik betűre azt jelenti, hogy úgy rendezzük át, hogy ez a betű <strong>egyedül álljon az egyenlet egyik oldalán</strong>, a másik oldalon pedig csak ismert mennyiségek legyenek. Ugyanazt csináljuk, mint a mérlegnél – csak most számok helyett betűk vannak.</p>
+
+<h3>A téglalap oldala a területből</h3>
+<p>Térjünk vissza Lili szobájához! A képlet $T = a\cdot b$; ismerjük $T$-t és $a$-t, keressük $b$-t. A $b$ meg van szorozva $a$-val, ezért mindkét oldalt elosztjuk $a$-val:</p>
+$$\begin{aligned} T &= a\cdot b \qquad | : a \\ \frac{T}{a} &= \frac{a\cdot b}{a} = b. \end{aligned}$$
+<p>(A függőleges vonal után azt írjuk, milyen műveletet végzünk mindkét oldalon.) A jobb oldalon az $a$-val szoroztunk, majd osztottunk – ez a kettő kiejti egymást. Megfordítva, hogy a keresett betű legyen bal oldalon:</p>
+$$b = \frac{T}{a}.$$
+
+<div class="box example" data-title="Lili szobája">
+<p>A szoba területe $T = 12\unit{m^2}$, egyik oldala $a = 3\unit{m}$. Milyen hosszú a másik oldala? Elfér-e mellette egy 3,5 m hosszú polc?</p>
+$$b = \frac{T}{a} = \frac{12\unit{m^2}}{3\unit{m}} = 4\unit{\frac{m^2}{m}} = 4\unit{m}.$$
+<p><strong>A mértékegység:</strong> $\mathrm{m^2} = \mathrm{m\cdot m}$, ezért $\dfrac{\mathrm{m\cdot m}}{\mathrm{m}} = \mathrm{m}$ – ugyanúgy egyszerűsítünk, mint egy törtnél. Hosszúságot kerestünk, és hosszúság jött ki. ✓</p>
+<p><strong>Visszahelyettesítés:</strong> $a\cdot b = 3\unit{m}\cdot 4\unit{m} = 12\unit{m^2}$. ✓</p>
+<p><strong>Válasz:</strong> a másik fal 4 m hosszú, tehát a 3,5 m-es polc elfér mellette.</p>
+</div>
+
+<figure class="fig" id="f-allando"><figcaption>5. ábra. Minden itt látható téglalap területe $T = 24\unit{cm^2}$. A téglalap bal alsó sarka a koordináta-rendszer kezdőpontjában van; a vízszintes tengelyen az $a$, a függőlegesen a $b$ oldal hosszát olvashatod le (a rács kis négyzetei 1 cm²-esek). Válaszd meg az $a$ oldalt; a másik oldal $b = \dfrac{T}{a}$. Minél hosszabb az $a$, annál rövidebb a $b$: a két oldal <a href="L1-mat-02-aranyossag-grafikon.html">fordítottan arányos</a>, a szorzatuk állandó. A téglalap jobb felső sarka (piros pont) a szaggatott görbén, a fordított arányosság grafikonján mozog. Például $a = 6\unit{cm}$-nél a pont $b = 4\unit{cm}$ magasan van.</figcaption></figure>
+<script>
+Fig.make('#f-allando', { x: [-1.3, 10.4], y: [-2.9, 10.3], width: 460,
+  params: { a: { min: 3, max: 8, value: 6, step: 0.5, label: 'a', unit: 'cm', format: v => huTxt(v, 1) } } }, (f, p) => {
+  const T = 24, a = p.a, b = T / a;
+  f.axes({ xticks: 1, yticks: 1, grid: true, xrange: [0, 9.9], yrange: [0, 9.9],
+    xlabel: 'a\\,(\\mathrm{cm})', ylabel: 'b\\,(\\mathrm{cm})' });
+  f.plot(x => T / x, { domain: [24 / 9, 9], color: 'red', dash: '6 4', width: 1.5 });
+  f.rect([0, 0], a, b, { fill: 'blue', fillOpacity: 0.18, color: 'blue', width: 2.2 });
+  f.point([a, b], { color: 'red', r: 5 });
+  f.text([a / 2, b / 2], 'T = 24\\unit{cm^2}', { anchor: 'c', size: 15, color: 'blue', bg: true });
+  f.text([5.5, 6.3], 'a\\cdot b = 24\\unit{cm^2}', { anchor: 'e', size: 15, color: 'red', bg: true });
+  const exact = Math.abs(b * 100 - Math.round(b * 100)) < 1e-9;
+  f.text([4.6, -2.0], 'b = \\dfrac{T}{a} = \\dfrac{24\\unit{cm^2}}{' + huS(a) + '\\unit{cm}}' + (exact ? ' = ' : ' \\approx ') + huS(b) + '\\unit{cm}', { anchor: 'c', size: 16 });
+});
+</script>
+
+<h3>A téglatest magassága a térfogatból</h3>
+<p>A téglatest térfogata $V = a\cdot b\cdot c$. Ha a térfogatot és az alap két élét ($a$-t és $b$-t) ismerjük, a $c$ magasságot keressük. A $c$ most az $a$-val és a $b$-vel is meg van szorozva – mindkettőtől „meg kell szabadítani”. Ezt egyszerre is megtehetjük, ha a két oldalt az $a\cdot b$ szorzattal (az alapterülettel) osztjuk:</p>
+$$\begin{aligned} V &= a\cdot b\cdot c \qquad | : (a\cdot b) \\ c &= \frac{V}{a\cdot b}. \end{aligned}$$
+
+<div class="box example" data-title="Milyen magas az akvárium?">
+<p>Egy 120 literes, téglatest alakú akvárium alja 6 dm hosszú és 4 dm széles. Milyen magas, ha színültig van vízzel?</p>
+<p><strong>Adatok:</strong> $V = 120\unit{L} = 120\unit{dm^3}$, $a = 6\unit{dm}$, $b = 4\unit{dm}$. (Szerencsénk van: a liter éppen köbdeciméter, és a hosszak is dm-ben vannak.)
+<p>A liter jele l vagy L. Képletekben a nagy L-t használjuk, mert a kis l könnyen összetéveszthető az 1-es számjeggyel.</p>
+$$\begin{aligned} c &= \frac{V}{a\cdot b} = \frac{120\unit{dm^3}}{6\unit{dm}\cdot 4\unit{dm}} \\ &= \frac{120\unit{dm^3}}{24\unit{dm^2}} = 5\unit{dm}. \end{aligned}$$
+<p><strong>Mértékegység:</strong> $\dfrac{\mathrm{dm^3}}{\mathrm{dm^2}} = \dfrac{\mathrm{dm\cdot dm\cdot dm}}{\mathrm{dm\cdot dm}} = \mathrm{dm}$, hosszúság. ✓ <strong>Visszahelyettesítés:</strong> $6\unit{dm}\cdot 4\unit{dm}\cdot 5\unit{dm} = 120\unit{dm^3}$. ✓</p>
+<p><strong>Válasz:</strong> az akvárium 5 dm, azaz 50 cm magas.</p>
+</div>
+
+<h3>Az általános minta</h3>
+<p>A betűk neve nem számít; a módszer mindig ugyanaz. Két fajta képlettel fogsz a legtöbbször találkozni:</p>
+
+<div class="box law" data-title="Az a = b·c és az a = b/c alak">
+<p><strong>Szorzat alak:</strong></p>
+$$a = b\cdot c \quad\Longrightarrow\quad b = \frac{a}{c}, \qquad c = \frac{a}{b}.$$
+<p><strong>Hányados alak:</strong></p>
+$$a = \frac{b}{c} \quad\Longrightarrow\quad b = a\cdot c, \qquad c = \frac{b}{a}.$$
+</div>
+
+<p>A szorzat alaknál egy lépés elég: a keresett betű melletti szorzóval osztunk. A hányados alakot a következő szakaszban rendezzük át lépésről lépésre. Előtte egy hasznos emlékeztető:</p>
+
+<figure class="fig" id="f-haromszog"><figcaption>6. ábra. Emlékeztető háromszög. A csúcsra a <em>szorzat</em> kerül, alulra a két <em>tényező</em>. Válaszd ki a képletet és a keresett mezőt (narancs)! Ha a másik kettő <em>egymás mellett</em> van, szorozni kell őket; ha <em>egymás fölött</em>, akkor osztani: a felső az osztandó. Figyeld meg: a $T = a\cdot b$ képletnél az $a$ alulra kerül, mert itt tényező, nem szorzat. A $q = \dfrac{V}{t}$ képletnél a $V$ kerül a csúcsra, alulra $q$ és $t$, hiszen $V = q\cdot t$.</figcaption></figure>
+<script>
+Fig.make('#f-haromszog', { x: [-0.6, 11.4], y: [-0.4, 5.0], width: 500,
+  params: { form: { min: 1, max: 3, value: 1, step: 1, label: '\\text{képlet}', format: v => ['a = b·c', 'T = a·b', 'q = V/t'][v - 1] },
+            k: { min: 1, max: 3, value: 2, step: 1, label: '\\text{keresett}', format: v => ['csúcs', 'bal alsó', 'jobb alsó'][v - 1] } } }, (f, p) => {
+  const A = [0.3, 0.2], B = [5.5, 0.2], C = [2.9, 4.5];
+  const yh = 2.0, t = (yh - 0.2) / 4.3, xl = 0.3 + 2.6 * t, xr = 5.5 - 2.6 * t;
+  const regs = [
+    [[xl, yh], [xr, yh], C],
+    [A, [2.9, 0.2], [2.9, yh], [xl, yh]],
+    [[2.9, 0.2], B, [xr, yh], [2.9, yh]]];
+  regs.forEach((r, i) => f.polygon(r, { color: 'none', fill: i === p.k - 1 ? 'orange' : 'blue', fillOpacity: i === p.k - 1 ? 0.45 : 0.1 }));
+  f.polygon([A, B, C], { width: 2.2 });
+  f.line([xl, yh], [xr, yh], { width: 2 });
+  f.line([2.9, 0.2], [2.9, yh], { width: 2 });
+  // a három mező betűi: [csúcs (szorzat), bal alsó, jobb alsó (tényezők)]
+  const [P, L, R] = [['a', 'b', 'c'], ['T', 'a', 'b'], ['V', 'q', 't']][p.form - 1];
+  f.text([2.9, 3.0], P, { anchor: 'c', size: 26 });
+  f.text([2.9, 2.32], '\\text{szorzat}', { anchor: 'c', size: 13, color: 'muted' });
+  f.text([1.95, 1.25], L, { anchor: 'c', size: 26 });
+  f.text([3.85, 1.25], R, { anchor: 'c', size: 26 });
+  f.text([1.72, 0.52], '\\text{tényező}', { anchor: 'c', size: 13, color: 'muted' });
+  f.text([4.08, 0.52], '\\text{tényező}', { anchor: 'c', size: 13, color: 'muted' });
+  const orig = [P + ' = ' + L + '\\cdot ' + R, P + ' = ' + L + '\\cdot ' + R, L + ' = \\dfrac{' + P + '}{' + R + '}'][p.form - 1];
+  const F = [P + ' = ' + L + '\\cdot ' + R, L + ' = \\dfrac{' + P + '}{' + R + '}', R + ' = \\dfrac{' + P + '}{' + L + '}'][p.k - 1];
+  f.text([8.6, 4.3], '\\text{képlet: } ' + orig, { anchor: 'c', size: 16, color: 'muted' });
+  f.text([8.6, 2.2], F, { anchor: 'c', size: 28, color: 'orange' });
+});
+</script>
+
+<div class="box warn">
+<p>A háromszög csak <em>emlékeztető</em>, és csak a szorzat vagy hányados alakú ($a = b\cdot c$, $a = \dfrac{b}{c}$) képletekre működik. Ha egy képlet bonyolultabb (például összeadás is van benne), a háromszög nem segít – a mérleg-módszer viszont mindig működik. Azt tanuld meg igazán!</p>
+</div>
+</section>
+
+<section>
+<h2>Kétlépéses átrendezés</h2>
+<p>Néha egy lépésben nem lehet a keresett betűt egyedül hagyni. Ilyenkor egymás után több műveletet végzünk – mindegyiket mindkét oldalon.</p>
+
+<h3>Ha a keresett betű a nevezőben van</h3>
+<p>Egy vízcsapból egyenletesen folyik a víz. A <strong>vízhozam</strong> megmutatja, hány liter víz folyik ki percenként. Jele legyen $q$:</p>
+$$q = \frac{V}{t}$$
+$$\text{vízhozam} = \frac{\text{kifolyt víz térfogata}}{\text{eltelt idő}}.$$
+<p>Mértékegysége liter per perc: $\mathrm{L/min}$. Ha a kádat akarjuk megtölteni, az időt ($t$) keressük, ami most a <em>nevezőben</em> van. Két lépésben hozzuk ki onnan:</p>
+<ol>
+<li>Mindkét oldalt megszorozzuk $t$-vel; a jobb oldalon a $t$-vel osztás és szorzás kiejti egymást: $\quad q\cdot t = V$.</li>
+<li>Mindkét oldalt elosztjuk $q$-val: $\quad t = \dfrac{V}{q}$.</li>
+</ol>
+$$\begin{aligned} q &= \frac{V}{t} \qquad | \cdot t \\ q\cdot t &= V \qquad | : q \\ t &= \frac{V}{q}. \end{aligned}$$
+<p>Az első lépés után azt is látjuk, hogy $V = q\cdot t$: ebből a kifolyt víz térfogata számolható ki.</p>
+
+<div class="box example" data-title="Megtelik a kád">
+<p>A kádba 150 liter víz fér. A csapból $12\unit{L/min}$ vízhozammal folyik a víz. Mennyi idő alatt telik meg a kád?</p>
+$$t = \frac{V}{q} = \frac{150\unit{L}}{12\unit{L/min}} = 12{,}5\unit{min}.$$
+<p><strong>Mértékegység:</strong> literrel osztunk liter per perccel; a liter kiesik, és perc marad: $\mathrm{L} : \dfrac{\mathrm{L}}{\mathrm{min}} = \mathrm{L}\cdot\dfrac{\mathrm{min}}{\mathrm{L}} = \mathrm{min}$. Időt kerestünk, idő jött ki. ✓</p>
+<p><strong>Visszahelyettesítés:</strong> $q\cdot t = 12\unit{L/min}\cdot 12{,}5\unit{min} = 150\unit{L}$. ✓</p>
+<p><strong>Válasz:</strong> a kád 12,5 perc, vagyis 12 perc 30 másodperc alatt telik meg.</p>
+</div>
+
+<figure class="fig" id="f-kad"><figcaption>7. ábra. A 150 literes kád megtöltése. Állítsd be a vízhozamot! Erősebb sugárnál (nagyobb $q$) rövidebb idő alatt telik meg a kád: a $t = \dfrac{V}{q}$ képletben a $q$ a nevezőben van, ezért a $t$ és a $q$ fordítottan arányos (mint az 5. ábrán az $a$ és a $b$). Az alsó sáv hossza a megtöltés ideje.</figcaption></figure>
+<script>
+Fig.make('#f-kad', { x: [-0.6, 11.0], y: [-2.6, 6.1], width: 520,
+  params: { q: { min: 6, max: 20, value: 12, step: 1, label: 'q', unit: 'L/min' } } }, (f, p) => {
+  const q = p.q, V = 150, t = V / q;
+  // csap
+  f.rect([0.2, 5.15], 2.4, 0.4, { fill: 'gray', fillOpacity: 0.45, width: 1.6 });
+  f.rect([2.25, 4.55], 0.6, 1.0, { fill: 'gray', fillOpacity: 0.45, width: 1.6 });
+  // vízsugár: vastagsága a vízhozammal nő
+  const w = 0.025 * q;
+  f.rect([2.55 - w / 2, 1.5], w, 3.05, { color: 'none', fill: 'blue', fillOpacity: 0.5 });
+  // kád (oldalnézet)
+  const tub = [[0.9, 3.4], [1.3, 0.5], [8.7, 0.5], [9.1, 3.4]];
+  f.polygon([[1.16, 1.5], [1.3, 0.5], [8.7, 0.5], [8.84, 1.5]], { color: 'none', fill: 'blue', fillOpacity: 0.18 });
+  f.line([1.16, 1.5], [8.84, 1.5], { color: 'blue', width: 1.4 });
+  f.polyline(tub, { width: 2.4 });
+  f.line([1.0, 2.7], [9.0, 2.7], { dash: '6 4', width: 1.4, color: 'muted' });
+  f.text([9.1, 2.7], 'V = 150\\unit{L}', { anchor: 'e', size: 14 });
+  f.text([6.3, 4.6], 'q = ' + q + '\\unit{\\tfrac{L}{min}}', { anchor: 'c', size: 17, color: 'blue' });
+  // idősáv: 0,34 egység / perc
+  const k = 0.34, y0 = -1.3, x0 = 0.6;
+  f.rect([x0, y0], k * t, 0.45, { fill: 'orange', fillOpacity: 0.45, color: 'orange', width: 1.5 });
+  f.line([x0, y0], [x0 + k * 25, y0], { width: 1.4 });
+  for (let m = 0; m <= 25; m += 5) {
+    f.line([x0 + k * m, y0 - 0.12], [x0 + k * m, y0 + 0.12], { width: 1.2 });
+    f.text([x0 + k * m, y0], String(m), { anchor: 's', size: 13, offset: 8 });
+  }
+  f.text([x0 + k * 25, y0], '\\text{perc}', { anchor: 'e', size: 13, offset: 10 });
+  const exact = Math.abs(t * 100 - Math.round(t * 100)) < 1e-9;
+  f.text([x0 + k * t, y0 + 0.45], 't = \\dfrac{150\\unit{L}}{' + q + '\\unit{L/min}}' + (exact ? ' = ' : ' \\approx ') + huS(t, 1) + '\\unit{min}', { anchor: t > 15 ? 'nw' : 'ne', size: 15, offset: 4 });
+});
+</script>
+
+<h3>Ha összeadás is van a képletben</h3>
+<p>A téglalap kerülete $K = 2\cdot(a + b)$: a két oldal összegének kétszerese. Ha a kerületet és az egyik oldalt ismerjük, a másik oldalt két lépésben fejezzük ki. Mindig azt a műveletet tüntetjük el először, amelyik „kívül” van – itt a 2-vel szorzást:</p>
+$$\begin{aligned} K &= 2\cdot(a+b) \qquad | : 2 \\ \frac{K}{2} &= a + b \qquad | - a \\ b &= \frac{K}{2} - a. \end{aligned}$$
+
+<div class="box example" data-title="Kerítés a kert körül">
+<p>Egy téglalap alakú kertet 46 m hosszú kerítés vesz körül. A kert egyik oldala 15 m. Milyen hosszú a másik oldala?</p>
+$$\begin{aligned} b &= \frac{K}{2} - a = \frac{46\unit{m}}{2} - 15\unit{m} \\ &= 23\unit{m} - 15\unit{m} = 8\unit{m}. \end{aligned}$$
+<p><strong>Visszahelyettesítés:</strong> $2\cdot(15\unit{m} + 8\unit{m}) = 2\cdot 23\unit{m} = 46\unit{m}$. ✓</p>
+</div>
+
+<figure class="fig" id="f-kerulet"><figcaption>8. ábra. A kert kerítése két egyforma félből áll: a piros fél egy hosszú és egy rövid oldal, a kék fél ugyanígy. Mindkettő $a + b$ hosszú, ezért $K = 2\cdot(a + b)$. Ha a 46 m-t 2-vel osztjuk, egy fél kerületet kapunk: $\dfrac{K}{2} = a + b = 23\unit{m}$. Ebből már csak az ismert $a$ oldalt kell elvenni.</figcaption></figure>
+<script>
+Fig.make('#f-kerulet', { x: [-2.2, 9.6], y: [-1.7, 5.4], width: 480 }, f => {
+  // 1 egység = 2 m: a = 15 m → 7,5; b = 8 m → 4
+  const a = 7.5, b = 4;
+  f.rect([0, 0], a, b, { color: 'none', fill: 'green', fillOpacity: 0.12 });
+  f.polyline([[0, b], [0, 0], [a, 0]], { color: 'red', width: 4 });
+  f.polyline([[0, b], [a, b], [a, 0]], { color: 'blue', width: 4, dash: '10 5' });
+  f.text([a / 2, 0], 'a = 15\\unit{m}', { anchor: 's', size: 15, color: 'red', offset: 8 });
+  f.text([0, b / 2], 'b = ?', { anchor: 'w', size: 15, color: 'red', offset: 8 });
+  f.text([a / 2, b], 'a', { anchor: 'n', size: 15, color: 'blue', offset: 8 });
+  f.text([a, b / 2], 'b', { anchor: 'e', size: 15, color: 'blue', offset: 8 });
+  f.text([a / 2, b / 2 + 0.5], '\\text{kert}', { anchor: 'c', size: 15, color: 'green' });
+  f.text([a / 2, b / 2 - 0.5], 'K = 46\\unit{m}', { anchor: 'c', size: 15 });
+  f.text([a / 2, -1.25], 'K = (a + b) + (a + b) = 46\\unit{m}', { anchor: 'c', size: 15 });
+});
+</script>
+
+<div class="box warn">
+<p><strong>Zárójel a nevezőben!</strong> A $c = \dfrac{V}{a\cdot b}$ képletet sorba írva $c = V : (a\cdot b)$ alakban kell írni, zárójellel. A $V : a\cdot b$ ugyanis azt jelentené, hogy előbb $V$-t elosztjuk $a$-val, majd az eredményt <em>megszorozzuk</em> $b$-vel – ez pedig rossz. Számológépen is: vagy tegyél zárójelet, vagy egymás után ossz $a$-val, majd $b$-vel.</p>
+</div>
+</section>
+
+<section>
+<h2>Gyakori hibák és az ellenőrzés</h2>
+<h3>A fordított tört</h3>
+<p>A leggyakoribb hiba, hogy a törtet fordítva írjuk fel. Lili szobájánál ($T = 12\unit{m^2}$, $a = 3\unit{m}$) valaki így számol:</p>
+$$b = \frac{a}{T} = \frac{3\unit{m}}{12\unit{m^2}} = 0{,}25\unit{\frac{1}{m}}. \qquad \text{(ROSSZ!)}$$
+<p>Ezt háromféleképpen is észrevehetjük:</p>
+<ul>
+<li><strong>Mértékegység:</strong> $\dfrac{\mathrm{m}}{\mathrm{m^2}} = \dfrac{\mathrm{m}}{\mathrm{m\cdot m}} = \dfrac{1}{\mathrm{m}}$ – ez nem hosszúság! Egy oldal hosszának méterben kell kijönnie.</li>
+<li><strong>Visszahelyettesítés:</strong> $3\unit{m}\cdot 0{,}25\unit{\tfrac{1}{m}} = 0{,}75$ – ez egy puszta szám, mértékegység nélkül, nem $12\unit{m^2}$. Az $a\cdot b$ szorzatnak területnek kellene lennie.</li>
+<li><strong>Józan ész:</strong> még ha a 0,25-öt méternek gondolnánk is, egy 12 m²-es szoba nem lehet 25 cm széles (lásd a 9. ábrát).</li>
+</ul>
+
+<figure class="fig" id="f-csik"><figcaption>9. ábra. Lili szobájának alaprajza (balra) és a rossz eredményből kijövő „szoba” (jobbra), ha a 0,25-öt méternek vennénk. A 3 m × 4 m-es szoba területe valóban 12 m², és a 3,5 m-es polc (barna) elfér a 4 m-es fal mellett. A 3 m × 0,25 m-es csík területe csak 0,75 m²: ez nem lehet a 12 m²-es szoba.</figcaption></figure>
+<script>
+Fig.make('#f-csik', { x: [-1.5, 9.4], y: [-1.5, 5.1], width: 480 }, f => {
+  // 1 egység = 1 m
+  f.rect([0, 0], 3, 4, { fill: 'blue', fillOpacity: 0.12, color: 'blue', width: 2.2 });
+  f.rect([2.72, 0.25], 0.2, 3.5, { fill: 'brown', fillOpacity: 0.6, color: 'brown', width: 1.2 });
+  f.text([1.35, 2.3], 'T = 12\\unit{m^2}', { anchor: 'c', size: 15, color: 'blue' });
+  f.text([1.35, 1.55], '\\text{polc: } 3{,}5\\unit{m}', { anchor: 'c', size: 13, color: 'brown' });
+  f.dim([0, -0.45], [3, -0.45], '3\\unit{m}', { offset: 0, labelAt: 's' });
+  f.dim([-0.45, 0], [-0.45, 4], '4\\unit{m}', { offset: 0, labelAt: 'w' });
+  f.text([1.5, 4.0], '\\text{helyes: } b = 4\\unit{m}', { anchor: 'n', size: 14, color: 'green', offset: 6 });
+  f.rect([4.4, 0], 3, 0.25, { fill: 'red', fillOpacity: 0.25, color: 'red', width: 2 });
+  f.dim([4.4, -0.45], [7.4, -0.45], '3\\unit{m}', { offset: 0, labelAt: 's' });
+  f.text([7.4, 0.12], '0{,}25\\unit{m}', { anchor: 'e', size: 13, color: 'red', offset: 6 });
+  f.text([5.9, 0.25], '0{,}75\\unit{m^2}', { anchor: 'n', size: 14, color: 'red', offset: 8 });
+  f.text([5.9, 1.6], '\\text{rossz: } 3\\unit{m}\\cdot 0{,}25\\unit{m}', { anchor: 'c', size: 13, color: 'red' });
+});
+</script>
+
+<div class="box law" data-title="Az eredmény ellenőrzése">
+<ol>
+<li><strong>Mértékegység:</strong> számold végig a mértékegységeket is. Ha hosszúságot keresel, hosszúság-egységnek (m, cm, …) kell kijönnie; ha időt, akkor időegységnek (s, min, …).</li>
+<li><strong>Visszahelyettesítés:</strong> írd be a kapott eredményt az <em>eredeti</em> képletbe. Ha a két oldal egyenlő, jó a megoldás.</li>
+<li><strong>Józan ész:</strong> elképzelhető-e az eredmény? Egy kád nem telik meg 2 másodperc alatt, és egy akvárium nem 300 méter magas.</li>
+</ol>
+</div>
+
+<div class="box warn">
+<p><strong>Más tipikus hibák:</strong></p>
+<ul>
+<li><em>Rossz ellentétes művelet:</em> a $3x = 12$ egyenletből $x = 12 - 3 = 9$. A 3 szorzóként áll az $x$ mellett, ezért osztani kell: $x = 12 : 3 = 4$.</li>
+<li><em>Csak az egyik oldalt változtatjuk meg:</em> ha a $T = a\cdot b$ egyenletnek csak a jobb oldalát osztjuk el $a$-val, a mérleg „felborul”. Mindkét oldallal ugyanazt kell tenni.</li>
+<li><em>Elfelejtett mértékegység:</em> a „$b = 4$” nem teljes válasz. 4 méter? 4 centiméter? A mértékegység nélküli eredmény fizikában hibás.</li>
+<li><em>Össze nem illő egységek:</em> cm és m keverése egy képleten belül. Előbb válts át!</li>
+</ul>
+</div>
+</section>
+
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li>Egy képlet egy <strong>rövid mondat</strong>; a betűk <strong>mennyiségeket</strong> jelölnek (mérőszám és mértékegység együtt).</li>
+<li><strong>Behelyettesítéskor</strong> a betűk helyére mértékegységgel együtt írjuk az értékeket. A mértékegységek „összeillésére” figyelni kell; velük is úgy számolunk, mint a számokkal ($\mathrm{cm\cdot cm} = \mathrm{cm^2}$, $\mathrm{m^2} : \mathrm{m} = \mathrm{m}$).</li>
+<li>Az egyenlet olyan, mint egy mérleg: <strong>mindkét oldalával ugyanazt a műveletet</strong> végezzük (nullával nem osztunk).</li>
+<li>A keresett betű mellől az <strong>ellentétes művelettel</strong> tüntetjük el a többit: szorzás ↔ osztás, összeadás ↔ kivonás.</li>
+</ul>
+<table>
+<tr><th>képlet</th><th>átrendezve</th></tr>
+<tr><td>${a = b\cdot c}$</td><td>${b = \dfrac{a}{c},\quad c = \dfrac{a}{b}}$</td></tr>
+<tr><td>${a = \dfrac{b}{c}}$</td><td>${b = a\cdot c,\quad c = \dfrac{b}{a}}$</td></tr>
+<tr><td>${T = a\cdot b}$ (téglalap területe)</td><td>${b = \dfrac{T}{a}}$</td></tr>
+<tr><td>${q = \dfrac{V}{t}}$ (vízhozam)</td><td>${V = q\cdot t,\quad t = \dfrac{V}{q}}$</td></tr>
+<tr><td>${V = a\cdot b\cdot c}$ (téglatest térfogata)</td><td>${c = \dfrac{V}{a\cdot b}}$</td></tr>
+<tr><td>${K = 2\cdot(a+b)}$ (téglalap kerülete)</td><td>${b = \dfrac{K}{2} - a}$</td></tr>
+</table>
+<ul>
+<li>Az eredményt ellenőrizzük: <strong>mértékegységgel</strong>, <strong>visszahelyettesítéssel</strong> és <strong>józan ésszel</strong>. A leggyakoribb hiba a fordított tört – ezt a mértékegység azonnal leleplezi.</li>
+</ul>
+</section>
+
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="A kártya területe">
+<p>Egy téglalap alakú kártya 7 cm hosszú és 5 cm széles. Mekkora a területe? Írd fel a képletet, az adatokat, és helyettesíts be mértékegységgel együtt!</p>
+<div class="check" data-answer="35" data-tol="0.5%" data-unit="\mathrm{cm^2}" data-label="T ="></div>
+<details class="hint"><p>$T = a\cdot b$, és $\mathrm{cm\cdot cm} = \mathrm{cm^2}$.</p></details>
+<details class="solution">
+<p>Képlet: $T = a\cdot b$. Adatok: $a = 7\unit{cm}$, $b = 5\unit{cm}$.</p>
+$$T = 7\unit{cm}\cdot 5\unit{cm} = 35\unit{cm^2}.$$
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Képletből mondat">
+<p>Mondd el szavakkal, mit jelentenek a következő képletek, és számold ki a keresett értéket!</p>
+<p>a) $f = e\cdot n$, ha $e = 180\unit{Ft}$ (egy kifli ára), $n = 6$ darab. b) $V = a\cdot b\cdot c$, ha $a = 3\unit{cm}$, $b = 3\unit{cm}$, $c = 3\unit{cm}$.</p>
+<div class="check" data-answer="1080" data-tol="0.5%" data-unit="\mathrm{Ft}" data-label="f ="></div>
+<div class="check" data-answer="27" data-tol="0.5%" data-unit="\mathrm{cm^3}" data-label="V ="></div>
+<details class="hint"><p>Az $f$ a fizetendő összeg, az $e$ az egységár, az $n$ a mennyiség. A $V$ a téglatest térfogata.</p></details>
+<details class="solution">
+<p>a) „A fizetendő összeg az egységár és a mennyiség szorzata.” $f = 180\unit{Ft}\cdot 6 = 1080\unit{Ft}$. (A darabszámnak nincs mértékegysége.)</p>
+<p>b) „A téglatest térfogata a három élének szorzata.” Ez egy 3 cm élű kocka: $V = 3\unit{cm}\cdot 3\unit{cm}\cdot 3\unit{cm} = 27\unit{cm^3}$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Zsákok a mérlegen">
+<p>Egy kétkarú mérleg egyik serpenyőjében 4 egyforma zsák liszt van, a másikban 20 kg-nyi mérősúly, és a mérleg egyensúlyban van. Írd fel az egyenletet, és számold ki, mekkora egy zsák tömege!</p>
+<div class="check" data-answer="5" data-tol="0.5%" data-unit="\mathrm{kg}" data-label="x ="></div>
+<details class="hint"><p>Egy zsák tömege legyen $x$. A 4 zsák együtt $4x$.</p></details>
+<details class="solution">
+<p>$4x = 20\unit{kg}$. Mindkét oldalt elosztjuk 4-gyel: $x = 20\unit{kg} : 4 = 5\unit{kg}$.</p>
+<p>Ellenőrzés: $4\cdot 5\unit{kg} = 20\unit{kg}$. ✓</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="A hiányzó oldal">
+<p>Egy téglalap területe $36\unit{cm^2}$, egyik oldala $4\unit{cm}$. Milyen hosszú a másik oldala?</p>
+<div class="check" data-answer="9" data-tol="0.5%" data-unit="\mathrm{cm}" data-label="b ="></div>
+<details class="hint"><p>$T = a\cdot b$, ebből $b = \dfrac{T}{a}$.</p></details>
+<details class="solution">
+$$b = \frac{T}{a} = \frac{36\unit{cm^2}}{4\unit{cm}} = 9\unit{cm}.$$
+<p>Mértékegység: $\mathrm{cm^2} : \mathrm{cm} = \mathrm{cm}$. ✓ Visszahelyettesítés: $4\unit{cm}\cdot 9\unit{cm} = 36\unit{cm^2}$. ✓</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Láda vegyes adatokkal">
+<p>Egy téglatest alakú láda 2 m hosszú, 50 cm széles és 30 cm magas. Mekkora a térfogata köbméterben? Hány liter fér bele?</p>
+<div class="check" data-answer="0.3" data-tol="0.5%" data-unit="\mathrm{m^3}" data-label="V ="></div>
+<div class="check" data-answer="300" data-tol="0.5%" data-unit="\mathrm{L}" data-label="V ="></div>
+<details class="hint"><p>Először váltsd át az összes hosszúságot méterre! $1\unit{m^3} = 1000\unit{dm^3} = 1000$ liter.</p></details>
+<details class="solution">
+<p>$a = 2\unit{m}$, $b = 50\unit{cm} = 0{,}5\unit{m}$, $c = 30\unit{cm} = 0{,}3\unit{m}$.</p>
+$$V = 2\unit{m}\cdot 0{,}5\unit{m}\cdot 0{,}3\unit{m} = 0{,}3\unit{m^3}.$$
+<p>$0{,}3\unit{m^3} = 0{,}3\cdot 1000\unit{dm^3} = 300\unit{dm^3}$, vagyis 300 liter.</p>
+<p>Ellenőrzés dm-ben: $20\unit{dm}\cdot 5\unit{dm}\cdot 3\unit{dm} = 300\unit{dm^3}$. ✓</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Betűk átrendezése">
+<p>Fejezd ki a kért betűt!</p>
+<ul>
+<li>a) $a = b\cdot c$, fejezd ki $c$-t!</li>
+<li>b) $x = y\cdot z$, fejezd ki $y$-t!</li>
+<li>c) $m = \dfrac{k}{n}$, fejezd ki $k$-t!</li>
+<li>d) $T = a\cdot b$, fejezd ki $a$-t!</li>
+</ul>
+<details class="hint"><p>Nézd meg, milyen művelet köti a keresett betűt a többihez, és mindkét oldalon végezd el az ellentétesét.</p></details>
+<details class="solution">
+<p>a) A $c$ meg van szorozva $b$-vel → mindkét oldalt osztjuk $b$-vel: $c = \dfrac{a}{b}$.</p>
+<p>b) Az $y$ meg van szorozva $z$-vel → osztunk $z$-vel: $y = \dfrac{x}{z}$.</p>
+<p>c) A $k$ el van osztva $n$-nel → mindkét oldalt szorozzuk $n$-nel: $k = m\cdot n$.</p>
+<p>d) Az $a$ meg van szorozva $b$-vel → osztunk $b$-vel: $a = \dfrac{T}{b}$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Mennyibe kerül egy kiló?">
+<p>2,5 kg banánért 1250 Ft-ot fizettünk. Mennyi a banán egységára (1 kg ára)?</p>
+<div class="check" data-answer="500" data-tol="0.5%" data-unit="\mathrm{Ft/kg}" data-label="e ="></div>
+<details class="hint"><p>$f = e\cdot n$, ebből $e = \dfrac{f}{n}$.</p></details>
+<details class="solution">
+$$e = \frac{f}{n} = \frac{1250\unit{Ft}}{2{,}5\unit{kg}} = 500\unit{\frac{Ft}{kg}}.$$
+<p>A mértékegység „forint per kilogramm”: ennyi forintba kerül 1 kg. Visszahelyettesítés: $500\unit{Ft/kg}\cdot 2{,}5\unit{kg} = 1250\unit{Ft}$. ✓</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Mennyit kapok a pénzemért?">
+<p>A szőlő ára $800\unit{Ft/kg}$. Hány kilogramm szőlőt kapunk 2000 Ft-ért?</p>
+<div class="check" data-answer="2.5" data-tol="0.5%" data-unit="\mathrm{kg}" data-label="n ="></div>
+<details class="hint"><p>Most a mennyiséget ($n$) keressük: $f = e\cdot n$ mindkét oldalát osszuk el $e$-vel.</p></details>
+<details class="solution">
+$$n = \frac{f}{e} = \frac{2000\unit{Ft}}{800\unit{\frac{Ft}{kg}}} = 2{,}5\unit{kg}.$$
+<p>Mértékegység: $\mathrm{Ft} : \dfrac{\mathrm{Ft}}{\mathrm{kg}} = \mathrm{Ft}\cdot\dfrac{\mathrm{kg}}{\mathrm{Ft}} = \mathrm{kg}$. ✓ Visszahelyettesítés: $800\unit{Ft/kg}\cdot 2{,}5\unit{kg} = 2000\unit{Ft}$. ✓</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="A doboz magassága">
+<p>Egy téglatest alakú doboz térfogata 24 liter. Az alja 4 dm hosszú és 2 dm széles. Milyen magas a doboz?</p>
+<div class="check" data-answer="3" data-tol="0.5%" data-unit="\mathrm{dm}" data-label="c ="></div>
+<details class="hint"><p>24 liter $= 24\unit{dm^3}$. $c = \dfrac{V}{a\cdot b}$.</p></details>
+<details class="solution">
+$$c = \frac{V}{a\cdot b} = \frac{24\unit{dm^3}}{4\unit{dm}\cdot 2\unit{dm}} = \frac{24\unit{dm^3}}{8\unit{dm^2}} = 3\unit{dm}.$$
+<p>A doboz 3 dm = 30 cm magas. Visszahelyettesítés: $4\cdot 2\cdot 3 = 24$, tehát $24\unit{dm^3}$. ✓</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Kerti locsolás">
+<p>Egy 180 literes esővízgyűjtő hordót töltünk a csapból, amelyből $15\unit{L/min}$ vízhozammal folyik a víz. a) Hány perc alatt telik meg a hordó? b) Mennyi víz folyik a hordóba 5 perc alatt?</p>
+<div class="check" data-answer="12" data-tol="0.5%" data-unit="\mathrm{min}" data-label="t ="></div>
+<div class="check" data-answer="75" data-tol="0.5%" data-unit="\mathrm{L}" data-label="V ="></div>
+<details class="hint"><p>$q = \dfrac{V}{t}$. Az a) részben $t$-t, a b) részben $V$-t kell kifejezni.</p></details>
+<details class="solution">
+<p>a) $q = \dfrac{V}{t}$ mindkét oldalát szorozzuk $t$-vel, majd osztjuk $q$-val: $t = \dfrac{V}{q}$.</p>
+$$t = \frac{180\unit{L}}{15\unit{L/min}} = 12\unit{min}.$$
+<p>b) $q = \dfrac{V}{t}$ mindkét oldalát szorozzuk $t$-vel: $V = q\cdot t$.</p>
+$$V = 15\unit{L/min}\cdot 5\unit{min} = 75\unit{L}.$$
+<p>Józan ész: 5 perc kevesebb, mint 12 perc, tehát kevesebb víz kell, hogy legyen benne, mint 180 liter. ✓</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Hol a hiba?">
+<p>Peti a $T = a\cdot b$ képletből így fejezte ki $a$-t: $a = \dfrac{b}{T}$. Egy $T = 20\unit{cm^2}$ területű, $b = 4\unit{cm}$ oldalú téglalapra alkalmazta. Mutasd meg háromféleképpen (mértékegység, visszahelyettesítés, józan ész), hogy hibázott! Mi a helyes eredmény?</p>
+<div class="check" data-answer="5" data-tol="0.5%" data-unit="\mathrm{cm}" data-label="a ="></div>
+<details class="hint"><p>Számold ki Peti eredményét mértékegységgel együtt, és nézd meg, milyen egység jön ki.</p></details>
+<details class="solution">
+<p>Peti eredménye: $a = \dfrac{4\unit{cm}}{20\unit{cm^2}} = 0{,}2\unit{\dfrac{1}{cm}}$.</p>
+<ul>
+<li><strong>Mértékegység:</strong> $\mathrm{cm} : \mathrm{cm^2} = \dfrac{1}{\mathrm{cm}}$, ez nem hosszúság, pedig oldalt kerestünk.</li>
+<li><strong>Visszahelyettesítés:</strong> $4\unit{cm}\cdot 0{,}2\unit{\tfrac{1}{cm}} = 0{,}8$ – ez egy puszta szám, nem $20\unit{cm^2}$.</li>
+<li><strong>Józan ész:</strong> ha a 0,2-et centiméternek vennénk is: egy 20 cm²-es téglalap, amelynek egyik oldala 4 cm, nem lehet a másik irányban 0,2 cm (2 mm) széles, mert akkor a területe $4\unit{cm}\cdot 0{,}2\unit{cm} = 0{,}8\unit{cm^2}$ lenne, kevesebb 1 cm²-nél.</li>
+</ul>
+<p>Helyesen: $a = \dfrac{T}{b} = \dfrac{20\unit{cm^2}}{4\unit{cm}} = 5\unit{cm}$. Ellenőrzés: $5\unit{cm}\cdot 4\unit{cm} = 20\unit{cm^2}$. ✓</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Képkeret">
+<p>Egy téglalap alakú kép kerülete 1,2 m, a szélessége 25 cm. Milyen magas a kép (cm-ben)?</p>
+<div class="check" data-answer="35" data-tol="0.5%" data-unit="\mathrm{cm}" data-label="b ="></div>
+<details class="hint"><p>Először válts át: 1,2 m = 120 cm. Utána $K = 2\cdot(a+b)$-ből: $b = \dfrac{K}{2} - a$.</p></details>
+<details class="solution">
+<p>$K = 1{,}2\unit{m} = 120\unit{cm}$, $a = 25\unit{cm}$.</p>
+$$\begin{aligned} K &= 2\cdot(a + b) \qquad | : 2 \\ \frac{K}{2} &= a + b \qquad | - a \\ b &= \frac{K}{2} - a = 60\unit{cm} - 25\unit{cm} = 35\unit{cm}. \end{aligned}$$
+<p>Visszahelyettesítés: $2\cdot(25\unit{cm} + 35\unit{cm}) = 2\cdot 60\unit{cm} = 120\unit{cm}$. ✓</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Az akvárium vízszintje">
+<p>Egy téglatest alakú akvárium alja 50 cm hosszú és 30 cm széles. Beleöntünk 60 liter vizet. Milyen magasan áll benne a víz?</p>
+<div class="check" data-answer="40" data-tol="0.5%" data-unit="\mathrm{cm}" data-label="c ="></div>
+<details class="hint"><p>A víz is egy téglatestet tölt ki. Számolj cm-ben: 60 liter $= 60\unit{dm^3} = 60\,000\unit{cm^3}$.</p></details>
+<details class="solution">
+<p>$V = 60\unit{L} = 60\unit{dm^3} = 60\,000\unit{cm^3}$, $a = 50\unit{cm}$, $b = 30\unit{cm}$.</p>
+$$\begin{aligned} c &= \frac{V}{a\cdot b} = \frac{60\,000\unit{cm^3}}{50\unit{cm}\cdot 30\unit{cm}} \\ &= \frac{60\,000\unit{cm^3}}{1500\unit{cm^2}} = 40\unit{cm}. \end{aligned}$$
+<p>Másképp, dm-ben: $c = \dfrac{60\unit{dm^3}}{5\unit{dm}\cdot 3\unit{dm}} = \dfrac{60\unit{dm^3}}{15\unit{dm^2}} = 4\unit{dm} = 40\unit{cm}$. ✓ (Ez éppen a 2. ábra akváriuma: színültig lenne.)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Minden betűre">
+<p>Fejezd ki a képletekből az összes többi betűt!</p>
+<p>a) $V = a\cdot b\cdot c$ (fejezd ki $a$-t, $b$-t és $c$-t). b) $q = \dfrac{V}{t}$ (fejezd ki $V$-t és $t$-t). c) $K = 2\cdot(a + b)$ (fejezd ki $a$-t).</p>
+<details class="hint"><p>Az a) részben a keresett betűn kívüli két betű szorzatával osztunk. A b) részben előbb szorozz $t$-vel. A c) részben először a 2-vel szorzást tüntesd el.</p></details>
+<details class="solution">
+<p>a) $a = \dfrac{V}{b\cdot c}$, $\quad b = \dfrac{V}{a\cdot c}$, $\quad c = \dfrac{V}{a\cdot b}$.</p>
+<p>b) $\cdot t$: $V = q\cdot t$; majd $: q$: $t = \dfrac{V}{q}$.</p>
+<p>c) $: 2$: $\dfrac{K}{2} = a + b$; majd $- b$: $a = \dfrac{K}{2} - b$.</p>
+<p>Ellenőrzés számokkal (érdemes kipróbálni): $a = 2$, $b = 3$, $c = 4$ esetén $V = 24$, és valóban $\dfrac{24}{3\cdot 4} = 2 = a$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Festés">
+<p>Egy doboz falfestékből 1 liter 8 m² falfelületre elég. Egy 2,5 m magas, téglalap alakú falat befestettünk, és pontosan 5 liter festék fogyott el. Milyen hosszú a fal? (Ablak, ajtó nincs rajta.)</p>
+<div class="check" data-answer="16" data-tol="0.5%" data-unit="\mathrm{m}" data-label="a ="></div>
+<details class="hint"><p>Két lépésben dolgozz: előbb számold ki, mekkora felületet festettünk be (5 liter, literenként 8 m²). Utána a $T = a\cdot b$ képletből fejezd ki a fal hosszát.</p></details>
+<details class="solution">
+<p><strong>1. lépés – a befestett terület.</strong> Literenként 8 m², 5 liter esetén ötször annyi (egyenes arányosság):</p>
+$$T = 8\unit{\frac{m^2}{L}}\cdot 5\unit{L} = 40\unit{m^2}.$$
+<p><strong>2. lépés – a fal hossza.</strong> $T = a\cdot b$, ahol $b = 2{,}5\unit{m}$ a magasság:</p>
+$$a = \frac{T}{b} = \frac{40\unit{m^2}}{2{,}5\unit{m}} = 16\unit{m}.$$
+<p>Visszahelyettesítés: $16\unit{m}\cdot 2{,}5\unit{m} = 40\unit{m^2}$, és ehhez $40 : 8 = 5$ liter festék kell. ✓</p>
+</details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

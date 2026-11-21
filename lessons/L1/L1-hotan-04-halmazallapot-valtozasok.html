@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halmazállapot-változások</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvények a lecke ábráihoz.
+// hu(x, d): szám tizedesvesszővel, TeX-hez (2{,}5); huTxt: sima szöveghez (2,5).
+window.hu = (x, d = 0) => x.toFixed(d).replace('.', '{,}');
+window.huTxt = (x, d = 0) => x.toFixed(d).replace('.', ',');
+// Ismételhető „véletlen” számok (minden betöltéskor ugyanazok), hogy az ábrák ne ugráljanak.
+window.rng = seed => () => {
+  seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+  let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+};
+</script>
+</head>
+<body data-lesson="L1-hotan-04-halmazallapot-valtozasok">
+<article class="lesson">
+
+<section>
+<h2>Hová lesz a jégkocka?</h2>
+<p>Tegyél néhány jégkockát egy pohár vízbe, és mérd meg hőmérővel a víz hőmérsékletét! Amíg van jég a pohárban, a hőmérő kb. $0\unit{^\circ C}$-ot mutat, pedig a szobából folyamatosan hő áramlik a pohárba. Hasonló a helyzet a fazékban forró vízzel is: hiába tekered feljebb a lángot, a víz nem lesz melegebb $100\unit{^\circ C}$-nál, csak hevesebben forr. Hová lesz ilyenkor a felvett hő?</p>
+<p>Ebben a leckében megtanuljuk:</p>
+<ul>
+<li>hogyan nevezzük a halmazállapot-változásokat (olvadás, fagyás, párolgás, forrás, lecsapódás, szublimáció),</li>
+<li>miért nem változik a hőmérséklet olvadás és forrás közben, és mire fordítódik ilyenkor a hő,</li>
+<li>hogyan számolunk az <strong>olvadáshővel</strong> és a <strong>forráshővel</strong>,</li>
+<li>miért hűt a párolgás (izzadás, szél),</li>
+<li>miért forr a víz a hegyen alacsonyabb hőmérsékleten, és miért gyors a kukta.</li>
+</ul>
+<p>Szükségünk lesz a <a href="L1-hotan-01-anyag-reszecskei.html">részecskemodellre</a>, a <a href="L1-hotan-03-ho-fajho.html">fajhőre</a> ($Q = c\cdot m\cdot\Delta T$) és a <a href="L1-mech-08-legnyomas.html">légnyomásra</a>.</p>
+
+<h3>A halmazállapot-változások nevei</h3>
+<p>Ugyanaz az anyag lehet szilárd, folyékony és légnemű. Az egyik halmazállapotból a másikba való átalakulásnak mindig van neve:</p>
+
+<div class="box def" data-title="Halmazállapot-változások">
+<ul>
+<li><strong>Olvadás:</strong> szilárd → folyékony (a jég elolvad). Visszafelé: <strong>fagyás</strong> (más néven dermedés): folyékony → szilárd.</li>
+<li><strong>Párolgás</strong> és <strong>forrás:</strong> folyékony → légnemű. Visszafelé: <strong>lecsapódás</strong>: légnemű → folyékony (a pára „kicsapódik” a hideg ablakon).</li>
+<li><strong>Szublimáció:</strong> szilárd → légnemű, folyékony állapot kihagyásával. Visszafelé: <strong>deszublimáció</strong>: légnemű → szilárd (így keletkezik a dér).</li>
+</ul>
+</div>
+
+<figure class="fig" id="f-valtozasok"><figcaption>1. ábra. A halmazállapot-változások. A <span style="color:var(--fig-red)">piros</span> nyilak mentén az anyag hőt vesz fel, a <span style="color:var(--fig-blue)">kék</span> nyilak mentén hőt ad le. A körökben a részecskék elrendeződése látható.</figcaption></figure>
+<script>
+Fig.make('#f-valtozasok', { x: [-0.9, 12.9], y: [-0.9, 10.7], width: 560 }, f => {
+  const V = Fig.V, R = 1.25;
+  const S = [1.8, 1.6], L = [10.4, 3.6], G = [6, 8.6];   // „energialétra”: lent szilárd, felül légnemű
+  const dot = (c, d) => f.circle(V.add(c, d), 0.2, { fill: 'blue', fillOpacity: 0.6, color: 'blue', width: 1.2 });
+  // csomópontok
+  for (const [c, name, an] of [[S, 'szilárd', 's'], [L, 'folyékony', 's'], [G, 'légnemű', 'n']]) {
+    f.circle(c, R, { fill: 'gray', fillOpacity: 0.08, width: 1.8 });
+    f.text(c, '\\text{' + name + '}', { anchor: an, offset: f.px(R) + 6, size: 16 });
+  }
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) dot(S, [0.5 * i, 0.5 * j]);
+  for (const d of [[-0.55, -0.45], [-0.05, -0.62], [0.5, -0.4], [-0.62, 0.08], [-0.12, -0.1], [0.42, 0.12], [-0.38, 0.55], [0.18, 0.5], [0.72, -0.05]]) dot(L, d);
+  for (const d of [[-0.65, 0.45], [0.55, 0.62], [0.1, -0.15], [-0.5, -0.65], [0.7, -0.45]]) dot(G, d);
+  // nyílpárok: a „bal oldali” normális felé eltolva
+  const pair = (A, B, la, lb, ca, cb, tin = 0.5, ta = 0.5) => {
+    const d = V.norm(V.sub(B, A)), n = V.perp(d), off = 0.24, sh = R + 0.3;
+    const a1 = V.add(V.add(A, V.mul(d, sh)), V.mul(n, off)), b1 = V.add(V.sub(B, V.mul(d, sh)), V.mul(n, off));
+    const a2 = V.add(V.add(A, V.mul(d, sh)), V.mul(n, -off)), b2 = V.add(V.sub(B, V.mul(d, sh)), V.mul(n, -off));
+    f.arrow(a1, b1, { color: ca, width: 2.4 });
+    f.arrow(b2, a2, { color: cb, width: 2.4 });
+    const m = V.lerp(A, B, ta), mi = V.lerp(A, B, tin);
+    f.text(V.add(m, V.mul(n, off)), la, { anchor: n, offset: 9, color: ca, size: 15 });
+    f.text(V.add(mi, V.mul(n, -off)), lb, { anchor: V.mul(n, -1), offset: 9, color: cb, size: 15 });
+  };
+  pair(S, L, '\\text{olvadás}', '\\text{fagyás}', 'red', 'blue', 0.4, 0.58);
+  pair(L, G, '\\text{párolgás, forrás}', '\\text{lecsapódás}', 'red', 'blue', 0.6, 0.3);
+  pair(G, S, '\\text{deszublimáció}', '\\text{szublimáció}', 'blue', 'red', 0.5, 0.3);
+});
+</script>
+<p>Az ábrán a piros nyilak felfelé visznek: a részecskék egyre szabadabbak lesznek, ehhez az anyagnak <strong>hőt kell felvennie</strong>. A kék nyilak visszafelé visznek: ilyenkor az anyag <strong>hőt ad le</strong>. Hogy pontosan mennyit, azt a lecke közepén számoljuk ki.</p>
+</section>
+
+<section>
+<h2>Jég melegítése gőzzé</h2>
+<p>Végezzünk el (gondolatban) egy kísérletet! Egy edénybe 1 kg, $-20\unit{^\circ C}$-os jeget teszünk, és egyenletesen melegítjük egy főzőlapon. A főzőlap minden percben ugyanannyi, $42\unit{kJ}$ hőt ad át az edény tartalmának (a veszteségektől most eltekintünk). Percenként leolvassuk a hőmérsékletet, és ábrázoljuk az idő függvényében.</p>
+
+<figure class="fig" id="f-melegites"><figcaption>2. ábra. 1 kg jég melegítése gőzzé, egyenletes melegítéssel (percenként 42 kJ hő). Indítsd el az animációt, vagy húzd a csúszkát! A <span style="color:var(--fig-blue)">kék</span> szakaszokon a hőmérséklet nő, a <span style="color:var(--fig-red)">piros</span>, vízszintes szakaszokon halmazállapot-változás zajlik, és a hőmérséklet állandó. $Q$ az addig átadott hő. (Az EF szakasz csak akkor jön létre, ha a keletkező gőzt összegyűjtjük, és normál légnyomáson melegítjük tovább, például egy könnyű, könnyen mozgó dugattyú alatt: ezért rajzoltunk a forrás kezdetétől dugattyút az edénybe. Nyitott fazékból a gőz elszállna; zárt, merev edényben pedig megnőne a nyomás, és a víz már nem $100\unit{^\circ C}$-on forrna.)</figcaption></figure>
+<script>
+(() => {
+  const P = 42;                                   // kJ percenként
+  const tB = 1, tC = tB + 334 / P, tD = tC + 10, tE = tD + 2256 / P, tF = tE + 40 / P;
+  const T = t => t < tB ? -20 + 20 * t : t < tC ? 0 : t < tD ? 10 * (t - tC) : t < tE ? 100 : 100 + 21 * (t - tE);
+  const st = ['\\text{a jég melegszik}', '\\text{olvadás: jég és víz}', '\\text{a víz melegszik}', '\\text{forrás: víz és gőz}', '\\text{a gőz melegszik}'];
+  Fig.make('#f-melegites', { x: [-10, 91], y: [-46, 152], width: 600, height: 400,
+    params: { t: { min: 0, max: 73.6, value: 5, step: 0.1, label: 't', unit: 'min', animate: true, speed: 4, format: v => huTxt(v, 1) } } }, (f, p) => {
+    f.axes({ origin: [0, -30], xrange: [0, 89.5], yrange: [-30, 148], xticks: 10, yticks: [-20, 0, 20, 40, 60, 80, 100, 120],
+      grid: true, zeroTick: true, originLabel: false, xlabel: '\\text{idő (min)}', ylabel: '\\text{hőmérséklet}\\ (^\\circ\\mathrm{C})' });
+    // a grafikon
+    const K = [[0, -20], [tB, 0], [tC, 0], [tD, 100], [tE, 100], [tF, 120]];
+    for (let i = 0; i < 5; i++) f.line(K[i], K[i + 1], { color: i % 2 ? 'red' : 'blue', width: i % 2 ? 3.4 : 2.6 });
+    'ABCDEF'.split('').forEach((c, i) => f.point(K[i], { r: 3.5, label: '\\text{' + c + '}', at: ['e', 'nw', 'e', 'nw', 'se', 'e'][i], offset: 6 }));
+    f.line([11.6, -12], [6, -1.5], { color: 'red', width: 1 });
+    f.text([11.4, -15], '\\text{olvadás}', { anchor: 'e', offset: 4, color: 'red', size: 14 });
+    f.text([45, 100], '\\text{forrás}', { anchor: 'n', offset: 8, color: 'red', size: 14 });
+    f.text([14.5, 45], '\\text{a víz melegszik}', { anchor: 'e', offset: 8, color: 'blue', size: 14 });
+    f.text([69, 120], '\\text{a gőz melegszik}', { anchor: 'w', offset: 4, color: 'blue', size: 14, bg: true });
+    // a mozgó pont
+    const t = p.t, y = T(t);
+    f.line([t, -30], [t, y], { color: 'orange', width: 1.3, dash: '5 4' });
+    f.line([0, y], [t, y], { color: 'orange', width: 1.3, dash: '5 4' });
+    f.point([t, y], { r: 6, color: 'orange' });
+    const ph = t < tB ? 0 : t < tC ? 1 : t < tD ? 2 : t < tE ? 3 : 4;
+    // kis edény a grafikon alatti üres részen (px-ben méretezve)
+    const bx = 36, by = -27, W = 120, H = 92;
+    const Q = (u, v) => [bx + f.u(u), by + f.uy(v)];
+    const rectPx = (u, v, w, h, o) => f.polygon([Q(u, v), Q(u + w, v), Q(u + w, v + h), Q(u, v + h)], o);
+    rectPx(-10, -9, W + 20, 7, { fill: 'red', fillOpacity: 0.5, color: 'red', width: 1.2 });
+    const Hw = 52, cs = 22;
+    let level = 0, cubes = 0, fm = 0;
+    if (ph === 0) cubes = 5;
+    else if (ph === 1) { fm = (t - tB) / (tC - tB); level = Hw * fm; cubes = Math.ceil(5 * (1 - fm) - 1e-9); }
+    else if (ph === 2) level = Hw;
+    else if (ph === 3) level = Hw * (1 - (t - tD) / (tE - tD));
+    if (level > 0.5) rectPx(2, 2, W - 4, level, { fill: 'teal', fillOpacity: 0.3, color: 'none' });
+    if (level > 0.5) f.line(Q(2, 2 + level), Q(W - 2, 2 + level), { color: 'teal', width: 1.4 });
+    const cpos = [[12, 0], [49, 0], [86, 0], [30, 1], [67, 1]];
+    const rows = cubes > 3 ? 2 : 1, base = Math.max(0, level - 0.9 * rows * cs);
+    for (let k = 0; k < cubes; k++) rectPx(cpos[k][0], 2 + base + cpos[k][1] * cs, cs, cs, { fill: 'blue', fillOpacity: 0.18, color: 'blue', width: 1.4 });
+    if (ph >= 3) {
+      // a forrás kezdetétől könnyen mozgó dugattyú gyűjti össze a gőzt (állandó nyomás)
+      const fr = ph === 3 ? (t - tD) / (tE - tD) : 1, f4 = ph === 4 ? (t - tE) / (tF - tE) : 0;
+      const hp = Hw + 3 + (H - 10 - Hw) * fr + 4 * f4;     // a dugattyú magassága (px)
+      if (ph === 3) for (const [u, v] of [[25, 8], [60, 14], [92, 6], [42, 26], [78, 34], [18, 40]]) if (v + 6 < level) f.ellipse(Q(u, v + 2), f.u(4), f.uy(4), { color: 'teal', width: 1.3, fill: 'fill' });
+      // gőzrészecskék a víz és a dugattyú között; számuk a keletkezett gőzzel nő
+      const R = rng(4), ng = Math.round(14 * fr);
+      for (let k = 0; k < 14; k++) { const u = 8 + R() * (W - 16), v = R(); if (k < ng && hp - level > 10) f.ellipse(Q(u, level + 5 + v * (hp - level - 10)), f.u(3), f.uy(3), { fill: 'muted', color: 'none' }); }
+      rectPx(2, hp, W - 4, 6, { fill: 'gray', fillOpacity: 0.5, color: 'fg', width: 1.4 });
+      f.line(Q(W / 2, hp + 6), Q(W / 2, hp + 30), { width: 2.4 });
+      f.text(Q(W / 2 + 4, hp + 22), '\\text{dugattyú}', { anchor: 'e', offset: 4, size: 13, color: 'muted' });
+    }
+    f.polyline([Q(0, H), Q(0, 0), Q(W, 0), Q(W, H)], { width: 2.2 });
+    // kijelzés
+    f.text([bx + f.u(W / 2), 76], 'Q = ' + hu(P * t, 0) + '\\unit{kJ},\\quad ' + hu(y, 0) + '\\unit{^\\circ C}', { anchor: 'c', size: 15 });
+    f.text([bx + f.u(W / 2), 58], st[ph], { anchor: 'c', size: 15, color: ph % 2 ? 'red' : 'blue' });
+  });
+})();
+</script>
+
+<p>A grafikon <strong>nem egyetlen egyenes</strong>, hanem öt szakaszból áll:</p>
+<ol>
+<li><strong>AB:</strong> a jég melegszik $-20\unit{^\circ C}$-ról $0\unit{^\circ C}$-ra. Ez gyors: 1 perc.</li>
+<li><strong>BC:</strong> a jég <strong>olvad</strong>. Az edényben jég és víz keveréke van, a hőmérséklet <strong>végig $0\unit{^\circ C}$</strong>, pedig a melegítés közben is tart! Ez kb. 8 percig tart.</li>
+<li><strong>CD:</strong> a víz melegszik $0\unit{^\circ C}$-ról $100\unit{^\circ C}$-ra: 10 perc.</li>
+<li><strong>DE:</strong> a víz <strong>forr</strong>. A hőmérséklet <strong>végig $100\unit{^\circ C}$</strong>. Ez a leghosszabb szakasz: majdnem 54 perc!</li>
+<li><strong>EF:</strong> a gőz melegszik tovább. Ehhez a gőzt össze kell gyűjteni (nyitott edényből elszállna), de úgy, hogy a nyomása ne nőjön meg: ezért van az ábrán a könnyen mozgó dugattyú, amely a gőzzel együtt emelkedik.</li>
+</ol>
+
+<div class="box law" data-title="Olvadáspont és forráspont">
+<p>Ha a külső nyomás állandó, egy tiszta anyag olvadása és forrása közben az anyag <strong>hőmérséklete nem változik</strong>, pedig az anyag folyamatosan hőt vesz fel.</p>
+<p>Az olvadásnál ez a <strong>kristályos</strong> anyagokra igaz, vagyis azokra, amelyekben a részecskék rendezett rácsban vannak: ilyen a jég, a fémek, a só. (A vaj, a viasz, a csokoládé vagy az üveg nem egy adott hőmérsékleten olvad meg, hanem melegítéskor fokozatosan lágyul.)</p>
+<p>Azt a hőmérsékletet, amelyen egy anyag olvad, <strong>olvadáspontnak</strong> nevezzük. Ugyanezen a hőmérsékleten fagy meg (dermed meg) a folyadék, ezért ez egyben a <strong>fagyáspont</strong> is. A jég olvadáspontja $0\unit{^\circ C}$.</p>
+<p>Azt a hőmérsékletet, amelyen egy folyadék forr, <strong>forráspontnak</strong> nevezzük. A víz forráspontja normál légnyomáson $100\unit{^\circ C}$. A forráspont függ a nyomástól (erről a lecke végén lesz szó), ezért mindig meg kell mondani, milyen nyomásra vonatkozik.</p>
+</div>
+
+<p>Ha a vizet hűtjük (például a fagyasztóban), a grafikon tükörképét kapjuk: a hőmérséklet csökken, majd $0\unit{^\circ C}$-on megáll, amíg az összes víz meg nem fagy. Csak utána hűl tovább a jég. Ezért mutat a jeges limonádé is $0\unit{^\circ C}$ körüli hőmérsékletet, amíg van benne jég.</p>
+
+<div class="box experiment" data-title="Próbáld ki otthon!">
+<p>Tegyél egy pohárba sok összetört jeget, és állíts bele egy hőmérőt. Kétpercenként olvasd le a hőmérsékletet, és írd fel egy táblázatba, amíg az utolsó jégdarab is el nem olvad, majd még 10 percig. Ábrázold az adatokat grafikonon! Hol van a grafikon vízszintes szakasza?</p>
+</div>
+</section>
+
+<section>
+<h2>Hová megy az energia olvadáskor?</h2>
+<p>Az előző leckében láttuk, hogy a felvett hő növeli az anyag <a href="L1-hotan-03-ho-fajho.html">belső energiáját</a>. Ha a hőmérséklet nő, a részecskék gyorsabban mozognak. Olvadáskor viszont a hőmérséklet nem változik, tehát a részecskék <em>átlagosan nem lesznek gyorsabbak</em>. Akkor hová lesz a felvett energia?</p>
+<p>A jégben a vízmolekulák rendezett rácsban vannak, és erősen vonzzák egymást: a szomszédok „kötve” tartják egymást a helyükön. (Itt a „kötés” a szomszédos molekulák közti vonzást jelenti. Maguk a vízmolekulák épek maradnak, nem bomlanak szét.) Olvadáskor ezeket a kötéseket kell <strong>felbontani</strong>, hogy a molekulák elgördülhessenek egymás mellett. A rögzített helyről való kiszakításhoz energia kell, mint amikor két mágnest széthúzol: munkát kell végezned, pedig közben a mágnesek nem gyorsulnak fel.</p>
+
+<figure class="fig" id="f-olvadas"><figcaption>3. ábra. Olvadás a részecskemodellben. A jégben a szomszédos molekulákat kötések (szürke vonalak) tartják a helyükön. Olvadáskor a felvett hő ezeket a kötéseket bontja fel; a felszabadult molekulák rendezetlenül elgördülnek. A hőmérséklet közben végig $0\unit{^\circ C}$. (A molekulákat egyszerű golyóként rajzoltuk.)</figcaption></figure>
+<script>
+(() => {
+  const NX = 9, NY = 6, A = 1.0, BW = 10.2, BH = 7;
+  const R = rng(21), sites = [], disp = [];
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+    sites.push({ i, j, x: 1.1 + i * A, y: 0.6 + j * A, s: Math.max(Math.abs(i - 4) / 4, Math.abs(j - 2.5) / 2.5) + 0.18 * R() });
+    disp.push([(R() - 0.5) * 1.1, (R() - 0.5) * 1.1]);
+  }
+  const order = sites.map((s, k) => k).sort((a, b) => sites[b].s - sites[a].s);
+  Fig.make('#f-olvadas', { x: [-0.4, 10.6], y: [-0.4, 9.0], width: 480,
+    params: { m: { min: 0, max: 100, value: 40, step: 1, label: '\\text{elolvadt rész}', unit: '%', animate: true, speed: 12 } } }, (f, p) => {
+    const N = sites.length, nl = Math.round(N * p.m / 100), liq = new Array(N).fill(false);
+    for (let k = 0; k < nl; k++) liq[order[k]] = true;
+    const pos = sites.map((s, k) => liq[k] ? [s.x + disp[k][0], s.y + disp[k][1]] : [s.x, s.y]);
+    // a folyékony részecskéket széttoljuk, hogy ne fedjék egymást
+    for (let it = 0; it < 60; it++) for (let a = 0; a < N; a++) {
+      if (!liq[a]) continue;
+      for (let b = 0; b < N; b++) {
+        if (a === b) continue;
+        const dx = pos[a][0] - pos[b][0], dy = pos[a][1] - pos[b][1], d = Math.hypot(dx, dy) || 1e-6;
+        if (d < 0.9) { const k = (0.9 - d) / d * (liq[b] ? 0.5 : 1); pos[a][0] += dx * k; pos[a][1] += dy * k; if (liq[b]) { pos[b][0] -= dx * k; pos[b][1] -= dy * k; } }
+      }
+      pos[a][0] = Math.min(BW - 0.45, Math.max(0.45, pos[a][0])); pos[a][1] = Math.min(BH - 0.45, Math.max(0.45, pos[a][1]));
+    }
+    f.rect([0, 0], BW, BH, { fill: 'teal', fillOpacity: p.m > 0 ? 0.12 : 0.0, color: 'none' });
+    for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++) {
+      if (liq[a] || liq[b]) continue;
+      const sa = sites[a], sb = sites[b];
+      if (Math.abs(sa.i - sb.i) + Math.abs(sa.j - sb.j) === 1) f.line([sa.x, sa.y], [sb.x, sb.y], { color: 'muted', width: 3 });
+    }
+    for (let k = 0; k < N; k++) { f.circle(pos[k], 0.36, { fill: 'fill', color: 'none' }); f.circle(pos[k], 0.36, { fill: 'blue', fillOpacity: 0.55, color: 'blue', width: 1.3 }); }
+    f.polyline([[0, BH], [0, 0], [BW, 0], [BW, BH]], { width: 2.4 });
+    f.text([BW / 2, BH + 1.25], '\\text{hőmérséklet: }0\\unit{^\\circ C}\\ \\text{(nem változik)}', { anchor: 'c', size: 15 });
+    f.text([BW / 2, BH + 0.45], '\\text{felvett hő 1 kg jégnél: }' + hu(3.34 * p.m, 0) + '\\unit{kJ}', { anchor: 'c', size: 15, color: 'red' });
+  });
+})();
+</script>
+
+<p>A felvett energia tehát nem tűnik el. Emlékezz: a <a href="L1-hotan-03-ho-fajho.html">belső energia</a> a részecskék mozgási energiájából és a vonzásukból származó energiából áll. Olvadáskor a mozgási rész nem változik (a hőmérséklet állandó), a második rész nő: a részecskék kiszakadnak egymás szoros vonzásából, a <strong>kötéseik bomlanak fel</strong>. Forráskor ugyanez történik még nagyobb mértékben: a folyadékban a molekulák még összetartanak, a gőzben viszont teljesen el kell szakadniuk egymástól, és messzire kerülnek. Ezért tart a forrás sokkal tovább, mint az olvadás.</p>
+<p>Visszafelé is igaz: fagyáskor és lecsapódáskor a kötések újra kialakulnak, és az anyag <strong>ugyanannyi hőt ad le</strong>, amennyit olvadáskor, illetve forráskor felvett.</p>
+
+<div class="box warn">
+<p><strong>„Olvadáskor nem kell hő, hiszen a jég nem melegszik.”</strong> Nem! Olvadáskor az anyag folyamatosan hőt vesz fel, csak ez a hő nem a hőmérsékletet növeli, hanem a kötéseket bontja fel. Ha nem kap hőt, a jég nem olvad el: a jól szigetelt hűtőtáskában napokig megmarad.</p>
+<p><strong>„Ha erősebben melegítjük, a forrásban lévő víz melegebb lesz.”</strong> Nem: a forrásban lévő víz hőmérséklete ugyanannyi marad, csak gyorsabban forr el. Krumplifőzéskor elég kis lángon tartani a forrást, a krumpli ugyanolyan gyorsan megfő, és gázt takarítunk meg.</p>
+</div>
+</section>
+
+<section>
+<h2>Olvadáshő és forráshő</h2>
+<p>A 2. ábrán a BC szakasz 334 kJ hőt jelent (kb. 8 perc a $42\unit{kJ}$-os percenkénti melegítéssel). Ennyi hő kell 1 kg $0\unit{^\circ C}$-os jég megolvasztásához. Kétszer annyi jéghez kétszer annyi hő kell: a szükséges hő <a href="L1-mat-02-aranyossag-grafikon.html">egyenesen arányos</a> a tömeggel.</p>
+
+<div class="box def" data-title="Olvadáshő">
+<p>Az <strong>olvadáshő</strong> ($L_\text{o}$) megmutatja, hogy mennyi hő kell <strong>1 kg</strong> olvadásponton lévő szilárd anyag megolvasztásához. Mértékegysége: $\mathrm{kJ/kg}$. A jég olvadáshője $L_\text{o} = 334\unit{kJ/kg}$.</p>
+<p>Az $m$ tömegű anyag megolvasztásához szükséges hő:</p>
+$$Q = L_\text{o}\cdot m.$$
+<p>Ugyanekkora hőt ad le az anyag, amikor megfagy.</p>
+</div>
+
+<div class="box def" data-title="Forráshő">
+<p>A <strong>forráshő</strong> ($L_\text{f}$) megmutatja, hogy mennyi hő kell <strong>1 kg</strong> forrásponton lévő folyadék elforralásához (légneművé alakításához). Mértékegysége: $\mathrm{kJ/kg}$. A víz forráshője $L_\text{f} = 2256\unit{kJ/kg}$.</p>
+<p>Az $m$ tömegű folyadék elforralásához szükséges hő:</p>
+$$Q = L_\text{f}\cdot m.$$
+<p>Ugyanekkora hőt ad le a gőz, amikor lecsapódik.</p>
+</div>
+
+<p>Néhány anyag olvadáspontja, olvadáshője, forráspontja és forráshője (kerekített értékek, a forráspontok normál légnyomásra vonatkoznak):</p>
+<table>
+<tr><th>anyag</th><th>olvadáspont (°C)</th><th>$L_\text{o}$ (kJ/kg)</th></tr>
+<tr><td>jég (víz)</td><td>0</td><td>334</td></tr>
+<tr><td>higany</td><td>−39</td><td>12</td></tr>
+<tr><td>ón</td><td>232</td><td>59</td></tr>
+<tr><td>ólom</td><td>327</td><td>23</td></tr>
+<tr><td>alumínium</td><td>660</td><td>397</td></tr>
+<tr><td>réz</td><td>1085</td><td>209</td></tr>
+<tr><td>vas</td><td>1538</td><td>247</td></tr>
+</table>
+<table>
+<tr><th>anyag</th><th>forráspont (°C)</th><th>$L_\text{f}$ (kJ/kg)</th></tr>
+<tr><td>víz</td><td>100</td><td>2256</td></tr>
+<tr><td>alkohol (etanol)</td><td>78</td><td>840</td></tr>
+<tr><td>higany</td><td>357</td><td>295</td></tr>
+<tr><td>nitrogén</td><td>−196</td><td>199</td></tr>
+</table>
+<p>Figyeld meg: a víz forráshője majdnem hétszerese a jég olvadáshőjének, és sokkal nagyobb, mint a táblázat többi folyadékáé. A jég olvadáshője is a nagyok közé tartozik: a táblázatban csak az alumíniumé nagyobb nála.</p>
+
+<div class="box example" data-title="Jég megolvasztása">
+<p>Mennyi hő kell 2 kg $0\unit{^\circ C}$-os jég megolvasztásához? Mennyire melegítene fel ugyanennyi hő 2 kg $0\unit{^\circ C}$-os vizet? (A víz fajhője $c = 4200\unit{J/(kg\cdot{}^\circ C)}$.)</p>
+<p><strong>Megoldás.</strong> $L_\text{o} = 334\unit{kJ/kg}$, $m = 2\unit{kg}$:</p>
+$$Q = L_\text{o}\cdot m = 334\unit{\frac{kJ}{kg}}\cdot 2\unit{kg} = 668\unit{kJ}.$$
+<p>Ha ezt a $668\,000\unit{J}$-t 2 kg víz kapná meg, a $Q = c\cdot m\cdot\Delta T$ képletet $\Delta T$-re <a href="L1-mat-03-kepletek-atrendezese.html">átrendezve</a>:</p>
+$$\Delta T = \frac{Q}{c\cdot m} = \frac{668\,000\unit{J}}{4200\unit{\frac{J}{kg\cdot{}^\circ C}}\cdot 2\unit{kg}} \approx 80\unit{^\circ C}.$$
+<p>Ugyanannyi hő, amennyi csak megolvasztja a jeget, a vizet $0\unit{^\circ C}$-ról majdnem $80\unit{^\circ C}$-ra melegítené! Ezért olvad el olyan lassan a hó tavasszal.</p>
+</div>
+
+<div class="box example" data-title="A 2. ábra kiszámítása">
+<p>Mennyi hő kell ahhoz, hogy 1 kg $-20\unit{^\circ C}$-os jégből $100\unit{^\circ C}$-os gőz legyen? Mennyi ideig tart az egyes szakasz, ha percenként $42\unit{kJ}$ hőt adunk át? (A jég fajhője $2100\unit{J/(kg\cdot{}^\circ C)}$, a vízé $4200\unit{J/(kg\cdot{}^\circ C)}$.)</p>
+<p><strong>Megoldás.</strong> Szakaszonként számolunk, mert mindegyikre más képlet érvényes.</p>
+<p><strong>AB</strong> – a jég melegítése $-20\unit{^\circ C}$-ról $0\unit{^\circ C}$-ra, tehát $\Delta T = 20\unit{^\circ C}$:</p>
+$$\begin{aligned} Q_1 &= c_\text{jég}\cdot m\cdot\Delta T = 2100\cdot 1\cdot 20\unit{J}\\ &= 42\,000\unit{J} = 42\unit{kJ}.\end{aligned}$$
+<p><strong>BC</strong> – olvadás: $Q_2 = L_\text{o}\cdot m = 334\unit{kJ}$.</p>
+<p><strong>CD</strong> – a víz melegítése $0\unit{^\circ C}$-ról $100\unit{^\circ C}$-ra:</p>
+$$\begin{aligned} Q_3 &= c_\text{víz}\cdot m\cdot\Delta T = 4200\cdot 1\cdot 100\unit{J}\\ &= 420\,000\unit{J} = 420\unit{kJ}.\end{aligned}$$
+<p><strong>DE</strong> – forrás: $Q_4 = L_\text{f}\cdot m = 2256\unit{kJ}$.</p>
+<p><strong>Összesen:</strong> $Q = 42 + 334 + 420 + 2256 = 3052\unit{kJ}$.</p>
+<p>Az időtartamokat úgy kapjuk, hogy a hőt elosztjuk a percenkénti 42 kJ-lal: AB 1 perc, BC $334 : 42 \approx 8$ perc, CD 10 perc, DE $2256 : 42 \approx 54$ perc. A teljes hő majdnem háromnegyede (74%-a) csak a forráshoz kell!</p>
+</div>
+
+<div class="box history">
+<p>Az olvadáshőt és a forráshőt <strong>Joseph Black</strong> skót kémikus fedezte fel az 1760-as években. Azt figyelte meg, hogy a jég olvadás közben hőt nyel el, mégsem melegszik. Ezt a hőt „rejtett hőnek” nevezte, mert a hőmérő nem mutatja.</p>
+</div>
+
+<div class="box example" data-title="Miért éget jobban a gőz?">
+<p>A kezünkre 10 g $100\unit{^\circ C}$-os vízgőz csapódik le, és a keletkező víz $37\unit{^\circ C}$-ra hűl. Mennyi hőt kap a bőrünk? És mennyit, ha 10 g $100\unit{^\circ C}$-os forró víz hűl le $37\unit{^\circ C}$-ra?</p>
+<details class="solution">
+<p>$m = 10\unit{g} = 0{,}01\unit{kg}$.</p>
+<p><strong>Gőz.</strong> Először lecsapódik, közben leadja a forráshőt:</p>
+$$\begin{aligned} Q_1 &= L_\text{f}\cdot m = 2\,256\,000\unit{\frac{J}{kg}}\cdot 0{,}01\unit{kg}\\ &= 22\,560\unit{J}.\end{aligned}$$
+<p>Utána a $100\unit{^\circ C}$-os víz $37\unit{^\circ C}$-ra hűl, tehát $\Delta T = 63\unit{^\circ C}$:</p>
+$$Q_2 = 4200\cdot 0{,}01\cdot 63\unit{J} = 2646\unit{J}.$$
+<p>Összesen: $22\,560 + 2646 = 25\,206\unit{J} \approx 25\unit{kJ}$.</p>
+<p><strong>Forró víz.</strong> Csak lehűl: $Q_2 = 2646\unit{J}\approx 2{,}6\unit{kJ}$.</p>
+<p>A gőz tehát kb. <strong>tízszer annyi</strong> hőt ad át, mint ugyanannyi forró víz. Ezért sokkal veszélyesebb a gőzégés: vigyázz, amikor a forró fazék fedőjét felemeled!</p>
+</details>
+</div>
+</section>
+
+<section>
+<h2>Párolgás és hűtés</h2>
+<p>A kiteregetett ruha megszárad, a tócsa eltűnik, pedig a víz nem forr fel. Ez a <strong>párolgás</strong>.</p>
+
+<div class="box def" data-title="Párolgás és forrás">
+<p><strong>Párolgás:</strong> a folyadék a <strong>felszínén</strong> alakul gőzzé. <strong>Minden hőmérsékleten</strong> végbemegy, a fagyos téli napon is.</p>
+<p><strong>Forrás:</strong> a folyadék <strong>a belsejében is</strong> gőzzé alakul: buborékok keletkeznek, felszállnak és kipattannak. Csak <strong>egy meghatározott hőmérsékleten</strong>, a forrásponton megy végbe.</p>
+</div>
+
+<p>Miért párolog a víz $100\unit{^\circ C}$ alatt is? A <a href="L1-hotan-01-anyag-reszecskei.html">részecskemodell</a> szerint a molekulák nem egyforma sebességgel mozognak: van köztük lassú és nagyon gyors is. A felszín közelében lévő <strong>leggyorsabb</strong> molekulák ki tudnak szakadni a többiek vonzásából, és kirepülnek a levegőbe. A lassabbakat a többiek visszahúzzák.</p>
+
+<figure class="fig" id="f-parolgas"><figcaption>4. ábra. A párolgás részecskeképe. A nyilak hossza a molekulák sebességét jelzi. Csak a felszín közelében lévő, gyors molekulák tudnak kiszakadni; a lassúakat a többiek visszahúzzák. A kirepült molekulák egy része visszatérhet a folyadékba, de ha a szél elfújja őket, nem jönnek vissza.</figcaption></figure>
+<script>
+Fig.make('#f-parolgas', { x: [-0.3, 12.3], y: [-0.4, 9.6], width: 540 }, f => {
+  const V = Fig.V, R = rng(8), r = 0.34, top = 4.3;
+  f.rect([0.6, 0], 10.8, top, { fill: 'teal', fillOpacity: 0.16, color: 'none' });
+  f.line([0.6, top], [11.4, top], { color: 'teal', width: 1.6 });
+  const mol = [];
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 12; i++) {
+    const x = 1.15 + i * 0.88 + (j % 2) * 0.4 + (R() - 0.5) * 0.25, y = 0.5 + j * 0.88 + (R() - 0.5) * 0.2;
+    if (x < 11.0 && !(j === 3 && (i === 3 || i === 9))) mol.push([x, y]);
+  }
+  // néhány molekula sebessége
+  const vel = { 2: [0.5, 0.3], 7: [-0.6, 0.2], 15: [0.2, -0.6], 20: [0.9, 0.4], 26: [-0.4, -0.5], 31: [0.5, -0.2], 38: [-0.8, 0.1], 43: [0.3, 0.5] };
+  for (const c of mol) f.circle(c, r, { fill: 'blue', fillOpacity: 0.5, color: 'blue', width: 1.2 });
+  for (const [k, c] of mol.entries()) {
+    if (vel[k]) f.arrow(V.add(c, V.mul(V.norm(vel[k]), r)), V.add(c, V.mul(vel[k], 1.25)), { color: 'blue', width: 1.6, head: 7 });
+  }
+  // kilépő gyors molekula
+  const g = [3.9, 5.2];
+  f.circle(g, r, { fill: 'blue', fillOpacity: 0.5, color: 'blue', width: 1.2 });
+  f.arrow(V.add(g, [0, r]), [4.15, 7.0], { color: 'red', width: 2.2 });
+  f.text([4.3, 6.9], '\\text{gyors molekula kilép}', { anchor: 'e', offset: 8, size: 14, color: 'red' });
+  // lassú molekula a felszínen: visszahúzzák
+  const s = [9.25, 4.45];
+  f.circle(s, r, { fill: 'blue', fillOpacity: 0.5, color: 'blue', width: 1.2 });
+  f.arrow(V.add(s, [0, r]), [9.3, 5.3], { color: 'blue', width: 1.6, head: 7 });
+  f.text([9.4, 5.5], '\\text{lassú: visszahúzzák}', { anchor: 'n', offset: 4, size: 14, color: 'blue' });
+  // gőzmolekulák a levegőben és a szél
+  for (const c of [[1.6, 7.7], [2.7, 6.1], [7.3, 8.3], [9.9, 7.9]]) f.circle(c, r, { fill: 'blue', fillOpacity: 0.3, color: 'blue', width: 1.2 });
+  f.arrow([5.6, 9.1], [10.6, 9.1], { color: 'muted', width: 2.2 });
+  f.text([10.6, 9.1], '\\text{szél}', { anchor: 'e', offset: 6, size: 14, color: 'muted' });
+  f.text([6.1, 0], '\\text{folyadék}', { anchor: 's', offset: 6, size: 14, color: 'teal' });
+  f.polyline([[0.6, 5.2], [0.6, 0], [11.4, 0], [11.4, 5.2]], { width: 2.4 });
+});
+</script>
+
+<p>Ebből sok minden következik:</p>
+<ul>
+<li><strong>A párolgás hűt.</strong> A folyadékból mindig a leggyorsabb molekulák távoznak, a lassabbak maradnak. A megmaradt folyadékban a részecskék átlagosan lassabbak, vagyis a folyadék <strong>lehűl</strong>. Közben a környezetéből (például a bőrünkből) hőt von el.</li>
+<li><strong>Melegebb folyadék gyorsabban párolog</strong>, mert több benne a gyors molekula. Ezért szárad meg a ruha hamarabb nyáron.</li>
+<li><strong>Nagyobb felszínen gyorsabb a párolgás:</strong> a kiöntött víz hamar felszárad, a palackban lévő alig fogy.</li>
+<li><strong>A szél gyorsítja a párolgást:</strong> elfújja a felszín fölül a gőzmolekulákat, így azok nem térnek vissza. Ezért hűt a szél, és ezért fújjuk a forró levest.</li>
+<li><strong>Az anyagtól is függ:</strong> az alkohol vagy a körömlakklemosó sokkal gyorsabban párolog, mint a víz.</li>
+</ul>
+
+<div class="box def" data-title="Párolgáshő">
+<p>Azt a hőt, amely 1 kg folyadék elpárologtatásához kell, <strong>párolgáshőnek</strong> nevezzük. Értéke függ a hőmérséklettől: minél hidegebb a folyadék, annál nagyobb. A víz párolgáshője $100\unit{^\circ C}$-on éppen a forráshő ($2256\unit{kJ/kg}$), testhőmérsékleten ($37\unit{^\circ C}$-on) kb. $2400\unit{kJ/kg}$.</p>
+<p>Az $m$ tömegű folyadék elpárolgásához szükséges (a környezettől elvont) hőt ugyanúgy számoljuk, mint a forráshőnél: a párolgáshőt megszorozzuk a tömeggel.</p>
+</div>
+
+<div class="box example" data-title="Izzadás">
+<p>Egy kiránduló nyári túrán 0,5 kg verejtéket párologtat el a bőréről. Mennyi hőt von el ez a testétől? (A víz párolgáshője testhőmérsékleten kb. $2400\unit{kJ/kg}$, lásd a fenti definíciót.)</p>
+<p><strong>Megoldás.</strong> $Q = 2400\unit{kJ/kg}\cdot 0{,}5\unit{kg} = 1200\unit{kJ}$.</p>
+<p>Mekkora ez? Az emberi test fajhője kb. $3500\unit{J/(kg\cdot{}^\circ C)}$. Egy 60 kg-os ember testét ennyi hő $\Delta T = \dfrac{1\,200\,000}{3500\cdot 60}\unit{^\circ C} \approx 5{,}7\unit{^\circ C}$-kal melegítené fel. Ha nem izzadnánk, egy forró napon a testünk veszélyesen túlmelegedne. Az izzadás a szervezet „hűtőrendszere”.</p>
+</div>
+
+<div class="box experiment" data-title="Hűtés párolgással">
+<p>Csöppents a kézfejedre egy kevés vizet, egy másik helyre egy kevés kézfertőtlenítőt (alkoholt)! Fújj rájuk! Melyiket érzed hidegebbnek? Az alkohol gyorsabban párolog, ezért jobban hűt. Ugyanezért fázunk, ha vizesen kilépünk a strandon a szélbe.</p>
+</div>
+
+<div class="box warn">
+<p><strong>„A fazék fölött gomolygó fehér felhő a gőz.”</strong> Nem egészen! A vízgőz <em>láthatatlan</em> gáz, mint a levegő. A fehér „felhő” apró vízcseppekből áll, amelyek a hidegebb levegőben a gőzből már <strong>lecsapódtak</strong>. Figyeld meg a forrásban lévő víz fölött: közvetlenül a fazék szájánál egy kis átlátszó rész van, a köd csak följebb kezdődik.</p>
+<p><strong>„A víz csak $100\unit{^\circ C}$-on alakul gőzzé.”</strong> Nem: <em>párologni</em> minden hőmérsékleten párolog. $100\unit{^\circ C}$-on (normál légnyomáson) <em>forr</em>.</p>
+</div>
+</section>
+
+<section>
+<h2>A forráspont függ a nyomástól</h2>
+<p>Forráskor a víz belsejében gőzbuborékok keletkeznek. Egy buboréknak azonban „ki kell bírnia” a külső nyomást: a víz felszínére nehezedő <a href="L1-mech-08-legnyomas.html">légnyomás</a> a vízen keresztül minden irányból össze akarja nyomni. Belülről a buborékban lévő gőz molekulái ütköznek a buborék falának, és kifelé nyomják, ahogy a <a href="L1-mech-08-legnyomas.html">gáz nyomásánál</a> tanultuk. Minél melegebb a víz, annál több és annál gyorsabb molekula lép ki a buborékba, és annál nagyobb a gőz nyomása. A buborék csak akkor marad meg, ha a gőz nyomása legalább akkora, mint a külső nyomás (5. ábra).</p>
+
+<figure class="fig" id="f-buborek"><figcaption>5. ábra. Gőzbuborék a víz belsejében. A <span style="color:var(--fig-red)">piros</span> nyilak a gőz kifelé nyomását, a <span style="color:var(--fig-blue)">kék</span> nyilak a külső nyomást (a víz felszínére nehezedő nyomást) jelzik; a nyilak hossza arányos a nyomással. Állítsd be a víz hőmérsékletét és a víz fölötti nyomást! Ha a gőz nyomása kisebb, a buborék összeroppan; ha eléri a külső nyomást, a buborék megmarad, és a víz forr. (A buborék fölötti néhány cm víz nyomása a légnyomáshoz képest nagyon kicsi, ezért elhanyagoltuk.)</figcaption></figure>
+<script>
+(() => {
+  // a vízgőz nyomása (kPa) a hőmérséklet (°C) függvényében, mért adatokra illesztett képlettel
+  const ps = t => 0.133322 * Math.pow(10, t < 100 ? 8.07131 - 1730.63 / (233.426 + t) : 8.14019 - 1810.94 / (244.485 + t));
+  Fig.make('#f-buborek', { x: [-6.4, 6.4], y: [-7.9, 5.2], width: 480,
+    params: { t: { min: 50, max: 125, value: 90, step: 1, label: 't', unit: '°C' },
+              p: { min: 30, max: 220, value: 101, step: 1, label: 'p_\\text{külső}', unit: 'kPa' } } }, (f, p) => {
+    const V = Fig.V, k = 1.5 / 100;                // 1,5 egység nyíl = 100 kPa
+    const pg = ps(p.t), boils = pg >= p.p, r = boils ? 1.1 : 0.6, c = [0, 0];
+    f.rect([-6.2, -4.8], 12.4, 9.6, { fill: 'teal', fillOpacity: 0.14, color: 'none' });
+    f.line([-6.2, 4.8], [6.2, 4.8], { color: 'teal', width: 1.6 });
+    f.text([-6.2, 4.8], '\\text{víz}', { anchor: 'se', offset: 6, size: 14, color: 'teal' });
+    f.circle(c, r, { fill: 'fill', color: 'teal', width: 1.8, dash: boils ? false : '4 3' });
+    // a gőz kifelé nyom
+    for (let a = 0; a < 360; a += 90) { const d = V.polar(1, a); f.arrow(V.mul(d, r), V.mul(d, r + Math.max(0.05, pg * k)), { color: 'red', width: 2.4 }); }
+    // a külső nyomás befelé nyom
+    for (let a = 45; a < 360; a += 90) { const d = V.polar(1, a), e = r + 0.1; f.arrow(V.mul(d, e + p.p * k), V.mul(d, e), { color: 'blue', width: 2.4 }); }
+    f.text([0, -5.6], '\\text{a gőz nyomása: }' + hu(pg, 0) + '\\unit{kPa}', { anchor: 'c', size: 15, color: 'red' });
+    f.text([0, -6.45], '\\text{külső nyomás: }' + p.p + '\\unit{kPa}', { anchor: 'c', size: 15, color: 'blue' });
+    f.text([0, -7.4], boils ? '\\text{a buborék megmarad: a víz forr}' : '\\text{a buborék összeroppan: nem forr}', { anchor: 'c', size: 15 });
+  });
+})();
+</script>
+
+<p>Ebből következik:</p>
+<ul>
+<li>Ha <strong>kisebb a nyomás</strong> a víz fölött, a buborékok <strong>alacsonyabb hőmérsékleten</strong> is megmaradnak: <strong>a forráspont csökken</strong>.</li>
+<li>Ha <strong>nagyobb a nyomás</strong>, a víz csak <strong>magasabb hőmérsékleten forr</strong>.</li>
+</ul>
+
+<figure class="fig" id="f-forraspont"><figcaption>6. ábra. A víz forráspontja a víz fölötti nyomás függvényében. Állítsd be a nyomást a csúszkával! A pontok néhány jellegzetes helyet jelölnek. (A hőmérséklet-tengely $60\unit{^\circ C}$-nál kezdődik.)</figcaption></figure>
+<script>
+(() => {
+  // a víz forráspontja (°C) a nyomás (kPa) függvényében, mért adatokra illesztett képlettel
+  const Tb = pk => { const mm = pk / 0.133322;
+    return mm < 760 ? 1730.63 / (8.07131 - Math.log10(mm)) - 233.426 : 1810.94 / (8.14019 - Math.log10(mm)) - 244.485; };
+  Fig.make('#f-forraspont', { x: [-34, 246], y: [50, 137], width: 560, height: 360,
+    params: { p: { min: 30, max: 220, value: 101, step: 1, label: 'p', unit: 'kPa' } } }, (f, p) => {
+    f.axes({ origin: [0, 60], xrange: [0, 240], yrange: [60, 134], xticks: 50, yticks: 10, grid: [25, 10], zeroTick: true, originLabel: false,
+      xlabel: 'p\\ (\\mathrm{kPa})', ylabel: '\\text{forráspont}\\ (^\\circ\\mathrm{C})' });
+    f.plot(Tb, { domain: [26, 225], color: 'blue', width: 2.6 });
+    const marks = [[33.7, '\\text{Mount Everest}', 'se'], [55, '\\text{Mont Blanc}', 'nw'], [101.3, '\\text{tengerszint}', 'nw'], [200, '\\text{kukta}', 'nw']];
+    for (const [x, name, an] of marks) f.point([x, Tb(x)], { r: 4.5, color: 'fg', label: name, at: an, offset: 6 });
+    const T = Tb(p.p);
+    f.line([p.p, 60], [p.p, T], { color: 'orange', width: 1.4, dash: '5 4' });
+    f.line([0, T], [p.p, T], { color: 'orange', width: 1.4, dash: '5 4' });
+    f.point([p.p, T], { r: 6.5, color: 'orange' });
+    f.text([175, 84], 'p = ' + p.p + '\\unit{kPa}', { anchor: 'c', size: 16 });
+    f.text([175, 75], '\\text{forráspont: }' + hu(T, 0) + '\\unit{^\\circ C}', { anchor: 'c', size: 16, color: 'orange' });
+  });
+})();
+</script>
+
+<p><strong>A hegyen</strong> kisebb a légnyomás, ezért a víz alacsonyabb hőmérsékleten forr. A Mont Blanc csúcsán (4808 m) kb. $84\unit{^\circ C}$-on, a Mount Everesten (8849 m) kb. $72\unit{^\circ C}$-on. Hiába forr a víz, nem elég meleg: a tojás vagy a tészta ott sokkal lassabban fő meg, egy magashegyi táborban a teafőzés sem az igazi.</p>
+<p><strong>A kukta</strong> (gyorsfőző fazék) fedője légmentesen zár. A melegítéskor keletkező gőz nem tud kiszökni, ezért a fazékban a nyomás megnő, kb. a légnyomás kétszeresére. Ekkora nyomáson a víz csak kb. $120\unit{^\circ C}$-on forr. A melegebb vízben az étel sokkal hamarabb megfő. A fedőn lévő szelep engedi ki a fölösleges gőzt, hogy a nyomás ne nőjön veszélyesen nagyra.</p>
+
+<div class="box experiment" data-title="Forralás fecskendőben">
+<p>Szívj fel egy nagy (tű nélküli) orvosi fecskendőbe kb. negyedrészig langyos (kb. $40\unit{^\circ C}$-os) vizet, majd fogd be ujjaddal a fecskendő végét, és húzd ki erősen a dugattyút! A víz fölött a nyomás nagyon lecsökken, és a langyos víz <strong>felforr</strong>: buborékok jelennek meg benne. Ha elengeded a dugattyút, a forrás megszűnik. (Megéget-e ez a „forrásban lévő” víz? Nem, hiszen csak langyos!)</p>
+</div>
+</section>
+
+<section>
+<h2>Lecsapódás, szublimáció és a víz körforgása</h2>
+<p><strong>Lecsapódás</strong> (légnemű → folyékony): ha a vízgőz lehűl, vízcseppek lesznek belőle. Ezt látjuk a hideg italos pohár külsején, a fürdőszoba tükrén, a reggeli harmatban és a felhőkben. Lecsapódáskor a gőz hőt ad le (ezért éget a gőz).</p>
+<p><strong>Szublimáció</strong> (szilárd → légnemű): egyes anyagok folyékony állapot nélkül, közvetlenül gázzá alakulnak. Ilyen a „szárazjég” (fagyott szén-dioxid), amely füstölögve eltűnik, és a jég is: a fagyban kiteregetett vizes ruha előbb megfagy, majd mégis megszárad. A <strong>deszublimáció</strong> ennek fordítottja: a hideg éjszakán a levegő párájából közvetlenül jégkristályok válnak ki. Így keletkezik a <strong>dér</strong> és a <strong>zúzmara</strong>, és a fagyasztó falán a jégréteg.</p>
+
+<p>A természetben a víz állandóan változtatja a halmazállapotát. Ezt nevezzük a <strong>víz körforgásának</strong>:</p>
+
+<figure class="fig" id="f-korforgas"><figcaption>7. ábra. A víz körforgása. A Nap melegétől a tengerek, tavak vize párolog. A gőz a magasban lehűl, és apró cseppekké vagy jégkristályokká csapódik ki: felhő lesz belőle. A csapadék (eső, hó) visszahullik; a hegyeken lehullott hó tavasszal elolvad, és a folyók visszaviszik a vizet a tengerbe.</figcaption></figure>
+<script>
+Fig.make('#f-korforgas', { x: [0, 12], y: [-0.2, 8.3], width: 560 }, f => {
+  // tenger
+  const wavy = [];
+  for (let x = 0; x <= 5.0001; x += 0.1) wavy.push([x, 1.5 + 0.08 * Math.sin(x * 6)]);
+  f.polygon([[0, 0], [5.0, 0], ...wavy.reverse()], { fill: 'blue', fillOpacity: 0.3, color: 'blue', width: 1.4 });
+  f.text([1.8, 0.75], '\\text{tenger}', { anchor: 'c', size: 14, color: 'blue' });
+  // szárazföld és hegy
+  f.polygon([[5.0, 0], [12, 0], [12, 2.6], [11.2, 3.3], [9.6, 5.4], [8.4, 3.6], [7.4, 2.3], [6.0, 1.5], [5.0, 1.5]], { fill: 'green', fillOpacity: 0.25, color: 'green', width: 1.4 });
+  f.polygon([[9.6, 5.4], [9.0, 4.5], [9.4, 4.7], [9.7, 4.4], [10.1, 4.7], [10.35, 4.45]], { fill: 'fill', color: 'muted', width: 1.2 });
+  f.text([10.3, 5.0], '\\text{hó}', { anchor: 'e', offset: 8, size: 14 });
+  // folyó
+  f.curve([[9.3, 4.4], [8.6, 3.3], [7.6, 2.5], [6.0, 1.6], [5.0, 1.55]], { color: 'blue', width: 2.6 });
+  f.text([7.5, 2.4], '\\text{olvadás, folyó}', { anchor: 'se', offset: 6, size: 14, color: 'blue' });
+  // Nap
+  f.circle([0.9, 7.4], 0.5, { fill: 'yellow', fillOpacity: 0.9, color: 'orange', width: 1.4 });
+  for (let k = 0; k < 8; k++) { const a = k * 45 * Math.PI / 180; f.line([0.9 + 0.7 * Math.cos(a), 7.4 + 0.7 * Math.sin(a)], [0.9 + 0.95 * Math.cos(a), 7.4 + 0.95 * Math.sin(a)], { color: 'orange', width: 1.6 }); }
+  // párolgás
+  for (const x of [2.4, 3.3, 4.2]) f.arrow([x, 1.8], [x + 0.5, 4.7], { color: 'red', width: 2, dash: '5 4' });
+  f.text([4.8, 3.3], '\\text{párolgás}', { anchor: 'e', offset: 6, size: 14, color: 'red' });
+  // felhők
+  const cloud = (c, s) => { for (const [dx, dy, r] of [[-0.8, 0, 0.5], [-0.2, 0.25, 0.65], [0.5, 0.15, 0.55], [1.0, -0.05, 0.42]]) f.circle([c[0] + dx * s, c[1] + dy * s], r * s, { fill: 'gray', fillOpacity: 0.35, color: 'muted', width: 1.2 }); };
+  cloud([3.6, 6.0], 1.0); cloud([8.4, 6.9], 1.1);
+  f.text([3.8, 7.0], '\\text{lecsapódás: felhő}', { anchor: 'n', offset: 6, size: 14 });
+  f.arrow([5.3, 6.5], [6.9, 6.9], { color: 'muted', width: 1.8 });
+  // csapadék
+  for (const x of [7.6, 8.2, 8.8, 9.4]) f.line([x, 6.2], [x - 0.3, 5.0 + (x > 9 ? 0.6 : 0)], { color: 'blue', width: 1.6, dash: '4 4' });
+  f.text([10.0, 6.0], '\\text{csapadék}', { anchor: 'e', offset: 6, size: 14, color: 'blue' });
+});
+</script>
+</section>
+
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li><strong>Olvadás</strong> (szilárd → folyékony) és <strong>fagyás</strong> (folyékony → szilárd) ugyanazon a hőmérsékleten, az <strong>olvadásponton</strong> megy végbe. A jégé $0\unit{^\circ C}$.</li>
+<li><strong>Párolgás:</strong> a felszínen, minden hőmérsékleten. <strong>Forrás:</strong> a folyadék belsejében is (buborékok), a <strong>forrásponton</strong>. A vízé normál légnyomáson $100\unit{^\circ C}$. Fordítottjuk a <strong>lecsapódás</strong>.</li>
+<li><strong>Szublimáció:</strong> szilárd → légnemű; <strong>deszublimáció</strong>: légnemű → szilárd (dér).</li>
+<li>Kristályos anyag olvadása és tiszta folyadék forrása közben (állandó nyomáson) a <strong>hőmérséklet nem változik</strong>: a felvett hő a részecskék közti kötéseket bontja fel. A hőmérséklet–idő grafikonon ezek a <strong>vízszintes szakaszok</strong>.</li>
+<li>Fagyáskor és lecsapódáskor az anyag ugyanannyi hőt <strong>ad le</strong>, amennyit olvadáskor, ill. forráskor felvett.</li>
+<li><strong>A párolgás hűt</strong>, mert a leggyorsabb molekulák távoznak. Gyorsabb, ha melegebb a folyadék, nagyobb a felszín, és ha fúj a szél.</li>
+<li><strong>A forráspont függ a nyomástól:</strong> kisebb nyomáson (hegyen) alacsonyabb, nagyobb nyomáson (kuktában) magasabb.</li>
+</ul>
+<table>
+<tr><th>folyamat</th><th>képlet</th><th>víz / jég</th></tr>
+<tr><td>melegítés, hűtés</td><td>$Q = c\cdot m\cdot\Delta T$</td><td>$c_\text{víz} = 4200\unit{\frac{J}{kg\cdot{}^\circ C}}$, $c_\text{jég} = 2100\unit{\frac{J}{kg\cdot{}^\circ C}}$</td></tr>
+<tr><td>olvadás, fagyás</td><td>$Q = L_\text{o}\cdot m$</td><td>$L_\text{o} = 334\unit{kJ/kg}$</td></tr>
+<tr><td>forrás, lecsapódás</td><td>$Q = L_\text{f}\cdot m$</td><td>$L_\text{f} = 2256\unit{kJ/kg}$</td></tr>
+</table>
+<p>Többlépéses feladatnál szakaszonként számolunk (melegítés, halmazállapot-változás, melegítés…), és a végén összeadjuk a hőket.</p>
+</section>
+
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>Ahol kell, használd a következő értékeket: $c_\text{víz} = 4200\unit{J/(kg\cdot{}^\circ C)}$, $c_\text{jég} = 2100\unit{J/(kg\cdot{}^\circ C)}$, $L_\text{o} = 334\unit{kJ/kg}$, $L_\text{f} = 2256\unit{kJ/kg}$.</p>
+
+<div class="exercise" data-difficulty="1" data-title="Melyik halmazállapot-változás?">
+<p>Nevezd meg a halmazállapot-változást, és mondd meg, hogy az anyag közben hőt vesz fel vagy ad le!</p>
+<p>a) Eső után felszárad a tócsa. b) A hűtőből kivett üdítős üveg kívül bepárásodik. c) Tavasszal megolvad a jégcsap az ereszen. d) Hideg reggelen dér lepi be az autó szélvédőjét. e) A tó vize télen befagy.</p>
+<details class="hint"><p>Mindegyiknél nézd meg, melyik halmazállapotból melyikbe jut az anyag, és használd az 1. ábrát!</p></details>
+<details class="solution">
+<p>a) Párolgás (folyékony → légnemű), hőt vesz fel.</p>
+<p>b) Lecsapódás: a levegő vízgőze a hideg üvegen vízcseppekké alakul (légnemű → folyékony), hőt ad le. (Az üdítő nem szivárog ki az üvegből!)</p>
+<p>c) Olvadás (szilárd → folyékony), hőt vesz fel.</p>
+<p>d) Deszublimáció: a levegő vízgőzéből közvetlenül jégkristályok lesznek (légnemű → szilárd), hőt ad le.</p>
+<p>e) Fagyás (folyékony → szilárd), hőt ad le.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Az ón lehűlése">
+<p>Olvadt ónt hagyunk lehűlni. A hőmérsékletét az idő függvényében mutatja a grafikon.</p>
+<figure class="fig" id="f-on"><figcaption>8. ábra. Az olvadt ón hőmérséklete hűlés közben.</figcaption></figure>
+<script>
+Fig.make('#f-on', { x: [-3.0, 17.6], y: [-40, 350], width: 480, height: 330 }, f => {
+  f.axes({ xrange: [0, 17.1], xticks: 1, yticks: 100, grid: [1, 50], xtickFormat: v => v % 2 ? '' : String(v), xlabel: '\\text{idő (min)}', ylabel: '\\text{hőmérséklet}\\ (^\\circ\\mathrm{C})' });
+  const k1 = Math.log(280 / 212) / 3;
+  const T = t => t < 3 ? 20 + 280 * Math.exp(-k1 * t) : t < 9 ? 232 : 20 + 212 * Math.exp(-0.1 * (t - 9));
+  f.plot(T, { domain: [0, 3], color: 'blue', width: 2.6 });
+  f.line([3, 232], [9, 232], { color: 'blue', width: 2.6 });
+  f.plot(T, { domain: [9, 15], color: 'blue', width: 2.6 });
+  f.line([0, 232], [3, 232], { color: 'muted', width: 1.2, dash: '4 4' });
+  f.text([0, 232], '232', { anchor: 'w', offset: 9, size: 13 });
+});
+</script>
+<p>a) Mennyi az ón olvadáspontja? b) Mennyi ideig tartott a dermedés (fagyás)? c) Milyen halmazállapotú az ón a 2. és a 12. percben?</p>
+<div class="check" data-answer="232" data-tol="0.5%" data-unit="^\circ\mathrm{C}" data-label="a)"></div>
+<div class="check" data-answer="6" data-tol="2%" data-unit="\mathrm{min}" data-label="b)"></div>
+<details class="hint"><p>Keresd meg a grafikon vízszintes szakaszát: mikor kezdődik, és mikor ér véget?</p></details>
+<details class="solution">
+<p>a) A vízszintes szakasz $232\unit{^\circ C}$-on van: ez az ón olvadáspontja (és fagyáspontja).</p>
+<p>b) A vízszintes szakasz a 3. perctől a 9. percig tart: a dermedés $9 - 3 = 6$ percig tartott. Közben az ón hőt adott le, mégsem hűlt.</p>
+<p>c) A 2. percben még folyékony (a dermedés előtt), a 12. percben már szilárd (a dermedés után).</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Jégkockák">
+<p>Mennyi hő kell 250 g $0\unit{^\circ C}$-os jég megolvasztásához?</p>
+<div class="check" data-answer="83.5" data-tol="1%" data-unit="\mathrm{kJ}" data-label="Q ="></div>
+<details class="hint"><p>Váltsd át a tömeget kilogrammra, és használd a $Q = L_\text{o}\cdot m$ képletet.</p></details>
+<details class="solution">
+<p>$m = 250\unit{g} = 0{,}25\unit{kg}$.</p>
+$$Q = L_\text{o}\cdot m = 334\unit{\frac{kJ}{kg}}\cdot 0{,}25\unit{kg} = 83{,}5\unit{kJ}.$$
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Mennyi víz forrt el?">
+<p>Egy fazék forrásban lévő vízzel $564\unit{kJ}$ hőt közlünk. Hány kilogramm víz forr el ezalatt?</p>
+<div class="check" data-answer="0.25" data-tol="1%" data-unit="\mathrm{kg}" data-label="m ="></div>
+<details class="hint"><p>A $Q = L_\text{f}\cdot m$ képletből fejezd ki $m$-et: osztani kell.</p></details>
+<details class="solution">
+<p>A víz már forr, tehát az összes hő az elforraláshoz kell. $Q = L_\text{f}\cdot m$-ből:</p>
+$$m = \frac{Q}{L_\text{f}} = \frac{564\unit{kJ}}{2256\unit{kJ/kg}} = 0{,}25\unit{kg}.$$
+<p>Negyed kilogramm, azaz kb. negyed liter víz forrt el.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Ólom vagy jég?">
+<p>Melyikhez kell több hő: 1 kg olvadásponton lévő ólom vagy 1 kg $0\unit{^\circ C}$-os jég megolvasztásához? Hányszor többhöz?</p>
+<div class="check" data-answer="14.5" data-tol="2%" data-label="\text{arány:}"></div>
+<details class="hint"><p>Keresd ki a táblázatból a két olvadáshőt!</p></details>
+<details class="solution">
+<p>1 kg megolvasztásához éppen az olvadáshőnyi hő kell: ólom $23\unit{kJ}$, jég $334\unit{kJ}$. A jéghez kell több, mégpedig $334 : 23 \approx 14{,}5$-szer annyi.</p>
+<p>(Az ólom olvadáspontja viszont sokkal magasabb: $327\unit{^\circ C}$. Ahhoz, hogy szobahőmérsékletről odáig melegítsük, még sok hő kell.)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Hideg jégből langyos víz">
+<p>Mennyi hő kell ahhoz, hogy 0,5 kg $-10\unit{^\circ C}$-os jégből $20\unit{^\circ C}$-os víz legyen?</p>
+<div class="check" data-answer="219.5" data-tol="1%" data-unit="\mathrm{kJ}" data-label="Q ="></div>
+<details class="hint"><p>Három lépés: a jég melegítése $0\unit{^\circ C}$-ra, az olvadás, majd a víz melegítése $20\unit{^\circ C}$-ra. Rajzold fel a hőmérséklet–idő grafikont!</p></details>
+<details class="solution">
+<p><strong>1. A jég melegítése</strong> $-10\unit{^\circ C}$-ról $0\unit{^\circ C}$-ra, tehát $\Delta T = 10\unit{^\circ C}$:</p>
+$$Q_1 = 2100\cdot 0{,}5\cdot 10\unit{J} = 10\,500\unit{J} = 10{,}5\unit{kJ}.$$
+<p><strong>2. Olvadás:</strong> $Q_2 = 334\unit{kJ/kg}\cdot 0{,}5\unit{kg} = 167\unit{kJ}$.</p>
+<p><strong>3. A víz melegítése</strong> $0\unit{^\circ C}$-ról $20\unit{^\circ C}$-ra:</p>
+$$Q_3 = 4200\cdot 0{,}5\cdot 20\unit{J} = 42\,000\unit{J} = 42\unit{kJ}.$$
+<p><strong>Összesen:</strong> $Q = 10{,}5 + 167 + 42 = 219{,}5\unit{kJ}$. A legtöbb hő most is a halmazállapot-változáshoz kell.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Főzés hegyen és kuktában">
+<p>a) Egy hegyi menedékházban a víz $90\unit{^\circ C}$-on forr. Miért tart itt tovább megfőzni egy tojást, mint otthon, a tengerszint közelében? Segít-e, ha nagyobbra állítjuk a lángot?</p>
+<p>b) Miért fő meg az étel hamarabb a kuktában?</p>
+<p>c) A fagyos tavaszi éjszakákon a gyümölcsösöket néha vízzel permetezik. Miért védi ez a virágokat?</p>
+<details class="hint"><p>a) Mitől függ a forráspont? Mi történik a forrásban lévő víz hőmérsékletével, ha erősebben melegítjük? c) Fagyáskor a víz hőt ad le vagy vesz fel?</p></details>
+<details class="solution">
+<p>a) Fent kisebb a légnyomás, ezért a víz alacsonyabb hőmérsékleten forr: a forrásban lévő víz itt csak $90\unit{^\circ C}$-os, nem $100\unit{^\circ C}$-os. A hidegebb vízben a tojás lassabban fő meg. A nagyobb láng nem segít: a forrásban lévő víz hőmérséklete nem nő, a víz csak gyorsabban forr el.</p>
+<p>b) A kukta légmentesen zár, a gőz nem tud távozni, így benne a nyomás nagyobb, mint a légnyomás. Nagyobb nyomáson a víz magasabb hőmérsékleten (kb. $120\unit{^\circ C}$-on) forr, és a melegebb vízben gyorsabban fő meg az étel.</p>
+<p>c) A ráfagyó víz fagyás közben hőt ad le (kilogrammonként $334\unit{kJ}$-t), és amíg fagy, hőmérséklete $0\unit{^\circ C}$ marad. Ezért a permetezést egész éjjel folytatni kell: amíg újabb és újabb víz fagy rá, a jégréteggel bevont virág nem hűl $0\unit{^\circ C}$ alá, és nem fagy el, pedig a levegő hidegebb. (Ha abbahagynák, a már megfagyott jég is lehűlne a levegő hőmérsékletére, és a virág elfagyna.)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Az elfelejtett vízforraló">
+<p>Egy vízforralóban 1,5 kg $20\unit{^\circ C}$-os víz van. A forraló másodpercenként $2000\unit{J}$ hőt ad át a víznek (a veszteségektől tekintsünk el).</p>
+<p>a) Hány másodperc alatt kezd forrni a víz? b) Ha a forraló nem kapcsolna ki, a forrás kezdete után mennyi idő alatt forrna el a víz fele?</p>
+<div class="check" data-answer="252" data-tol="1%" data-unit="\mathrm{s}" data-label="a)"></div>
+<div class="check" data-answer="846" data-tol="1%" data-unit="\mathrm{s}" data-label="b)"></div>
+<details class="hint"><p>Számold ki mindkét esetben a szükséges hőt joule-ban, majd oszd el a másodpercenként átadott $2000\unit{J}$-lal.</p></details>
+<details class="solution">
+<p>a) Felmelegítés $20\unit{^\circ C}$-ról $100\unit{^\circ C}$-ra, tehát $\Delta T = 80\unit{^\circ C}$:</p>
+$$Q_1 = 4200\cdot 1{,}5\cdot 80\unit{J} = 504\,000\unit{J}.$$
+<p>Ehhez $504\,000 : 2000 = 252\unit{s}$ kell, ez 4 perc 12 másodperc.</p>
+<p>b) A víz fele $0{,}75\unit{kg}$. Az elforralásához:</p>
+$$\begin{aligned} Q_2 &= L_\text{f}\cdot m = 2\,256\,000\unit{\frac{J}{kg}}\cdot 0{,}75\unit{kg}\\ &= 1\,692\,000\unit{J}.\end{aligned}$$
+<p>Ehhez $1\,692\,000 : 2000 = 846\unit{s}$ kell, ez 14,1 perc. A víz felének elforralása több mint háromszor annyi ideig tart, mint a felforralás! Ezért kapcsol ki a vízforraló automatikusan.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Jégkocka a limonádéban">
+<p>0,5 kg $30\unit{^\circ C}$-os limonádéba (vegyük víznek) 0,1 kg $0\unit{^\circ C}$-os jeget teszünk. A jég mind elolvad. Hány fokos lesz a limonádé, ha a környezettel nincs hőcsere?</p>
+<div class="check" data-answer="11.7" data-tol="2%" data-unit="^\circ\mathrm{C}" data-label="\text{végső hőmérséklet:}"></div>
+<details class="hint"><p>Gondold el két lépésben! 1. Mennyi hőt adna le a limonádé, ha $0\unit{^\circ C}$-ra hűlne? Ebből mennyi kell a jég megolvasztásához? 2. A megmaradt hő az egész 0,6 kg $0\unit{^\circ C}$-os vizet melegíti: mennyivel?</p></details>
+<details class="solution">
+<p>A leadott hő egyenlő a felvett hővel. Képzeletben két lépésben gondolkodunk.</p>
+<p><strong>1. lépés.</strong> Ha a limonádé $30\unit{^\circ C}$-ról $0\unit{^\circ C}$-ra hűlne, ennyi hőt adna le:</p>
+$$Q_\text{le} = 4200\cdot 0{,}5\cdot 30\unit{J} = 63\,000\unit{J}.$$
+<p>A jég megolvasztásához ebből ennyi kell:</p>
+$$Q_\text{o} = 334\,000\unit{\frac{J}{kg}}\cdot 0{,}1\unit{kg} = 33\,400\unit{J}.$$
+<p>Ez kevesebb, tehát a jég valóban mind elolvad, és marad $63\,000 - 33\,400 = 29\,600\unit{J}$.</p>
+<p><strong>2. lépés.</strong> Most $0{,}5 + 0{,}1 = 0{,}6\unit{kg}$, $0\unit{^\circ C}$-os vizünk van, és ez kapja meg a maradék $29\,600\unit{J}$-t:</p>
+$$\Delta T = \frac{Q}{c\cdot m} = \frac{29\,600}{4200\cdot 0{,}6}\unit{^\circ C} \approx 11{,}7\unit{^\circ C}.$$
+<p>A limonádé kb. $11{,}7\unit{^\circ C}$-os lesz. Ellenőrzés: a limonádé $30 - 11{,}7 = 18{,}3\unit{^\circ C}$-ot hűlt, ezalatt $4200\cdot 0{,}5\cdot 18{,}3 \approx 38\,400\unit{J}$-t adott le. A jég $33\,400\unit{J}$-t vett fel olvadáskor, és olvadékvize $4200\cdot 0{,}1\cdot 11{,}7\approx 4900\unit{J}$-t melegedéskor; összesen kb. $38\,300\unit{J}$. ✓ (A kis eltérés a kerekítésből adódik.)</p>
+<p>Figyeld meg: a $0{,}1\unit{kg}$ jég megolvasztása több hőt vett el, mint az olvadékvíz melegítése. A jég elsősorban az olvadáshője miatt hűt ilyen jól.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="5" data-title="Gőz olvasztja a jeget">
+<p>0,2 kg $100\unit{^\circ C}$-os gőzt sok $0\unit{^\circ C}$-os jégre vezetünk. A gőz lecsapódik, és a keletkező víz $0\unit{^\circ C}$-ra hűl. Hány kilogramm jeget olvaszt meg?</p>
+<div class="check" data-answer="1.60" data-tol="1%" data-unit="\mathrm{kg}" data-label="m ="></div>
+<details class="hint"><p>Számold ki, mennyi hőt ad le a gőz összesen (lecsapódás + lehűlés $0\unit{^\circ C}$-ra). Ez a hő olvasztja a jeget: $m = Q : L_\text{o}$.</p></details>
+<details class="solution">
+<p><strong>A gőz által leadott hő.</strong> Lecsapódás:</p>
+$$Q_1 = 2256\unit{\frac{kJ}{kg}}\cdot 0{,}2\unit{kg} = 451{,}2\unit{kJ}.$$
+<p>A $100\unit{^\circ C}$-os víz lehűlése $0\unit{^\circ C}$-ra:</p>
+$$Q_2 = 4200\cdot 0{,}2\cdot 100\unit{J} = 84\,000\unit{J} = 84\unit{kJ}.$$
+<p>Összesen: $Q = 451{,}2 + 84 = 535{,}2\unit{kJ}$.</p>
+<p><strong>A megolvadt jég:</strong></p>
+$$m = \frac{Q}{L_\text{o}} = \frac{535{,}2\unit{kJ}}{334\unit{kJ/kg}} \approx 1{,}60\unit{kg}.$$
+<p>A 0,2 kg gőz tehát kb. nyolcszor akkora tömegű jeget olvaszt meg, mint a saját tömege.</p>
+</details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

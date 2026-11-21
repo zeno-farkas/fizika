@@ -1,0 +1,813 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emelő, forgatónyomaték és egyszerű gépek</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvények a lecke ábráihoz.
+// hu(x, d): szám tizedesvesszővel, TeX-hez (2{,}5)
+window.hu = (x, d = 0) => x.toFixed(d).replace('.', '{,}');
+window.huTxt = (x, d = 0) => x.toFixed(d).replace('.', ',');
+// függő nehezékek (1 N-os korongok): p = a kampó felső pontja, n darab
+window.weights = (f, p, n, o = {}) => {
+  const w = o.w || 0.8, h = o.h || 0.42, gap = o.gap || 0.08;
+  f.line(p, [p[0], p[1] - 0.45], { width: 1.5 });
+  let y = p[1] - 0.45;
+  for (let i = 0; i < n; i++) {
+    f.rect([p[0] - w / 2, y - h], w, h, { fill: 'gray', fillOpacity: 0.55, width: 1.4 });
+    y -= h + gap;
+  }
+  return y;
+};
+</script>
+</head>
+<body data-lesson="L1-mech-10-emelo-egyszeru-gepek">
+<article class="lesson">
+
+<section>
+<h2>Adj egy szilárd pontot…</h2>
+<p>„Adjatok egy szilárd pontot, és kimozdítom a Földet!” – mondta állítólag az ókori görög tudós, <strong>Arkhimédész</strong>. Nagyzolásnak hangzik, de van benne igazság: egy elég hosszú rúddal és egy jó alátámasztással egy kisgyerek is megemel egy autót.</p>
+<p>A játszótéren is tapasztaltad már: a libikókán egy könnyebb gyerek is felemelheti a nehezebbet, ha messzebb ül a középtől. A beragadt csavart is könnyebb kicsavarni hosszú csavarkulccsal, mint rövid nyelűvel. Mi a titok? És van-e ára annak, hogy kisebb erővel boldogulunk?</p>
+<p>Ebben a leckében megtanuljuk:</p>
+<ul>
+  <li>mi a <strong>forgástengely</strong> és az <strong>erőkar</strong>, és mitől függ egy erő forgató hatása,</li>
+  <li>mi a <strong>forgatónyomaték</strong> ($M = F\cdot k$),</li>
+  <li>mikor van egyensúlyban egy <strong>emelő</strong>, és mi a különbség az <strong>egykarú</strong> és a <strong>kétkarú</strong> emelő között,</li>
+  <li>hogyan működik az <strong>állócsiga</strong>, a <strong>mozgócsiga</strong>, a <strong>lejtő</strong> és a <strong>csavar</strong>,</li>
+  <li>miért igaz minden ilyen eszközre: <strong>amit erőben nyerünk, azt úton elveszítjük</strong>.</li>
+</ul>
+<p>Az olyan eszközöket, amelyekkel kisebb erővel, kényelmesebb irányban vagy más helyen kifejtett erővel végezhetünk el egy feladatot, <strong>egyszerű gépeknek</strong> nevezzük.</p>
+</section>
+
+<section>
+<h2>Mitől függ a forgató hatás?</h2>
+<h3>A csavarkulcs</h3>
+<p>Egy kerékpár beragadt anyáját akarod kicsavarni. A csavarkulcs nyelét a feje közelében vagy a végén érdemes megfogni? Próbáld ki az ábrán: válaszd meg, milyen messze fogod meg a kulcsot az anya közepétől, és nézd meg, mekkora erő kell az anya kilazításához!</p>
+
+<figure class="fig" id="f-kulcs"><figcaption>1. ábra. Csavarkulcs felülről nézve. Az anya a közepén levő pont, a <em>forgástengely</em> körül fordul el; a kilazításhoz az óramutató járásával ellentétesen kell elforgatni (szürke ív). Megmértük, mekkora erő kell ennek a beragadt anyának a kilazításához, ha a kulcsot különböző helyeken fogjuk meg. A <span style="color:var(--fig-red)">piros</span> nyíl a mért erő; a hossza az erő nagyságával arányos. Minél messzebb fogjuk meg a kulcsot, annál kisebb erő is elég: kétszer messzebb fele akkora, négyszer messzebb negyed akkora. Az erő és a távolság szorzata minden mérésben ugyanannyi lett. (A szorzat N·m mértékegységét mindjárt megismerjük.)</figcaption></figure>
+<script>
+Fig.make('#f-kulcs', { x: [-9, 47], y: [-8.4, 15.4], width: 560,
+  params: { k: { min: 10, max: 40, value: 20, step: 5, label: 'k', unit: 'cm' } } }, (f, p) => {
+  const V = Fig.V, k = p.k, F = 2400 / k;
+  // egész erőnél pontos érték, különben kerekítve (pl. k = 35 cm → F ≈ 68,6 N)
+  const exact = Number.isInteger(F), rel = exact ? ' = ' : ' \\approx ', Fs = exact ? String(F) : hu(F, 1);
+  // kulcs feje és nyele, anya
+  f.polygon([[2.6, -1.1], [44, -1.1], [44, 1.1], [2.6, 1.1]], { fill: 'gray', fillOpacity: 0.25, width: 1.6 });
+  f.circle([0, 0], 3.4, { fill: 'gray', fillOpacity: 0.25, width: 1.8 });
+  f.polygon([0, 1, 2, 3, 4, 5].map(i => V.polar(2.1, 30 + 60 * i)), { fill: 'fill', width: 1.5 });
+  f.point([0, 0], { r: 4 });
+  // forgásirány: lazítás = az óramutató járásával ellentétes (felülről nézve)
+  f.arc([0, 0], 5.2, 140, 235, { color: 'muted', width: 1.6, arrow: true });
+  f.text([0, 3.4], '\\text{tengely}', { anchor: 'n', size: 13, color: 'muted', offset: 4 });
+  // a fogás helye és az erő (1 egység = 20 N); a kulcs végét felfelé (a rajzon) toljuk
+  f.dim([0, -3.6], [k, -3.6], 'k = ' + k + '\\unit{cm}', { offset: -1.2 });
+  f.line([k, -1.1], [k, -3.6], { color: 'muted', width: 1, dash: '3 3' });
+  f.arrow([k, 1.2], [k, 1.2 + F / 20], { color: 'red', width: 3 });
+  f.text([k, 1.2 + F / 40], 'F' + rel + Fs + '\\unit{N}', { anchor: k > 25 ? 'w' : 'e', color: 'red', offset: 10, size: 15 });
+  f.text([46.5, 13.6], 'F\\cdot k' + rel + Fs + '\\unit{N}\\cdot' + hu(k / 100, 2) + '\\unit{m}' + rel + '24\\unit{N\\cdot m}', { anchor: 'w', size: 15, bg: true });
+});
+</script>
+
+<p>A forgató hatás tehát két dologtól függ: <strong>mekkora az erő</strong>, és <strong>milyen messze hat a tengelytől</strong>. Ugyanezt tapasztalod az ajtónál: a kilincsnél (messze a zsanértól) könnyen kinyílik, a zsanér mellett alig tudod elfordítani.</p>
+
+<div class="box def" data-title="Forgástengely, erőkar">
+<p>A <strong>forgástengely</strong> az a (képzeletbeli) egyenes, amely körül a test elfordul: a csavarkulcsnál az anya közepe, az ajtónál a zsanérok vonala, a libikókánál az alátámasztás.</p>
+<p>Az <strong>erőkar</strong> a forgástengely és az erő <a href="L1-mech-04-kolcsonhatas-ero.html">hatásvonala</a> közötti (legrövidebb) távolság. Jele $k$. Ha az erő merőleges a rúdra, akkor az erőkar egyszerűen a tengely és a támadáspont távolsága.</p>
+</div>
+
+<h3>Ha ferdén húzzuk</h3>
+<p>Miért kell a definícióban a <em>hatásvonal</em>? Mert nem mindegy, milyen irányban húzzuk a kulcsot. Ha a nyél irányában húzzuk (a tengelytől el), az anya egyáltalán nem fordul. A legjobb a nyélre merőlegesen húzni.</p>
+
+<figure class="fig" id="f-ferde"><figcaption>2. ábra. 50 N-os erő hat a csavarkulcsra, a tengelytől 30 cm-re. Változtasd az erő irányát! A szaggatott vonal az erő hatásvonala, a <span style="color:var(--fig-purple)">lila</span> szakasz az erőkar: a tengelyből a hatásvonalra bocsátott merőleges. Az erőkar akkor a legnagyobb (30 cm), ha az erő merőleges a nyélre; ferde erőnél kisebb, ezért kisebb a forgató hatás is.</figcaption></figure>
+<script>
+Fig.make('#f-ferde', { x: [-10, 46], y: [-17, 23], width: 520,
+  params: { a: { min: 30, max: 150, value: 60, step: 5, label: '\\alpha', unit: '°' } } }, (f, p) => {
+  const V = Fig.V, O = [0, 0], A = [30, 0], d = V.polar(1, -p.a);
+  f.polygon([[2.6, -1.1], [36, -1.1], [36, 1.1], [2.6, 1.1]], { fill: 'gray', fillOpacity: 0.25, width: 1.6 });
+  f.circle(O, 3.4, { fill: 'gray', fillOpacity: 0.25, width: 1.8 });
+  f.polygon([0, 1, 2, 3, 4, 5].map(i => V.polar(2.1, 30 + 60 * i)), { fill: 'fill', width: 1.5 });
+  f.point(O, { r: 4 });
+  // hatásvonal
+  const t0 = -V.dot(A, d);                      // a merőleges talppontja: A + t0·d
+  const foot = V.add(A, V.mul(d, t0));
+  f.line(V.add(A, V.mul(d, Math.min(t0, 0) - 2)), V.add(A, V.mul(d, Math.max(t0 + 5, 16))), { color: 'muted', width: 1.2, dash: '6 5' });
+  // erőkar
+  const k = 30 * Math.sin(p.a * Math.PI / 180), kc = Math.round(k);   // erőkar egész cm-re kerekítve
+  const rel = Math.abs(k - kc) < 1e-6 ? ' = ' : ' \\approx ';
+  f.line(O, foot, { color: 'purple', width: 3 });
+  if (Math.abs(p.a - 90) > 0.1) f.rightAngle(foot, O, V.add(foot, d), { color: 'purple' });
+  f.text(V.mid(O, foot), 'k', { anchor: V.perp(V.norm(V.sub(foot, O))).map(x => -x), color: 'purple', offset: 8 });
+  // erő
+  f.arrow(A, V.add(A, V.mul(d, 12)), { color: 'red', width: 3, label: '\\vec F', at: 'end' });
+  f.angle(A, [40, 0], V.add(A, d), { label: '\\alpha', r: 4.5, labelR: 6.6 });
+  f.text([45.5, 21.5], 'k' + rel + kc + '\\unit{cm}', { anchor: 'w', size: 15, color: 'purple', bg: true });
+  f.text([45.5, 18.5], 'M' + rel + '50\\unit{N}\\cdot ' + hu(kc / 100, 2) + '\\unit{m} = ' + hu(0.5 * kc, kc % 2 ? 1 : 0) + '\\unit{N\\cdot m}', { anchor: 'w', size: 15, bg: true });
+});
+</script>
+
+<h3>A forgatónyomaték</h3>
+<p>Az 1. ábra méréseiben (és a 4. ábra emelőjén is, lásd lejjebb) ugyanazt a forgató hatást mindig ugyanakkora szorzat adta: kisebb erő nagyobb erőkaron ugyanúgy forgat, mint nagyobb erő kisebb erőkaron, ha az erő és az erőkar szorzata ugyanannyi. A forgató hatást ezért ezzel a szorzattal mérjük.</p>
+
+<div class="box def" data-title="Forgatónyomaték">
+<p>Az erő <strong>forgatónyomatéka</strong> az erő nagyságának és az erőkarnak a szorzata:</p>
+$$M = F\cdot k.$$
+<p>Jele $M$, mértékegysége a <strong>newtonméter</strong>: $1\unit{N\cdot m}$ (1 N erő 1 m-es erőkaron). A forgatónyomaték megmutatja, mennyire erősen forgat egy erő egy tengely körül.</p>
+</div>
+
+<p>A forgatónyomatéknak <em>iránya</em> is van: egy erő forgathat az óramutató járásával ellentétes irányba (az 1. ábrán így lazítjuk az anyát), vagy azzal egyező irányba (így húzzuk meg).</p>
+
+<div class="box example" data-title="Meghúzzuk a csavart">
+<p>Egy autó kerékcsavarját $100\unit{N\cdot m}$ nyomatékkal kell meghúzni. a) Mekkora erővel kell nyomni a $40\unit{cm}$ hosszú kulcs végét? b) Mekkora erő kellene, ha csak a kulcs közepét fognánk meg?</p>
+<p><strong>Megoldás.</strong> a) Az erőkar $k = 40\unit{cm} = 0{,}4\unit{m}$ (a nyélre merőlegesen nyomunk). Az $M = F\cdot k$ képletből <a href="L1-mat-03-kepletek-atrendezese.html">kifejezve</a> az erőt:</p>
+$$F = \frac{M}{k} = \frac{100\unit{N\cdot m}}{0{,}4\unit{m}} = 250\unit{N}.$$
+<p>b) Fele akkora erőkarhoz kétszer akkora erő kell: $F = 100\unit{N\cdot m} : 0{,}2\unit{m} = 500\unit{N}$. Adott nyomatéknál az erő és az erőkar <a href="L1-mat-02-aranyossag-grafikon.html">fordítottan arányos</a>.</p>
+</div>
+
+<div class="box warn">
+<p><strong>A forgatónyomaték nem erő.</strong> Mértékegysége sem N, hanem N·m. Ugyanakkora erőnek lehet kicsi és nagy forgatónyomatéka is, attól függően, hol és milyen irányban hat.</p>
+<p><strong>Az erőkar nem mindig a rúd hossza!</strong> Ferde erőnél az erőkar a tengely és a <em>hatásvonal</em> távolsága, ami kisebb, mint a támadáspont távolsága (2. ábra). Ha a hatásvonal átmegy a tengelyen, az erőkar nulla, és az erő egyáltalán nem forgat.</p>
+</div>
+</section>
+
+<section>
+<h2>Az emelő egyensúlya</h2>
+<h3>A libikóka</h3>
+<p>A libikókán két gyerek ül. Mindkettő a súlyával nyomja a deszkát: a bal oldali gyerek az óramutatóval ellentétes irányba forgatja, a jobb oldali az óramutatóval egyezőbe. Melyik „győz”? Próbáld ki!</p>
+
+<figure class="fig" id="f-libikoka"><figcaption>3. ábra. Libikóka. Állítsd be a gyerekek tömegét és azt, hogy milyen messze ülnek a tengelytől! A <span style="color:var(--fig-red)">piros</span> nyilak a gyerekek súlyát mutatják ($G = m\cdot 10\unit{N/kg}$). A libikóka akkor marad vízszintesen, ha a két oldal forgatónyomatéka egyenlő; különben a nagyobb nyomatékú oldal lebillen. (Kezdőállásban: $400\unit{N}\cdot 1{,}5\unit{m} = 300\unit{N}\cdot 2\unit{m}$.)</figcaption></figure>
+<script>
+Fig.make('#f-libikoka', { x: [-4.4, 4.4], y: [-0.5, 6.2], width: 560,
+  params: { m1: { min: 20, max: 60, value: 40, step: 5, label: 'm_\\text{bal}', unit: 'kg' },
+            k1: { min: 0.5, max: 3, value: 1.5, step: 0.25, label: 'k_\\text{bal}', unit: 'm', format: v => huTxt(v, 2) },
+            m2: { min: 20, max: 60, value: 30, step: 5, label: 'm_\\text{jobb}', unit: 'kg' },
+            k2: { min: 0.5, max: 3, value: 2, step: 0.25, label: 'k_\\text{jobb}', unit: 'm', format: v => huTxt(v, 2) } } }, (f, p) => {
+  const V = Fig.V, P = [0, 2.4];
+  const G1 = p.m1 * 10, G2 = p.m2 * 10, M1 = G1 * p.k1, M2 = G2 * p.k2;
+  const th = Math.abs(M1 - M2) < 1e-6 ? 0 : (M1 > M2 ? 7 : -7);
+  f.ground([-4.4, 0], [4.4, 0]);
+  f.polygon([[-0.7, 0], [0.7, 0], P], { fill: 'brown', fillOpacity: 0.3, width: 1.6 });
+  const B = s => V.add(P, V.rot([s, 0.09], th));          // pont a deszka tetején
+  f.polygon([[-3.6, 0], [3.6, 0], [3.6, 0.18], [-3.6, 0.18]].map(q => V.add(P, V.rot(q, th))), { fill: 'yellow', fillOpacity: 0.5, width: 1.5 });
+  f.point(P, { r: 4 });
+  const kid = (s, m, col) => {
+    const h = 0.5 + (m - 20) / 40 * 0.6;
+    const c = V.add(B(s), V.rot([0, 0.09 + h / 2], th));
+    f.box(c, 1.0, h, { angle: th, fill: col, fillOpacity: 0.35 });
+    f.text(c, m + '\\unit{kg}', { size: 13 });
+    const q = B(s);
+    f.arrow(q, [q[0], q[1] - m * 10 / 300], { color: 'red', width: 2.6 });
+    f.text([q[0], q[1] - m * 10 / 300], m * 10 + '\\unit{N}', { anchor: s < 0 ? 'w' : 'e', color: 'red', size: 14, offset: 8 });
+    return q;
+  };
+  const q1 = kid(-p.k1, p.m1, 'orange'), q2 = kid(p.k2, p.m2, 'green');
+  // erőkarok (vízszintes távolságok)
+  f.line([0, 2.6], [0, 4.6], { color: 'muted', width: 1, dash: '3 3' });
+  f.dim([0, 4.4], [q1[0], 4.4], 'k_\\text{bal}', { offset: 0, labelAt: 'n' });
+  f.dim([0, 4.4], [q2[0], 4.4], 'k_\\text{jobb}', { offset: 0, labelAt: 'n' });
+  f.text([-4.2, 5.8], 'M_\\text{bal} = ' + hu(M1, Number.isInteger(M1) ? 0 : 1) + '\\unit{N\\cdot m}', { anchor: 'e', size: 15, color: M1 > M2 ? 'red' : 'fg' });
+  f.text([4.2, 5.8], 'M_\\text{jobb} = ' + hu(M2, Number.isInteger(M2) ? 0 : 1) + '\\unit{N\\cdot m}', { anchor: 'w', size: 15, color: M2 > M1 ? 'red' : 'fg' });
+  const msg = th === 0 ? '\\text{egyensúly}' : (th > 0 ? '\\text{a bal oldal lebillen}' : '\\text{a jobb oldal lebillen}');
+  f.text([0, 5.8], msg, { size: 15, color: th === 0 ? 'green' : 'red', anchor: 's', offset: 4 });
+});
+</script>
+
+<p>A bal oldali gyerek forgatónyomatéka $M_\text{bal} = G_\text{bal}\cdot k_\text{bal}$, a jobb oldalié $M_\text{jobb} = G_\text{jobb}\cdot k_\text{jobb}$. Nem az számít, ki a nehezebb, hanem az, <em>melyik nyomaték nagyobb</em>. Egy könnyebb gyerek ezért egyensúlyt tarthat egy nehezebbel, ha messzebb ül.</p>
+
+<h3>Mérés kétkarú emelőn</h3>
+<p>Ellenőrizzük ezt méréssel! Egy könnyű rudat a közepén átfúrunk, és egy állványra akasztjuk úgy, hogy körülötte szabadon elforduljon. A rúdon 10 cm-enként lyukak vannak; ezekbe akaszthatunk 1 N súlyú (100 g-os) nehezékeket. Üresen a rúd vízszintesen áll.</p>
+
+<figure class="fig" id="f-meres"><figcaption>4. ábra. Tanulókísérleti emelő. A tengelytől balra 30 cm-re 2 db, jobbra 20 cm-re 3 db 1 N-os nehezék lóg. A rúd vízszintesen egyensúlyban marad: $2\unit{N}\cdot 0{,}3\unit{m} = 3\unit{N}\cdot 0{,}2\unit{m}$.</figcaption></figure>
+<script>
+Fig.make('#f-meres', { x: [-6.6, 6.6], y: [-4.6, 2.4], width: 520 }, f => {
+  // állvány
+  f.ground([-1.6, -4.3], [1.6, -4.3]);
+  f.line([0, -4.3], [0, 0], { width: 3, color: 'muted' });
+  // rúd
+  f.rect([-5.7, -0.15], 11.4, 0.3, { fill: 'yellow', fillOpacity: 0.45, width: 1.5 });
+  for (let i = -5; i <= 5; i++) {
+    f.circle([i, 0], 0.07, { width: 1, fill: 'fill' });
+    if (i !== 0) f.text([i, 0.15], String(Math.abs(i * 10)), { anchor: 'n', size: 12, color: 'muted', offset: 4 });
+  }
+  f.text([5.9, 0.15], '\\mathrm{cm}', { anchor: 'ne', size: 12, color: 'muted', offset: 2 });
+  f.circle([0, 0], 0.16, { width: 1.6, fill: 'fill' });
+  f.point([0, 0], { r: 3 });
+  // nehezékek
+  const yl = weights(f, [-3, -0.15], 2), yr = weights(f, [2, -0.15], 3);
+  f.text([-3, yl], '2\\unit{N}', { anchor: 's', size: 14, color: 'red', offset: 4 });
+  f.text([2, yr], '3\\unit{N}', { anchor: 's', size: 14, color: 'red', offset: 4 });
+  f.dim([0, 1.0], [-3, 1.0], '', { offset: 0 });
+  f.dim([0, 1.0], [2, 1.0], '', { offset: 0 });
+  f.text([-1.5, 1.0], 'k_\\text{bal}', { anchor: 'n', size: 14, offset: 5 });
+  f.text([1.0, 1.0], 'k_\\text{jobb}', { anchor: 'n', size: 14, offset: 5 });
+});
+</script>
+
+<p>Különböző elrendezéseket próbálunk ki, és feljegyezzük azokat, amelyeknél a rúd vízszintesen egyensúlyban marad:</p>
+<table>
+<tr><th>bal oldal: erő × erőkar</th><th>jobb oldal: erő × erőkar</th></tr>
+<tr><td>2 N · 0,3 m = 0,6 N·m</td><td>3 N · 0,2 m = 0,6 N·m</td></tr>
+<tr><td>4 N · 0,1 m = 0,4 N·m</td><td>1 N · 0,4 m = 0,4 N·m</td></tr>
+<tr><td>3 N · 0,4 m = 1,2 N·m</td><td>4 N · 0,3 m = 1,2 N·m</td></tr>
+<tr><td>2 N · 0,5 m = 1,0 N·m</td><td>5 N · 0,2 m = 1,0 N·m</td></tr>
+</table>
+<p>Az erők és az erőkarok soronként különbözők, a két <strong>szorzat</strong> viszont minden sorban egyenlő. Ha bármelyik nehezéket egy lyukkal arrébb tesszük, a rúd lebillen.</p>
+
+<div class="box law" data-title="Az emelő egyensúlyi feltétele">
+<p>Az emelő akkor van egyensúlyban, ha az óramutató járásával ellentétes irányba forgató nyomaték egyenlő az óramutató járásával egyező irányba forgató nyomatékkal:</p>
+$$M_\text{bal} = M_\text{jobb},$$
+<p>azaz</p>
+$$F_\text{bal}\cdot k_\text{bal} = F_\text{jobb}\cdot k_\text{jobb}.$$
+<p>Ha egy oldalon több erő is forgat, azok nyomatékait összeadjuk.</p>
+</div>
+
+<div class="box def" data-title="Emelő, kétkarú emelő">
+<p>Az <strong>emelő</strong> egy tengely körül elfordulni képes merev rúd. Ha a két erő a tengely <strong>két oldalán</strong> hat, <strong>kétkarú emelőről</strong> beszélünk. Ilyen a libikóka, a kétkarú mérleg, az olló, a harapófogó és a feszítővas.</p>
+</div>
+
+<div class="box example" data-title="Testvérek a libikókán">
+<p>Bence (40 kg) a libikóka tengelyétől 1,5 m-re ül. Hova üljön a másik oldalon a húga (25 kg), hogy egyensúly legyen? Mekkora erővel nyomja a libikóka a tengelyt tartó állványt? (A deszka súlyától eltekintünk.)</p>
+<p><strong>Megoldás.</strong> A súlyok: $G_\text{Bence} = 40\unit{kg}\cdot 10\unit{N/kg} = 400\unit{N}$, $G_\text{húg} = 250\unit{N}$. Az egyensúly feltétele:</p>
+$$\begin{aligned} 400\unit{N}\cdot 1{,}5\unit{m} &= 250\unit{N}\cdot k \\ 600\unit{N\cdot m} &= 250\unit{N}\cdot k \\ k &= \frac{600\unit{N\cdot m}}{250\unit{N}} = 2{,}4\unit{m}. \end{aligned}$$
+<p>A húgnak <strong>2,4 m</strong>-re kell ülnie. A deszka nyugalomban van, tehát a rá ható erők <a href="L1-mech-05-eredo-ero-surlodas.html">eredője nulla</a>: a két gyerek összesen $650\unit{N}$-nal nyomja lefelé, ezért az állvány $650\unit{N}$-nal tolja felfelé. A deszka is ekkora erővel nyomja az állványt.</p>
+</div>
+
+<div class="box experiment" data-title="Próbáld ki otthon: vonalzómérleg">
+<p>Tegyél egy 30 cm-es vonalzót a közepénél (15 cm) egy ceruzára, hogy egyensúlyban legyen. Tegyél az egyik oldalra, a ceruzától 5 cm-re két egyforma pénzérmét egymásra! Hova kell tenned egyetlen ugyanilyen érmét a másik oldalon? (Megoldás: a ceruzától 10 cm-re, mert $2\cdot 5 = 1\cdot 10$.)</p>
+</div>
+</section>
+
+<section>
+<h2>Egykarú emelők a hétköznapokban</h2>
+<p>Az emelő tengelye nem mindig a két erő között van. A talicska kereke a tengely, a teher a kerék és a kezünk között van: mindkét erő a tengely <em>ugyanazon oldalán</em> hat, csak ellentétes irányban.</p>
+
+<div class="box def" data-title="Egykarú emelő">
+<p>Ha a két erő a tengely <strong>ugyanazon oldalán</strong>, ellentétes irányban hat, <strong>egykarú emelőről</strong> beszélünk. Az egyensúly feltétele ugyanaz: a két forgatónyomaték egyenlő.</p>
+</div>
+
+<h3>A talicska</h3>
+<figure class="fig" id="f-talicska"><figcaption>5. ábra. A talicska egykarú emelő. A forgástengely a kerék tengelye. A teher súlya ($G$) lefelé forgat, a kezünk ereje ($F$) felfelé. Mivel a kezünk háromszor messzebb van a tengelytől, mint a teher, harmadakkora erő is elég.</figcaption></figure>
+<script>
+Fig.make('#f-talicska', { x: [-3.2, 15], y: [-3.4, 8.6], width: 540 }, f => {
+  f.ground([-3.2, 0], [15, 0]);
+  // kerék
+  f.circle([0, 2.2], 2.2, { fill: 'gray', fillOpacity: 0.15, width: 2 });
+  // keret és fogantyú
+  f.line([0, 2.2], [12.8, 5.4], { width: 3 });
+  f.line([0, 2.2], [0.9, 4.2], { width: 2.4 });
+  f.line([6.8, 3.9], [7.2, 1.0], { width: 2.4 });
+  // teknő a földdel
+  f.polygon([[0.8, 4.2], [7.4, 4.2], [8.6, 7.4], [-1.4, 7.4]], { fill: 'gray', fillOpacity: 0.2, width: 1.8 });
+  f.polygon([[0.3, 5.0], [7.7, 5.0], [8.3, 6.6], [-0.6, 6.6]], { fill: 'brown', fillOpacity: 0.35, color: 'none' });
+  f.point([0, 2.2], { r: 5 });
+  f.text([0, 2.2], '\\text{tengely}', { anchor: 'sw', size: 13, offset: 8 });
+  // erők (1 egység = 150 N)
+  f.arrow([4, 5.8], [4, 1.8], { color: 'red', width: 3 });
+  f.text([4, 2.4], 'G = 600\\unit{N}', { anchor: 'e', color: 'red', size: 15, offset: 8, bg: true });
+  f.arrow([12, 5.2], [12, 6.53], { color: 'blue', width: 3 });
+  f.text([12, 6.53], 'F = 200\\unit{N}', { anchor: 'n', color: 'blue', size: 15, offset: 6 });
+  // erőkarok
+  for (const x of [0, 4, 12]) f.line([x, 0], [x, -2.9], { color: 'muted', width: 1, dash: '3 3' });
+  f.dim([0, -1.0], [4, -1.0], '', { offset: 0 });
+  f.text([4, -1.0], 'k_G = 0{,}4\\unit{m}', { anchor: 'e', size: 14, offset: 6 });
+  f.dim([0, -2.6], [12, -2.6], '', { offset: 0 });
+  f.text([6, -2.6], 'k_F = 1{,}2\\unit{m}', { anchor: 'c', size: 14, bg: true });
+});
+</script>
+
+<div class="box example" data-title="Mekkora erő kell a talicskához?">
+<p>A talicskában 60 kg föld van, ennek súlya $600\unit{N}$. A teher a kerék tengelyétől 0,4 m-re, a fogantyú 1,2 m-re van (vízszintesen). Mekkora erővel kell emelni a fogantyút? (A talicska saját súlyától most eltekintünk.)</p>
+<p><strong>Megoldás.</strong> A teher nyomatéka $600\unit{N}\cdot 0{,}4\unit{m} = 240\unit{N\cdot m}$. Ugyanekkora nyomatékot kell kifejtenünk 1,2 m-es erőkaron:</p>
+$$F = \frac{240\unit{N\cdot m}}{1{,}2\unit{m}} = 200\unit{N}.$$
+<p>Ez csak egyharmada a teher súlyának: a 60 kg-os terhet úgy tartjuk, mintha csak 20 kg lenne.</p>
+</div>
+
+<h3>A diótörő</h3>
+<p>A diótörő két egykarú emelő, közös tengellyel. A dió a tengely közelében van, a kezünk messze. A dió héja kb. $250\unit{N}$ erőnél reped meg. Ha a dió 3 cm-re, a kezünk 15 cm-re van a tengelytől, akkor elég</p>
+$$F = \frac{250\unit{N}\cdot 3\unit{cm}}{15\unit{cm}} = 50\unit{N}.$$
+<p>(Itt cm-ben számoltunk: mindegy, milyen egységben adjuk meg az erőkarokat, csak mindkettő ugyanabban legyen.)</p>
+
+<figure class="fig" id="f-dio"><figcaption>6. ábra. A diótörő felső szára egykarú emelő. A kezünk ereje ($F$) lefelé nyomja a szárat, a dió felfelé nyomja vissza ($F_\text{dió}$). A dió ötször közelebb van a tengelyhez, ezért ötször nagyobb erő hat rá, mint amekkorával mi nyomunk. A nyilak hossza az erők nagyságával arányos.</figcaption></figure>
+<script>
+Fig.make('#f-dio', { x: [-2.2, 18], y: [-6.2, 7.2], width: 520 }, f => {
+  const top = x => 3.2 * x / 16;
+  f.polygon([[0, 0.2], [16.5, top(16.5) + 0.3], [16.5, top(16.5) - 0.3], [0.4, -0.05]], { fill: 'gray', fillOpacity: 0.35, width: 1.6 });
+  f.polygon([[0, -0.2], [16.5, -top(16.5) - 0.3], [16.5, -top(16.5) + 0.3], [0.4, 0.05]], { fill: 'gray', fillOpacity: 0.35, width: 1.6 });
+  f.circle([0, 0], 0.55, { fill: 'fill', width: 1.8 });
+  f.point([0, 0], { r: 3 });
+  f.text([0, 0], '\\text{tengely}', { anchor: 'n', size: 13, offset: 14 });
+  f.ball([3, 0], 0.45, { fill: 'brown', fillOpacity: 0.6 });
+  // erők a felső száron (1 egység = 50 N, a nyilak hossza arányos az erővel)
+  f.arrow([15, top(15) + 1.3], [15, top(15) + 0.3], { color: 'blue', width: 3 });
+  f.text([15, top(15) + 1.3], 'F = 50\\unit{N}', { anchor: 'n', color: 'blue', size: 15, offset: 6 });
+  f.arrow([3, top(3) + 0.3], [3, top(3) + 0.3 + 250 / 50], { color: 'red', width: 3 });
+  f.text([3, top(3) + 3.2], 'F_\\text{dió} = 250\\unit{N}', { anchor: 'e', color: 'red', size: 15, offset: 10 });
+  // erőkarok
+  for (const x of [0, 3, 15]) f.line([x, -1], [x, -5.8], { color: 'muted', width: 1, dash: '3 3' });
+  f.dim([0, -4.0], [3, -4.0], '', { offset: 0 });
+  f.text([3, -4.0], '3\\unit{cm}', { anchor: 'e', size: 13, offset: 6 });
+  f.dim([0, -5.5], [15, -5.5], '', { offset: 0 });
+  f.text([7.5, -5.5], '15\\unit{cm}', { anchor: 'c', size: 14, bg: true });
+});
+</script>
+
+<h3>Az alkarunk</h3>
+<p>A testünkben is vannak emelők. Az alkar egykarú emelő, amelynek tengelye a könyökízület. A kezünkben tartott teher súlya lefelé forgat, a felkarunk elülső izma, a <strong>bicepsz</strong> felfelé húzza az alkart. A bicepsz azonban nagyon közel, kb. 4 cm-re tapad a könyöktől, a tenyér pedig kb. 32 cm-re van tőle.</p>
+
+<figure class="fig" id="f-alkar"><figcaption>7. ábra. Az alkar egykarú emelő, a tengely a könyök. Egy 50 N súlyú (5 kg-os) súlyzó megtartásához a bicepsznek 400 N-nal kell húznia, mert az erőkarja nyolcszor rövidebb. Ennél az emelőnél <em>erőben veszítünk</em>, viszont a kéz sokkal nagyobb utat tesz meg, mint amennyit az izom rövidül: így tudunk gyorsan és messzire mozdítani.</figcaption></figure>
+<script>
+Fig.make('#f-alkar', { x: [-12, 37.5], y: [-6.2, 23], width: 520 }, f => {
+  // felkar
+  f.polygon([[-2.6, 0.5], [-6.5, 21], [-0.5, 21.5], [2.4, 1.6]], { fill: 'orange', fillOpacity: 0.15, width: 1.6 });
+  // bicepsz
+  f.curve([[-2.8, 18], [0.8, 12], [2.6, 6], [4, 1.6]], { color: 'red', width: 5, opacity: 0.45 });
+  f.text([-5.2, 10], '\\text{bicepsz}', { anchor: 'w', size: 13, offset: 6 });
+  // alkar
+  f.polygon([[0, -1.6], [29.5, -1.0], [29.5, 1.0], [0, 1.6]], { fill: 'orange', fillOpacity: 0.3, width: 1.6 });
+  f.ellipse([31.8, 0], 2.6, 1.0, { fill: 'orange', fillOpacity: 0.3, width: 1.6 });
+  f.circle([0, 0], 1.8, { fill: 'fill', width: 1.8 });
+  f.point([0, 0], { r: 4 });
+  f.text([0, -1.8], '\\text{könyök}', { anchor: 'sw', size: 13, offset: 4 });
+  // súlyzó a tenyérben
+  f.rect([30.6, 1.0], 2.8, 2.4, { fill: 'gray', fillOpacity: 0.6, width: 1.5 });
+  f.text([32, 3.4], '\\text{súlyzó}', { anchor: 'n', size: 13, offset: 4 });
+  // erők (1 egység = 25 N)
+  f.arrow([4, 1.6], [4, 17.6], { color: 'blue', width: 3 });
+  f.text([4, 17.6], 'F_\\text{izom} = 400\\unit{N}', { anchor: 'e', color: 'blue', size: 15, offset: 8 });
+  f.arrow([32, -1.0], [32, -3.0], { color: 'red', width: 3 });
+  f.text([32, -2.0], 'G = 50\\unit{N}', { anchor: 'w', color: 'red', size: 15, offset: 8 });
+  // erőkarok
+  for (const x of [0, 4]) f.line([x, -2], [x, -5.8], { color: 'muted', width: 1, dash: '3 3' });
+  for (const x of [32]) f.line([x, -3.1], [x, -5.8], { color: 'muted', width: 1, dash: '3 3' });
+  f.dim([0, -3.2], [4, -3.2], '', { offset: 0 });
+  f.text([4, -3.2], '4\\unit{cm}', { anchor: 'e', size: 13, offset: 6 });
+  f.dim([0, -5.4], [32, -5.4], '', { offset: 0 });
+  f.text([16, -5.4], '32\\unit{cm}', { anchor: 'c', size: 14, bg: true });
+});
+</script>
+<p>A súlyzó nyomatéka $50\unit{N}\cdot 32\unit{cm} = 1600\unit{N\cdot cm}$, ezért az izomnak $1600\unit{N\cdot cm} : 4\unit{cm} = 400\unit{N}$ erővel kell húznia – nyolcszor akkorával, mint a súlyzó súlya!</p>
+
+<div class="box note">
+<p>Egykarú emelőnél kétféle eset lehet. Ha <strong>mi hatunk messzebb</strong> a tengelytől (talicska, diótörő, sörnyitó), erőben <em>nyerünk</em>. Ha <strong>a teher van messzebb</strong> (alkar, csipesz, horgászbot, seprű), erőben <em>veszítünk</em>, de a teher nagyobb utat tesz meg, mint a kezünk vagy az izom. Hogy miért, azt a következő szakaszban látjuk.</p>
+</div>
+</section>
+
+<section>
+<h2>Erőben nyerünk, úton veszítünk</h2>
+<p>Ingyen ebéd nincs. Egy feszítővassal kis erővel nagy követ mozdíthatunk el – de figyeld meg, mennyit mozdul a kezünk, és mennyit a kő!</p>
+
+<figure class="fig" id="f-feszito"><figcaption>8. ábra. Feszítővas. Az 1000 N súlyú kő 2 dm-re, a kezünk 10 dm-re van a tengelytől (az alátámasztástól), ezért a kő súlyának ötöde, 200 N is elég. Forgasd el a rudat! A kezünk ötször akkora utat tesz meg lefelé, mint amennyit a kő emelkedik. A szaggatott vonal a rúd kiinduló helyzete.</figcaption></figure>
+<script>
+Fig.make('#f-feszito', { x: [-4.6, 12.6], y: [-2.4, 4.4], width: 560,
+  params: { t: { min: 0, max: 8, value: 6, step: 0.5, label: '\\text{elfordulás}', unit: '°', format: v => huTxt(v, 1) } } }, (f, p) => {
+  const V = Fig.V, O = [0, 0], th = -p.t;
+  // talaj: balra egy perem, amelyen a kő fekszik, jobbra lejjebb a talaj
+  f.ground([-4.6, -0.12], [-1.1, -0.12]);
+  f.line([-1.1, -0.12], [-1.1, -1.8], { width: 2 });
+  f.ground([-1.1, -1.8], [12.6, -1.8]);
+  f.polygon([[-0.7, -1.8], [0.7, -1.8], [0.2, -0.13], [-0.2, -0.13]], { fill: 'gray', fillOpacity: 0.4, width: 1.5 });
+  // kiinduló helyzet
+  f.line([-3.4, 0], [10.2, 0], { color: 'muted', width: 1.2, dash: '5 4' });
+  // rúd
+  const R = V.rot([10, 0], th, O);
+  f.polygon([[-3.4, -0.12], [10.2, -0.12], [10.2, 0.12], [-3.4, 0.12]].map(q => V.rot(q, th, O)), { fill: 'gray', fillOpacity: 0.6, width: 1.4 });
+  f.point(O, { r: 3.5, color: 'fill' });
+  // kő (a közepe a tengelytől 2 dm-re van)
+  // a kő a rúdon fekszik, ezért a rúddal együtt fordul el a tengely körül
+  const rock = [[-3.5, 0.12], [-0.6, 0.12], [-0.2, 1.1], [-1.0, 2.1], [-3.0, 2.3], [-4.0, 1.3]].map(q => V.rot(q, th, O));
+  f.polygon(rock, { fill: 'brown', fillOpacity: 0.35, width: 1.6 });
+  f.text(V.rot([-2.0, 1.15], th, O), '1000\\unit{N}', { size: 13 });
+  // a kéz ereje
+  f.arrow([R[0], R[1] + 1.3], [R[0], R[1] + 0.15], { color: 'blue', width: 3 });
+  f.text([R[0], R[1] + 1.3], 'F = 200\\unit{N}', { anchor: 'n', color: 'blue', size: 14, offset: 5 });
+  // elmozdulások
+  const sG = 20 * Math.sin(p.t * Math.PI / 180), sF = 100 * Math.sin(p.t * Math.PI / 180);
+  f.text([12.4, 4.0], '\\text{a kő emelkedése: }' + hu(sG, 1) + '\\unit{cm}', { anchor: 'w', size: 14, color: 'brown' });
+  f.text([12.4, 3.2], '\\text{a kéz útja: }' + hu(sF, 1) + '\\unit{cm}', { anchor: 'w', size: 14, color: 'blue' });
+  if (p.t > 0.4) f.dim([10.9, 0], [10.9, R[1]], '', { offset: 0, color: 'blue' });
+});
+</script>
+
+<p>Ez nem véletlen. Elforduláskor a rúd minden pontja körív mentén mozog, és a tengelytől ötször messzebbi pont ötször akkora utat tesz meg. Az erőkarok aránya ezért egyszerre adja meg az erők arányát (fordítva) és az utak arányát:</p>
+$$\frac{F}{G} = \frac{200\unit{N}}{1000\unit{N}} = \frac{1}{5}, \qquad \frac{s_\text{kő}}{s_\text{kéz}} = \frac{2\unit{dm}}{10\unit{dm}} = \frac{1}{5}.$$
+<p>Ha összeszorozzuk az erőt a hozzá tartozó (az erő irányában megtett) úttal, a két oldalon ugyanazt kapjuk. Ha a kezünk 10 cm-t tesz meg lefelé, a kő 2 cm-t emelkedik: $200\unit{N}\cdot 10\unit{cm} = 1000\unit{N}\cdot 2\unit{cm}$.</p>
+
+<div class="box law" data-title="Az egyszerű gépek „aranyszabálya”">
+<p>Amennyiszer kisebb erővel emelünk egy egyszerű géppel, annyiszor hosszabb utat kell megtennünk: <strong>amit erőben nyerünk, azt úton elveszítjük</strong> (és fordítva). Súrlódás nélkül</p>
+$$F\cdot s_F = G\cdot s_G,$$
+<p>ahol $s_F$ a kezünk útja az erő irányában, $s_G$ pedig az, amennyit a teher emelkedik.</p>
+</div>
+<p>Az erő és az út szorzatának a fizikában külön neve van: <strong>munka</strong>. A <a href="L1-mech-11-munka-energia-teljesitmeny.html">következő leckében</a> részletesen megismerjük; az aranyszabály azt mondja ki, hogy az egyszerű gépek a munkát nem csökkentik.</p>
+</section>
+
+<section>
+<h2>Csigák</h2>
+<p>A csiga egy tengely körül forgó kerék, amelynek peremén hornyot vájtak; ebben fut a kötél. Kétféleképpen használhatjuk.</p>
+
+<h3>Az állócsiga</h3>
+<p>Az <strong>állócsiga</strong> tengelye egy helyben marad (például a mennyezethez van rögzítve). A kötél egyik végén a teher lóg, a másik végét mi húzzuk.</p>
+
+<figure class="fig" id="f-allo"><figcaption>9. ábra. Állócsiga. A teherre lefelé a <span style="color:var(--fig-red)">piros</span> nyíllal jelölt gravitációs erő ($F_\text{g}$) hat. A teher nyugalomban van, ezért ez ugyanakkora, mint a <a href="L1-mech-04-kolcsonhatas-ero.html">súlya</a> ($G$), vagyis az az erő, amellyel a teher a kötelet húzza. A csiga kétkarú emelő, amelynek két karja egyenlő (a csiga sugara, $r$). Ezért egyensúlyban a húzóerő ugyanakkora, mint a teher súlya: $F = G$. Erőt nem nyerünk, de lefelé húzhatunk, ami sokkal kényelmesebb, mert a saját súlyunkat is felhasználhatjuk.</figcaption></figure>
+<script>
+Fig.make('#f-allo', { x: [-4.4, 4.4], y: [-1.4, 9.4], width: 340 }, f => {
+  f.ground([-2.2, 9.0], [2.2, 9.0], { side: 'above' });
+  f.line([0, 9.0], [0, 7.0], { width: 2 });
+  f.pulley([0, 7], 1);
+  f.arc([0, 7], 1, 180, 0, { color: 'brown', width: 2 });
+  f.line([-1, 7], [1, 7], { color: 'purple', width: 2 });
+  f.point([0, 7], { r: 3 });
+  f.text([-0.5, 7], 'r', { anchor: 'n', color: 'purple', size: 14, offset: 5 });
+  f.text([0.5, 7], 'r', { anchor: 'n', color: 'purple', size: 14, offset: 5 });
+  // kötél
+  f.line([-1, 7], [-1, 3.0], { color: 'brown', width: 2 });
+  f.line([1, 7], [1, 3.4], { color: 'brown', width: 2 });
+  // teher
+  f.box([-1, 2.3], 1.8, 1.4, { fill: 'gray', fillOpacity: 0.4 });
+  f.arrow([-1, 2.3], [-1, -0.7], { color: 'red', width: 3 });
+  f.text([-1, -0.7], 'F_\\text{g}', { anchor: 'w', color: 'red', offset: 8 });
+  // húzóerő
+  f.arrow([1, 3.4], [1, 0.4], { color: 'blue', width: 3 });
+  f.text([1, 0.6], 'F = G', { anchor: 'e', color: 'blue', offset: 8 });
+  f.text([2.2, 9.0], '\\text{mennyezet}', { anchor: 'se', size: 13, color: 'muted', offset: 4 });
+});
+</script>
+
+<p>A csiga tengelye a forgástengely. A teher a csiga egyik szélén, $r$ távolságban húzza a kötelet, mi a másik szélén, ugyancsak $r$ távolságban. Egyenlő erőkarok mellett az egyensúlyhoz egyenlő erők kellenek. Az állócsiga tehát csak az <strong>erő irányát változtatja meg</strong>: a zászlórúdon, a kútnál, a függönykarnisban is ezért használják. A mennyezeti kampót viszont mindkét kötélág lefelé húzza, ezért az $2G$ erőt tart.</p>
+
+<h3>A mozgócsiga</h3>
+<p>A <strong>mozgócsiga</strong> a teherrel együtt mozog. A kötél egyik vége a mennyezethez van kötve, a kötél a csiga alatt fut át, a másik végét pedig mi húzzuk felfelé. A teher a csiga tengelyén lóg.</p>
+
+<figure class="fig" id="f-mozgo"><figcaption>10. ábra. Mozgócsiga. A terhet a gravitációs erő ($F_\text{g}$) húzza lefelé; ez ugyanakkora, mint a teher súlya, $400\unit{N}$ (a csiga súlyát elhanyagoljuk). A terhet két kötélág tartja, mindkettő $200\unit{N}$ erővel – ezért elég feleakkora erővel húznunk. A nyilak hossza az erők nagyságával arányos. Emeld meg a terhet! A kötél végének kétszer akkora utat kell megtennie, mint amennyit a teher emelkedik, mert mindkét kötélág $h$-val rövidül. A szaggatott vonalak a kiinduló helyzetet jelölik.</figcaption></figure>
+<script>
+Fig.make('#f-mozgo', { x: [-4.6, 7.8], y: [-4.6, 13.3], width: 400,
+  params: { h: { min: 0, max: 0.8, value: 0.4, step: 0.05, label: 'h', unit: 'm', format: v => huTxt(v, 2) } } }, (f, p) => {
+  const u = 3;                                   // 1 m = 3 egység
+  const yp = 3 + u * p.h, yh = 6 + 2 * u * p.h, r = 0.8, top = 11.4;
+  f.ground([-2.6, top], [0.2, top], { side: 'above' });
+  // kötél
+  f.line([-r, top], [-r, yp], { color: 'brown', width: 2 });
+  f.line([r, yp], [r, yh], { color: 'brown', width: 2 });
+  f.pulley([0, yp], r);
+  f.arc([0, yp], r, 180, 360, { color: 'brown', width: 2 });
+  f.point([0, yp], { r: 3 });
+  // teher
+  f.line([0, yp], [0, yp - 1.4], { width: 1.8 });
+  f.box([0, yp - 2.2], 2.2, 1.6, { fill: 'gray', fillOpacity: 0.4 });
+  // gravitációs erő a teherre (1 egység = 100 N)
+  f.arrow([0, yp - 2.2], [0, yp - 6.2], { color: 'red', width: 3 });
+  f.text([0, yp - 5.4], 'F_\\text{g} = 400\\unit{N}', { anchor: 'w', color: 'red', size: 14, offset: 8 });
+  // kiinduló helyzetek
+  f.line([0.3, 0], [3.0, 0], { color: 'muted', width: 1.2, dash: '5 4' });
+  f.line([0.2, 6], [4.6, 6], { color: 'muted', width: 1.2, dash: '5 4' });
+  // kötélerők (1 egység = 100 N)
+  f.arrow([-r, yp + 0.3], [-r, yp + 2.3], { color: 'blue', width: 2.6 });
+  f.arrow([r, yp + 0.3], [r, yp + 2.3], { color: 'blue', width: 2.6 });
+  f.text([-r, yp + 1.3], '200\\unit{N}', { anchor: 'w', color: 'blue', size: 14, offset: 8 });
+  f.text([r, yp + 1.3], '200\\unit{N}', { anchor: 'e', color: 'blue', size: 14, offset: 8 });
+  // kéz
+  f.arrow([r, yh], [r, yh + 2], { color: 'red', width: 3 });
+  f.point([r, yh], { r: 4, color: 'red' });
+  f.text([r, yh + 1.1], 'F = 200\\unit{N}', { anchor: 'e', color: 'red', size: 14, offset: 8 });
+  // utak
+  if (p.h > 0.02) {
+    f.dim([2.6, 0], [2.6, yp - 3], '', { offset: 0, color: 'fg' });
+    f.text([2.6, (yp - 3) / 2], 'h', { anchor: 'e', size: 15, offset: 6 });
+    f.dim([4.0, 6], [4.0, yh], '', { offset: 0, color: 'red' });
+    f.text([4.0, (6 + yh) / 2], '2h = ' + hu(2 * p.h, 1) + '\\unit{m}', { anchor: 'e', size: 15, color: 'red', offset: 6 });
+  }
+});
+</script>
+
+<p>A teher (a csigával együtt) egyensúlyban van, tehát a rá ható erők <a href="L1-mech-05-eredo-ero-surlodas.html">eredője nulla</a>: lefelé a gravitációs erő hat rá (ez ugyanakkora, mint a teher <a href="L1-mech-04-kolcsonhatas-ero.html">súlya</a>: $G$), felfelé a két kötélág ereje. A két kötélág ugyanaz a kötél, ezért egyforma erővel húz:</p>
+$$F + F = G \quad\Longrightarrow\quad F = \frac{G}{2}.$$
+<p>Az aranyszabály itt is érvényes: ha a teher $h$-val emelkedik, mindkét kötélág $h$-val rövidül, így a kötél végét $2h$-val kell meghúznunk. Feleakkora erő, kétszer akkora út.</p>
+
+<div class="box note">
+<p>A mozgócsiga egykarú emelőnek is felfogható (11. ábra). Pillanatnyilag a csiga a bal oldali (rögzített) kötélág érintési pontja körül fordul el – ez a forgástengely. A teher a csiga közepén, $r$ távolságban hat, mi a túlsó szélén, $2r$ távolságban. Kétszer akkora erőkaron feleakkora erő elég.</p>
+</div>
+
+<figure class="fig" id="f-mozgo-emelo"><figcaption>11. ábra. A mozgócsiga mint egykarú emelő. Ahol a bal oldali, rögzített kötélág elhagyja a csigát, az a pont egy pillanatig nem mozdul: a csiga e körül fordul el, ez a forgástengely (<span style="color:var(--fig-green)">zöld</span> pont). A teher a csiga tengelyén lóg, és $G$ erővel húzza lefelé, erőkarja $r$. A kezünk ereje ($F$) a csiga túlsó szélén hat felfelé, erőkarja $2r$. Egyensúlyban $F\cdot 2r = G\cdot r$, tehát $F = G : 2$.</figcaption></figure>
+<script>
+Fig.make('#f-mozgo-emelo', { x: [-3.8, 4.0], y: [-4.6, 3.8], width: 360 }, f => {
+  const r = 1.5, rope = { color: 'brown', width: 2 };
+  // kötélágak és csiga
+  f.line([-r, 0], [-r, 3.6], rope);
+  f.line([r, 0], [r, 3.6], rope);
+  f.pulley([0, 0], r);
+  f.arc([0, 0], r, 180, 360, rope);
+  f.text([-r, 3.6], '\\text{rögzítve}', { anchor: 'w', size: 13, color: 'muted', offset: 6 });
+  // forgástengely: a bal kötélág érintési pontja
+  f.point([-r, 0], { r: 5, color: 'green' });
+  f.text([-r, 0], '\\text{tengely}', { anchor: 'w', size: 13, color: 'green', offset: 9 });
+  // erők (1 egység = G/2.4)
+  f.arrow([0, 0], [0, -2.4], { color: 'red', width: 3 });
+  f.text([0, -2.0], 'G', { anchor: 'e', color: 'red', offset: 7 });
+  f.arrow([r, 0.4], [r, 1.6], { color: 'blue', width: 3 });
+  f.text([r, 1.0], 'F = G : 2', { anchor: 'e', color: 'blue', size: 14, offset: 8 });
+  // erőkarok (vízszintes távolságok a tengelytől)
+  for (const x of [-r, 0, r]) f.line([x, x === 0 ? -2.5 : -0.2], [x, -4.2], { color: 'muted', width: 1, dash: '3 3' });
+  f.dim([-r, -3.0], [0, -3.0], '', { offset: 0, color: 'purple' });
+  f.text([-r / 2, -3.0], 'r', { anchor: 'n', color: 'purple', size: 15, offset: 5 });
+  f.dim([-r, -4.0], [r, -4.0], '', { offset: 0, color: 'purple' });
+  f.text([0, -4.0], '2r', { anchor: 'c', color: 'purple', size: 15, bg: true });
+});
+</script>
+
+<h3>A csigasor</h3>
+<p>Ha több mozgócsigát egy közös keretbe fogunk, és a kötelet felváltva vezetjük fel-le álló- és mozgócsigákon, <strong>csigasort</strong> kapunk. A daruk és a vitorlás hajók köteleinél is ilyet használnak.</p>
+
+<figure class="fig" id="f-csigasor"><figcaption>12. ábra. Csigasor két állócsigával (fent) és két mozgócsigával (lent). A terhet és az alsó keretet a gravitációs erő húzza lefelé; ez ugyanakkora, mint a súlyuk ($G = 1200\unit{N}$). Az alsó keretet és a rajta lógó terhet 4 kötélág tartja, mindegyik ugyanakkora erővel, ezért a húzóerő a teher súlyának negyede: $1200\unit{N} : 4 = 300\unit{N}$. Cserébe a kötél végét a teher emelkedésének négyszeresével kell meghúzni.</figcaption></figure>
+<script>
+Fig.make('#f-csigasor', { x: [-3.4, 5.4], y: [-0.6, 10.4], width: 380 }, f => {
+  const r = 0.5, top = 9.8, yu = 8, yl = 4;
+  f.ground([-2.2, top], [3.2, top], { side: 'above' });
+  f.line([0, top], [0, yu], { width: 1.8 }); f.line([2, top], [2, yu], { width: 1.8 });
+  // kötél (balról jobbra)
+  const rope = { color: 'brown', width: 2 };
+  f.pulley([0, yu], r); f.pulley([2, yu], r);
+  f.line([-1, yl], [1, yl], { width: 3 });
+  f.pulley([-1, yl], r); f.pulley([1, yl], r);
+  f.line([-1.5, top], [-1.5, yl], rope);
+  f.arc([-1, yl], r, 180, 360, rope);
+  f.line([-0.5, yl], [-0.5, yu], rope);
+  f.arc([0, yu], r, 180, 0, rope);
+  f.line([0.5, yu], [0.5, yl], rope);
+  f.arc([1, yl], r, 180, 360, rope);
+  f.line([1.5, yl], [1.5, yu], rope);
+  f.arc([2, yu], r, 180, 0, rope);
+  f.line([2.5, yu], [2.5, 3.2], rope);
+  for (const c of [[0, yu], [2, yu], [-1, yl], [1, yl]]) f.point(c, { r: 3 });
+  // alsó keret
+  f.line([0, yl], [0, 2.6], { width: 1.8 });
+  f.box([0, 1.6], 2.4, 2.0, { fill: 'gray', fillOpacity: 0.4 });
+  f.text([0, 1.6], 'G = 1200\\unit{N}', { size: 13 });
+  // kötélerők
+  for (const x of [-1.5, -0.5, 0.5, 1.5]) f.arrow([x, 4.6], [x, 6.0], { color: 'blue', width: 2.2, head: 9 });
+  f.text([-1.6, 5.3], '4\\times 300\\unit{N}', { anchor: 'w', color: 'blue', size: 13, offset: 6 });
+  // húzóerő
+  f.arrow([2.5, 3.2], [2.5, 1.8], { color: 'red', width: 3 });
+  f.text([2.5, 2.5], 'F = 300\\unit{N}', { anchor: 'e', color: 'red', size: 14, offset: 8 });
+});
+</script>
+
+<div class="box law" data-title="Csigák erőigénye">
+<ul>
+<li>Állócsiga: $F = G$ (csak az erő irányát változtatja meg).</li>
+<li>Mozgócsiga: $F = \dfrac{G}{2}$, de a kötelet a teher emelkedésének kétszeresével kell meghúzni.</li>
+<li>Csigasor, ha a mozgó részt $n$ kötélág tartja: $F = \dfrac{G}{n}$, a kötél vége $n$-szer akkora utat tesz meg, mint a teher.</li>
+</ul>
+<p>(Súrlódás nélkül. A mozgó csigák saját súlyát a teherhez kell adni.)</p>
+</div>
+
+<div class="box example" data-title="Zongora a második emeletre">
+<p>Egy 120 kg-os zongorát 4 kötélágú csigasorral emelnek fel 6 m magasra. A mozgó alsó keret a csigákkal együtt 8 kg. Mekkora erővel kell húzni a kötelet, és hány métert kell behúzni belőle?</p>
+<p><strong>Megoldás.</strong> A mozgó rész teljes súlya $G = (120 + 8)\unit{kg}\cdot 10\unit{N/kg} = 1280\unit{N}$. Ezt 4 kötélág tartja:</p>
+$$F = \frac{1280\unit{N}}{4} = 320\unit{N}.$$
+<p>A zongora 6 m-t emelkedik, mind a 4 kötélág 6 m-rel rövidül, ezért $4\cdot 6\unit{m} = 24\unit{m}$ kötelet kell behúzni. Ellenőrzés az aranyszabállyal: $320\unit{N}\cdot 24\unit{m} = 7680\unit{N\cdot m}$ és $1280\unit{N}\cdot 6\unit{m} = 7680\unit{N\cdot m}$. ✓</p>
+</div>
+
+<div class="box warn">
+<p><strong>„Minden csiga felezi az erőt.”</strong> Nem! Az állócsiga egyáltalán nem csökkenti az erőt. Mindig azt számold meg, <em>hány kötélág tartja a mozgó részt</em> (a teherrel együtt mozgó csigákat). A kötél végét, amelyet mi húzunk lefelé egy állócsigán át, nem számoljuk, ha az nem a mozgó részhez fut.</p>
+</div>
+</section>
+
+<section>
+<h2>A lejtő és a csavar</h2>
+<h3>A lejtő</h3>
+<p>Egy nehéz hordót nem emelünk fel a teherautó platójára, hanem egy deszkán felgurítjuk. A ferde deszka, a <strong>lejtő</strong> is egyszerű gép. Mérjük meg egy erőmérővel, mekkora erővel kell egy $5\unit{N}$ súlyú, jól guruló kiskocsit egy $l = 1\unit{m}$ hosszú lejtőn (a ferde deszka hossza $1\unit{m}$) egyenletesen felfelé húzni, ha a lejtő vége különböző magasságokban van!</p>
+
+<table>
+<tr><th>a lejtő magassága, $h$</th><td>0,2 m</td><td>0,4 m</td><td>0,5 m</td><td>0,8 m</td></tr>
+<tr><th>húzóerő, $F$</th><td>1,0 N</td><td>2,0 N</td><td>2,5 N</td><td>4,0 N</td></tr>
+<tr><th>$F : G$</th><td>0,2</td><td>0,4</td><td>0,5</td><td>0,8</td></tr>
+<tr><th>$h : l$</th><td>0,2</td><td>0,4</td><td>0,5</td><td>0,8</td></tr>
+</table>
+<p>Az $F : G$ arány minden esetben egyenlő a $h : l$ aránnyal. Ezt az aranyszabály is megmagyarázza: ha a terhet $l$ hosszúságú úton húzzuk fel, és közben $h$ magasra jut, akkor $F\cdot l = G\cdot h$.</p>
+
+<figure class="fig" id="f-lejto"><figcaption>13. ábra. Egy $400\unit{N}$ súlyú ládát húzunk fel egy 4 m hosszú lejtőn. Állítsd be a lejtő magasságát! A jobb felső sarokban a két erő nagyságát hasonlíthatod össze: a húzóerő ($F$, <span style="color:var(--fig-blue)">kék</span>) annyiszor kisebb a láda súlyánál ($G$, <span style="color:var(--fig-red)">piros</span>), ahányszor a lejtő hossza nagyobb a magasságánál. A kék nyíl a húzóerő irányát is mutatja (a lejtővel párhuzamos). A súrlódást elhanyagoljuk.</figcaption></figure>
+<script>
+Fig.make('#f-lejto', { x: [-0.9, 5.7], y: [-0.7, 5.4], width: 520,
+  params: { h: { min: 0.5, max: 3.5, value: 2, step: 0.25, label: 'h', unit: 'm', format: v => huTxt(v, 2) } } }, (f, p) => {
+  const V = Fig.V, l = 4, ang = Math.asin(p.h / l) * 180 / Math.PI, F = 400 * p.h / l, sc = 125;
+  const I = f.incline([0, 0], ang, l, { angleLabel: false });
+  f.ground([-0.9, 0], [5.7, 0]);
+  f.dim(I.b, I.top, 'h', { offset: -0.35, labelAt: 'e' });
+  // l: a lejtő ferde oldalának hossza – méretvonal a ferde oldallal párhuzamosan, kívül (a láda fölött)
+  f.dim(I.a, I.top, 'l = 4\\unit{m}', { offset: 0.95 });
+  const c = V.add(I.at(0.55), V.mul(I.normal, 0.3));
+  f.box(c, 0.75, 0.6, { angle: ang, fill: 'brown', fillOpacity: 0.3 });
+  const s0 = V.add(c, V.mul(I.dir, 0.375)), s1 = V.add(s0, V.mul(I.dir, 0.9));
+  f.arrow(s0, s1, { color: 'blue', width: 3 });
+  f.text(s1, 'F', { anchor: V.add(I.normal, V.mul(I.dir, 0.6)), color: 'blue', offset: 6 });
+  // a két erő összehasonlítása (1 egység = 125 N)
+  f.rect([2.3, 4.86], 400 / sc, 0.28, { fill: 'red', fillOpacity: 0.6, color: 'red', width: 1 });
+  f.text([2.2, 5.0], 'G = 400\\unit{N}', { anchor: 'w', size: 14, color: 'red' });
+  f.rect([2.3, 4.31], F / sc, 0.28, { fill: 'blue', fillOpacity: 0.6, color: 'blue', width: 1 });
+  f.text([2.2, 4.45], 'F = ' + hu(F, 0) + '\\unit{N}', { anchor: 'w', size: 14, color: 'blue' });
+});
+</script>
+
+<div class="box law" data-title="A lejtő">
+<p>Ha a terhet súrlódás nélkül, a lejtővel párhuzamos erővel húzzuk fel, akkor</p>
+$$F = G\cdot\frac{h}{l},$$
+<p>ahol $h$ a lejtő magassága, $l$ a hossza, vagyis a lejtő <em>ferde oldalának</em> hossza (nem az alapja!). Minél laposabb (hosszabb) a lejtő, annál kisebb erő kell – de annál hosszabb úton kell húzni a terhet.</p>
+</div>
+
+<div class="box example" data-title="Hordó a platóra">
+<p>Egy $800\unit{N}$ súlyú hordót kell 1 m magas platóra feljuttatni egy 4 m hosszú deszkán. Mekkora erő kell (súrlódás nélkül)?</p>
+<p><strong>Megoldás.</strong> $$F = G\cdot\frac{h}{l} = 800\unit{N}\cdot\frac{1\unit{m}}{4\unit{m}} = 200\unit{N}.$$ Egyenesen felemelni $800\unit{N}$-ba kerülne 1 m úton; a lejtőn negyedakkora erővel, de négyszer hosszabb úton juttatjuk fel. A szerpentin a hegyen ugyanezért kanyarog: hosszabb, de kevésbé meredek az út.</p>
+</div>
+
+<h3>A csavar</h3>
+<p>Vágj ki papírból egy derékszögű háromszöget, és tekerd fel egy ceruzára úgy, hogy a derékszög melletti egyik oldala a ceruza mentén legyen! A ferde oldal csavarvonalat rajzol a ceruzára: a <strong>csavar</strong> tehát egy hengerre tekert lejtő.</p>
+
+<figure class="fig" id="f-csavar"><figcaption>14. ábra. A csavar felcsavart lejtő. Balra a papírháromszög (a lejtő), jobbra a ceruzára tekert változata: a ferde oldal (<span style="color:var(--fig-red)">piros</span>) csavarvonallá válik. A háromszöget a ceruza kerületével ($K$) egyező szélességű függőleges sávokra osztottuk: mindegyik sáv pontosan egyszer éri körbe a ceruzát, így egy-egy menet lesz belőle, és eközben a ferde oldal $h$-val emelkedik. Ez a szomszédos menetek távolsága, a <em>menetemelkedés</em> ($h$): egy teljes fordulat alatt a csavar ennyivel mozdul előre. Az ábra nem méretarányos.</figcaption></figure>
+<script>
+Fig.make('#f-csavar', { x: [-0.8, 13.2], y: [-1.4, 7.4], width: 520 }, f => {
+  // papírháromszög
+  f.polygon([[0, 0], [5, 0], [5, 6]], { fill: 'yellow', fillOpacity: 0.3, width: 1.6 });
+  f.line([0, 0], [5, 6], { color: 'red', width: 2.6 });
+  f.text([1.6, 4.2], '\\text{papír}', { anchor: 'w', size: 13, offset: 4, color: 'muted' });
+  // függőleges sávok, mindegyik olyan széles, mint a ceruza kerülete (K)
+  for (const x of [1.25, 2.5, 3.75]) f.line([x, 0], [x, x * 6 / 5], { color: 'muted', width: 1.2, dash: '4 3' });
+  f.dim([3.75, 0], [5, 0], 'K', { offset: -0.35 });
+  // egy sávon belül a ferde oldal h-val emelkedik
+  f.line([3.75, 4.5], [5, 4.5], { color: 'muted', width: 1.2, dash: '4 3' });
+  f.dim([5.35, 4.5], [5.35, 6], '', { offset: 0, color: 'fg' });
+  f.text([5.35, 5.25], 'h', { anchor: 'e', size: 16, offset: 6 });
+  // ceruza
+  const x0 = 8.6, x1 = 10.8, y0 = 0, y1 = 6.6, ph = 1.5;
+  f.rect([x0, y0], x1 - x0, y1 - y0, { fill: 'orange', fillOpacity: 0.18, width: 1.6 });
+  for (let y = 0; y + ph <= y1 + 1e-9; y += ph) {
+    f.line([x0, y], [x1, y + ph / 2], { color: 'red', width: 2.6 });
+    if (y + ph < y1) f.line([x1, y + ph / 2], [x0, y + ph], { color: 'red', width: 1.4, dash: '4 3', opacity: 0.6 });
+  }
+  f.arrow([5.7, 3], [7.9, 3], { color: 'muted', width: 2 });
+  f.text([6.8, 3], '\\text{feltekerjük}', { anchor: 'n', size: 13, color: 'muted', offset: 8 });
+  // menetemelkedés
+  f.dim([x0 - 0.3, 1.5], [x0 - 0.3, 3.0], '', { offset: 0, color: 'fg' });
+  f.text([x0 - 0.3, 2.25], 'h', { anchor: 'w', size: 16, offset: 8 });
+  f.text([x1, 5.25], '\\text{menet}', { anchor: 'e', size: 13, offset: 8, color: 'red' });
+});
+</script>
+
+<p>Ha egy csavart egyszer körbeforgatunk, a menetemelkedésnyit (pl. 1–2 mm-t) mozdul előre, a kezünk vagy a csavarhúzó nyele viszont egy egész kört tesz meg. Mivel a kéz útja sokkal hosszabb, mint a csavaré, az aranyszabály szerint a csavar sokszorosát fejti ki annak az erőnek, amellyel tekerjük. Ezért tartanak olyan erősen a csavarok, és ezért lehet a csavaros autóemelővel kézzel autót emelni.</p>
+
+<div class="box example" data-title="Csavaros autóemelő">
+<p>Egy autóemelő csavarjának menetemelkedése 4 mm. A forgatókar végét $20\unit{cm}$ sugarú körben hajtjuk. Mekkora erővel kellene hajtani, hogy az emelő $8000\unit{N}$ erővel emeljen, ha nem volna súrlódás?</p>
+<p><strong>Megoldás.</strong> Egy fordulat alatt a kezünk útja a kör <a href="L1-mat-04-sikidomok-testek.html">kerülete</a>: $s_F = 2\cdot\pi\cdot 0{,}2\unit{m} \approx 1{,}257\unit{m}$, a teher útja $s_G = 4\unit{mm} = 0{,}004\unit{m}$. Az aranyszabályból:</p>
+$$F = \frac{G\cdot s_G}{s_F} = \frac{8000\unit{N}\cdot 0{,}004\unit{m}}{1{,}257\unit{m}} \approx 25\unit{N}.$$
+<p>Valójában a csavaroknál a súrlódás nagy, ezért ennek többszöröse kell. A súrlódás itt hasznos is: emiatt nem csavarodik vissza magától az emelő, amikor elengedjük.</p>
+</div>
+
+<div class="box warn">
+<p><strong>„Az egyszerű gép erőt termel.”</strong> Nem! Az egyszerű gép csak <em>átalakítja</em> az erőt: megváltoztatja a nagyságát, az irányát vagy a támadáspontját. Kisebb erőt csak hosszabb úton fejthetünk ki helyette – a szorzat (súrlódás nélkül) nem változik, a súrlódás miatt pedig a valóságban mindig egy kicsit több kell.</p>
+</div>
+</section>
+
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li>A <strong>forgástengely</strong> az az egyenes, amely körül a test elfordul. Az <strong>erőkar</strong> ($k$) a tengely és az erő hatásvonala közötti távolság.</li>
+<li>A <strong>forgatónyomaték</strong> az erő és az erőkar szorzata: $M = F\cdot k$, mértékegysége $\mathrm{N\cdot m}$. Ez méri az erő forgató hatását.</li>
+<li>Az <strong>emelő</strong> tengely körül elforduló merev rúd. Egyensúlyban $M_\text{bal} = M_\text{jobb}$, azaz $F_1\cdot k_1 = F_2\cdot k_2$: adott nyomatéknál az erő és az erőkar fordítottan arányos.</li>
+<li><strong>Kétkarú emelő:</strong> a két erő a tengely két oldalán hat (libikóka, olló, feszítővas). <strong>Egykarú emelő:</strong> a két erő a tengely ugyanazon oldalán, ellentétes irányban hat (talicska, diótörő, alkar).</li>
+<li>Az <strong>egyszerű gépek aranyszabálya:</strong> amit erőben nyerünk, azt úton elveszítjük: $F\cdot s_F = G\cdot s_G$ (súrlódás nélkül).</li>
+</ul>
+<table>
+<tr><th>gép</th><th>húzóerő</th><th>a kéz útja : a teher útja</th></tr>
+<tr><td>emelő</td><td>$F = G\cdot k_G : k_F$</td><td>$k_F : k_G$</td></tr>
+<tr><td>állócsiga</td><td>$F = G$</td><td>1</td></tr>
+<tr><td>mozgócsiga</td><td>$F = G : 2$</td><td>2</td></tr>
+<tr><td>csigasor</td><td>$F = G : n$</td><td>$n$ (a kötélágak száma)</td></tr>
+<tr><td>lejtő</td><td>$F = G\cdot h : l$</td><td>$l : h$</td></tr>
+<tr><td>csavar</td><td>$F = G\cdot h : K$</td><td>$K : h$ ($K$: a kéz körének kerülete, $h$: menetemelkedés)</td></tr>
+</table>
+</section>
+
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="Libikóka">
+<p>Dóri (35 kg) a libikóka tengelyétől 2 m-re ül. Milyen messze kell ülnie a túloldalon Petinek (50 kg), hogy a libikóka egyensúlyban legyen?</p>
+<div class="check" data-answer="1.4" data-tol="1%" data-unit="\mathrm{m}" data-label="k ="></div>
+<details class="hint"><p>Számold ki mindkettőjük súlyát, majd írd fel: $G_\text{Dóri}\cdot k_\text{Dóri} = G_\text{Peti}\cdot k$.</p></details>
+<details class="solution">
+<p>$G_\text{Dóri} = 350\unit{N}$, $G_\text{Peti} = 500\unit{N}$. Dóri nyomatéka $350\unit{N}\cdot 2\unit{m} = 700\unit{N\cdot m}$. Petinek ugyanekkora nyomatékot kell kifejtenie:</p>
+$$k = \frac{700\unit{N\cdot m}}{500\unit{N}} = 1{,}4\unit{m}.$$
+<p>A nehezebb Peti közelebb ül a tengelyhez.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Csavarkulcs">
+<p>Egy csavar kilazításához $45\unit{N\cdot m}$ forgatónyomaték kell. a) Legalább milyen hosszú kulcs kell, ha legfeljebb $150\unit{N}$ erővel tudunk nyomni? b) Mekkora erő kell egy $25\unit{cm}$-es kulccsal? (Mindig merőlegesen nyomjuk a nyél végét.)</p>
+<div class="check" data-answer="30" data-tol="1%" data-unit="\mathrm{cm}" data-label="a)\ k ="></div>
+<div class="check" data-answer="180" data-tol="1%" data-unit="\mathrm{N}" data-label="b)\ F ="></div>
+<details class="hint"><p>$M = F\cdot k$-ból fejezd ki a keresett mennyiséget. A cm-t váltsd át méterbe!</p></details>
+<details class="solution">
+<p>a) $k = \dfrac{M}{F} = \dfrac{45\unit{N\cdot m}}{150\unit{N}} = 0{,}3\unit{m} = 30\unit{cm}$.</p>
+<p>b) $F = \dfrac{M}{k} = \dfrac{45\unit{N\cdot m}}{0{,}25\unit{m}} = 180\unit{N}$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Több nehezék az emelőn">
+<p>A 4. ábrán látott emelő bal oldalán a tengelytől 40 cm-re 2 db és 10 cm-re 2 db 1 N-os nehezék lóg. a) Hány nehezéket kell a jobb oldalon, 20 cm-re akasztani az egyensúlyhoz? b) Mekkora erővel tartja ekkor a tengely a rudat? (A rúd súlyától eltekintünk.)</p>
+<div class="check" data-answer="5" data-tol="0.01" data-unit="\text{db}" data-label="a)"></div>
+<div class="check" data-answer="9" data-tol="1%" data-unit="\mathrm{N}" data-label="b)\ F ="></div>
+<details class="hint"><p>Ha egy oldalon több erő forgat, a nyomatékaikat össze kell adni. A b) részhez gondolj arra, hogy a rúd nyugalomban van: a rá ható erők eredője nulla.</p></details>
+<details class="solution">
+<p>a) A bal oldal nyomatéka: $M_\text{bal} = 2\unit{N}\cdot 0{,}4\unit{m} + 2\unit{N}\cdot 0{,}1\unit{m} = 0{,}8\unit{N\cdot m} + 0{,}2\unit{N\cdot m} = 1{,}0\unit{N\cdot m}$.</p>
+<p>A jobb oldalon $F\cdot 0{,}2\unit{m} = 1{,}0\unit{N\cdot m}$, ebből $F = 5\unit{N}$, tehát <strong>5 nehezék</strong> kell.</p>
+<p>b) Lefelé összesen $4\unit{N} + 5\unit{N} = 9\unit{N}$ hat a rúdra. Mivel a rúd nyugalomban van, a tengely $9\unit{N}$ erővel tartja felfelé.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Feszítővas">
+<p>Egy 1,5 m hosszú feszítővasat úgy támasztunk alá, hogy az alátámasztás a rúd egyik végétől 0,3 m-re legyen. Ezt a rövidebb végét egy kő alá dugjuk, amely $1000\unit{N}$ erővel nyomja a rudat. Mekkora erővel kell lenyomni a rúd másik végét? Milyen emelő ez?</p>
+<div class="check" data-answer="250" data-tol="1%" data-unit="\mathrm{N}" data-label="F ="></div>
+<details class="hint"><p>A hosszabbik kar hossza $1{,}5\unit{m} - 0{,}3\unit{m}$.</p></details>
+<details class="solution">
+<p>A két erő a tengely (alátámasztás) két oldalán hat: ez <strong>kétkarú emelő</strong>. Az erőkarok: $k_G = 0{,}3\unit{m}$, $k_F = 1{,}2\unit{m}$.</p>
+$$F = \frac{1000\unit{N}\cdot 0{,}3\unit{m}}{1{,}2\unit{m}} = \frac{300\unit{N\cdot m}}{1{,}2\unit{m}} = 250\unit{N}.$$
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Bevásárlószatyor">
+<p>Az alkarunkkal vízszintesen egy 3 kg-os szatyrot tartunk. A szatyor füle a könyöktől 30 cm-re, a bicepsz tapadási pontja 5 cm-re van. Mekkora erővel húz a bicepsz? (Az alkar saját súlyától eltekintünk.)</p>
+<div class="check" data-answer="180" data-tol="1%" data-unit="\mathrm{N}" data-label="F ="></div>
+<details class="hint"><p>A szatyor súlya $30\unit{N}$. Az alkar egykarú emelő, tengelye a könyök.</p></details>
+<details class="solution">
+<p>A szatyor nyomatéka: $30\unit{N}\cdot 30\unit{cm} = 900\unit{N\cdot cm}$. A bicepsznek ugyanekkora nyomatékot kell kifejtenie 5 cm-es erőkaron:</p>
+$$F = \frac{900\unit{N\cdot cm}}{5\unit{cm}} = 180\unit{N}.$$
+<p>Ez hatszorosa a szatyor súlyának.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Mozgócsiga">
+<p>Egy 60 kg-os terhet mozgócsigával emelünk. A csiga tömege 4 kg. a) Mekkora erővel kell húzni a kötelet? b) Hány méter kötelet kell meghúzni, hogy a teher 1,5 m-t emelkedjen?</p>
+<div class="check" data-answer="320" data-tol="1%" data-unit="\mathrm{N}" data-label="a)\ F ="></div>
+<div class="check" data-answer="3" data-tol="1%" data-unit="\mathrm{m}" data-label="b)\ s ="></div>
+<details class="hint"><p>A mozgócsigát is emelni kell: a két kötélág a teher és a csiga együttes súlyát tartja.</p></details>
+<details class="solution">
+<p>a) A mozgó rész súlya $G = (60 + 4)\unit{kg}\cdot 10\unit{N/kg} = 640\unit{N}$. Két kötélág tartja: $F = 640\unit{N} : 2 = 320\unit{N}$.</p>
+<p>b) Mindkét kötélág 1,5 m-rel rövidül, ezért $2\cdot 1{,}5\unit{m} = 3\unit{m}$ kötelet kell meghúzni.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Egyensúly hárman a libikókán">
+<p>A libikóka egyik oldalán, a tengelytől 1 m-re ül az apa (80 kg). A másik oldalon a tengelytől 2 m-re ül a 30 kg-os Zsófi. Hova üljön Zsófi oldalára az öccse (25 kg), hogy egyensúly legyen?</p>
+<div class="check" data-answer="0.8" data-tol="1%" data-unit="\mathrm{m}" data-label="k ="></div>
+<details class="hint"><p>A gyerekek oldalán a két nyomaték összege egyezzen meg az apa nyomatékával.</p></details>
+<details class="solution">
+<p>Az apa nyomatéka: $800\unit{N}\cdot 1\unit{m} = 800\unit{N\cdot m}$. A másik oldalon:</p>
+$$\begin{aligned} 300\unit{N}\cdot 2\unit{m} + 250\unit{N}\cdot k &= 800\unit{N\cdot m} \\ 600\unit{N\cdot m} + 250\unit{N}\cdot k &= 800\unit{N\cdot m} \\ 250\unit{N}\cdot k &= 200\unit{N\cdot m} \\ k &= 0{,}8\unit{m}. \end{aligned}$$
+<p>Az öccsnek a tengelytől 0,8 m-re kell ülnie, Zsófival azonos oldalon.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Csigasor erőigénye">
+<p>Egy csigasor mozgó részét 4 kötélág tartja. A teher 1000 N, az alsó keret a csigákkal 40 N. a) Mekkora a húzóerő? b) Hány métert kell behúzni a kötélből, hogy a teher 2 m-t emelkedjen? c) Egy munkás legfeljebb 400 N erővel tud húzni. Legalább hány kötélágú csigasorral emelhetne fel egyedül egy 1500 N súlyú terhet (a csigák súlyától most eltekintve)?</p>
+<div class="check" data-answer="260" data-tol="1%" data-unit="\mathrm{N}" data-label="a)\ F ="></div>
+<div class="check" data-answer="8" data-tol="1%" data-unit="\mathrm{m}" data-label="b)\ s ="></div>
+<div class="check" data-answer="4" data-tol="0.01" data-unit="\text{kötélág}" data-label="c)\ n ="></div>
+<details class="hint"><p>c) $F = G : n$; keresd meg a legkisebb egész $n$-t, amelyre $1500\unit{N} : n$ legfeljebb $400\unit{N}$.</p></details>
+<details class="solution">
+<p>a) $F = (1000\unit{N} + 40\unit{N}) : 4 = 260\unit{N}$.</p>
+<p>b) Mind a 4 kötélág 2 m-rel rövidül: $4\cdot 2\unit{m} = 8\unit{m}$.</p>
+<p>c) 3 kötélággal $1500\unit{N} : 3 = 500\unit{N}$ kellene – ez túl sok. 4 kötélággal $1500\unit{N} : 4 = 375\unit{N}$, ez már megy. Tehát legalább <strong>4 kötélág</strong> kell.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Rámpa">
+<p>Egy $1200\unit{N}$ súlyú ládát egy 1,2 m magas rakodóra kell feltolni egy rámpán. Ketten együtt legfeljebb $300\unit{N}$ erővel tudnak a rámpával párhuzamosan tolni. Legalább milyen hosszú legyen a rámpa? (A súrlódás elhanyagolható.)</p>
+<div class="check" data-answer="4.8" data-tol="1%" data-unit="\mathrm{m}" data-label="l ="></div>
+<details class="hint"><p>Használd az aranyszabályt: $F\cdot l = G\cdot h$.</p></details>
+<details class="solution">
+<p>$F\cdot l = G\cdot h$, ebből</p>
+$$l = \frac{G\cdot h}{F} = \frac{1200\unit{N}\cdot 1{,}2\unit{m}}{300\unit{N}} = 4{,}8\unit{m}.$$
+<p>Ennél rövidebb rámpán meredekebb volna az út, és 300 N-nál nagyobb erő kellene.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Csavaros prés">
+<p>Egy csavaros prés (például egy szőlőprés) csavarjának menetemelkedése 2 mm. A csavart egy olyan karral forgatjuk, amelynek végét $30\unit{cm}$ sugarú körben hajtjuk, $40\unit{N}$ erővel. Legfeljebb mekkora erővel nyomhatja a prés a szőlőt, ha a súrlódást elhanyagoljuk? Miért kisebb ennél a valóságban?</p>
+<div class="check" data-answer="37700" data-tol="2%" data-unit="\mathrm{N}" data-label="F_\text{prés} ="></div>
+<details class="hint"><p>Egy fordulat alatt a kezünk a kör kerületének megfelelő utat teszi meg, a csavar pedig egy menetemelkedésnyit halad előre. Használd az aranyszabályt!</p></details>
+<details class="solution">
+<p>Egy fordulat alatt a kéz útja: $s_F = 2\cdot\pi\cdot 0{,}3\unit{m} \approx 1{,}885\unit{m}$. A csavar útja: $s = 2\unit{mm} = 0{,}002\unit{m}$. Az aranyszabályból:</p>
+$$\begin{aligned} F_\text{prés} &= \frac{F\cdot s_F}{s} = \frac{40\unit{N}\cdot 1{,}885\unit{m}}{0{,}002\unit{m}} \\ &\approx 37\,700\unit{N}. \end{aligned}$$
+<p>Ez majdnem ezerszerese a kézzel kifejtett erőnek! A valóságban a csavar menetei között nagy a súrlódás, ezért ennek csak egy része (gyakran kevesebb, mint a fele) jut a szőlőre.</p>
+</details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

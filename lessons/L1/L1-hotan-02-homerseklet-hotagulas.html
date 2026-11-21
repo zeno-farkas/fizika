@@ -1,0 +1,887 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hőmérséklet és hőtágulás</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvények a lecke ábráihoz.
+// hu(x, d): szám tizedesvesszővel, TeX-hez (2{,}5); huTxt: sima szöveghez (2,5).
+window.hu = (x, d = 0) => x.toFixed(d).replace('.', '{,}');
+window.huTxt = (x, d = 0) => x.toFixed(d).replace('.', ',').replace('-', '−');
+// Ismételhető „véletlen” számok (minden betöltéskor ugyanazok), hogy az ábrák ne ugráljanak.
+window.rng = seed => () => {
+  seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+  let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+};
+// visszaverődés a falakról: a v értéket az [a, b] szakaszba „hajtjuk vissza”
+window.fold = (v, a, b) => {
+  const L = b - a; let u = (v - a) % (2 * L); if (u < 0) u += 2 * L;
+  return a + (u < L ? u : 2 * L - u);
+};
+// a visszahajtott mozgás iránya: +1 vagy -1
+window.foldDir = (v, a, b) => {
+  const L = b - a; let u = (v - a) % (2 * L); if (u < 0) u += 2 * L;
+  return u < L ? 1 : -1;
+};
+// a víz sűrűsége (kg/m³) a hőmérséklet (°C) függvényében (Kell-féle közelítő képlet, 0–40 °C)
+window.rhoWater = t => (999.83952 + 16.945176 * t - 7.9870401e-3 * t * t - 46.170461e-6 * t ** 3 + 105.56302e-9 * t ** 4 - 280.54253e-12 * t ** 5) / (1 + 16.879850e-3 * t);
+</script>
+</head>
+<body data-lesson="L1-hotan-02-homerseklet-hotagulas">
+<article class="lesson">
+
+<section>
+<h2>Meleg vagy hideg?</h2>
+<p>Reggel kilépsz az ajtón, és azt mondod: „Ma hideg van.” A barátod szerint viszont kellemes az idő. Kinek van igaza? A „meleg” és a „hideg” nem pontos szavak: mindenki másképp érzi. A fizikában ezért a melegséget <strong>mérjük</strong>. Előbb nézzük meg, mennyire bízhatunk az érzékeinkben!</p>
+
+<div class="box experiment" data-title="Három tál víz">
+<p><strong>Kellékek:</strong> három tál: hideg, langyos és meleg vízzel (csak olyan meleggel, amibe kényelmesen bele tudod tenni a kezed!).</p>
+<ol>
+<li>Tedd a bal kezed a hideg, a jobb kezed a meleg vízbe, és tartsd ott kb. egy percig.</li>
+<li>Utána tedd mindkét kezed egyszerre a középső, langyos vízbe.</li>
+</ol>
+<p><strong>Megfigyelés:</strong> a bal kezed a langyos vizet <strong>melegnek</strong> érzi, a jobb kezed ugyanazt a vizet <strong>hidegnek</strong>!</p>
+</div>
+
+<figure class="fig" id="f-talak"><figcaption>1. ábra. A három tál kísérlete. A csúszkával válts a két lépés között! A második lépésben a két kezed ugyanabban a vízben van, mégis mást érez: a hideg (kék) bal kéz melegszik, a meleg (piros) jobb kéz hűl.</figcaption></figure>
+<script>
+(() => {
+  const V = Fig.V;
+  const bowls = [{ x: 2.4, c: 'blue', n: '\\text{hideg}', t: '\\approx 10\\unit{^\\circ C}' },
+                 { x: 7.0, c: 'teal', n: '\\text{langyos}', t: '\\approx 30\\unit{^\\circ C}' },
+                 { x: 11.6, c: 'red', n: '\\text{meleg}', t: '\\approx 45\\unit{^\\circ C}' }];
+  Fig.make('#f-talak', { x: [0, 14], y: [-1.9, 7.3], width: 560,
+    params: { s: { min: 1, max: 2, value: 1, step: 1, label: '\\text{lépés}', format: v => v + '. lépés' } } }, (f, p) => {
+    const wl = 2.0;
+    const arm = (tip, ang, c = 'orange') => {   // kar és kéz: a csúcstól (kéz) ang irányba megy fel
+      const d = V.polar(1, ang), n = V.perp(d), w = 0.36;
+      const top = V.add(tip, V.mul(d, 3.9));
+      f.polygon([V.add(tip, V.mul(n, w)), V.add(top, V.mul(n, w * 1.25)), V.sub(top, V.mul(n, w * 1.25)), V.sub(tip, V.mul(n, w))],
+        { fill: c, fillOpacity: 0.3, color: c, width: 1.5 });
+      f.ellipse(V.add(tip, V.mul(d, 0.1)), 0.62, 0.45, { angle: ang, fill: c, fillOpacity: 0.45, color: c, width: 1.5 });
+      return top;
+    };
+    for (const b of bowls) {
+      const hw = y => 1.3 + 0.5 * y / 2.6;
+      f.polygon([[b.x - hw(wl), wl], [b.x - 1.3, 0], [b.x + 1.3, 0], [b.x + hw(wl), wl]], { fill: b.c, fillOpacity: 0.22, color: 'none' });
+    }
+    let L, R;
+    if (p.s === 1) { L = arm([2.2, 1.0], 103); R = arm([11.8, 1.0], 77); }
+    else { L = arm([6.5, 1.0], 116, 'blue'); R = arm([7.5, 1.0], 64, 'red'); }   // a bal kéz hideg, a jobb meleg
+    for (const b of bowls) {
+      const hw = y => 1.3 + 0.5 * y / 2.6;
+      // a víz a bemerülő kéz előtt is látszik
+      f.polygon([[b.x - hw(wl), wl], [b.x - 1.3, 0], [b.x + 1.3, 0], [b.x + hw(wl), wl]], { fill: b.c, fillOpacity: 0.18, color: 'none' });
+      f.line([b.x - hw(wl), wl], [b.x + hw(wl), wl], { color: b.c, width: 1.6 });
+      f.polyline([[b.x - 1.8, 2.6], [b.x - 1.3, 0], [b.x + 1.3, 0], [b.x + 1.8, 2.6]], { width: 2.4 });
+      f.text([b.x, 0], b.n, { anchor: 's', offset: 8, size: 15, color: b.c });
+      f.text([b.x, -0.75], b.t, { anchor: 's', offset: 6, size: 14, color: 'muted' });
+    }
+    if (p.s === 1) {
+      f.text(L, '\\text{bal kéz}', { anchor: 'n', offset: 6, size: 14 });
+      f.text(R, '\\text{jobb kéz}', { anchor: 'n', offset: 6, size: 14 });
+      f.text([7, 7.3], '\\text{1. lépés: tartsd benne kb. 1 percig}', { anchor: 's', offset: 4, size: 15 });
+    } else {
+      f.text([7, 7.3], '\\text{2. lépés: mindkét kéz a langyos vízben}', { anchor: 's', offset: 4, size: 15 });
+      // a felirat a kézhez tartozik: mit érez, és mi történik vele
+      f.text(L, '\\text{bal kéz: melegszik}', { anchor: 'n', offset: 6, size: 14, color: 'blue' });
+      f.text(V.add(L, [0, 0.9]), '\\text{„Ez meleg!”}', { anchor: 'n', offset: 6, size: 15, color: 'red' });
+      f.text(R, '\\text{jobb kéz: hűl}', { anchor: 'n', offset: 6, size: 14, color: 'red' });
+      f.text(V.add(R, [0, 0.9]), '\\text{„Ez hideg!”}', { anchor: 'n', offset: 6, size: 15, color: 'blue' });
+    }
+  });
+})();
+</script>
+
+<p>Mi történt? A bőrünk nem azt érzi, hogy milyen meleg a víz, hanem azt, hogy <strong>a kezünk melegszik-e vagy hűl</strong>. Hasonló okból érezzük a fém kilincset hidegebbnek a fa ajtónál, pedig a szobában ugyanolyan melegek.</p>
+
+<div class="box def" data-title="Hőmérséklet">
+<p>A <strong>hőmérséklet</strong> azt mutatja meg, mennyire meleg vagy hideg egy test. Fizikai mennyiség, ezért mérőszámból és mértékegységből áll, például $20\unit{^\circ C}$ (olvasd: „húsz Celsius-fok”). A hőmérsékletet <strong>hőmérővel</strong> mérjük.</p>
+</div>
+
+</section>
+
+<section>
+<h2>A hőmérséklet és a részecskék</h2>
+<p>Az <a href="L1-hotan-01-anyag-reszecskei.html">előző leckében</a> láttuk, hogy minden anyag állandóan, rendezetlenül mozgó részecskékből áll, és hogy meleg vízben a tinta gyorsabban terjed szét, mert ott a részecskék gyorsabban mozognak. Ez a hőmérséklet „titka”:</p>
+
+<div class="box law" data-title="A hőmérséklet részecskeképe">
+<p>Minél <strong>magasabb</strong> egy test hőmérséklete, annál <strong>gyorsabban</strong> mozognak a részecskéi. Ha egy testet melegítünk, részecskéi felgyorsulnak; ha hűl, lelassulnak.</p>
+</div>
+
+<p>A melegebb gázban a részecskék gyorsabban repülnek, a melegebb szilárd testben gyorsabban és nagyobb kilengéssel rezegnek a helyük körül.</p>
+
+<figure class="fig" id="f-gyors"><figcaption>2. ábra. Levegőmolekulák egy dobozban (modell). A nyilak a molekulák sebességét mutatják: minél hosszabb a nyíl, annál gyorsabb a molekula. Állítsd a hőmérsékletet, és indítsd el az animációt! (Az animáció nagyon le van lassítva.)</figcaption></figure>
+<script>
+(() => {
+  const R = rng(4), N = 22, M = [];
+  for (let i = 0; i < N; i++) {
+    const a = 2 * Math.PI * R(), s = 0.55 + 0.9 * R();
+    M.push({ x: 0.4 + 9.2 * R(), y: 0.4 + 5.2 * R(), vx: s * Math.cos(a), vy: s * Math.sin(a) });
+  }
+  Fig.make('#f-gyors', { x: [-1.4, 11.4], y: [-1.4, 8.3], width: 520,
+    params: { T: { min: -100, max: 500, value: 20, step: 10, label: '\\text{hőmérséklet}', unit: '°C', format: v => huTxt(v) },
+              tt: { min: 0, max: 20, value: 0, step: 0.05, label: '\\text{idő}', animate: true, speed: 1, format: v => huTxt(v, 1) } } }, (f, p) => {
+    const k = Math.sqrt((p.T + 273) / 293);                 // sebességszorzó a 20 °C-hoz képest
+    const v = Math.round(Math.sqrt(3 * 8.314 * (p.T + 273.15) / 0.029) / 10) * 10;
+    f.rect([0, 0], 10, 6, { fill: p.T > 100 ? 'red' : p.T < 0 ? 'blue' : 'gray', fillOpacity: 0.07, color: 'none' });
+    for (const m of M) {
+      const X = m.x + 0.9 * k * m.vx * p.tt, Y = m.y + 0.9 * k * m.vy * p.tt;
+      const x = fold(X, 0.2, 9.8), y = fold(Y, 0.2, 5.8);
+      // a falról visszapattanva a sebesség iránya is megfordul
+      const sx = foldDir(X, 0.2, 9.8), sy = foldDir(Y, 0.2, 5.8);
+      f.arrow([x, y], [x + 0.55 * k * m.vx * sx, y + 0.55 * k * m.vy * sy], { color: 'blue', width: 1.6, head: 8 });
+      f.circle([x, y], 0.17, { fill: 'blue', fillOpacity: 0.8, color: 'none' });
+    }
+    f.rect([0, 0], 10, 6, { width: 2.4 });
+    f.text([5, 8.3], '\\text{a molekulák jellemző sebessége: } \\approx ' + v + '\\unit{m/s}', { anchor: 's', offset: 2, size: 15 });
+  });
+})();
+</script>
+
+<div class="box warn">
+<p><strong>„A hőmérséklet attól függ, mekkora a test.”</strong> Nem! Ha egy pohár $50\unit{^\circ C}$-os vízből kiöntöd a felét, a maradék víz ugyanúgy $50\unit{^\circ C}$-os. A hőmérséklet a részecskék mozgásának élénkségét jellemzi, nem azt, hogy mennyi anyag van.</p>
+</div>
+
+</section>
+
+<section>
+<h2>A hőmérő és a Celsius-skála</h2>
+<p>A leggyakoribb hőmérő a <strong>folyadékos hőmérő</strong>: egy kis üvegtartály, egy hozzá csatlakozó, nagyon vékony üvegcső (<strong>hajszálcső</strong>), bennük festett alkohol vagy más folyadék, és a cső mellett a <strong>skála</strong>.</p>
+<p>A folyadék melegítéskor <strong>kitágul</strong> (nagyobb lesz a térfogata), lehűléskor összehúzódik. A kitágult folyadék csak a vékony csőbe tud menni, ezért ott a folyadékoszlop emelkedik. Mivel a cső nagyon vékony, már a kis térfogatváltozás is jól látszik. (A hőtágulásról később részletesen tanulunk.)</p>
+
+<figure class="fig" id="f-homero"><figcaption>3. ábra. Folyadékos hőmérő Celsius-skálával. Húzd a csúszkát, és figyeld, hol áll a folyadékoszlop! A skálán két beosztás között 2&nbsp;°C a különbség. Jobb oldalt néhány fontos hőmérséklet látható.</figcaption></figure>
+<script>
+(() => {
+  const Y = t => 1.9 + (t + 30) * 0.068;
+  Fig.make('#f-homero', { x: [-5.2, 7.6], y: [-1.3, 13.4], width: 440,
+    params: { t: { min: -30, max: 110, value: 20, step: 1, label: '\\text{hőmérséklet}', unit: '°C', format: v => huTxt(v) } } }, (f, p) => {
+    // üveg: tartály és cső
+    f.rect([-0.38, 0.6], 0.76, 11.35, { fill: 'gray', fillOpacity: 0.08, color: 'none' });
+    f.circle([0, 0.25], 0.8, { fill: 'gray', fillOpacity: 0.08, color: 'none' });
+    // folyadék
+    f.circle([0, 0.25], 0.6, { fill: 'red', fillOpacity: 0.85, color: 'none' });
+    f.rect([-0.13, 0.5], 0.26, Y(p.t) - 0.5, { fill: 'red', fillOpacity: 0.85, color: 'none' });
+    // körvonal
+    const a = Math.asin(0.38 / 0.8) * 180 / Math.PI;
+    f.arc([0, 0.25], 0.8, 90 + a, 450 - a, { width: 2 });
+    f.polyline([[-0.38, 0.25 + 0.8 * Math.cos(a * Math.PI / 180)], [-0.38, 11.6]], { width: 2 });
+    f.polyline([[0.38, 0.25 + 0.8 * Math.cos(a * Math.PI / 180)], [0.38, 11.6]], { width: 2 });
+    f.arc([0, 11.6], 0.38, 0, 180, { width: 2 });
+    // skála
+    for (let t = -30; t <= 110; t += 2) {
+      const big = t % 10 === 0;
+      f.line([-0.5 - (big ? 0.6 : 0.3), Y(t)], [-0.5, Y(t)], { width: big ? 1.6 : 1 });
+      if (big) f.text([-1.2, Y(t)], t < 0 ? '-' + (-t) : String(t), { anchor: 'w', size: 14, offset: 4 });
+    }
+    f.text([-1.6, Y(110) + 0.7], '(^\\circ\\mathrm C)', { anchor: 'c', size: 14 });
+    // fontos hőmérsékletek
+    const refs = [[100, '100\\unit{^\\circ C}\\text{: forrásban lévő víz}', 'red'], [37, '37\\unit{^\\circ C}\\text{: testhőmérséklet}', 'muted'],
+                  [20, '20\\unit{^\\circ C}\\text{: szobahőmérséklet}', 'muted'], [0, '0\\unit{^\\circ C}\\text{: olvadó jég}', 'blue']];
+    for (const [t, s, c] of refs) {
+      f.line([0.5, Y(t)], [1.2, Y(t)], { color: c === 'muted' ? 'muted' : c, width: 1.4, dash: '3 3' });
+      f.text([1.2, Y(t)], s, { anchor: 'e', size: 14, offset: 4, color: c });
+    }
+    f.line([0.85, 0.25], [1.2, 0.25], { color: 'muted', width: 1.2 });
+    f.text([1.2, 0.25], '\\text{tartály}', { anchor: 'e', size: 14, offset: 4, color: 'muted' });
+    f.line([0.5, 2.9], [1.2, 2.9], { color: 'muted', width: 1.2 });
+    f.text([1.2, 2.9], '\\text{hajszálcső}', { anchor: 'e', size: 14, offset: 4, color: 'muted' });
+    f.text([0, 13.4], '\\text{a hőmérő most } ' + (p.t < 0 ? '{-}' + (-p.t) : p.t) + '\\unit{^\\circ C}\\text{-ot mutat}', { anchor: 's', offset: 4, size: 15 });
+  });
+})();
+</script>
+
+<h3>Hogyan készül a skála?</h3>
+<p>A skálához két jól megismételhető hőmérséklet kell, az ún. <strong>alappontok</strong>. Anders Celsius svéd csillagász 1742-ben ezeket választotta:</p>
+
+<div class="box def" data-title="A Celsius-skála alappontjai">
+<ul>
+<li>Az <strong>olvadó jég</strong> hőmérséklete (a víz és a jég keveréke): ez a <strong>0&nbsp;°C</strong>.</li>
+<li>A <strong>forrásban lévő víz</strong> hőmérséklete (a szokásos, tengerszinti légnyomáson): ez a <strong>100&nbsp;°C</strong>.</li>
+</ul>
+<p>A két alappont közötti távolságot a skálán <strong>100 egyenlő részre</strong> osztjuk: egy rész az <strong>1 Celsius-fok</strong> ($1\unit{^\circ C}$). Ugyanilyen távolságokkal a skála 0&nbsp;°C alatt és 100&nbsp;°C fölött is folytatható.</p>
+<p>A Celsius-fokban mért hőmérsékletet a fizikában <strong>$t$</strong> betűvel jelöljük, például $t = 20\unit{^\circ C}$. Vigyázz: ugyanez a betű az idő jele is! A mértékegységből (°C vagy s) mindig kiderül, melyikről van szó.</p>
+</div>
+
+<figure class="fig" id="f-skala"><figcaption>4. ábra. Így készül a Celsius-skála. Lépkedj végig a csúszkával! Az olvadó jégben bejelöljük a 0-t, a forrásban lévő vízben a 100-at, végül a két jel közti részt egyenlő részekre osztjuk.</figcaption></figure>
+<script>
+(() => {
+  const y0 = 2.6, y100 = 9.6, Y = t => y0 + (y100 - y0) * t / 100, xt = 3.0;
+  const titles = ['\\text{1. olvadó jég: itt jelöljük a 0-t}', '\\text{2. forrásban lévő víz: itt a 100-at}', '\\text{3. a köztük lévő részt egyenlően osztjuk}'];
+  Fig.make('#f-skala', { x: [-1.6, 8.4], y: [-1.0, 12.4], width: 420,
+    params: { s: { min: 1, max: 3, value: 1, step: 1, label: '\\text{lépés}', format: v => v + '. lépés' } } }, (f, p) => {
+    const lev = p.s === 1 ? y0 : p.s === 2 ? y100 : Y(20);
+    // edény a tartály körül (az 1. és 2. lépésben)
+    if (p.s < 3) {
+      const c = p.s === 1 ? 'blue' : 'red';
+      f.rect([xt - 1.6, -0.6], 3.2, 2.4, { fill: c, fillOpacity: 0.18, color: 'none' });
+      f.polyline([[xt - 1.6, 2.4], [xt - 1.6, -0.6], [xt + 1.6, -0.6], [xt + 1.6, 2.4]], { width: 2 });
+      f.line([xt - 1.6, 1.8], [xt + 1.6, 1.8], { color: c, width: 1.3 });
+      if (p.s === 1) for (const [x, y] of [[-1.05, 1.15], [0.85, 1.25], [-0.95, -0.15], [0.95, -0.1]])
+        f.rect([xt + x - 0.25, y - 0.25], 0.5, 0.5, { fill: 'fill', fillOpacity: 0.9, color: 'blue', width: 1.2 });
+      else for (const [x, y] of [[-1.0, 0.0], [1.0, 0.5], [-1.1, 1.2], [1.1, 1.4], [0.7, -0.3]])
+        f.circle([xt + x, y], 0.14, { fill: 'none', color: 'red', width: 1.2 });
+      if (p.s === 1) f.text([xt + 1.6, 0.6], '\\text{jég + víz}', { anchor: 'e', offset: 6, size: 14, color: c });
+      else { f.text([xt + 1.6, 1.0], '\\text{forrásban}', { anchor: 'e', offset: 6, size: 14, color: c });
+             f.text([xt + 1.6, 0.25], '\\text{lévő víz}', { anchor: 'e', offset: 6, size: 14, color: c }); }
+    }
+    // hőmérő: tartály, cső, folyadék
+    f.circle([xt, 0.6], 0.6, { fill: 'red', fillOpacity: 0.85, color: 'none' });
+    f.rect([xt - 0.11, 1.15], 0.22, lev - 1.15, { fill: 'red', fillOpacity: 0.85, color: 'none' });
+    f.circle([xt, 0.6], 0.75, { width: 2 });
+    f.line([xt - 0.28, 1.3], [xt - 0.28, 11.0], { width: 2 }); f.line([xt + 0.28, 1.3], [xt + 0.28, 11.0], { width: 2 });
+    f.arc([xt, 11.0], 0.28, 0, 180, { width: 2 });
+    // jelek a skálán
+    const mark = (t, big, lab) => {
+      f.line([xt - 0.4 - (big ? 0.7 : 0.35), Y(t)], [xt - 0.4, Y(t)], { width: big ? 1.8 : 1.1 });
+      if (lab) f.text([xt - 1.2, Y(t)], lab, { anchor: 'w', offset: 4, size: 14 });
+    };
+    if (p.s === 3) for (let t = 5; t < 100; t += 5) mark(t, t % 10 === 0, t % 10 === 0 ? String(t) : null);
+    mark(0, true, '0');
+    if (p.s >= 2) mark(100, true, '100');
+    if (p.s >= 2) {
+      f.arrow([xt + 1.0, y0], [xt + 1.0, y100], { double: true, color: 'muted', width: 1.4 });
+      f.text([xt + 1.0, (y0 + y100) / 2], '20\\unit{cm}', { anchor: 'e', offset: 6, size: 14 });
+    }
+    f.text([3.4, 12.4], titles[p.s - 1], { anchor: 's', offset: 2, size: 15 });
+  });
+})();
+</script>
+
+<p>A 0&nbsp;°C alatti hőmérsékleteket <strong>mínusz</strong> jellel írjuk: a $-10\unit{^\circ C}$ (olvasd: „mínusz tíz fok”) tíz fokkal hidegebb az olvadó jégnél. A hőmérő skálája olyan, mint egy függőleges számegyenes.</p>
+
+<div class="box def" data-title="Hőmérséklet-változás">
+<p>A <strong>hőmérséklet-változás</strong> megmutatja, hány fokkal lett melegebb vagy hidegebb a test. Ezt is fokban adjuk meg, de ez nem hőmérséklet, hanem két hőmérséklet <strong>különbsége</strong>: „17 fokkal melegebb lett” nem ugyanaz, mint „17&nbsp;°C van”.</p>
+<ul>
+<li>Ha mindkét hőmérséklet 0&nbsp;°C fölött van, a nagyobbikból kivonjuk a kisebbiket: $25\unit{^\circ C}$-ról $31\unit{^\circ C}$-ra $31 - 25 = 6$ fokot melegszik a levegő.</li>
+<li>Ha az egyik fagypont alatti, a másik fölötti, akkor mindkettőnek megnézzük a távolságát a 0-tól, és a két távolságot <strong>összeadjuk</strong>.</li>
+</ul>
+</div>
+
+<div class="box example" data-title="Hány fokkal melegedett?">
+<p>Egy téli reggelen $-5\unit{^\circ C}$ volt, délben $12\unit{^\circ C}$. Hány fokkal lett melegebb?</p>
+<p><strong>Megoldás.</strong> Képzeld el, hogy a hőmérő folyadékoszlopa felfelé mászik a skálán! $-5\unit{^\circ C}$-ról $0\unit{^\circ C}$-ig 5 fokot emelkedik, onnan $12\unit{^\circ C}$-ig még 12 fokot. Összesen 5 fok + 12 fok = <strong>17 fok</strong> a hőmérséklet-változás.</p>
+</div>
+
+<h3>Hogyan mérjünk helyesen?</h3>
+<ul>
+<li>A tartály jól érintkezzen a mérendő testtel (merüljön a vízbe), de a kezed ne fogja, mert melegíti.</li>
+<li><strong>Várj</strong>, amíg a folyadékoszlop megáll: idő kell, amíg a hőmérő átveszi a test hőmérsékletét.</li>
+<li>Merőlegesen nézz a skálára, ahogy a <a href="L1-meres-02-alapmennyisegek-merese.html">mérőhengernél</a> is tanultuk.</li>
+</ul>
+
+<div class="box history">
+<p>Celsius eredetileg fordítva számozott: nála a forrásban lévő víz volt a 0 fok! Az Egyesült Államokban pedig ma is a <strong>Fahrenheit-skálát</strong> használják.</p>
+</div>
+
+<div class="box note">
+<p><strong>A kelvin.</strong> Az <a href="L1-meres-01-mi-a-fizika.html">SI-mértékegységek</a> között a hőmérséklet egysége a <strong>kelvin</strong> ($\mathrm K$): egy kelvin ugyanakkora, mint egy Celsius-fok, de a skála a lehető leghidegebb állapotnál, kb. $-273\unit{^\circ C}$-nál kezdődik. A hétköznapokban a Celsius-skálát használjuk.</p>
+</div>
+</section>
+
+<section>
+<h2>Hőmérőfajták</h2>
+<p>A folyadékos hőmérő mellett sok másféle hőmérő is van. Mindegyik egy olyan tulajdonságot használ ki, amely a hőmérséklettel változik, és mindegyik csak a <strong>méréshatárán</strong> belül használható.</p>
+<table>
+<tr><th>hőmérő</th><th>hogyan működik, hol használjuk?</th></tr>
+<tr><td>alkoholos (folyadékos)</td><td>a festett alkohol kitágul; szobában, ablakban (kb. −80 °C-tól 70 °C-ig)</td></tr>
+<tr><td>higanyos</td><td>a higany kitágul; régi láz- és laborhőmérők; −39 °C-on megfagy, és mérgező, ezért ma már alig használják</td></tr>
+<tr><td>lázmérő</td><td>csak 35–42 °C között mér, de tizedfokra pontosan; testhőmérséklet mérésére</td></tr>
+<tr><td>digitális</td><td>elektronikus érzékelő, a kijelzőn szám jelenik meg; lázmérő, konyhai hőmérő, időjárás-állomás</td></tr>
+<tr><td>bimetálos</td><td>két összehegesztett fémszalag melegítéskor meghajlik (lásd lejjebb); sütő, termosztát</td></tr>
+<tr><td>érintés nélküli (infravörös)</td><td>a testek láthatatlan sugárzását méri; homlok- és fülhőmérő</td></tr>
+</table>
+</section>
+
+<section>
+<h2>A szilárd testek hőtágulása</h2>
+<p>Nemcsak a folyadékok tágulnak, a szilárd testek is.</p>
+
+<div class="box def" data-title="Hőtágulás">
+<p>A legtöbb test melegítéskor <strong>kitágul</strong>: megnő a hossza, a felülete és a térfogata. Lehűléskor <strong>összehúzódik</strong>. A tömege közben nem változik.</p>
+</div>
+
+<h3>Miért tágulnak a testek?</h3>
+<p>Melegítéskor a szilárd test részecskéi gyorsabban, nagyobb kilengéssel rezegnek, és kicsit messzebbre „lökik” egymást. A részecskék nem lesznek nagyobbak, csak <strong>a köztük lévő távolság nő meg</strong>. Sok-sok részecske kis távolodása együtt már mérhető hosszváltozás.</p>
+
+<figure class="fig" id="f-racs"><figcaption>5. ábra. Egy szilárd test részecskéi hidegen és melegen (modell). Melegítsd a testet, és indítsd el az animációt! A szaggatott vonal a 0&nbsp;°C-os test széle. A változás erősen eltúlzott: a valóságban egy fém hossza 100 fokos melegítéstől csak kb. egy-két ezrelékkel nő.</figcaption></figure>
+<script>
+(() => {
+  const R = rng(9), P = [];
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 8; i++) P.push({ i, j, w1: 7 + 5 * R(), w2: 7 + 5 * R(), p1: 7 * R(), p2: 7 * R() });
+  Fig.make('#f-racs', { x: [-0.8, 10.6], y: [-1.5, 5.4], width: 520,
+    params: { T: { min: 0, max: 400, value: 20, step: 10, label: '\\text{hőmérséklet}', unit: '°C', format: v => huTxt(v) },
+              tt: { min: 0, max: 10, value: 0.3, step: 0.02, label: '\\text{idő}', animate: true, speed: 0.5, format: v => huTxt(v, 1) } } }, (f, p) => {
+    const d = 1.0 * (1 + 0.0003 * p.T), A = 0.03 + 0.0003 * p.T, r = 0.38;
+    const x0 = 0.4, y0 = 0.5;
+    const col = p.T > 250 ? 'red' : p.T > 100 ? 'orange' : 'blue';
+    for (const q of P) {
+      const c = [x0 + q.i * d + A * Math.sin(q.w1 * p.tt * 6 + q.p1), y0 + q.j * d + A * Math.sin(q.w2 * p.tt * 6 + q.p2)];
+      f.circle(c, r, { fill: col, fillOpacity: 0.55, color: col, width: 1.3 });
+    }
+    const right = x0 + 7 * d + r, right0 = x0 + 7 + r;
+    f.line([right0, -0.2], [right0, y0 + 3 * 1.0 + r + 0.3], { color: 'muted', width: 1.5, dash: '5 4' });
+    f.dim([x0 - r, -0.55], [right, -0.55], '\\text{hossz}', { offset: 0 });
+    f.text([5, 5.4], p.T + '\\unit{^\\circ C}', { anchor: 's', offset: 2, size: 15 });
+  });
+})();
+</script>
+
+<h3>A Gravesande-féle golyó</h3>
+<p>Willem 's Gravesande holland fizikus (1688–1742) eszköze egy fémgolyóból és egy fémgyűrűből áll. Szobahőmérsékleten a golyó <strong>éppen átfér</strong> a gyűrűn. Ha a golyót lánghoz tartva felmelegítjük, <strong>fennakad</strong>, mert megnőtt az átmérője. Lehűlve újra átfér.</p>
+
+<figure class="fig" id="f-gravesande"><figcaption>6. ábra. A Gravesande-féle golyó és gyűrű. Melegítsd a golyót (a gyűrű szobahőmérsékletű marad)! Az ábrán a golyó kb. 85&nbsp;°C fölött fennakad. A változás eltúlzott: egy 2,5 cm-es sárgarézgolyó átmérője 250 fokos melegítéstől csak kb. 0,1 mm-rel nő.</figcaption></figure>
+<script>
+Fig.make('#f-gravesande', { x: [-4.2, 5.4], y: [-3.2, 3.5], width: 440,
+  params: { t: { min: 20, max: 300, value: 20, step: 5, label: '\\text{golyó}', unit: '°C', format: v => huTxt(v) } } }, (f, p) => {
+  const D = 1.92 + 0.0012 * (p.t - 20), r = D / 2, hole = 1.0;
+  const pass = r < hole;
+  const cy = pass ? -2.0 : 0.2 + Math.sqrt(r * r - hole * hole);
+  const col = p.t < 60 ? 'gray' : p.t < 180 ? 'orange' : 'red';
+  const ring = (a0, a1) => f.param(u => [1.12 * Math.cos(u), 0.2 + 0.3 * Math.sin(u)], { t: [a0, a1], color: 'gray', width: 7 });
+  // nyél és a gyűrű hátsó fele
+  f.line([1.12, 0.2], [5.2, 0.2], { width: 5, color: 'brown' });
+  ring(0, Math.PI);
+  // golyó a láncon
+  f.line([0, 3.5], [0, cy + r], { width: 1.6, dash: '2 3' });
+  f.ball([0, cy], r, { fill: col, fillOpacity: 0.85 });
+  // a gyűrű első fele
+  ring(Math.PI, 2 * Math.PI);
+  f.text([3.6, 0.2], '\\text{gyűrű}', { anchor: 's', offset: 10, size: 14 });
+  if (pass) {
+    f.arrow([1.5, -1.0], [1.5, -2.7], { color: 'green', width: 2.2 });
+    f.text([1.5, -1.85], '\\text{átfér}', { anchor: 'e', offset: 8, size: 16, color: 'green' });
+  } else {
+    f.text([1.6, cy + 0.9], '\\text{fennakad}', { anchor: 'e', offset: 6, size: 16, color: 'red' });
+  }
+  f.text([-4.2, 3.0], '\\text{golyó: } ' + p.t + '\\unit{^\\circ C}', { anchor: 'e', offset: 4, size: 15, color: col === 'gray' ? 'fg' : col });
+});
+</script>
+
+<div class="box warn">
+<p><strong>„Ha a gyűrűt melegítjük, a lyuk összeszűkül, mert az anyag befelé is tágul.”</strong> Nem! Melegítéskor a gyűrű minden mérete nő, a lyuk átmérője is: a gyűrű úgy nagyobbodik, mint egy felnagyított fénykép (7. ábra).</p>
+</div>
+
+<figure class="fig" id="f-gyuru"><figcaption>7. ábra. A gyűrű melegítése (felülnézet, a tágulás erősen eltúlozva). A szaggatott körök a szobahőmérsékletű gyűrű szélei. Melegítsd a gyűrűt! A külső és a belső kör is nő, a lyuk is nagyobb lesz. Jobb oldalt a fennakadt meleg golyó: elég meleg gyűrűn már átfér.</figcaption></figure>
+<script>
+Fig.make('#f-gyuru', { x: [-2.6, 6.6], y: [-2.5, 2.9], width: 460,
+  params: { t: { min: 20, max: 300, value: 20, step: 10, label: '\\text{gyűrű}', unit: '°C', format: v => huTxt(v) } } }, (f, p) => {
+  const k = 1 + 0.15 * (p.t - 20) / 280;          // nagyítás (a valóságban 300 °C-on is csak kb. 0,5%)
+  const R0 = 1.8, r0 = 1.0, rb = 1.06, cb = [4.6, 0];
+  const R = R0 * k, r = r0 * k, pass = r > rb;
+  const col = p.t < 60 ? 'gray' : p.t < 180 ? 'orange' : 'red';
+  // gyűrű: a két kör közti sáv
+  const ring = [];
+  for (let i = 0; i <= 72; i++) ring.push(Fig.V.polar(R, i * 5));
+  for (let i = 72; i >= 0; i--) ring.push(Fig.V.polar(r, i * 5));
+  f.polygon(ring, { fill: col, fillOpacity: 0.45, color: 'none' });
+  f.circle([0, 0], R, { color: col === 'gray' ? 'fg' : col, width: 1.8 });
+  f.circle([0, 0], r, { color: col === 'gray' ? 'fg' : col, width: 1.8 });
+  if (p.t > 20) { f.circle([0, 0], R0, { color: 'muted', width: 1.3, dash: '4 3' }); f.circle([0, 0], r0, { color: 'muted', width: 1.3, dash: '4 3' }); }
+  f.dim([-r, 0], [r, 0], '\\text{lyuk}', { offset: 0 });
+  // a fennakadt golyó (állandó méret)
+  f.ball(cb, rb, { fill: 'orange', fillOpacity: 0.7 });
+  f.text([cb[0], -rb], '\\text{meleg golyó}', { anchor: 's', offset: 6, size: 14, color: 'orange' });
+  f.text([2.0, 2.9], pass ? '\\text{a golyó átfér a lyukon}' : '\\text{a golyó nem fér át}', { anchor: 's', offset: 2, size: 15, color: pass ? 'green' : 'red' });
+});
+</script>
+
+<h3>Mennyit tágulnak a szilárd testek?</h3>
+<p>A szilárd testek hőtágulása nagyon kicsi, de hosszú tárgyaknál számít. A táblázat azt mutatja, hány millimétert nyúlik egy <strong>1 méteres</strong> rúd <strong>1 fokos</strong> melegítéstől:</p>
+<table>
+<tr><th>anyag</th><th>1 m-es rúd megnyúlása 1&nbsp;°C-onként</th></tr>
+<tr><td>alumínium</td><td>0,023 mm</td></tr>
+<tr><td>sárgaréz</td><td>0,019 mm</td></tr>
+<tr><td>réz</td><td>0,017 mm</td></tr>
+<tr><td>acél, vas</td><td>0,012 mm</td></tr>
+<tr><td>beton</td><td>kb. 0,012 mm</td></tr>
+<tr><td>ablaküveg</td><td>0,009 mm</td></tr>
+<tr><td>hőálló üveg</td><td>0,003 mm</td></tr>
+</table>
+<p>A megnyúlás <a href="L1-mat-02-aranyossag-grafikon.html">egyenesen arányos</a> a rúd hosszával (kétszer olyan hosszú rúd kétszer annyit nyúlik) és a hőmérséklet-változással (kétszer annyi fok kétszer annyi megnyúlást okoz). Ezért a táblázatból <a href="L1-mat-02-aranyossag-grafikon.html">egységre következtetve</a> bármelyik rúd megnyúlását kiszámolhatjuk.</p>
+
+<div class="box example" data-title="Mennyit nyúlik a sín?">
+<p>Egy acél sínszál hossza 25 m. A sín hőmérséklete télen $-20\unit{^\circ C}$ is lehet, nyáron a tűző napon $50\unit{^\circ C}$. Mennyivel hosszabb a sín nyáron, mint télen?</p>
+<p><strong>Megoldás.</strong> A hőmérséklet-változás: $-20\unit{^\circ C}$-tól $0\unit{^\circ C}$-ig 20 fok, onnan $50\unit{^\circ C}$-ig még 50 fok, összesen 70 fok. Következtessünk egységre, lépésenként!</p>
+<ul>
+<li>1 m acélrúd 1 fok melegítésre: $0{,}012\unit{mm}$ (a táblázatból).</li>
+<li>25 m-es rúd 1 fokra 25-ször annyit: $0{,}012\unit{mm}\cdot 25 = 0{,}3\unit{mm}$.</li>
+<li>25 m-es rúd 70 fokra ennek 70-szeresét: $0{,}3\unit{mm}\cdot 70 = 21\unit{mm}$.</li>
+</ul>
+<p>Egy lépésben ez ugyanaz, mint $0{,}012\unit{mm}\cdot 25\cdot 70 = 21\unit{mm}$. A 25 és a 70 itt „hányszoros” szorzók, ezért nincs mértékegységük.</p>
+<p>A sín nyáron kb. <strong>2 cm-rel hosszabb</strong>, mint télen. Ha a sínszálakat szorosan egymáshoz illesztenék, a táguló sínek nekifeszülnének egymásnak, és elgörbülnének.</p>
+</div>
+
+<p>Ezért a hagyományos vasúti sínszálak között kis hézag van: ez a <strong>dilatációs hézag</strong> (a dilatáció szó tágulást jelent). A sínszálakat csavarozott acéllemezek, ún. hevederek kötik össze, de a csavarok furatai hosszúkásak, így a sín el tud csúszni. A kerekek a hézagokon zökkennek: ettől „kattog” a vonat.</p>
+
+<figure class="fig" id="f-sin"><figcaption>8. ábra. Dilatációs hézag két 25 m-es sínszál között (oldalnézet, a hézag mérete felnagyítva). Állítsd a sín hőmérsékletét! Hidegben nő a hézag, nyári hőségben majdnem bezárul.</figcaption></figure>
+<script>
+Fig.make('#f-sin', { x: [-0.4, 12.4], y: [-1.15, 3.5], width: 560,
+  params: { t: { min: -20, max: 50, value: 20, step: 1, label: '\\text{sín}', unit: '°C', format: v => huTxt(v) } } }, (f, p) => {
+  const gmm = 22 - 0.3 * (p.t + 20), g = 0.06 * gmm, c = 6;
+  // talpfák
+  for (const x of [0.6, 3.3, 8.7, 11.4]) f.rect([x - 0.8, -0.9], 1.6, 0.55, { fill: 'brown', fillOpacity: 0.45, color: 'brown', width: 1.2 });
+  f.rect([c - 1.45, -0.9], 2.9, 0.55, { fill: 'brown', fillOpacity: 0.45, color: 'brown', width: 1.2 });
+  f.line([-0.4, -0.9], [12.4, -0.9], { color: 'muted', width: 1.2 });
+  // sínek: talp, gerinc, fej
+  const rail = (a, b) => {
+    f.rect([a, -0.35], b - a, 0.25, { fill: 'gray', fillOpacity: 0.55, width: 1.4 });
+    f.rect([a, -0.1], b - a, 0.6, { fill: 'gray', fillOpacity: 0.35, width: 1.4 });
+    f.rect([a, 0.5], b - a, 0.5, { fill: 'gray', fillOpacity: 0.7, width: 1.6 });
+  };
+  rail(-0.4, c - g / 2); rail(c + g / 2, 12.4);
+  // heveder csavarokkal
+  f.rect([c - 1.7, -0.05], 3.4, 0.5, { fill: 'teal', fillOpacity: 0.35, color: 'teal', width: 1.4 });
+  for (const x of [c - 1.2, c - 0.5, c + 0.5, c + 1.2]) f.circle([x, 0.2], 0.1, { fill: 'fg', color: 'none' });
+  f.text([c + 1.75, 0.2], '\\text{heveder}', { anchor: 'e', offset: 6, size: 13, color: 'teal', bg: true });
+  // hézag jelölése
+  f.arrow([c, 2.3], [c, 1.15], { color: 'red', width: 1.8 });
+  f.text([c, 2.3], '\\text{hézag: }' + hu(gmm, 0) + '\\unit{mm}', { anchor: 'n', offset: 4, size: 16, color: 'red' });
+  f.text([0, 3.5], p.t + '\\unit{^\\circ C}', { anchor: 'se', offset: 4, size: 15 });
+});
+</script>
+
+
+<h3>Hidak, vezetékek, hétköznapok</h3>
+<p>A hidaknál is számolni kell a hőtágulással: egy 200 m-es acélhíd hossza télen és nyáron akár 15–20 cm-rel is különbözhet. Ezért a hidat csak az egyik végén rögzítik („fix saru”), a másik vége görgőkön nyugszik, és a híd vége meg a part között hézag van.</p>
+
+<figure class="fig" id="f-hid"><figcaption>9. ábra. Egy 200 m-es acélhíd hőtágulása (oldalnézet, a hézag felnagyítva). A jobb vége görgőkön elcsúszhat a hídfőn. Állítsd a híd hőmérsékletét! A szaggatott vonal a híd vége −20&nbsp;°C-on. Melegben a híd hosszabb, és a dilatációs hézag kisebb.</figcaption></figure>
+<script>
+Fig.make('#f-hid', { x: [-0.6, 13.2], y: [-1.8, 4.4], width: 560,
+  params: { t: { min: -20, max: 50, value: 20, step: 1, label: '\\text{híd}', unit: '°C', format: v => huTxt(v) } } }, (f, p) => {
+  // hézag mm-ben: −20 °C-on 200 mm, a 200 m-es híd 1 fokonként 0,012 mm · 200 = 2,4 mm-t nyúlik
+  const gmm = 200 - 0.012 * 200 * (p.t + 20);
+  const wall = 11.7, xe = wall - 0.004 * gmm, xe0 = wall - 0.8;   // a híd jobb vége most és −20 °C-on
+  // partok (hídfők); a jobb hídfő párkányán nyugszik a görgős saru
+  f.polygon([[-0.6, 2.0], [0.9, 2.0], [0.9, 1.0], [1.5, 1.0], [1.5, -1.0], [-0.6, -1.0]], { fill: 'brown', fillOpacity: 0.3, color: 'brown', width: 1.5 });
+  f.polygon([[13.2, 2.0], [wall, 2.0], [wall, 1.0], [9.7, 1.0], [9.7, -1.0], [13.2, -1.0]], { fill: 'brown', fillOpacity: 0.3, color: 'brown', width: 1.5 });
+  // víz
+  f.rect([1.5, -1.0], 8.2, 0.7, { fill: 'blue', fillOpacity: 0.2, color: 'none' });
+  f.line([1.5, -0.3], [9.7, -0.3], { color: 'blue', width: 1.4 });
+  // hídtest
+  f.rect([1.0, 1.35], xe - 1.0, 0.65, { fill: 'gray', fillOpacity: 0.45, width: 1.8 });
+  if (p.t > -20) f.line([xe0, 1.35], [xe0, 2.0], { color: 'blue', width: 1.6, dash: '4 3' });
+  // fix saru
+  f.polygon([[1.25, 1.35], [0.95, 1.0], [1.55, 1.0]], { fill: 'fg', fillOpacity: 0.6, width: 1.4 });
+  // görgős saru: a híddal együtt mozog, a párkányon gördül
+  const c = xe - 0.45;
+  f.polygon([[c, 1.35], [c - 0.25, 1.12], [c + 0.25, 1.12]], { fill: 'fg', fillOpacity: 0.6, width: 1.4 });
+  for (const x of [c - 0.17, c + 0.17]) f.circle([x, 1.06], 0.06, { fill: 'fg', color: 'fg', width: 1 });
+  // feliratok
+  f.text([1.25, 1.0], '\\text{fix saru}', { anchor: 's', offset: 6, size: 14 });
+  f.text([9.7, 1.0], '\\text{görgős saru}', { anchor: 'sw', offset: 4, size: 14 });
+  const xg = (xe + wall) / 2;
+  f.arrow([xg, 3.3], [xg, 2.15], { color: 'orange', width: 1.8 });
+  f.text([xg, 3.3], '\\text{dilatációs hézag: }' + hu(gmm, 0) + '\\unit{mm}', { anchor: 'nw', offset: 4, size: 14, color: 'orange' });
+  f.text([5.5, 1.67], '\\text{hídtest}', { anchor: 'c', size: 14 });
+});
+</script>
+
+<p>Két további példa a hétköznapokból:</p>
+<ul>
+<li>A távvezetékek nyáron jobban <strong>belógnak</strong>, mert melegben hosszabbak. Ezért nem feszítik ki őket szorosan.</li>
+<li>Ha a befőttesüveg fémteteje nem akar lejönni, tartsd meleg víz alá! A fém jobban tágul, mint az üveg, így a tető „meglazul”.</li>
+</ul>
+
+<h3>A bimetál szalag</h3>
+<p>A különböző fémek különbözőképpen tágulnak (lásd a táblázatot). A <strong>bimetál</strong> (ikerfém) szalagban két különböző fém, például sárgaréz és acél csíkját egymáshoz hegesztik. Melegítéskor a sárgaréz jobban megnyúlik, de a két csík nem válhat el. Ezért a szalag <strong>meghajlik</strong>: a jobban táguló sárgaréz kerül a külső, hosszabb ívre.</p>
+
+<figure class="fig" id="f-bimetal"><figcaption>10. ábra. Bimetál szalag egy vasaló hőfokszabályzójában (a hajlás eltúlozva). Hidegen a szalag az érintkezőhöz nyomódik, és a vasaló fűt. Melegítsd a szalagot! Kb. 100&nbsp;°C fölött annyira felhajlik, hogy elválik az érintkezőtől, és a fűtés kikapcsol. Lehűlve visszahajlik, és a fűtés visszakapcsol.</figcaption></figure>
+<script>
+Fig.make('#f-bimetal', { x: [-1.6, 10.4], y: [-2.3, 3.9], width: 500,
+  params: { t: { min: 20, max: 200, value: 20, step: 5, label: '\\text{hőmérséklet}', unit: '°C', format: v => huTxt(v) } } }, (f, p) => {
+  const V = Fig.V, L = 8, h = 0.24;
+  const k = 0.0007 * Math.max(0, p.t - 100);   // 100 °C-ig az érintkező visszatartja a szalagot
+  const pt = (s, o) => {                  // a középvonal s ívhosszú pontja, o-val eltolva a normális irányban
+    const c = Math.abs(k) < 1e-6 ? [s, 0] : [Math.sin(k * s) / k, (1 - Math.cos(k * s)) / k];
+    const n = [-Math.sin(k * s), Math.cos(k * s)];
+    return V.add(c, V.mul(n, o));
+  };
+  const band = (o0, o1) => { const A = [], B = []; for (let i = 0; i <= 60; i++) { const s = L * i / 60; A.push(pt(s, o0)); B.unshift(pt(s, o1)); } return A.concat(B); };
+  // érintkező
+  f.rect([L - 0.7, -1.6], 0.5, 1.36, { fill: 'orange', fillOpacity: 0.5, color: 'orange', width: 1.4 });
+  f.line([L - 0.45, -1.6], [L - 0.45, -2.1], { width: 1.6 });
+  // szalag
+  f.polygon(band(0, h), { fill: 'gray', fillOpacity: 0.6, width: 1.3 });
+  f.polygon(band(-h, 0), { fill: 'yellow', fillOpacity: 0.75, color: 'brown', width: 1.3 });
+  // befogás
+  f.rect([-1.2, -0.9], 1.2, 1.8, { fill: 'gray', fillOpacity: 0.35, width: 1.6 });
+  f.text(pt(3.2, h + 0.05), '\\text{acél}', { anchor: 'n', offset: 6, size: 14 });
+  f.text(pt(3.2, -h - 0.05), '\\text{sárgaréz}', { anchor: 's', offset: 6, size: 14, color: 'brown' });
+  f.text([L - 0.2, -1.0], '\\text{érintkező}', { anchor: 'e', offset: 8, size: 14, color: 'orange' });
+  const touch = p.t <= 100;
+  f.text([4.4, 3.9], p.t + '\\unit{^\\circ C}\\text{: }' + (touch ? '\\text{összeér, a vasaló fűt}' : '\\text{szétvált, a fűtés kikapcsol}'),
+    { anchor: 's', offset: 4, size: 15, color: touch ? 'red' : 'blue' });
+});
+</script>
+
+<p>Bimetál szalag van a vasalók, hűtők hőfokszabályzójában (termosztátjában) és a bimetálos hőmérőkben is.</p>
+</section>
+
+<section>
+<h2>Folyadékok hőtágulása</h2>
+<p>Zárjunk le egy színezett vízzel teli lombikot egy átfúrt dugóval, amelyen vékony üvegcső megy át! Ha a lombikot meleg vízbe állítjuk, a vízszint a csőben emelkedik. A folyadékok <strong>jóval jobban tágulnak</strong>, mint a szilárd testek, és a különböző folyadékok különbözőképpen.</p>
+
+<figure class="fig" id="f-lombik"><figcaption>11. ábra. Két egyforma lombik ugyanabban a vízfürdőben, az egyikben víz, a másikban ugyanannyi alkohol. A szaggatott vonal a 20&nbsp;°C-os szint. Melegítsd a vízfürdőt! Az alkohol sokkal jobban tágul. (Csak 70&nbsp;°C-ig melegítünk, mert az alkohol kb. 78&nbsp;°C-on felforr.)</figcaption></figure>
+<script>
+(() => {
+  const vw = t => 1 / rhoWater(t) - 1 / rhoWater(20);   // a víz relatív térfogatváltozása (közelítőleg)
+  Fig.make('#f-lombik', { x: [-0.4, 10.4], y: [-1.6, 10.2], width: 440,
+    params: { t: { min: 20, max: 70, value: 20, step: 1, label: '\\text{vízfürdő}', unit: '°C', format: v => huTxt(v) } } }, (f, p) => {
+    const K = 60, base = 5.0;
+    const flasks = [{ x: 2.6, rel: vw(p.t) * 1000 * 1.0, c: 'blue', n: '\\text{víz}' },
+                    { x: 7.4, rel: 0.0011 * (p.t - 20), c: 'red', n: '\\text{alkohol}' }];
+    // vízfürdő
+    f.rect([0.2, -0.2], 9.6, 2.6, { fill: 'orange', fillOpacity: 0.1 + 0.003 * (p.t - 20), color: 'none' });
+    f.polyline([[0.2, 3.0], [0.2, -0.2], [9.8, -0.2], [9.8, 3.0]], { width: 2 });
+    f.line([0.2, 2.4], [9.8, 2.4], { color: 'orange', width: 1.2 });
+    for (const q of flasks) {
+      const lev = base + K * q.rel, x = q.x;
+      f.circle([x, 1.6], 1.5, { fill: 'fill', color: 'none' });
+      f.circle([x, 1.6], 1.5, { fill: q.c, fillOpacity: 0.3, color: 'none' });
+      f.rect([x - 0.42, 2.6], 0.84, 1.6, { fill: q.c, fillOpacity: 0.3, color: 'none' });
+      f.rect([x - 0.1, 4.2], 0.2, lev - 4.2, { fill: q.c, fillOpacity: 0.6, color: 'none' });
+      const a = Math.asin(0.42 / 1.5) * 180 / Math.PI;
+      f.arc([x, 1.6], 1.5, 90 + a, 450 - a, { width: 2 });
+      const yn = 1.6 + 1.5 * Math.cos(a * Math.PI / 180);
+      f.line([x - 0.42, yn], [x - 0.42, 3.6], { width: 2 }); f.line([x + 0.42, yn], [x + 0.42, 3.6], { width: 2 });
+      f.rect([x - 0.55, 3.6], 1.1, 0.7, { fill: 'brown', fillOpacity: 0.9, color: 'brown', width: 1.4 });
+      f.line([x - 0.16, 4.3], [x - 0.16, 9.6], { width: 1.5 }); f.line([x + 0.16, 4.3], [x + 0.16, 9.6], { width: 1.5 });
+      f.line([x - 0.7, base], [x + 0.7, base], { color: 'muted', width: 1.3, dash: '4 3' });
+      f.text([x, -0.2], q.n, { anchor: 's', offset: 6, size: 15, color: q.c });
+    }
+    f.text([5, 10.2], p.t + '\\unit{^\\circ C}', { anchor: 's', offset: 2, size: 15 });
+  });
+})();
+</script>
+
+<p>A táblázat azt mutatja, hány köbcentiméterrel nő <strong>1 liter</strong> ($1000\unit{cm^3}$) anyag térfogata, ha <strong>1 fokkal</strong> melegítjük (szobahőmérséklet körül):</p>
+<table>
+<tr><th>anyag</th><th>1 liter térfogatnövekedése 1&nbsp;°C-onként</th></tr>
+<tr><td>alkohol (szesz)</td><td>1,1 cm³</td></tr>
+<tr><td>benzin</td><td>kb. 1 cm³</td></tr>
+<tr><td>étolaj</td><td>kb. 0,7 cm³</td></tr>
+<tr><td>víz (20&nbsp;°C körül)</td><td>0,2 cm³</td></tr>
+<tr><td>higany</td><td>0,18 cm³</td></tr>
+<tr><td><em>összehasonlításul:</em> acél</td><td>0,036 cm³</td></tr>
+</table>
+
+<div class="box example" data-title="Benzinkanna a napon">
+<p>Egy kannába reggel 20 liter $15\unit{^\circ C}$-os benzint töltenek. Délután a napon a benzin $40\unit{^\circ C}$-ra melegszik. Mennyivel nő a térfogata?</p>
+<p><strong>Megoldás.</strong> A hőmérséklet-változás $40 - 15 = 25$ fok. Egy liter benzin 1 fokonként kb. $1\unit{cm^3}$-rel tágul, ezért 20 liter 25 fok alatt:</p>
+$$\begin{aligned}\text{térfogatnövekedés} &\approx 1\unit{cm^3}\cdot 20\cdot 25\\ &= 500\unit{cm^3} = 0{,}5\unit{l}.\end{aligned}$$
+<p>Fél liter! Ezért nem szabad a kannát csurig tölteni: a táguló benzin kifolyna, vagy szétfeszítené a zárt kannát.</p>
+</div>
+</section>
+
+<section>
+<h2>Gázok hőtágulása</h2>
+<p>A gázok tágulnak a legjobban. Ezt egy egyszerű otthoni kísérlettel is megmutathatod.</p>
+
+<div class="box experiment" data-title="Lufi a palack száján">
+<p><strong>Kellékek:</strong> egy üres (levegővel teli!) palack, egy léggömb, egy tál forró csapvíz és egy tál jeges víz.</p>
+<ol>
+<li>Húzd a léggömb száját a palack nyakára. A léggömb ernyedten lóg.</li>
+<li>Állítsd a palackot a forró vízbe! Néhány perc múlva a léggömb felfújódik.</li>
+<li>Most tedd a palackot a jeges vízbe! A léggömb összeesik, sőt be is húzódhat a palack nyakába.</li>
+</ol>
+</div>
+
+<figure class="fig" id="f-lufi"><figcaption>12. ábra. Lufi egy fél literes palack száján. A levegő kezdetben 20&nbsp;°C-os. Állítsd a tál vizének hőmérsékletét! A felmelegedő levegő kitágul, és egy része átmegy a lufiba; lehűlve összehúzódik.</figcaption></figure>
+<script>
+Fig.make('#f-lufi', { x: [-0.4, 10.4], y: [-1.0, 9.6], width: 440,
+  params: { t: { min: 0, max: 80, value: 20, step: 1, label: '\\text{víz}', unit: '°C', format: v => huTxt(v) } } }, (f, p) => {
+  const dV = 500 * (p.t - 20) / 293;          // cm³
+  const wc = p.t < 15 ? 'blue' : p.t > 35 ? 'red' : 'teal';
+  // tál víz
+  f.rect([0.6, 0], 8.8, 2.8, { fill: wc, fillOpacity: 0.2, color: 'none' });
+  f.line([0.6, 2.8], [9.4, 2.8], { color: wc, width: 1.4 });
+  f.polyline([[0.3, 3.5], [0.6, 0], [9.4, 0], [9.7, 3.5]], { width: 2.4 });
+  // palack
+  const body = [[3.6, 0.3], [6.4, 0.3], [6.4, 4.6], [5.45, 5.6], [5.45, 6.3], [4.55, 6.3], [4.55, 5.6], [3.6, 4.6]];
+  f.polygon(body, { fill: 'gray', fillOpacity: 0.1, width: 2 });
+  // lufi
+  if (dV > 1) {
+    // lufi: a térfogata a kiszorult levegővel arányos (a palack kb. 500 cm³-e az ábrán kb. 30 egység³)
+    const r = Math.max(0.45, Math.cbrt(dV / 60)), y0 = 6.42;
+    f.curve([[4.62, y0], [5 - 0.3 * r, y0 + 0.35 * r], [5 - 0.85 * r, y0 + 1.0 * r], [5 - 0.75 * r, y0 + 1.7 * r], [5, y0 + 2.0 * r],
+             [5 + 0.75 * r, y0 + 1.7 * r], [5 + 0.85 * r, y0 + 1.0 * r], [5 + 0.3 * r, y0 + 0.35 * r], [5.38, y0]],
+      { close: true, fill: 'red', fillOpacity: 0.55, color: 'red', width: 1.6 });
+    f.rect([4.5, 6.0], 1.0, 0.45, { fill: 'red', fillOpacity: 0.7, color: 'red', width: 1.4 });
+  } else {
+    // ernyedt lufi, hidegben a nyakba húzódik
+    f.rect([4.5, 6.0], 1.0, 0.45, { fill: 'red', fillOpacity: 0.7, color: 'red', width: 1.4 });
+    const s = Math.min(1, -dV / 34);
+    f.curve([[4.6, 6.45], [4.3, 7.0], [4.6, 7.5 - 0.6 * s], [5.3, 7.6 - 0.7 * s], [5.5, 7.1 - 0.4 * s], [5.4, 6.45]], { fill: 'red', fillOpacity: 0.45, color: 'red', width: 1.5 });
+    if (s > 0.05) f.ellipse([5, 5.85 - 0.25 * s], 0.4, 0.15 + 0.4 * s, { fill: 'red', fillOpacity: 0.45, color: 'red', width: 1.4 });
+  }
+  f.text([0.6, 0], p.t + '\\unit{^\\circ C}\\text{-os víz}', { anchor: 'se', offset: 6, size: 14, color: wc });
+  const msg = dV >= 0 ? '\\text{a lufiba ment: }' + hu(dV, 0) + '\\unit{cm^3}' : '\\text{visszahúzódott: }' + hu(-dV, 0) + '\\unit{cm^3}';
+  f.text([5, 9.6], msg, { anchor: 's', offset: 2, size: 15 });
+});
+</script>
+
+<p>A melegebb levegő molekulái gyorsabban mozognak, ezért gyakrabban és nagyobb erővel ütköznek a lufi falának, és kifelé nyomják. Lehűléskor a molekulák lelassulnak, és a kinti <a href="L1-mech-08-legnyomas.html">légnyomás</a> visszanyomja a lufit.</p>
+
+<p>A gázok <strong>nagyon jól tágulnak</strong>: 1 liter szobahőmérsékletű levegő 1 fokonként kb. $3{,}4\unit{cm^3}$-rel nő (ha a nyomása nem változik), ez kb. tizenhétszer annyi, mint a vízé. Ráadásul szinte <strong>minden gáz egyformán tágul</strong>, a folyadékok és a szilárd testek viszont anyagonként különbözőképpen.</p>
+
+<h3>A meleg levegő felszáll</h3>
+<p>A kitáguló levegő tömege ugyanannyi marad, de nagyobb helyet foglal el, ezért a <a href="L1-mech-01-suruseg.html">sűrűsége</a> csökken. A hidegebb, sűrűbb levegő a meleg alá áramlik, és felfelé tolja (ez a <a href="L1-mech-09-felhajtoero.html">felhajtóerő</a>). Ezért száll fel a meleg levegő a fűtőtest fölött, a füst a kéményben, és ezért emelkedik a <strong>hőlégballon</strong>.</p>
+
+<div class="box warn">
+<p><strong>„Melegítéskor a részecskék megnőnek, ezért tágul a test.”</strong> Nem! A részecskék mérete, száma és tömege sem változik, csak <strong>messzebb kerülnek egymástól</strong>. Ezért a test tömege is ugyanannyi marad.</p>
+</div>
+</section>
+
+<section>
+<h2>A víz rendellenes viselkedése</h2>
+<p>A víz kivétel. Ha a $0\unit{^\circ C}$-os vizet melegíteni kezdjük, <strong>4&nbsp;°C-ig összehúzódik</strong>, és csak onnan kezd tágulni, mint a többi folyadék. A víznek tehát <strong>4&nbsp;°C-on a legkisebb a térfogata</strong>, ekkor a legnagyobb a sűrűsége ($1{,}000\unit{g/cm^3}$). Ez a víz <strong>rendellenes</strong> (szokatlan) hőtágulása.</p>
+
+<figure class="fig" id="f-viz"><figcaption>13. ábra. 1 kg víz $V$ térfogata a $t$ hőmérséklet függvényében. Figyelem: a függőleges tengely nem nulláról, hanem 1000 cm³ alatt kezdődik, mert a változás nagyon kicsi. Húzd a csúszkát, és olvasd le a térfogatot!</figcaption></figure>
+<script>
+(() => {
+  const Vol = t => 1e6 / rhoWater(t);          // cm³, 1 kg vízre
+  const t_lab = t => 't = ' + hu(t, 1) + '\\unit{^\\circ C}';
+  Fig.make('#f-viz', { x: [-2.4, 15.4], y: [999.83, 1001.0], width: 540, height: 360,
+    params: { t: { min: 0, max: 14, value: 4, step: 0.5, label: 't', unit: '°C', format: v => huTxt(v, 1) } } }, (f, p) => {
+    f.axes({ origin: [0, 999.9], xrange: [0, 15.2], xticks: [0, 2, 4, 6, 8, 10, 12, 14], zeroTick: true, originLabel: false, yticks: [1000.0, 1000.2, 1000.4, 1000.6, 1000.8], grid: true,
+             ytickFormat: v => hu(v, 1), xlabel: 't\\,(^\\circ\\mathrm C)', ylabel: 'V\\,(\\mathrm{cm^3})' });
+    f.plot(Vol, { domain: [0, 14], color: 'blue' });
+    const v = Vol(p.t);
+    f.line([p.t, 999.9], [p.t, v], { color: 'muted', width: 1.4, dash: '4 3' });
+    f.line([0, v], [p.t, v], { color: 'muted', width: 1.4, dash: '4 3' });
+    f.point([p.t, v], { color: 'red', r: 5 });
+    f.text([0.6, 1000.86], t_lab(p.t) + '\\text{:}\\quad V = ' + hu(v, 2) + '\\unit{cm^3}', { anchor: 'e', size: 15, color: 'red', bg: true });
+    f.text([4, Vol(4)], '\\text{legkisebb}', { anchor: 'n', offset: 14, size: 14, color: 'blue', bg: true });
+  });
+})();
+</script>
+
+<p>1 kg víz térfogata $0\unit{^\circ C}$-on kb. $1000{,}16\unit{cm^3}$, $4\unit{^\circ C}$-on kb. $1000{,}03\unit{cm^3}$, $10\unit{^\circ C}$-on kb. $1000{,}30\unit{cm^3}$. Kis különbségek, de óriási következményeik vannak.</p>
+
+<h3>A jég nagyobb, mint a víz</h3>
+<p>A legtöbb anyag fagyáskor összehúzódik, a víz viszont <strong>megfagyáskor kitágul</strong>: a jég térfogata kb. <strong>9%-kal nagyobb</strong>, mint a vízé, amiből keletkezett. A jégben ugyanis a vízmolekulák „szellős”, sok üres helyet hagyó rácsba rendeződnek.</p>
+
+<div class="box example" data-title="Mennyi jég lesz 1 liter vízből?">
+<p>1 liter víz tömege kb. 1 kg = 1000 g. A jég sűrűsége $0{,}917\unit{g/cm^3}$. Mekkora lesz a jég térfogata?</p>
+<p><strong>Megoldás.</strong> A tömeg fagyáskor nem változik, 1000 g marad. A <a href="L1-mech-01-suruseg.html">sűrűségnél</a> tanultuk, hogy a térfogat a tömeg és a sűrűség hányadosa:</p>
+$$V = \frac{1000\unit{g}}{0{,}917\unit{g/cm^3}} \approx 1091\unit{cm^3}.$$
+<p>Az 1 liter vízből kb. 1,09 liter jég lesz: kb. 90 cm³-rel, azaz 9%-kal több.</p>
+</div>
+
+<p>Ennek sok következménye van:</p>
+<ul>
+<li>A <strong>jég úszik</strong> a vízen, mert kisebb a sűrűsége.</li>
+<li>A fagyban a vízzel teli üveg vagy vízvezetékcső <strong>szétreped</strong>, mert a fagyó víz hatalmas erővel tágul.</li>
+<li>A kőzetek repedéseibe jutott víz megfagyva szétfeszíti a sziklákat (<strong>fagyaprózódás</strong>); ettől lesznek kátyúk az utakon.</li>
+</ul>
+
+<h3>A tavak élővilága télen</h3>
+<p>A tó vize felülről, a levegő felől hűl. Kövesd végig a 14. ábrán!</p>
+<ol>
+<li>Ősszel a lehűlt felszíni víz sűrűbb, mint az alatta lévő melegebb víz, ezért <strong>lesüllyed</strong>, helyére melegebb víz jön fel. A tó vize így átkeveredik.</li>
+<li>Ez addig tart, amíg <strong>az egész tó 4&nbsp;°C-os</strong> nem lesz.</li>
+<li>A 4&nbsp;°C-nál hidegebb víz már <strong>kisebb sűrűségű</strong>, mint az alatta lévő, ezért <strong>fent marad</strong>.</li>
+<li>Végül a felszínen jég képződik. A jég fent úszik, és mint egy takaró, lassítja a víz további hűlését.</li>
+</ol>
+
+<figure class="fig" id="f-to"><figcaption>14. ábra. Egy tó lehűlése ősztől télig. A számok a víz hőmérsékletét mutatják; a sötétebb szín a sűrűbb vizet jelzi, a legsűrűbb a 4&nbsp;°C-os víz. Lépkedj végig a szakaszokon!</figcaption></figure>
+<script>
+(() => {
+  const titles = ['\\text{1. ősz: a lehűlt felszíni víz lesüllyed}', '\\text{2. késő ősz: az egész tó 4 °C-os}',
+                  '\\text{3. tovább hűl: a hidegebb víz fent marad}', '\\text{4. tél: jég a felszínen}'];
+  const air = ['5', '2', '{-}2', '{-}10'];
+  // rétegek: [alsó y, felső y, hőmérséklet felirat, kék átlátszatlanság]
+  const layers = [
+    [[0.5, 3.4, '8', 0.28, 'blue'], [3.4, 5.0, '6', 0.38, 'blue']],
+    [[0.5, 5.0, '4', 0.5, 'blue']],
+    [[0.5, 2.6, '4', 0.5, 'blue'], [2.6, 4.0, '3', 0.4, 'blue'], [4.0, 5.0, '1', 0.2, 'blue']],
+    [[0.5, 1.9, '4', 0.5, 'blue'], [1.9, 2.9, '3', 0.4, 'blue'], [2.9, 3.7, '2', 0.3, 'blue'], [3.7, 4.35, '0\\text{–}1', 0.18, 'blue']]];
+  const xl = y => 0.6 + (5 - y) / 4.5 * 2.2, xr = y => 12.4 - (5 - y) / 4.5 * 2.2;
+  Fig.make('#f-to', { x: [-0.2, 13.2], y: [-0.9, 7.5], width: 560,
+    params: { s: { min: 1, max: 4, value: 1, step: 1, label: '\\text{szakasz}', format: v => v + '.' } } }, (f, p) => {
+    const k = p.s - 1;
+    // talaj
+    f.polygon([[-0.2, 5.0], [xl(5), 5.0], [xl(0.5), 0.5], [xr(0.5), 0.5], [xr(5), 5.0], [13.2, 5.0], [13.2, -0.9], [-0.2, -0.9]], { fill: 'brown', fillOpacity: 0.28, color: 'none' });
+    for (const [a, b, lab, op, c] of layers[k]) {
+      f.polygon([[xl(a), a], [xr(a), a], [xr(b), b], [xl(b), b]], { fill: c, fillOpacity: op, color: 'none' });
+      f.text([9.0, (a + b) / 2], lab + '\\unit{^\\circ C}', { anchor: 'c', size: 14 });
+    }
+    if (k === 3) {
+      f.polygon([[xl(4.35), 4.35], [xr(4.35), 4.35], [xr(5.0) + 0.05, 5.1], [xl(5.0) - 0.05, 5.1]], { fill: 'fill', fillOpacity: 1, color: 'blue', width: 1.5 });
+      f.text([6.5, 4.72], '\\text{jég, } 0\\unit{^\\circ C}', { anchor: 'c', size: 14 });
+    } else f.line([xl(5), 5.0], [xr(5), 5.0], { color: 'blue', width: 1.6 });
+    f.polyline([[-0.2, 5.0], [xl(5), 5.0], [xl(0.5), 0.5], [xr(0.5), 0.5], [xr(5), 5.0], [13.2, 5.0]], { color: 'brown', width: 2 });
+    // nyilak
+    if (k === 0) for (const x of [3.6, 5.6]) {
+      f.arrow([x, 4.6], [x, 2.0], { color: 'blue', width: 2 });
+      f.arrow([x + 0.9, 1.8], [x + 0.9, 4.2], { color: 'red', width: 2 });
+    }
+    // hal a tó alján
+    const fish = (c) => {
+      f.ellipse(c, 0.55, 0.24, { fill: 'orange', fillOpacity: 0.7, color: 'orange', width: 1.2 });
+      f.polygon([[c[0] + 0.5, c[1]], [c[0] + 0.85, c[1] + 0.22], [c[0] + 0.85, c[1] - 0.22]], { fill: 'orange', fillOpacity: 0.7, color: 'orange', width: 1.2 });
+      f.point([c[0] - 0.3, c[1] + 0.05], { r: 1.6 });
+    };
+    fish([4.4, 1.1]); fish([6.6, 1.5]);
+    f.text([0.2, 6.3], '\\text{levegő: } ' + air[k] + '\\unit{^\\circ C}', { anchor: 'e', size: 14, color: 'muted' });
+    f.text([6.5, 7.5], titles[k], { anchor: 's', offset: 2, size: 15 });
+  });
+})();
+</script>
+
+<p>Így a tavak <strong>felülről lefelé fagynak be</strong>, és a mélyebb tavakban a jég alatt egész télen folyékony víz marad: a halak a tó alján, 4&nbsp;°C-os vízben telelnek.</p>
+
+<div class="box warn">
+<p><strong>„A tó alján a víz 0&nbsp;°C-os, hiszen télen minden hideg.”</strong> Nem: a befagyott tó alján a víz kb. 4&nbsp;°C-os, mert ez a legsűrűbb, és ez gyűlik össze alul. A 0&nbsp;°C-os víz közvetlenül a jég alatt van.</p>
+</div>
+</section>
+
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li>A <strong>hőmérséklet</strong> ($t$, °C-ban) azt mutatja meg, mennyire meleg vagy hideg egy test. A tapintásunk becsaphat, ezért <strong>hőmérővel</strong> mérjük.</li>
+<li><strong>Részecskekép:</strong> minél magasabb egy test hőmérséklete, annál gyorsabban mozognak a részecskéi.</li>
+<li>A <strong>Celsius-skála</strong> alappontjai: <strong>0&nbsp;°C</strong> az olvadó jég, <strong>100&nbsp;°C</strong> a forrásban lévő víz hőmérséklete (normál légnyomáson); köztük 100 egyenlő rész, egy rész 1&nbsp;°C. A <strong>hőmérséklet-változás</strong> két hőmérséklet különbsége, fokban.</li>
+<li><strong>Hőmérőfajták:</strong> folyadékos, lázmérő, digitális, bimetálos, érintés nélküli; mindegyiknek van méréshatára.</li>
+<li><strong>Hőtágulás:</strong> melegítéskor a testek többsége kitágul, mert a gyorsabb részecskék messzebb kerülnek egymástól. A részecskék mérete és a test tömege nem változik.</li>
+<li>A <strong>szilárd testek</strong> tágulnak a legkevésbé. Egy rúd megnyúlása egyenesen arányos a hosszával és a hőmérséklet-változással. Ezért kell <strong>dilatációs hézag</strong> a síneknél, hidaknál. A <strong>bimetál</strong> szalag a két fém eltérő tágulása miatt hajlik meg.</li>
+<li>A <strong>folyadékok</strong> jobban tágulnak, a <strong>gázok</strong> a legjobban (és a gázok szinte mind egyformán). A meleg levegő kisebb sűrűségű, ezért felszáll.</li>
+<li>A <strong>víz rendellenes:</strong> 0 és 4&nbsp;°C között melegítéskor összehúzódik, <strong>4&nbsp;°C-on a legsűrűbb</strong>; fagyáskor kb. 9%-kal kitágul, ezért a jég úszik. A tavak felülről fagynak be, alul 4&nbsp;°C-os víz marad.</li>
+</ul>
+</section>
+
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="Igaz vagy hamis?">
+<p>Döntsd el, melyik állítás igaz, melyik hamis! A hamisakat javítsd ki!</p>
+<p>a) Ha a kezünkkel megtapintjuk a vizet, pontosan meg tudjuk mondani a hőmérsékletét. b) A melegebb vízben gyorsabban mozognak a vízmolekulák. c) A Celsius-skálán a forrásban lévő víz hőmérséklete 0&nbsp;°C. d) Melegítéskor a vas részecskéi megnőnek. e) A jég kisebb sűrűségű, mint a víz.</p>
+<details class="solution">
+<p>a) <strong>Hamis.</strong> A tapintás becsaphat: azt érezzük, hogy a kezünk melegszik vagy hűl.</p>
+<p>b) <strong>Igaz.</strong></p>
+<p>c) <strong>Hamis.</strong> A forrásban lévő víz 100&nbsp;°C-os; a 0&nbsp;°C az olvadó jég hőmérséklete.</p>
+<p>d) <strong>Hamis.</strong> A részecskék mérete nem változik, csak messzebb kerülnek egymástól.</p>
+<p>e) <strong>Igaz.</strong> Ezért úszik a jég a vízen.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Hideg reggel, enyhe délután">
+<p>Egy januári reggelen a hőmérő $-7\unit{^\circ C}$-ot mutatott, délután $5\unit{^\circ C}$-ot. Hány fokkal emelkedett a hőmérséklet?</p>
+<div class="check" data-answer="12" data-tol="0.1" data-unit="^\circ\mathrm C" data-label="\text{emelkedés:}"></div>
+<details class="hint"><p>Számold meg két lépésben: mennyi $-7\unit{^\circ C}$-tól $0\unit{^\circ C}$-ig, és mennyi onnan $5\unit{^\circ C}$-ig?</p></details>
+<details class="solution">
+<p>$-7\unit{^\circ C}$-tól $0\unit{^\circ C}$-ig 7 fok, onnan $5\unit{^\circ C}$-ig még 5 fok: összesen 7 fok + 5 fok = <strong>12 fokkal</strong> emelkedett a hőmérséklet.</p>
+
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Fennakadt golyó">
+<p>A Gravesande-kísérletben a felmelegített golyó fennakadt a gyűrűn. Mondj két módszert, amellyel gyorsan átjuttathatod a golyót a gyűrűn!</p>
+<details class="hint"><p>Melyik test méretét kell csökkenteni, és melyikét lehet növelni? Nézd meg újra a 7. ábrát!</p></details>
+<details class="solution">
+<p>1. <strong>Lehűtjük a golyót</strong> (például hideg vízbe mártjuk): összehúzódik, és újra átfér.</p>
+<p>2. <strong>Felmelegítjük a gyűrűt</strong>: a gyűrű minden mérete nő, a lyuk átmérője is, így a meleg golyó is átfér rajta.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Melyik hőmérőt válasszam?">
+<p>Melyik hőmérőt választanád az alábbi mérésekhez? Indokold! a) Egy beteg gyerek lázának mérése. b) A levegő hőmérsékletének mérése egy szibériai faluban, ahol télen $-50\unit{^\circ C}$ is lehet. c) A sütő hőmérsékletének ellenőrzése kalácssütéskor ($180\unit{^\circ C}$). d) Sok ember testhőmérsékletének gyors ellenőrzése egy repülőtéren.</p>
+<details class="hint"><p>Gondold végig a hőmérők méréshatárát és pontosságát! Mi történik a higannyal $-39\unit{^\circ C}$-on?</p></details>
+<details class="solution">
+<p>a) <strong>Lázmérő</strong>: 35 és 42&nbsp;°C között tizedfokra pontosan mér.</p>
+<p>b) <strong>Alkoholos</strong> (vagy digitális) hőmérő: kb. $-80\unit{^\circ C}$-ig mér. A higany $-39\unit{^\circ C}$-on megfagy.</p>
+<p>c) <strong>Bimetálos</strong> sütőhőmérő: a szobahőmérő és a lázmérő skálája nem ér el idáig, és tönkremennének.</p>
+<p>d) <strong>Érintés nélküli (infravörös)</strong> hőmérő: másodpercek alatt mér, és nem kell senkihez hozzáérni.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Alumínium–acél bimetál">
+<p>Egy egyenes bimetál szalag alumínium- és acélcsíkból készült. a) Melegítéskor melyik fém kerül a külső, hosszabb ívre? b) Merre hajlik a szalag, ha szobahőmérsékletről lehűtjük?</p>
+<details class="hint"><p>Nézd meg a táblázatban, melyik fém nyúlik meg jobban 1 fokonként! Lehűléskor melyik húzódik össze jobban?</p></details>
+<details class="solution">
+<p>a) Az alumínium 1 méterenként, 1 fokonként $0{,}023\unit{mm}$-t nyúlik, az acél csak $0{,}012\unit{mm}$-t. Melegítéskor tehát az alumínium nyúlik meg jobban, ezért az <strong>alumínium kerül a külső ívre</strong>, és a szalag az acél felé hajlik.</p>
+<p>b) Lehűléskor az alumínium húzódik össze jobban, ezért ő lesz a rövidebb: az alumínium kerül a belső ívre, és a szalag <strong>az alumínium felé</strong>, vagyis az ellenkező irányba hajlik.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Sínszál">
+<p>Egy acél sínszál 25 m hosszú. Hány millimétert nyúlik meg, ha a hőmérséklete egy téli éjszakai $-15\unit{^\circ C}$-ról egy nyári délutáni $45\unit{^\circ C}$-ra emelkedik? (Az acél 1 m-enként, 1 fokonként $0{,}012\unit{mm}$-t nyúlik.)</p>
+<div class="check" data-answer="18" data-tol="2%" data-unit="\mathrm{mm}" data-label="\text{megnyúlás:}"></div>
+<details class="hint"><p>Először a hőmérséklet-változást számold ki: $-15\unit{^\circ C}$-tól $0\unit{^\circ C}$-ig, majd onnan $45\unit{^\circ C}$-ig.</p></details>
+<details class="solution">
+<p>A hőmérséklet-változás $15 + 45 = 60$ fok. Egységre következtetve: 25 m-es acélrúd 1 fokra $0{,}012\unit{mm}\cdot 25 = 0{,}3\unit{mm}$-t nyúlik, 60 fokra ennek 60-szorosát:</p>
+$$0{,}3\unit{mm}\cdot 60 = 18\unit{mm}.$$
+<p>A sín <strong>18 mm-t</strong> nyúlik meg, ezért télen ennél nagyobb hézagot kell hagyni.</p>
+</details>
+</div>
+
+
+<div class="exercise" data-difficulty="3" data-title="A behorpadt pingponglabda">
+<p>Egy pingponglabda behorpadt, de nem repedt ki. Ha forró vízbe tesszük, a horpadás kiugrik, és a labda újra gömbölyű lesz. Magyarázd meg a részecskemodell segítségével! Mi a különbség a labda belsejében lévő levegő molekuláiban a melegítés előtt és után? Változik-e a molekulák száma?</p>
+<details class="hint"><p>Mit csinálnak a labdában lévő levegő molekulái, ha a levegő felmelegszik? Hogyan hatnak a labda falára?</p></details>
+<details class="solution">
+<p>A forró víz felmelegíti a labdában lévő levegőt. A molekulák <strong>gyorsabban mozognak</strong>, ezért gyakrabban és nagyobb erővel ütköznek a labda falának, és belülről kinyomják a horpadást. A molekulák <strong>száma</strong> (a labda zárt) és mérete <strong>nem változik</strong>.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Fagyott palack">
+<p>Egy műanyag palackba 1,5 liter vizet töltünk, és betesszük a fagyasztóba. Fagyáskor a víz térfogata kb. 9%-kal nő. a) Mekkora lesz a jég térfogata? b) Mi történne, ha a palack üvegből lenne, és csurig lenne töltve?</p>
+<div class="check" data-answer="1.635" data-tol="1%" data-unit="\mathrm{l}" data-label="a)"></div>
+<details class="hint"><p>Az 1,5 liter 9%-a: $1{,}5\cdot 0{,}09$. Ezt kell hozzáadni az eredeti térfogathoz.</p></details>
+<details class="solution">
+<p>a) A térfogat-növekedés: $1{,}5\unit{l}\cdot 0{,}09 = 0{,}135\unit{l}$. A jég térfogata:</p>
+$$1{,}5\unit{l} + 0{,}135\unit{l} = 1{,}635\unit{l} \approx 1{,}64\unit{l}.$$
+<p>b) A fagyó víz hatalmas erővel tágul, a merev üvegpalack nem tud engedni, ezért <strong>szétreped</strong>.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Saját hőmérő">
+<p>Gergő skála nélküli hőmérőt kapott, és maga készít hozzá skálát. Olvadó jégbe téve a folyadékoszlop teteje a cső aljától 2,0 cm-re áll meg, forrásban lévő vízben 22,0 cm-re. a) Hány centiméter a skálán 1&nbsp;°C? b) Egy pohár vízbe téve az oszlop 9,0 cm-ig ér. Hány fokos a víz? c) Hány cm-nél kell a 37&nbsp;°C-os jelet elhelyezni?</p>
+<div class="check" data-answer="0.2" data-tol="1%" data-unit="\mathrm{cm}" data-label="a)"></div>
+<div class="check" data-answer="35" data-tol="1%" data-unit="^\circ\mathrm C" data-label="b)"></div>
+<div class="check" data-answer="9.4" data-tol="1%" data-unit="\mathrm{cm}" data-label="c)"></div>
+<details class="hint"><p>Nézd meg a 4. ábrát! A 0&nbsp;°C és a 100&nbsp;°C közötti távolság $22{,}0 - 2{,}0 = 20{,}0\unit{cm}$, és ezt 100 egyenlő részre kell osztani. A b) részben: hány cm-rel van a 9,0 cm-es jel a 0&nbsp;°C-os jel fölött?</p></details>
+<details class="solution">
+<p>a) A két alappont távolsága $22{,}0\unit{cm} - 2{,}0\unit{cm} = 20{,}0\unit{cm}$. Ez 100 fok, tehát 1 fok: $20{,}0\unit{cm} : 100 = 0{,}2\unit{cm}$ (2 mm).</p>
+<p>b) A 9,0 cm-es jel a 0&nbsp;°C-os jel fölött $9{,}0 - 2{,}0 = 7{,}0\unit{cm}$-rel van. Ebben a 0,2 cm annyiszor van meg:</p>
+$$7{,}0 : 0{,}2 = 70 : 2 = 35,$$
+<p>tehát a víz <strong>35&nbsp;°C-os</strong>.</p>
+<p>c) A 37&nbsp;°C a 0&nbsp;°C-os jel fölött $37\cdot 0{,}2\unit{cm} = 7{,}4\unit{cm}$-rel van, a cső aljától tehát $2{,}0 + 7{,}4 = 9{,}4\unit{cm}$-nél.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Tankolás nyáron">
+<p>Egy autó tankjába 50 liter benzin fér. Egy hűvös reggelen $15\unit{^\circ C}$-os benzint tankolunk, és napközben a benzin $35\unit{^\circ C}$-ra melegszik. Legfeljebb hány liter benzint tölthetünk a tankba, hogy délután se folyjon ki? (1 liter benzin 1 fokonként kb. $1\unit{cm^3}$-rel tágul; a tank tágulásától eltekintünk.)</p>
+<div class="check" data-answer="49" data-tol="1%" data-unit="\mathrm{l}" data-label="\text{legfeljebb}"></div>
+<details class="hint"><p>Mekkora lesz délutánra 1 liter reggeli benzin? Hány ilyen „megnőtt liter” fér el 50 literben?</p></details>
+<details class="solution">
+<p>A hőmérséklet-változás $35 - 15 = 20$ fok. Egy liter benzin 20 fok alatt $1\unit{cm^3}\cdot 20 = 20\unit{cm^3} = 0{,}02\unit{l}$-rel tágul, tehát délutánra minden reggeli liter $1{,}02\unit{l}$ lesz. Az 50 literes tankba ezért</p>
+$$50 : 1{,}02 \approx 49$$
+<p>reggeli liter fér. Legfeljebb kb. <strong>49 litert</strong> tankolhatunk. Ellenőrzés: $49\cdot 1{,}02 = 49{,}98$ liter, ez még éppen elfér.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Ha a víz „rendes” lenne">
+<p>Képzeld el, hogy a víz úgy viselkedne, mint a legtöbb folyadék: hűtéskor egészen a fagyásig mindig sűrűbb lenne, és a jég is sűrűbb lenne a víznél. Hogyan fagyna be egy tó, és mi lenne a halakkal?</p>
+<details class="hint"><p>Hová kerül a sűrűbb víz? Hová kerülne a jég?</p></details>
+<details class="solution">
+<p>A lehűlt víz mindig lesüllyedne, egészen 0&nbsp;°C-ig, és a jég is az aljára süllyedne. A tó <strong>alulról kezdene befagyni</strong>, és a felszín felől érkező újabb hideg víz is megfagyna. Hideg télen a tó fenékig befagyna, és a halak és a legtöbb vízi élőlény elpusztulna. (A valóságban a 4&nbsp;°C-nál hidegebb víz és a jég fent marad, ezért a tó alján folyékony víz marad.)</p>
+</details>
+</div>
+
+</section>
+
+</article>
+</body>
+</html>

@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elektromos töltés és kölcsönhatás</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvények a lecke ábráihoz.
+// hu(x, d): szám tizedesvesszővel, TeX-hez (2{,}5); huTxt: sima szöveghez (2,5).
+window.hu = (x, d = 0) => x.toFixed(d).replace('.', '{,}');
+window.huTxt = (x, d = 0) => x.toFixed(d).replace('.', ',');
+// előjeles egész szám kiírása: +2, −1, 0
+window.sgn = v => (v > 0 ? '+' + v : v < 0 ? '−' + (-v) : '0');
+// Ismételhető „véletlen” számok (minden betöltéskor ugyanazok), hogy az ábrák ne ugráljanak.
+window.rng = seed => () => {
+  seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+  let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+};
+// visszaverődés a falakról: a v értéket az [a, b] szakaszba „hajtjuk vissza”
+window.fold = (v, a, b) => {
+  const L = b - a; let u = (v - a) % (2 * L); if (u < 0) u += 2 * L;
+  return a + (u < L ? u : 2 * L - u);
+};
+// töltésjel (kis kör + vagy − jellel); r egységben
+window.q = (f, p, s, r = 0.22) => { f.circle(p, r, { fill: 'fill', color: 'none' }); f.charge(p, s, { r }); };
+</script>
+</head>
+<body data-lesson="L1-elek-01-elektromos-toltes">
+<article class="lesson">
+
+<section>
+<h2>Miért áll fel a hajad?</h2>
+<p>Dörzsölj meg egy felfújt lufit a hajadon, majd emeld fel lassan! A hajszálaid felállnak, és a lufi felé nyújtóznak. Ha a lufit a falhoz nyomod, ott is marad, nem esik le. Télen a gyapjúpulóver levételekor halk pattogást hallasz, sötétben apró szikrákat is láthatsz. Néha a kilincs is „megráz”, miután a szőnyegen sétáltál.</p>
+
+<figure class="fig" id="f-lufi"><figcaption>1. ábra. A hajon megdörzsölt lufi vonzza a hajszálakat. A <span style="color:var(--fig-blue)">kék</span> és <span style="color:var(--fig-red)">piros</span> jelek azt mutatják, amit ebben a leckében megértünk: a lufi és a haj különböző fajta elektromos töltést kapott.</figcaption></figure>
+<script>
+Fig.make('#f-lufi', { x: [-0.6, 9.2], y: [-0.4, 6.9], width: 440 }, f => {
+  const V = Fig.V, C = [2.4, 1.9], R = 1.6, B = [6.9, 4.5];
+  // hajszálak a lufi felé
+  for (let a = 28; a <= 152; a += 9) {
+    const S = V.add(C, V.polar(R, a));
+    const d = V.norm(V.add(V.mul(V.norm(V.sub(S, C)), 0.55), V.mul(V.norm(V.sub(B, S)), 0.85)));
+    const E = V.add(S, V.mul(d, 1.45));
+    const M = V.add(V.lerp(S, E, 0.5), V.mul(V.perp(d), 0.12));
+    f.curve([S, M, E], { color: 'brown', width: 2 });
+    if (Math.round((a - 28) / 9) % 3 === 1) q(f, V.add(E, V.mul(d, 0.12)), '+', 0.18);
+  }
+  // fej
+  f.circle(C, R, { fill: 'orange', fillOpacity: 0.22, color: 'fg', width: 1.8 });
+  f.point([1.85, 2.1], { r: 3 }); f.point([2.95, 2.1], { r: 3 });
+  f.arc([2.4, 1.75], 0.6, 215, 325, { width: 1.6 });
+  // lufi
+  f.curve([[6.9, 3.1], [7.2, 2.2], [6.8, 1.3], [7.3, 0.2]], { color: 'muted', width: 1.4 });
+  f.polygon([[6.9, 3.15], [6.72, 2.95], [7.08, 2.95]], { fill: 'purple', color: 'purple', width: 1 });
+  f.ellipse(B, 1.1, 1.38, { fill: 'purple', fillOpacity: 0.3, color: 'purple', width: 1.8 });
+  for (const a of [150, 175, 200, 225, 125]) q(f, V.add(B, [0.78 * Math.cos(a * Math.PI / 180), 1.0 * Math.sin(a * Math.PI / 180)]), '-', 0.18);
+  f.text([6.9, 5.88], '\\text{megdörzsölt lufi}', { anchor: 'n', size: 15 });
+  f.text([2.4, 0.3], '\\text{haj}', { anchor: 's', size: 15, color: 'muted' });
+});
+</script>
+
+<p>Ezeket a jelenségeket az <strong>elektromosság</strong> okozza. Már az ókori görögök tudták, hogy a megdörzsölt borostyánkő magához vonzza a pelyheket. A borostyánkő görög neve <em>élektron</em>: innen kapta a nevét az elektromosság és az elektron is.</p>
+<p>Ebben a leckében megismerjük a kétféle <strong>elektromos töltést</strong>, a <strong>vonzást</strong> és a <strong>taszítást</strong>, és megtudjuk, mi köze ehhez az atom <strong>elektronjainak</strong>. Megnézzük, hogyan működik az <strong>elektroszkóp</strong>, mik a <strong>vezetők</strong> és a <strong>szigetelők</strong>, miért vonz a töltött test semleges testeket is, és hogyan véd a <strong>villámhárító</strong>.</p>
+</section>
+
+<section>
+<h2>Vonzás és taszítás</h2>
+<h3>Kísérletek megdörzsölt rudakkal</h3>
+<p>Végezzük el a következő kísérleteket! Az egyik megdörzsölt rudat cérnára függesztjük, hogy könnyen elfordulhasson, a másikat a végéhez közelítjük (de nem érintjük hozzá).</p>
+<ol>
+<li>Két műanyag rudat <strong>gyapjúval</strong> megdörzsölünk: a két rúd <strong>taszítja</strong> egymást, a felfüggesztett rúd elfordul.</li>
+<li>Két üvegrudat <strong>selyemmel</strong> megdörzsölünk: ezek is <strong>taszítják</strong> egymást.</li>
+<li>A megdörzsölt műanyag rudat a megdörzsölt üvegrúdhoz közelítjük: a két rúd <strong>vonzza</strong> egymást!</li>
+<li>A műanyag rudat a megdörzsölésére használt gyapjúhoz közelítjük: ezek is <strong>vonzzák</strong> egymást.</li>
+</ol>
+<p>Dörzsölés előtt a rudak nem hatottak így egymásra. A dörzsöléstől <strong>elektromos töltést</strong> kaptak: <strong>töltött</strong> testek lettek. A töltés nélküli testet <strong>semlegesnek</strong> nevezzük.</p>
+
+<div class="box def" data-title="Dörzselektromosság">
+<p>Ha két különböző anyagú testet egymáshoz dörzsölünk, mindkettő <strong>elektromos töltést</strong> kap. Ezt a jelenséget <strong>dörzselektromosságnak</strong> nevezzük.</p>
+</div>
+
+<p>A kísérletekből kiderül, hogy a töltésnek <strong>kétféle</strong> fajtája van: a két műanyag rúd töltése egyforma (taszítják egymást), a két üvegrúdé is, a műanyag és az üveg töltése viszont különböző (vonzzák egymást). Harmadik fajtát soha senki nem talált.</p>
+
+<div class="box def" data-title="Pozitív és negatív töltés">
+<p>A töltés kétféle lehet: <strong>pozitív</strong> (jele: $+$) és <strong>negatív</strong> (jele: $-$).</p>
+<ul>
+<li>A selyemmel megdörzsölt üvegrúd töltése <strong>pozitív</strong>.</li>
+<li>A gyapjúval megdörzsölt műanyag rúd töltése <strong>negatív</strong>.</li>
+</ul>
+<p>Az elnevezés megállapodás kérdése: Benjamin Franklin amerikai tudós választotta így, kb. 270 évvel ezelőtt.</p>
+</div>
+
+<div class="box law" data-title="Az elektromos kölcsönhatás">
+<p><strong>Az azonos fajtájú (azonos előjelű) töltések taszítják, a különböző fajtájú (ellentétes előjelű) töltések vonzzák egymást.</strong></p>
+<p>Az elektromos vonzás és taszítás annál erősebb, minél nagyobb a testek töltése, és minél közelebb vannak egymáshoz.</p>
+</div>
+
+<p>Ez is <a href="L1-mech-04-kolcsonhatas-ero.html">kölcsönhatás</a>: mindkét rúd hat a másikra, és <a href="L1-mech-04-kolcsonhatas-ero.html">Newton III. törvénye</a> szerint a két erő egyenlő nagyságú és ellentétes irányú. A 2. ábrán két kis, könnyű golyó lóg cérnaszálon. Adj nekik különböző töltést, és figyeld meg, mi történik!</p>
+
+<figure class="fig" id="f-ingak"><figcaption>2. ábra. Két egyforma, könnyű golyó cérnaszálon. Állítsd be a golyók töltését! (A számok csak azt mutatják, melyiknek több a töltése.) A <span style="color:var(--fig-green)">zöld</span> erőnyilak mindig egyforma hosszúak: a két golyó egyforma erővel hat egymásra, ezért a két golyó akkor is egyforma szögben tér ki, ha a töltésük különböző. Nagyobb töltéseknél erősebb a kölcsönhatás.</figcaption></figure>
+<script>
+Fig.make('#f-ingak', { x: [-6.2, 6.2], y: [-0.5, 7.4], width: 520,
+  params: { a: { min: -3, max: 3, value: 2, step: 1, label: '\\text{bal golyó}', format: sgn },
+            b: { min: -3, max: 3, value: 1, step: 1, label: '\\text{jobb golyó}', format: sgn } } }, (f, p) => {
+  const V = Fig.V, top = 6.6, a = 2.8, L = 5, r = 0.5;
+  f.ground([-4.8, top], [4.8, top], { side: 'above' });
+  const pq = p.a * p.b;                       // pozitív: taszítás, negatív: vonzás
+  const one = pq === 0 && (p.a !== 0 || p.b !== 0);   // csak az egyik golyó semleges: gyenge vonzás (megosztás)
+  // kitérés fokban (kifelé pozitív); a nagyobb töltésszorzat nagyobb kitérést ad
+  const thDeg = one ? -1.5 : Math.sign(pq) * 4 * Math.sqrt(Math.abs(pq));
+  const th = thDeg * Math.PI / 180;
+  const P1 = [-a, top], P2 = [a, top];
+  const B1 = [-a - L * Math.sin(th), top - L * Math.cos(th)];
+  const B2 = [a + L * Math.sin(th), top - L * Math.cos(th)];
+  f.line(P1, [-a, top - L - r], { color: 'muted', width: 1, dash: '4 4' });
+  f.line(P2, [a, top - L - r], { color: 'muted', width: 1, dash: '4 4' });
+  const end = (P, B) => Fig.V.add(B, Fig.V.mul(Fig.V.norm(Fig.V.sub(P, B)), r));
+  f.line(P1, end(P1, B1), { color: 'muted', width: 1.5 }); f.line(P2, end(P2, B2), { color: 'muted', width: 1.5 });
+  const ball = (c, v) => {
+    const col = v > 0 ? 'red' : v < 0 ? 'blue' : 'gray';
+    f.circle(c, r, { fill: 'fill', color: 'none' });
+    f.circle(c, r, { fill: col, fillOpacity: v === 0 ? 0.2 : 0.25, color: col, width: 1.8 });
+    f.text(c, v === 0 ? '0' : '{' + (v > 0 ? '+' : '-') + Math.abs(v) + '}', { size: 15, color: col });
+  };
+  ball(B1, p.a); ball(B2, p.b);
+  // erőnyilak: egyforma nagyok, ellentétes irányúak
+  const F = one ? 0.22 : 0.3 + 0.07 * Math.abs(pq), dir = pq > 0 ? -1 : 1;     // a bal golyóra ható erő iránya
+  if (pq !== 0 || one) {
+    const s1 = [B1[0] + dir * r, B1[1]], s2 = [B2[0] - dir * r, B2[1]];
+    f.arrow(s1, [s1[0] + dir * F, s1[1]], { color: 'green', width: 2.6 });
+    f.arrow(s2, [s2[0] - dir * F, s2[1]], { color: 'green', width: 2.6 });
+  }
+  const msg = pq > 0 ? '\\text{azonos előjel: taszítás}' : pq < 0 ? '\\text{ellentétes előjel: vonzás}' : (one ? '\\text{az egyik semleges: gyenge vonzás (okát később látjuk)}' : '\\text{mindkettő semleges: nincs kölcsönhatás}');
+  f.text([0, 0.3], msg, { size: 15, anchor: 'c' });
+});
+</script>
+
+<div class="box experiment" data-title="Próbáld ki otthon: két lufi">
+<p>Fújj fel két lufit, és köss mindkettőre egy-egy kb. fél méteres cérnát. Dörzsöld meg mindkettőt a hajadon vagy egy gyapjúpulóveren, majd fogd a két cérna végét egy kézbe, hogy a lufik egymás mellett lógjanak. Mit tapasztalsz? Utána közelítsd a lufit a pulóverhez!</p>
+<p><strong>Megfigyelés:</strong> a két lufi azonos töltésű, ezért taszítják egymást. A pulóver vonzza a lufit: a töltése ellentétes a lufiéval.</p>
+</div>
+
+<div class="box warn">
+<p><strong>„A pozitív töltés jó, a negatív rossz.”</strong> Nem! A pozitív és a negatív szó csak a két fajta töltés <em>neve</em>, akár „piros” és „kék” is lehetne.</p>
+<p><strong>„A vonzás mindig azt jelenti, hogy a két test töltése ellentétes.”</strong> Nem mindig: a töltött test a semleges testeket is vonzza (a lufi a falat, a fésű a papírt). Ennek okát a megosztásnál látjuk. A <strong>taszítás</strong> viszont biztos jel: taszítani csak azonos előjelű töltés tud.</p>
+</div>
+</section>
+
+<section>
+<h2>Mi van az atom belsejében?</h2>
+<p>Honnan van a töltés? A választ az anyag belsejében kell keresnünk. <a href="L1-hotan-01-anyag-reszecskei.html">Tanultuk</a>, hogy minden anyag atomokból és molekulákból áll, és az atomokat apró golyóknak képzeltük. Most nézzük meg őket közelebbről: az atomnak is vannak részei.</p>
+
+<figure class="fig" id="f-atom"><figcaption>3. ábra. Egy lítiumatom egyszerű modellje: középen a pozitív <strong>atommag</strong> (3 proton és 4 neutron), körülötte 3 negatív <strong>elektron</strong>. Változtasd az elektronok számát! Ha ugyanannyi elektron van, mint proton, az atom semleges. Az ábra nem méretarányos: a valóságban a mag sokkal kisebb.</figcaption></figure>
+<script>
+Fig.make('#f-atom', { x: [-5.4, 5.4], y: [-7.2, 4.4], width: 440,
+  params: { n: { min: 1, max: 5, value: 3, step: 1, label: '\\text{elektronok száma}', format: v => String(v) } } }, (f, p) => {
+  const V = Fig.V, n = p.n, Z = 3;
+  const proton = (c, r = 0.32) => { f.circle(c, r, { fill: 'red', fillOpacity: 0.55, color: 'red', width: 1.4 });
+    const k = r * 0.5; f.line(V.add(c, [-k, 0]), V.add(c, [k, 0]), { color: 'fg', width: 1.6 }); f.line(V.add(c, [0, -k]), V.add(c, [0, k]), { color: 'fg', width: 1.6 }); };
+  const neutron = (c, r = 0.32) => f.circle(c, r, { fill: 'gray', fillOpacity: 0.45, color: 'gray', width: 1.4 });
+  const electron = c => q(f, c, '-', 0.3);
+  // héjak
+  f.circle([0, 0], 2.0, { color: 'muted', width: 1, dash: '4 4' });
+  f.circle([0, 0], 3.6, { color: 'muted', width: 1, dash: '4 4' });
+  // atommag
+  const nuc = [[0, 0], [0.6, 0], [-0.6, 0], [0.3, 0.52], [-0.3, 0.52], [0.3, -0.52], [-0.3, -0.52]];
+  const isP = [false, true, false, false, true, true, false];
+  nuc.forEach((c, i) => (isP[i] ? proton(c) : neutron(c)));
+  // elektronok: 2 a belső, a többi a külső „héjon”
+  const inner = Math.min(2, n), outer = n - inner;
+  for (let i = 0; i < inner; i++) electron(V.polar(2.0, 30 + 180 * i));
+  for (let i = 0; i < outer; i++) electron(V.polar(3.6, 100 + 360 * i / outer));
+  // jelmagyarázat
+  proton([-4.6, -4.4]); f.text([-4.6, -4.4], '\\text{proton } (+)', { anchor: 'e', offset: 20, size: 14 });
+  neutron([0.6, -4.4]); f.text([0.6, -4.4], '\\text{neutron (semleges)}', { anchor: 'e', offset: 20, size: 14 });
+  electron([-4.6, -5.25]); f.text([-4.6, -5.25], '\\text{elektron } (-)', { anchor: 'e', offset: 20, size: 14 });
+  f.line([-0.75, 0.6], [-2.6, 2.75], { color: 'muted', width: 1 });
+  f.text([-2.6, 2.75], '\\text{atommag}', { anchor: 'nw', offset: 2, size: 14 });
+  // állapot
+  const c = Z - n;
+  const kind = c === 0 ? '\\text{semleges atom}' : c > 0 ? '\\text{pozitív töltésű (elektronhiány)}' : '\\text{negatív töltésű (elektrontöbblet)}';
+  f.text([0, -6.25], '3\\ \\text{proton},\\ ' + n + '\\ \\text{elektron: töltése } ' + (c > 0 ? '{+' + c + '}' : c < 0 ? '{-' + (-c) + '}' : '0'), { size: 15 });
+  f.text([0, -6.95], kind, { size: 15, color: c > 0 ? 'red' : c < 0 ? 'blue' : 'fg' });
+});
+</script>
+
+<div class="box def" data-title="Az atom felépítése">
+<p>Az atom közepén van az <strong>atommag</strong>, körülötte mozognak az <strong>elektronok</strong>.</p>
+<ul>
+<li>Az atommagot <strong>protonok</strong> és <strong>neutronok</strong> alkotják. A proton töltése <strong>pozitív</strong>, a neutron semleges (nincs töltése). Az atommag tehát pozitív töltésű.</li>
+<li>Az <strong>elektron</strong> töltése <strong>negatív</strong>. Egy elektron töltése pontosan ugyanakkora, mint egy protoné, csak ellentétes előjelű. Az elektron jele: $e^-$ (a kis mínuszjel a negatív töltésére utal).</li>
+<li>Egy atomban ugyanannyi elektron van, mint ahány proton: a töltéseik kiegyenlítik egymást, ezért <strong>az atom kívülről semleges</strong>.</li>
+</ul>
+</div>
+
+<p>Az atommag kb. százezerszer kisebb, mint maga az atom, mégis szinte az egész tömege a magban van: a proton és a neutron kb. 1840-szer nehezebb, mint az elektron. A különböző fajta atomokban a protonok száma különböző: a hidrogénatomban 1, a lítiumban 3, az oxigénben 8 proton van.</p>
+
+<h3>A töltött test: elektrontöbblet vagy elektronhiány</h3>
+<p>A protonok az atommagban erősen kötve vannak, a külső elektronokat viszont viszonylag könnyű elmozdítani, elvenni vagy átadni egy másik atomnak. <strong>Egy test töltése ezért mindig úgy változik meg, hogy elektronok kerülnek rá vagy távoznak róla.</strong></p>
+
+<div class="box law" data-title="Mikor töltött egy test?">
+<ul>
+<li>A <strong>semleges</strong> testben ugyanannyi elektron van, mint proton.</li>
+<li>A <strong>negatív</strong> töltésű testben <strong>több</strong> elektron van, mint proton: <strong>elektrontöbblete</strong> van.</li>
+<li>A <strong>pozitív</strong> töltésű testben <strong>kevesebb</strong> elektron van, mint proton: <strong>elektronhiánya</strong> van.</li>
+</ul>
+<p>A test töltése annál nagyobb, minél nagyobb a többlet vagy a hiány.</p>
+</div>
+
+<div class="box example" data-title="Számoljunk elektronokat!">
+<p>Egy oxigénatomban 8 proton van. a) Hány elektronja van a semleges oxigénatomnak? b) Egy oxigénatom 2 elektront kap. Milyen előjelű lesz a töltése, és hány elektronnyi?</p>
+<p><strong>Megoldás.</strong> a) A semleges atomban az elektronok száma megegyezik a protonokéval: <strong>8 elektron</strong>.</p>
+<p>b) Most $8 + 2 = 10$ elektronja van, de csak 8 protonja. Kettővel több a negatív töltés, mint a pozitív: az atom <strong>negatív</strong> töltésű lesz, töltése <strong>2 elektron töltésével</strong> egyenlő. (A töltött atomot <em>ionnak</em> is nevezik; a kémiaórán még találkozol vele.)</p>
+</div>
+</section>
+
+<section>
+<h2>Mi történik dörzsöléskor?</h2>
+<p>Most már megérthetjük a dörzselektromosságot. Ha a műanyag rudat gyapjúval dörzsöljük, a két anyag atomjai nagyon közel kerülnek egymáshoz. A gyapjú atomjai gyengébben tartják a külső elektronjaikat, mint a műanyag atomjai, ezért <strong>elektronok vándorolnak át a gyapjúról a műanyagra</strong>. A protonok közben a helyükön maradnak.</p>
+
+<figure class="fig" id="f-dorzs"><figcaption>4. ábra. Dörzsöléskor elektronok vándorolnak át a gyapjúról a műanyag rúdra (<span style="color:var(--fig-blue)">kék</span> nyilak). A két test ekkor érintkezik, az ábrán kissé széthúzva rajzoltuk őket. Húzd a csúszkát! A két test protonjai a helyükön maradnak. Ahány elektron a rúdra kerül, annyi hiányzik a gyapjúból (szaggatott körök). Az ábrán a valóságnál sokkal kevesebb töltést rajzoltunk.</figcaption></figure>
+<script>
+Fig.make('#f-dorzs', { x: [-0.2, 10.0], y: [-0.5, 5.5], width: 520,
+  params: { n: { min: 0, max: 6, value: 2, step: 1, label: '\\text{átvitt elektronok}', format: v => v + ' db' } } }, (f, p) => {
+  const n = p.n, X = i => 1.4 + 1.4 * i;
+  // műanyag rúd (fent) és gyapjú (lent): egymáshoz dörzsöltük, az ábrán kissé széthúzva
+  f.rect([0.6, 2.75], 8.6, 1.65, { fill: 'gray', fillOpacity: 0.22, color: 'gray', width: 1.8 });
+  f.rect([0.6, 0.55], 8.6, 1.55, { fill: 'brown', fillOpacity: 0.2, color: 'brown', width: 1.8 });
+  for (let i = 0; i < 6; i++) {
+    q(f, [X(i) - 0.3, 3.95], '+'); q(f, [X(i) + 0.3, 3.95], '-');
+    if (i < n) q(f, [X(i) + 0.3, 3.2], '-');
+    q(f, [X(i) - 0.3, 1.3], '+');
+    if (i < n) {
+      f.circle([X(i) + 0.3, 1.3], 0.22, { color: 'blue', width: 1.3, dash: '3 3' });
+      // az átvándorolt elektron útja: a gyapjúból a résen át a rúdra
+      f.arrow([X(i) + 0.3, 1.58], [X(i) + 0.3, 2.92], { color: 'blue', width: 1.6, head: 8 });
+    } else q(f, [X(i) + 0.3, 1.3], '-');
+  }
+  const top = n === 0 ? '\\text{műanyag rúd: semleges}' : '\\text{műanyag rúd: } ' + n + '\\text{ többletelektron} \\Rightarrow \\text{ negatív}';
+  const bot = n === 0 ? '\\text{gyapjú: semleges}' : '\\text{gyapjú: } ' + n + '\\text{ elektron hiányzik} \\Rightarrow \\text{ pozitív}';
+  f.text([4.9, 4.4], top, { anchor: 'n', offset: 8, size: 15, color: n ? 'blue' : 'fg' });
+  f.text([4.9, 0.55], bot, { anchor: 's', offset: 8, size: 15, color: n ? 'red' : 'fg' });
+});
+</script>
+
+<p>A rúdnak így <strong>elektrontöbblete</strong> lesz: negatív töltésű. A gyapjúnak ugyanannyi <strong>elektronhiánya</strong> lesz: pozitív töltésű. Ezért vonzza egymást a megdörzsölt rúd és a gyapjú (4. kísérlet). Az üvegrúd és a selyem esetében fordítva történik: az üveg ad át elektronokat a selyemnek, ezért lesz az üveg pozitív, a selyem negatív.</p>
+
+<div class="box law" data-title="A töltés nem keletkezik, csak szétválik">
+<p>Dörzsöléskor nem „gyártunk” töltést: a meglévő elektronok egy része átkerül az egyik testről a másikra. Ezért a két test <strong>mindig ugyanakkora, de ellentétes előjelű</strong> töltést kap. A kettő együtt továbbra is semleges.</p>
+</div>
+
+<table>
+<tr><th>mit mivel dörzsölünk</th><th>negatív lesz</th><th>pozitív lesz</th></tr>
+<tr><td>műanyag rudat gyapjúval</td><td>műanyag rúd</td><td>gyapjú</td></tr>
+<tr><td>üvegrudat selyemmel</td><td>selyem</td><td>üvegrúd</td></tr>
+<tr><td>lufit hajjal</td><td>lufi</td><td>haj</td></tr>
+<tr><td>műanyag fésűt hajjal (fésülködés)</td><td>fésű</td><td>haj</td></tr>
+</table>
+
+<div class="box example" data-title="Égnek álló haj">
+<p>Magyarázd meg az 1. ábra jelenségét! Miért áll fel a haj, és miért nyújtózkodnak a hajszálak a lufi felé?</p>
+<p><strong>Megoldás.</strong> Dörzsöléskor elektronok mennek át a hajról a lufira. A lufi negatív, a hajszálak pozitív töltésűek lesznek. Minden hajszál <strong>ugyanolyan</strong> (pozitív) töltésű, ezért a hajszálak <strong>taszítják egymást</strong>: szétállnak, „égnek állnak”. A negatív lufi és a pozitív hajszálak viszont <strong>vonzzák egymást</strong>, ezért a hajszálak a lufi felé hajlanak.</p>
+</div>
+
+<div class="box warn">
+<p><strong>„A pozitív test pozitív töltést kapott.”</strong> Nem! A testek között szinte mindig csak <em>elektronok</em> vándorolnak, a protonok a helyükön maradnak. A pozitív test nem kapott semmit: <em>elektronokat veszített</em>.</p>
+</div>
+</section>
+
+<section>
+<h2>Az elektroszkóp</h2>
+<p>A legtöbb test töltését nem látjuk, és nem is érezzük. Hogyan dönthetjük el, hogy egy test töltött-e? Erre szolgál az <strong>elektroszkóp</strong> (a görög szó jelentése: „elektromosság-néző”).</p>
+
+<figure class="fig" id="f-elektroszkop"><figcaption>5. ábra. A lemezes elektroszkóp. Állítsd be, mennyi töltést viszünk rá egy töltött rúddal! A két lemez azonos előjelű töltést kap, ezért szétnyílnak; több töltésnél jobban. Kapcsold be a földelést is (lásd később)! A jelek csak azt mutatják, hol van töltés.</figcaption></figure>
+<script>
+Fig.make('#f-elektroszkop', { x: [-5.2, 6.4], y: [-1.1, 8.0], width: 460,
+  params: { n: { min: -5, max: 5, value: -3, step: 1, label: '\\text{töltés}', format: sgn },
+            g: { min: 0, max: 1, value: 0, step: 1, label: '\\text{földelés}', format: v => (v ? 'van' : 'nincs') } } }, (f, p) => {
+  const V = Fig.V, g = p.g, n = g ? 0 : p.n, s = n > 0 ? '+' : '-';
+  const H = [0, 2.1], len = 2.0, al = 7 * Math.abs(n);
+  // talp és üvegfalú doboz
+  f.line([-3.2, 0], [3.2, 0], { width: 2.4 });
+  f.rect([-2.6, 0], 5.2, 4.5, { fill: 'teal', fillOpacity: 0.06, color: 'muted', width: 2 });
+  // szigetelő dugó, fémrúd, gomb
+  f.line([0, H[1]], [0, 6.2], { color: 'gray', width: 5 });
+  f.rect([-0.55, 4.3], 1.1, 0.6, { fill: 'yellow', fillOpacity: 0.7, color: 'brown', width: 1.4 });
+  f.circle([0, 6.6], 0.5, { fill: 'gray', fillOpacity: 0.5, color: 'gray', width: 1.8 });
+  // lemezek
+  const tipL = V.add(H, V.polar(len, -90 - al)), tipR = V.add(H, V.polar(len, -90 + al));
+  f.line(H, tipL, { color: 'orange', width: 4.5 });
+  f.line(H, tipR, { color: 'orange', width: 4.5 });
+  if (n !== 0) {
+    const k = Math.min(3, Math.ceil(Math.abs(n) / 2));
+    for (let i = 0; i < k; i++) {
+      const t = 0.85 - 0.3 * i;
+      q(f, V.add(V.lerp(H, tipL, t), [-0.3, 0]), s, 0.2);
+      q(f, V.add(V.lerp(H, tipR, t), [0.3, 0]), s, 0.2);
+    }
+    if (Math.abs(n) >= 2) q(f, [0, 6.6], s, 0.24);
+    if (Math.abs(n) >= 4) q(f, [-0.38, 3.3], s, 0.2);
+  }
+  // feliratok
+  f.line([0.55, 6.6], [2.9, 6.6], { color: 'muted', width: 1 });
+  f.text([2.9, 6.6], '\\text{fémgomb}', { anchor: 'e', offset: 4, size: 14 });
+  f.line([0.6, 4.6], [2.9, 5.2], { color: 'muted', width: 1 });
+  f.text([2.9, 5.2], '\\text{szigetelő}', { anchor: 'e', offset: 4, size: 14 });
+  f.line([0.15, 3.4], [2.9, 3.6], { color: 'muted', width: 1 });
+  f.text([2.9, 3.6], '\\text{fémrúd}', { anchor: 'e', offset: 4, size: 14 });
+  const mR = V.lerp(H, tipR, 0.6);
+  f.line(V.add(mR, [0.12, 0]), [2.9, 1.0], { color: 'muted', width: 1 });
+  f.text([2.9, 1.0], '\\text{fémlemezek}', { anchor: 'e', offset: 4, size: 14 });
+  // földelés
+  if (g) {
+    f.polyline([[-0.5, 6.6], [-4.2, 6.6], [-4.2, -0.3]], { width: 2 });
+    for (let i = 0; i < 3; i++) f.line([-4.2 - 0.5 + 0.17 * i, -0.3 - 0.22 * i], [-4.2 + 0.5 - 0.17 * i, -0.3 - 0.22 * i], { width: 2 });
+    if (p.n !== 0) {
+      const down = p.n < 0;
+      f.arrow([-3.75, down ? 4.6 : 2.0], [-3.75, down ? 2.0 : 4.6], { color: 'blue', width: 2.2 });
+      f.text([-3.75, 3.3], 'e^-', { anchor: 'e', offset: 8, color: 'blue', size: 15 });
+    }
+  }
+  const msg = g ? '\\text{földelve: semleges, a lemezek összecsuknak}' : n === 0 ? '\\text{semleges: a lemezek lógnak}' : (n < 0 ? '\\text{negatív töltésű}' : '\\text{pozitív töltésű}');
+  f.text([0.6, 7.75], msg, { size: 15, color: g || n === 0 ? 'fg' : (n < 0 ? 'blue' : 'red') });
+});
+</script>
+
+<p>Az elektroszkóp egy dobozba szerelt <strong>fémrúd</strong>, tetején fémgombbal, alján két vékony, könnyű <strong>fémlemezzel</strong>. A rudat <strong>szigetelő</strong> dugó tartja, hogy a töltés ne jusson át a dobozra (a szigetelőről hamarosan tanulunk).</p>
+<p><strong>Használata:</strong> a vizsgált testet hozzáérintjük a gombhoz. Ha a test töltött, a töltésének egy része átkerül az elektroszkópra, és szétterjed a fémrúdon és a lemezeken. A két lemez azonos előjelű töltést kap, ezért <strong>taszítják egymást, és szétnyílnak</strong>, annál jobban, minél több töltés került rájuk.</p>
+
+<div class="box note">
+<p>Az elektroszkóp azt mutatja meg, hogy <strong>van-e töltés</strong>, és nagyjából <strong>mennyi</strong>. Azt viszont, hogy a töltés pozitív vagy negatív, a lemezek kitéréséből nem lehet leolvasni: a lemezek mindkét esetben ugyanúgy szétnyílnak (próbáld ki az 5. ábrán!).</p>
+</div>
+
+<div class="box example" data-title="Pozitív vagy negatív?">
+<p>Van egy elektroszkópunk, amelyet egy gyapjúval megdörzsölt műanyag rúddal töltöttünk fel. Egy ismeretlen töltésű testet hozzáérintünk a gombjához, és a lemezek <strong>még jobban szétnyílnak</strong>. Milyen előjelű volt a test töltése?</p>
+<p><strong>Megoldás.</strong> A műanyag rúd negatív, tehát az elektroszkóp töltése <strong>negatív</strong> volt: elektrontöbblete volt. A lemezek jobban szétnyíltak, tehát az elektroszkóp töltése nőtt: még több elektron került rá. A test tehát elektronokat adott át, vagyis elektrontöbblete volt: a test <strong>negatív</strong> töltésű.</p>
+<p>Ha a lemezek kitérése <em>csökkent</em> volna, abból nem lehetne biztosan következtetni: a test lehetne pozitív, de lehetne semleges vagy gyengén feltöltött negatív fémtárgy is (lásd a 6. gyakorló feladatot).</p>
+</div>
+</section>
+
+<section>
+<h2>Vezetők és szigetelők</h2>
+<p>A kézben tartott fémrudat akárhogy dörzsöljük, nem lesz töltése, a műanyag rúd viszont könnyen feltölthető. Az elektroszkóp fémrúdján a töltés szétterjed, a műanyag rúdon ott marad, ahová a dörzsölés juttatta. Miért?</p>
+
+<figure class="fig" id="f-vezeto"><figcaption>6. ábra. A fém és a műanyag belseje (modell). Válaszd ki az anyagot, és indítsd el az animációt! A fémben a külső elektronok (kék pontok) szabadon vándorolnak, az atomok maradéka (piros, pozitív) a helyén rezeg. A műanyagban minden elektron a saját atomja körül mozog. (Atomonként csak egy elektront rajzoltunk.)</figcaption></figure>
+<script>
+(() => {
+  const R = rng(21), N = 24, E = [];
+  for (let i = 0; i < N; i++) { const a = 2 * Math.PI * R(), v = 0.7 + 0.7 * R(); E.push({ x: 0.3 + 9.4 * R(), y: 0.3 + 4.8 * R(), vx: v * Math.cos(a), vy: v * Math.sin(a), ph: 6.3 * R(), w: 2 + 1.5 * R() }); }
+  const names = ['fém (vezető)', 'műanyag (szigetelő)'];
+  Fig.make('#f-vezeto', { x: [-0.3, 10.3], y: [-1.3, 6.4], width: 500,
+    params: { m: { min: 0, max: 1, value: 0, step: 1, label: '\\text{anyag}', format: v => names[v] },
+              t: { min: 0, max: 20, value: 0, step: 0.05, label: 't', unit: 's', animate: true, speed: 1, format: v => huTxt(v, 1) } } }, (f, p) => {
+    const t = p.t, ions = [];
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) ions.push([0.9 + 1.64 * i, 0.75 + 1.3 * j]);
+    f.rect([0, 0], 10, 5.4, { fill: p.m ? 'yellow' : 'gray', fillOpacity: 0.08, color: 'fg', width: 2 });
+    ions.forEach((c, k) => {
+      const e = E[k % N];
+      const cc = Fig.V.add(c, [0.05 * Math.sin(9 * t + e.ph), 0.05 * Math.sin(7 * t + 2 * e.ph)]);
+      if (p.m) f.circle(c, 0.55, { color: 'muted', width: 0.8, dash: '2 3' });
+      q(f, cc, '+', 0.3);
+    });
+    if (!p.m) {
+      for (const e of E) f.circle([fold(e.x + e.vx * t, 0.15, 9.85), fold(e.y + e.vy * t, 0.15, 5.25)], 0.14, { fill: 'blue', color: 'none' });
+    } else {
+      ions.forEach((c, k) => { const e = E[k % N], a = e.ph + e.w * t * (k % 2 ? 1 : -1);
+        f.circle(Fig.V.add(c, [0.55 * Math.cos(a), 0.55 * Math.sin(a)]), 0.14, { fill: 'blue', color: 'none' }); });
+    }
+    f.text([5, 5.4], '\\text{' + names[p.m] + '}', { anchor: 'n', offset: 10, size: 17 });
+    f.text([5, 0], p.m ? '\\text{az elektronok az atomjukhoz kötöttek}' : '\\text{szabad elektronok vándorolnak}', { anchor: 's', offset: 10, size: 15, color: 'muted' });
+  });
+})();
+</script>
+
+<div class="box def" data-title="Vezetők és szigetelők">
+<p>A <strong>vezetők</strong> olyan anyagok, amelyekben a töltés könnyen elmozdul, és szétterjed. Ilyenek a <strong>fémek</strong> (réz, alumínium, vas), a grafit, a sós víz és a csapvíz, az emberi test és a nedves föld. A fémekben a töltést a <strong>szabad elektronok</strong> szállítják, amelyek egyetlen atomhoz sincsenek kötve.</p>
+<p>A <strong>szigetelők</strong> olyan anyagok, amelyekben a töltés nem tud elmozdulni: ahová került, ott marad. Ilyenek a <strong>műanyagok</strong>, a gumi, az üveg, a porcelán, a száraz fa, a papír, a gyapjú és a <strong>száraz levegő</strong>.</p>
+</div>
+
+<p>A kézben tartott fémrúdról a töltés azonnal elvándorol a kezünkön, a testünkön keresztül a földbe. Ha viszont a fémrudat műanyag nyélnél fogva dörzsöljük, a fém is feltölthető!</p>
+
+<h3>Miért fém a vezeték belseje, és miért műanyag a burka?</h3>
+<p>Az elektromos vezetékekben a töltéseknek az áramforrástól el kell jutniuk a lámpáig vagy a géphez (ez az elektromos áram, a következő leckében tanulunk róla). Ezért a vezeték belseje jó vezető: többnyire <strong>réz</strong>. A burka viszont <strong>szigetelő</strong>: nem engedi, hogy a töltés átjusson a szomszédos vezetékbe vagy a vezetéket megfogó kezünkbe.</p>
+
+<figure class="fig" id="f-kabel"><figcaption>7. ábra. Egy hajlékony vezeték felépítése. A rézszálakon haladnak a töltések; a műanyag burkolat szigetel: megakadályozza, hogy a töltés a vezetékből kijusson.</figcaption></figure>
+<script>
+Fig.make('#f-kabel', { x: [-0.2, 10.2], y: [-0.6, 4.1], width: 480 }, f => {
+  // rézszálak (a csupaszított végen)
+  for (const [y, dy] of [[1.05, -0.08], [1.25, 0.04], [1.45, 0.1], [1.15, 0.12], [1.35, -0.05]])
+    f.curve([[0.5, y + dy], [1.5, y], [2.8, y]], { color: 'orange', width: 2.6 });
+  // a burkolat alatt a réz (szaggatottal)
+  f.rect([2.8, 0.95], 6.7, 0.6, { color: 'orange', width: 1, dash: '4 3' });
+  // burkolat
+  f.rect([2.8, 0.45], 6.7, 1.6, { fill: 'gray', fillOpacity: 0.4, color: 'fg', width: 1.8 });
+  f.rect([2.8, 0.95], 6.7, 0.6, { fill: 'orange', fillOpacity: 0.25, color: 'none' });
+  f.line([1.3, 1.6], [1.3, 2.9], { color: 'muted', width: 1 });
+  f.text([1.3, 2.9], '\\text{rézszálak}', { anchor: 'n', offset: 24, size: 15 });
+  f.text([1.3, 2.9], '\\text{(vezető)}', { anchor: 'n', offset: 4, size: 14, color: 'muted' });
+  f.line([6.6, 2.05], [6.6, 2.9], { color: 'muted', width: 1 });
+  f.text([6.6, 2.9], '\\text{műanyag burkolat}', { anchor: 'n', offset: 24, size: 15 });
+  f.text([6.6, 2.9], '\\text{(szigetelő)}', { anchor: 'n', offset: 4, size: 14, color: 'muted' });
+  f.text([6.15, 0.45], '\\text{a burkolat alatt is réz van}', { anchor: 's', offset: 6, size: 13, color: 'muted' });
+});
+</script>
+
+<div class="box def" data-title="Földelés">
+<p>A Föld (a talaj) vezető, és óriási. Ha egy töltött vezetőt vezetővel (fémhuzallal vagy akár a kezünkkel) összekötünk a földdel, a töltése a földbe távozik: a negatív test többletelektronjai a földbe áramlanak, a pozitív test pedig a földből kapja meg a hiányzó elektronokat. Ezt nevezzük <strong>földelésnek</strong>. A földelt test <strong>semleges</strong> lesz, ha nincs a közelében más töltött test. (Ha van, akkor nem feltétlenül: lásd a 9. gyakorló feladatot.)</p>
+</div>
+<p>A kézben tartott fémrúd tehát a kezünkön keresztül folyamatosan földelve van. Ha egy feltöltött elektroszkóp gombját megérintjük az ujjunkkal, a lemezei azonnal összecsuknak (az 5. ábrán kapcsold be a földelést!).</p>
+
+<div class="box example" data-title="A szőnyeg és a kilincs">
+<p>Gumitalpú cipőben végigsétálsz egy műszálas szőnyegen, majd megfogod a fém kilincset. Egy kis szikra pattan, és enyhe ütést érzel. Mi történt?</p>
+<p><strong>Megoldás.</strong> Séta közben a cipőtalpad a szőnyeghez dörzsölődött, és a tested töltést kapott (például elektrontöbbletet). A gumitalp szigetelő, ezért a töltés nem tudott a földbe távozni. A fém kilincs vezető, és az ajtón, a falon át a földhöz kapcsolódik. Amikor az ujjad egészen közel ér hozzá, a többletelektronok átugranak a levegőn: ez a <strong>szikra</strong>. Ettől leszel újra semleges.</p>
+</div>
+</section>
+
+<section>
+<h2>Megosztás: miért vonzza a töltött test a semlegest?</h2>
+<p>A megdörzsölt fésű magához ugrasztja a semleges papírdarabkákat, a lufi a semleges falhoz tapad. Hogyan vonzhat a töltött test egy semleges testet?</p>
+
+<h3>Megosztás vezetőn</h3>
+<p>Közelítsünk egy negatív rudat egy szigetelő nyélen álló, semleges fémgömbhöz, de ne érintsük hozzá! A rúd <strong>taszítja</strong> a gömb szabad elektronjait, ezek egy része a gömb túlsó oldalára vándorol. A közeli oldalon így elektronhiány lesz (pozitív), a túlsó oldalon elektrontöbblet (negatív). A gömb egésze semleges marad: ugyanannyi elektron van benne, csak máshol.</p>
+
+<figure class="fig" id="f-megosztas"><figcaption>8. ábra. Megosztás egy fémgömbön. Közelítsd a negatív rudat a gömbhöz! Mindkét erő a gömbre hat: a rúd a gömb közeli, pozitív oldalát vonzza (<span style="color:var(--fig-green)">zöld</span>), a távoli, negatív oldalát taszítja (<span style="color:var(--fig-orange)">narancs</span>). A pozitív oldal van közelebb, ezért a vonzás az erősebb. Minél közelebb a rúd, annál erősebb a megosztás és a vonzás.</figcaption></figure>
+<script>
+Fig.make('#f-megosztas', { x: [-6.2, 6.2], y: [-1.5, 3.6], width: 540,
+  params: { d: { min: 0.3, max: 3.5, value: 1.2, step: 0.1, label: '\\text{távolság}', format: v => huTxt(v, 1) } } }, (f, p) => {
+  const V = Fig.V, C = [2.6, 1.6], r = 1.4, d = p.d, xt = C[0] - r - d;
+  // talp, szigetelő nyél
+  f.line([-6.2, -1.0], [6.2, -1.0], { color: 'muted', width: 1.5 });
+  f.line([C[0], C[1] - r], [C[0], -1.0], { color: 'brown', width: 5 });
+  f.text([C[0], -0.35], '\\text{szigetelő}', { anchor: 'e', offset: 10, size: 13, color: 'muted' });
+  // gömb
+  f.circle(C, r, { fill: 'gray', fillOpacity: 0.3, color: 'gray', width: 2 });
+  const n = Math.max(1, Math.min(4, Math.round(3.6 / (d + 0.6))));
+  for (let i = 0; i < n; i++) {
+    const a = 26 * (i - (n - 1) / 2);
+    q(f, V.add(C, V.polar(1.05, 180 + a)), '+', 0.2);
+    q(f, V.add(C, V.polar(1.05, -a)), '-', 0.2);
+  }
+  // rúd: állandó hosszúságú, állandó töltésű
+  const x0 = xt - 3.6;
+  f.rect([x0, 1.32], 3.6, 0.56, { fill: 'gray', fillOpacity: 0.25, color: 'fg', width: 1.6 });
+  for (let k = 0; k < 5; k++) q(f, [xt - 0.35 - 0.7 * k, 1.6], '-', 0.2);
+  f.text([x0 + 0.1, 1.32], '\\text{negatív rúd}', { anchor: 'se', offset: 4, size: 14 });
+  // a gömbre ható erők: a vonzás a közeli (+) oldalon, a taszítás a túlsó (−) oldalon hat
+  const A = Math.min(2.6, 0.9 + 0.5 * n / (d + 0.6)), Rp = 0.4 + 0.25 * n / (d + 3.4), y = C[1] + 0.95;
+  const pA = [C[0] - 0.75, y], pR = [C[0] + 0.75, y];
+  f.arrow(pA, [pA[0] - A, y], { color: 'green', width: 2.6 });
+  f.arrow(pR, [pR[0] + Rp, y], { color: 'orange', width: 2.6 });
+  f.point(pA, { r: 2.5, color: 'green' }); f.point(pR, { r: 2.5, color: 'orange' });
+  f.text([pA[0] - A, y], '\\text{vonzás}', { anchor: 'w', offset: 6, size: 14, color: 'green' });
+  f.text([pR[0] + Rp, y], '\\text{taszítás}', { anchor: 'e', offset: 6, size: 14, color: 'orange' });
+});
+</script>
+
+<p>Ha a rudat eltávolítjuk, az elektronok visszarendeződnek. Pozitív rúd esetén minden fordítva történik: a rúd a szabad elektronokat a közeli oldalra <em>vonzza</em>, a túlsó oldal pozitív lesz. A gömböt ekkor is vonzza a rúd.</p>
+
+<div class="box def" data-title="Elektromos megosztás">
+<p>Ha egy töltött testet egy semleges test közelébe viszünk (érintés nélkül), a semleges testben a töltések átrendeződnek: a töltött testhez közelebbi oldalon ellentétes, a távolabbi oldalon azonos előjelű töltés jelenik meg. Ezt a jelenséget <strong>elektromos megosztásnak</strong> nevezzük. A megosztás miatt <strong>a töltött test minden semleges testet vonz</strong>.</p>
+</div>
+
+<div class="box experiment" data-title="Megosztás az elektroszkópon">
+<p>Közelíts egy megdörzsölt műanyag rudat egy semleges elektroszkóp gombjához, de ne érintsd hozzá! A lemezek szétnyílnak, pedig nem adtál át töltést. Ha elveszed a rudat, a lemezek visszacsuknak.</p>
+<p><strong>Magyarázat:</strong> a negatív rúd a fémrúd szabad elektronjait lefelé, a lemezekbe taszítja. A gomb pozitív, a lemezek negatívak lesznek, és taszítják egymást. A rúd eltávolítása után az elektronok visszarendeződnek.</p>
+</div>
+
+<h3>Megosztás szigetelőn: a papírdarabka</h3>
+<p>A papírban nincsenek szabad elektronok, de az elektronok a saját atomjukon belül egy kicsit el tudnak mozdulni. A negatív fésű minden atomban kissé eltaszítja az elektronokat. Így a papír fésű felőli oldala kissé pozitív, a túlsó oldala kissé negatív lesz, és a fésű vonzza a papírt.</p>
+
+<figure class="fig" id="f-papir"><figcaption>9. ábra. Egy papírdarabka atomjai nagyon felnagyítva. Hozd közel a negatív fésűt! Minden atom elektronjai (<span style="color:var(--fig-blue)">kék</span> felhő) egy kicsit lefelé, a fésűtől távolabbra tolódnak, a pozitív atommagok (<span style="color:var(--fig-red)">piros</span>) a helyükön maradnak. A papír felső oldala így kissé pozitív lesz, és a fésű vonzza.</figcaption></figure>
+<script>
+Fig.make('#f-papir', { x: [-0.4, 10.4], y: [-1.3, 6.3], width: 480,
+  params: { k: { min: 0, max: 1, value: 1, step: 1, label: '\\text{fésű}', format: v => (v ? 'közel' : 'messze') } } }, (f, p) => {
+  const k = p.k;
+  // fésű (csak ha közel van)
+  if (k) {
+    f.rect([0.4, 4.6], 6.6, 0.8, { fill: 'gray', fillOpacity: 0.3, color: 'fg', width: 1.6 });
+    for (let x = 0.6; x < 7.0; x += 0.5) f.line([x, 4.6], [x, 4.15], { color: 'fg', width: 1.5 });
+    for (let x = 0.9; x < 6.8; x += 0.9) q(f, [x, 5.0], '-', 0.18);
+    f.text([3.7, 5.4], '\\text{negatív fésű}', { anchor: 'n', offset: 6, size: 15 });
+  } else f.text([3.7, 4.9], '\\text{a fésű messze van}', { size: 15, color: 'muted' });
+  // papír
+  f.rect([0.4, 0], 6.6, 2.6, { fill: 'yellow', fillOpacity: 0.15, color: 'fg', width: 1.6 });
+  const sh = 0.27 * k;   // az elektronfelhő eltolódása lefelé; az atommag a helyén marad
+  for (let j = 0; j < 2; j++) for (let i = 0; i < 5; i++) {
+    const c = [1.2 + 1.25 * i, 0.85 + 1.15 * j];
+    f.ellipse([c[0], c[1] - sh], 0.42, 0.47, { fill: 'blue', fillOpacity: 0.35, color: 'blue', width: 1 });
+    q(f, c, '+', 0.14);
+  }
+  f.text([3.7, 0], '\\text{papír}', { anchor: 's', offset: 8, size: 14, color: 'muted' });
+  if (k) {
+    f.text([7.25, 2.35], '\\text{felső oldal:}', { anchor: 'e', offset: 0, size: 14, color: 'red' });
+    f.text([7.25, 1.85], '\\text{kissé pozitív}', { anchor: 'e', offset: 0, size: 14, color: 'red' });
+    f.text([7.25, 0.75], '\\text{alsó oldal:}', { anchor: 'e', offset: 0, size: 14, color: 'blue' });
+    f.text([7.25, 0.25], '\\text{kissé negatív}', { anchor: 'e', offset: 0, size: 14, color: 'blue' });
+    f.arrow([3.7, 2.6], [3.7, 3.85], { color: 'green', width: 2.6 });
+    f.text([3.7, 3.2], '\\text{a fésű vonzza a papírt}', { anchor: 'e', offset: 8, size: 14, color: 'green' });
+  } else {
+    f.text([7.25, 1.55], '\\text{nincs eltolódás:}', { anchor: 'e', offset: 0, size: 14 });
+    f.text([7.25, 1.05], '\\text{semleges}', { anchor: 'e', offset: 0, size: 14 });
+  }
+});
+</script>
+
+<p>Ugyanígy tapad a megdörzsölt lufi a falhoz, és így vonzza a megdörzsölt rúd a vékony vízsugarat is. A megosztás a szigetelőkben sokkal gyengébb, mint a vezetőkben, ezért csak a nagyon könnyű tárgyakat (papírszeletet, port, hajszálat) tudja megemelni.</p>
+
+<div class="box experiment" data-title="Próbáld ki otthon: a hajlító fésű">
+<p>Engedj a csapból vékony vízsugarat. Fésülködj meg egy műanyag fésűvel, és közelítsd a vízsugárhoz: a vízsugár elhajlik a fésű felé! Próbáld ki kis papírdarabkákkal is. Néhány darabka, miután hozzáért a fésűhöz, hirtelen elugrik róla. Vajon miért? (Segítség: a 8. gyakorló feladat.)</p>
+</div>
+
+<div class="box warn">
+<p><strong>„A megosztáskor töltés kerül a semleges testre.”</strong> Nem! A test töltései csak átrendeződnek, a test egésze semleges marad.</p>
+</div>
+</section>
+
+<section>
+<h2>Villám és villámhárító</h2>
+<p>A villám a természet legnagyobb „szikrája”. A zivatarfelhőkben erős légáramlatok kavarják a jégszemcséket és a vízcseppeket. Ezek egymáshoz ütődnek, dörzsölődnek, és közben a dörzselektromossághoz hasonlóan töltést kapnak. A könnyebb, pozitív részecskék a felhő tetejére kerülnek, a nehezebb, negatívak a felhő alján gyűlnek össze: a felhő alja erősen negatív lesz.</p>
+
+<figure class="fig" id="f-villam"><figcaption>10. ábra. A zivatarfelhő negatív alja megosztással pozitív töltést hoz létre a földfelszínen, főleg a magas tárgyakon. A villám a felhő és a föld között átütő óriási szikra. A villámhárító a ház legmagasabb pontja: a villám ide csap be, és a fém levezetőn át a földbe jut.</figcaption></figure>
+<script>
+Fig.make('#f-villam', { x: [0, 12], y: [-1.9, 9.3], width: 520 }, f => {
+  // föld
+  f.rect([0, -1.9], 12, 1.9, { fill: 'brown', fillOpacity: 0.18, color: 'none' });
+  f.line([0, 0], [12, 0], { width: 2 });
+  for (const x of [0.8, 2.0, 3.4, 4.8, 6.2, 11.2]) q(f, [x, -0.38], '+', 0.17);
+  // felhő
+  f.group(g => { for (const [x, y, r] of [[3.0, 7.3, 1.2], [4.6, 7.9, 1.4], [6.3, 8.0, 1.3], [7.9, 7.4, 1.1], [5.4, 6.9, 1.3], [3.9, 6.6, 1.0], [7.0, 6.7, 1.0]])
+    g.circle([x, y], r, { fill: 'gray', color: 'none' }); }, { opacity: 0.35 });
+  for (const x of [4.2, 5.4, 6.6]) q(f, [x, 8.55], '+', 0.2);
+  for (const x of [3.2, 4.3, 5.4, 6.5, 7.6]) q(f, [x, 6.15], '-', 0.2);
+  f.text([0.3, 5.6], '\\text{zivatarfelhő}', { anchor: 'e', offset: 0, size: 14 });
+  // fa
+  f.line([2.2, 0], [2.2, 1.3], { color: 'brown', width: 6 });
+  f.circle([2.2, 2.0], 0.85, { fill: 'green', fillOpacity: 0.4, color: 'green', width: 1.4 });
+  q(f, [2.2, 2.6], '+', 0.17);
+  // ház
+  f.rect([6.4, 0], 2.4, 2.0, { fill: 'fill', color: 'fg', width: 1.8 });
+  f.rect([7.3, 0], 0.6, 1.0, { color: 'fg', width: 1.4 });
+  f.polygon([[6.1, 2.0], [7.6, 3.3], [9.1, 2.0]], { fill: 'red', fillOpacity: 0.25, color: 'fg', width: 1.8 });
+  // villámhárító és levezető
+  f.line([7.6, 3.3], [7.6, 4.5], { width: 2.6 });
+  q(f, [7.95, 4.35], '+', 0.17);
+  f.polyline([[7.6, 3.3], [9.0, 2.15], [9.0, 0], [9.0, -1.1]], { color: 'fg', width: 2.2 });
+  f.line([8.5, -1.15], [9.5, -1.15], { width: 4 });
+  f.text([7.6, 4.5], '\\text{villámhárító}', { anchor: 'e', offset: 26, size: 14 });
+  f.text([9.0, 1.2], '\\text{levezető}', { anchor: 'e', offset: 8, size: 14 });
+  f.text([9.5, -1.15], '\\text{földelés}', { anchor: 'e', offset: 8, size: 14 });
+  // villám
+  f.polyline([[5.6, 5.9], [6.3, 5.5], [6.0, 5.25], [7.0, 4.95], [6.8, 4.75], [7.55, 4.55]], { color: 'orange', width: 3.2 });
+});
+</script>
+
+<p>A felhő alatt a földfelszínen <strong>megosztás</strong> történik: a negatív felhő a talaj elektronjait eltaszítja, így a felszín pozitív lesz, leginkább a magas, kiálló tárgyakon (fák, tornyok, oszlopok). A levegő szigetelő, de ha a töltés túl nagy lesz, „átüt”: a felhő és a föld (vagy két felhő) között hatalmas szikra keletkezik. Ez a <strong>villám</strong>.</p>
+<p>A villám csatornájában a levegő egy pillanat alatt rendkívül forró lesz, és robbanásszerűen kitágul: ennek hangja a <strong>mennydörgés</strong>.</p>
+
+<div class="box example" data-title="Milyen messze csapott le?">
+<p>A villám fényét gyakorlatilag azonnal látjuk, mert a fény hihetetlenül gyors (másodpercenként kb. 300 000 km-t tesz meg). A hang csak kb. $340\unit{m/s}$ sebességgel terjed a levegőben. A villanás után 6 másodperccel halljuk a dörgést. Milyen messze csapott le a villám?</p>
+<p><strong>Megoldás.</strong> A hang <a href="L1-mech-02-egyenletes-mozgas.html">egyenletesen</a> terjed, tehát a $v = s/t$ összefüggésből az út $s = v\cdot t$:</p>
+$$s = 340\unit{\frac{m}{s}}\cdot 6\unit{s} = 2040\unit{m} \approx 2\unit{km}.$$
+<p>A villám kb. <strong>2 km</strong>-re csapott le. Jó ökölszabály: <strong>3 másodperc ≈ 1 km</strong> (mert $340\cdot 3 = 1020$).</p>
+</div>
+
+<h3>A villámhárító</h3>
+<p>A villámhárítót Benjamin Franklin találta fel (kb. 1750). Részei:</p>
+<ul>
+<li>egy <strong>hegyes fémrúd</strong> az épület legmagasabb pontján (a villám ide csap be a legnagyobb valószínűséggel),</li>
+<li>egy vastag fém <strong>levezető</strong> huzal az épület külső falán,</li>
+<li>a talajba mélyen leásott fémlemez vagy fémrúd: a <strong>földelés</strong>.</li>
+</ul>
+<p>Ha a villám becsap, a töltés a jó vezető fémen keresztül a földbe jut, és nem az épület falain, gerendáin át, amelyeket felgyújthatna vagy szétrobbanthatna.</p>
+
+<div class="box warn" data-title="Viselkedés zivatarban">
+<p><strong>Ne állj magányos fa alá!</strong> A villám a magas tárgyakba csap be leggyakrabban. Ne maradj nyílt terepen, hegytetőn, vízben. Az épület és az autó belseje biztonságos: az autó fém karosszériáján a töltés körbefut, és a földbe jut.</p>
+</div>
+
+<div class="box history">
+<p>Franklin 1752-ben zivatarban papírsárkányt eresztett fel, és a nedves zsinórra kötött fémkulcsból szikrákat csalt ki: a villám tehát elektromos jelenség. <strong>Ezt soha ne próbáld ki!</strong> Néhány kutatót, aki megismételte, agyonsújtott a villám.</p>
+</div>
+</section>
+
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li>Dörzsöléskor mindkét test <strong>elektromos töltést</strong> kap (<strong>dörzselektromosság</strong>). A töltés kétféle: <strong>pozitív</strong> (selyemmel dörzsölt üveg) és <strong>negatív</strong> (gyapjúval dörzsölt műanyag).</li>
+<li><strong>Az azonos előjelű töltések taszítják, az ellentétesek vonzzák egymást.</strong> Nagyobb töltésnél és kisebb távolságnál erősebb a kölcsönhatás; a két test egyforma erővel hat egymásra.</li>
+<li>Az <strong>atom</strong>: középen a pozitív <strong>atommag</strong> (protonok és neutronok), körülötte a negatív <strong>elektronok</strong>. A semleges atomban ugyanannyi elektron van, mint proton.</li>
+<li>A <strong>negatív</strong> testnek <strong>elektrontöbblete</strong>, a <strong>pozitívnak</strong> <strong>elektronhiánya</strong> van. Dörzsöléskor elektronok vándorolnak át; a töltés nem keletkezik, csak szétválik.</li>
+<li>Az <strong>elektroszkóp</strong> lemezei azonos töltést kapnak, és szétnyílnak: megmutatják, töltött-e a test.</li>
+<li>A <strong>vezetőkben</strong> (fémek, emberi test, föld) a töltés könnyen elmozdul, a <strong>szigetelőkben</strong> (műanyag, üveg, gumi, száraz levegő) nem.</li>
+<li><strong>Földelés</strong>: a földdel összekötött vezető töltése a földbe távozik.</li>
+<li><strong>Megosztás</strong>: a töltött test közelében a semleges test közeli oldala ellentétes töltésű lesz, ezért a töltött test a semlegest is vonzza.</li>
+<li>A <strong>villám</strong> óriási szikra; a <strong>villámhárító</strong> a földbe vezeti. Távolsága: $s = 340\unit{m/s}\cdot t$, kb. 3 másodperc ≈ 1 km.</li>
+</ul>
+</section>
+
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="Igaz vagy hamis?">
+<p>Döntsd el, melyik állítás igaz, melyik hamis! A hamisakat javítsd ki!</p>
+<p>a) A két megdörzsölt műanyag rúd vonzza egymást. b) A proton töltése pozitív, az elektroné negatív. c) A pozitív töltésű testnek elektronhiánya van. d) Dörzsöléskor protonok vándorolnak egyik testről a másikra. e) A réz szigetelő. f) A földelt vezető töltése a földbe távozik.</p>
+<details class="hint"><p>Gondold végig a kölcsönhatás szabályát és az atom felépítését! Mi tud könnyen elmozdulni: a proton vagy az elektron?</p></details>
+<details class="solution">
+<p>a) <strong>Hamis.</strong> Azonos anyagúak, ugyanúgy dörzsöltük őket, ezért azonos (negatív) töltésük van: <em>taszítják</em> egymást.</p>
+<p>b) <strong>Igaz.</strong></p>
+<p>c) <strong>Igaz.</strong> Kevesebb elektronja van, mint protonja.</p>
+<p>d) <strong>Hamis.</strong> <em>Elektronok</em> vándorolnak; a protonok az atommagban, a helyükön maradnak.</p>
+<p>e) <strong>Hamis.</strong> A réz fém, jó <em>vezető</em>; ezért készül belőle a vezetékek belseje.</p>
+<p>f) <strong>Igaz.</strong> A negatív test többletelektronjai a földbe távoznak, a pozitív test a földből kapja meg a hiányzó elektronokat. Így semleges lesz, ha nincs a közelében más töltött test (ha van, lásd a 9. feladatot).</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Három golyó">
+<p>Három kis, töltött golyó lóg cérnán: A, B és C. Az A golyó taszítja a B-t, a B golyó vonzza a C-t. A C golyó töltése pozitív. a) Milyen töltésű a B golyó? b) Milyen töltésű az A golyó? c) Mi történik, ha az A golyót a C-hez közelítjük?</p>
+<details class="hint"><p>Kezdd a C golyóval, amelynek ismered a töltését! A taszítás biztos jel: csak azonos előjelű töltések taszítják egymást.</p></details>
+<details class="solution">
+<p>a) B és C vonzza egymást, C pozitív. Két töltött test akkor vonzza egymást, ha a töltésük ellentétes, tehát B <strong>negatív</strong>.</p>
+<p>b) A taszítja B-t, tehát A töltése ugyanolyan, mint B-é: <strong>negatív</strong>.</p>
+<p>c) A negatív, C pozitív: <strong>vonzzák egymást</strong>.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Atom a mérlegen">
+<p>Egy atomban 8 proton, 8 neutron és 10 elektron van. a) Semleges-e ez az atom? Ha nem, milyen előjelű a töltése? b) Hány elektront kell elvenni tőle, hogy semleges legyen?</p>
+<div class="check" data-answer="2" data-tol="0.1" data-unit="\text{db}" data-label="b)"></div>
+<details class="hint"><p>A neutronoknak nincs töltésük. Hasonlítsd össze a protonok és az elektronok számát!</p></details>
+<details class="solution">
+<p>a) A neutronok semlegesek, ezért csak a protonokat és az elektronokat kell összehasonlítani. 10 elektron van, de csak 8 proton: az atomnak elektrontöbblete van, tehát <strong>nem semleges</strong>, töltése <strong>negatív</strong> (2 elektron töltésével egyenlő).</p>
+<p>b) Semleges akkor lesz, ha ugyanannyi elektronja van, mint protonja, vagyis 8. Ehhez $10 - 8 = $ <strong>2 elektront</strong> kell elvenni tőle.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Vonalzó és gyapjú">
+<p>Egy semleges műanyag vonalzót gyapjúval dörzsölünk, és közben a vonalzóra 4 milliárd elektron kerül. a) Milyen előjelű és mekkora (hány elektronnyi) töltése lett a gyapjúnak? b) Ezután a vonalzóval megérintünk egy semleges elektroszkópot, és 1,5 milliárd elektron átkerül rá. Hány milliárd többletelektron marad a vonalzón? c) Milyen előjelű töltése lesz az elektroszkópnak?</p>
+<div class="check" data-answer="2.5" data-tol="0.01" data-unit="\text{milliárd}" data-label="b)"></div>
+<details class="hint"><p>Ahány elektron a vonalzóra került, annyi hiányzik a gyapjúból. Az érintéskor a vonalzó elektronjai közül néhány átvándorol.</p></details>
+<details class="solution">
+<p>a) A 4 milliárd elektron a gyapjúról került a vonalzóra, ezért a gyapjúból ennyi hiányzik: a gyapjú <strong>pozitív</strong>, töltése <strong>4 milliárd elektron</strong> töltésével egyenlő (csak ellentétes előjelű).</p>
+<p>b) A vonalzón $4 - 1{,}5 = 2{,}5$, vagyis <strong>2,5 milliárd</strong> többletelektron marad. A vonalzó továbbra is negatív.</p>
+<p>c) Az elektroszkóp semleges volt, és 1,5 milliárd elektront kapott: <strong>negatív</strong> lesz, és a lemezei szétnyílnak.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Mennydörgés">
+<p>a) A villám fényét 4,5 másodperccel követi a mennydörgés hangja. Milyen messze csapott le a villám? (A hang sebessége a levegőben $340\unit{m/s}$.) b) Egy másik villám 2,72 km-re csap le. Hány másodperc múlva halljuk a dörgést?</p>
+<div class="check" data-answer="1530" data-tol="1%" data-unit="\mathrm{m}" data-label="a)\ s ="></div>
+<div class="check" data-answer="8" data-tol="1%" data-unit="\mathrm{s}" data-label="b)\ t ="></div>
+<details class="hint"><p>a) $s = v\cdot t$. b) Váltsd át a távolságot méterre, majd $t = s : v$.</p></details>
+<details class="solution">
+<p>a) A fény gyakorlatilag azonnal ideér, ezért a 4,5 s a hang terjedési ideje:</p>
+$$s = v\cdot t = 340\unit{\frac{m}{s}}\cdot 4{,}5\unit{s} = 1530\unit{m}.$$
+<p>A villám kb. <strong>1530 m</strong>, vagyis másfél kilométer távolságban csapott le.</p>
+<p>b) $2{,}72\unit{km} = 2720\unit{m}$. A $v = s/t$ összefüggést átrendezve $t = s/v$:</p>
+$$t = \frac{2720\unit{m}}{340\unit{m/s}} = 8\unit{s}.$$
+<p>A dörgést <strong>8 másodperc</strong> múlva halljuk.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Kevesebb vagy több?">
+<p>Egy elektroszkóp negatív töltésű, a lemezei szétnyílnak. Egy testet hozzáérintünk a gombjához, és a lemezek kitérése <strong>csökken</strong>. Biztosan pozitív volt a test? Gondold végig, mi lehetett még!</p>
+<details class="hint"><p>Mi történik, ha egy semleges fémtárgyat (vagy az ujjadat) érinted az elektroszkóphoz? Hová mehetnek a többletelektronok?</p></details>
+<details class="solution">
+<p>A kitérés azért csökkent, mert az elektroszkóp többletelektronjai közül kevesebb maradt rajta. Ez például így történhet:</p>
+<ul>
+<li>A test <strong>pozitív</strong> volt (elektronhiánya volt), ezért elvett az elektroszkóp többletelektronjaiból.</li>
+<li>A test <strong>semleges vezető</strong> volt (például egy fémkanál, vagy az ujjunk). A többletelektronok egy része átvándorolt rá, mert a vezetőn a töltés szétterjed. Ha az ujjunkkal érintjük meg, az elektroszkóp földelődik, és a lemezek teljesen összecsuknak.</li>
+<li>A test is <strong>negatív</strong> volt, de egy nagy, csak gyengén feltöltött fémtárgy. Az összeérintett két vezetőn a többletelektronok szétterjednek, és a nagy tárgyra több jut belőlük: az elektroszkópról elektronok vándorolnak át rá.</li>
+</ul>
+<p>Biztosan tehát nem dönthető el. Ha tudni szeretnénk, mi volt a test, még az érintés <em>előtt</em> kell megvizsgálni. Egy semleges elektroszkóphoz érintve kiderül, hogy töltött-e. Az előjelét a taszítás dönti el: közelítsük a testet egy felfüggesztett, gyapjúval dörzsölt (negatív) műanyag rúdhoz. Ha taszítja, a test negatív. Ha töltött, és mégis vonzza a rudat, akkor pozitív.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Tartálykocsi és benzinkút">
+<p>A benzinszállító tartálykocsik alján régebben egy, a földet érő lánc vagy vezető gumiszalag lógott, ma pedig tankolás előtt egy fémkábellel összekötik a kocsit a földeléssel. Miért? Mi történhetne nélküle?</p>
+<details class="hint"><p>Menet közben a kocsi a levegőhöz dörzsölődik, a benzin a tartály falához. A gumiabroncs szigetelő. Mi a veszélyes egy szikrában a benzin közelében?</p></details>
+<details class="solution">
+<p>Menet közben a kocsi a levegőhöz, a lötyögő benzin a tartály falához dörzsölődik: a kocsi <strong>töltést kap</strong>. A gumiabroncsok szigetelők, ezért a töltés nem tud a földbe távozni, felgyűlik. A tömlő csatlakoztatásakor a töltés <strong>szikra</strong> formájában ugorhatna át, és a benzingőz <strong>felrobbanhatna</strong>. A vezető lánc, szalag vagy kábel <strong>földeli</strong> a kocsit, így a töltés szikra nélkül a földbe távozik.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Ugráló papírdarabkák">
+<p>A megdörzsölt műanyag fésű magához vonzza az apró papírdarabkákat. Néhány darabka hozzáér a fésűhöz, majd egy kis idő múlva hirtelen elugrik róla. Magyarázd meg a jelenség mindkét részét!</p>
+<details class="hint"><p>Az első rész a megosztás. Mi történik a papírral, amikor hozzáér a negatív fésűhöz, és egy kis idő alatt átvesz tőle valamennyi töltést?</p></details>
+<details class="solution">
+<p><strong>A vonzás:</strong> a semleges papírdarabkában a negatív fésű <strong>megosztást</strong> hoz létre: a papír fésű felőli oldala kissé pozitív lesz, ezért a fésű vonzza.</p>
+<p><strong>Az elugrás:</strong> amikor a papír hozzáér a fésűhöz, a fésű többletelektronjai közül néhány lassan átkerül rá (a papír nem tökéletes szigetelő: a benne lévő kevés nedvesség miatt nagyon gyengén vezet). Így a papír is <strong>negatív</strong> töltésű lesz, ugyanolyan, mint a fésű. Az azonos töltések <strong>taszítják</strong> egymást: a papír elugrik.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Feltöltés érintés nélkül">
+<p>Egy semleges elektroszkóp gombjához egy negatív rudat közelítünk (nem érintjük hozzá). Miközben a rúd ott van, ujjunkkal megérintjük az elektroszkóp gombját, majd elvesszük az ujjunkat. Végül a rudat is elvisszük. Kövesd lépésről lépésre, mit mutatnak a lemezek! Milyen töltésű lesz végül az elektroszkóp?</p>
+<details class="hint"><p>Használd a megosztást és a földelést! Az ujjunk érintésekor a rúd által eltaszított elektronok még messzebbre menekülhetnek: hová?</p></details>
+<details class="solution">
+<figure class="fig" id="f-lepesek"><figcaption>11. ábra. A feltöltés megosztással, lépésről lépésre. Léptesd a csúszkát! A jelek csak azt mutatják, hol van többlet- vagy hiányzó töltés.</figcaption></figure>
+<script>
+Fig.make('#f-lepesek', { x: [-5.4, 5.4], y: [-2.0, 8.0], width: 440,
+  params: { s: { min: 0, max: 4, value: 0, step: 1, label: '\\text{lépés}', format: v => String(v) } } }, (f, p) => {
+  const V = Fig.V, s = p.s, H = [0, 2.1], len = 2.0;
+  const rod = s >= 1 && s <= 3, finger = s === 2;
+  // a lemezek nyitási szöge és a töltések helye lépésenként
+  const al = [0, 20, 0, 0, 14][s];
+  const knob = [0, 2, 2, 2, 0][s], leaf = s === 1 ? '-' : s === 4 ? '+' : '';
+  // talp, doboz, fémrúd, szigetelő, gomb
+  f.line([-3.2, 0], [3.2, 0], { width: 2.4 });
+  f.rect([-2.6, 0], 5.2, 4.5, { fill: 'teal', fillOpacity: 0.06, color: 'muted', width: 2 });
+  f.line([0, H[1]], [0, 6.2], { color: 'gray', width: 5 });
+  f.rect([-0.55, 4.3], 1.1, 0.6, { fill: 'yellow', fillOpacity: 0.7, color: 'brown', width: 1.4 });
+  f.circle([0, 6.6], 0.5, { fill: 'gray', fillOpacity: 0.5, color: 'gray', width: 1.8 });
+  const tipL = V.add(H, V.polar(len, -90 - al)), tipR = V.add(H, V.polar(len, -90 + al));
+  f.line(H, tipL, { color: 'orange', width: 4.5 });
+  f.line(H, tipR, { color: 'orange', width: 4.5 });
+  if (leaf) { q(f, V.add(V.lerp(H, tipL, 0.75), [-0.3, 0]), leaf, 0.2); q(f, V.add(V.lerp(H, tipR, 0.75), [0.3, 0]), leaf, 0.2); }
+  if (knob === 2) { q(f, [-0.25, 6.75], '+', 0.2); q(f, [-0.25, 6.3], '+', 0.2); }
+  // negatív rúd balról
+  if (rod) {
+    f.rect([-5.2, 6.35], 4.1, 0.5, { fill: 'gray', fillOpacity: 0.25, color: 'fg', width: 1.6 });
+    for (let k = 0; k < 4; k++) q(f, [-1.45 - 0.95 * k, 6.6], '-', 0.18);
+    f.text([-3.15, 6.85], '\\text{negatív rúd}', { anchor: 'n', offset: 4, size: 14 });
+  }
+  // ujj: vezető kapcsolat a földdel
+  if (finger) {
+    f.polyline([[0.5, 6.6], [3.6, 6.6], [3.6, -0.3]], { width: 2 });
+    for (let i = 0; i < 3; i++) f.line([3.6 - 0.5 + 0.17 * i, -0.3 - 0.22 * i], [3.6 + 0.5 - 0.17 * i, -0.3 - 0.22 * i], { width: 2 });
+    f.text([2.05, 6.6], '\\text{ujj}', { anchor: 'n', offset: 6, size: 14 });
+    f.arrow([4.05, 5.4], [4.05, 2.6], { color: 'blue', width: 2.2 });
+    f.text([4.05, 4.0], 'e^-', { anchor: 'e', offset: 6, color: 'blue', size: 15 });
+  }
+  const L1 = ['\\text{kiindulás: semleges}', '\\text{1. a rúd közelít: megosztás}', '\\text{2. ujj a gombon (földelés)}', '\\text{3. az ujjat elvesszük}', '\\text{4. a rudat elvisszük}'][s];
+  const L2 = ['\\text{a lemezek lógnak}', '\\text{a lemezek szétnyílnak}', '\\text{elektronok a földbe: összecsuknak}', '\\text{a rúd a gombnál tartja a + töltést}', '\\text{a + töltés szétterjed: szétnyílnak}'][s];
+  f.text([0, -0.85], L1, { size: 15 });
+  f.text([0, -1.55], L2, { size: 14, color: 'muted' });
+});
+</script>
+<p><strong>1. A rúd közelítése:</strong> megosztás. A negatív rúd a szabad elektronokat lefelé, a lemezekbe taszítja. A lemezek negatívak lesznek, és <strong>szétnyílnak</strong>; a gomb pozitív.</p>
+<p><strong>2. Az ujj érintése:</strong> földelés. A taszított elektronok még messzebbre, a testünkön át a <strong>földbe</strong> menekülnek. A lemezek <strong>összecsuknak</strong>. Az elektroszkópnak most elektronhiánya van, de ez (a pozitív töltés) a gombnál marad, mert a negatív rúd vonzza.</p>
+<p><strong>3. Az ujj elvétele:</strong> a rúd még ott van, és a gombnál tartja a pozitív töltést: a lemezek <strong>összecsukva</strong> maradnak.</p>
+<p><strong>4. A rúd elvitele:</strong> az elektronhiány szétterjed a teljes fémrúdon, a lemezekre is. A lemezek pozitívak lesznek, és újra <strong>szétnyílnak</strong>.</p>
+<p>Az elektroszkóp végül <strong>pozitív</strong> töltésű, vagyis a rúd töltésével <em>ellentétes</em> előjelű. Ezt a módszert <em>feltöltés megosztással</em> nevezik. Érdekessége, hogy a rúd semennyi töltést nem veszített.</p>
+</details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

@@ -1,0 +1,920 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Föld, a Hold és a Naprendszer</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvények a lecke ábráihoz.
+// hu(x, d): szám tizedesvesszővel, TeX-hez (2{,}5); huTxt: sima szöveghez (2,5).
+window.hu = (x, d = 0) => x.toFixed(d).replace('.', '{,}');
+window.huTxt = (x, d = 0) => x.toFixed(d).replace('.', ',');
+// A Nap helyzete az égen: phi = földrajzi szélesség, dec = a Nap „deklinációja” (fok),
+// H = óraszög (fok, délben 0, óránként 15°). Vissza: [irány északtól mérve keletre, magasság] fokban.
+window.sunPos = (phi, dec, H) => {
+  const r = Math.PI / 180;
+  const sh = Math.sin(phi * r) * Math.sin(dec * r) + Math.cos(phi * r) * Math.cos(dec * r) * Math.cos(H * r);
+  const h = Math.asin(sh);
+  let cA = (Math.sin(dec * r) - sh * Math.sin(phi * r)) / (Math.cos(h) * Math.cos(phi * r));
+  cA = Math.max(-1, Math.min(1, cA));
+  let A = Math.acos(cA) / r;
+  if (H > 0) A = 360 - A;
+  return [A, h / r];
+};
+// Napkelte (H < 0) óraszöge: ahol a Nap magassága 0.
+window.riseH = (phi, dec) => {
+  const r = Math.PI / 180;
+  const c = -Math.tan(phi * r) * Math.tan(dec * r);
+  return -Math.acos(Math.max(-1, Math.min(1, c))) / r;
+};
+// Égitest félig megvilágítva: a korong a sötét színnel, a Nap felőli (dir irányú) fele világos.
+window.litDisk = (f, c, r, dir, o = {}) => {
+  const V = Fig.V, a = V.angle(dir), pts = [];
+  f.circle(c, r, { fill: o.dark || 'gray', fillOpacity: o.darkOp != null ? o.darkOp : 0.55, color: 'none' });
+  for (let i = 0; i <= 36; i++) pts.push(V.add(c, V.polar(r, a - 90 + 5 * i)));
+  f.polygon(pts, { fill: o.light || 'yellow', fillOpacity: o.lightOp != null ? o.lightOp : 0.9, color: 'none' });
+  f.circle(c, r, { color: o.color || 'fg', width: o.width || 1.3 });
+};
+</script>
+</head>
+<body data-lesson="L1-csill-01-fold-hold-naprendszer">
+<article class="lesson">
+
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>Reggel felkel a Nap, este lenyugszik. Nyáron hosszúak és melegek a napok, télen rövidek és hidegek. A Hold hol vékony sarló, hol kerek korong, néha pedig nem is látszik. Miért?</p>
+<p>Mindez abból következik, hogyan <strong>forog</strong> és <strong>kering</strong> a Föld, és hogyan kering körülötte a Hold. Megtanuljuk:</p>
+<ul>
+  <li>miért váltja egymást a nappal és az éjszaka, mi az év,</li>
+  <li>mi okozza az évszakokat (vigyázz: nem az, amire a legtöbben gondolnak!),</li>
+  <li>miért változik a Hold alakja (holdfázisok),</li>
+  <li>milyen nagy a Naprendszer; mi a csillagászati egység és a fényév,</li>
+  <li>mi tartja pályán a bolygókat és a Holdat.</li>
+</ul>
+<div class="box warn" data-kind="Vigyázat!">
+<p><strong>Soha ne nézz közvetlenül a Napba</strong>, különösen ne távcsővel vagy fényképezőgépen át! Néhány másodperc is maradandó szemkárosodást okozhat. A Nap mozgását az árnyékok figyelésével biztonságosan követheted.</p>
+</div>
+</section>
+
+<section>
+<h2>Nappal és éjszaka: a Föld forgása</h2>
+<h3>A Nap látszólagos mozgása</h3>
+<p>Ha egy tavaszi napon reggeltől estig figyeled, hol jár a Nap, ezt tapasztalod:</p>
+<ul>
+  <li>reggel <strong>keleten</strong> kel fel, a láthatár (a horizont) fölé emelkedik,</li>
+  <li>délben jár a <strong>legmagasabban</strong>, és ekkor pontosan <strong>dél</strong> felé látjuk,</li>
+  <li>délután egyre lejjebb ereszkedik, és este <strong>nyugaton</strong> nyugszik le.</li>
+</ul>
+
+<figure class="fig" id="f-napiut"><figcaption>1. ábra. A Nap útja az égen Budapestről nézve március 21-én (körpanoráma: balról jobbra északkelettől dél felé, majd északnyugat felé fordulunk). Indítsd el az animációt! (Napidő szerint: a Nap 12 órakor jár a legmagasabban.)</figcaption></figure>
+<script>
+Fig.make('#f-napiut', { x: [22, 338], y: [-15, 64], width: 600, height: 260,
+  params: { t: { min: 6, max: 18, value: 9, step: 0.1, label: 't', unit: 'óra', animate: true, speed: 1.5,
+    format: v => { const h = Math.floor(v + 1e-6), m = Math.round((v - h) * 60); return h + ':' + String(m).padStart(2, '0'); } } } }, (f, p) => {
+  const phi = 47.5, dec = 0;
+  // talaj
+  f.rect([22, -15], 316, 15, { fill: 'green', fillOpacity: 0.16, color: 'none' });
+  f.line([22, 0], [338, 0], { width: 1.8 });
+  const dirs = [[45, 'ÉK'], [90, 'K'], [135, 'DK'], [180, 'D'], [225, 'DNy'], [270, 'Ny'], [315, 'ÉNy']];
+  for (const [a, n] of dirs) {
+    f.line([a, 0], [a, -2.5], { width: 1.5 });
+    f.text([a, -2.5], '\\text{' + n + '}', { anchor: 's', offset: 4, size: 14 });
+  }
+  // a Nap pályája
+  const pts = [];
+  for (let H = -90; H <= 90.01; H += 2) pts.push(sunPos(phi, dec, H));
+  f.polyline(pts, { color: 'orange', width: 2, dash: '6 5' });
+  for (const t of [6, 8, 10, 12, 14, 16, 18]) {
+    const q = sunPos(phi, dec, 15 * (t - 12));
+    f.point(q, { r: 3, color: 'orange' });
+    const left = t < 12, mid = t === 12;
+    f.text(q, '\\text{' + t + ' óra}', { anchor: mid ? 'n' : left ? 'nw' : 'ne', offset: mid ? 16 : 8, size: 12, color: 'muted' });
+  }
+  // a Nap most
+  const s = sunPos(phi, dec, 15 * (p.t - 12));
+  f.point(s, { r: 11, color: 'orange' });
+  f.point(s, { r: 8, color: 'yellow' });
+  // magasság jelzése
+  if (s[1] > 3) {
+    f.line([s[0], 0], s, { color: 'muted', width: 1, dash: '3 3' });
+    f.text([s[0], s[1] / 2], '\\text{magasság: }' + hu(s[1], 0) + '^\\circ', { anchor: s[0] < 180 ? 'w' : 'e', offset: 6, size: 13, bg: true });
+  }
+});
+</script>
+
+<p>Éjszaka a csillagok is így vándorolnak, mintha az egész égbolt körbefordulna fölöttünk. Valójában <strong>nem az ég fordul, hanem a Föld forog</strong> – ezért a Nap mozgása csak <strong>látszólagos</strong>. Olyan ez, mint amikor az induló <a href="L1-mech-02-egyenletes-mozgas.html">vonat</a> ablakából nézve a peron mozdul el hátrafelé: a forgó Földhöz mint vonatkoztatási testhez képest mozog a Nap.</p>
+
+<div class="box def" data-title="A Föld tengely körüli forgása">
+<p>A Föld egy képzeletbeli egyenes, a <strong>forgástengelye</strong> körül forog, amely az <strong>Északi-</strong> és a <strong>Déli-sarkon</strong> megy át.</p>
+<p>Egy teljes körülfordulás kb. <strong>24 óra</strong>: ez egy <strong>nap</strong> (nappal és éjszaka együtt).</p>
+<p>A Föld <strong>nyugatról keletre</strong> forog (az Északi-sark fölül nézve az óramutató járásával ellentétesen), ezért látjuk a Napot és a csillagokat keletről nyugatra vándorolni.</p>
+</div>
+
+<h3>Miért van nappal és éjszaka?</h3>
+<p>A Föld nem világít, hanem <a href="L1-opt-01-fenyterjedes-tukrok.html">megvilágított test</a>. A fény egyenes vonalban terjed, ezért a Nap mindig a Földgolyó felét világítja meg: ott <strong>nappal</strong> van, a túlsó, árnyékos félen <strong>éjszaka</strong>. A két félgömb határvonala a <strong>terminátor</strong>. Ahol a forgás egy helyet a világos oldalra visz át, ott <strong>napkelte</strong>, ahol a sötétre, ott <strong>napnyugta</strong> van.</p>
+
+<figure class="fig" id="f-forgas"><figcaption>2. ábra. A Föld az Északi-sark fölül nézve (tavasszal vagy ősszel); a Nap balról világít. A szaggatott kör Budapest útja a forgás közben. Indítsd el az animációt, és figyeld, mikor ér Budapest a terminátorhoz!</figcaption></figure>
+<script>
+Fig.make('#f-forgas', { x: [-8.4, 4.6], y: [-3.6, 3.6], width: 600,
+  params: { t: { min: 0, max: 24, value: 9, step: 0.25, label: 't', unit: 'óra', animate: true, speed: 2.5,
+    format: v => { const h = Math.floor(v + 1e-6), m = Math.round((v - h) * 60); return h + ':' + String(m).padStart(2, '0'); } } } }, (f, p) => {
+  const V = Fig.V, R = 2.6, rb = R * Math.cos(47.5 * Math.PI / 180);
+  // Nap és napsugarak
+  f.circle([-9.4, 0], 1.9, { fill: 'yellow', fillOpacity: 0.9, color: 'orange', width: 2 });
+  f.text([-7.9, 2.2], '\\text{Nap}', { anchor: 'c', size: 15 });
+  for (const y of [-2.2, -1.1, 1.1, 2.2]) f.arrow([-7.0, y], [-3.3, y], { color: 'orange', width: 2 });
+  // Föld: éjszakai és nappali fél
+  litDisk(f, [0, 0], R, [-1, 0], { lightOp: 0.45, darkOp: 0.5, width: 2 });
+  f.line([0, -R], [0, R], { color: 'muted', width: 1.4, dash: '5 4' });
+  f.text([0, -R], '\\text{terminátor}', { anchor: 's', offset: 6, size: 13, color: 'muted' });
+  f.text([-1.6, 2.65], '\\text{nappal}', { anchor: 'c', size: 14 });
+  f.text([1.6, 2.65], '\\text{éjszaka}', { anchor: 'c', size: 14 });
+  // Budapest köre és az Északi-sark
+  f.circle([0, 0], rb, { color: 'fg', width: 1.2, dash: '4 4', opacity: 0.7 });
+  f.point([0, 0], { r: 3 });
+  f.text([0, 0], '\\text{É}', { anchor: 'ne', offset: 4, size: 13 });
+  // forgásirány
+  f.arc([0, 0], R + 0.35, -40, 20, { arrow: true, color: 'blue', width: 2 });
+  f.text(V.polar(R + 0.45, -12), '\\text{forgás}', { anchor: 'e', offset: 6, size: 13, color: 'blue' });
+  // Budapest helye: délben a Nap felé (balra) néz
+  const th = 180 + 15 * (p.t - 12);
+  const B = V.polar(rb, th);
+  f.line([0, 0], B, { color: 'red', width: 1.2, opacity: 0.6 });
+  f.point(B, { r: 6, color: 'red' });
+  const day = p.t > 6.01 && p.t < 17.99;
+  let st = day ? 'nappal' : 'éjszaka';
+  if (Math.abs(p.t - 6) < 0.3) st = 'napkelte';
+  if (Math.abs(p.t - 18) < 0.3) st = 'napnyugta';
+  if (Math.abs(p.t - 12) < 0.3) st = 'dél';
+  if (p.t < 0.3 || p.t > 23.7) st = 'éjfél';
+  f.text([4.5, 3.25], '\\text{Budapesten: ' + st + '}', { anchor: 'w', size: 15, color: 'red' });
+});
+</script>
+
+<div class="box example" data-title="Milyen gyorsan forgunk?">
+<p>Az Egyenlítő hossza kb. 40&nbsp;000 km. Egy ott álló ember ezt az utat a forgás miatt 24 óra alatt teszi meg. Mekkora a sebessége?</p>
+<p><strong>Megoldás.</strong> Az <a href="L1-mech-02-egyenletes-mozgas.html">egyenletes mozgás</a> sebessége:</p>
+$$v = \frac{s}{t} = \frac{40\,000\unit{km}}{24\unit{h}} \approx 1667\unit{\frac{km}{h}}.$$
+<p>Ez kb. $463\unit{m/s}$ – gyorsabb a hangnál! (Budapest kisebb kört fut be, itt kb. $1100\unit{km/h}$-val haladunk.) Mégsem érezzük, mert a ház, a levegő és mi magunk is együtt, egyenletesen mozgunk.</p>
+</div>
+
+<div class="box experiment" data-title="Készíts napórát!">
+<p>Állíts egy ceruzát függőlegesen gyurmába egy napsütötte papírlapon, és óránként jelöld meg az árnyéka végét! Az árnyék mindig a Nappal ellentétes irányba esik: reggel hosszú, és nyugat felé mutat; délben a <strong>legrövidebb</strong>, és pontosan <strong>észak</strong> felé mutat; délután újra megnyúlik, kelet felé (3. ábra).</p>
+</div>
+
+<figure class="fig" id="f-napora"><figcaption>3. ábra. A napóra felülről nézve Budapesten, március 21-én. A bot középen áll, a Nap a <span style="color:var(--fig-orange)">narancs</span> korong irányában látszik, az árnyék (szürke) ellentétes irányba esik. A pontok az árnyék végét jelölik egész órákkor. Indítsd el az animációt, és hasonlítsd össze az 1. ábrával!</figcaption></figure>
+<script>
+Fig.make('#f-napora', { x: [-6.3, 6.3], y: [-2.55, 2.7], width: 600,
+  params: { t: { min: 6, max: 18, value: 9, step: 0.1, label: 't', unit: 'óra', animate: true, speed: 1.5,
+    format: v => { const h = Math.floor(v + 1e-6), m = Math.round((v - h) * 60); return h + ':' + String(m).padStart(2, '0'); } } } }, (f, p) => {
+  const V = Fig.V, r = Math.PI / 180, phi = 47.5, X = 6.1, Y = 2.5;
+  // árnyék (a bot hossza = 1 egység): a Nappal ellentétes irányba, hossza 1 / tg(magasság)
+  const shadow = t => {
+    const [A, h] = sunPos(phi, 0, 15 * (t - 12));
+    return { A, h, dir: [-Math.sin(A * r), -Math.cos(A * r)], L: h > 0.3 ? 1 / Math.tan(h * r) : Infinity };
+  };
+  // égtájak
+  f.line([-X, 0], [X, 0], { color: 'muted', width: 1, dash: '4 4' });
+  f.line([0, -2.0], [0, 0.85], { color: 'muted', width: 1, dash: '4 4' });
+  f.arrow([0, 1.85], [0, 2.45], { color: 'muted', width: 1.4 });
+  f.text([0, 2.45], '\\text{É}', { anchor: 'ne', offset: 3, size: 14 });
+  f.text([X, 0], '\\text{K}', { anchor: 'n', offset: 4, size: 14 });
+  f.text([-X, 0], '\\text{Ny}', { anchor: 'n', offset: 4, size: 14 });
+  // az árnyék vége egész órákkor
+  for (let t = 7; t <= 17; t++) {
+    const s = shadow(t), q = V.mul(s.dir, s.L);
+    if (Math.abs(q[0]) > X) continue;
+    f.point(q, { r: 2.5, color: 'muted' });
+    if (t % 2 === 0) f.text(q, '' + t, { anchor: 'n', offset: 5, size: 12, color: 'muted' });
+  }
+  const s = shadow(p.t);
+  // a Nap iránya
+  if (s.h > 0) {
+    const S = V.mul([Math.sin(s.A * r), Math.cos(s.A * r)], 1.5);
+    f.arrow(V.mul(S, 0.8), V.mul(S, 0.25), { color: 'orange', width: 1.8 });
+    f.point(S, { r: 9, color: 'orange' });
+    f.point(S, { r: 6.5, color: 'yellow' });
+    // az árnyék, a vászon szélénél levágva
+    let k = s.L;
+    if (Math.abs(s.dir[0]) * k > X) k = X / Math.abs(s.dir[0]);
+    if (Math.abs(s.dir[1]) * k > Y) k = Y / Math.abs(s.dir[1]);
+    const tip = V.mul(s.dir, k);
+    f.line([0, 0], tip, { color: 'gray', width: 6, opacity: 0.75 });
+    if (k === s.L) f.point(tip, { r: 4, color: 'fg' });
+  }
+  // a bot (felülről egy pont)
+  f.point([0, 0], { r: 5, color: 'brown' });
+  let msg;
+  if (s.h <= 0.3) msg = '\\text{a Nap a láthatáron: az árnyék végtelen hosszú}';
+  else if (s.L > 9.95) msg = '\\text{az árnyék nagyon hosszú: a bot több mint tízszerese}';
+  else msg = '\\text{az árnyék a bot hosszának } ' + hu(s.L, 1) + '\\text{-szerese}';
+  f.text([-6.2, -2.25], msg, { anchor: 'e', size: 14 });
+});
+</script>
+
+<div class="box history">
+<p>Sokáig úgy gondolták, hogy a Föld mozdulatlanul áll a világ közepén. <strong>Kopernikusz</strong> lengyel csillagász 1543-ban megjelent könyvében azt állította, hogy a Föld forog, és a Nap körül kering.</p>
+</div>
+</section>
+
+<section>
+<h2>Keringés a Nap körül: az év</h2>
+<p>A Föld közben egy majdnem kör alakú, kb. 150 millió km ($150\,000\,000\unit{km}$) sugarú pályán <strong>kering</strong> is a Nap körül.</p>
+<div class="box def" data-title="Keringés és az év">
+<p>A Föld egy teljes kört kb. <strong>365 nap és 6 óra</strong> alatt tesz meg a Nap körül. Ez az <strong>év</strong>.</p>
+<p>A naptári év 365 napos. A „maradék” 6 órák négy év alatt kitesznek $4\cdot 6 = 24$ órát, egy egész napot: ezért van négyévente <strong>szökőév</strong>, amikor február 29 napos.</p>
+</div>
+
+<div class="box example" data-title="Száguldás a Nap körül">
+<p>Milyen gyorsan kering a Föld a Nap körül? Tekintsük a pályát egy 150 millió km sugarú körnek!</p>
+<p><strong>Megoldás.</strong> Egy év alatt a Föld a kör <a href="L1-mat-04-sikidomok-testek.html">kerületének</a> megfelelő utat teszi meg:</p>
+$$\begin{aligned} s = K &= 2\cdot r\cdot\pi \\ &\approx 2\cdot 150\,000\,000\unit{km}\cdot 3{,}14 \\ &= 942\,000\,000\unit{km}. \end{aligned}$$
+<p>Egy év órákban: $t = 365\cdot 24\unit{h} = 8760\unit{h}$. A sebesség:</p>
+$$v = \frac{s}{t} = \frac{942\,000\,000\unit{km}}{8760\unit{h}} \approx 107\,500\unit{\frac{km}{h}}.$$
+<p>Ez mintegy nyolcszázszor gyorsabb egy autópályán 130 km/h-val haladó autónál ($107\,500 : 130 \approx 830$). Másodpercenként $107\,500 : 3600 \approx 30$ km: a Föld kb. <strong>30 km/s</strong> sebességgel kering.</p>
+</div>
+</section>
+
+<section>
+<h2>Az évszakok</h2>
+<p>Miért van nyáron meleg és télen hideg?</p>
+<div class="box warn">
+<p><strong>Tévhit: „Nyáron a Föld közelebb van a Naphoz.”</strong> A Nap–Föld távolság egész évben csak 147 és 152 millió km között változik, és <strong>január elején</strong> vagyunk a legközelebb a Naphoz! Amikor nálunk tél van, Ausztráliában (a déli félgömbön) nyár: ha a távolság számítana, az egész Földön egyszerre lenne nyár.</p>
+</div>
+
+<h3>A tengelyferdeség</h3>
+<p>Az évszakok valódi oka, hogy a Föld forgástengelye <strong>ferde</strong>.</p>
+<div class="box def" data-title="Tengelyferdeség">
+<p>A Föld forgástengelye nem merőleges a keringés síkjára, hanem kb. <strong>23,5°-kal eltér</strong> a merőlegestől. Ez a <strong>tengelyferdeség</strong>.</p>
+<p>A keringés közben a tengely <strong>mindig ugyanabba az irányba mutat</strong> (észak felé a Sarkcsillag közelébe). Ezért júniusban az északi, decemberben a déli félgömb hajlik a Nap felé.</p>
+</div>
+
+<figure class="fig" id="f-palya"><figcaption>4. ábra. A Föld pályája ferdén felülről nézve (nem méretarányos). A forgástengely (fekete vonal) mindig ugyanarra dől: júniusban az Északi-sark, decemberben a Déli-sark hajlik a Nap felé.</figcaption></figure>
+<script>
+Fig.make('#f-palya', { x: [-8.6, 8.6], y: [-4.2, 4.0], width: 600 }, f => {
+  const V = Fig.V, RE = 0.55, tilt = 23.5;
+  const ax = [Math.sin(tilt * Math.PI / 180), Math.cos(tilt * Math.PI / 180)];
+  const E = t => [6 * Math.cos(t * Math.PI / 180), 2.5 * Math.sin(t * Math.PI / 180)];
+  // pálya: a hátsó fele halványabban
+  const back = [], front = [];
+  for (let t = 0; t <= 180; t += 3) back.push(E(t));
+  for (let t = 180; t <= 360; t += 3) front.push(E(t));
+  f.polyline(back, { color: 'muted', width: 1.5, dash: '5 4' });
+  f.polyline(front, { color: 'muted', width: 1.8 });
+  f.arrow(E(296), E(312), { color: 'muted', width: 1.8 });
+  // a Nap
+  f.circle([0, 0], 0.9, { fill: 'yellow', fillOpacity: 0.95, color: 'orange', width: 2 });
+  f.text([0, 0], '\\text{Nap}', { anchor: 'c', size: 14 });
+  const pos = [[90, '\\text{március}', 'n'], [180, '\\text{június}', 's'], [270, '\\text{szeptember}', 's'], [0, '\\text{december}', 's']];
+  for (const [t, name, an] of pos) {
+    const c = E(t);
+    litDisk(f, c, RE, V.sub([0, 0], c), { lightOp: 0.75 });
+    f.ellipse(c, RE, 0.13, { angle: -tilt, color: 'fg', width: 1, opacity: 0.6 });
+    f.line(V.sub(c, V.mul(ax, 0.95)), V.add(c, V.mul(ax, 0.95)), { width: 2 });
+    f.text(V.add(c, V.mul(ax, 0.95)), '\\text{É}', { anchor: 'ne', offset: 3, size: 12 });
+    if (an === 'n') f.text(V.add(c, [-0.6, 0.45]), name, { anchor: 'w', offset: 4, size: 14 });
+    else f.text(V.add(c, [0, -0.95]), name, { anchor: an, offset: 4, size: 14 });
+  }
+  f.text([-6, 1.3], '\\text{északon nyár}', { anchor: 'n', size: 13, color: 'red' });
+  f.text([6, 1.3], '\\text{északon tél}', { anchor: 'n', size: 13, color: 'blue' });
+});
+</script>
+
+<h3>A Nap magassága és a nappal hossza</h3>
+<p>A ferde tengely miatt az év során változik, <strong>milyen magasra jut a Nap</strong>, és <strong>milyen hosszú a nappal</strong>. A <strong>napmagasság</strong> ($h$) az a szög, amelyet a Nap felé mutató irány a vízszintessel (a láthatárral) bezár. Budapesten délben:</p>
+<ul>
+  <li>június 21-én (nyári napforduló) <strong>66°</strong> magasan jár a Nap, a nappal kb. 16 órás,</li>
+  <li>március 21-én és szeptember 23-án (napéjegyenlőség) <strong>42,5°</strong> magasan, a nappal 12 órás,</li>
+  <li>december 21-én (téli napforduló) csak <strong>19°</strong> magasan, a nappal alig 8 és fél órás.</li>
+</ul>
+
+<figure class="fig" id="f-napiut3"><figcaption>5. ábra. A Nap útja az égen Budapestről nézve a nyári napfordulón (<span style="color:var(--fig-red)">piros</span>), a napéjegyenlőségkor (<span style="color:var(--fig-green)">zöld</span>) és a téli napfordulón (<span style="color:var(--fig-blue)">kék</span>); a fokértékek a déli napmagasságot, a pontok kétóránként a Nap helyét mutatják. Nyáron a Nap északkeleten kel, magasra jut, és sokáig fent van; télen délkeleten kel, alacsonyan jár, és hamar lenyugszik.</figcaption></figure>
+<script>
+Fig.make('#f-napiut3', { x: [22, 338], y: [-15, 78], width: 600, height: 290 }, f => {
+  const phi = 47.5;
+  f.rect([22, -15], 316, 15, { fill: 'green', fillOpacity: 0.16, color: 'none' });
+  f.line([22, 0], [338, 0], { width: 1.8 });
+  const dirs = [[45, 'ÉK'], [90, 'K'], [135, 'DK'], [180, 'D'], [225, 'DNy'], [270, 'Ny'], [315, 'ÉNy']];
+  for (const [a, n] of dirs) {
+    f.line([a, 0], [a, -2.5], { width: 1.5 });
+    f.text([a, -2.5], '\\text{' + n + '}', { anchor: 's', offset: 4, size: 14 });
+  }
+  const days = [[23.44, 'red', '\\text{június 21.}'], [0, 'green', '\\text{március 21.}'], [-23.44, 'blue', '\\text{december 21.}']];
+  for (const [dec, col, name] of days) {
+    const H0 = riseH(phi, dec), pts = [];
+    for (let i = 0; i <= 80; i++) pts.push(sunPos(phi, dec, H0 + (-2 * H0) * i / 80));
+    f.polyline(pts, { color: col, width: 2.4 });
+    for (let H = -120; H <= 120; H += 30) if (H > H0 + 1 && H < -H0 - 1) f.point(sunPos(phi, dec, H), { r: 3.5, color: col });
+    const top = sunPos(phi, dec, 0);
+    f.point(top, { r: 6, color: col });
+    f.text(top, name + '\\;\\; ' + hu(top[1], dec === 0 ? 1 : 0) + '^\\circ', { anchor: 'n', offset: 9, size: 13, color: col, bg: true });
+  }
+});
+</script>
+
+<h3>Ferdén érkező napsugarak kevésbé melegítenek</h3>
+<p>Miért melegít jobban a magasan járó Nap? Egy napsugár-nyaláb mindig ugyanannyi fényt (és vele energiát) szállít. Ha a Nap magasan jár, a nyaláb kis foltra jut. Ha alacsonyan, a nyaláb ferdén érkezik, és ugyanaz a fény nagyobb területen oszlik el: egy négyzetméterre kevesebb jut, a talaj kevésbé melegszik.</p>
+
+<figure class="fig" id="f-nyalab"><figcaption>6. ábra. Egy 1 m × 1 m keresztmetszetű napsugár-nyaláb a vízszintes talajon. Állítsd a csúszkán a $h$ napmagasságot! A szaggatott <span style="color:var(--fig-blue)">kék</span> vonal a talajra merőleges, $\alpha$ a beesési szög. (100%: ennyi fény jutna egy négyzetméterre, ha a Nap pontosan fölöttünk járna.)</figcaption></figure>
+<script>
+Fig.make('#f-nyalab', { x: [-7.6, 7.6], y: [-2.2, 5.3], width: 600,
+  params: { h: { min: 15, max: 90, value: 66, step: 1, label: 'h', unit: '°' } } }, (f, p) => {
+  const V = Fig.V, r = Math.PI / 180, w = 1.6, x0 = 0.4, D = 4.4;
+  const sh = Math.sin(p.h * r);
+  const d = [Math.cos(p.h * r), -sh];                          // a sugarak iránya
+  const nP = V.perp(d);                                         // merőleges a sugarakra
+  const L = w / sh;                                             // a folt hossza (ábra-egységben)
+  const Sc = V.sub([x0, 0], V.mul(d, D));                       // a nyaláb „kezdetének” közepe
+  const n = 7, hits = [], starts = [];
+  for (let i = 0; i < n; i++) {
+    const st = V.add(Sc, V.mul(nP, w * (i / (n - 1) - 0.5)));
+    starts.push(st); hits.push(V.add(st, V.mul(d, st[1] / sh)));
+  }
+  const a = Math.min(hits[0][0], hits[n - 1][0]), b = Math.max(hits[0][0], hits[n - 1][0]);
+  f.polygon([starts[0], hits[0], hits[n - 1], starts[n - 1]], { fill: 'yellow', fillOpacity: 0.25, color: 'none' });
+  for (let i = 0; i < n; i++) f.arrow(starts[i], hits[i], { color: 'orange', width: 1.8 });
+  f.ground([-7.6, 0], [7.6, 0]);
+  f.line([a, 0.04], [b, 0.04], { color: 'orange', width: 7, opacity: 0.8 });
+  // a nyaláb szélessége (merőlegesen a sugarakra)
+  const e0 = starts[0], e1 = starts[n - 1];
+  const up = V.mul(d, -1);
+  f.line(e0, V.add(e0, V.mul(up, 0.5)), { color: 'muted', width: 1 });
+  f.line(e1, V.add(e1, V.mul(up, 0.5)), { color: 'muted', width: 1 });
+  f.dim(V.add(e0, V.mul(up, 0.4)), V.add(e1, V.mul(up, 0.4)), '1\\unit{m}', { offset: 0, labelAt: up });
+  // a folt hossza
+  f.dim([a, -0.55], [b, -0.55], hu(L / w, 2) + '\\unit{m}', { offset: 0, labelAt: 's' });
+  // a napmagasság szöge a bal szélső becsapódásnál
+  const hl = hits[0][0] < hits[n - 1][0] ? hits[0] : hits[n - 1];
+  f.angle(hl, V.add(hl, [-1, 0]), V.add(hl, up), { label: 'h', r: p.h < 30 ? 1.6 : 0.9 });
+  // beesési merőleges és beesési szög a jobb szélső becsapódásnál
+  const hr = hits[0][0] < hits[n - 1][0] ? hits[n - 1] : hits[0];
+  f.line(hr, V.add(hr, [0, 2.4]), { color: 'blue', width: 1.3, dash: '5 4' });
+  if (p.h < 86) f.angle(hr, V.add(hr, [0, 1]), V.add(hr, up), { label: '\\alpha', r: 1.5, color: 'blue' });
+  f.text([7.5, 4.9], '\\text{a folt területe: }' + hu(L / w, 2) + '\\unit{m^2}', { anchor: 'w', size: 15 });
+  f.text([7.5, 4.2], '\\text{1 m}^2\\text{-re jutó fény: }' + hu(100 * Math.sin(p.h * r), 0) + '\\%', { anchor: 'w', size: 15, color: 'red' });
+  f.text([7.5, 3.5], '\\text{beesési szög: } \\alpha = ' + (90 - p.h) + '^\\circ', { anchor: 'w', size: 15, color: 'blue' });
+});
+</script>
+
+<p>Az <a href="L1-opt-01-fenyterjedes-tukrok.html">optikai leckében</a> a beesési szöget ($\alpha$) a felületre merőleges egyeneshez mértük. A napmagasságot ($h$) viszont a vízszinteshez mérjük, ezért a kettő együtt mindig 90°: $\alpha = 90^\circ - h$. Budapesten nyáron délben $\alpha = 90^\circ - 66^\circ = 24^\circ$, télen $\alpha = 90^\circ - 19^\circ = 71^\circ$. Tehát <strong>minél alacsonyabban jár a Nap, annál nagyobb a beesési szög, és annál nagyobb területre oszlik el a fény</strong>. A nyári déli Nap egy négyzetméterre kb. háromszor annyi fényt juttat, mint a téli (6. ábra).</p>
+
+<div class="box experiment" data-title="Zseblámpa és papír">
+<p>Sötét szobában világíts zseblámpával kockás papírra, egyszer merőlegesen, egyszer nagyon ferdén! Ferdén a fényfolt több kockát fed le, de halványabb.</p>
+</div>
+
+<p>A nyár tehát két okból meleg: a Nap <strong>magasabban jár</strong>, és <strong>tovább van az égen</strong>. A 7. ábrán mindkettőt láthatod.</p>
+
+<figure class="fig" id="f-evszak"><figcaption>7. ábra. A Föld oldalról nézve, a Nap balról világít. Húzd a dátumot! <span style="color:var(--fig-red)">Piros</span>: Budapest köre, amelyen a forgás egy nap alatt körbeviszi (folytonos: nappal, szaggatott: éjszaka). <span style="color:var(--fig-green)">Zöld</span>: a vízszintes (láthatár) Budapesten délben; $h$ a déli napmagasság. Júniusban magasan jár a Nap, és a kör nagyobb része világos: hosszú a nappal. Decemberben fordítva.</figcaption></figure>
+<script>
+(() => {
+  const ML = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  const MN = ['jan.', 'febr.', 'márc.', 'ápr.', 'máj.', 'jún.', 'júl.', 'aug.', 'szept.', 'okt.', 'nov.', 'dec.'];
+  const date = d => { let m = 0; d = Math.round(d); while (d >= ML[m]) { d -= ML[m]; m++; } return MN[m] + ' ' + (d + 1) + '.'; };
+  Fig.make('#f-evszak', { x: [-9.2, 5.2], y: [-6.1, 4.4], width: 600,
+    params: { d: { min: 0, max: 364, value: 171, step: 1, label: '\\text{dátum}', format: date } } }, (f, p) => {
+    const V = Fig.V, r = Math.PI / 180, R = 3, phi = 47.5;
+    const dec = 23.44 * Math.sin(2 * Math.PI * (p.d + 1 - 80) / 365);
+    const ax = [-Math.sin(dec * r), Math.cos(dec * r)];       // a tengely: a Nap (bal) felé dől, ha dec > 0
+    const eq = [-Math.cos(dec * r), -Math.sin(dec * r)];      // az Egyenlítő síkja, a Nap felé
+    // napsugarak
+    for (const y of [-2.4, -1.2, 0, 1.2, 2.4]) f.arrow([-8.9, y], [-3.6, y], { color: 'orange', width: 1.8 });
+    f.text([-8.9, 3.25], '\\text{napfény}', { anchor: 'e', size: 14, color: 'orange' });
+    // a Föld
+    litDisk(f, [0, 0], R, [-1, 0], { lightOp: 0.45, darkOp: 0.5, width: 2 });
+    f.line([0, -R], [0, R], { color: 'muted', width: 1.2, dash: '5 4' });
+    // tengely és Egyenlítő
+    f.line(V.mul(ax, -R - 0.8), V.mul(ax, R + 0.8), { width: 2.2 });
+    f.text(V.mul(ax, R + 0.8), '\\text{É}', { anchor: 'n', offset: 4, size: 14 });
+    f.line(V.mul(eq, R), V.mul(eq, -R), { color: 'muted', width: 1.3, dash: '7 4' });
+    f.text(V.mul(eq, -R), '\\text{Egyenlítő}', { anchor: 'e', offset: 6, size: 13, color: 'muted' });
+    // Budapest köre: délben P (a Nap felé), éjfélkor Q; a terminátornál (x = 0) kettévágva
+    const P = V.add(V.mul(eq, R * Math.cos(phi * r)), V.mul(ax, R * Math.sin(phi * r)));
+    const Q = V.add(V.mul(eq, -R * Math.cos(phi * r)), V.mul(ax, R * Math.sin(phi * r)));
+    const tz = P[0] / (P[0] - Q[0]);
+    if (tz > 0 && tz < 1) {
+      const Z = V.lerp(P, Q, tz);
+      f.line(P, Z, { color: 'red', width: 3 });
+      f.line(Z, Q, { color: 'red', width: 2.2, dash: '5 4' });
+    } else f.line(P, Q, { color: 'red', width: 3 });
+    f.point(P, { r: 5, color: 'red' });
+    // a déli napmagasság Budapesten
+    const nrm = V.norm(P), tg = V.perp(nrm);
+    const hz = tg[0] < 0 ? tg : V.mul(tg, -1);
+    f.line(V.sub(P, V.mul(hz, 0.9)), V.add(P, V.mul(hz, 1.6)), { color: 'green', width: 2 });
+    f.line([-3.6, P[1]], P, { color: 'orange', width: 1.8 });
+    const hN = 90 - phi + dec;
+    f.angle(P, V.add(P, hz), [P[0] - 1, P[1]], { label: 'h', r: 0.95 });
+    f.text(V.sub(P, V.mul(hz, 0.9)), '\\text{láthatár}', { anchor: 'n', offset: 4, size: 12, color: 'green', bg: true });
+    f.text(P, '\\text{Budapest}', { anchor: 'nw', offset: 6, size: 12, color: 'red', bg: true });
+    // adatok
+    const r0 = -0.833 * r;
+    const c = (Math.sin(r0) - Math.sin(phi * r) * Math.sin(dec * r)) / (Math.cos(phi * r) * Math.cos(dec * r));
+    const dayH = 2 * Math.acos(Math.max(-1, Math.min(1, c))) / r / 15;
+    const hh = Math.floor(dayH), mm = Math.round((dayH - hh) * 60);
+    const dist = 149.6 * (1 - 0.0167 * Math.cos(2 * Math.PI * (p.d - 3) / 365));
+    f.text([-9.0, -3.85], '\\text{Budapesten a déli napmagasság: } h \\approx ' + hu(hN, 0) + '^\\circ', { anchor: 'e', size: 14, color: 'red' });
+    f.text([-9.0, -4.65], '\\text{a nappal hossza: } ' + hh + '\\text{ óra } ' + mm + '\\text{ perc}', { anchor: 'e', size: 14 });
+    f.text([-9.0, -5.45], '\\text{Nap–Föld távolság: } ' + hu(dist, 1) + '\\text{ millió km}', { anchor: 'e', size: 14, color: 'muted' });
+  });
+})();
+</script>
+
+<div class="box law" data-title="Az évszakok oka">
+<p>Az évszakokat a Föld <strong>tengelyferdesége</strong> okozza, nem a Naptól mért távolság. Amelyik félgömb a Nap felé hajlik, ott magasabban jár a Nap, és hosszabb a nappal: ott <strong>nyár</strong> van, a másikon tél.</p>
+</div>
+
+</section>
+
+<section>
+<h2>A Hold és a holdfázisok</h2>
+<p>A Hold a Föld körül kering, kb. 384&nbsp;000 km távolságban (kb. 30 földátmérőnyire). Átmérője kb. 3500 km, a Földének kb. a negyede. A Hold is <strong>megvilágított test</strong>: mindig a Nap felé néző fele világos. Hogy ebből mennyit látunk, az a Nap, a Föld és a Hold helyzetétől függ.</p>
+
+<figure class="fig" id="f-hold"><figcaption>8. ábra. A holdfázisok keletkezése. Balra: a Hold pályája az Északi-sark fölül nézve (nem méretarányos), a Nap balról világít; a <span style="color:var(--fig-blue)">kék</span> ív a Hold Föld felé néző fele. Jobbra: így látjuk a Holdat Magyarországról. Indítsd el az animációt!</figcaption></figure>
+<script>
+Fig.make('#f-hold', { x: [-6.1, 11.2], y: [-4.1, 4.1], width: 600,
+  params: { d: { min: 0, max: 29.5, value: 4, step: 0.1, label: '\\text{nap}', unit: 'nap', animate: true, speed: 3, format: v => huTxt(v, 1) } } }, (f, p) => {
+  const V = Fig.V, r = Math.PI / 180, Ro = 3, rm = 0.5;
+  const al = 360 * p.d / 29.5;                     // a Hold szöge a Nap irányától (az óramutatóval ellentétesen)
+  const M = V.polar(Ro, 180 + al);
+  // napfény
+  for (const y of [-2.8, -1.4, 0, 1.4, 2.8]) f.arrow([-6.0, y], [-4.6, y], { color: 'orange', width: 1.8 });
+  f.text([-6.0, 3.6], '\\text{napfény}', { anchor: 'e', offset: 2, size: 13, color: 'orange' });
+  // pálya és irány
+  f.circle([0, 0], Ro, { color: 'muted', width: 1.2, dash: '5 4' });
+  f.arc([0, 0], Ro + 0.45, 300, 330, { arrow: true, color: 'muted', width: 1.6 });
+  // Föld
+  litDisk(f, [0, 0], 0.75, [-1, 0], { lightOp: 0.6, light: 'yellow' });
+  f.text([0, -0.75], '\\text{Föld}', { anchor: 's', offset: 5, size: 13 });
+  // Hold
+  f.line([0, 0], M, { color: 'blue', width: 1, dash: '3 4', opacity: 0.7 });
+  litDisk(f, M, rm, [-1, 0], { lightOp: 0.95 });
+  const toE = V.angle(V.mul(M, -1));
+  f.arc(M, rm + 0.12, toE - 90, toE + 90, { color: 'blue', width: 3 });
+  // így látjuk
+  const C = [8.2, 0.6], Rd = 2.2;
+  f.text([8.2, 3.55], '\\text{így látjuk:}', { anchor: 'c', size: 14 });
+  f.circle(C, Rd, { fill: 'gray', fillOpacity: 0.45, color: 'none' });
+  const e = al <= 180 ? al : 360 - al;            // a Hold és a Nap szögtávolsága
+  const side = al <= 180 ? 1 : -1;                // növekvőnél jobb oldal világos
+  const pts = [];
+  for (let i = 0; i <= 40; i++) { const t = -90 + 180 * i / 40; pts.push([C[0] + side * Rd * Math.cos(t * r), C[1] + Rd * Math.sin(t * r)]); }
+  for (let i = 0; i <= 40; i++) { const t = 90 - 180 * i / 40; pts.push([C[0] + side * Rd * Math.cos(e * r) * Math.cos(t * r), C[1] + Rd * Math.sin(t * r)]); }
+  f.polygon(pts, { fill: 'yellow', fillOpacity: 0.95, color: 'none' });
+  f.circle(C, Rd, { color: 'fg', width: 1.3 });
+  let name;
+  if (e < 12) name = 'újhold';
+  else if (e < 80) name = side > 0 ? 'növekvő holdsarló' : 'fogyó holdsarló';
+  else if (e <= 100) name = side > 0 ? 'első negyed' : 'utolsó negyed';
+  else if (e < 168) name = side > 0 ? 'növekvő hold' : 'fogyó hold';
+  else name = 'telihold';
+  const pct = 50 * (1 - Math.cos(e * r));
+  f.text([8.2, -2.4], '\\text{' + name + '}', { anchor: 'c', size: 16, color: 'red' });
+  f.text([8.2, -3.3], '\\text{világos rész: }' + hu(pct, 0) + '\\%', { anchor: 'c', size: 14 });
+});
+</script>
+
+<p>Kövessük végig a Hold útját a 8. ábrán:</p>
+<ul>
+  <li><strong>Újhold:</strong> a Hold a Föld és a Nap között van, felénk a sötét fele néz.</li>
+  <li><strong>Növekvő holdsarló:</strong> a világos félből egy keskeny sáv felénk fordul.</li>
+  <li><strong>Első negyed</strong> (kb. egy hét után): a Föld–Hold és a Föld–Nap irány derékszöget zár be; a korong jobb fele világos.</li>
+  <li><strong>Telihold</strong> (kb. két hét után): a Föld van középen, a Hold egész világos fele felénk néz. Napnyugtakor kel, éjfélkor délen jár.</li>
+  <li><strong>Fogyó hold, utolsó negyed, fogyó sarló:</strong> a világos rész fogy, most a bal oldalon.</li>
+</ul>
+
+<div class="box def" data-title="Holdfázisok">
+<p>A <strong>holdfázis</strong> azt mutatja meg, hogy a Hold megvilágított feléből mekkora rész néz a Föld felé. A fázisok kb. <strong>29,5 naponként</strong> ismétlődnek (<strong>holdhónap</strong> – a „hónap” szó is innen ered).</p>
+</div>
+
+<div class="box note">
+<p><strong>Emlékeztető:</strong> ha a világos rész a D betű ívére hasonlít, a Hold <strong>D</strong>agad (növekszik); ha a C betűre, akkor <strong>C</strong>sökken (fogy). (Az északi félgömbön; Ausztráliából nézve fordítva.)</p>
+</div>
+
+<div class="box warn">
+<p><strong>Tévhit: „A Hold sötét részét a Föld árnyéka takarja.”</strong> Nem! A fázisokat az okozza, hogy a Hold megvilágított felét más-más irányból látjuk. A Föld árnyéka csak <a href="L1-opt-01-fenyterjedes-tukrok.html">holdfogyatkozáskor</a> esik a Holdra: ez ritka, és mindig teliholdkor történik (az optikai leckében láttuk, miért nem minden teliholdkor).</p>
+</div>
+
+<h3>Miért látjuk mindig ugyanazt az oldalát?</h3>
+<p>A Holdnak mindig <strong>ugyanazt az oldalát</strong> látjuk – de nem azért, mert nem forog! Ugyanannyi idő alatt (kb. 27 nap) fordul meg a tengelye körül, mint amennyi alatt megkerüli a Földet (9. ábra). (A fázisok azért 29,5 naponként ismétlődnek, mert közben a Föld is továbbhalad a Nap körül.)</p>
+
+<figure class="fig" id="f-kotott"><figcaption>9. ábra. A Hold keringése felülről nézve (nem méretarányos). A <span style="color:var(--fig-red)">piros</span> pont a Hold felszínének egy megjelölt helye; a halvány körök a Hold más helyzetei. Indítsd el az animációt! A valóságban a Hold egy keringés alatt egyszer fordul körbe, és a jel mindig a Föld felé néz. Állítsd a „forog?” csúszkát „nem”-re: ekkor a jel mindig ugyanarra mutatna, és a Hold minden oldalát látnánk.</figcaption></figure>
+<script>
+Fig.make('#f-kotott', { x: [-4.7, 4.7], y: [-4.6, 4.6], width: 460,
+  params: { a: { min: 0, max: 360, value: 60, step: 1, label: '\\text{keringés}', unit: '°', animate: true, speed: 40 },
+            s: { min: 0, max: 1, value: 1, step: 1, label: '\\text{forog?}', format: v => v ? 'igen (valóság)' : 'nem (képzelt)' } } }, (f, p) => {
+  const V = Fig.V, Ro = 3, rm = 0.55;
+  const moon = (ang, ghost) => {
+    const M = V.polar(Ro, ang);
+    const md = p.s ? ang + 180 : 180;              // a jel iránya: forogva a Föld felé, különben mindig balra
+    const S = V.add(M, V.polar(rm * 0.72, md));
+    f.circle(M, rm, { fill: 'gray', fillOpacity: 0.55, color: 'fg', width: 1.3 });
+    f.line(M, S, { color: 'red', width: 1.6 });
+    f.point(S, { r: ghost ? 3.5 : 5, color: 'red' });
+  };
+  f.circle([0, 0], Ro, { color: 'muted', width: 1.2, dash: '5 4' });
+  f.arc([0, 0], Ro + 0.85, 20, 55, { arrow: true, color: 'muted', width: 1.6 });
+  for (let k = 0; k < 8; k++) f.group(() => moon(45 * k, true), { opacity: 0.35 });
+  f.circle([0, 0], 0.8, { fill: 'blue', fillOpacity: 0.3, color: 'blue', width: 1.6 });
+  f.text([0, 0], '\\text{Föld}', { anchor: 'c', size: 13 });
+  moon(p.a, false);
+  const t1 = p.s ? '\\text{a Hold eddig } ' + Math.round(p.a) + '^\\circ\\text{-ot fordult}' : '\\text{a Hold nem fordul el}';
+  const t2 = p.s ? '\\text{felénk mindig ugyanaz az oldala néz}' : '\\text{a Hold minden oldalát látnánk}';
+  f.text([-4.6, 4.3], t1, { anchor: 'e', size: 14 });
+  f.text([-4.6, -4.3], t2, { anchor: 'e', size: 14, color: 'red' });
+});
+</script>
+
+<div class="box example" data-title="Fény a Holdig">
+<p>A Holdon az űrhajósok tükröket hagytak. Mennyi idő alatt ér el hozzájuk a Földről küldött lézerfény ($v = 300\,000\unit{km/s}$)?</p>
+<p><strong>Megoldás.</strong></p>
+$$t = \frac{s}{v} = \frac{384\,000\unit{km}}{300\,000\unit{km/s}} = 1{,}28\unit{s}.$$
+<p>A tükörről <a href="L1-opt-01-fenyterjedes-tukrok.html">visszaverődő</a> fény ugyanennyi idő alatt jön vissza: oda-vissza kb. 2,6 s. Ebből az időből a Hold távolsága centiméteres pontossággal kiszámítható.</p>
+</div>
+</section>
+
+<section>
+<h2>A Naprendszer</h2>
+<p>A <strong>Naprendszer</strong> közepén a <strong>Nap</strong> áll: egy <strong>csillag</strong>, vagyis hatalmas, izzó, saját fényű gázgömb. Körülötte keringenek:</p>
+<ul>
+  <li>a <strong>nyolc bolygó</strong> (belülről kifelé: Merkúr, Vénusz, Föld, Mars, Jupiter, Szaturnusz, Uránusz, Neptunusz), amelyek a Nap fényét verik vissza;</li>
+  <li>a bolygók <strong>holdjai</strong> (a Jupiternek és a Szaturnusznak több tucat);</li>
+  <li><strong>törpebolygók</strong> (pl. a Plútó), <strong>kisbolygók</strong> és <strong>üstökösök</strong>.</li>
+</ul>
+<p>A négy belső bolygó kicsi, szilárd felszínű <strong>kőzetbolygó</strong>. A négy külső sokkal nagyobb, főleg gázból és jégből álló <strong>óriásbolygó</strong>.</p>
+
+<h3>A csillagászati egység</h3>
+<p>A Naprendszer távolságait kilométerben kényelmetlen megadni, ezért új mértékegységet használunk:</p>
+<div class="box def" data-title="Csillagászati egység">
+<p>A <strong>csillagászati egység</strong> (jele: CSE) a Föld és a Nap átlagos távolsága:</p>
+$$1\ \text{CSE} \approx 150\ \text{millió km} = 150\,000\,000\unit{km}.$$
+<p>A Jupiter például 5,2 CSE-re, vagyis 5,2-szer messzebb van a Naptól, mint a Föld.</p>
+</div>
+
+<table>
+<tr><th>bolygó</th><th>távolság (CSE)</th><th>átmérő (km)</th><th>keringés</th></tr>
+<tr><td>Merkúr</td><td>0,39</td><td>4&nbsp;900</td><td>88&nbsp;nap</td></tr>
+<tr><td>Vénusz</td><td>0,72</td><td>12&nbsp;100</td><td>225&nbsp;nap</td></tr>
+<tr><td>Föld</td><td>1</td><td>12&nbsp;700</td><td>1&nbsp;év</td></tr>
+<tr><td>Mars</td><td>1,52</td><td>6&nbsp;800</td><td>1,9&nbsp;év</td></tr>
+<tr><td>Jupiter</td><td>5,2</td><td>139&nbsp;800</td><td>11,9&nbsp;év</td></tr>
+<tr><td>Szaturnusz</td><td>9,6</td><td>116&nbsp;500</td><td>29,5&nbsp;év</td></tr>
+<tr><td>Uránusz</td><td>19,2</td><td>50&nbsp;700</td><td>84&nbsp;év</td></tr>
+<tr><td>Neptunusz</td><td>30</td><td>49&nbsp;200</td><td>165&nbsp;év</td></tr>
+</table>
+<p>(A Nap átmérője kb. 1&nbsp;390&nbsp;000 km: 109-szer akkora, mint a Földé.)</p>
+
+<figure class="fig" id="f-bolygok"><figcaption>10. ábra. A bolygók és a Hold méretarányosan (a távolságuk nem méretarányos); bal oldalt a Nap peremének egy darabja. A Jupiter átmérője kb. 11-szer akkora, mint a Földé, a Földé kb. négyszer akkora, mint a Holdé.</figcaption></figure>
+<script>
+Fig.make('#f-bolygok', { x: [-0.3, 29.3], y: [-4.5, 4.5], width: 600 }, f => {
+  const k = 1 / 25000;                         // 1 ábra-egység = 25 000 km
+  const sunR = 696000 * k;
+  f.circle([0.7 - sunR, 0], sunR, { fill: 'yellow', fillOpacity: 0.9, color: 'orange', width: 2 });
+  f.text([-0.25, 0], '\\text{Nap}', { anchor: 'e', offset: 0, size: 13, bg: true });
+  // [név, átmérő (km), x, szín, felirat magassága (null: a korong mellé), horgony]
+  const P = [['Merkúr', 4879, 2.2, 'gray', 3.6], ['Vénusz', 12104, 2.95, 'yellow', -2.2], ['Föld', 12742, 3.75, 'blue', 2.2],
+             ['Mars', 6779, 5.3, 'red', 3.6], ['Jupiter', 139820, 8.7, 'orange', null, 'n'], ['Szaturnusz', 116460, 16.9, 'yellow', null, 's'],
+             ['Uránusz', 50724, 23.4, 'teal', null, 's'], ['Neptunusz', 49244, 26.1, 'blue', null, 'n']];
+  for (const [name, D, x, c, ly, an] of P) {
+    const r = D / 2 * k;
+    if (name === 'Szaturnusz') {
+      f.ellipse([x, 0], 136775 * k, 136775 * k * 0.22, { angle: 12, color: 'brown', width: 2.5, opacity: 0.6 });
+      f.ellipse([x, 0], 92000 * k, 92000 * k * 0.22, { angle: 12, color: 'brown', width: 1.5, opacity: 0.6 });
+    }
+    if (ly != null) f.line([x, Math.sign(ly) * (r + 0.1)], [x, ly - Math.sign(ly) * 0.35], { color: 'muted', width: 1 });
+    f.circle([x, 0], r, { fill: c, fillOpacity: 0.75, color: 'fg', width: 1 });
+    if (ly != null) f.text([x, ly], '\\text{' + name + '}', { anchor: 'c', size: 13 });
+    else f.text([x, an === 'n' ? r : -r], '\\text{' + name + '}', { anchor: an, offset: 6, size: 13 });
+  }
+  // a Hold a Föld mellett (méretarányosan, de nem a valódi távolságában)
+  const hm = [3.75, -0.85], rH = 3474 / 2 * k;
+  f.circle(hm, rH, { fill: 'gray', fillOpacity: 0.75, color: 'fg', width: 1 });
+  f.text(hm, '\\text{Hold}', { anchor: 'e', offset: 5, size: 13 });
+});
+</script>
+
+<h3>A Naprendszer egy focipályán</h3>
+<p>A számokat nehéz elképzelni, ezért készítsünk <strong>méretarányos modellt</strong>: a modellben <strong>1 m feleljen meg 50 millió km-nek</strong>. Ekkor 1 CSE (150 millió km) a modellben 3 m.</p>
+
+<div class="box example" data-title="Hová kerül a Jupiter?">
+<p>A Jupiter 778 millió km-re van a Naptól, az átmérője 139&nbsp;800 km. Hová kerül, és mekkora lesz a modellben?</p>
+<p><strong>Megoldás.</strong> A millió km-ben mért távolságot 50-nel osztjuk:</p>
+$$778 : 50 \approx 15{,}6\ \text{(m)}.$$
+<p>Az átmérő: 50&nbsp;000&nbsp;000 km felel meg 1000 mm-nek, tehát 1 mm-nek 50&nbsp;000 km. Így $139\,800 : 50\,000 \approx 2{,}8$ (mm): a Jupiter egy 2,8 mm-es gömböcske, 15,6 m-re a Naptól.</p>
+</div>
+
+<p>Ugyanígy kiszámolva a modell adatai:</p>
+<table>
+<tr><th>égitest</th><th>távolság a Naptól</th><th>átmérő</th></tr>
+<tr><td>Nap</td><td>—</td><td>2,8 cm (dió)</td></tr>
+<tr><td>Merkúr</td><td>1,2 m</td><td>0,1 mm (porszem)</td></tr>
+<tr><td>Vénusz</td><td>2,2 m</td><td>0,24 mm (homokszem)</td></tr>
+<tr><td>Föld</td><td>3 m</td><td>0,25 mm (homokszem)</td></tr>
+<tr><td>Mars</td><td>4,6 m</td><td>0,14 mm (porszem)</td></tr>
+<tr><td>Jupiter</td><td>15,6 m</td><td>2,8 mm (kis gyöngy)</td></tr>
+<tr><td>Szaturnusz</td><td>28,7 m</td><td>2,3 mm (kis gyöngy)</td></tr>
+<tr><td>Uránusz</td><td>57,4 m</td><td>1,0 mm (mákszem)</td></tr>
+<tr><td>Neptunusz</td><td>89,9 m</td><td>1,0 mm (mákszem)</td></tr>
+</table>
+<p>A Hold a modellben a Földtől mindössze 7,7 mm-re keringene, és 0,07 mm-es lenne.</p>
+
+<figure class="fig" id="f-foci"><figcaption>11. ábra. A Naprendszer modellje egy 105 m hosszú focipályán (1 m = 50 millió km). A Nap a bal oldali kapu előtt áll. A pontok csak a bolygók helyét mutatják: valójában ebből a magasságból nem is látszanának. A szaggatott ívek a pályák darabjai.</figcaption></figure>
+<script>
+Fig.make('#f-foci', { x: [-8, 112], y: [-38.5, 38.5], width: 600 }, f => {
+  // a pálya
+  f.rect([0, -34], 105, 68, { fill: 'green', fillOpacity: 0.12, color: 'muted', width: 1.4 });
+  f.line([52.5, -34], [52.5, 34], { color: 'muted', width: 1.2 });
+  f.circle([52.5, 0], 9.15, { color: 'muted', width: 1.2 });
+  f.rect([0, -20.16], 16.5, 40.32, { color: 'muted', width: 1.2 });
+  f.rect([88.5, -20.16], 16.5, 40.32, { color: 'muted', width: 1.2 });
+  f.rect([0, -9.16], 5.5, 18.32, { color: 'muted', width: 1.2 });
+  f.rect([99.5, -9.16], 5.5, 18.32, { color: 'muted', width: 1.2 });
+  f.rect([-2, -3.66], 2, 7.32, { color: 'muted', width: 1.2 });
+  f.rect([105, -3.66], 2, 7.32, { color: 'muted', width: 1.2 });
+  const pl = [['Merkúr', 1.2], ['Vénusz', 2.2], ['Föld', 3.0], ['Mars', 4.6], ['Jupiter', 15.6], ['Szaturnusz', 28.7], ['Uránusz', 57.4], ['Neptunusz', 89.9]];
+  // pályaívek
+  for (const [, d] of pl) {
+    let th;
+    if (d > 34) th = Math.asin(34 / d) * 180 / Math.PI;
+    else if (d > 7) th = Math.acos(-7 / d) * 180 / Math.PI;
+    else th = 180;
+    f.arc([0, 0], d, -th, th, { color: 'muted', width: 1, dash: '3 3', opacity: 0.8 });
+  }
+  // belső bolygók: vezetővonalakkal
+  const inner = [['Merkúr', 1.2, 29], ['Vénusz', 2.2, 22], ['Föld', 3.0, -29], ['Mars', 4.6, -22]];
+  for (const [n, d, y] of inner) {
+    f.line([d, 0], [21, y], { color: 'fg', width: 0.8, opacity: 0.6 });
+    f.text([21, y], '\\text{' + n + ': ' + huTxt(d, 1) + ' m}', { anchor: 'e', offset: 3, size: 13, bg: true });
+  }
+  const outer = [['Jupiter', 15.6, 'n'], ['Szaturnusz', 28.7, 's'], ['Uránusz', 57.4, 'n'], ['Neptunusz', 89.9, 's']];
+  for (const [n, d, an] of outer) f.text([d, 0], '\\text{' + n + ': ' + huTxt(d, 1) + ' m}', { anchor: an, offset: 8, size: 13, bg: true });
+  for (const [, d] of pl) f.point([d, 0], { r: 3, color: 'blue' });
+  f.point([0, 0], { r: 4.5, color: 'orange' });
+  f.text([0, 0], '\\text{Nap}', { anchor: 'w', offset: 6, size: 13 });
+  f.text([52.5, -34], '105\\unit{m}', { anchor: 's', offset: 6, size: 13, color: 'muted' });
+});
+</script>
+
+<h3>A fényév</h3>
+<p>A csillagok között már a csillagászati egység is túl kicsi: itt a <strong>fényév</strong> a kényelmes mértékegység. Ehhez a <a href="L1-opt-01-fenyterjedes-tukrok.html">fény sebességét</a> (kb. 300&nbsp;000 km/s) használjuk.</p>
+<div class="box def" data-title="Fényév">
+<p>A <strong>fényév</strong> az a távolság, amelyet a fény egy év alatt megtesz (légüres térben). Egy év kb. $365\cdot 24\cdot 3600\unit{s} = 31\,536\,000\unit{s}$, így</p>
+$$\begin{aligned} 1\ \text{fényév} &\approx 300\,000\unit{\frac{km}{s}}\cdot 31\,536\,000\unit{s} \\ &\approx 9\,460\,000\,000\,000\unit{km}, \end{aligned}$$
+<p>vagyis kb. 9,5 billió km (1 billió = ezer milliárd = millió millió).</p>
+</div>
+
+<div class="box warn">
+<p><strong>A fényév nem időtartam, hanem távolság!</strong> Ha egy csillag 4 fényévre van, az azt jelenti: a fény 4 év alatt ér el tőle hozzánk.</p>
+</div>
+
+<div class="box example" data-title="A napfény útja a Jupiterig">
+<p>A napfény a Földig 500 s, azaz 8 perc 20 s alatt ér el – ezt a <a href="L1-mech-02-egyenletes-mozgas.html">mozgásról szóló leckében</a> kiszámoltuk. Mennyi idő alatt ér el a Jupiterig, amely 778 millió km-re van a Naptól?</p>
+<p><strong>Megoldás.</strong> A számlálóból és a nevezőből öt-öt nullát elhagyunk:</p>
+$$\begin{aligned} t = \frac{s}{v} &= \frac{778\,000\,000\unit{km}}{300\,000\unit{km/s}} \\ &= \frac{7780}{3}\unit{s} \approx 2593\unit{s}. \end{aligned}$$
+<p>Percben: $2593 : 60 \approx 43$. A Jupiter tehát kb. 43 „fénypercre” van a Naptól, a Föld csak kb. 8 fénypercre.</p>
+</div>
+
+<p>A Naphoz legközelebbi csillag, a Proxima Centauri <strong>4,2 fényévre</strong> van tőlünk. A focipályás modellünkben ez kb. <strong>800 km</strong> lenne – nagyjából Budapest és Róma távolsága.</p>
+</section>
+
+<section>
+<h2>Mi tartja pályán a bolygókat?</h2>
+<p>A <a href="L1-mech-04-kolcsonhatas-ero.html">tehetetlenség</a> miatt a mozgó test magától ugyanakkora sebességgel, <em>egyenesen</em> halad tovább. Ha mégis körpályán mozog, akkor <strong>erő</strong> téríti el folyamatosan.</p>
+
+<figure class="fig" id="f-kotel"><figcaption>12. ábra. Kötélen pörgetett labda felülnézetből. A kötél folyamatosan a kéz felé húzza a labdát (<span style="color:var(--fig-red)">piros</span> nyíl), ezért az körbe jár. A <span style="color:var(--fig-blue)">kék</span> nyíl a haladási irány. Elengedve a labda a tehetetlensége miatt egyenesen repül tovább (szaggatott vonal).</figcaption></figure>
+<script>
+Fig.make('#f-kotel', { x: [-4.6, 7.4], y: [-3.9, 4.6], width: 560,
+  params: { a: { min: 0, max: 360, value: 120, step: 1, label: '\\text{helyzet}', unit: '°', animate: true, speed: 60 } } }, (f, p) => {
+  const V = Fig.V, R = 3;
+  f.circle([0, 0], R, { color: 'muted', width: 1.2, dash: '5 4' });
+  // elengedés: 330°-nál
+  const B = V.polar(R, 330), tg = V.polar(1, 60);
+  f.line(B, V.add(B, V.mul(tg, 4.2)), { color: 'muted', width: 1.5, dash: '6 4' });
+  for (const k of [1.4, 2.8, 4.2]) f.circle(V.add(B, V.mul(tg, k)), 0.3, { color: 'muted', width: 1.2, fill: 'orange', fillOpacity: 0.2 });
+  f.text(V.add(B, V.mul(tg, 4.2)), '\\text{elengedve}', { anchor: 'e', offset: 18, size: 13, color: 'muted' });
+  f.point(B, { r: 3, color: 'muted' });
+  // kéz
+  f.circle([0, 0], 0.35, { fill: 'brown', fillOpacity: 0.35, width: 1.3 });
+  f.text([0, -0.35], '\\text{kéz}', { anchor: 's', offset: 5, size: 13 });
+  // labda
+  const P = V.polar(R, p.a), t = V.polar(1, p.a + 90), n = V.mul(V.norm(P), -1);
+  f.line([0, 0], P, { width: 1.6, color: 'brown' });
+  f.arrow(P, V.add(P, V.mul(t, 1.9)), { color: 'blue', width: 2.5, label: '\\text{haladás}', labelSize: 13 });
+  f.arrow(P, V.add(P, V.mul(n, 1.4)), { color: 'red', width: 2.5 });
+  f.text(V.add(P, V.mul(n, 0.8)), '\\text{kötélerő}', { anchor: V.mul(t, -1), offset: 7, size: 13, color: 'red', bg: true });
+  f.ball(P, 0.3, { fill: 'orange' });
+});
+</script>
+
+<p>A bolygóknál és a Holdnál nincs kötél: itt a <a href="L1-mech-04-kolcsonhatas-ero.html">gravitációs erő</a> játssza a szerepét. A Föld vonzza a Holdat, a Nap – amelynek a tömege több százezerszer akkora, mint a Földé – a bolygókat. A vonzás folyamatosan a középpont felé téríti el a pályájukat, ezért körbe járnak.</p>
+
+<h3>Newton ágyúja</h3>
+<p><strong>Isaac Newton</strong> angol fizikus (1643–1727) egy gondolatkísérlettel magyarázta meg, miért nem esik le a Hold. Képzeljünk el egy nagyon magas tornyot, rajta egy ágyút, amely vízszintesen lő ki golyókat! (A levegő fékezésétől eltekintünk.)</p>
+
+<figure class="fig" id="f-newton"><figcaption>13. ábra. Newton ágyúja: egy 400 km magas (képzeletbeli) toronyból vízszintesen kilőtt golyó pályája. A torony méretarányos, ezért alig látszik; a szaggatott kör a 400 km magasan futó körpálya. A <span style="color:var(--fig-red)">piros</span> nyíl a gravitációs erő, a <span style="color:var(--fig-blue)">kék</span> a kilövés iránya. Növeld a kilövési sebességet!</figcaption></figure>
+<script>
+Fig.make('#f-newton', { x: [-1.75, 1.75], y: [-1.95, 1.62], width: 470,
+  params: { v: { min: 1, max: 8.5, value: 7.2, step: 0.1, label: 'v', unit: 'km/s', format: v => huTxt(v, 1) } } }, (f, p) => {
+  const RE = 6371, GM = 398600, r0 = 6771;
+  // Föld
+  f.circle([0, 0], 1, { fill: 'blue', fillOpacity: 0.2, color: 'blue', width: 1.8 });
+  f.circle([0, 0], r0 / RE, { color: 'muted', width: 1, dash: '3 4', opacity: 0.7 });
+  f.text([0, -0.15], '\\text{Föld}', { anchor: 'c', size: 15, color: 'blue' });
+  // torony
+  f.polygon([[-0.05, 0.9987], [0.05, 0.9987], [0.012, r0 / RE], [-0.012, r0 / RE]], { fill: 'brown', fillOpacity: 0.6, color: 'brown', width: 1 });
+  f.line([-0.4, 1.3], [-0.03, 1.04], { color: 'brown', width: 1 });
+  f.text([-0.4, 1.3], '\\text{torony (400 km)}', { anchor: 'nw', offset: 2, size: 13, color: 'brown' });
+  // pálya számítása (km, s)
+  let x = 0, y = r0, vx = p.v, vy = 0, dt = 2, sw = 0, pa = Math.atan2(y, x);
+  const pts = [[0, r0 / RE]];
+  let hit = false;
+  for (let i = 0; i < 12000; i++) {
+    let r3 = Math.pow(x * x + y * y, 1.5);
+    vx -= 0.5 * dt * GM * x / r3; vy -= 0.5 * dt * GM * y / r3;
+    x += dt * vx; y += dt * vy;
+    r3 = Math.pow(x * x + y * y, 1.5);
+    vx -= 0.5 * dt * GM * x / r3; vy -= 0.5 * dt * GM * y / r3;
+    const a = Math.atan2(y, x); let da = a - pa; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; sw += da; pa = a;
+    if (i % 4 === 0) pts.push([x / RE, y / RE]);
+    if (Math.hypot(x, y) < RE) { hit = true; break; }
+    if (Math.abs(sw) > 2 * Math.PI) break;
+  }
+  pts.push([x / RE, y / RE]);
+  f.polyline(pts, { color: 'orange', width: 2.5 });
+  if (hit) f.point([x / RE, y / RE], { r: 5, color: 'red' });
+  f.ball([0, r0 / RE], 0.035, { fill: 'orange' });
+  f.arrow([0, r0 / RE], [0.32, r0 / RE], { color: 'blue', width: 2 });
+  f.arrow([0, r0 / RE], [0, r0 / RE - 0.3], { color: 'red', width: 2 });
+  f.text([0.32, r0 / RE], 'v', { anchor: 'e', offset: 5, size: 15, color: 'blue' });
+  f.text([0, r0 / RE - 0.18], 'F_\\text{g}', { anchor: 'w', offset: 6, size: 15, color: 'red' });
+  let msg;
+  if (hit) msg = 'visszaesik a Földre';
+  else if (p.v < 7.8) msg = 'körpálya: körbeesik';
+  else msg = 'megnyúlt pálya';
+  f.text([0, -1.27], '\\text{' + msg + '}', { anchor: 'c', size: 15, color: hit ? 'red' : 'green' });
+});
+</script>
+
+<p>Lassan kilőve a golyó közel ér földet, gyorsabban messzebb. De a Föld gömbölyű: kb. 7,7 km/s-nál a golyó ugyanannyit esik, amennyit a felszín elgörbül alatta, így <strong>körbeesik</strong> a Föld körül – <strong>műhold</strong> lett. Még gyorsabban megnyúlt (ellipszis) pályára áll. A Hold is így „esik” folyton a Föld felé, a bolygók pedig a Nap felé.</p>
+
+<div class="box law" data-title="Mi tartja pályán az égitesteket?">
+<p>A bolygókat a <strong>Nap gravitációs vonzása</strong>, a Holdat és a műholdakat a <strong>Föld gravitációs vonzása</strong> tartja pályán. Gravitáció nélkül a tehetetlenségük miatt egyenesen elrepülnének.</p>
+</div>
+<p>A Naptól távolabb gyengébb a Nap vonzása, ezért a távoli bolygók lassabban keringenek (a Merkúr kb. 47 km/s-mal, a Neptunusz csak 5,4 km/s-mal), és hosszabb pályát futnak be: a keringési idejük sokkal hosszabb (lásd a táblázatot).</p>
+
+<div class="box warn">
+<p><strong>Tévhit: „Az űrben nincs gravitáció, ezért lebegnek az űrhajósok.”</strong> A 400 km magasan keringő Nemzetközi Űrállomáson a gravitációs erő a földfelszíninek kb. 89%-a – enélkül az állomás egyenesen elszállna. Az űrhajósok azért lebegnek, mert az állomással együtt „körbeesnek” a Föld körül, mint Newton golyója.</p>
+</div>
+</section>
+
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li>A Föld kb. <strong>24 óra</strong> alatt fordul meg a tengelye körül, nyugatról keletre: ezért vándorol <strong>látszólag</strong> a Nap keletről nyugatra. A Föld Nap felőli felén <strong>nappal</strong>, a másikon <strong>éjszaka</strong> van; a határ a <strong>terminátor</strong>.</li>
+<li>A Föld kb. <strong>365 nap 6 óra</strong> alatt kerüli meg a Napot (kb. 30 km/s-mal): ez az <strong>év</strong>.</li>
+<li>Az évszakokat a <strong>tengelyferdeség</strong> (23,5°) okozza, nem a Naptól mért távolság. A Nap felé hajló félgömbön magasabban jár a Nap (kisebb a beesési szög), és hosszabb a nappal: ott nyár van.</li>
+<li>A Holdnak mindig a Nap felőli fele világos; a <strong>holdfázis</strong> attól függ, ebből mennyit látunk. Újhold → első negyed → telihold → utolsó negyed → újhold: kb. 29,5 nap.</li>
+<li>A Naprendszer: a Nap (csillag), 8 bolygó (4 kőzet-, 4 óriásbolygó), holdak, törpebolygók, kisbolygók, üstökösök.</li>
+<li>A bolygókat a Nap, a Holdat a Föld <strong>gravitációs vonzása</strong> tartja pályán – mint a kötél a pörgetett labdát.</li>
+</ul>
+<table>
+<tr><th>mennyiség</th><th>érték (kerekítve)</th></tr>
+<tr><td>1 csillagászati egység (CSE)</td><td>150 millió km (a Föld–Nap távolság)</td></tr>
+<tr><td>1 fényév (a fény útja 1 év alatt)</td><td>kb. 9,5 billió km</td></tr>
+<tr><td>a napfény útja a Földig</td><td>8 perc 20 s</td></tr>
+<tr><td>a Föld–Hold távolság</td><td>384&nbsp;000 km (a fénynek 1,3 s)</td></tr>
+<tr><td>a legközelebbi csillag</td><td>4,2 fényév</td></tr>
+</table>
+</section>
+
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="A fény útja a Naptól">
+<p>Mennyi idő alatt ér el a napfény ($300\,000\unit{km/s}$) a) a Földre (150 millió km), b) a Merkúrra (58 millió km)? Add meg perc és másodperc alakban is!</p>
+<div class="check" data-answer="500" data-tol="1%" data-unit="\mathrm{s}" data-label="a)"></div>
+<div class="check" data-answer="193.3" data-tol="1%" data-unit="\mathrm{s}" data-label="b)"></div>
+<details class="hint"><p>$t = s : v$. Írd ki a távolságokat számjegyekkel, és a számlálóból és a nevezőből hagyj el ugyanannyi nullát!</p></details>
+<details class="solution">
+<p>a) $t = \dfrac{150\,000\,000\unit{km}}{300\,000\unit{km/s}} = \dfrac{1500}{3}\unit{s} = 500\unit{s}$, és $500\unit{s} = 8\cdot 60\unit{s} + 20\unit{s}$: 8 perc 20 másodperc.</p>
+<p>b) $t = \dfrac{58\,000\,000\unit{km}}{300\,000\unit{km/s}} = \dfrac{580}{3}\unit{s} \approx 193\unit{s}$, és $193\unit{s} = 3\cdot 60\unit{s} + 13\unit{s}$: kb. 3 perc 13 másodperc.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Hány fokot fordul a Föld?">
+<p>a) Hány fokot fordul el a Föld 1 óra alatt? b) Egy város Budapesttel azonos távolságra van az Egyenlítőtől, de keletebbre fekszik: a 2. ábra szaggatott körén 30°-kal előbbre jár a forgás irányában. Mennyivel korábban kel ott a Nap?</p>
+<div class="check" data-answer="15" data-tol="1%" data-unit="^\circ" data-label="a)"></div>
+<div class="check" data-answer="2" data-tol="1%" data-unit="\mathrm{h}" data-label="b)"></div>
+<details class="hint"><p>Egy teljes fordulat 360°, és ez 24 óráig tart.</p></details>
+<details class="solution">
+<p>a) $360^\circ : 24 = 15^\circ$ óránként.</p>
+<p>b) A város ugyanazon a körön halad, mint Budapest, csak 30°-kal előbbre, ezért 30°-nyi forgással hamarabb éri el a terminátort. Ehhez $30 : 15 = 2$ óra kell: ott kb. <strong>2 órával korábban</strong> kel a Nap. (Ezért vannak a Földön időzónák.)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Holdfázisok kirakása">
+<p>Az ábrán a Hold nyolc helyzete látható a pályáján (felülnézet, a Nap balra van).</p>
+<figure class="fig" id="f-holdpoz"><figcaption>14. ábra. A Hold nyolc helyzete. A nyíl a keringés irányát mutatja.</figcaption></figure>
+<script>
+Fig.make('#f-holdpoz', { x: [-6.4, 4.6], y: [-4.3, 4.3], width: 460 }, f => {
+  const V = Fig.V, Ro = 3;
+  for (const y of [-2.8, -1.4, 0, 1.4, 2.8]) f.arrow([-6.3, y], [-4.9, y], { color: 'orange', width: 1.8 });
+  f.text([-5.6, 3.7], '\\text{napfény}', { anchor: 'c', size: 13, color: 'orange' });
+  f.circle([0, 0], Ro, { color: 'muted', width: 1.2, dash: '5 4' });
+  f.arc([0, 0], Ro - 0.75, 278, 307, { arrow: true, color: 'fg', width: 2 });
+  litDisk(f, [0, 0], 0.75, [-1, 0], { lightOp: 0.6 });
+  f.text([0, -0.75], '\\text{Föld}', { anchor: 's', offset: 5, size: 13 });
+  const L = 'ABCDEFGH';
+  for (let i = 0; i < 8; i++) {
+    const ang = 90 + 45 * i, M = V.polar(Ro, ang);
+    litDisk(f, M, 0.42, [-1, 0], { lightOp: 0.95 });
+    f.text(V.polar(Ro + 0.75, ang), '\\text{' + L[i] + '}', { anchor: 'c', size: 17 });
+  }
+});
+</script>
+<p>a) Melyik betűnél van újhold, telihold, első negyed és utolsó negyed? b) Milyennek látjuk a Holdat a D és a H helyzetben? c) Hány nap telik el kb. a C és a G helyzet között?</p>
+<div class="check" data-answer="14.75" data-tol="5%" data-unit="\text{nap}" data-label="c)"></div>
+<details class="hint"><p>Újholdkor a Hold a Föld és a Nap között van, teliholdkor a Föld van középen. Gondold végig a 8. ábra animációját: újhold után először az első negyed jön.</p></details>
+<details class="solution">
+<p>a) <strong>C: újhold</strong> (a Hold a Nap felé esik), <strong>G: telihold</strong> (a Föld van középen), <strong>E: első negyed</strong>, <strong>A: utolsó negyed</strong>.</p>
+<p>b) D: <strong>növekvő holdsarló</strong> (jobb oldalán vékony világos sáv). H: <strong>fogyó hold</strong>, majdnem kerek, a jobb szélén hiányzik egy darab.</p>
+<p>c) C-től G-ig fél kör, a holdhónap fele: $29{,}5 : 2 \approx 14{,}75$ nap, kb. két hét.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Lézerfény a Holdra">
+<p>A Földről lézerfényt küldenek a Holdon hagyott tükörre. A visszavert fény 2,56 s múlva érkezik vissza. Milyen messze van a Hold? (A fény sebessége $300\,000\unit{km/s}$.)</p>
+<div class="check" data-answer="384000" data-tol="1%" data-unit="\mathrm{km}" data-label="s ="></div>
+<details class="hint"><p>A 2,56 s alatt a fény oda is, vissza is megtette az utat. Az egyenletes mozgásnál $s = v\cdot t$.</p></details>
+<details class="solution">
+<p>A fény útja oda-vissza: $s_\text{oda-vissza} = v\cdot t = 300\,000\unit{km/s}\cdot 2{,}56\unit{s} = 768\,000\unit{km}$.</p>
+<p>Ennek a fele a Hold távolsága: $768\,000\unit{km} : 2 = 384\,000\unit{km}$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Igaz vagy hamis?">
+<p>Döntsd el az állításokról, igazak-e! Indokolj!</p>
+<p>a) Januárban a Föld közelebb van a Naphoz, mint júliusban.<br>
+b) Félholdkor a Hold egyik felét a Föld árnyéka takarja.<br>
+c) Teliholdkor a Hold éjfél körül jár a legmagasabban, dél felé.<br>
+d) A fényév az az idő, amely alatt a fény a legközelebbi csillagig ér.</p>
+<details class="hint"><p>Nézd meg újra a „Tévhit” dobozokat és a 2. és 8. ábrát!</p></details>
+<details class="solution">
+<p>a) <strong>Igaz.</strong> A Föld január elején van a legközelebb (kb. 147 millió km), mégis ekkor van nálunk tél – az évszakokat a tengelyferdeség okozza.</p>
+<p>b) <strong>Hamis.</strong> A sötét rész a Hold Naptól elfordított, meg nem világított oldala. A Föld árnyéka csak holdfogyatkozáskor esik a Holdra.</p>
+<p>c) <strong>Igaz.</strong> Teliholdkor a Hold a Föld Nappal átellenes oldalán van. Éjfélkor mi is ezen az oldalon vagyunk (2. ábra), így a Hold délen, a legmagasabban jár.</p>
+<p>d) <strong>Hamis.</strong> A fényév távolság: amekkora utat a fény egy év alatt megtesz (kb. 9,5 billió km).</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="A Mars sebessége a pályáján">
+<p>A Mars egy 228 millió km sugarú körpályán kering a Nap körül, egy keringése 1,9 év. Mekkora a Mars sebessége km/s-ban? Gyorsabb vagy lassabb a Földnél (30 km/s)? ($\pi \approx 3{,}14$; 1 év $\approx 31\,536\,000\unit{s}$)</p>
+<div class="check" data-answer="23.9" data-tol="2%" data-unit="\mathrm{km/s}" data-label="v ="></div>
+<details class="hint"><p>Egy keringés alatt megtett út a kör kerülete: $K = 2\cdot r\cdot\pi$. Az időt váltsd át másodpercre: $1{,}9\cdot 31\,536\,000\unit{s}$.</p></details>
+<details class="solution">
+<p>$s = 2\cdot 228\,000\,000\unit{km}\cdot 3{,}14 \approx 1\,432\,000\,000\unit{km}$.</p>
+<p>$t = 1{,}9\cdot 31\,536\,000\unit{s} \approx 59\,900\,000\unit{s}$.</p>
+$$v = \frac{s}{t} = \frac{1\,432\,000\,000\unit{km}}{59\,900\,000\unit{s}} \approx 23{,}9\unit{\frac{km}{s}}.$$
+<p>A Mars lassabb a Földnél: a Naptól távolabb gyengébb a Nap vonzása, ezért a távolabbi bolygók lassabban keringenek.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Rádióüzenet a Neptunusznál">
+<p>Egy űrszonda a Neptunusz mellett repül el, a Földtől kb. 4500 millió km-re. A rádiójelek fénysebességgel ($300\,000\unit{km/s}$) terjednek. a) Hány CSE ez a távolság? b) Mennyi idő alatt ér a Földre a szonda üzenete? Add meg percben is!</p>
+<div class="check" data-answer="30" data-tol="1%" data-unit="\text{CSE}" data-label="a)"></div>
+<div class="check" data-answer="15000" data-tol="1%" data-unit="\mathrm{s}" data-label="b)"></div>
+<details class="hint"><p>1 CSE = 150 millió km. Az időnél hagyj el ugyanannyi nullát a számlálóból és a nevezőből.</p></details>
+<details class="solution">
+<p>a) $4500 : 150 = 30$, tehát kb. 30 CSE.</p>
+<p>b) $t = \dfrac{4\,500\,000\,000\unit{km}}{300\,000\unit{km/s}} = \dfrac{45\,000}{3}\unit{s} = 15\,000\unit{s}$. Percben: $15\,000 : 60 = 250$ perc, azaz 4 óra 10 perc.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="A Hold napnyugtakor">
+<p>Napnyugtakor nézel ki az ablakon, és a Holdat pontosan délen látod, a legmagasabb helyzetében. Milyen fázisban van a Hold? Rajzold le, melyik oldala világos!</p>
+<details class="hint"><p>Napnyugtakor a Nap nyugaton van, a dél iránya erre merőleges. Melyik fázisnál zár be derékszöget a Föld–Hold és a Föld–Nap irány?</p></details>
+<details class="solution">
+<p>A Nap nyugaton, a Hold délen van: a két irány derékszöget zár be, tehát <strong>negyed</strong> van. A Hold a Naptól keletre (dél felé nézve a Naptól balra) látszik, így a megvilágított fele nyugat, vagyis jobb felé néz: ez az <strong>első negyed</strong>, a korong jobb fele világos (D betű: dagad).</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Utazás a legközelebbi csillagig">
+<p>A legtávolabbra jutott űrszonda, a Voyager–1 kb. 17 km/s sebességgel távolodik a Naptól. A legközelebbi csillag 4,2 fényévre van. Ha a szonda arra tartana, hány év alatt érne oda? (A fény sebessége $300\,000\unit{km/s}$.)</p>
+<div class="check" data-answer="74118" data-tol="2%" data-unit="\text{év}" data-label="t ="></div>
+<details class="hint"><p>Nem kell kilométerben számolnod! A fény 4,2 év alatt ér oda. Hányszor lassabb a szonda a fénynél?</p></details>
+<details class="solution">
+<p>A szonda $300\,000 : 17 \approx 17\,650$-szer lassabb a fénynél. Ugyanazt az utat ezért ennyiszer hosszabb idő alatt teszi meg (az idő <a href="L1-mat-02-aranyossag-grafikon.html">fordítottan arányos</a> a sebességgel):</p>
+$$t \approx 4{,}2\ \text{év}\cdot 17\,650 \approx 74\,000\ \text{év}.$$
+</details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

@@ -1,0 +1,861 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fénytörés, teljes visszaverődés, színek</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvények a lecke ábráihoz.
+window.hu = (x, d = 0) => x.toFixed(d).replace('.', '{,}');
+window.huTxt = (x, d = 0) => x.toFixed(d).replace('.', ',');
+window.OPT = {
+  DEG: Math.PI / 180,
+  // Törés a határon. d: a beeső sugár iránya (egységvektor), nrm: a beesés oldala felé mutató
+  // egységnyi merőleges, n1 → n2. Visszaadja a megtört sugár irányát, vagy null-t (teljes visszaverődés).
+  refract(d, nrm, n1, n2) {
+    const V = Fig.V, eta = n1 / n2, ci = -V.dot(nrm, d), k = 1 - eta * eta * (1 - ci * ci);
+    if (k < 0) return null;
+    return V.norm(V.add(V.mul(d, eta), V.mul(nrm, eta * ci - Math.sqrt(k))));
+  },
+  reflect(d, nrm) { const V = Fig.V; return V.sub(d, V.mul(nrm, 2 * V.dot(d, nrm))); },
+  // a p pontból d irányba induló egyenes második metszéspontja a (c, R) körrel
+  hitCircle(p, d, c, R) {
+    const V = Fig.V, m = V.sub(p, c), b = V.dot(m, d), cc = V.dot(m, m) - R * R;
+    const t = -b + Math.sqrt(Math.max(0, b * b - cc));
+    return V.add(p, V.mul(d, t));
+  },
+  // két egyenes (p1 + s·d1, p2 + t·d2) metszéspontja
+  meet(p1, d1, p2, d2) {
+    const det = d1[0] * (-d2[1]) - d1[1] * (-d2[0]);
+    const rx = p2[0] - p1[0], ry = p2[1] - p1[1];
+    const s = (rx * (-d2[1]) - ry * (-d2[0])) / det;
+    return [p1[0] + s * d1[0], p1[1] + s * d1[1]];
+  },
+  // szem oldalnézetben: c középpont, ang a nézés iránya (fok), s méret (ábra-egység)
+  eye(f, c, ang, s) {
+    const V = Fig.V, pts = [];
+    for (let i = 0; i <= 24; i++) { const x = -1 + i / 12; pts.push([x * s, 0.42 * s * (1 - x * x)]); }
+    for (let i = 23; i > 0; i--) { const x = -1 + i / 12; pts.push([x * s, -0.42 * s * (1 - x * x)]); }
+    const tr = q => V.add(c, V.rot(q, ang));
+    f.polygon(pts.map(tr), { fill: 'fill', color: 'fg', width: 1.5 });
+    f.circle(tr([0.3 * s, 0]), 0.27 * s, { fill: 'blue', fillOpacity: 0.55, color: 'blue', width: 1 });
+    f.circle(tr([0.36 * s, 0]), 0.12 * s, { fill: 'fg', color: 'none' });
+  },
+  // ceruza A-tól B-ig (B a hegye), w szélességgel; o.tip === false: hegy nélkül
+  pencil(f, A, B, w, o = {}) {
+    const V = Fig.V, u = V.norm(V.sub(B, A)), n = V.mul(V.perp(u), w / 2);
+    const st = o.outline ? { color: 'muted', width: 1.5, dash: '5 4' } : { color: 'fg', width: 1.3 };
+    const fill = o.outline ? {} : { fill: 'yellow', fillOpacity: 0.85 };
+    if (o.tip === false) { f.polygon([V.add(A, n), V.add(B, n), V.sub(B, n), V.sub(A, n)], Object.assign({}, st, fill)); return; }
+    const T = V.sub(B, V.mul(u, 2.4 * w));
+    f.polygon([V.add(A, n), V.add(T, n), V.sub(T, n), V.sub(A, n)], Object.assign({}, st, fill));
+    f.polygon([V.add(T, n), B, V.sub(T, n)], Object.assign({}, st, o.outline ? {} : { fill: 'brown', fillOpacity: 0.35 }));
+  },
+};
+</script>
+</head>
+<body data-lesson="L1-opt-02-fenytores-szinek">
+<article class="lesson">
+
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>Tegyél egy ceruzát egy pohár vízbe, és nézd meg ferdén felülről! A ceruza a víz felszínénél mintha eltörne: a víz alatti része feljebb látszik, mint ahol valójában van. Ha kiveszed, persze kiderül, hogy a ceruzának semmi baja.</p>
+
+<figure class="fig" id="f-ceruza"><figcaption>1. ábra. Ferdén felülről nézve a ceruza víz alatti része megemelkedettnek látszik (sárga), pedig valójában a szaggatott vonallal jelölt helyen van. Ezért a ceruza a víz felszínénél megtörtnek tűnik.</figcaption></figure>
+<script>
+Fig.make('#f-ceruza', { x: [-2.9, 5.0], y: [-0.5, 5.7], width: 460 }, f => {
+  const V = Fig.V, W = 2.8;                       // a vízszint magassága
+  f.rect([0, 0], 3.2, W, { fill: 'teal', fillOpacity: 0.18, color: 'none' });
+  f.polyline([[0, 4.3], [0, 0], [3.2, 0], [3.2, 4.3]], { width: 2.2, color: 'muted' });
+  f.line([0, W], [3.2, W], { color: 'teal', width: 1.6 });
+  const A = [4.0, 5.3], B = [0.75, 0.4];
+  const S = V.lerp(A, B, (A[1] - W) / (A[1] - B[1]));          // itt metszi a vízszintet
+  const B2 = [B[0], W - 0.75 * (W - B[1])];                     // a hegy látszólagos helye
+  OPT.pencil(f, A, B, 0.3, { outline: true });
+  OPT.pencil(f, A, S, 0.3, { tip: false });
+  OPT.pencil(f, S, B2, 0.3);
+  f.text([B[0] + 0.25, B[1]], '\\text{valódi helyzet}', { anchor: 'e', size: 13, color: 'muted', offset: 6 });
+  f.text([B2[0] - 0.2, B2[1] + 0.15], '\\text{így látjuk}', { anchor: 'w', size: 13, offset: 8 });
+  f.text([2.55, 0.8], '\\text{víz}', { anchor: 'c', size: 14, color: 'teal' });
+  OPT.eye(f, [-1.9, 4.9], Fig.V.angle(Fig.V.sub(S, [-1.9, 4.9])), 0.42);
+});
+</script>
+
+<p>A jelenség oka, hogy a fény a víz és a levegő határán <strong>irányt változtat</strong>, megtörik. Ebben a leckében megtanuljuk:</p>
+<ul>
+  <li>merre törik meg a fény, amikor egyik anyagból a másikba lép,</li>
+  <li>miért látszik sekélyebbnek a medence, mint amilyen valójában,</li>
+  <li>mikor nem tud kilépni a fény a vízből (teljes visszaverődés), és hogyan visz ez internetet a házakba (optikai szál),</li>
+  <li>hogyan bontja színekre a prizma a fehér fényt, hogyan keletkezik a szivárvány,</li>
+  <li>és miért piros a piros alma.</li>
+</ul>
+<p>Az <a href="L1-opt-01-fenyterjedes-tukrok.html">előző leckében</a> megismert fénysugár-modellt használjuk: a fény egy anyagon belül egyenes vonalban terjed, és egy tükrös felületről úgy verődik vissza, hogy a beesési szög egyenlő a visszaverődési szöggel.</p>
+</section>
+
+<section>
+<h2>Fénytörés a közeghatáron</h2>
+<p>Azt az anyagot, amelyben a fény halad (levegő, víz, üveg), <strong>közegnek</strong> nevezzük. Két közeg érintkezési felülete a <strong>közeghatár</strong>, például a víz felszíne vagy egy ablaküveg felülete.</p>
+
+<div class="box def" data-title="Fénytörés">
+<p>Ha a fénysugár ferdén érkezik egy közeghatárra, akkor a másik közegbe lépve <strong>megváltoztatja az irányát</strong>. Ezt a jelenséget <strong>fénytörésnek</strong> nevezzük.</p>
+<p>A sugár irányát a <strong>beesési merőlegeshez</strong> viszonyítjuk: ez a közeghatárra a beesési pontban állított merőleges egyenes.</p>
+<ul>
+<li>A <strong>beesési szög</strong> ($\alpha$) a beeső sugár és a beesési merőleges által bezárt szög.</li>
+<li>A <strong>törési szög</strong> ($\beta$) a megtört sugár és a beesési merőleges által bezárt szög.</li>
+</ul>
+</div>
+<p>A szögeket a merőlegestől mérjük, ugyanúgy, mint a <a href="L1-opt-01-fenyterjedes-tukrok.html">visszaverődésnél</a>. A közeghatáron a fény egy kis része mindig vissza is verődik: ezért látod a tükörképedet az ablaküvegben.</p>
+
+<h3>Mérés lézerrel és szögmérővel</h3>
+<p>Egy nagy, kör alakú szögmérő (fokbeosztásos korong) alsó felére egy <strong>félkör alakú, vízzel teli</strong> átlátszó edényt teszünk úgy, hogy a víz egyenes felszíne éppen a korong középpontján menjen át. A lézer fényét mindig a korong <em>középpontjára</em> irányítjuk. (Az edény íves falát így a fény merőlegesen éri, ott nem törik meg; a törés csak a középpontban, az egyenes vízfelszínen történik.) A korong beosztásáról leolvassuk a beesési és a törési szöget.</p>
+
+<figure class="fig" id="f-meres"><figcaption>2. ábra. A fénytörés mérése. Állítsd be a beesési szöget ($\alpha$) és azt, hogy a fény a levegőből a vízbe vagy a vízből a levegőbe halad! A szaggatott függőleges vonal a beesési merőleges. A közeghatáron a fény egy része visszaverődik (halvány sugár). Vízből levegőbe haladva a beesési szöget növelve a visszavert sugár egyre erősebb, a megtört egyre halványabb.</figcaption></figure>
+<script>
+Fig.make('#f-meres', { x: [-6.2, 6.2], y: [-5.6, 5.6], width: 520,
+  params: { a: { min: 0, max: 85, value: 40, step: 1, label: '\\alpha', unit: '°' },
+            d: { min: 0, max: 1, value: 0, step: 1, label: '\\text{irány}', format: v => v ? 'vízből levegőbe' : 'levegőből vízbe' } } },
+  (f, p) => {
+  const V = Fig.V, R = 3.6, n = 1.33, O = [0, 0], D = Math.PI / 180;
+  const half = []; for (let k = 0; k <= 60; k++) half.push(V.polar(R, 180 + 3 * k));
+  f.polygon(half, { fill: 'teal', fillOpacity: 0.2, color: 'none' });
+  f.circle(O, R, { color: 'muted', width: 1.5 });
+  f.line([-R, 0], [R, 0], { color: 'teal', width: 2 });
+  for (let g = 0; g < 360; g += 5) { const big = g % 10 === 0; f.line(V.polar(R, g), V.polar(R - (big ? 0.3 : 0.16), g), { color: 'muted', width: 1 }); }
+  for (const g of [30, 60]) for (const sx of [1, -1]) for (const sy of [1, -1])
+    f.text([sx * (R + 0.35) * Math.sin(g * D), sy * (R + 0.35) * Math.cos(g * D)], g + '^\\circ', { anchor: 'c', size: 11, color: 'muted' });
+  for (const q of [[0.3, R + 0.32], [0.3, -R - 0.32]]) f.text(q, '0^\\circ', { anchor: 'c', size: 11, color: 'muted' });
+  for (const sx of [1, -1]) f.text([sx * (R + 0.55), 0.45], '90^\\circ', { anchor: 'c', size: 11, color: 'muted' });
+  f.line([0, -5.1], [0, 5.1], { color: 'fg', width: 1.2, dash: '6 4' });
+  f.text([0.4, 5.15], '\\text{beesési merőleges}', { anchor: 'e', size: 12, offset: 2 });
+  f.text([-6.0, 5.15], '\\text{levegő}', { anchor: 'e', size: 14, offset: 0 });
+  const a = p.a, up = p.d === 0;              // up: a fény felülről, a levegőből érkezik
+  const sy = up ? 1 : -1;
+  // a „víz” felirat oda kerül, ahol nincs sugár
+  const gw = up ? 30 : (a < 40 ? 66 : 18);
+  f.text([-2.75 * Math.sin(gw * D), -2.75 * Math.cos(gw * D)], '\\text{víz}', { anchor: 'c', size: 14, color: 'teal', bg: true });
+  const Lin = [-(R + 0.6) * Math.sin(a * D), sy * (R + 0.6) * Math.cos(a * D)];
+  f.box(V.mul(V.norm(Lin), R + 1.2), 1.2, 0.45, { angle: V.angle(Lin), fill: 'gray' });
+  f.ray([Lin, O], { width: 2.4 });
+  const s = up ? Math.sin(a * D) / n : n * Math.sin(a * D);
+  const total = s > 1;
+  // a visszavert fény erőssége: vízből kifelé a határszög felé közeledve egyre nő
+  const q4 = up ? 0 : Math.min(1, Math.pow(n * Math.sin(a * D), 4));
+  const refl = [R * Math.sin(a * D), sy * R * Math.cos(a * D)];
+  if (total) f.ray([O, refl], { width: 2.4 });
+  else f.group(g => {
+    g.line(V.lerp(O, refl, 0.5), refl, { color: 'orange', width: 1.6 + 0.8 * q4 });
+    g.arrow(O, V.lerp(O, refl, 0.55), { color: 'orange', width: 1.6 + 0.8 * q4, head: 9 });
+  }, { opacity: up ? 0.35 : 0.3 + 0.7 * q4 });
+  let bdeg = null, Q = null;
+  if (!total) {
+    bdeg = Math.asin(s) / D;
+    Q = [(R + 1.1) * Math.sin(bdeg * D), -sy * (R + 1.1) * Math.cos(bdeg * D)];
+    f.group(g => g.ray([O, Q], { width: 2.4 }), { opacity: 1 - 0.7 * q4 });
+  }
+  // a sugarak nevei, a sugárra merőlegesen, a merőlegestől távolabbi oldalon
+  const name = (dirDeg, tex, dist) => {
+    const u = V.polar(1, dirDeg), pt = V.mul(u, dist);
+    let nn = V.perp(u); if (V.dot(nn, [Math.sign(pt[0]) || 1, Math.sign(pt[1]) || 1]) < 0) nn = V.mul(nn, -1);
+    f.text(pt, tex, { anchor: nn, size: 12, offset: 6 });
+  };
+  name(V.angle(Lin), '\\text{beeső}', 2.2);
+  if (a >= 8) name(V.angle(refl), '\\text{visszavert}', 2.2);
+  if (Q) name(V.angle(Q), '\\text{megtört}', 2.2);
+  if (a >= 4) f.angle(O, [0, sy], Lin, { label: '\\alpha', r: 1.15, color: 'purple' });
+  if (Q && bdeg >= 4) f.angle(O, [0, -sy], Q, { label: '\\beta', r: 1.5, color: 'green' });
+  f.text([-6.0, -4.55], '\\alpha = ' + Math.round(a) + '^\\circ', { anchor: 'e', size: 16, color: 'purple', offset: 0 });
+  if (total) f.text([-6.0, -5.2], '\\text{teljes visszaverődés!}', { anchor: 'e', size: 15, color: 'red', offset: 0 });
+  else f.text([-6.0, -5.2], '\\beta = ' + Math.round(bdeg) + '^\\circ', { anchor: 'e', size: 16, color: 'green', offset: 0 });
+});
+</script>
+
+<p>Egy ilyen mérés eredményei (a szögeket egész fokra kerekítve olvastuk le):</p>
+<table>
+<tr><th colspan="2">levegőből vízbe</th><th></th><th colspan="2">vízből levegőbe</th></tr>
+<tr><th>$\alpha$</th><th>$\beta$</th><th></th><th>$\alpha$</th><th>$\beta$</th></tr>
+<tr><td>0°</td><td>0°</td><td></td><td>0°</td><td>0°</td></tr>
+<tr><td>10°</td><td>8°</td><td></td><td>10°</td><td>13°</td></tr>
+<tr><td>20°</td><td>15°</td><td></td><td>20°</td><td>27°</td></tr>
+<tr><td>30°</td><td>22°</td><td></td><td>30°</td><td>42°</td></tr>
+<tr><td>40°</td><td>29°</td><td></td><td>40°</td><td>59°</td></tr>
+<tr><td>50°</td><td>35°</td><td></td><td>45°</td><td>70°</td></tr>
+<tr><td>60°</td><td>41°</td><td></td><td>48°</td><td>81°</td></tr>
+<tr><td>70°</td><td>45°</td><td></td><td>50°</td><td>nincs megtört sugár</td></tr>
+<tr><td>80°</td><td>48°</td><td></td><td>60°</td><td>nincs megtört sugár</td></tr>
+</table>
+<p>Mit látunk a táblázatból?</p>
+<ul>
+<li>Ha a fény <strong>merőlegesen</strong> érkezik ($\alpha = 0^\circ$), akkor <strong>nem törik meg</strong>, egyenesen halad tovább.</li>
+<li>Levegőből vízbe lépve a törési szög <strong>kisebb</strong> a beesési szögnél: a sugár a merőlegeshez <em>közelebb</em> kerül.</li>
+<li>Vízből levegőbe lépve a törési szög <strong>nagyobb</strong>: a sugár a merőlegestől <em>távolodik</em>.</li>
+<li>Minél nagyobb a beesési szög, annál nagyobb a törési szög is (de nem egyenesen arányosan).</li>
+<li>Vízből kifelé haladva kb. 49°-nál nagyobb beesési szögnél <strong>a fény egyáltalán nem lép ki</strong> a levegőbe. Erről később lesz szó.</li>
+</ul>
+<p>Hasonlítsd össze a két oszloppárt! Levegőből vízbe 30°-os beesésnél 22° a törési szög. Ha a lézert a víz felől, 22°-os beesési szöggel indítjuk, a levegőben éppen 30°-os szögben halad tovább. A fény útja tehát <strong>megfordítható</strong>.</p>
+<p>Üveggel elvégezve a mérést a törés erősebb, mint a víznél: levegőből üvegbe 50°-os beesésnél a törési szög kb. 31° (vízbe 35°).</p>
+
+<div class="box law" data-title="A fénytörés irányszabálya">
+<ol>
+<li>A beeső sugár, a beesési merőleges és a megtört sugár egy síkban van, és a megtört sugár a merőleges másik oldalára kerül.</li>
+<li>Merőlegesen beeső fény nem törik meg.</li>
+<li><strong>Az optikailag sűrűbb közegben a sugár közelebb halad a beesési merőlegeshez</strong>, az optikailag ritkább közegben távolabb.<br>
+Levegőből vízbe vagy üvegbe: $\beta \lt \alpha$; vízből vagy üvegből levegőbe: $\beta \gt \alpha$</li>
+<li>A fény útja megfordítható.</li>
+</ol>
+</div>
+<p>Hogy melyik közeg „optikailag sűrűbb”, azt a következő rész magyarázza meg. A levegőnél a víz, az üveg és a gyémánt is optikailag sűrűbb.</p>
+
+<h3>Miért törik meg a fény?</h3>
+<p>Az <a href="L1-opt-01-fenyterjedes-tukrok.html">előző leckében</a> láttuk, hogy a fény sebessége levegőben kb. 300 000 km/s. Más anyagokban azonban a fény <strong>lassabban</strong> halad:</p>
+<table>
+<tr><th>közeg</th><th>a fény sebessége (kerekítve)</th></tr>
+<tr><td>vákuum, levegő</td><td>300 000 km/s</td></tr>
+<tr><td>víz</td><td>225 000 km/s</td></tr>
+<tr><td>üveg</td><td>200 000 km/s</td></tr>
+<tr><td>gyémánt</td><td>124 000 km/s</td></tr>
+</table>
+<div class="box def" data-title="Optikailag sűrűbb közeg">
+<p>Két közeg közül az <strong>optikailag sűrűbb</strong> az, amelyikben a fény <strong>lassabban</strong> halad. A másik az optikailag ritkább közeg.</p>
+</div>
+<p>A sebességkülönbség magyarázza a törést. Képzeld el, hogy egy menetelő katonasor ferdén érkezik a kemény útról egy sáros mezőre. A sor egyik vége hamarabb ér a sárba és lelassul, a másik vége még gyorsan halad. Emiatt a sor elfordul, és a sárban a határra merőlegeshez közelebbi irányban menetel tovább. A fénnyel ugyanez történik.</p>
+
+<figure class="fig" id="f-front"><figcaption>3. ábra. A fény mint menetelő „sorok” egymásutánja. A <span style="color:var(--fig-blue)">kék</span> vonalak az egy időben induló sorok helyzetét mutatják egyforma időközönként. A vízben lassabban haladnak, ezért közelebb kerülnek egymáshoz; a sor bal széle előbb ér a vízbe és lassul le. Így a sorok elfordulnak, a haladási irány (<span style="color:var(--fig-orange)">narancs</span> nyíl) a merőlegeshez közelebb kerül.</figcaption></figure>
+<script>
+Fig.make('#f-front', { x: [-5.6, 6.2], y: [-4.0, 4.0], width: 580 }, f => {
+  const V = Fig.V, D = Math.PI / 180, n = 1.33, a = 50 * D, b = Math.asin(Math.sin(a) / n);
+  const u1 = [Math.sin(a), -Math.cos(a)], u2 = [Math.sin(b), -Math.cos(b)];
+  const d1 = 0.85, d2 = d1 / n, xa = -2.0, xb = 0.4;
+  f.rect([-5.6, -4.0], 11.8, 4.0, { fill: 'teal', fillOpacity: 0.16, color: 'none' });
+  f.line([-5.6, 0], [6.2, 0], { color: 'teal', width: 2 });
+  for (const x of [xa, xb]) {
+    f.line(V.add([x, 0], V.mul(u1, -7)), [x, 0], { color: 'orange', width: 1.3, dash: '4 3' });
+    f.line([x, 0], V.add([x, 0], V.mul(u2, 7)), { color: 'orange', width: 1.3, dash: '4 3' });
+  }
+  const pt = (x, k) => {
+    let t = k * d1 - x * Math.sin(a);
+    if (t <= 0) return V.add([x, 0], V.mul(u1, t));
+    t = k * d2 - x * Math.sin(b);
+    return V.add([x, 0], V.mul(u2, t));
+  };
+  for (let k = -12; k <= 12; k++) {
+    const pa = pt(xa, k), pb = pt(xb, k), xk = k * d1 / Math.sin(a);
+    const pts = (pa[1] > 0) !== (pb[1] > 0) && xk > xa && xk < xb ? [pa, [xk, 0], pb] : [pa, pb];
+    f.polyline(pts, { color: 'blue', width: 3 });
+  }
+  f.line([xb + 0.0, 3.6], [xb, -3.6], { color: 'fg', width: 1.1, dash: '6 4' });
+  f.arrow(V.add([1.4, 0], V.mul(u1, -3.4)), V.add([1.4, 0], V.mul(u1, -1.2)), { color: 'orange', width: 3 });
+  f.arrow(V.add([1.4, 0], V.mul(u2, 1.0)), V.add([1.4, 0], V.mul(u2, 3.2)), { color: 'orange', width: 3 });
+  f.text([6.0, 3.6], '\\text{levegő: gyorsabb}', { anchor: 'w', size: 14, offset: 0 });
+  f.text([6.0, -3.6], '\\text{víz: lassabb}', { anchor: 'w', size: 14, color: 'teal', offset: 0 });
+});
+</script>
+
+<div class="box warn">
+<p><strong>Az optikai sűrűség nem ugyanaz, mint a <a href="L1-mech-01-suruseg.html">sűrűség</a>!</strong> Az optikai sűrűség a fény sebességéről szól, nem a tömegről. A kettő nem mindig jár együtt: az étolaj sűrűsége kisebb, mint a vízé (ezért úszik a víz tetején), mégis az olaj az optikailag sűrűbb, mert benne lassabban halad a fény.</p>
+</div>
+
+<div class="box warn">
+<p><strong>Gyakori hiba:</strong> a szögeket a közeghatártól mérni. A beesési és a törési szöget mindig a <em>beesési merőlegestől</em> mérjük! Egy másik hiba: azt hinni, hogy a fény a sűrűbb közegben „a felülethez simul”. Éppen fordítva: a sűrűbb közegben a sugár a merőlegeshez közelebb halad.</p>
+</div>
+
+<div class="box example" data-title="Lézer a vízen">
+<p>Egy lézersugár a levegőből 40°-os beesési szöggel érkezik egy akvárium vízfelszínére. a) A víz felé vagy a felszín felé törik meg? b) Mekkora a törési szög a mérési táblázat szerint? c) A vízben egy, a sugárra merőlegesen álló kis tükör pontosan visszafordítja a sugarat. Milyen szögben lép ki a sugár a levegőbe?</p>
+<details class="solution">
+<p>a) A víz optikailag sűrűbb, ezért a sugár a vízben a beesési merőlegeshez közelebb halad: „meredekebben” megy lefelé, mint a levegőben.</p>
+<p>b) A táblázat szerint 40°-hoz $\beta = 29^\circ$ tartozik.</p>
+<p>c) A sugárra merőleges tükör a sugarat önmagába veri vissza (a beesési szög 0°), így a sugár ugyanazon az úton halad vissza. A fény útja megfordítható, ezért a vízből 29°-os beesési szöggel érkezve a levegőben 40°-os szögben halad tovább.</p>
+</details>
+</div>
+</section>
+
+<section>
+<h2>Miért látszik sekélyebbnek a medence?</h2>
+<p>Ha a medence szélén állva lenézel, a medence alja közelebbinek tűnik, mint amilyen valójában. Miért? Tegyük fel, hogy a medence alján egy pénzérme fekszik. Az érméről visszavert fénysugarak a víz felszínén megtörnek, és egy részük a szemünkbe jut.</p>
+
+<figure class="fig" id="f-medence"><figcaption>4. ábra. A medence alján fekvő érméről egy keskeny fénynyaláb jut a szemünkbe. A szem nem tudja, hogy a fény megtört: úgy érzékeli, mintha a sugarak egyenesen jönnének, vagyis a lila szaggatott vonalak találkozási pontjából. Ott látjuk az érmét. A csúszkával a szem vízszintes távolságát állíthatod az érmétől.</figcaption></figure>
+<script>
+Fig.make('#f-medence', { x: [-1.4, 9.6], y: [-2.85, 2.75], width: 580,
+  params: { e: { min: 2, max: 9.2, value: 5, step: 0.1, label: '\\text{szem}', format: v => huTxt(v - 2, 1) + ' m' } } }, (f, p) => {
+  const V = Fig.V, n = 1.33, h = 2, H = 1.8, C = [2, -h], E = [p.e, H];
+  f.rect([-1.4, -h], 11, h, { fill: 'teal', fillOpacity: 0.18, color: 'none' });
+  f.line([-1.4, 0], [9.6, 0], { color: 'teal', width: 2 });
+  f.ground([-1.4, -h], [9.6, -h]);
+  const ray = th => { const xs = C[0] + h * Math.tan(th), ph = Math.asin(n * Math.sin(th)); return { xs, ph }; };
+  let lo = 0, hi = Math.asin(1 / n) - 1e-6;
+  for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2, r = ray(m); if (r.xs + H * Math.tan(r.ph) > E[0]) hi = m; else lo = m; }
+  const th0 = (lo + hi) / 2;
+  const back = th => { const r = ray(th); return { p: [r.xs, 0], d: [-Math.sin(r.ph), -Math.cos(r.ph)] }; };
+  const b1 = back(th0 - 1e-4), b2 = back(th0 + 1e-4);
+  const A = OPT.meet(b1.p, b1.d, b2.p, b2.d);
+  const aim = X => {          // az a sugár, amelyik a szem magasságában az X helyre ér
+    let lo = -0.5, hi = Math.asin(1 / n) - 1e-6;
+    for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2, r = ray(m); if (r.xs + H * Math.tan(r.ph) > X) hi = m; else lo = m; }
+    return (lo + hi) / 2;
+  };
+  for (const dx of [-0.24, 0.24]) {
+    const r = ray(aim(E[0] + dx));
+    f.ray([C, [r.xs, 0], [r.xs + H * Math.tan(r.ph), H]], { width: 1.8 });
+    f.line([r.xs, 0], V.lerp([r.xs, 0], A, 1.25), { color: 'purple', width: 1.6, dash: '5 4' });
+  }
+  f.ellipse(C, 0.3, 0.09, { fill: 'yellow', color: 'fg', width: 1.2 });
+  f.ellipse(A, 0.3, 0.09, { fill: 'yellow', fillOpacity: 0.45, color: 'fg', width: 1.2, dash: '3 2' });
+  f.text(C, '\\text{érme}', { anchor: 's', size: 13, offset: 17 });
+  f.text(A, '\\text{itt látjuk}', { anchor: 'w', size: 13, offset: 22, bg: true });
+  OPT.eye(f, E, V.angle(V.sub([ray(th0).xs, 0], E)), 0.42);
+  f.dim([-1.0, 0], [-1.0, -h], '', { offset: 0, color: 'muted' });
+  f.text([-0.92, -1.0], '2\\unit{m}', { anchor: 'e', size: 13, offset: 4 });
+  f.text([-1.25, 2.35], '\\text{látszólagos mélység: }' + hu(-A[1], 2) + '\\unit{m}', { anchor: 'e', size: 15, color: 'purple', offset: 0 });
+});
+</script>
+
+<p>Agyunk úgy „gondolkodik”, hogy a fény mindig egyenesen jön, ezért ott látja az érmét, ahol a sugarak visszafelé meghosszabbításai találkoznak. Mivel a fény a felszínen a merőlegestől <em>eltávolodva</em> lép ki, ez a pont <strong>feljebb</strong> van, mint az érme valódi helye. Ezért látszik megtörtnek a ceruza is: a víz alatti részének minden pontja feljebb látszik.</p>
+
+<div class="box law" data-title="Látszólagos emelkedés">
+<p>A víz alatti tárgyakat a levegőből nézve <strong>a valódinál magasabban</strong> látjuk; a víz <strong>sekélyebbnek látszik</strong>, mint amilyen valójában.</p>
+<p>Ha majdnem függőlegesen nézünk le, a víz <strong>kb. háromnegyed akkora mélynek</strong> látszik, mint amilyen valójában. Ferdébben nézve még sekélyebbnek látszik.</p>
+</div>
+<p>A 4. ábrán ellenőrizheted: ha a szemet az érme fölé állítod (0 m), a 2 m mély víz kb. 1,5 m mélynek látszik, és $2\unit{m} \cdot \dfrac{3}{4} = 1{,}5\unit{m}$.</p>
+
+<div class="box example" data-title="Mennyire mély a medence?">
+<p>Egy medence valódi mélysége 1,8 m. Kb. milyen mélynek látjuk, ha a medence szélén állva majdnem függőlegesen nézünk le?</p>
+<p><strong>Megoldás.</strong> A víz majdnem függőleges nézésnél kb. háromnegyed akkora mélynek látszik:
+$$1{,}8\unit{m}\cdot\frac{3}{4} = 1{,}35\unit{m} \approx 1{,}4\unit{m}.$$
+Tehát a 1,8 m mély víz alig 1,4 m mélynek tűnik. Ez azért fontos, mert valaki, aki 1,5 m magas, azt hiheti, hogy leér a lába, pedig nem!</p>
+</div>
+
+<div class="box warn">
+<p><strong>Vigyázz a vízben!</strong> Tavakban, folyókban és medencékben a víz mindig mélyebb, mint amilyennek látszik. Ismeretlen helyen soha ne ugorj fejest, és ne becsüld meg ránézésre a mélységet!</p>
+</div>
+
+<div class="box experiment" data-title="Az előbukkanó pénzérme">
+<p>Tegyél egy pénzérmét egy üres, széles bögre aljára, és hajolj úgy, hogy a bögre pereme éppen eltakarja az érmét. Fejedet ne mozdítsd! Most valaki lassan öntsön vizet a bögrébe (vigyázva, hogy az érme el ne mozduljon). A víz „felemeli” az érmét: egyszer csak előbukkan a perem mögül, pedig sem az érme, sem a szemed nem mozdult (5. ábra).</p>
+</div>
+
+<figure class="fig" id="f-bogre"><figcaption>5. ábra. Az előbukkanó pénzérme oldalnézetben. A csúszkával a vízszintet állíthatod. Üres bögrénél az érméről a szem felé induló egyenes sugarat a bögre fala elakasztja. Ha elég magasan áll a víz, a sugár a vízfelszínen megtörik (a merőlegestől távolodik), és a perem fölött átjutva a szemünkbe ér. A pontozott szürke vonal a perem fölött a szembe jutó egyenes sugarak határa: üres bögrében az e vonal alatti pontokat nem látjuk.</figcaption></figure>
+<script>
+Fig.make('#f-bogre', { x: [-6.3, 4.9], y: [-0.6, 6.4], width: 560,
+  params: { h: { min: 0, max: 2.35, value: 0, step: 0.05, label: '\\text{víz}', format: v => huTxt(3 * v, 1) + ' cm' } } }, (f, p) => {
+  const V = Fig.V, n = 1.33, R = 2.6, W = 3.9, C = [3.4, 0.05], E = [-5.5, 5.8], h = p.h;
+  if (h > 0) {
+    f.rect([0, 0], W, h, { fill: 'teal', fillOpacity: 0.2, color: 'none' });
+    f.line([0, h], [W, h], { color: 'teal', width: 1.6 });
+  }
+  f.polygon([[-0.22, R], [0, R], [0, 0], [W, 0], [W, R], [W + 0.22, R], [W + 0.22, -0.22], [-0.22, -0.22]], { fill: 'gray', fillOpacity: 0.35, color: 'fg', width: 1.5 });
+  // az érméről a szem felé induló sugár (vízzel: a felszínen megtörve)
+  let pts;
+  if (h === 0) pts = [C, E];
+  else {
+    const xAtEye = xs => { const d = [xs - C[0], h - C[1]], s = -n * d[0] / V.len(d); return s >= 1 ? -1e9 : xs - (E[1] - h) * Math.tan(Math.asin(s)); };
+    let lo = -9, hi = C[0];
+    for (let i = 0; i < 70; i++) { const m = (lo + hi) / 2; if (xAtEye(m) > E[0]) hi = m; else lo = m; }
+    pts = [C, [(lo + hi) / 2, h], E];
+  }
+  // hol metszi a sugár a bal oldali fal síkját (x = 0)?
+  let k = pts.length - 2; while (k > 0 && pts[k][0] > 0) k--;
+  const A = pts[k], B = pts[k + 1], Wp = V.lerp(A, B, (0 - A[0]) / (B[0] - A[0]));
+  const visible = Wp[1] >= R;
+  f.line([0, R], V.lerp([0, R], E, -0.75), { color: 'muted', width: 1.1, dash: '3 3' });
+  if (visible) f.ray(pts, { width: 2 });
+  else {
+    f.ray([...pts.slice(0, k + 1), Wp], { width: 2 });
+    f.line(Wp, E, { color: 'orange', width: 1.2, dash: '5 4', opacity: 0.5 });
+    f.text(Wp, '\\text{a fal útját állja}', { anchor: 'w', size: 12, color: 'red', offset: 10, bg: true });
+  }
+  f.rect([C[0] - 0.35, 0], 0.7, 0.1, { fill: 'yellow', color: 'fg', width: 1.1 });
+  f.text([C[0], -0.22], '\\text{érme}', { anchor: 's', size: 12, offset: 8 });
+  OPT.eye(f, E, V.angle(V.sub([0, R], E)), 0.42);
+  if (h > 0) f.line([pts[1][0], h - 0.7], [pts[1][0], h + 0.9], { color: 'fg', width: 1, dash: '4 3' });
+  f.text([4.7, 4.3], visible ? '\\text{látjuk az érmét!}' : '\\text{nem látjuk az érmét}', { anchor: 'w', size: 15, color: visible ? 'green' : 'red', offset: 0 });
+});
+</script>
+</section>
+
+<section>
+<h2>Teljes visszaverődés és optikai szál</h2>
+<p>Amikor a fény vízből a levegőbe lép, a törési szög nagyobb a beesési szögnél. A beesési szöget növelve a megtört sugár egyre jobban „lefekszik” a víz felszínére, közben a visszavert sugár egyre erősebb lesz. Kb. 49°-os beesési szögnél a megtört sugár már éppen a felszín mentén haladna. Ha a beesési szög ennél is nagyobb, a fény egyáltalán nem lép ki: <strong>teljes egészében visszaverődik</strong> a vízbe. Próbáld ki a 2. ábrán „vízből levegőbe” állásban!</p>
+
+<figure class="fig" id="f-totalis"><figcaption>6. ábra. Lámpa egy medence alján. A meredeken felfelé induló sugarak a felszínen megtörnek és kilépnek (közben egy kis részük visszaverődik). A kb. 49°-nál nagyobb beesési szöggel érkező sugarak nem lépnek ki: teljesen visszaverődnek.</figcaption></figure>
+<script>
+Fig.make('#f-totalis', { x: [-6.4, 7.2], y: [-3.75, 3.5], width: 580 }, f => {
+  const V = Fig.V, D = Math.PI / 180, n = 1.33, L = [-4.2, -3.0], hl = 3.0, crit = Math.asin(1 / n) / D;
+  f.rect([-6.4, -3.4], 13.6, 3.4, { fill: 'teal', fillOpacity: 0.18, color: 'none' });
+  f.line([-6.4, 0], [7.2, 0], { color: 'teal', width: 2 });
+  f.ground([-6.4, -3.4], [7.2, -3.4]);
+  for (const th of [0, 20, 35, crit, 60, 72]) {
+    const xs = L[0] + hl * Math.tan(th * D), S = [xs, 0];
+    const isCrit = Math.abs(th - crit) < 1e-6;
+    const c = isCrit ? 'green' : 'orange';
+    f.ray([L, S], { color: c, width: 1.8 });
+    if (th < crit - 1e-6) {
+      const ph = Math.asin(n * Math.sin(th * D));
+      f.ray([S, V.add(S, V.polar(3.3, 90 - ph / D))], { width: 1.8 });
+      f.line(S, V.add(S, V.polar(1.1, -90 + th)), { color: 'orange', width: 1.4, opacity: 0.35 });
+    } else if (isCrit) {
+      f.ray([[xs, 0.06], [xs + 3.6, 0.06]], { color: 'green', width: 1.8 });
+      f.line([xs, 2.4], [xs, -2.0], { color: 'fg', width: 1, dash: '5 4' });
+      f.angle(S, [xs, -1], L, { label: '49^\\circ', r: 0.7, color: 'green', labelR: 1.05 });
+    } else {
+      const d = V.polar(1, -90 + th);
+      let t = (-3.0 - 0) / d[1]; if (xs + t * d[0] > 7.0) t = (7.0 - xs) / d[0];
+      f.ray([S, V.add(S, V.mul(d, t))], { width: 1.8 });
+    }
+  }
+  f.circle(L, 0.22, { fill: 'yellow', color: 'fg', width: 1.3 });
+  f.text(L, '\\text{lámpa}', { anchor: 'w', size: 13, offset: 14 });
+  f.text([-6.2, 3.1], '\\text{levegő}', { anchor: 'e', size: 14, offset: 0 });
+  f.text([-6.2, -0.45], '\\text{víz}', { anchor: 'e', size: 14, color: 'teal', offset: 0 });
+  f.text([6.9, 0.45], '\\text{teljes visszaverődés}', { anchor: 'w', size: 13, offset: 0, bg: true });
+});
+</script>
+
+<div class="box def" data-title="Teljes visszaverődés">
+<p>Ha a fény az optikailag <strong>sűrűbb</strong> közegből a <strong>ritkább</strong> felé halad (pl. vízből vagy üvegből a levegőbe), és a beesési szög egy bizonyos értéknél nagyobb, akkor a fény nem lép át a határon, hanem <strong>teljes egészében visszaverődik</strong>. Ez a <strong>teljes visszaverődés</strong>.</p>
+<p>Azt a beesési szöget, amelynél a megtört sugár éppen a határfelület mentén haladna, <strong>határszögnek</strong> nevezzük. Víz és levegő között kb. 49°, üveg és levegő között kb. 42°, gyémánt és levegő között csak kb. 24°. (A csiszolt gyémánt ezért csillog annyira: a belsejébe jutott fény sokszor teljesen visszaverődik, mielőtt kilépne.)</p>
+</div>
+<p>A teljes visszaverődés <strong>tökéletesebb minden tükörnél</strong>: a fény 100%-a visszaverődik, míg a legjobb fémtükör is elnyel egy keveset.</p>
+
+<div class="box warn">
+<p>„A teljes visszaverődéshez tükör kell.” Nem kell! Elég egy átlátszó anyag (víz, üveg) és egy elég nagy beesési szög. A másik gyakori hiba, hogy a fény irányát összekeverik: teljes visszaverődés csak akkor lehet, ha a fény az optikailag sűrűbb közegből <em>indul</em>.</p>
+</div>
+
+
+<h3>Optikai szál</h3>
+<p>Az <strong>optikai szál</strong> (üvegszál) egy hajszálnál alig vastagabb, nagyon tiszta üvegből készült szál. A végébe vezetett fény a szál falára mindig nagy beesési szöggel érkezik, ezért ott teljesen visszaverődik. Így cikcakkban halad végig a szálon, akkor is, ha a szál meghajlik, és a másik végén szinte veszteség nélkül jön ki.</p>
+
+<figure class="fig" id="f-szal"><figcaption>7. ábra. Meghajlított, levegőben lévő üvegszál (erősen felnagyítva). A fény a szál falára mindig 70°-os beesési szöggel érkezik; ez nagyobb az üveg és a levegő közötti 42°-os határszögnél, ezért ott teljesen visszaverődik. A szaggatott vonal az egyik visszaverődési pont beesési merőlegese.</figcaption></figure>
+<script>
+Fig.make('#f-szal', { x: [-8.2, 8.2], y: [-4.1, 1.85], width: 580 }, f => {
+  const V = Fig.V, D = Math.PI / 180, c = [0, -6], Ro = 7, Ri = 6.1, rt = Ro * Math.cos(20 * D);
+  const ring = (r1, r2) => { const pts = []; for (let g = 150; g >= 30; g -= 2) pts.push(V.add(c, V.polar(r1, g))); for (let g = 30; g <= 150; g += 2) pts.push(V.add(c, V.polar(r2, g))); return pts; };
+  f.polygon(ring(Ro, Ri), { fill: 'teal', fillOpacity: 0.2, color: 'teal', width: 1.4 });
+  const M0 = V.add(c, V.polar(rt, 150)), M1 = V.add(c, V.polar(rt, 30));
+  const Q = [130, 90, 50].map(g => V.add(c, V.polar(Ro, g)));
+  const d0 = V.norm(V.sub(Q[0], M0));
+  f.box(V.sub(M0, V.mul(d0, 0.9)), 1.2, 0.5, { angle: V.angle(d0), fill: 'gray' });
+  f.text(V.sub(M0, V.mul(d0, 0.9)), '\\text{lézer}', { anchor: 'e', size: 13, offset: 18 });
+  const d1 = V.norm(V.sub(M1, Q[2]));
+  f.ray([V.sub(M0, V.mul(d0, 0.3)), ...Q, M1, V.add(M1, V.mul(d1, 1.3))], { width: 2.2 });
+  f.line(V.add(c, V.polar(5.4, 90)), V.add(c, V.polar(7.75, 90)), { color: 'fg', width: 1.1, dash: '5 4' });
+  f.angle(Q[1], c, Q[0], { label: '70^\\circ', r: 0.85, color: 'purple', labelR: 1.35 });
+  f.text(V.add(c, V.polar(5.55, 118)), '\\text{üvegszál}', { anchor: 'c', size: 13, color: 'teal' });
+});
+</script>
+<p>A valódi optikai szálakban az üvegmagot egy optikailag kicsit ritkább üvegréteg, a <strong>köpeny</strong> veszi körül, és a teljes visszaverődés a mag és a köpeny határán történik. Ott a határszög sokkal nagyobb (80° körüli), ezért a fény csak egészen lapos szögben haladhat a szálban. Ma az internet és a telefon jeleinek nagy része optikai szálakon fut (a jelet gyorsan villogó lézerfény viszi), az orvosok pedig <strong>endoszkóppal</strong> műtét nélkül nézhetnek be vele például a gyomorba.</p>
+
+<div class="box experiment" data-title="Fény a vízsugárban">
+<p>Fúrj egy kis lyukat egy vízzel teli, átlátszó műanyag palack oldalára, az aljához közel. Sötétben világíts egy lézermutatóval a palack túloldaláról pontosan a lyuk felé (a lézert soha ne irányítsd senki szemébe!). A fény a kifolyó, görbülő vízsugárban marad, és ott világít, ahol a sugár a mosdóba csapódik: a vízsugár „optikai szálként” vezeti a fényt.</p>
+</div>
+
+<div class="box history">
+<p><strong>Délibáb.</strong> Nyári hőségben az Alföldön a távoli fák fejjel lefelé látszanak, mintha egy tó tükrében állnának. A forró talaj fölötti meleg levegőben a fény kicsit gyorsabb, ezért a ferdén lefelé tartó fény fokozatosan felfelé görbül; ugyanezért látszik „vizesnek” a forró aszfaltút.</p>
+</div>
+</section>
+
+<section>
+<h2>A fehér fény színekre bontása: a prizma</h2>
+<p>A <strong>prizma</strong> egy háromszög alapú, átlátszó (üveg- vagy plexi-) hasáb. A rajta átmenő fénysugár kétszer törik meg: belépéskor és kilépéskor, és mindkétszer a prizma vastagabb része (az alapja) felé hajlik el. Ha fehér fényt, például napfényt bocsátunk át rajta, a túloldalon elhelyezett ernyőn színes sávot látunk.</p>
+
+<figure class="fig" id="f-prizma"><figcaption>8. ábra. A prizma a fehér fényt színeire bontja. Az ibolya fény törik meg a legjobban, a vörös a legkevésbé. A színek már a prizmába lépéskor kissé szétválnak, a kilépésnél pedig még jobban. (A szétválást az ábra eltúlozza.)</figcaption></figure>
+<script>
+Fig.make('#f-prizma', { x: [-6.9, 10.1], y: [-2.75, 4.6], width: 580 }, f => {
+  const V = Fig.V, D = Math.PI / 180;
+  const B = [-2.3, 0], C = [2.3, 0], A = [0, 2.3 * Math.sqrt(3)];
+  f.polygon([A, B, C], { fill: 'blue', fillOpacity: 0.1, color: 'blue', width: 1.8 });
+  const P = V.lerp(B, A, 0.5), nL = V.norm([-Math.sqrt(3), 1]), nR = V.norm([Math.sqrt(3), 1]);
+  const din = V.polar(1, -30 + 49.9);
+  const start = V.sub(P, V.mul(din, 5.6));
+  f.ray([start, P], { color: 'fg', width: 3 });
+  f.text([start[0] + 0.3, start[1] - 0.2], '\\text{fehér fény}', { anchor: 'se', size: 14, offset: 2 });
+  const cols = [['red', 1.45], ['orange', 1.49], ['yellow', 1.53], ['green', 1.57], ['blue', 1.61], ['purple', 1.65]];
+  const screenX = 7.6;
+  let yTop = null, yBot = null;
+  for (const [c, n] of cols) {
+    const d1 = OPT.refract(din, nL, 1, n);
+    // metszés a jobb oldallal (C–A): pontok, amelyekre (q - C)·nR = 0
+    const t = V.dot(V.sub(C, P), nR) / V.dot(d1, nR);
+    const Q = V.add(P, V.mul(d1, t));
+    const d2 = OPT.refract(d1, V.mul(nR, -1), n, 1);
+    const s = (screenX - Q[0]) / d2[0], S = V.add(Q, V.mul(d2, s));
+    f.line(P, Q, { color: c, width: 1.3 });
+    if (c === 'green') f.ray([Q, S], { color: c, width: 2 }); else f.line(Q, S, { color: c, width: 2 });
+    if (c === 'red') yTop = S[1];
+    if (c === 'purple') yBot = S[1];
+  }
+  f.line([screenX + 0.08, 1.2], [screenX + 0.08, -2.5], { color: 'muted', width: 4 });
+  f.text([screenX + 0.3, yTop + 0.12], '\\text{vörös}', { anchor: 'e', size: 13, color: 'red', offset: 2 });
+  f.text([screenX + 0.3, yBot - 0.12], '\\text{ibolya}', { anchor: 'e', size: 13, color: 'purple', offset: 2 });
+  f.text([screenX + 0.1, 1.2], '\\text{ernyő}', { anchor: 'n', size: 13, color: 'muted', offset: 6 });
+  f.text([0, 1.0], '\\text{prizma}', { anchor: 'c', size: 13, color: 'blue' });
+});
+</script>
+
+<p>Az ernyőn megjelenő színsáv a <strong>színkép</strong> (spektrum). Színei mindig ugyanabban a sorrendben követik egymást: <strong>vörös, narancs, sárga, zöld, kék, ibolya</strong>. A színek között nincs éles határ, folyamatosan mennek át egymásba.</p>
+
+<div class="box law" data-title="A fehér fény összetett">
+<p>A fehér fény (pl. a napfény) <strong>különböző színű fények keveréke</strong>. A prizma azért bontja szét, mert az üveg a különböző színű fényeket <strong>különböző mértékben töri meg</strong>: a vöröset a legkevésbé, az ibolyát a legjobban.</p>
+</div>
+
+<div class="box history">
+<p><strong>Isaac Newton</strong> 1666 körül megmutatta, hogy a színeket nem a prizma „festi rá” a fényre: a színképből kiválasztott egyetlen szín egy második prizmán már nem bomlott tovább. Egy fordított állású prizmával pedig a színeket újra fehér fénnyé egyesítette.</p>
+</div>
+
+<h3>A szivárvány</h3>
+<p>A szivárványt az esőcseppek okozzák: minden kis vízcsepp egy-egy apró „prizmaként” működik. A napfény belépéskor megtörik, a csepp hátsó falán visszaverődik, majd kilépéskor újra megtörik. A két törés miatt a színek szétválnak.</p>
+
+<figure class="fig" id="f-csepp"><figcaption>9. ábra. A napfény útja egy esőcseppben: törés belépéskor, visszaverődés a csepp hátsó falán, újabb törés kilépéskor. A vörös és az ibolya fény különböző irányban lép ki; a többi szín e kettő között. (A színek szétválását az ábra eltúlozza.)</figcaption></figure>
+<script>
+Fig.make('#f-csepp', { x: [-8.2, 6.8], y: [-6.4, 3.8], width: 540 }, f => {
+  const V = Fig.V, R = 3, O = [0, 0], b = 0.85 * R;
+  f.circle(O, R, { fill: 'teal', fillOpacity: 0.16, color: 'teal', width: 1.6 });
+  const P1 = [-Math.sqrt(R * R - b * b), b], d0 = [1, 0];
+  f.ray([[-8.0, b], P1], { color: 'fg', width: 2.6 });
+  f.text([-8.0, b], '\\text{napfény}', { anchor: 'ne', size: 14, offset: 6 });
+  let ends = {};
+  for (const [c, n] of [['red', 1.331], ['purple', 1.37]]) {
+    const d1 = OPT.refract(d0, V.norm(P1), 1, n);
+    const P2 = OPT.hitCircle(P1, d1, O, R);
+    const d2 = OPT.reflect(d1, V.norm(P2));
+    const P3 = OPT.hitCircle(P2, d2, O, R);
+    const d3 = OPT.refract(d2, V.mul(V.norm(P3), -1), n, 1);
+    const P4 = V.add(P3, V.mul(d3, 4.6));
+    f.line(P1, P2, { color: c, width: 1.6 });
+    f.line(P2, P3, { color: c, width: 1.6 });
+    f.ray([P3, P4], { color: c, width: 2.2 });
+    ends[c] = { P2, P3, P4 };
+  }
+  f.text(ends.red.P4, '\\text{vörös}', { anchor: 'e', size: 13, color: 'red', offset: 8 });
+  f.text(ends.purple.P4, '\\text{ibolya}', { anchor: 'w', size: 13, color: 'purple', offset: 8 });
+  f.text(ends.red.P2, '\\text{visszaverődés}', { anchor: 'e', size: 12, offset: 8 });
+  f.text(P1, '\\text{törés}', { anchor: 'n', size: 12, offset: 8 });
+  f.text(ends.red.P3, '\\text{törés}', { anchor: 'e', size: 12, offset: 10 });
+  f.text([0.0, 0.0], '\\text{esőcsepp}', { anchor: 'c', size: 13, color: 'teal' });
+});
+</script>
+
+<p>Szivárványt csak akkor látunk, ha <strong>a Nap a hátunk mögött van</strong>, előttünk pedig esik az eső. A cseppből kilépő fény majdnem visszafelé indul: a beérkező napfénnyel szemközti iránytól csak kb. 40–42°-kal tér el. Ezért a vörös fényt azokból a cseppekből látjuk, amelyek felé nézve a nézés iránya 42°-os szöget zár be a napsugarak haladási irányával (a szemünkön át húzott, a napsugarakkal párhuzamos szaggatott egyenessel, 10. ábra); az ibolyát azokból, amelyeknél ez a szög 40°. Ezek a cseppek egy köríven látszanak: ezért ív alakú a szivárvány, és ezért van <strong>kívül a vörös, belül az ibolya</strong>.</p>
+
+<figure class="fig" id="f-szivarvany"><figcaption>10. ábra. Honnan látjuk a szivárvány színeit? A szaggatott vonal a szemünkön átmenő, a napsugarakkal párhuzamos egyenes. Az ehhez képest 42°-os irányban lévő cseppekből jut vörös fény a szemünkbe, a 40°-os irányban lévőkből ibolya. (Az ábra nem méretarányos.)</figcaption></figure>
+<script>
+Fig.make('#f-szivarvany', { x: [-1.6, 10.6], y: [-0.5, 8.0], width: 580 }, f => {
+  const V = Fig.V, D = Math.PI / 180, sun = -12, E = [0, 1.6];
+  f.ground([-1.6, 0], [10.6, 0]);
+  // a megfigyelő
+  f.line([0, 0.85], [0, 1.4], { width: 2 });
+  f.polyline([[-0.25, 0], [0, 0.85], [0.25, 0]], { width: 2 });
+  f.polyline([[-0.3, 1.0], [0, 1.25], [0.3, 1.0]], { width: 2 });
+  f.circle([0, 1.6], 0.2, { fill: 'fill', width: 1.6 });
+  const anti = V.polar(1, sun);
+  f.line(E, V.add(E, V.mul(anti, 1.6 / Math.sin(-sun * D))), { color: 'fg', width: 1.1, dash: '6 4' });
+  const drops = [['red', 42, 9.6], ['purple', 40, 7.4]];
+  for (const [c, g, dist] of drops) {
+    const Dp = V.add(E, V.polar(dist, sun + g));
+    let t = (7.0 - Dp[1]) / (-anti[1]);
+    const Src = V.sub(Dp, V.mul(anti, t));
+    f.ray([Src, Dp], { color: 'fg', width: 1.6 });
+    f.ray([Dp, E], { color: c, width: 2.2 });
+    f.circle(Dp, 0.17, { fill: 'teal', fillOpacity: 0.5, color: 'teal', width: 1.2 });
+    f.text(Dp, c === 'red' ? '\\text{vörös}' : '\\text{ibolya}', { anchor: c === 'red' ? 'e' : 'se', size: 13, color: c, offset: 14 });
+  }
+  f.angle(E, V.add(E, anti), V.add(E, V.polar(1, sun + 42)), { r: 2.2, color: 'red', label: '42^\\circ', labelR: 2.65 });
+  f.angle(E, V.add(E, anti), V.add(E, V.polar(1, sun + 40)), { r: 1.4, color: 'purple', label: '40^\\circ', labelR: 1.85 });
+  f.text([-1.45, 7.55], '\\text{napsugarak (a Nap mögöttünk van)}', { anchor: 'e', size: 13, offset: 0 });
+});
+</script>
+
+<div class="box experiment" data-title="Készíts szivárványt!">
+<p>Napsütéses délután állj háttal a Napnak, és a kerti locsolócsövön finom permetet fújj magad elé. A vízpermetben szivárványt fogsz látni. Figyeld meg: a vörös szín van kívül, az ibolya belül!</p>
+</div>
+
+<h3>Miért piros a piros alma?</h3>
+<p>A legtöbb tárgy nem maga világít: a ráeső fényben lévő színek közül egyeseket <strong>visszaver</strong> (ezt látjuk), a többit <strong>elnyeli</strong> (az elnyelt fény a tárgyat melegíti).</p>
+
+<div class="box def" data-title="A tárgyak színe">
+<p>Egy tárgy színe az a szín, amelyet <strong>visszaver</strong>. A piros alma fehér fényben azért piros, mert a fehér fény színei közül a vöröset visszaveri, a többit elnyeli.</p>
+<ul>
+<li>A <strong>fehér</strong> tárgy minden színt visszaver.</li>
+<li>A <strong>fekete</strong> tárgy minden színt elnyel; róla (szinte) nem jut fény a szemünkbe.</li>
+</ul>
+</div>
+
+<figure class="fig" id="f-szinek"><figcaption>11. ábra. Milyen színűnek látjuk a pólót? Válaszd ki a megvilágító fény és a póló színét! A póló a ráeső fényből csak a saját színét veri vissza, a többit elnyeli. (Az egyszerűség kedvéért a fehér fényt hat színnel jelöltük.)</figcaption></figure>
+<script>
+(() => {
+  const lights = ['fehér', 'vörös', 'zöld', 'kék'];
+  const shirts = ['piros', 'zöld', 'fehér', 'fekete'];
+  const ALL = ['red', 'orange', 'yellow', 'green', 'blue', 'purple'];
+  // a tárgyak valódi színe a témától (világos/sötét mód) független
+  const WHITE = '#f7f7f4', BLACK = '#222';
+  const NAME = { red: 'vörös', orange: 'narancs', yellow: 'sárga', green: 'zöld', blue: 'kék', purple: 'ibolya' };
+  Fig.make('#f-szinek', { x: [-0.4, 11.6], y: [-1.9, 5.6], width: 560,
+    params: { l: { min: 0, max: 3, value: 0, step: 1, label: '\\text{fény}', format: v => lights[v] },
+              s: { min: 0, max: 3, value: 0, step: 1, label: '\\text{póló}', format: v => shirts[v] } } }, (f, p) => {
+    const V = Fig.V;
+    const inc = [ALL, ['red'], ['green'], ['blue']][p.l];
+    const refl = [['red'], ['green'], ALL, []][p.s];
+    const out = inc.filter(c => refl.includes(c));
+    // lámpa
+    const Lp = [1.0, 4.6];
+    f.circle(Lp, 0.45, { fill: inc.length > 1 ? WHITE : inc[0], fillOpacity: inc.length > 1 ? 1 : 0.5, color: 'fg', width: 1.5 });
+    for (let k = 0; k < 8; k++) { const d = V.polar(1, 45 * k); f.line(V.add(Lp, V.mul(d, 0.6)), V.add(Lp, V.mul(d, 0.8)), { width: 1.3 }); }
+    f.text(Lp, '\\text{lámpa}', { anchor: 's', size: 13, offset: 34 });
+    // póló
+    const cx = 5.8, cy = 0.9;
+    const shirt = [[-1.0, -0.95], [1.0, -0.95], [1.0, 0.55], [1.55, 0.25], [1.95, 0.85], [0.95, 1.5], [0.4, 1.5], [0.25, 1.25], [-0.25, 1.25], [-0.4, 1.5], [-0.95, 1.5], [-1.95, 0.85], [-1.55, 0.25], [-1.0, 0.55]].map(q => [cx + q[0], cy + q[1]]);
+    let fill, fop = 0.85;
+    if (out.length === 0) { fill = BLACK; fop = 1; }
+    else if (out.length === ALL.length) { fill = WHITE; fop = 1; }
+    else fill = out[0];
+    f.polygon(shirt, { fill, fillOpacity: fop, color: 'fg', width: 1.6 });
+    // beeső fény
+    const hit = [cx - 0.3, cy + 1.1], u = V.norm(V.sub(hit, Lp)), nn = V.perp(u);
+    inc.forEach((c, i) => { const o = V.mul(nn, (i - (inc.length - 1) / 2) * 0.13);
+      f.arrow(V.add(V.add(Lp, V.mul(u, 1.05)), o), V.add(hit, o), { color: c, width: 2.2, head: 8 }); });
+    // visszavert fény a szem felé
+    const Ep = [10.4, 4.3], from = [cx + 0.3, cy + 1.1], w = V.norm(V.sub(Ep, from)), mm = V.perp(w);
+    out.forEach((c, i) => { const o = V.mul(mm, (i - (out.length - 1) / 2) * 0.13);
+      f.arrow(V.add(from, o), V.add(V.sub(Ep, V.mul(w, 0.55)), o), { color: c, width: 2.2, head: 8 }); });
+    OPT.eye(f, Ep, V.angle(V.mul(w, -1)), 0.4);
+    let seen;
+    if (out.length === 0) seen = '\\text{feketének látjuk}';
+    else if (out.length === ALL.length) seen = '\\text{fehérnek látjuk}';
+    else seen = '\\text{' + NAME[out[0]] + 'nek látjuk}';
+    f.text([5.8, -0.55], seen, { anchor: 'c', size: 16 });
+    const abs = inc.filter(c => !refl.includes(c)).map(c => NAME[c]);
+    f.text([-0.2, -1.1], abs.length ? '\\text{elnyeli: ' + abs.join(', ') + '}' : '\\text{nem nyel el semmit}', { anchor: 'e', size: 12, color: 'muted', offset: 0 });
+    f.text([-0.2, -1.6], out.length ? '\\text{visszaveri: ' + (out.length === ALL.length ? 'mindet' : out.map(c => NAME[c]).join(', ')) + '}' : '\\text{nem ver vissza semmit}', { anchor: 'e', size: 12, color: 'muted', offset: 0 });
+  });
+})();
+</script>
+
+<p>Mi történik, ha a piros almát vagy a piros pólót <strong>zöld fénnyel</strong> világítjuk meg? A zöld fényt a piros tárgy elnyeli, vörös fény pedig nem esik rá, amit visszaverhetne. Így semmi sem jut róla a szemünkbe: <strong>feketének látjuk</strong>. Egy tárgy színe tehát attól is függ, milyen fény világítja meg.</p>
+
+<p>Az átlátszó színes tárgyakkal (színes üveg, színes fólia, napszemüveg) hasonló a helyzet, csak ezek a saját színüket <em>átengedik</em>, a többit elnyelik. Egy piros üvegen át ezért csak vörös fény jut keresztül. Az ilyen színes lapot <strong>színszűrőnek</strong> nevezzük.</p>
+
+<div class="box example" data-title="Színházi reflektor">
+<p>A színpadon egy színész fehér inget és zöld nadrágot visel. a) Milyennek látják a nézők, ha csak vörös reflektor világítja meg? b) És ha csak zöld?</p>
+<p><strong>Megoldás.</strong> a) A fehér ing minden színt visszaver, így a vöröset is: az ing <em>vörösnek</em> látszik. A zöld nadrág a vöröset elnyeli, zöld fény pedig nem éri: a nadrág <em>feketének</em> látszik.</p>
+<p>b) Zöld fényben a fehér ing <em>zöldnek</em>, a zöld nadrág is <em>zöldnek</em> látszik: a kettő nehezen különböztethető meg.</p>
+</div>
+
+<div class="box warn">
+<p>„A piros alma színe az almában van, és mindig piros.” Valójában az alma csak <em>kiválogatja</em> a ráeső fényből a vöröset. Ha a fényben nincs vörös, az alma nem tud piros lenni. Teljes sötétben pedig semmilyen fény nem jön róla, ezért egyáltalán nem látjuk. (Holdfénynél azért nem látjuk jól a színeket, mert a szemünk színérzékelő sejtjei gyenge fényben nem működnek: ez a szem tulajdonsága, nem a tárgyé.)</p>
+</div>
+</section>
+
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li>A fény két közeg határán megváltoztatja az irányát: ez a <strong>fénytörés</strong>. A szögeket a <strong>beesési merőlegestől</strong> mérjük: $\alpha$ a beesési, $\beta$ a törési szög. A határon a fény egy kis része mindig visszaverődik.</li>
+<li>Merőlegesen beeső fény nem törik meg. Az <strong>optikailag sűrűbb</strong> közegben (amelyben a fény lassabb) a sugár <strong>közelebb halad a merőlegeshez</strong>: levegőből vízbe $\beta \lt \alpha$, vízből levegőbe $\beta \gt \alpha$. A fény útja megfordítható.</li>
+<li>A fénytörés oka, hogy a fény sebessége a különböző közegekben különböző (levegőben kb. 300 000 km/s, vízben 225 000 km/s, üvegben 200 000 km/s).</li>
+<li>A víz alatti tárgyakat <strong>magasabban</strong> látjuk, a víz <strong>sekélyebbnek látszik</strong>: majdnem függőlegesen nézve kb. a valódi mélység háromnegyedének.</li>
+<li>Ha a fény a sűrűbb közegből a ritkábba halad, és a beesési szög nagyobb a <strong>határszögnél</strong> (víz: kb. 49°, üveg: kb. 42°), <strong>teljes visszaverődés</strong> történik. Ezen alapul az <strong>optikai szál</strong> és a gyémánt csillogása.</li>
+<li>A fehér fény színek keveréke. A <strong>prizma</strong> szétbontja, mert a színeket különböző mértékben töri meg (a vöröset legkevésbé, az ibolyát legjobban). A színkép: vörös, narancs, sárga, zöld, kék, ibolya.</li>
+<li>A <strong>szivárványt</strong> az esőcseppekben megtörő és visszaverődő napfény okozza; akkor látjuk, ha a Nap mögöttünk van. Kívül vörös, belül ibolya.</li>
+<li>Egy tárgy színe az a szín, amelyet <strong>visszaver</strong>; a többit elnyeli. A fehér tárgy minden színt visszaver, a fekete mindet elnyeli. A látott szín a megvilágító fénytől is függ.</li>
+</ul>
+</section>
+
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="Melyik a jó sugár?">
+<p>A fénysugár levegőből üvegbe lép. A 12. ábrán három lehetséges megtört sugár látható. Melyik a helyes, és miért rosszak a többiek?</p>
+<figure class="fig" id="f-ex-harom"><figcaption>12. ábra. Melyik a helyes megtört sugár: A, B vagy C?</figcaption></figure>
+<script>
+Fig.make('#f-ex-harom', { x: [-4.2, 4.6], y: [-3.4, 3.2], width: 420 }, f => {
+  const V = Fig.V, D = Math.PI / 180, O = [0, 0];
+  f.rect([-4.2, -3.4], 8.8, 3.4, { fill: 'blue', fillOpacity: 0.1, color: 'none' });
+  f.line([-4.2, 0], [4.6, 0], { color: 'blue', width: 2 });
+  f.line([0, 3.0], [0, -3.2], { color: 'fg', width: 1.1, dash: '6 4' });
+  f.ray([V.polar(3.6, 140), O], { width: 2.2 });
+  const cand = [['A', 70], ['B', 50], ['C', 31]];
+  for (const [nm, g] of cand) {
+    const q = V.polar(3.2, -90 + g);
+    f.ray([O, q], { width: 1.8, color: 'purple' });
+    f.text(q, '\\text{' + nm + '}', { anchor: V.polar(1, -90 + g), size: 15, color: 'purple', offset: 8 });
+  }
+  f.text([-4.0, 2.8], '\\text{levegő}', { anchor: 'e', size: 14, offset: 0 });
+  f.text([-4.0, -2.9], '\\text{üveg}', { anchor: 'e', size: 14, color: 'blue', offset: 0 });
+});
+</script>
+<details class="hint"><p>Az üveg optikailag sűrűbb a levegőnél. Merre kerül a sugár a sűrűbb közegben: a merőlegeshez közelebb vagy távolabb?</p></details>
+<details class="solution">
+<p>A helyes a <strong>C</strong>. Az üveg optikailag sűrűbb, ezért benne a sugár a beesési merőlegeshez közelebb halad, a törési szög kisebb a beesési szögnél (itt kb. 50° helyett kb. 31°).</p>
+<p>A <strong>B</strong> egyenesen továbbhalad: ez akkor lenne igaz, ha nem lenne fénytörés (pl. ha a két közeg ugyanaz). Az <strong>A</strong> a merőlegestől távolodik: így akkor törne meg a fény, ha üvegből lépne levegőbe.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Látszólagos mélység">
+<p>a) Egy patak 60 cm mély. Kb. milyen mélynek látjuk, ha majdnem függőlegesen nézünk bele? b) Egy medence majdnem függőlegesen lenézve 1,2 m mélynek látszik. Kb. mekkora a valódi mélysége?</p>
+<div class="check" data-answer="45" data-tol="2%" data-unit="\mathrm{cm}" data-label="a)"></div>
+<div class="check" data-answer="1.6" data-tol="2%" data-unit="\mathrm{m}" data-label="b)"></div>
+<details class="hint"><p>A látszólagos mélység a valódi mélység kb. háromnegyede. A b) részben a látszólagos mélység ismert: a valódi mélység háromnegyede 1,2 m. Mekkora az egész?</p></details>
+<details class="solution">
+<p>a) $60\unit{cm}\cdot\dfrac{3}{4} = 45\unit{cm}$.</p>
+<p>b) A valódi mélység háromnegyede 1,2 m, tehát egynegyede $1{,}2\unit{m} : 3 = 0{,}4\unit{m}$, az egész pedig
+$$4\cdot 0{,}4\unit{m} = 1{,}6\unit{m}.$$
+A medence tehát kb. 1,6 m mély, 40 cm-rel mélyebb, mint amilyennek látszik.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Olvass a táblázatból!">
+<p>Használd a lecke mérési táblázatát! a) A lézer fénye levegőből 50°-os beesési szöggel érkezik a vízre. Mekkora a törési szög? b) Egy víz alatti lámpa fénye a felszínt 20°-os beesési szöggel éri. Milyen szöget zár be a kilépő sugár a beesési merőlegessel? c) Egy víz alatti lámpa fénye 60°-os beesési szöggel éri a felszínt. Mi történik?</p>
+<div class="check" data-answer="35" data-tol="1" data-unit="^\circ" data-label="a) β ="></div>
+<div class="check" data-answer="27" data-tol="1" data-unit="^\circ" data-label="b) β ="></div>
+<details class="hint"><p>Figyelj, melyik oszloppárt kell használnod: honnan hová halad a fény? A c) részben gondolj a határszögre!</p></details>
+<details class="solution">
+<p>a) Levegőből vízbe, $\alpha = 50^\circ$: a táblázatból $\beta = 35^\circ$. A sugár a merőlegeshez közelebb került.</p>
+<p>b) Vízből levegőbe, $\alpha = 20^\circ$: $\beta = 27^\circ$. A sugár a merőlegestől távolodott.</p>
+<p>c) A 60° nagyobb a víz és levegő közötti kb. 49°-os határszögnél, ezért a fény nem lép ki a levegőbe: teljesen visszaverődik a vízbe (60°-os visszaverődési szöggel).</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Fénysugár az ablaküvegen át">
+<p>Egy vastag üveglapra ferdén, 50°-os beesési szöggel esik egy fénysugár. Rajzold le a sugár útját az üvegben és az üveglap túloldalán! Milyen irányban halad a sugár, miután kilépett az üvegből?</p>
+<details class="hint"><p>A sugár kétszer törik meg: belépéskor (levegőből üvegbe) és kilépéskor (üvegből levegőbe). Használd ki, hogy a fény útja megfordítható!</p></details>
+<details class="solution">
+<p>Belépéskor a sugár a merőlegeshez közelebb törik (kb. 31°-os törési szöggel). A túlsó felületre ugyanilyen, 31°-os beesési szöggel érkezik, mert a két felület párhuzamos, így a beesési merőlegesek is párhuzamosak. Kilépéskor a fény útja éppen a belépés „megfordítása”: a sugár a merőlegestől távolodva, 50°-os szögben lép ki.</p>
+<p>A kilépő sugár tehát <strong>párhuzamos a beeső sugárral</strong>, csak kicsit oldalra tolódott (13. ábra). Ezért nem látjuk torznak a tárgyakat egy ablakon át: a sugarak iránya nem változik, csak egy kicsit eltolódnak.</p>
+<figure class="fig" id="f-ex-uveglap"><figcaption>13. ábra. A sugár útja egy párhuzamos falú üveglapon át. A kilépő sugár párhuzamos a beeső sugárral (a szürke szaggatott vonal a beeső sugár egyenes meghosszabbítása).</figcaption></figure>
+<script>
+Fig.make('#f-ex-uveglap', { x: [-4.4, 5.4], y: [-4.0, 3.4], width: 460 }, f => {
+  const V = Fig.V, D = Math.PI / 180, n = 1.5, th = 1.8;
+  const b = Math.asin(Math.sin(50 * D) / n);
+  f.rect([-4.4, -th], 9.8, th, { fill: 'blue', fillOpacity: 0.12, color: 'blue', width: 1.6 });
+  const P = [-1.2, 0], Q = [P[0] + th * Math.tan(b), -th];
+  const start = V.add(P, V.polar(3.6, 140));
+  const end = V.add(Q, V.polar(2.6, -40));
+  f.line(P, V.add(P, V.polar(4.6, -40)), { color: 'gray', width: 1.2, dash: '5 4' });
+  f.ray([start, P, Q, end], { width: 2.2 });
+  for (const X of [P, Q]) f.line([X[0], X[1] + 1.5], [X[0], X[1] - 1.5], { color: 'fg', width: 1, dash: '5 4' });
+  f.angle(P, [P[0], 1], start, { label: '50^\\circ', r: 0.9, color: 'purple', labelR: 1.4 });
+  f.angle(P, [P[0], -1], Q, { label: '31^\\circ', r: 1.0, color: 'green', labelR: 1.45 });
+  f.angle(Q, [Q[0], Q[1] - 1], end, { label: '50^\\circ', r: 0.9, color: 'purple', labelR: 1.4 });
+  f.text([5.2, -0.9], '\\text{üveg}', { anchor: 'w', size: 14, color: 'blue', offset: 0 });
+});
+</script>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Halászat szigonnyal és lézerrel">
+<p>Egy halász a csónakból ferdén lenéz a vízbe, és meglát egy halat. a) Hová kell döfnie a szigonnyal: oda, ahol a halat látja, fölé vagy alá? b) Ha egy lézermutatóval akarná megvilágítani a halat, hová kellene céloznia?</p>
+<details class="hint"><p>A víz alatti tárgyakat magasabban látjuk, mint ahol vannak. A b) részben gondolj arra, hogy a fény útja megfordítható!</p></details>
+<details class="solution">
+<p>a) A halat a valódi helyénél <strong>feljebb</strong> látjuk (14. ábra). A szigony egyenesen halad, nem törik meg, ezért a halász <strong>az alá</strong> kell döfjön, ahol a halat látja.</p>
+<p>b) A lézert <strong>pontosan oda kell céloznia, ahol a halat látja</strong>! A halról a szemébe jutó fény a felszínen megtört. Ha a lézer ugyanezen az úton, visszafelé indul, akkor a felszínen ugyanúgy megtörik, és éppen a halhoz jut. A fény útja megfordítható.</p>
+<figure class="fig" id="f-ex-hal"><figcaption>14. ábra. A halról jövő fény a felszínen megtörik. A halász a sugár egyenes meghosszabbításán (szaggatott) látja a halat, a valódi helyénél feljebb.</figcaption></figure>
+<script>
+Fig.make('#f-ex-hal', { x: [-1.4, 8.6], y: [-2.9, 3.0], width: 480 }, f => {
+  const V = Fig.V, n = 1.33, F = [0.9, -2.0], E = [5.6, 2.4];
+  f.rect([-1.4, -2.9], 10, 2.9, { fill: 'teal', fillOpacity: 0.18, color: 'none' });
+  f.line([-1.4, 0], [8.6, 0], { color: 'teal', width: 2 });
+  const h = -F[1], H = E[1];
+  const ray = th => { const xs = F[0] + h * Math.tan(th), ph = Math.asin(n * Math.sin(th)); return { xs, ph }; };
+  let lo = 0, hi = Math.asin(1 / n) - 1e-6;
+  for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2, r = ray(m); if (r.xs + H * Math.tan(r.ph) > E[0]) hi = m; else lo = m; }
+  const th0 = (lo + hi) / 2, r0 = ray(th0);
+  const bk = th => { const r = ray(th); return { p: [r.xs, 0], d: [-Math.sin(r.ph), -Math.cos(r.ph)] }; };
+  const b1 = bk(th0 - 1e-4), b2 = bk(th0 + 1e-4), A = OPT.meet(b1.p, b1.d, b2.p, b2.d);
+  const fish = (c, o) => {
+    f.ellipse(c, 0.55, 0.22, Object.assign({ fill: 'orange', fillOpacity: 0.7, color: 'fg', width: 1.2 }, o));
+    f.polygon([[c[0] - 0.5, c[1]], [c[0] - 0.85, c[1] + 0.22], [c[0] - 0.85, c[1] - 0.22]], Object.assign({ fill: 'orange', fillOpacity: 0.7, color: 'fg', width: 1.2 }, o));
+  };
+  fish(F, {});
+  fish(A, { fillOpacity: 0.3, dash: '3 2' });
+  f.ray([F, [r0.xs, 0], E], { width: 2 });
+  f.line([r0.xs, 0], A, { color: 'orange', width: 1.3, dash: '5 4' });
+  f.line([r0.xs, 1.3], [r0.xs, -1.3], { color: 'fg', width: 1, dash: '5 4' });
+  f.text(F, '\\text{valódi hely}', { anchor: 's', size: 13, offset: 12 });
+  f.text(A, '\\text{itt látja}', { anchor: 'w', size: 13, offset: 52 });
+  OPT.eye(f, E, V.angle(V.sub([r0.xs, 0], E)), 0.4);
+  f.text([-1.2, 2.6], '\\text{levegő}', { anchor: 'e', size: 14, offset: 0 });
+  f.text([8.4, -2.5], '\\text{víz}', { anchor: 'w', size: 14, color: 'teal', offset: 0 });
+});
+</script>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Póló a diszkóban">
+<p>Egy piros pólón zöld felirat van. Milyennek látjuk a pólót és a feliratot a) fehér fényben, b) vörös fényben, c) kék fényben?</p>
+<details class="hint"><p>A piros anyag csak a vöröset veri vissza, a zöld festék csak a zöldet. Ha a ráeső fényben nincs meg a „saját” színe, a tárgy feketének látszik.</p></details>
+<details class="solution">
+<p>a) Fehér fényben minden szín jelen van: a póló piros, a felirat zöld.</p>
+<p>b) Vörös fényben a póló visszaveri a vöröset: <strong>vörös</strong>. A zöld felirat a vöröset elnyeli: <strong>fekete</strong>. A feliratot fekete betűkként, jól látjuk.</p>
+<p>c) Kék fényben a póló is, a felirat is elnyeli a kéket: <strong>mindkettő feketének</strong> látszik, a felirat nem olvasható.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Üvegszál Szegedig">
+<p>Budapestről Szegedre egy 170 km hosszú optikai kábel vezet. Az üvegszálban a fény sebessége kb. 200 000 km/s. Mennyi idő alatt ér a jel Szegedre? Add meg ezredmásodpercben (ms)!</p>
+<div class="check" data-answer="0.85" data-tol="2%" data-unit="\mathrm{ms}" data-label="t ="></div>
+<details class="hint"><p>Egyenletes mozgásnál $t = \dfrac{s}{v}$. Az eredményt másodpercben kapod; $1\unit{s} = 1000\unit{ms}$.</p></details>
+<details class="solution">
+<p>A fény az üvegszálban egyenletesen halad, ezért (lásd: <a href="L1-mech-02-egyenletes-mozgas.html">egyenletes mozgás</a>)
+$$t = \frac{s}{v} = \frac{170\unit{km}}{200\,000\unit{km/s}} = 0{,}000\,85\unit{s}.$$
+Ezredmásodpercben: $0{,}000\,85\cdot 1000\unit{ms} = 0{,}85\unit{ms}$.</p>
+<p>A jel tehát egy ezredmásodpercnél is rövidebb idő alatt ér Szegedre. (A valóságban egy kicsit több, mert a fény cikcakkban halad a szálban, így valamivel hosszabb utat tesz meg, mint maga a kábel.)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Prizma mint tükör">
+<p>A távcsövekben és a periszkópokban gyakran tükör helyett egy üvegprizmát használnak, amelynek két lapja derékszöget zár be, a harmadik, ferde lapja pedig mindkettővel 45°-ot (15. ábra). A fény merőlegesen lép be a prizma bal oldali lapján. a) Megtörik-e belépéskor? b) Mekkora beesési szöggel éri a ferde lapot? c) Kilép-e ott a levegőbe? Rajzold le a sugár további útját!</p>
+<figure class="fig" id="f-ex-prizma"><figcaption>15. ábra. Derékszögű üvegprizma. A fény merőlegesen érkezik a bal oldali lapra. Merre halad tovább?</figcaption></figure>
+<script>
+Fig.make('#f-ex-prizma', { x: [-4.6, 4.4], y: [-0.6, 4.4], width: 440 }, f => {
+  const A = [-2, 0], B = [2, 0], C = [-2, 4];
+  f.polygon([A, B, C], { fill: 'blue', fillOpacity: 0.12, color: 'blue', width: 1.8 });
+  f.rightAngle(A, B, C, { size: 0.35 });
+  f.ray([[-4.4, 1.2], [-2, 1.2]], { width: 2.2 });
+  f.ray([[-2, 1.2], [0.8, 1.2]], { width: 2.2, dash: '5 4' });
+  f.text([0.8, 1.2], '?', { anchor: 'e', size: 18, offset: 8 });
+  f.text([-1.72, 3.05], '45^\\circ', { anchor: 'c', size: 12 });
+  f.text([1.0, 0.25], '45^\\circ', { anchor: 'c', size: 12 });
+});
+</script>
+<details class="hint"><p>Merőlegesen beeső fény nem törik meg. Rajzolj a ferde lapra merőlegest abban a pontban, ahol a sugár eléri! Az üveg határszöge kb. 42°.</p></details>
+<details class="solution">
+<p>a) Nem, mert merőlegesen érkezik ($\alpha = 0^\circ$).</p>
+<p>b) A sugár vízszintesen halad, a ferde lap 45°-os szöget zár be a vízszintes alsó lappal, így a sugárral is. A sugár tehát 45°-os szöget zár be a ferde lappal, a beesési merőleges pedig 90°-ot, így a sugár és a merőleges szöge $90^\circ - 45^\circ = 45^\circ$: a beesési szög <strong>45°</strong>.</p>
+<p>c) A 45° nagyobb az üveg kb. 42°-os határszögénél, ezért a fény <strong>nem lép ki, hanem teljesen visszaverődik</strong>, a visszaverődés törvénye szerint 45°-os szöggel. A visszavert sugár így 90°-kal elfordulva, függőlegesen lefelé halad, és az alsó lapon merőlegesen, törés nélkül lép ki (16. ábra). A prizma tehát tükörként 90°-kal fordítja el a fényt, ráadásul veszteség nélkül, ezért jobb a fémtükörnél.</p>
+<figure class="fig" id="f-ex-prizma-mo"><figcaption>16. ábra. A sugár útja a prizmában: a ferde lapon 45°-os beesési szöggel teljesen visszaverődik, és 90°-kal elfordulva lép ki.</figcaption></figure>
+<script>
+Fig.make('#f-ex-prizma-mo', { x: [-4.6, 4.4], y: [-2.4, 4.4], width: 440 }, f => {
+  const A = [-2, 0], B = [2, 0], C = [-2, 4], y = 1.2, H = [2 - y, y];
+  f.polygon([A, B, C], { fill: 'blue', fillOpacity: 0.12, color: 'blue', width: 1.8 });
+  f.rightAngle(A, B, C, { size: 0.35 });
+  f.ray([[-4.4, y], [-2, y], H, [H[0], 0], [H[0], -2.2]], { width: 2.2 });
+  const nrm = [Math.SQRT1_2, Math.SQRT1_2];
+  f.line([H[0] - 1.3 * nrm[0], H[1] - 1.3 * nrm[1]], [H[0] + 1.6 * nrm[0], H[1] + 1.6 * nrm[1]], { color: 'fg', width: 1, dash: '5 4' });
+  f.angle(H, [H[0] - 1, H[1] - 1], [-2, y], { label: '45^\\circ', r: 0.75, color: 'purple', labelR: 1.2 });
+  f.angle(H, [H[0], 0], [H[0] - 1, H[1] - 1], { label: '45^\\circ', r: 0.55, color: 'purple', labelR: 0.9 });
+  f.text([H[0] + 0.15, -1.6], '\\text{kilépő fény}', { anchor: 'w', size: 13, offset: 4 });
+});
+</script>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Mikor láthatunk szivárványt?">
+<p>Esik az eső, és közben süt a Nap. A szivárvány teteje (a vörös sáv) a 10. ábra szerint a napsugarakkal párhuzamos, a szemünkön át húzott egyeneshez képest 42°-kal feljebb látszik. Ez az egyenes annyival halad a vízszintes alatt, amennyivel a Nap a vízszintes fölött áll. a) Milyen magasan látjuk a szivárvány tetejét a vízszinteshez képest, ha a Nap 30° magasan van? b) Legfeljebb milyen magasan állhat a Nap, hogy a sík terepen álló megfigyelő még lásson szivárványt? c) Miért nem látunk nyári délben szivárványt?</p>
+<div class="check" data-answer="12" data-tol="0.5" data-unit="^\circ" data-label="a)"></div>
+<div class="check" data-answer="42" data-tol="0.5" data-unit="^\circ" data-label="b)"></div>
+<details class="hint"><p>Rajzold le: a szaggatott egyenes a Nap magasságával egyező szögben lejt, a vörös sáv iránya ehhez képest 42°-kal feljebb van. Ha ez az irány a vízszintes alá kerül, a szivárvány a látóhatár alatt lenne.</p></details>
+<details class="solution">
+<p>a) A szaggatott egyenes 30°-kal a vízszintes alatt halad; ehhez képest 42°-kal feljebb nézve $42^\circ - 30^\circ = 12^\circ$-kal a vízszintes fölé nézünk. A szivárvány teteje tehát csak 12° magasan látszik: lapos ív.</p>
+<p>b) A szivárvány teteje akkor van még a látóhatár fölött, ha a Nap magassága kisebb 42°-nál. Ha a Nap éppen 42° magasan áll, a szivárvány teteje a látóhatárra kerül, efölött pedig már a látóhatár alatt lenne. Tehát a Nap legfeljebb <strong>42°</strong> magasan állhat.</p>
+<p>c) Nyári délben Magyarországon a Nap kb. 60–65° magasan jár, ez több 42°-nál, ezért a szivárvány a látóhatár alá kerülne. Szivárványt ezért főleg reggel vagy késő délután látunk.</p>
+</details>
+</div>
+
+</section>
+
+</article>
+</body>
+</html>

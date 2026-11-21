@@ -1,0 +1,862 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A felhajtóerő és az úszás</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvények a lecke ábráihoz.
+// hu(x, d): szám tizedesvesszővel, TeX-hez (2{,}5); huTxt: sima szöveghez (2,5).
+window.hu = (x, d = 0) => x.toFixed(d).replace('.', '{,}');
+window.huTxt = (x, d = 0) => x.toFixed(d).replace('.', ',');
+// Rugós erőmérő (0–3 N) a felfüggesztési ponttól (x, yTop) lefelé; F: a mutatott erő (N).
+// Visszaadja a kampó helyét.
+window.dyn = (f, x, yTop, F, o = {}) => {
+  const k = o.k || 1.2, w = o.w || 1.3, rod = o.rod || 4.5, max = 3;
+  const t0 = yTop - 1, bot = t0 - k * max - 0.5;
+  f.rect([x - w / 2, bot], w, yTop - bot, { fill: 'fill', width: 1.6 });
+  for (let i = 0; i <= 2 * max; i++) {
+    const y = t0 - k * i / 2;
+    f.line([x + w / 2, y], [x + w / 2 - (i % 2 ? 0.25 : 0.45), y], { color: 'muted', width: 1.1 });
+    if (i % 2 === 0) f.text([x + w / 2, y], String(i / 2), { anchor: 'e', size: 12, offset: 4, color: 'muted' });
+  }
+  f.text([x - w / 2, t0], '\\mathrm{N}', { anchor: 'w', size: 12, offset: 4, color: 'muted' });
+  const P = t0 - k * F;
+  f.spring([x, yTop - 0.1], [x, P], { coils: 6, amp: w * 0.25, color: 'muted', width: 1.4 });
+  f.line([x, P], [x, P - rod + 0.22], { width: 2.2 });
+  f.line([x - w / 2 + 0.08, P], [x + w / 2 - 0.08, P], { color: 'red', width: 3 });
+  const hook = [x, P - rod];
+  f.circle(hook, 0.22, { width: 1.6 });
+  return hook;
+};
+</script>
+</head>
+<body data-lesson="L1-mech-09-felhajtoero">
+<article class="lesson">
+
+<section>
+<h2>Miért úszik a hajó?</h2>
+<p>Egy kis szeg a vízbe dobva azonnal elsüllyed. Egy több tízezer tonnás acélhajó viszont úszik a tengeren. Pedig a hajó sokkal nehezebb, és ugyanabból az anyagból, acélból készült! Hogyan lehetséges ez?</p>
+<p>Ha voltál már uszodában, talán észrevetted: a vízben a barátodat sokkal könnyebb felemelni, mint a parton. A víz valahogy „segít” tartani őt. Ennek a segítségnek a neve <strong>felhajtóerő</strong>. Ebben a leckében megtanuljuk:</p>
+<ul>
+  <li>mit mutat az erőmérő, ha a ráakasztott testet vízbe engedjük,</li>
+  <li>honnan jön a felhajtóerő (a <a href="L1-mech-07-folyadekok-nyomasa.html">folyadék nyomásából</a>),</li>
+  <li>hogyan számolhatjuk ki: <strong>Arkhimédész törvénye</strong>,</li>
+  <li>mikor úszik, mikor lebeg és mikor merül el egy test – és ehhez elég a <a href="L1-mech-01-suruseg.html">sűrűségeket</a> összehasonlítani,</li>
+  <li>hogyan működik a hajó, a tengeralattjáró és a hőlégballon.</li>
+</ul>
+</section>
+
+<section>
+<h2>Kísérlet: a víz alatt „könnyebb” a test</h2>
+<p>Akasszunk egy alumíniumhasábot <a href="L1-mech-04-kolcsonhatas-ero.html">rugós erőmérőre</a>! A hasáb 5 cm magas, térfogata $100\unit{cm^3}$, tömege 270 g. Levegőben az erőmérő $2{,}7\unit{N}$-t mutat: ennyi a hasáb súlya. Most lassan emeljünk alá egy vízzel teli poharat, hogy a hasáb egyre jobban belemerüljön a vízbe.</p>
+
+<figure class="fig" id="f-eromero"><figcaption>1. ábra. Erőmérőre akasztott hasáb merül a vízbe (a poharat egy emelőasztal emeli). Húzd a csúszkát! A $d$ azt mutatja, milyen mélyen van a hasáb alja a vízfelszín alatt. Amíg a hasáb merül, az erőmérő egyre kevesebbet mutat. Ha már teljesen a víz alatt van ($d \ge 5\unit{cm}$), az erőmérő állása nem változik tovább, akármilyen mélyre engedjük.</figcaption></figure>
+<script>
+Fig.make('#f-eromero', { x: [-1.6, 24.4], y: [-0.7, 25.2], width: 540,
+  params: { d: { min: 0, max: 7, value: 3, step: 0.1, label: 'd', unit: 'cm', format: v => huTxt(v, 1) } } }, (f, p) => {
+  const X = 4.5, Ytop = 24;
+  const Vbe = 20 * Math.min(p.d, 5);          // bemerülő térfogat, cm³ (alapterület 20 cm²)
+  const Ff = Vbe / 100, F = 2.7 - Ff;         // 100 cm³ víz súlya 1 N
+  // állvány
+  f.ground([-1.6, 0], [10, 0]);
+  f.rect([-1.4, 0], 1.4, 0.3, { fill: 'gray', fillOpacity: 0.4, width: 1.4 });
+  f.line([-0.7, 0.3], [-0.7, Ytop + 0.35], { width: 3, color: 'gray' });
+  f.line([-0.7, Ytop + 0.35], [X + 0.4, Ytop + 0.35], { width: 3, color: 'gray' });
+  f.line([X, Ytop + 0.35], [X, Ytop], { width: 1.6 });
+  const hook = dyn(f, X, Ytop, F);
+  // fonál és hasáb
+  const bt = hook[1] - 0.22 - 1.3, bb = bt - 5;
+  f.line([X, hook[1] - 0.22], [X, bt], { width: 1.2 });
+  f.rect([X - 2, bb], 4, 5, { fill: 'gray', fillOpacity: 0.5, width: 1.6 });
+  // pohár a vízzel, emelőasztal
+  const level = bb + p.d, h0 = 8, rise = Vbe / 81, B0 = level - h0 - rise;
+  f.rect([0, B0], 9, h0 + rise, { fill: 'blue', fillOpacity: 0.2, color: 'none' });
+  f.line([0, level], [9, level], { color: 'blue', width: 1.5 });
+  f.polyline([[0, B0 + 10], [0, B0], [9, B0], [9, B0 + 10]], { width: 2 });
+  f.rect([0.6, 0], 7.8, 0.3, { fill: 'gray', fillOpacity: 0.4, width: 1.3 });
+  f.rect([0.6, B0 - 0.3], 7.8, 0.3, { fill: 'gray', fillOpacity: 0.4, width: 1.3 });
+  f.line([1.2, 0.3], [7.8, B0 - 0.3], { width: 1.3, color: 'muted' });
+  f.line([7.8, 0.3], [1.2, B0 - 0.3], { width: 1.3, color: 'muted' });
+  // kijelzés
+  const tx = 10.6;
+  f.text([tx, 22.6], '\\text{levegőben:}', { anchor: 'e', size: 14, color: 'muted' });
+  f.text([tx, 21.3], '2{,}70\\unit{N}', { anchor: 'e', size: 16, color: 'muted' });
+  f.text([tx, 19.3], '\\text{az erőmérő most:}', { anchor: 'e', size: 14 });
+  f.text([tx, 18.0], hu(F, 2) + '\\unit{N}', { anchor: 'e', size: 16, color: 'red' });
+  f.text([tx, 16.0], '\\text{a különbség:}', { anchor: 'e', size: 14 });
+  f.text([tx, 14.7], hu(Ff, 2) + '\\unit{N}', { anchor: 'e', size: 16, color: 'blue' });
+  f.text([tx, 12.7], '\\text{bemerülő térfogat:}', { anchor: 'e', size: 14 });
+  f.text([tx, 11.4], hu(Vbe, 0) + '\\unit{cm^3}', { anchor: 'e', size: 16 });
+});
+</script>
+
+<p>Mit tapasztalunk?</p>
+<ul>
+  <li>Amint a hasáb alja hozzáér a vízhez, és merülni kezd, <strong>az erőmérő kevesebbet mutat</strong>.</li>
+  <li>Minél nagyobb része merül a víz alá, annál kevesebbet mutat. Minden $10\unit{cm^3}$ újabb bemerülő térfogatra $0{,}1\unit{N}$-nal kevesebbet.</li>
+  <li>Teljesen a víz alatt az erőmérő $1{,}7\unit{N}$-t mutat, $1\unit{N}$-nal kevesebbet, mint levegőben. Ha ezután még mélyebbre engedjük (de nem ér le az aljára), <strong>az állás már nem változik</strong>.</li>
+</ul>
+<p>Ábrázoljuk a mérést <a href="L1-mat-02-aranyossag-grafikon.html">grafikonon</a>! A vízszintes tengelyen a $d$ bemerülési mélység, a függőlegesen az erőmérő állása van.</p>
+
+<figure class="fig" id="f-grafikon"><figcaption>2. ábra. Az erőmérő $F$ állása a $d$ bemerülési mélység függvényében. Amíg a hasáb merül ($0 \le d \le 5\unit{cm}$), a grafikon egyenes: minden centiméter merülés 0,2 newtonnal csökkenti az állást. A hasáb alapterülete $20\unit{cm^2}$, tehát 1 cm merülés $20\unit{cm^3}$ újabb bemerülő térfogatot jelent. Teljes bemerülés után a grafikon vízszintes: az állás már nem függ a mélységtől. Húzd a csúszkát!</figcaption></figure>
+<script>
+Fig.make('#f-grafikon', { x: [-1.3, 8.6], y: [-0.55, 3.55], width: 480, height: 300,
+  params: { d: { min: 0, max: 7, value: 3, step: 0.1, label: 'd', unit: 'cm', format: v => huTxt(v, 1) } } }, (f, p) => {
+  const F = d => 2.7 - 0.2 * Math.min(d, 5);
+  f.axes({ xticks: 1, yticks: 0.5, grid: true, xlabel: 'd\\,(\\mathrm{cm})', ylabel: 'F\\,(\\mathrm{N})', xrange: [0, 8], yrange: [0, 3.3] });
+  f.line([5, 0], [5, 3.3], { color: 'muted', width: 1.2, dash: '5 4' });
+  f.plot(F, { domain: [0, 7], color: 'red', width: 2.5 });
+  const P = [p.d, F(p.d)];
+  f.line([P[0], 0], P, { color: 'muted', width: 1, dash: '3 3' });
+  f.line([0, P[1]], P, { color: 'muted', width: 1, dash: '3 3' });
+  f.point(P, { color: 'red', r: 5 });
+  f.text([2.5, 1.0], '\\text{merül}', { anchor: 'c', size: 14, color: 'muted', bg: true });
+  f.text([6.2, 1.25], '\\text{teljesen}', { anchor: 'c', size: 14, color: 'muted', bg: true });
+  f.text([6.2, 0.85], '\\text{a víz alatt}', { anchor: 'c', size: 14, color: 'muted', bg: true });
+  f.text([P[0], P[1]], hu(F(p.d), 2) + '\\unit{N}', { anchor: 'ne', size: 15, color: 'red', offset: 8, bg: true });
+});
+</script>
+
+<p>A hasáb tömege nem változott, a Föld ugyanúgy vonzza, mint eddig. Akkor miért mutat kevesebbet az erőmérő? Csak egy magyarázat lehetséges: <strong>a víz felfelé nyomja a hasábot</strong>, és így az erőmérőnek kevesebbet kell tartania.</p>
+
+<div class="box def" data-title="Felhajtóerő">
+<p>A folyadékba (vagy gázba) merülő testre a folyadék <strong>függőlegesen felfelé</strong> irányuló erővel hat. Ezt az erőt <strong>felhajtóerőnek</strong> nevezzük. Jele: $F_\text{f}$, mértékegysége a newton ($\mathrm{N}$).</p>
+</div>
+
+<p>Nézzük meg, milyen erők hatnak a víz alatt lógó hasábra! Három erő hat rá:</p>
+<ul>
+  <li>a <span style="color:var(--fig-red)">gravitációs erő</span> $F_\text{g}$ lefelé (a Föld vonzza),</li>
+  <li>a <span style="color:var(--fig-blue)">felhajtóerő</span> $F_\text{f}$ felfelé (a víz nyomja),</li>
+  <li>a fonál ereje $F_\text{r}$ felfelé (az erőmérő rugója húzza). Ezt mutatja az erőmérő.</li>
+</ul>
+
+<figure class="fig" id="f-harom"><figcaption>3. ábra. Erők a víz alatt lógó hasábon. A hasáb nyugalomban van, ezért a felfelé mutató erők együtt éppen akkorák, mint a lefelé mutató: $F_\text{r} + F_\text{f} = F_\text{g}$.</figcaption></figure>
+<script>
+Fig.make('#f-harom', { x: [-0.8, 16.5], y: [-0.7, 11.2], width: 480 }, f => {
+  const k = 1.3;                                   // 1 N ↔ 1,3 egység
+  f.polyline([[0, 9.4], [0, 0], [8, 0], [8, 9.4]], { width: 2 });
+  f.line([4, 5.5], [4, 10.6], { width: 1.2 });
+  f.circle([4, 10.85], 0.22, { width: 1.6 });
+  f.text([4, 10.85], '\\text{az erőmérőhöz}', { anchor: 'e', size: 13, color: 'muted', offset: 10 });
+  f.rect([2.5, 2.5], 3, 3, { fill: 'gray', fillOpacity: 0.5, width: 1.6 });
+  f.rect([0, 0], 8, 8.4, { fill: 'blue', fillOpacity: 0.2, color: 'none' });
+  f.line([0, 8.4], [8, 8.4], { color: 'blue', width: 1.5 });
+  f.point([4, 4], { r: 3 });
+  f.arrow([4, 4], [4, 4 - 2.7 * k], { color: 'red', width: 3, label: 'F_\\text{g}', labelAt: 'e' });
+  f.arrow([4, 4], [4, 4 + 1.0 * k], { color: 'blue', width: 3, label: 'F_\\text{f}', labelAt: 'w', at: 0.45 });
+  f.arrow([4, 5.5], [4, 5.5 + 1.7 * k], { color: 'green', width: 3, label: 'F_\\text{r}', labelAt: 'e' });
+  f.text([9.5, 6.0], 'F_\\text{g} = 2{,}7\\unit{N}', { anchor: 'e', color: 'red', size: 16 });
+  f.text([9.5, 4.5], 'F_\\text{f} = 1{,}0\\unit{N}', { anchor: 'e', color: 'blue', size: 16 });
+  f.text([9.5, 3.0], 'F_\\text{r} = 1{,}7\\unit{N}', { anchor: 'e', color: 'green', size: 16 });
+});
+</script>
+
+<p>A hasáb nyugalomban van, tehát <a href="L1-mech-05-eredo-ero-surlodas.html">egyensúlyban</a>: a rá ható erők eredője nulla. A felfelé ható két erő összege egyenlő a lefelé hatóval: $F_\text{r} + F_\text{f} = F_\text{g}$. Ebből a felhajtóerő:</p>
+$$F_\text{f} = F_\text{g} - F_\text{r} = 2{,}7\unit{N} - 1{,}7\unit{N} = 1\unit{N}.$$
+<div class="box law" data-title="A felhajtóerő mérése">
+<p>A felhajtóerő egyenlő azzal, amennyivel kevesebbet mutat az erőmérő folyadékban, mint levegőben:</p>
+$$F_\text{f} = F_\text{levegőben} - F_\text{folyadékban}.$$
+</div>
+
+<div class="box warn">
+<p>„A vízben a test tömege kisebb lesz, vagy a Föld gyengébben vonzza.” Nem! A test tömege és a rá ható gravitációs erő ($F_\text{g}$) a vízben is ugyanannyi. Csak <em>egy újabb erő</em> lép fel: a víz felfelé nyomja a testet. Ezért a test kisebb erővel húzza a felfüggesztést, és az erőmérő kevesebbet mutat.</p>
+<p>A <a href="L1-mech-04-kolcsonhatas-ero.html">súly</a> az az erő, amellyel a test a felfüggesztést húzza. A vízben tehát a test <em>súlya</em> valóban kisebb, de a <em>tömege</em> és a rá ható <em>gravitációs erő</em> nem változik. Az uszodában sem azért könnyebb felemelni a barátodat, mert kisebb lett a tömege, vagy mert a Föld gyengébben vonzza, hanem azért, mert a víz is emeli.</p>
+</div>
+
+<h3>Mitől függ a felhajtóerő?</h3>
+<p>Ismételjük meg a mérést más testekkel és más folyadékkal is! A testeket mindig teljesen a folyadék alá merítjük.</p>
+<p>(Az erőmérő által mutatott értékek newtonban.)</p>
+<table>
+<tr><th>test, folyadék</th><th>levegő&shy;ben</th><th>folya&shy;dékban</th><th>különb&shy;ség</th></tr>
+<tr><td>alumínium, 100 cm³; víz</td><td>2,7</td><td>1,7</td><td>1,0</td></tr>
+<tr><td>vas, 100 cm³; víz</td><td>7,8</td><td>6,8</td><td>1,0</td></tr>
+<tr><td>alumínium, 200 cm³; víz</td><td>5,4</td><td>3,4</td><td>2,0</td></tr>
+<tr><td>alumínium, 100 cm³; tömény sós víz (1,2 g/cm³)</td><td>2,7</td><td>1,5</td><td>1,2</td></tr>
+</table>
+<p>A táblázatból három fontos dolgot olvashatunk ki:</p>
+<ol>
+  <li>Az azonos térfogatú alumínium- és vasdarabra <strong>ugyanakkora</strong> felhajtóerő hat, pedig a vas majdnem háromszor nehezebb. A felhajtóerő tehát <strong>nem függ a test anyagától</strong>.</li>
+  <li>Kétszer akkora térfogatú testre kétszer akkora felhajtóerő hat: a felhajtóerő <strong>egyenesen arányos a bemerülő térfogattal</strong>.</li>
+  <li>Sűrűbb folyadékban nagyobb a felhajtóerő: a felhajtóerő <strong>függ a folyadék sűrűségétől</strong>.</li>
+</ol>
+</section>
+
+<section>
+<h2>Honnan jön a felhajtóerő?</h2>
+<p>A <a href="L1-mech-07-folyadekok-nyomasa.html">folyadékok nyomásáról</a> tanultuk, hogy a folyadék nyomása a mélységgel nő ($p = \rho\cdot g\cdot h$), és a nyomás minden irányban hat. Merítsünk egy kockát a vízbe, és nézzük meg, hogyan nyomja a víz a kocka hat lapját!</p>
+
+<figure class="fig" id="f-kocka"><figcaption>4. ábra. Egy 10 cm élű kocka a vízben. A nyilak hossza a nyomással arányos. A felső lapot a víz lefelé nyomja (<span style="color:var(--fig-red)">piros</span>), az alsót felfelé (<span style="color:var(--fig-blue)">kék</span>). Az oldallapokra ható nyomóerők (szürke) páronként kiegyenlítik egymást. Húzd a csúszkát! A kocka mélyebbre kerül, mindkét lapra nagyobb erő hat – de a különbségük mindig 10&nbsp;N marad.</figcaption></figure>
+<script>
+Fig.make('#f-kocka', { x: [-0.4, 22], y: [-2.9, 10.2], width: 560,
+  params: { h: { min: 0, max: 30, value: 20, step: 1, label: 'h_1', unit: 'cm' } } }, (f, p) => {
+  const S = 9, sc = 0.75;                       // vízfelszín (y), nyíl: egység / kPa; 1 egység = 5 cm
+  const yT = S - p.h / 5, yB = yT - 2, xL = 5, xR = 7;
+  const kPa = y => (S - y) * 5 / 10;            // mélység (cm) → hidrosztatikai nyomás (kPa)
+  f.rect([0.5, -2.4], 11, S + 2.4, { fill: 'blue', fillOpacity: 0.16, color: 'none' });
+  f.line([0.5, S], [11.5, S], { color: 'blue', width: 1.5 });
+  f.polyline([[0.5, S + 0.8], [0.5, -2.4], [11.5, -2.4], [11.5, S + 0.8]], { width: 2 });
+  // mélységskála
+  for (let c = 0; c <= 50; c += 10) {
+    const y = S - c / 5;
+    f.line([0.5, y], [0.9, y], { color: 'muted', width: 1.2 });
+    f.text([0.9, y - 0.05], String(c), { anchor: 'e', size: 12, offset: 3, color: 'muted', bg: true });
+  }
+  f.text([0.5, S + 0.8], 'h\\,(\\mathrm{cm})', { anchor: 'e', size: 13, color: 'muted', offset: 6 });
+  f.line([1.9, yT], [xL, yT], { color: 'muted', width: 1, dash: '3 3' });
+  f.line([1.9, yB], [xL, yB], { color: 'muted', width: 1, dash: '3 3' });
+  // kocka
+  f.rect([xL, yB], 2, 2, { fill: 'gray', fillOpacity: 0.45, width: 1.6 });
+  // nyomásnyilak
+  const L1 = kPa(yT) * sc, L2 = kPa(yB) * sc;
+  for (const x of [5.4, 6, 6.6]) {
+    if (L1 > 0.15) f.arrow([x, yT + L1], [x, yT], { color: 'red', width: 2, head: 8 });
+    f.arrow([x, yB - L2], [x, yB], { color: 'blue', width: 2, head: 8 });
+  }
+  for (const y of [yT - 0.35, yT - 1, yT - 1.65]) {
+    const L = kPa(y) * sc;
+    if (L > 0.15) {
+      f.arrow([xL - L, y], [xL, y], { color: 'gray', width: 1.6, head: 7 });
+      f.arrow([xR + L, y], [xR, y], { color: 'gray', width: 1.6, head: 7 });
+    }
+  }
+  // kijelzés
+  const tx = 12.4, h1 = p.h, h2 = p.h + 10;
+  f.text([tx, 8.6], 'h_1 = ' + h1 + '\\unit{cm}', { anchor: 'e', size: 15, color: 'red' });
+  f.text([tx, 7.4], 'p_1 = ' + (h1 * 100) + '\\unit{Pa}', { anchor: 'e', size: 15, color: 'red' });
+  f.text([tx, 6.2], 'F_1 = ' + h1 + '\\unit{N}', { anchor: 'e', size: 15, color: 'red' });
+  f.text([tx, 4.4], 'h_2 = ' + h2 + '\\unit{cm}', { anchor: 'e', size: 15, color: 'blue' });
+  f.text([tx, 3.2], 'p_2 = ' + (h2 * 100) + '\\unit{Pa}', { anchor: 'e', size: 15, color: 'blue' });
+  f.text([tx, 2.0], 'F_2 = ' + h2 + '\\unit{N}', { anchor: 'e', size: 15, color: 'blue' });
+  f.text([tx, 0.0], 'F_2 - F_1 = 10\\unit{N}', { anchor: 'e', size: 16, color: 'green' });
+});
+</script>
+
+<p>Számoljunk! A kocka éle $a = 10\unit{cm}$, egy lapjának területe $A = 10\unit{cm}\cdot 10\unit{cm} = 100\unit{cm^2} = 0{,}01\unit{m^2}$. Legyen a felső lap $h_1 = 20\unit{cm} = 0{,}2\unit{m}$ mélyen, ekkor az alsó lap $h_2 = 30\unit{cm} = 0{,}3\unit{m}$ mélyen van. A víz sűrűsége $\rho = 1000\unit{kg/m^3}$, és $g \approx 10\unit{N/kg}$.</p>
+<ul>
+  <li><strong>Oldallapok:</strong> a szemközti oldallapok ugyanolyan mélyen vannak, ezért ugyanakkora erővel nyomja őket a víz, ellentétes irányban. Ezek az erők kiegyenlítik egymást.</li>
+  <li><strong>Felső lap:</strong> a nyomás $p_1 = \rho\cdot g\cdot h_1 = 1000\unit{kg/m^3}\cdot 10\unit{N/kg}\cdot 0{,}2\unit{m} = 2000\unit{Pa}$. A lefelé nyomó erő <a href="L1-mech-06-nyomas.html">a nyomás és a terület szorzata</a>: $F_1 = p_1\cdot A = 2000\unit{Pa}\cdot 0{,}01\unit{m^2} = 20\unit{N}$.</li>
+  <li><strong>Alsó lap:</strong> $p_2 = 1000\unit{kg/m^3}\cdot 10\unit{N/kg}\cdot 0{,}3\unit{m} = 3000\unit{Pa}$, a felfelé nyomó erő $F_2 = p_2\cdot A = 30\unit{N}$.</li>
+</ul>
+<p>Az alsó lapot nagyobb erő nyomja felfelé, mint amekkora a felsőt lefelé, mert az alsó lap mélyebben van. A kettő különbsége a felhajtóerő:</p>
+$$F_\text{f} = F_2 - F_1 = 30\unit{N} - 20\unit{N} = 10\unit{N}.$$
+<p>Érdekes: a kocka térfogata $1\unit{dm^3} = 1$ liter. Ennyi víz tömege 1 kg, súlya éppen $10\unit{N}$. <strong>A felhajtóerő ugyanakkora, mint a kocka helyére férő víz súlya!</strong></p>
+
+<h3>Miért nem függ a mélységtől?</h3>
+<p>Ha a kockát mélyebbre visszük, mindkét lapra nagyobb erő hat, de mindkettő ugyanannyival nő. A két lap közti mélységkülönbség mindig $a = 10\unit{cm}$, ezért az alsó lapon a nyomás mindig annyival nagyobb, mint egy 10 cm magas vízoszlop nyomása: $\rho\cdot g\cdot a = 1000\unit{Pa}$. Az erők különbsége ezért mindig:</p>
+$$F_\text{f} = (p_2 - p_1)\cdot A = \rho\cdot g\cdot a\cdot A.$$
+<p>Az $a\cdot A$ (él × alapterület) éppen a kocka térfogata, $V$. Így:</p>
+$$F_\text{f} = \rho\cdot g\cdot V.$$
+<p>Ebben nincs benne a mélység! A felhajtóerő csak a folyadék sűrűségétől ($\rho$) és a bemerült test térfogatától ($V$) függ. Ezt láttuk a kísérletben is.</p>
+
+<div class="box note">
+<p><strong>És a légnyomás?</strong> A víz felszínét a levegő is nyomja, kb. $100\unit{kPa}$-lal (<a href="L1-mech-08-legnyomas.html">légnyomás</a>). Ez a nyomás a víz minden pontjára továbbterjed, tehát a felső és az alsó lapra is ugyanannyival növeli a nyomást. A különbségükön ezért nem változtat, a felhajtóerőt nem befolyásolja.</p>
+</div>
+
+<div class="box warn">
+<p>„Minél mélyebben van a test, annál nagyobb rá a felhajtóerő.” Nem! A mélyben a nyomás nagyobb, de a test alját és tetejét is nagyobb erő nyomja, és a kettő <em>különbsége</em> nem változik. Ha a test már teljesen a víz alatt van, a felhajtóerő a mélységtől független (2. és 4. ábra).</p>
+</div>
+</section>
+
+<section>
+<h2>Arkhimédész törvénye</h2>
+<p>Amit a kockán kiszámoltunk, minden testre és minden folyadékra (sőt gázra) igaz. Ha a test csak részben merül a folyadékba, akkor csak a bemerülő része számít.</p>
+
+<div class="box law" data-title="Arkhimédész törvénye">
+<p>A folyadékba (vagy gázba) merülő testre <strong>felhajtóerő</strong> hat, amely <strong>egyenlő a test által kiszorított folyadék (gáz) súlyával</strong>:</p>
+$$F_\text{f} = \rho_\text{f}\cdot g\cdot V_\text{be}.$$
+<p>Itt $\rho_\text{f}$ a <strong>folyadék</strong> sűrűsége (és nem a testé!), $V_\text{be}$ a test <strong>bemerülő részének</strong> térfogata, $g\approx 10\unit{N/kg}$.</p>
+</div>
+
+<p>Miért „a kiszorított folyadék súlya”? A test ott van, ahol különben folyadék lenne: a $V_\text{be}$ térfogatú részével „kiszorítja” a folyadékot a helyéről. A kiszorított folyadék tömege $m = \rho_\text{f}\cdot V_\text{be}$ (<a href="L1-mech-01-suruseg.html">sűrűség</a> × térfogat), súlya pedig $m\cdot g = \rho_\text{f}\cdot V_\text{be}\cdot g$. (A helyén nyugvó víz súlya ugyanakkora, mint a rá ható gravitációs erő.) Ez éppen a képlet.</p>
+<p>A mértékegységeket is ellenőrizhetjük: ha a sűrűség $\mathrm{kg/m^3}$-ben, a térfogat $\mathrm{m^3}$-ben van, akkor</p>
+$$\frac{\mathrm{kg}}{\mathrm{m^3}}\cdot\frac{\mathrm{N}}{\mathrm{kg}}\cdot\mathrm{m^3} = \mathrm{N}.$$
+<p>Ha a test teljesen a folyadékba merül, akkor $V_\text{be}$ a test teljes térfogata.</p>
+
+<h3>Miért igaz bármilyen alakú testre?</h3>
+<p>A kockánál könnyű volt számolni. Mi a helyzet egy szabálytalan alakú kővel? Egy ügyes gondolatkísérlettel ezt is megérthetjük, számolás nélkül.</p>
+<p>Képzeljünk el a víz belsejében egy ugyanolyan alakú „vízcsomagot”, mint a kő – mintha egy vékony, súlytalan hártyával körberajzolnánk. Ez a víz nyugalomban van: nem süllyed le és nem emelkedik fel, hiszen körülötte is ugyanolyan víz van. A rá ható erők egyensúlyban vannak, tehát a környező víz pontosan akkora erővel nyomja felfelé, mint amekkora gravitációs erő a vízcsomagra hat.</p>
+<p>Most tegyük a kő a vízcsomag helyére! A környező víz <em>ugyanúgy</em> nyomja a kő felszínét, mint előtte a vízcsomagét, hiszen a víz nem „tudja”, mi van a hártyán belül. A kőre tehát ugyanakkora felhajtóerő hat, mint a vízcsomagra: amekkora gravitációs erő a kiszorított vízre hatott. Röviden ezt mondjuk úgy, hogy a felhajtóerő egyenlő a kiszorított víz súlyával.</p>
+
+<figure class="fig" id="f-helyettesito"><figcaption>5. ábra. Gondolatkísérlet. Balra: a vízben körberajzolt, kő alakú vízcsomag. A környező víz nyomóerői (szürke nyilak) együtt akkora felhajtóerőt adnak (<span style="color:var(--fig-blue)">kék</span>), mint a vízcsomagra ható gravitációs erő ($F_\text{g,víz}$, <span style="color:var(--fig-red)">piros</span>), ezért a vízcsomag nem mozdul. Jobbra: a vízcsomag helyén egy ugyanolyan alakú kő. A környező víz ugyanúgy nyomja, a felhajtóerő ugyanakkora, de a kőre ható gravitációs erő nagyobb, ezért a kő lesüllyed.</figcaption></figure>
+<script>
+Fig.make('#f-helyettesito', { x: [-0.3, 14.3], y: [-0.5, 8.3], width: 540 }, f => {
+  const V = Fig.V, S = 7.2;
+  const R = th => 1.5 * (1 + 0.13 * Math.sin(3 * th + 0.5) + 0.08 * Math.cos(2 * th));
+  const shape = c => { const pts = []; for (let i = 0; i < 120; i++) { const t = i / 120 * 2 * Math.PI; pts.push(V.add(c, V.polar(R(t), t * 180 / Math.PI))); } return pts; };
+  f.rect([0, 0], 14, S, { fill: 'blue', fillOpacity: 0.16, color: 'none' });
+  f.line([0, S], [14, S], { color: 'blue', width: 1.5 });
+  f.ground([0, 0], [14, 0]);
+  const draw = (c, stone) => {
+    const pts = shape(c);
+    if (stone) f.polygon(pts, { fill: 'gray', fillOpacity: 0.6, width: 1.6 });
+    else f.polygon(pts, { fill: 'blue', fillOpacity: 0.25, color: 'blue', width: 1.5, dash: '5 4' });
+    for (let i = 0; i < 12; i++) {
+      const deg = 15 + 30 * i, t = deg * Math.PI / 180;
+      // a felület normálisa (közelítőleg) numerikusan
+      const P0 = V.add(c, V.polar(R(t), deg)), P1 = V.add(c, V.polar(R(t + 0.01), deg + 0.573));
+      const tan = V.norm(V.sub(P1, P0)), n = [tan[1], -tan[0]];   // kifelé mutató normális
+      const L = 0.25 + 0.16 * (S - P0[1]);
+      f.arrow(V.add(P0, V.mul(n, L)), P0, { color: 'gray', width: 1.5, head: 7 });
+    }
+    f.point(c, { r: 3 });
+    f.arrow(c, [c[0], c[1] + 1.2], { color: 'blue', width: 3, label: 'F_\\text{f}', labelAt: 'w', at: 0.55 });
+    if (stone) f.arrow(c, [c[0], c[1] - 2.3], { color: 'red', width: 3, label: 'F_\\text{g}', labelAt: 'e' });
+    else f.arrow(c, [c[0], c[1] - 1.2], { color: 'red', width: 3, dash: '6 4', label: 'F_\\text{g,víz}', labelAt: 'e' });
+  };
+  draw([3.6, 3.9], false);
+  draw([10.4, 3.9], true);
+  f.text([3.6, 0.7], '\\text{vízcsomag}', { anchor: 'c', size: 14, color: 'blue' });
+  f.text([10.4, 0.7], '\\text{kő}', { anchor: 'c', size: 14 });
+});
+</script>
+
+<h3>A törvény ellenőrzése méréssel</h3>
+<p>Arkhimédész törvényét egy <strong>kiöntőcsöves edénnyel</strong> ellenőrizhetjük. Az edényt a kiöntőcső szintjéig töltjük vízzel. Ha a testet belemerítjük, a kiszorított víz a csövön át egy kis pohárba folyik. A kifolyt víz térfogata egyenlő a test bemerülő térfogatával.</p>
+
+<figure class="fig" id="f-tulfolyo"><figcaption>6. ábra. A kiöntőcsöves edényből annyi víz folyik ki, amennyi a test bemerülő térfogata: itt $100\unit{cm^3}$, azaz 100 g. Ennek súlya $1\unit{N}$, éppen annyi, amennyivel kevesebbet mutat az erőmérő, mint levegőben. A felhajtóerő tehát egyenlő a kiszorított víz súlyával.</figcaption></figure>
+<script>
+Fig.make('#f-tulfolyo', { x: [-1.6, 19], y: [-0.6, 17.6], width: 520 }, f => {
+  const X = 3.5, Ytop = 16.76;
+  f.ground([-1.6, 0], [15.5, 0]);
+  f.rect([-1.4, 0], 1.4, 0.3, { fill: 'gray', fillOpacity: 0.4, width: 1.4 });
+  f.line([-0.7, 0.3], [-0.7, Ytop + 0.35], { width: 3, color: 'gray' });
+  f.line([-0.7, Ytop + 0.35], [X + 0.4, Ytop + 0.35], { width: 3, color: 'gray' });
+  f.line([X, Ytop + 0.35], [X, Ytop], { width: 1.6 });
+  const hook = dyn(f, X, Ytop, 1.7);
+  f.line([X, hook[1] - 0.22], [X, 6], { width: 1.2 });
+  // kiöntőcsöves edény
+  f.rect([X - 1.5, 3], 3, 3, { fill: 'gray', fillOpacity: 0.5, width: 1.6 });
+  f.rect([0.2, 0], 6.6, 8, { fill: 'blue', fillOpacity: 0.2, color: 'none' });
+  f.line([0.2, 8], [6.8, 8], { color: 'blue', width: 1.5 });
+  f.polyline([[0.2, 10], [0.2, 0], [6.8, 0], [6.8, 7.75]], { width: 2 });
+  f.polyline([[6.8, 8.25], [6.8, 10]], { width: 2 });
+  f.line([6.8, 7.75], [8.6, 7.05], { width: 2 });
+  f.line([6.8, 8.25], [8.75, 7.5], { width: 2 });
+  // csepegő víz
+  for (const [x, y] of [[9.1, 6.9], [9.4, 6.1], [9.6, 5.3], [9.75, 4.5]]) f.point([x, y], { r: 3, color: 'blue' });
+  // mérleg és felfogópohár
+  f.rect([8.0, 0], 5.4, 1.0, { fill: 'gray', fillOpacity: 0.3, width: 1.5 });
+  f.text([10.7, 0.5], '100\\unit{g}', { anchor: 'c', size: 13 });
+  f.rect([8.6, 1.0], 4.2, 1.5, { fill: 'blue', fillOpacity: 0.2, color: 'none' });
+  f.line([8.6, 2.5], [12.8, 2.5], { color: 'blue', width: 1.5 });
+  f.polyline([[8.6, 4.2], [8.6, 1.0], [12.8, 1.0], [12.8, 4.2]], { width: 2 });
+  // feliratok
+  f.text([5.2, 15.4], '\\text{levegőben: } 2{,}7\\unit{N}', { anchor: 'e', size: 14, color: 'muted' });
+  f.text([5.2, 14.0], '\\text{vízben: } 1{,}7\\unit{N}', { anchor: 'e', size: 14, color: 'red' });
+  f.text([5.2, 12.6], 'F_\\text{f} = 1\\unit{N}', { anchor: 'e', size: 15, color: 'blue' });
+  f.text([10.3, 6.4], '\\text{kifolyt víz:}', { anchor: 'e', size: 14 });
+  f.text([10.3, 5.3], '100\\unit{cm^3},\\ G = 1\\unit{N}', { anchor: 'e', size: 14, color: 'blue' });
+});
+</script>
+
+<p>Az iskolában gyakran egy <strong>Arkhimédész-féle hengerpárral</strong> mutatják be ugyanezt: egy tömör henger pontosan belefér egy üreges hengerbe (vödörbe). Az erőmérőre a vödröt, alá a tömör hengert akasztjuk. Ha a tömör hengert vízbe merítjük, az erőmérő kevesebbet mutat. Ha ezután a vödröt színültig töltjük vízzel – vagyis pontosan a henger térfogatának megfelelő vizet töltünk bele –, az erőmérő ismét az eredeti értéket mutatja (7. ábra). A vödörbe töltött víz térfogata ugyanakkora, mint a hengeré, vagyis éppen annyi, amennyi vizet a henger kiszorít. Ennek a víznek a súlya pontosan „visszapótolja” a felhajtóerőt.</p>
+
+<figure class="fig" id="f-hengerpar"><figcaption>7. ábra. Arkhimédész-féle hengerpár. Húzd a csúszkát! 1. állás: a vödör és alatta a tömör henger levegőben lóg, az erőmérő $2{,}7\unit{N}$-t mutat. 2. állás: a poharat felemeljük, a henger teljesen a víz alá merül. A $100\unit{cm^3}$-es hengerre $1\unit{N}$ felhajtóerő hat, az erőmérő $1{,}7\unit{N}$-t mutat. 3. állás: a vödröt színültig töltjük vízzel. A vödörbe éppen $100\unit{cm^3}$ víz fér, ennek súlya $1\unit{N}$, így az erőmérő ismét $2{,}7\unit{N}$-t mutat.</figcaption></figure>
+<script>
+(() => {
+  const nev = ['levegőben', 'a henger vízben', 'a vödör tele vízzel'];
+  Fig.make('#f-hengerpar', { x: [-1.6, 19.6], y: [-0.7, 25.8], width: 480,
+    params: { s: { min: 0, max: 2, value: 1, step: 1, label: '\\text{állás}', format: v => (v + 1) + '. ' + nev[v] } } }, (f, p) => {
+    const X = 4.5, Ytop = 24.5, s = Math.round(p.s);
+    const F = s === 1 ? 1.7 : 2.7;
+    // állvány
+    f.ground([-1.6, 0], [9.5, 0]);
+    f.rect([-1.4, 0], 1.4, 0.3, { fill: 'gray', fillOpacity: 0.4, width: 1.4 });
+    f.line([-0.7, 0.3], [-0.7, Ytop + 0.35], { width: 3, color: 'gray' });
+    f.line([-0.7, Ytop + 0.35], [X + 0.4, Ytop + 0.35], { width: 3, color: 'gray' });
+    f.line([X, Ytop + 0.35], [X, Ytop], { width: 1.6 });
+    const hook = dyn(f, X, Ytop, F, { rod: 3 });
+    // vödör (felül nyitott), fül
+    const vt = hook[1] - 1.5, vb = vt - 3.2, vl = X - 1.5, vr = X + 1.5;
+    f.line([X, hook[1] - 0.22], [vl, vt], { width: 1.2 });
+    f.line([X, hook[1] - 0.22], [vr, vt], { width: 1.2 });
+    if (s === 2) {
+      f.rect([vl, vb], 3, 3.2, { fill: 'blue', fillOpacity: 0.35, color: 'none' });
+      f.line([vl, vt], [vr, vt], { color: 'blue', width: 1.5 });
+    }
+    f.polyline([[vl, vt], [vl, vb], [vr, vb], [vr, vt]], { width: 2 });
+    // tömör henger a vödör alján
+    const ht = vb - 3.2, hb = ht - 3;
+    f.line([X, vb], [X, ht], { width: 1.2 });
+    f.rect([X - 1.35, hb], 2.7, 3, { fill: 'gray', fillOpacity: 0.55, width: 1.6 });
+    // pohár a vízzel, emelőasztal
+    const B0 = s === 0 ? 0.6 : 5.1, depth = s === 0 ? 4.6 : 6.0, level = B0 + depth;
+    f.rect([1.5, B0], 6, depth, { fill: 'blue', fillOpacity: 0.2, color: 'none' });
+    f.line([1.5, level], [7.5, level], { color: 'blue', width: 1.5 });
+    f.polyline([[1.5, B0 + 6.8], [1.5, B0], [7.5, B0], [7.5, B0 + 6.8]], { width: 2 });
+    f.rect([1.8, 0], 5.4, 0.3, { fill: 'gray', fillOpacity: 0.4, width: 1.3 });
+    f.rect([1.8, B0 - 0.3], 5.4, 0.3, { fill: 'gray', fillOpacity: 0.4, width: 1.3 });
+    f.line([2.3, 0.3], [6.7, B0 - 0.3], { width: 1.3, color: 'muted' });
+    f.line([6.7, 0.3], [2.3, B0 - 0.3], { width: 1.3, color: 'muted' });
+    // feliratok
+    f.text([vr, vt - 1.6], '\\text{vödör}', { anchor: 'e', size: 13, color: 'muted', offset: 6 });
+    f.text([X + 1.35, hb + 1.5], '\\text{henger}', { anchor: 'e', size: 13, color: 'muted', offset: 6, bg: true });
+    const tx = 10.2;
+    f.text([tx, 22.0], '\\text{' + (s + 1) + '. ' + nev[s] + '}', { anchor: 'e', size: 15 });
+    f.text([tx, 20.4], '\\text{az erőmérő:}', { anchor: 'e', size: 14 });
+    f.text([tx, 19.1], hu(F, 1) + '\\unit{N}', { anchor: 'e', size: 16, color: 'red' });
+    if (s >= 1) {
+      f.text([tx, 17.1], '\\text{felhajtóerő:}', { anchor: 'e', size: 14 });
+      f.text([tx, 15.8], 'F_\\text{f} = 1\\unit{N}', { anchor: 'e', size: 16, color: 'blue' });
+    }
+    if (s === 2) {
+      f.text([tx, 13.8], '\\text{víz a vödörben:}', { anchor: 'e', size: 14 });
+      f.text([tx, 12.5], '100\\unit{cm^3},\\ 1\\unit{N}', { anchor: 'e', size: 16, color: 'blue' });
+    }
+  });
+})();
+</script>
+
+<div class="box history">
+<p><strong>Arkhimédész</strong> (kb. i. e. 287–212) a szicíliai Szürakuszai városában élt, az ókor egyik legnagyobb matematikusa és mérnöke volt. A legenda szerint Hierón király megbízta, derítse ki, hogy tiszta aranyból készült-e a koronája. A megoldás a fürdőkádban jutott eszébe, amikor észrevette, hogy a víz szintje megemelkedik, ahogy belemerül. Állítólag annyira megörült, hogy ruha nélkül szaladt végig az utcán, és azt kiáltotta: „Heuréka!” – „Megtaláltam!”. A korona sűrűségének vizsgálatát a <a href="L1-mech-01-suruseg.html">sűrűségről szóló leckében</a> már láttuk; a 6. gyakorló feladatban erőmérővel is elvégezzük.</p>
+</div>
+
+<div class="box example" data-title="Betontömb a vízben">
+<p>Egy $1\unit{dm^3}$ térfogatú betontömb a tó fenekén fekszik. Mekkora erővel tudjuk a víz alatt felemelni, és mekkorával a vízből kiemelve? A beton sűrűsége $2400\unit{kg/m^3}$.</p>
+<p><strong>Megoldás.</strong> Váltsuk át a térfogatot: $V = 1\unit{dm^3} = 0{,}001\unit{m^3}$. A tömb tömege $m = \rho\cdot V = 2400\unit{kg/m^3}\cdot 0{,}001\unit{m^3} = 2{,}4\unit{kg}$, a rá ható gravitációs erő $F_\text{g} = 24\unit{N}$.</p>
+<p>A tömb teljesen a víz alatt van, ezért $V_\text{be} = V$:</p>
+$$\begin{aligned} F_\text{f} &= \rho_\text{víz}\cdot g\cdot V_\text{be}\\ &= 1000\unit{\frac{kg}{m^3}}\cdot 10\unit{\frac{N}{kg}}\cdot 0{,}001\unit{m^3}\\ &= 10\unit{N}. \end{aligned}$$
+<p>A víz alatt elég $24\unit{N} - 10\unit{N} = 14\unit{N}$ erővel emelni, a vízből kiemelve viszont már a teljes $24\unit{N}$ kell. Ezért érezzük úgy, hogy a köveket a víz alatt könnyű görgetni, de amint kiemeljük őket, „elnehezednek”.</p>
+</div>
+
+<div class="box example" data-title="Miből van a fémdarab?">
+<p>Egy fémdarab súlya levegőben $5{,}25\unit{N}$. Vízbe merítve az erőmérő $4{,}75\unit{N}$-t mutat. Mekkora a fémdarab sűrűsége? Melyik fém lehet?</p>
+<p><strong>Megoldás.</strong> 1. lépés: a felhajtóerő $F_\text{f} = 5{,}25\unit{N} - 4{,}75\unit{N} = 0{,}5\unit{N}$.</p>
+<p>2. lépés: a térfogat. A felhajtóerő a kiszorított víz súlya, tehát a kiszorított víz súlya $0{,}5\unit{N}$, a tömege $0{,}05\unit{kg} = 50\unit{g}$. Mivel $1\unit{cm^3}$ víz tömege 1 g, ez $50\unit{cm^3}$ víz. A fémdarab teljesen a víz alatt van, így a térfogata is $V = 50\unit{cm^3}$.</p>
+<p>3. lépés: a tömeg. A súly $5{,}25\unit{N}$, tehát $m = 5{,}25\unit{N} : 10\unit{N/kg} = 0{,}525\unit{kg} = 525\unit{g}$.</p>
+<p>4. lépés: a sűrűség:</p>
+$$\rho = \frac{m}{V} = \frac{525\unit{g}}{50\unit{cm^3}} = 10{,}5\unit{\frac{g}{cm^3}}.$$
+<p>A sűrűségtáblázat szerint ez az <strong>ezüst</strong> sűrűsége. Ezzel a módszerrel bármilyen szabálytalan alakú test sűrűségét meghatározhatjuk egyetlen erőmérővel!</p>
+</div>
+
+<div class="box warn">
+<p>Két gyakori hiba a képlet használatakor:</p>
+<ul>
+<li>A képletben a <strong>folyadék</strong> sűrűsége szerepel, nem a testé. Egy vas- és egy alumíniumkocka azonos térfogat mellett ugyanakkora felhajtóerőt kap.</li>
+<li>A $V_\text{be}$ csak a test <strong>bemerülő</strong> részének térfogata. Ha egy fadarab félig áll ki a vízből, csak a víz alatti fele számít.</li>
+</ul>
+<p>És ne feledd: ha a sűrűség $\mathrm{kg/m^3}$-ben van, a térfogatot $\mathrm{m^3}$-ben kell beírni ($1\unit{dm^3} = 0{,}001\unit{m^3}$, $1\unit{cm^3} = 0{,}000\,001\unit{m^3}$).</p>
+</div>
+</section>
+
+<section>
+<h2>Úszik, lebeg vagy elmerül?</h2>
+<p>Engedjünk el egy testet a víz alatt! Két erő hat rá: a gravitációs erő lefelé, a felhajtóerő felfelé. Hogy mi történik, azt a két erő összehasonlítása dönti el.</p>
+<ul>
+  <li>Ha $F_\text{f} \gt F_\text{g}$, az eredő erő felfelé mutat: a test <strong>felemelkedik</strong>. Amikor kiér a felszínre, egy része kiemelkedik a vízből, a bemerülő térfogata – és vele a felhajtóerő – csökken. Akkor áll meg, amikor $F_\text{f} = F_\text{g}$ lesz: ekkor a test <strong>úszik</strong>.</li>
+  <li>Ha $F_\text{f} = F_\text{g}$ akkor is, amikor a test teljesen a víz alatt van, az eredő erő nulla: a test ott marad, ahol elengedtük. Azt mondjuk, a test <strong>lebeg</strong>.</li>
+  <li>Ha $F_\text{f} \lt F_\text{g}$, az eredő erő lefelé mutat: a test <strong>elmerül</strong>, lesüllyed az aljára.</li>
+</ul>
+
+<figure class="fig" id="f-harom-test"><figcaption>8. ábra. Három egyforma méretű test a vízben. Teljesen bemerülve mindháromra ugyanakkora felhajtóerő hatna, hiszen egyforma a térfogatuk. A különbség a gravitációs erőben, vagyis a test sűrűségében van. Balra: a test kisebb sűrűségű a víznél, úszik; csak annyira merül be, hogy $F_\text{f} = F_\text{g}$ legyen. Középen: a test sűrűsége ugyanakkora, mint a vízé, lebeg. Jobbra: a test sűrűbb a víznél, elmerül.</figcaption></figure>
+<script>
+Fig.make('#f-harom-test', { x: [-0.4, 15.4], y: [-2.2, 9.6], width: 560 }, f => {
+  const S = 7, k = 1.6;                       // vízfelszín; nyíl egység / (g/cm³)
+  f.ground([0, 0], [15, 0]);
+  const tests = [
+    { x: 2.5, rho: 0.6, name: '\\text{úszik}', rel: '\\rho_\\text{t} \\lt \\rho_\\text{f}', fill: 'orange' },
+    { x: 7.5, rho: 1.0, name: '\\text{lebeg}', rel: '\\rho_\\text{t} = \\rho_\\text{f}', fill: 'green' },
+    { x: 12.5, rho: 2.0, name: '\\text{elmerül}', rel: '\\rho_\\text{t} \\gt \\rho_\\text{f}', fill: 'gray' },
+  ];
+  f.polygon([[0, 0], [15, 0], [15, S], [0, S]].concat([]), { fill: 'blue', fillOpacity: 0.16, color: 'none' });
+  f.line([0, S], [15, S], { color: 'blue', width: 1.5 });
+  for (const t of tests) {
+    const q = Math.min(1, t.rho);
+    const cy = t.rho < 1 ? S - 2 * q + 1 : 4.0;
+    f.rect([t.x - 1, cy - 1], 2, 2, { fill: t.fill, fillOpacity: 0.45, width: 1.6 });
+    f.rect([t.x - 1, cy - 1], 2, Math.min(2, S - cy + 1), { fill: 'blue', fillOpacity: 0.16, color: 'none' });
+    f.point([t.x, cy], { r: 3 });
+    f.arrow([t.x, cy], [t.x, cy - k * t.rho], { color: 'red', width: 3, label: 'F_\\text{g}', labelAt: 'e' });
+    f.arrow([t.x, cy], [t.x, cy + k * q], { color: 'blue', width: 3, label: 'F_\\text{f}', labelAt: 'e' });
+    f.text([t.x, 8.9], t.name, { anchor: 'c', size: 16 });
+    f.text([t.x, -1.25], t.rel, { anchor: 'c', size: 15 });
+  }
+  f.arrow([14.1, 3.6], [14.1, 2.2], { color: 'muted', width: 1.6, head: 8 });
+});
+</script>
+
+<h3>Elég a sűrűségeket összehasonlítani</h3>
+<p>Számoljuk ki a két erőt egy $V$ térfogatú, $\rho_\text{t}$ sűrűségű testre, amely teljesen a $\rho_\text{f}$ sűrűségű folyadékba merül!</p>
+<ul>
+  <li>A test tömege $m = \rho_\text{t}\cdot V$, így a gravitációs erő $F_\text{g} = \rho_\text{t}\cdot V\cdot g$.</li>
+  <li>A felhajtóerő $F_\text{f} = \rho_\text{f}\cdot V\cdot g$.</li>
+</ul>
+<p>A két képlet csak egyetlen betűben különbözik: az egyikben a test, a másikban a folyadék sűrűsége áll. Amelyik sűrűség nagyobb, az az erő is nagyobb. Így a gravitációs erő és a felhajtóerő összehasonlítása helyett elég <strong>a két sűrűséget</strong> összehasonlítani.</p>
+
+<div class="box law" data-title="Úszás, lebegés, elmerülés">
+<table>
+<tr><th>ha</th><th>teljesen bemerülve</th><th>a test…</th></tr>
+<tr><td>$\rho_\text{t} \lt \rho_\text{f}$</td><td>$F_\text{f} \gt F_\text{g}$</td><td>feljön a felszínre és <strong>úszik</strong></td></tr>
+<tr><td>$\rho_\text{t} = \rho_\text{f}$</td><td>$F_\text{f} = F_\text{g}$</td><td><strong>lebeg</strong></td></tr>
+<tr><td>$\rho_\text{t} \gt \rho_\text{f}$</td><td>$F_\text{f} \lt F_\text{g}$</td><td><strong>elmerül</strong></td></tr>
+</table>
+<p>Ha a test nem egyetlen anyagból áll (például üreges, vagy levegő van benne), akkor a test <a href="L1-mech-01-suruseg.html">átlagsűrűségét</a> kell a folyadék sűrűségével összehasonlítani.</p>
+</div>
+
+<p>Ezért úszik a fa (0,5–0,7 g/cm³) és a jég (0,92 g/cm³) a vízen, és ezért merül el a vas (7,8 g/cm³). A higany (13,6 g/cm³) olyan sűrű, hogy még a vasgolyó is úszik rajta!</p>
+
+<h3>Mekkora része merül be az úszó testnek?</h3>
+<p>Az úszó test éppen annyira merül be, hogy a felhajtóerő egyenlő legyen a gravitációs erővel: $F_\text{f} = F_\text{g}$. Írjuk be a két erő képletét! A test térfogata $V$, a bemerülő részéé $V_\text{be}$:</p>
+$$\rho_\text{f}\cdot g\cdot V_\text{be} = \rho_\text{t}\cdot g\cdot V.$$
+<p>Mindkét oldalt elosztjuk $g$-vel (lásd: <a href="L1-mat-03-kepletek-atrendezese.html">képletek átrendezése</a>):</p>
+$$\rho_\text{f}\cdot V_\text{be} = \rho_\text{t}\cdot V.$$
+<p>A bal oldalon a kiszorított folyadék tömege áll, a jobb oldalon a test tömege. Az úszó test tehát <strong>annyi folyadékot szorít ki, amennyi a saját tömege</strong>. Most mindkét oldalt elosztjuk $V$-vel, majd $\rho_\text{f}$-fel:</p>
+$$\frac{\rho_\text{f}\cdot V_\text{be}}{V} = \rho_\text{t}, \qquad\text{majd}\qquad \frac{V_\text{be}}{V} = \frac{\rho_\text{t}}{\rho_\text{f}}.$$
+<div class="box law" data-title="Az úszó test bemerülése">
+<p>Az úszó test <strong>annyi folyadékot szorít ki, amennyi a saját tömege</strong>. A bemerülő rész aránya a teljes térfogathoz ugyanakkora, mint a két sűrűség aránya:</p>
+$$\frac{V_\text{be}}{V} = \frac{\rho_\text{t}}{\rho_\text{f}}.$$
+<p>(Összetett testnél $\rho_\text{t}$ helyett az átlagsűrűséget kell venni.)</p>
+</div>
+<p>Például egy $0{,}6\unit{g/cm^3}$ sűrűségű fadarab vízben a térfogatának $0{,}6$ részéig, vagyis 60%-ig merül be. Próbáld ki a következő ábrán!</p>
+
+<figure class="fig" id="f-suruseg"><figcaption>9. ábra. Állítsd be a test és a folyadék sűrűségét! Ha a test kisebb sűrűségű, úszik, és éppen akkora része merül be, mint a két sűrűség aránya. Ha a két sűrűség egyenlő, a test lebeg; ha a test sűrűbb, elmerül. A nyilak hossza az erők nagyságával arányos.</figcaption></figure>
+<script>
+(() => {
+  const anyag = { '0.20': 'parafa', '0.50': 'fenyőfa', '0.70': 'tölgyfa', '0.92': 'jég', '1.40': 'méz' };
+  const foly = { '0.74': 'benzin', '0.79': 'alkohol', '0.92': 'étolaj', '1.00': 'víz', '1.03': 'tengervíz', '1.40': 'méz' };
+  Fig.make('#f-suruseg', { x: [-0.4, 18.6], y: [-0.6, 12.6], width: 560,
+    params: { rt: { min: 0.1, max: 2, value: 0.7, step: 0.01, label: '\\rho_\\text{t}', unit: 'g/cm³', format: v => huTxt(v, 2) },
+              rf: { min: 0.7, max: 1.4, value: 1, step: 0.01, label: '\\rho_\\text{f}', unit: 'g/cm³', format: v => huTxt(v, 2) } } }, (f, p) => {
+    const S = 9, k = 2.1, H = 3, X = 4.5;
+    const rt = Math.round(p.rt * 100) / 100, rf = Math.round(p.rf * 100) / 100;
+    const wop = 0.12 + 0.2 * (rf - 0.7) / 0.7;
+    f.rect([0, 0], 9, S, { fill: 'blue', fillOpacity: wop, color: 'none' });
+    f.line([0, S], [9, S], { color: 'blue', width: 1.5 });
+    f.polyline([[0, S + 1.2], [0, 0], [9, 0], [9, S + 1.2]], { width: 2 });
+    let cy, q, state, sub;
+    if (rt < rf) { q = rt / rf; cy = S - H * q + H / 2; state = '\\text{úszik}'; sub = '\\text{bemerül: } ' + hu(100 * q, 0) + '\\,\\%'; }
+    else if (rt === rf) { q = 1; cy = 4.8; state = '\\text{lebeg}'; sub = 'F_\\text{f} = F_\\text{g}'; }
+    else { q = 1; cy = 4.8; state = '\\text{elmerül}'; sub = 'F_\\text{f} \\lt F_\\text{g}'; }
+    f.rect([X - H / 2, cy - H / 2], H, H, { fill: 'orange', fillOpacity: 0.5, width: 1.6 });
+    f.rect([X - H / 2, cy - H / 2], H, Math.min(H, S - cy + H / 2), { fill: 'blue', fillOpacity: wop, color: 'none' });
+    if (rt > rf) f.arrow([X + 2.4, cy + 0.6], [X + 2.4, cy - 0.9], { color: 'muted', width: 1.6, head: 8 });
+    f.point([X, cy], { r: 3 });
+    const Lg = k * rt, Lf = k * rf * q, big = Lg > 0.9;
+    f.arrow([X, cy], [X, cy - Lg], { color: 'red', width: 3, label: big ? 'F_\\text{g}' : null, labelAt: 'e', at: 0.6 });
+    f.arrow([X, cy], [X, cy + Lf], { color: 'blue', width: 3, label: big ? 'F_\\text{f}' : null, labelAt: 'w', at: 0.6 });
+    const tx = 10.0;
+    const an = anyag[rt.toFixed(2)], fn = foly[rf.toFixed(2)];
+    f.text([tx, 11.6], '\\text{test' + (an ? ' (' + an + ')' : '') + ':}', { anchor: 'e', size: 14, color: 'muted' });
+    f.text([tx, 10.5], '\\rho_\\text{t} = ' + hu(rt, 2) + '\\unit{g/cm^3}', { anchor: 'e', size: 15, color: 'orange' });
+    f.text([tx, 8.9], '\\text{folyadék' + (fn ? ' (' + fn + ')' : '') + ':}', { anchor: 'e', size: 14, color: 'muted' });
+    f.text([tx, 7.8], '\\rho_\\text{f} = ' + hu(rf, 2) + '\\unit{g/cm^3}', { anchor: 'e', size: 15, color: 'blue' });
+    f.text([tx, 6.0], '\\text{a test ' + (rt < rf ? 'ritkább' : rt === rf ? 'ugyanolyan sűrű' : 'sűrűbb') + ',}', { anchor: 'e', size: 15 });
+    f.text([tx, 4.9], '\\text{ezért }' + state, { anchor: 'e', size: 16 });
+    f.text([tx, 3.6], sub, { anchor: 'e', size: 15 });
+    if (rt < rf) f.text([tx, 2.2], '\\dfrac{\\rho_\\text{t}}{\\rho_\\text{f}} = ' + hu(rt / rf, 2), { anchor: 'e', size: 15, color: 'muted' });
+  });
+})();
+</script>
+
+<div class="box example" data-title="Úszó tölgyfa hasáb">
+<p>Egy $20\unit{cm}\times 10\unit{cm}\times 5\unit{cm}$-es tölgyfa hasáb a legnagyobb lapjával lefelé úszik a vízen. Milyen mélyen merül a vízbe? A tölgyfa sűrűsége $0{,}7\unit{g/cm^3}$.</p>
+<p><strong>Megoldás.</strong> A hasáb térfogata $V = 20\cdot 10\cdot 5\unit{cm^3} = 1000\unit{cm^3}$, tömege $m = \rho\cdot V = 0{,}7\unit{g/cm^3}\cdot 1000\unit{cm^3} = 700\unit{g}$.</p>
+<p>Az úszó hasáb annyi vizet szorít ki, amennyi a saját tömege: 700 g vizet, ami $700\unit{cm^3}$. Tehát $V_\text{be} = 700\unit{cm^3}$. (Ugyanezt kapjuk az arányból is: $V_\text{be}/V = 0{,}7/1 = 0{,}7$, a térfogat 70%-a.)</p>
+<p>A bemerülő rész is téglatest, alapja $20\unit{cm}\cdot 10\unit{cm} = 200\unit{cm^2}$. A bemerülés mélysége:</p>
+$$h = \frac{V_\text{be}}{A} = \frac{700\unit{cm^3}}{200\unit{cm^2}} = 3{,}5\unit{cm}.$$
+<p>A hasáb 5 cm vastag, ebből 3,5 cm van a víz alatt és 1,5 cm a víz fölött.</p>
+<p><strong>Ellenőrzés erőkkel:</strong> $F_\text{g} = 0{,}7\unit{kg}\cdot 10\unit{N/kg} = 7\unit{N}$, és $F_\text{f} = 1000\unit{kg/m^3}\cdot 10\unit{N/kg}\cdot 0{,}0007\unit{m^3} = 7\unit{N}$. ✓</p>
+</div>
+
+<div class="box warn">
+<p>„A nehéz tárgyak elsüllyednek, a könnyűek úsznak.” Nem a tömeg dönt, hanem a <strong>sűrűség</strong>! Egy hatalmas, több tonnás fatörzs úszik, egy 1 grammos acélgolyó elmerül. Egy jéghegy több millió tonnás, mégis úszik.</p>
+</div>
+
+<div class="box history">
+<p><strong>A jéghegy csúcsa.</strong> A jég sűrűsége $0{,}92\unit{g/cm^3}$, a tengervízé $1{,}03\unit{g/cm^3}$. A jéghegy térfogatának tehát $0{,}92 : 1{,}03 \approx 0{,}89$ része, kb. 89%-a van a víz alatt, és csak 11%-a látszik ki. Ezért mondjuk egy nagy probléma látható kis részére, hogy az csak „a jéghegy csúcsa”. A Titanic 1912-ben egy ilyen jéghegynek ütközött: a víz alatti része sokkal szélesebb volt, mint amit a felszínen látni lehetett.</p>
+</div>
+</section>
+
+<section>
+<h2>Hajók, tengeralattjárók</h2>
+<h3>Hogyan úszhat az acélhajó?</h3>
+<p>Az acél sűrűsége $7{,}8\unit{g/cm^3}$, sokkal nagyobb, mint a vízé. Egy acéltömb elmerül. A hajó azonban nem tömör acél: a teste egy nagy, levegővel teli „teknő”. A hajó <strong>átlagsűrűsége</strong> – az acél, a levegő és a rakomány együtt – kisebb, mint a vízé.</p>
+<p>Másképpen: a hajó alakja miatt sokkal több vizet szorít ki, mint amennyi egy ugyanolyan tömegű acéltömb térfogata. A hajó addig merül, amíg a kiszorított víz súlya meg nem egyezik a hajóra ható gravitációs erővel.</p>
+
+<figure class="fig" id="f-gyurma"><figcaption>10. ábra. Két egyforma, 50 g-os gyurmadarab. Golyóvá gyúrva elmerül: a térfogata kb. $33\unit{cm^3}$, a kiszorított víz súlya csak $0{,}33\unit{N}$, kisebb a gyurmára ható $0{,}5\unit{N}$ gravitációs erőnél. Csónakká formálva úszik: a csónak levegővel teli belseje is vizet szorít ki. A csónak annyira merül be, hogy $50\unit{cm^3}$ vizet szorítson ki (a csónak szaggatott vízvonal alatti része), ennek súlya már $0{,}5\unit{N}$.</figcaption></figure>
+<script>
+Fig.make('#f-gyurma', { x: [-0.4, 14.4], y: [-1.8, 7.6], width: 520 }, f => {
+  const S = 5;
+  // csónak: külső és belső körvonal
+  const out = [[8.0, 6.2], [8.2, 5.3], [8.8, 4.5], [10.5, 4.2], [12.2, 4.5], [12.8, 5.3], [13.0, 6.2]];
+  const inn = [[12.75, 6.2], [12.55, 5.4], [12.0, 4.75], [10.5, 4.5], [9.0, 4.75], [8.45, 5.4], [8.25, 6.2]];
+  const xa = 8.425, xb = 12.575;               // a külső körvonal és a vízvonal metszéspontjai
+  f.rect([0, 0], 14, S, { fill: 'blue', fillOpacity: 0.16, color: 'none' });
+  f.polygon(inn, { fill: 'fill', fillOpacity: 1, color: 'none' });   // a csónak belseje: levegő
+  f.line([0, S], [xa, S], { color: 'blue', width: 1.5 });
+  f.line([xb, S], [14, S], { color: 'blue', width: 1.5 });
+  f.ground([0, 0], [14, 0]);
+  f.ball([3.5, 0.75], 0.75, { fill: 'orange', fillOpacity: 0.7 });
+  f.polygon(out.concat(inn), { fill: 'orange', fillOpacity: 0.7, width: 1.5 });
+  f.line([xa, S], [xb, S], { color: 'blue', width: 1.5, dash: '4 3' });
+  f.line([10.5, 3.45], [10.5, 4.75], { color: 'blue', width: 1 });
+  f.text([10.5, 3.45], '\\text{kiszorított víz térfogata}', { anchor: 's', size: 13, color: 'blue', offset: 4 });
+  f.text([3.5, 2.2], '\\text{golyó}', { anchor: 'c', size: 14 });
+  f.text([10.5, 6.9], '\\text{csónak}', { anchor: 'c', size: 14 });
+  f.text([3.5, -1.0], '\\text{elmerül}', { anchor: 'c', size: 15 });
+  f.text([10.5, -1.0], '\\text{úszik}', { anchor: 'c', size: 15 });
+});
+</script>
+
+<p>Ha a hajóra rakományt tesznek, a tömege és a rá ható gravitációs erő nő, ezért mélyebbre merül: több vizet kell kiszorítania. A hajók oldalán ezért jelzések mutatják, meddig szabad őket megrakni. Érdekes, hogy ha egy hajó a tengerről befut egy folyóba, mélyebbre merül: az édesvíz sűrűsége kisebb, mint a sós tengervízé, ezért ugyanakkora felhajtóerőhöz több vizet kell kiszorítani.</p>
+
+<div class="box experiment" data-title="Próbáld ki otthon!">
+<p><strong>Gyurmacsónak.</strong> Egy darab gyurmát gyúrj golyóvá, és tedd egy tál vízbe: elmerül. Most formálj belőle vékony falú csónakot: úszni fog! Rakj bele óvatosan pénzérméket: figyeld meg, hogyan merül egyre mélyebbre. Hány érmét bír el, mielőtt elsüllyed?</p>
+<p><strong>A lebegő tojás.</strong> Egy nyers tojás a csapvízben elmerül. Keverj a vízbe sok sót, kanalanként: a sós víz sűrűsége egyre nő, és egyszer csak a tojás felemelkedik és úszni kezd. Ha óvatosan édesvizet rétegzel a sós víz tetejére, a tojás a két réteg határán lebeghet.</p>
+</div>
+
+<h3>A tengeralattjáró</h3>
+<p>A tengeralattjárónak hol a felszínen kell úsznia, hol a mélyben lebegnie, hol lemerülnie. Ehhez az <strong>átlagsűrűségét</strong> változtatja. A hajótestben nagy <strong>merülőtartályok</strong> vannak. Ha a tartályokba tengervizet engednek, a tengeralattjáró tömege nő, a térfogata viszont nem változik: az átlagsűrűsége nő. Ha sűrített levegővel kifújják a vizet, az átlagsűrűség csökken, és a tengeralattjáró felemelkedik.</p>
+
+<figure class="fig" id="f-tengeralattjaro"><figcaption>11. ábra. Tengeralattjáró. Húzd a csúszkát: engedj tengervizet a merülőtartályokba! Üres tartályokkal a tengeralattjáró átlagsűrűsége kisebb a tengervízénél, ezért a felszínen úszik. Ha a tartályok félig vannak, az átlagsűrűség éppen $1{,}03\unit{g/cm^3}$, a tengeralattjáró lebeg. Ennél több víztől lemerül. A <span style="color:var(--fig-red)">piros</span> nyíl a gravitációs erő, a <span style="color:var(--fig-blue)">kék</span> a felhajtóerő. Amíg a tengeralattjáró teljesen a víz alatt van, a felhajtóerő már nem változik (a térfogata ugyanaz), csak a gravitációs erő nő a betöltött víztől.</figcaption></figure>
+<script>
+Fig.make('#f-tengeralattjaro', { x: [-0.4, 21.6], y: [-0.9, 10.6], width: 580,
+  params: { x: { min: 0, max: 100, value: 20, step: 1, label: '\\text{víz a tartályokban}', unit: '%' } } }, (f, p) => {
+  const S = 8.5, rs = 1.03;
+  const rho = (927 + 206 * p.x / 100) / 1000;      // átlagsűrűség, g/cm³
+  f.ground([-0.4, 0], [13, 0]);
+  let cy, state;
+  const Hh = 2;
+  if (rho < rs - 0.0015) { const q = rho / rs; cy = S - Hh * q + Hh / 2; state = '\\text{úszik a felszínen}'; }
+  else if (rho <= rs + 0.0015) { cy = 4.9; state = '\\text{lebeg}'; }
+  else { cy = 3.0; state = '\\text{lemerül}'; }
+  const X = 6.2, L = 10;
+  // hajótest (lekerekített végű)
+  const hull = [];
+  for (let i = 0; i <= 40; i++) { const a = -90 + 180 * i / 40; hull.push([X + L / 2 - 1 + Math.cos(a * Math.PI / 180), cy + Math.sin(a * Math.PI / 180)]); }
+  for (let i = 0; i <= 40; i++) { const a = 90 + 180 * i / 40; hull.push([X - L / 2 + 1.6 + 1.6 * Math.cos(a * Math.PI / 180), cy + Math.sin(a * Math.PI / 180)]); }
+  f.polygon([[X + 0.6, cy + 0.95], [X + 0.9, cy + 1.9], [X + 2.5, cy + 1.9], [X + 2.8, cy + 0.95]], { fill: 'gray', fillOpacity: 0.55, width: 1.5 });
+  f.polygon(hull, { fill: 'gray', fillOpacity: 0.55, width: 1.6 });
+  // merülőtartályok
+  for (const x0 of [X - 3.6, X + 1.4]) {
+    f.rect([x0, cy - 0.8], 2.2, 1.0 * p.x / 100, { fill: 'blue', fillOpacity: 0.8, color: 'none' });
+    f.rect([x0, cy - 0.8], 2.2, 1.0, { fill: 'none', width: 1.2 });
+  }
+  f.rect([-0.4, 0], 13.4, S, { fill: 'blue', fillOpacity: 0.25, color: 'none' });
+  f.line([-0.4, S], [13, S], { color: 'blue', width: 1.5 });
+  if (state === '\\text{lemerül}') f.arrow([X + 5.8, cy + 0.6], [X + 5.8, cy - 0.9], { color: 'muted', width: 1.6, head: 8 });
+  // merülőtartály felirata
+  f.line([X - 2.5, cy - 0.6], [X - 3.6, cy - 1.75], { color: 'muted', width: 1 });
+  f.text([X - 3.6, cy - 1.75], '\\text{merülőtartály}', { anchor: 's', size: 13, color: 'muted', offset: 3, bg: true });
+  // erők: a gravitációs erő ∝ átlagsűrűség, a felhajtóerő ∝ tengervíz-sűrűség × bemerülő hányad
+  const k = 2.2, q = Math.min(1, rho / rs);
+  f.point([X, cy], { r: 3 });
+  f.arrow([X, cy], [X, cy - k * rho], { color: 'red', width: 3, label: 'F_\\text{g}', labelAt: 'e', at: 0.7 });
+  f.arrow([X, cy], [X, cy + k * rs * q], { color: 'blue', width: 3, label: 'F_\\text{f}', labelAt: 'w', at: 0.75 });
+  const tx = 13.6;
+  f.text([tx, 9.6], '\\text{átlagsűrűség:}', { anchor: 'e', size: 14 });
+  f.text([tx, 8.5], hu(rho, 3) + '\\unit{g/cm^3}', { anchor: 'e', size: 16, color: 'orange' });
+  f.text([tx, 7.0], '\\text{tengervíz:}', { anchor: 'e', size: 14 });
+  f.text([tx, 5.9], '1{,}030\\unit{g/cm^3}', { anchor: 'e', size: 16, color: 'blue' });
+  f.text([tx, 4.1], state, { anchor: 'e', size: 16 });
+});
+</script>
+
+<div class="box experiment" data-title="Descartes-búvár">
+<p>Tölts meg egy műanyag palackot színültig vízzel. Egy kis üvegcsébe (vagy egy szívószálas pipettába) engedj annyi vizet, hogy fejjel lefelé fordítva épp csak ússzon a víz tetején, a belsejében egy kis levegővel. Tedd a palackba, és csavard rá a kupakot. Ha megszorítod a palackot, a „búvár” lemerül; ha elengeded, feljön. A szorítással megnöveled a víz nyomását (<a href="L1-mech-07-folyadekok-nyomasa.html">Pascal törvénye</a> szerint mindenhol), ez összenyomja a levegőbuborékot, a búvárba több víz jut, az átlagsűrűsége nő. Pont úgy, mint a tengeralattjárónál!</p>
+</div>
+
+<p>A halak hasonlóan működnek: sok halnak van egy levegővel teli <strong>úszóhólyagja</strong>. Ennek térfogatát változtatva a hal átlagsűrűsége kicsit nő vagy csökken, így úszás nélkül is lebeghet a kívánt mélységben.</p>
+</section>
+
+<section>
+<h2>Felhajtóerő a levegőben</h2>
+<p>Arkhimédész törvénye a gázokra is igaz. A levegő is nyomja a benne lévő testeket, és mivel lent nagyobb a <a href="L1-mech-08-legnyomas.html">légnyomás</a>, mint fent, a levegő is felfelé nyomja őket. A felhajtóerő itt is a kiszorított levegő súlya: $F_\text{f} = \rho_\text{levegő}\cdot g\cdot V$, ahol a levegő sűrűsége kb. $1{,}2\unit{kg/m^3}$.</p>
+<p>Mivel a levegő nagyon ritka, ez az erő általában kicsi. Egy 50 kg-os ember térfogata kb. $50\unit{dm^3} = 0{,}05\unit{m^3}$, a rá ható felhajtóerő a levegőben</p>
+$$F_\text{f} = 1{,}2\unit{\frac{kg}{m^3}}\cdot 10\unit{\frac{N}{kg}}\cdot 0{,}05\unit{m^3} = 0{,}6\unit{N},$$
+<p>ami elhanyagolható a rá ható 500 N-os gravitációs erőhöz képest. A felhajtóerő akkor lesz fontos, ha a test <strong>átlagsűrűsége kisebb, mint a levegőé</strong>: ekkor a test a levegőben felemelkedik.</p>
+<ul>
+  <li>A <strong>héliumos léggömb</strong> azért száll fel, mert a hélium sűrűsége ($0{,}17\unit{kg/m^3}$) sokkal kisebb a levegőénél. A léggömb (hélium + gumi) átlagsűrűsége is kisebb, mint a levegőé.</li>
+  <li>A <strong>hőlégballon</strong> burkában a levegőt egy gázégővel felmelegítik. Tapasztalat, hogy a melegített levegő kitágul: ha egy üres palack szájára lufit húzunk, és a palackot forró vízbe állítjuk, a lufi felfúvódik. Ugyanannyi levegő nagyobb térfogatot tölt ki, ezért a sűrűsége kisebb lesz: 100 °C körül csak kb. $0{,}95\unit{kg/m^3}$. A ballon a hideg levegőben ugyanúgy „úszik”, ahogy a fa a vízen. (A hőtágulásról részletesen a <a href="L1-hotan-02-homerseklet-hotagulas.html">Hőmérséklet és hőtágulás</a> című leckében lesz szó.)</li>
+</ul>
+
+<figure class="fig" id="f-ballon"><figcaption>12. ábra. Hőlégballon egyenletes magasságban. A felhajtóerő a kiszorított hideg levegő súlya. A gravitációs erő a meleg levegőre, a burokra, a kosárra és az utasokra ható gravitációs erők összege. Ha a kettő egyenlő, a ballon lebeg; ha az égővel tovább melegítik a levegőt, emelkedik; ha hűlni hagyják, süllyed.</figcaption></figure>
+<script>
+Fig.make('#f-ballon', { x: [-5.4, 9.4], y: [-2.6, 11.6], width: 440 }, f => {
+  const c = [2.5, 7.9];
+  const V2 = (c, r, deg) => [c[0] + r * Math.cos(deg * Math.PI / 180), c[1] + r * Math.sin(deg * Math.PI / 180)];
+  const pts = [];
+  for (let i = 0; i <= 60; i++) {
+    const a = -38 + 256 * i / 60;
+    pts.push(V2(c, 3.2, a));
+  }
+  const env = [[c[0] + 0.7, 3.6]].concat(pts).concat([[c[0] - 0.7, 3.6]]);
+  f.polygon(env, { fill: 'orange', fillOpacity: 0.3, width: 1.8 });
+  for (const s of [-1, 1]) f.curve([[c[0] + s * 0.35, 3.65], [c[0] + s * 1.3, 6.2], [c[0] + s * 1.6, 8.6], [c[0] + s * 0.9, 10.6], [c[0], 11.1]], { color: 'orange', width: 1.1, opacity: 0.8 });
+  // kosár, kötelek, láng
+  f.line([c[0] - 0.7, 3.6], [c[0] - 0.75, 1.9], { width: 1.2 });
+  f.line([c[0] + 0.7, 3.6], [c[0] + 0.75, 1.9], { width: 1.2 });
+  f.rect([c[0] - 0.85, 0.7], 1.7, 1.2, { fill: 'brown', fillOpacity: 0.45, width: 1.5 });
+  f.polygon([[c[0] - 0.22, 2.3], [c[0], 3.2], [c[0] + 0.22, 2.3]], { fill: 'red', fillOpacity: 0.7, color: 'orange', width: 1.2 });
+  f.text([c[0] - 1.1, 8.9], '\\text{meleg levegő}', { anchor: 'c', size: 13 });
+  f.text([c[0] - 1.1, 8.0], '0{,}95\\unit{kg/m^3}', { anchor: 'c', size: 13 });
+  f.text([-3.2, 11.2], '\\text{hideg levegő}', { anchor: 'c', size: 13, color: 'muted' });
+  f.text([-3.2, 10.3], '1{,}2\\unit{kg/m^3}', { anchor: 'c', size: 13, color: 'muted' });
+  f.arrow([c[0] + 0.9, 6.3], [c[0] + 0.9, 9.8], { color: 'blue', width: 3, label: 'F_\\text{f}', labelAt: 'e' });
+  f.arrow([c[0], 1.3], [c[0], -2.2], { color: 'red', width: 3, label: 'F_\\text{g}', labelAt: 'e' });
+});
+</script>
+
+<div class="box example" data-title="Mennyit emel egy hőlégballon?">
+<p>Egy hőlégballon burkának térfogata $2500\unit{m^3}$. A kinti levegő sűrűsége $1{,}2\unit{kg/m^3}$, a burokban lévő meleg levegőé $0{,}95\unit{kg/m^3}$. Mekkora tömegű terhet (burok, kosár, égő, utasok) emelhet a ballon?</p>
+<p><strong>Megoldás.</strong> A felhajtóerő a kiszorított hideg levegő súlya:</p>
+$$\begin{aligned} F_\text{f} &= 1{,}2\unit{\frac{kg}{m^3}}\cdot 10\unit{\frac{N}{kg}}\cdot 2500\unit{m^3}\\ &= 30\,000\unit{N}. \end{aligned}$$
+<p>A burokban lévő meleg levegő tömege $m = 0{,}95\unit{kg/m^3}\cdot 2500\unit{m^3} = 2375\unit{kg}$, a rá ható gravitációs erő $23\,750\unit{N}$. A felhajtóerőből ennyit „elhasznál” a meleg levegő megtartása, a maradék a teherre jut:</p>
+$$30\,000\unit{N} - 23\,750\unit{N} = 6250\unit{N}.$$
+<p>Ez $6250\unit{N} : 10\unit{N/kg} = 625\unit{kg}$ tömegnek felel meg. A burok, a kosár, az égő és a gázpalackok együtt kb. 300 kg-osak, így kb. 325 kg marad az utasoknak: ez 4 felnőtt.</p>
+<p>Figyeld meg: a hatalmas, $2500\unit{m^3}$-es ballon a felhajtóerő nagy részét a saját meleg levegőjére „költi”. Ezért kell a hőlégballonnak ilyen óriásinak lennie.</p>
+</div>
+
+<div class="box history">
+<p>Az első embert szállító hőlégballon 1783-ban szállt fel Párizsban; a Montgolfier testvérek építették. Pár héttel később Jacques Charles hidrogénnel töltött ballonnal emelkedett a magasba. A hidrogén a legkisebb sűrűségű gáz, de könnyen meggyullad – ezért használnak ma a játék léggömbökben és a léghajókban héliumot.</p>
+</div>
+</section>
+
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li>A folyadékba vagy gázba merülő testre függőlegesen felfelé ható <strong>felhajtóerő</strong> hat. Erőmérővel: $F_\text{f} = F_\text{levegőben} - F_\text{folyadékban}$.</li>
+<li>Oka: a test alsó részét mélyebben, nagyobb nyomás éri, mint a felsőt. Az alulról felfelé nyomó erő nagyobb, mint a felülről lefelé nyomó.</li>
+<li><strong>Arkhimédész törvénye:</strong> a felhajtóerő egyenlő a kiszorított folyadék (gáz) súlyával.</li>
+<li>A felhajtóerő a folyadék sűrűségétől és a bemerülő térfogattól függ. Nem függ a test anyagától, és teljesen bemerült testnél a mélységtől sem.</li>
+<li>A test <strong>úszik</strong>, ha $\rho_\text{t} \lt \rho_\text{f}$; <strong>lebeg</strong>, ha $\rho_\text{t} = \rho_\text{f}$; <strong>elmerül</strong>, ha $\rho_\text{t} \gt \rho_\text{f}$. Összetett testnél az átlagsűrűség számít.</li>
+<li>Az úszó test annyi folyadékot szorít ki, amennyi a saját tömege; a bemerülő rész aránya $\rho_\text{t}/\rho_\text{f}$.</li>
+<li>A hajó üreges, ezért kicsi az átlagsűrűsége. A tengeralattjáró a merülőtartályaival, a hal az úszóhólyagjával változtatja az átlagsűrűségét. A léggömb és a hőlégballon a levegőben „úszik”.</li>
+</ul>
+<table>
+<tr><th>mennyiség</th><th>képlet</th><th>mértékegység</th></tr>
+<tr><td>felhajtóerő</td><td>$F_\text{f} = \rho_\text{f}\cdot g\cdot V_\text{be}$</td><td>$\mathrm{N}$</td></tr>
+<tr><td>felhajtóerő méréssel</td><td>$F_\text{f} = F_\text{levegőben} - F_\text{folyadékban}$</td><td>$\mathrm{N}$</td></tr>
+<tr><td>úszó test bemerülő része</td><td>$V_\text{be}/V = \rho_\text{t}/\rho_\text{f}$</td><td>–</td></tr>
+</table>
+<p>($g \approx 10\unit{N/kg}$; a víz sűrűsége $1000\unit{kg/m^3} = 1\unit{g/cm^3}$.)</p>
+</section>
+
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>Ahol kell, használd a <a href="L1-mech-01-suruseg.html">sűrűségtáblázatot</a>, és számolj $g = 10\unit{N/kg}$-mal.</p>
+
+<div class="exercise" data-difficulty="1" data-title="Teljesen víz alatt">
+  <p>Egy $2\unit{dm^3}$ térfogatú kő teljesen a víz alá merül. a) Mekkora rá a felhajtóerő? b) Mekkora lenne a felhajtóerő, ha alkoholba merítenénk ($\rho = 790\unit{kg/m^3}$)?</p>
+  <div class="check" data-answer="20" data-tol="1%" data-unit="\mathrm{N}" data-label="a)\ F_\text{f} ="></div>
+  <div class="check" data-answer="15.8" data-tol="1%" data-unit="\mathrm{N}" data-label="b)\ F_\text{f} ="></div>
+  <details class="hint"><p>Váltsd át a térfogatot köbméterbe: $1\unit{dm^3} = 0{,}001\unit{m^3}$.</p></details>
+  <details class="solution">
+  <p>$V_\text{be} = 2\unit{dm^3} = 0{,}002\unit{m^3}$.</p>
+  <p>a) $F_\text{f} = 1000\unit{kg/m^3}\cdot 10\unit{N/kg}\cdot 0{,}002\unit{m^3} = 20\unit{N}$.</p>
+  <p>b) $F_\text{f} = 790\unit{kg/m^3}\cdot 10\unit{N/kg}\cdot 0{,}002\unit{m^3} = 15{,}8\unit{N}$. Az alkohol ritkább a víznél, ezért kisebb a felhajtóerő.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Mérés erőmérővel">
+  <p>Egy test levegőben $5\unit{N}$-t, vízbe merítve $3{,}2\unit{N}$-t mutat az erőmérőn. a) Mekkora a felhajtóerő? b) Mekkora a test térfogata?</p>
+  <div class="check" data-answer="1.8" data-tol="1%" data-unit="\mathrm{N}" data-label="a)\ F_\text{f} ="></div>
+  <div class="check" data-answer="180" data-tol="1%" data-unit="\mathrm{cm^3}" data-label="b)\ V ="></div>
+  <details class="hint"><p>A felhajtóerő a kiszorított víz súlya. Mekkora tömegű víz súlya 1,8 N, és ez hány cm³?</p></details>
+  <details class="solution">
+  <p>a) $F_\text{f} = 5\unit{N} - 3{,}2\unit{N} = 1{,}8\unit{N}$.</p>
+  <p>b) A kiszorított víz súlya $1{,}8\unit{N}$, tömege $1{,}8\unit{N} : 10\unit{N/kg} = 0{,}18\unit{kg} = 180\unit{g}$. Ennyi víz térfogata $180\unit{cm^3}$. A test teljesen a víz alatt van, ezért a térfogata is $V = 180\unit{cm^3}$.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Úszik, lebeg vagy elmerül?">
+  <p>Döntsd el a sűrűségtáblázat alapján, hogy a következő testek úsznak, lebegnek vagy elmerülnek!</p>
+  <p>a) parafadugó vízben; b) vasgolyó higanyban; c) jégkocka alkoholban; d) tölgyfa hasáb benzinben; e) aranygyűrű higanyban; f) jégkocka étolajban.</p>
+  <details class="hint"><p>Hasonlítsd össze a test és a folyadék sűrűségét!</p></details>
+  <details class="solution">
+  <p>a) Parafa 0,2 g/cm³ &lt; víz 1 g/cm³: <strong>úszik</strong>.</p>
+  <p>b) Vas 7,8 g/cm³ &lt; higany 13,6 g/cm³: <strong>úszik</strong>! A higanyon a vas is úszik.</p>
+  <p>c) Jég 0,92 g/cm³ &gt; alkohol 0,79 g/cm³: <strong>elmerül</strong>. (Tiszta alkoholban a jégkocka tényleg lesüllyed. A vízzel kevert folyadékok sűrűsége viszont nagyobb, ezekben a jég még úszhat.)</p>
+  <p>d) Tölgyfa 0,7 g/cm³ &lt; benzin 0,74 g/cm³: <strong>úszik</strong>, de majdnem teljesen elmerülve: a térfogatának $0{,}7 : 0{,}74 \approx 95\%$-a van a benzinben.</p>
+  <p>e) Arany 19,3 g/cm³ &gt; higany 13,6 g/cm³: <strong>elmerül</strong>.</p>
+  <p>f) A táblázat szerint mindkettő 0,92 g/cm³: a jég <strong>lebeg</strong>. (A valóságban az étolaj sűrűsége a fajtától függően kicsit eltér, ezért a jégkocka vagy nagyon lassan süllyed, vagy épp csak kiáll belőle.)</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Úszó jégtábla">
+  <p>Egy $2\unit{m^3}$ térfogatú jégtábla úszik egy tavon. a) Mekkora térfogatú része van a víz alatt? b) Mekkora lenne a víz alatti rész a tengeren? (Jég: $0{,}92\unit{g/cm^3}$, tengervíz: $1{,}03\unit{g/cm^3}$.)</p>
+  <div class="check" data-answer="1.84" data-tol="1%" data-unit="\mathrm{m^3}" data-label="a)\ V_\text{be} ="></div>
+  <div class="check" data-answer="1.786" data-tol="1%" data-unit="\mathrm{m^3}" data-label="b)\ V_\text{be} ="></div>
+  <details class="hint"><p>Az úszó test bemerülő részének aránya: $V_\text{be}/V = \rho_\text{t}/\rho_\text{f}$. Vagy: az úszó jég annyi vizet szorít ki, amennyi a saját tömege.</p></details>
+  <details class="solution">
+  <p>A jégtábla tömege $m = 920\unit{kg/m^3}\cdot 2\unit{m^3} = 1840\unit{kg}$. Úszik, tehát 1840 kg vizet szorít ki.</p>
+  <p>a) Édesvízben: 1840 kg víz térfogata $1840\unit{kg} : 1000\unit{kg/m^3} = 1{,}84\unit{m^3}$. (A jég 92%-a van a víz alatt, csak $0{,}16\unit{m^3}$ áll ki.)</p>
+  <p>b) Tengervízben: $V_\text{be} = 1840\unit{kg} : 1030\unit{kg/m^3} \approx 1{,}79\unit{m^3}$. A sűrűbb tengervízből kevesebbet kell kiszorítania, ezért kicsit jobban kiáll: kb. 89% van a víz alatt.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Melyik fém?">
+  <p>Egy fémdarab súlya levegőben $4{,}45\unit{N}$, vízbe merítve az erőmérő $3{,}95\unit{N}$-t mutat. Mekkora a fém sűrűsége? Melyik fém lehet?</p>
+  <div class="check" data-answer="8.9" data-tol="1%" data-unit="\mathrm{g/cm^3}" data-label="\rho ="></div>
+  <details class="hint"><p>Kövesd a „Miből van a fémdarab?” kidolgozott példa lépéseit: felhajtóerő → térfogat; súly → tömeg; végül $\rho = m/V$.</p></details>
+  <details class="solution">
+  <p>Felhajtóerő: $F_\text{f} = 4{,}45\unit{N} - 3{,}95\unit{N} = 0{,}5\unit{N}$. Ez 50 g víz súlya, aminek a térfogata $50\unit{cm^3}$: ennyi a fémdarab térfogata.</p>
+  <p>Tömeg: $m = 4{,}45\unit{N} : 10\unit{N/kg} = 0{,}445\unit{kg} = 445\unit{g}$.</p>
+  $$\rho = \frac{m}{V} = \frac{445\unit{g}}{50\unit{cm^3}} = 8{,}9\unit{\frac{g}{cm^3}}.$$
+  <p>Ez a <strong>réz</strong> sűrűsége.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="A király koronája">
+  <p>Arkhimédész a király koronáját erőmérőre akasztja. Levegőben $10\unit{N}$-t mutat, vízbe merítve $9{,}36\unit{N}$-t. Mekkora a korona átlagsűrűsége? Színaranyból készült-e? (Az arany sűrűsége $19{,}3\unit{g/cm^3}$.)</p>
+  <div class="check" data-answer="15.6" data-tol="1%" data-unit="\mathrm{g/cm^3}" data-label="\rho ="></div>
+  <details class="hint"><p>Ugyanúgy számolj, mint az előző feladatban. Ha a korona színarany lenne, mennyivel kevesebbet mutatna az erőmérő a vízben?</p></details>
+  <details class="solution">
+  <p>Felhajtóerő: $F_\text{f} = 10\unit{N} - 9{,}36\unit{N} = 0{,}64\unit{N}$, ez 64 g víz súlya. A korona térfogata tehát $V = 64\unit{cm^3}$.</p>
+  <p>Tömege: $m = 10\unit{N} : 10\unit{N/kg} = 1\unit{kg} = 1000\unit{g}$.</p>
+  $$\rho = \frac{1000\unit{g}}{64\unit{cm^3}} \approx 15{,}6\unit{\frac{g}{cm^3}}.$$
+  <p>Ez jóval kisebb az arany sűrűségénél, tehát a korona <strong>nem színarany</strong>: ritkább fémet (például ezüstöt) is kevertek bele. Ha színarany lenne, a térfogata csak $1000 : 19{,}3 \approx 51{,}8\unit{cm^3}$ volna, a felhajtóerő kb. $0{,}52\unit{N}$, és az erőmérő a vízben kb. $9{,}48\unit{N}$-t mutatna.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Héliumos léggömb">
+  <p>Egy héliummal töltött léggömb térfogata $10\unit{dm^3}$, a gumi tömege 4 g. A levegő sűrűsége $1{,}2\unit{kg/m^3}$, a héliumé $0{,}17\unit{kg/m^3}$. a) Mekkora a léggömbre ható felhajtóerő? b) Legfeljebb mekkora tömegű terhet (például papírcetlit) köthetünk a zsinórjára, hogy a léggömb még felemelkedjen? (A zsinór tömegét hanyagold el.)</p>
+  <div class="check" data-answer="0.12" data-tol="1%" data-unit="\mathrm{N}" data-label="a)\ F_\text{f} ="></div>
+  <div class="check" data-answer="6.3" data-tol="2%" data-unit="\mathrm{g}" data-label="b)\ m ="></div>
+  <details class="hint"><p>A felhajtóerőből le kell vonni a héliumra és a gumira ható gravitációs erőt; ami marad, legfeljebb akkora gravitációs erő hathat a teherre.</p></details>
+  <details class="solution">
+  <p>$V = 10\unit{dm^3} = 0{,}01\unit{m^3}$.</p>
+  <p>a) $F_\text{f} = 1{,}2\unit{kg/m^3}\cdot 10\unit{N/kg}\cdot 0{,}01\unit{m^3} = 0{,}12\unit{N}$.</p>
+  <p>b) A hélium tömege $0{,}17\unit{kg/m^3}\cdot 0{,}01\unit{m^3} = 0{,}0017\unit{kg} = 1{,}7\unit{g}$, a rá ható gravitációs erő $0{,}017\unit{N}$. A gumira ható gravitációs erő $0{,}004\unit{kg}\cdot 10\unit{N/kg} = 0{,}04\unit{N}$. A teherre jutó erő:</p>
+  $$0{,}12\unit{N} - 0{,}017\unit{N} - 0{,}04\unit{N} = 0{,}063\unit{N}.$$
+  <p>Ekkora gravitációs erő $0{,}0063\unit{kg} = 6{,}3\unit{g}$ tömegre hat. Ennél kisebb tömegű teherrel a léggömb felemelkedik.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Teher a fahasábon">
+  <p>Egy $2\unit{dm^3}$ térfogatú tölgyfa hasáb ($0{,}7\unit{g/cm^3}$) úszik a vízen. Legfeljebb mekkora tömegű terhet tehetünk a tetejére, hogy a hasáb még éppen ne merüljön a víz alá (a teteje épp a vízfelszínnel egy szintben legyen)?</p>
+  <div class="check" data-answer="600" data-tol="1%" data-unit="\mathrm{g}" data-label="m ="></div>
+  <details class="hint"><p>Mekkora a felhajtóerő, ha a hasáb teljesen bemerül? Ezzel kell egyensúlyt tartania a hasábra ható gravitációs erőnek és a teher súlyának együtt.</p></details>
+  <details class="solution">
+  <p>Teljesen bemerülve: $F_\text{f} = 1000\unit{kg/m^3}\cdot 10\unit{N/kg}\cdot 0{,}002\unit{m^3} = 20\unit{N}$.</p>
+  <p>A hasáb tömege $m = 0{,}7\unit{g/cm^3}\cdot 2000\unit{cm^3} = 1400\unit{g} = 1{,}4\unit{kg}$, a rá ható gravitációs erő $14\unit{N}$.</p>
+  <p>A hasábra lefelé a gravitációs erő és a teher súlya (amivel a teher a hasábot nyomja) hat, felfelé a felhajtóerő. Egyensúlyban a két lefelé ható erő együtt egyenlő a felhajtóerővel: $14\unit{N} + G_\text{teher} = 20\unit{N}$, így $G_\text{teher} = 6\unit{N}$. A teher tömege $6\unit{N} : 10\unit{N/kg} = 0{,}6\unit{kg} = 600\unit{g}$.</p>
+  <p>Gyorsabban: teljesen bemerülve a hasáb 2000 g vizet szorít ki; ebből 1400 g-ot a saját tömege „használ el”, a maradék 600 g lehet a teher.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="5" data-title="Uszály a folyón">
+  <p>Egy téglatest alakú uszály (lapos fenekű teherhajó) alapja 20 m hosszú és 5 m széles. Üresen 0,5 m mélyen merül a folyó vizébe. a) Mekkora az uszály tömege? b) Ha 100 tonna kavicsot raknak rá, milyen mélyen merül a vízbe? (1 t = 1000 kg.)</p>
+  <div class="check" data-answer="50" data-tol="1%" data-unit="\mathrm{t}" data-label="a)\ m ="></div>
+  <div class="check" data-answer="1.5" data-tol="1%" data-unit="\mathrm{m}" data-label="b)\ h ="></div>
+  <details class="hint"><p>Az úszó uszály annyi vizet szorít ki, amennyi a saját tömege. Az $1\unit{m^3}$ víz tömege 1 tonna.</p></details>
+  <details class="solution">
+  <p>a) A bemerülő rész egy $20\unit{m}\times 5\unit{m}\times 0{,}5\unit{m}$-es téglatest: $V_\text{be} = 50\unit{m^3}$. Ennyi víz tömege $50\unit{m^3}\cdot 1000\unit{kg/m^3} = 50\,000\unit{kg} = 50\unit{t}$. Az uszály úszik, tehát a tömege ugyanennyi: <strong>50 t</strong>.</p>
+  <p>b) A megrakott uszály tömege $50\unit{t} + 100\unit{t} = 150\unit{t}$, ezért 150 t, azaz $150\unit{m^3}$ vizet kell kiszorítania. Az alapterület $20\unit{m}\cdot 5\unit{m} = 100\unit{m^2}$, így a merülés mélysége</p>
+  $$h = \frac{V_\text{be}}{A} = \frac{150\unit{m^3}}{100\unit{m^2}} = 1{,}5\unit{m}.$$
+  <p>A 100 t rakomány tehát 1 m-rel mélyebbre nyomja az uszályt.</p>
+  </details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

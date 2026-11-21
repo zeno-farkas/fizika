@@ -1,0 +1,798 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A légnyomás</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvények a lecke ábráihoz.
+// hu(x, d): szám tizedesvesszővel, TeX-hez (2{,}5); huTxt: sima szöveghez (2,5).
+window.hu = (x, d = 0) => x.toFixed(d).replace('.', '{,}');
+window.huTxt = (x, d = 0) => x.toFixed(d).replace('.', ',');
+// Ismételhető „véletlen” számok, hogy az ábrák ne ugráljanak.
+window.rng = seed => () => {
+  seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+  let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+};
+// visszaverődés a falakról: a v értéket az [a, b] szakaszba „hajtjuk vissza”
+window.fold = (v, a, b) => {
+  const L = b - a; let u = (v - a) % (2 * L); if (u < 0) u += 2 * L;
+  return a + (u < L ? u : 2 * L - u);
+};
+// a légnyomás (kPa) a tengerszint feletti magasság (km) függvényében – nemzetközi normállégkör
+window.pAlt = h => h <= 11 ? 101.325 * Math.pow(1 - 0.0225577 * h, 5.25588) : 22.632 * Math.exp(-(h - 11) / 6.3416);
+</script>
+</head>
+<body data-lesson="L1-mech-08-legnyomas">
+<article class="lesson">
+
+<section>
+<h2>A levegő-óceán fenekén</h2>
+<p>Tölts színültig vizet egy pohárba, tegyél a szájára egy papírlapot, és – a lapot a tenyereddel leszorítva – fordítsd fejjel lefelé a poharat. Most óvatosan vedd el a kezed. A papírlap nem esik le, a víz a pohárban marad! Mi tartja?</p>
+
+<figure class="fig" id="f-pohar"><figcaption>1. ábra. A fejjel lefelé fordított pohárból nem folyik ki a víz. A papírlapot alulról a levegő nyomja (<span style="color:var(--fig-blue)">kék</span> nyilak): sokkal nagyobb erővel, mint amekkora a víz súlya (<span style="color:var(--fig-red)">piros</span> nyíl). A fölösleggel a vizet a pohár fenekéhez szorítja, a pohár feneke pedig visszanyomja a vizet (<span style="color:var(--fig-green)">zöld</span> nyilak). A víz és a pohár feneke között nincs levegő. (Próbáld ki a mosogató fölött!)</figcaption></figure>
+<script>
+Fig.make('#f-pohar', { x: [-3.6, 3.6], y: [-2.2, 3.8], width: 380 }, f => {
+  const glass = [[-1.15, 0], [-0.9, 3.2], [0.9, 3.2], [1.15, 0]];
+  f.polygon(glass, { fill: 'blue', fillOpacity: 0.22, color: 'none' });
+  f.polyline(glass, { width: 2.4 });
+  f.rect([-1.5, -0.1], 3.0, 0.1, { fill: 'orange', fillOpacity: 0.6, width: 1.4 });
+  for (const x of [-0.9, -0.3, 0.3, 0.9]) f.arrow([x, -1.45], [x, -0.16], { color: 'blue', width: 2.6 });
+  f.text([0, -1.45], '\\text{a levegő nyomja}', { anchor: 's', size: 14, color: 'blue' });
+  f.arrow([0, 1.8], [0, 0.8], { color: 'red', width: 2.4 });
+  f.text([1.3, 1.3], '\\text{a víz súlya}', { anchor: 'e', size: 14, color: 'red' });
+  // a pohár feneke visszanyomja a vizet
+  for (const x of [-0.45, 0.45]) f.arrow([x, 3.12], [x, 2.25], { color: 'green', width: 2.4 });
+  f.text([1.15, 2.85], '\\text{a pohár feneke}', { anchor: 'e', size: 14, color: 'green' });
+  f.text([-0.5, 1.35], '\\text{víz}', { size: 14 });
+  f.text([1.55, -0.05], '\\text{papírlap}', { anchor: 'e', size: 14 });
+});
+</script>
+
+<p>A válasz: a <strong>levegő</strong>. Úgy élünk a Föld felszínén, mint a halak a tenger fenekén – csak nálunk nem víz, hanem egy sok kilométer vastag levegőréteg, a <strong>légkör</strong> van fölöttünk. Ennek a levegőnek súlya van, és ahogy a <a href="L1-mech-07-folyadekok-nyomasa.html">víz nyomja a búvárt</a>, úgy nyom minket is minden irányból. Ez a <strong>légnyomás</strong>.</p>
+<p>Ebben a leckében megtanuljuk:</p>
+<ul>
+  <li>hogyan mutatható ki, hogy a levegőnek <strong>súlya</strong> van,</li>
+  <li>mekkora a <strong>légnyomás</strong>, és mekkora erővel nyom a levegő egy felületet,</li>
+  <li>hogyan mérte meg először Torricelli egy <strong>higanyoszloppal</strong>, és hogyan működnek a <strong>barométerek</strong> és a nyomásmérők,</li>
+  <li>miért <strong>kisebb</strong> a légnyomás a hegyen és a repülőn,</li>
+  <li>hogyan működik a <strong>szívószál</strong>, a pipetta, a tapadókorong és a kútszivattyú – és miért nem lehet 10 méternél mélyebbről vizet felszívni,</li>
+  <li>hogyan magyarázza a gáz nyomását a <strong>részecskemodell</strong>.</li>
+</ul>
+</section>
+
+<section>
+<h2>Van-e súlya a levegőnek?</h2>
+<p>A levegőt nem látjuk, és nem érezzük a súlyát. Mégis anyag: <a href="L1-hotan-01-anyag-reszecskei.html">részecskékből</a> (főleg nitrogén- és oxigénmolekulákból) áll, ezért tömege is van. A <a href="L1-mech-01-suruseg.html">sűrűségtáblázatból</a> tudjuk, hogy a levegő sűrűsége szobahőmérsékleten kb. $1{,}2\unit{kg/m^3}$. Ez ugyanannyi, mint $1{,}2\unit{g/dm^3}$, vagyis <strong>1 liter levegő tömege kb. 1,2 gramm</strong>.</p>
+
+<div class="box experiment" data-title="Mérjük meg a levegőt!">
+<p>Végy egy kicsit puha, de még gömbölyű labdát (például kosárlabdát), és tedd rá egy digitális konyhai mérlegre. Jegyezd fel, mennyit mutat. Ezután pumpálj bele levegőt, amíg kemény nem lesz, és mérd meg újra. A felfújt labda <strong>nehezebb</strong> lesz – néhány grammal.</p>
+</div>
+
+<figure class="fig" id="f-labda"><figcaption>2. ábra. A labdát pumpálás előtt és után ugyanazzal a mérleggel mérjük. A labda közben szinte nem lesz nagyobb, csak keményebb: a pumpa több levegőt nyomott bele. A mérleg 6 grammal többet mutat – ennyi a belepumpált levegő tömege.</figcaption></figure>
+<script>
+Fig.make('#f-labda', { x: [-5.2, 5.2], y: [-0.4, 3.4], width: 500 }, f => {
+  const scale = (x, txt) => {
+    f.rect([x - 1.7, 0], 3.4, 0.55, { fill: 'gray', fillOpacity: 0.25, width: 1.6 });
+    f.rect([x - 0.9, 0.1], 1.8, 0.35, { fill: 'fill', width: 1.2 });
+    f.text([x, 0.275], txt, { size: 14 });
+  };
+  scale(-3, '432\\unit{g}');
+  scale(3, '438\\unit{g}');
+  f.ellipse([-3, 1.37], 0.95, 0.82, { fill: 'orange', fillOpacity: 0.4, width: 1.6 });
+  f.circle([3, 1.45], 0.9, { fill: 'orange', fillOpacity: 0.55, width: 1.8 });
+  f.text([-3, 2.3], '\\text{puha labda}', { anchor: 'n', size: 14 });
+  f.text([3, 2.35], '\\text{felfújt labda}', { anchor: 'n', size: 14 });
+  f.arrow([-1.4, 1.4], [1.4, 1.4], { color: 'blue', width: 2.4 });
+  f.text([0, 1.4], '\\text{pumpálás}', { anchor: 'n', size: 13, color: 'blue', offset: 9 });
+});
+</script>
+
+<div class="box example" data-title="Mennyi levegőt pumpáltunk a labdába?">
+<p>A labdát 50-szer pumpáltuk, és a pumpa minden lenyomással kb. 1 dl levegőt nyomott bele. Mekkora a belepumpált levegő tömege?</p>
+<p><strong>Megoldás.</strong> A belepumpált levegő térfogata (szobai levegőként mérve): $V = 50\cdot 1\unit{dl} = 50\unit{dl} = 5\unit{dm^3}$. Mivel 1 dm³ levegő tömege 1,2 g:</p>
+$$m = \rho\cdot V = 1{,}2\unit{g/dm^3}\cdot 5\unit{dm^3} = 6\unit{g}.$$
+<p>Pontosan ennyivel mutat többet a mérleg. A levegőnek tehát valóban van tömege – és mivel a Föld vonzza, <strong>súlya</strong> is.</p>
+</div>
+
+<p>Egy liter levegő nagyon kevés, de a levegőből rengeteg van. Egy $8\unit{m}\times 6\unit{m}$-es, $3\unit{m}$ magas tanteremben $V = 8\cdot 6\cdot 3 = 144\unit{m^3}$ levegő van, ennek tömege</p>
+$$m = 1{,}2\unit{kg/m^3}\cdot 144\unit{m^3} \approx 173\unit{kg},$$
+<p>több, mint két felnőtt emberé! A teljes légkörben pedig a levegő tömege elképzelhetetlenül nagy.</p>
+
+<div class="box note">
+<p>Miért nem „esik le” a levegő a földre, ha van súlya? A részecskéi nagyon gyorsan, rendezetlenül repülnek és ütköznek, ezért nem gyűlnek össze a talajon. A Föld vonzása miatt viszont a légkör alul sűrűbb, felül egyre ritkább.</p>
+</div>
+</section>
+
+<section>
+<h2>A légnyomás</h2>
+<h3>A levegőoszlop súlya</h3>
+<p>Az előző leckében láttuk, hogy a <a href="L1-mech-07-folyadekok-nyomasa.html">folyadék nyomása</a> a fölötte levő folyadékoszlop súlyából származik: minél mélyebbre merülünk, annál nagyobb oszlop van fölöttünk, annál nagyobb a nyomás. A levegővel ugyanez a helyzet. Képzeljünk el a talajon egy $1\unit{m^2}$ alapterületű négyzetet, és fölötte egy egészen a légkör tetejéig érő képzeletbeli levegőoszlopot. Ennek az oszlopnak a tömege kb. <strong>10 000 kg</strong>, vagyis 10 tonna!</p>
+
+<figure class="fig" id="f-oszlop"><figcaption>3. ábra. A levegő-óceán. A pontok a levegő sűrűségét jelzik: a talaj közelében sűrű, fölfelé egyre ritkább, és nincs éles felső határa. A <span style="color:var(--fig-teal)">zöldeskék</span> oszlop az $1\unit{m^2}$ alapterület fölötti levegő: tömege kb. 10 000 kg, súlya kb. 100 000 N. A jobb oldali skála a magasságot mutatja kilométerben.</figcaption></figure>
+<script>
+Fig.make('#f-oszlop', { x: [-5.2, 5.2], y: [-0.9, 8.4], width: 460 }, f => {
+  const R = rng(11);
+  // a magasság: 1 egység = 4 km; a sűrűség kb. 8 km-enként e-ad részére csökken
+  const free = (x, y) => {
+    const hill = x < -3.9 ? 2.21 * (x + 5.2) / 1.3 : 2.21 * (-2.2 - x) / 1.7;      // a hegy belsejében nincs levegő
+    if (x > -5.2 && x < -2.2 && y < hill + 0.08) return false;
+    const boxes = [[0.1, 3.2, 4.2, 5.4], [-4.8, -3.0, 2.2, 2.85], [1.15, 2.9, 2.0, 3.05]];   // feliratok és a repülő helye
+    return !boxes.some(([x0, x1, y0, y1]) => x > x0 && x < x1 && y > y0 && y < y1);
+  };
+  for (let i = 0; i < 2600; i++) {
+    const x = -5.1 + 8.6 * R(), y = 0.06 + 8.1 * R();
+    if (R() < Math.exp(-y / 2) && free(x, y)) f.point([x, y], { r: 1.4, color: 'muted' });
+  }
+  for (let y = 0; y < 8.2; y += 0.2) f.rect([-1.6, y], 1.6, 0.2, { fill: 'teal', fillOpacity: 0.5 * Math.exp(-y / 2.2) + 0.04, color: 'none' });
+  f.line([-1.6, 0], [-1.6, 8.2], { color: 'teal', width: 1.6, dash: '5 4' });
+  f.line([0, 0], [0, 8.2], { color: 'teal', width: 1.6, dash: '5 4' });
+  // hegy és repülő
+  f.polygon([[-5.2, 0], [-3.9, 2.21], [-3.4, 1.7], [-2.2, 0]], { fill: 'brown', fillOpacity: 0.35, width: 1.6 });
+  f.text([-3.9, 2.21], '\\text{Everest}', { anchor: 'n', size: 13 });
+  const pl = [2.0, 2.6];
+  f.ellipse(pl, 0.75, 0.13, { fill: 'gray', fillOpacity: 0.7, width: 1.2 });
+  f.polygon([[1.9, 2.6], [1.6, 2.25], [1.8, 2.25], [2.3, 2.6]], { fill: 'gray', fillOpacity: 0.7, width: 1 });
+  f.polygon([[1.35, 2.6], [1.25, 2.95], [1.45, 2.95], [1.6, 2.65]], { fill: 'gray', fillOpacity: 0.7, width: 1 });
+  f.text([2.0, 2.45], '\\text{repülő}', { anchor: 's', size: 13 });
+  f.ground([-5.2, 0], [5.2, 0]);
+  f.text([-0.8, 0], '1\\unit{m^2}', { anchor: 's', size: 14, offset: 14 });
+  f.text([0.25, 5.1], '\\text{kb. 10 000 kg}', { anchor: 'e', size: 14, color: 'teal' });
+  f.text([0.25, 4.55], '\\text{levegő}', { anchor: 'e', size: 14, color: 'teal' });
+  // magasságskála
+  f.line([4.3, 0], [4.3, 8.0], { color: 'muted', width: 1.2 });
+  for (let k = 0; k <= 3; k++) {
+    f.line([4.3, 2.5 * k], [4.5, 2.5 * k], { color: 'muted', width: 1.2 });
+    f.text([4.25, 2.5 * k], String(10 * k), { anchor: 'w', size: 13, color: 'muted' });
+  }
+  f.text([4.25, 8.1], '\\text{km}', { anchor: 'w', size: 13, color: 'muted' });
+});
+</script>
+
+<p>A 10 000 kg-os levegőoszlop súlya kb. $100\,000\unit{N}$, és ez nyomja az $1\unit{m^2}$-es felületet. A <a href="L1-mech-06-nyomas.html">nyomás</a> tehát</p>
+$$p = \frac{F}{A} = \frac{100\,000\unit{N}}{1\unit{m^2}} = 100\,000\unit{Pa} = 100\unit{kPa}.$$
+
+<div class="box def" data-title="Légnyomás">
+<p>A <strong>légnyomás</strong> a levegő nyomása, amely a levegő súlyából származik. A tengerszint magasságában átlagosan</p>
+$$p_0 \approx 101\unit{kPa} \approx 100\unit{kPa},$$
+<p>azaz kb. 100 000 pascal. (Pontosabban 101 325 Pa; ezt <strong>normál légnyomásnak</strong> nevezzük.) A légnyomás – mint a folyadékok nyomása – <strong>minden irányban</strong> hat: lefelé, oldalra és felfelé is.</p>
+</div>
+
+<p>Mekkora erő ez? Számoljuk ki, mekkora erővel nyomja a levegő a körmödet! Egy köröm területe kb. $1\unit{cm^2} = 0{,}0001\unit{m^2}$ (vigyázz az átváltásra: $1\unit{m^2} = 10\,000\unit{cm^2}$).</p>
+$$\begin{aligned} F &= p\cdot A = 100\,000\unit{Pa}\cdot 0{,}0001\unit{m^2} \\ &= 10\unit{N}. \end{aligned}$$
+<p>Minden egyes négyzetcentiméteredre akkora erő hat, mint egy 1 kg-os test súlya! Egész testünk felületére (kb. $1{,}8\unit{m^2}$) együtt kb. $180\,000\unit{N}$ jut.</p>
+
+<h3>Miért nem nyom agyon a levegő?</h3>
+<p>Miért nem érezzük ezeket az óriási erőket?</p>
+<ul>
+<li>A légnyomás <strong>minden irányból</strong> hat: a tenyeredet felülről és alulról is ugyanakkora erővel nyomja.</li>
+<li>A testünkben lévő levegő és folyadékok belülről <strong>ugyanakkora nyomással</strong> nyomnak kifelé.</li>
+</ul>
+<p>A légnyomást akkor vesszük észre, amikor <strong>valahol nem ellensúlyozza</strong> egy ugyanakkora nyomás: például az egyik oldalon nincs levegő, vagy kisebb a nyomása. Ez történik a pohárral is (1. ábra). Nézzük a vizet és a papírlapot <strong>együtt</strong>! Alulról a teljes, $100\unit{kPa}$-os légnyomás nyomja felfelé. A víz súlya viszont csak egy 10 cm magas vízoszlop nyomásának felel meg:</p>
+$$\begin{aligned} p &= \rho\cdot g\cdot h = 1000\unit{kg/m^3}\cdot 10\unit{N/kg}\cdot 0{,}1\unit{m} \\ &= 1000\unit{Pa} = 1\unit{kPa}. \end{aligned}$$
+<p>A levegő tehát százszor nagyobb erővel tolja felfelé a vizet, mint amennyi a megtartásához kell – akár egy 10 m magas vízoszlopot is megtartana (ezt később kiszámoljuk). A fölösleges erővel a vizet a pohár (most felül levő) fenekéhez szorítja, és a pohár feneke tartja vissza: a <a href="L1-mech-05-eredo-ero-surlodas.html">tartóerő</a> és a víz súlya együtt egyenlíti ki a levegő nyomóerejét. A víz csak úgy tudna kifolyni, ha a pohár feneke felől levegő jutna a helyére – de ott nincs levegő.</p>
+
+<div class="box warn">
+<p><strong>„A levegő csak lefelé nyom.”</strong> Nem! A légnyomás a levegő súlyából származik, de – mint a víz nyomása – minden irányban hat, felfelé is. Ez tartja meg a papírlapot a fordított pohár alatt.</p>
+</div>
+</section>
+
+<section>
+<h2>A nyomáskülönbség tol</h2>
+<h3>A kiszívott doboz</h3>
+<p>Vegyünk egy erős dobozt, amelynek a fedele egy $20\unit{cm}\times 20\unit{cm}$-es lap. A fedelet kívülről a légnyomás nyomja lefelé, belülről a dobozban levő levegő nyomja felfelé. Amíg a dobozban is normál légnyomás van, a két erő egyforma, a fedél könnyen leemelhető. Most egy szivattyúval szívjuk ki a levegőt a dobozból! Mi történik?</p>
+
+<figure class="fig" id="f-doboz"><figcaption>4. ábra. A doboz fedelét kívülről a légnyomás nyomja lefelé, belülről a bent maradt levegő felfelé. Húzd a csúszkát, és szívd ki a levegőt! A belső nyíl (és a bent levő részecskék száma) egyre kisebb, a kinti nyomás nem változik. A fedelet a <strong>nyomáskülönbség</strong> szorítja a dobozra. A fedél területe $A = 0{,}2\unit{m}\cdot 0{,}2\unit{m} = 0{,}04\unit{m^2}$.</figcaption></figure>
+<script>
+Fig.make('#f-doboz', { x: [-5, 5], y: [-1.0, 5.3], width: 520,
+  params: { pb: { min: 0, max: 100, value: 40, step: 5, label: 'p_\\text{bent}', unit: 'kPa' } } }, (f, p) => {
+  const R = rng(5), L0 = 1.5, pk = 100;
+  f.ground([-5, 0.3], [5, 0.3]);
+  // részecskék a dobozban
+  const n = Math.round(36 * p.pb / 100);
+  for (let i = 0; i < 36; i++) {
+    const q = [-2.15 + 4.3 * R(), 0.55 + 2.2 * R()];
+    if (i < n) f.point(q, { r: 3, color: 'teal' });
+  }
+  // belső nyilak (felfelé) és külső nyilak (lefelé)
+  for (const x of [-1.6, -0.55, 0.55, 1.6]) {
+    const l = L0 * p.pb / pk;
+    if (l > 0.12) f.arrow([x, 3.0 - l], [x, 3.0], { color: 'teal', width: 2.4 });
+    f.arrow([x, 3.22 + L0], [x, 3.22], { color: 'blue', width: 2.6 });
+  }
+  f.polyline([[-2.4, 3.0], [-2.4, 0.3], [2.4, 0.3], [2.4, 3.0]], { width: 2.8 });
+  f.rect([-2.65, 3.0], 5.3, 0.22, { fill: 'gray', fillOpacity: 0.5, width: 1.6 });
+  // cső a szivattyúhoz
+  f.line([2.4, 1.15], [4.4, 1.15], { width: 1.6 });
+  f.line([2.4, 1.45], [4.4, 1.45], { width: 1.6 });
+  f.arrow([3.0, 1.3], [4.2, 1.3], { color: 'muted', width: 1.6, head: 8 });
+  f.text([-4.8, 4.6], '\\text{kint: }' + pk + '\\unit{kPa}', { anchor: 'e', size: 15, color: 'blue' });
+  f.text([4.8, 4.6], '\\text{bent: }' + p.pb + '\\unit{kPa}', { anchor: 'w', size: 15, color: 'teal' });
+  const F = (pk - p.pb) * 1000 * 0.04;
+  f.text([0, -0.5], '\\Delta p = ' + (pk - p.pb) + '\\unit{kPa},\\quad F = \\Delta p\\cdot A = ' + F.toFixed(0) + '\\unit{N}', { size: 15 });
+});
+</script>
+
+<p>Ha a dobozban már csak $40\unit{kPa}$ a nyomás, a fedélre a két nyomás <strong>különbsége</strong> hat:</p>
+$$\Delta p = 100\unit{kPa} - 40\unit{kPa} = 60\unit{kPa} = 60\,000\unit{Pa}.$$
+<p>Ez a nyomáskülönbség a fedél teljes $0{,}04\unit{m^2}$-es területén lefelé nyom, az eredő erő</p>
+$$F = \Delta p\cdot A = 60\,000\unit{Pa}\cdot 0{,}04\unit{m^2} = 2400\unit{N}.$$
+<p>Ennyi erő kell a fedél leemeléséhez – annyi, mint egy 240 kg-os test súlya. Egy vékony falú fémdobozt ekkora erők össze is roppantanak.</p>
+
+<div class="box law" data-title="A nyomáskülönbség tol">
+<p>Ha egy felület két oldalán különböző a nyomás, a felületet a <strong>nagyobb nyomású oldalról a kisebb nyomású oldal felé</strong> tolja egy erő. Az erő nagysága:</p>
+$$F = \Delta p\cdot A = (p_\text{nagyobb} - p_\text{kisebb})\cdot A.$$
+</div>
+
+<h3>A magdeburgi féltekék</h3>
+<div class="box history">
+<p><strong>Otto von Guericke</strong> (1602–1686), Magdeburg polgármestere, feltalálta a légszivattyút. 1654-ben két, kb. 50 cm átmérőjű, egymáshoz illesztett fém félgömbből kiszivattyúzta a levegőt. A féltekéket semmi sem fogta össze – mégis két, egyenként 8 lóból álló fogat sem tudta széthúzni őket! Amikor visszaengedte a levegőt, maguktól szétestek.</p>
+</div>
+
+<figure class="fig" id="f-magdeburg"><figcaption>5. ábra. A magdeburgi féltekék. Belül (majdnem) nincs levegő, ezért belülről semmi sem nyomja szét őket. Kívülről a légnyomás minden irányból, a felületre merőlegesen nyomja őket egymáshoz (<span style="color:var(--fig-blue)">kék</span> nyilak). A két lócsapat (<span style="color:var(--fig-red)">piros</span> nyilak) hiába húzza őket.</figcaption></figure>
+<script>
+Fig.make('#f-magdeburg', { x: [-6.2, 6.2], y: [-2.5, 2.5], width: 560 }, f => {
+  const V = Fig.V, r = 1.45;
+  for (const s of [-1, 1]) {
+    const c = [s * 0.07, 0], pts = [];
+    for (let a = 90; a <= 270; a += 5) pts.push(V.add(c, V.polar(r, s < 0 ? a : a + 180)));
+    f.polygon(pts, { fill: 'brown', fillOpacity: 0.3, width: 2 });
+    f.line(V.add(c, [0, r + 0.12]), V.add(c, [0, -r - 0.12]), { width: 4 });
+    f.line([s * (r + 0.07), 0], [s * (r + 0.4), 0], { width: 2.6 });
+    f.circle([s * (r + 0.6), 0], 0.2, { width: 2.2 });
+    f.line([s * (r + 0.8), 0], [s * 4.1, 0], { width: 1.8, color: 'brown' });
+    f.arrow([s * 4.1, 0], [s * 5.9, 0], { color: 'red', width: 3 });
+    f.text([s * 5.0, 0], '\\text{8 ló}', { anchor: 's', size: 14, color: 'red', offset: 10 });
+  }
+  for (let a = 22.5; a < 360; a += 22.5) {
+    if (Math.abs(a - 180) < 1) continue;
+    f.arrow(V.polar(r + 0.75, a), V.polar(r + 0.08, a), { color: 'blue', width: 2 });
+  }
+  f.text([0, 0], '\\text{vákuum}', { size: 14 });
+  f.text([2.25, 1.9], '\\text{légnyomás}', { anchor: 'e', size: 14, color: 'blue' });
+});
+</script>
+
+<p><strong>Vákuumnak</strong> (légüres térnek) azt a teret nevezzük, ahol nincs levegő (nincsenek részecskék). A vákuum nem „szív”, nem húz semmit – egyszerűen nem nyom. A féltekéket a <em>kinti</em> levegő nyomja össze.</p>
+
+<div class="box example" data-title="Mekkora erővel tartja össze a levegő a féltekéket?">
+<p>A féltekék átmérője 50 cm. Belül vákuum van, kívül $100\unit{kPa}$ a légnyomás. Mekkora erővel kell húzni őket, hogy szétváljanak?</p>
+<p><strong>Megoldás.</strong> A görbe felületre ható erőt egy ötlettel számolhatjuk ki. Gondolj egy tömör félgömbre, amelynek a lapos oldala egy körlap! Ha a levegő mindenhol ugyanakkora nyomással nyomja, ez a test nyugalomban marad, tehát <a href="L1-mech-05-eredo-ero-surlodas.html">egyensúlyban</a> van: a görbe felületre ható erők együtt ugyanakkorák, mint a körlapra ható erő, csak ellentétes irányúak. A levegő tehát a görbe felületet is akkora erővel nyomja, mint egy ugyanolyan sugarú körlapot: $F = p\cdot \pi r^2$. A féltekéknél ez a kör a két félgömb érintkezési köre. Sugara $r = 0{,}25\unit{m}$, <a href="L1-mat-04-sikidomok-testek.html">területe</a>:</p>
+$$\begin{aligned} A &= \pi\cdot r^2 \approx 3{,}14\cdot 0{,}25\unit{m}\cdot 0{,}25\unit{m} \\ &\approx 0{,}196\unit{m^2}. \end{aligned}$$
+<p>Belül nincs nyomás, ezért a nyomáskülönbség a teljes légnyomás: $\Delta p = 100\,000\unit{Pa}$. Így</p>
+$$\begin{aligned} F &= \Delta p\cdot A \approx 100\,000\unit{Pa}\cdot 0{,}196\unit{m^2} \\ &\approx 19\,600\unit{N}. \end{aligned}$$
+<p>Ez kb. egy 2 tonnás teherautó súlya. (Guericke szivattyúja nem csinált tökéletes vákuumot, így a valódi erő valamivel kisebb volt.)</p>
+</div>
+</section>
+
+<section>
+<h2>Torricelli kísérlete: a légnyomás megmérése</h2>
+<p>Hogyan lehet megmérni a légnyomást? Az olasz <strong>Evangelista Torricelli</strong> 1643-ban ötletes kísérletet végzett.</p>
+<ol>
+<li>Egy kb. 1 m hosszú, egyik végén zárt üvegcsövet színültig töltött <strong>higannyal</strong> (ez a fém szobahőmérsékleten folyékony, sűrűsége $13\,600\unit{kg/m^3}$, 13,6-szer nagyobb a vízénél).</li>
+<li>A cső nyitott végét befogta, a csövet fejjel lefelé fordította, és a nyitott végét egy higannyal teli tálba merítette.</li>
+<li>Elengedte a cső végét. A higany egy része kifolyt, de a csőben egy kb. <strong>76 cm</strong> magas higanyoszlop maradt. Fölötte a cső teteje üres lett: ott vákuum van.</li>
+</ol>
+
+<figure class="fig" id="f-torricelli"><figcaption>6. ábra. Torricelli kísérlete. A tál higanyának felszínét a légnyomás nyomja; a cső belsejében, ugyanabban a magasságban a higanyoszlop nyomása tart vele egyensúlyt. A $h$ magasságot a tál higanyszintjétől függőlegesen mérjük. Változtasd a légnyomást, és döntsd meg a csövet! A függőleges magasság csak a légnyomástól függ, a dőléstől nem. Ha nagyon megdöntjük a csövet, a teteje 76 cm-nél alacsonyabbra kerül: ekkor a higany a cső tetejéig ér, és a vákuum eltűnik. Ezzel ellenőrizték, hogy a cső tetején valóban üres tér volt, nem levegő. (Az ábra a pontosabb, 9,81 N/kg-os értékkel számol; a cső vastagsága el van túlozva.)</figcaption></figure>
+<script>
+Fig.make('#f-torricelli', { x: [-4.4, 10.2], y: [-0.6, 11.4], width: 480,
+  params: { p: { min: 60, max: 105, value: 101.3, step: 0.1, label: 'p_\\text{lég}', unit: 'kPa', format: v => huTxt(v, 1) },
+            a: { min: 0, max: 60, value: 0, step: 1, label: '\\text{dőlés}', unit: '°' } } }, (f, p) => {
+  const V = Fig.V, th = p.a * Math.PI / 180;
+  const lvl = 0.45, B = [0, 0.25], Ltube = 10, w = 0.22;            // 1 egység = 10 cm
+  const H = p.p * 1000 / (13600 * 9.81) * 10;                        // függőleges magasság (egység)
+  const d = [Math.sin(th), Math.cos(th)], n = [Math.cos(th), -Math.sin(th)];
+  const l = Math.min(Ltube, (lvl + H - B[1]) / Math.cos(th));        // higany hossza a csőben
+  // tál
+  f.rect([-2.6, 0], 5.2, lvl, { fill: 'gray', fillOpacity: 0.55, color: 'none' });
+  f.polyline([[-2.6, 0.85], [-2.6, 0], [2.6, 0], [2.6, 0.85]], { width: 2.2 });
+  // a cső: higany és üres rész
+  const P = (s, k) => V.add(V.add(B, V.mul(d, s)), V.mul(n, k * w));
+  f.polygon([P(0, -1), P(0, 1), P(l, 1), P(l, -1)], { fill: 'gray', fillOpacity: 0.8, color: 'none' });
+  f.polyline([P(0, -1), P(Ltube, -1), P(Ltube, 1), P(0, 1)], { width: 2 });
+  if (Ltube - l > 0.9) f.text(P((l + Ltube) / 2, 1), '\\text{vákuum}', { anchor: n, size: 13, offset: 8 });
+  else if (l >= Ltube) f.text([-4.2, 9.6], '\\text{a higany kitölti a csövet}', { anchor: 'e', size: 13, color: 'red' });
+  // függőleges magasság
+  const top = lvl + Math.min(H, Ltube * Math.cos(th) + B[1] - lvl);
+  f.line([-2.0, top], [B[0] + (top - B[1]) * Math.tan(th), top], { color: 'muted', width: 1.1, dash: '4 3' });
+  f.arrow([-2.0, lvl], [-2.0, top], { color: 'red', width: 1.6, double: true, head: 9 });
+  f.text([-2.0, (lvl + top) / 2], 'h', { anchor: 'w', size: 16, color: 'red', offset: 8 });
+  // légnyomás a tál felszínén
+  for (const x of [-1.45, -0.8]) f.arrow([x, lvl + 1.2], [x, lvl + 0.05], { color: 'blue', width: 2.2 });
+  f.text([-1.125, lvl + 1.2], 'p_\\text{lég}', { anchor: 'n', size: 14, color: 'blue' });
+  f.text(P(Math.min(l, 8) * 0.6, 1), '\\text{higany}', { anchor: n, size: 13, offset: 8 });
+  f.text([-4.2, 10.9], 'h = ' + hu((top - lvl) * 10, 1) + '\\unit{cm}', { anchor: 'e', size: 16, color: 'red' });
+  if (p.a > 0) f.text([-4.2, 10.15], '\\text{a higany hossza a csőben: }' + hu(l * 10, 1) + '\\unit{cm}', { anchor: 'e', size: 13 });
+});
+</script>
+
+<h3>Miért éppen 76 cm?</h3>
+<p>Emlékezz a <a href="L1-mech-07-folyadekok-nyomasa.html">közlekedőedényekre</a>: egy nyugvó folyadékban <strong>azonos magasságban azonos a nyomás</strong>. Nézzük a higanyt a tál felszínének magasságában! A csövön kívül a tál higanyát a légnyomás nyomja. A csövön belül, ugyanebben a magasságban a fölötte levő higanyoszlop nyomása hat – a vákuum nem nyom semmit. A higany akkor nyugszik, ha a kettő egyenlő:</p>
+$$p_\text{lég} = p_\text{higanyoszlop} = \rho_\text{higany}\cdot g\cdot h.$$
+<p>A légnyomás tehát egy 76 cm magas higanyoszlop nyomásával egyenlő. Nagyobb légnyomás magasabbra nyomja fel a higanyt, kisebb alacsonyabbra: a higanyoszlop magassága a <strong>légnyomás mértéke</strong>.</p>
+
+<div class="box example" data-title="Mekkora a légnyomás?">
+<p>Számítsuk ki a 76 cm magas higanyoszlop nyomását! ($\rho = 13\,600\unit{kg/m^3}$, $h = 0{,}76\unit{m}$, $g \approx 10\unit{N/kg}$.)</p>
+$$\begin{aligned} p &= \rho\cdot g\cdot h \\ &= 13\,600\unit{kg/m^3}\cdot 10\unit{N/kg}\cdot 0{,}76\unit{m} \\ &= 103\,360\unit{Pa} \approx 103\unit{kPa}. \end{aligned}$$
+<p>A pontosabb $g = 9{,}81\unit{N/kg}$ értékkel $101\,396\unit{Pa} \approx 101\unit{kPa}$ adódik: ez a normál légnyomás. Valóban kb. 100 kPa.</p>
+</div>
+
+<div class="box warn">
+<p><strong>„Vastagabb vagy ferde csőben más lenne a higanyoszlop.”</strong> Nem: a nyomás csak a <strong>függőleges</strong> magasságtól függ. Ferde csőben a higany hosszabb darabon tölti ki a csövet, de a teteje ugyanolyan magasan van (próbáld ki a 6. ábrán!). Csak akkor nem, ha a ferde cső teteje már 76 cm-nél alacsonyabban van: ilyenkor a higany kitölti az egész csövet.</p>
+</div>
+
+<p>A légnyomást ezért <strong>higanymilliméterben</strong> (Hgmm) is megadják: a normál légnyomás $760\unit{Hgmm}$, és $1\unit{Hgmm} \approx 133\unit{Pa}$. A vérnyomást ma is Hgmm-ben mérik (a „120/80” azt jelenti, hogy a vér nyomása 120, illetve 80 Hgmm-rel nagyobb a légnyomásnál).</p>
+
+<div class="box note">
+<p><strong>Miért higany, és nem víz?</strong> A víz sűrűsége 13,6-szer kisebb, ezért a vízoszlopnak 13,6-szer magasabbnak kellene lennie: $13{,}6\cdot 76\unit{cm} \approx 1034\unit{cm}$, kb. <strong>10 méter</strong>! Ezzel a 10 méterrel még találkozunk. (A higanyos barométereket ma kerülik, mert a higany gőze mérgező.)</p>
+</div>
+
+<div class="box history">
+<p><strong>Blaise Pascal</strong> úgy okoskodott: ha a légnyomást a levegő súlya okozza, akkor a hegyen kisebbnek kell lennie. 1648-ban sógora, Florin Périer felvitt egy Torricelli-csövet a hegy lábánál fekvő Clermont városából a kb. 1000 m-rel magasabban levő Puy de Dôme csúcsára (1465 m): a csúcson a higanyoszlop kb. 8 cm-rel alacsonyabb volt, mint lent a városban.</p>
+</div>
+</section>
+
+<section>
+<h2>Barométerek és nyomásmérők</h2>
+<h3>Barométerek</h3>
+<p>A légnyomást mérő eszköz a <strong>barométer</strong>. Torricelli csöve volt az első, <strong>higanyos barométer</strong>. A háztartásokban <strong>szelencés barométert</strong> használnak: ennek fő része egy lapos, hullámos falú fémdoboz (szelence), amelyből a levegő nagy részét kiszívták. Nagyobb légnyomás jobban behorpasztja, kisebb kevésbé; ezt a parányi mozgást karok felnagyítják, és egy mutatót forgatnak. A mobiltelefonokban egy apró, elektronikus légnyomásmérő van.</p>
+
+<div class="box experiment" data-title="Készíts barométert!">
+<p>Feszíts egy kettévágott lufit egy befőttesüveg szájára, és rögzítsd gumival. A lufi közepére ragassz egy szívószálat úgy, hogy az üveg pereme fölött kinyúljon, a vége elé pedig tegyél egy jelölésekkel ellátott kartonlapot (7. ábra). Néhány napig figyeld, és hasonlítsd össze az időjárás-jelentés adataival! (Az üveget ne tedd napra: a melegítés is megváltoztatja a bezárt levegő nyomását.)</p>
+</div>
+
+<figure class="fig" id="f-hazibaro"><figcaption>7. ábra. Házi barométer – a szelencés barométer elve. Húzd a csúszkát: azt állítod be, mennyivel nagyobb a kinti légnyomás a bezárt levegő nyomásánál ($p_\text{kint} - p_\text{bent}$). Ha a kettő egyenlő, a lufi sík, a szívószál vízszintes. Ha kint nagyobb a nyomás, a lufit befelé nyomja; a szívószál az üveg peremén billen, ezért a vége a skálán felfelé mozdul (+). Ha kint kisebb a nyomás, a lufi kidomborodik, és a szívószál vége lefelé mozdul (−). (A lufi mozgását eltúloztuk.)</figcaption></figure>
+<script>
+Fig.make('#f-hazibaro', { x: [-3.6, 5.0], y: [-0.5, 5.2], width: 440,
+  params: { dp: { min: -2, max: 2, value: 1, step: 0.1, label: 'p_\\text{kint} - p_\\text{bent}', unit: 'kPa', format: v => huTxt(v, 1) } } }, (f, p) => {
+  const R0 = 1.6, y0 = 3.0, sag = 0.15 * p.dp;                     // a lufi közepének besüllyedése
+  const mem = x => y0 - sag * (1 - x * x / (R0 * R0));               // a lufi alakja
+  f.ground([-3.6, 0], [5.0, 0]);
+  f.polyline([[-R0, y0], [-R0, 0], [R0, 0], [R0, y0]], { width: 2.4 });
+  f.rect([-R0, 0], 2 * R0, y0, { fill: 'teal', fillOpacity: 0.08, color: 'none' });
+  f.text([0, 1.3], '\\text{bezárt levegő}', { size: 14 });
+  const pts = [];
+  for (let x = -R0; x <= R0 + 1e-9; x += 0.2) pts.push([x, mem(x)]);
+  f.curve(pts, { color: 'red', width: 2.6 });
+  f.text([-1.7, 3.05], '\\text{lufi}', { anchor: 'w', size: 14, color: 'red' });
+  // szívószál: a lufi közepére ragasztva, az üveg peremén fekszik
+  const C = [0, mem(0) + 0.06], Rim = [R0, y0 + 0.06], xe = 3.9;
+  const E = [xe, C[1] + (Rim[1] - C[1]) * xe / R0];
+  f.line(C, E, { color: 'orange', width: 5 });
+  f.point([0, mem(0)], { r: 4 });
+  // skála: a középső jel a vízszintes szívószál magassága
+  f.line([4.2, 2.3], [4.2, 3.8], { width: 2 });
+  for (let k = -3; k <= 3; k++) f.line([4.2, Rim[1] + k * 0.22], [4.45, Rim[1] + k * 0.22], { width: k === 0 ? 2 : 1.2 });
+  f.text([4.6, 3.75], '+', { anchor: 'e', size: 17, offset: 2 });
+  f.text([4.6, 2.35], '-', { anchor: 'e', size: 17, offset: 2 });
+  for (const x of [-1.05, -0.35]) f.arrow([x, 4.4], [x, mem(x) + 0.1], { color: 'blue', width: 2.2 });
+  f.text([-1.2, 4.0], '\\text{légnyomás}', { anchor: 'w', size: 14, color: 'blue' });
+  const st = p.dp > 0.05 ? '\\text{a lufi behorpad}' : p.dp < -0.05 ? '\\text{a lufi kidomborodik}' : '\\text{a lufi sík}';
+  f.text([0.1, 4.85], st, { anchor: 'e', size: 14, color: 'red' });
+});
+</script>
+
+<p>Az időjárás-jelentésekben a légnyomást <strong>hektopascalban</strong> (hPa) adják meg. A „hekto” 100-szorost jelent: $1\unit{hPa} = 100\unit{Pa}$, így a normál légnyomás $1013\unit{hPa}$. A légnyomás az időjárással is változik, általában 980 és 1040 hPa között. A magas légnyomás általában derült időt hoz, a gyorsan csökkenő gyakran esőt, vihart jelez.</p>
+
+<h3>Nyomásmérők: mennyivel nagyobb, mint a légnyomás?</h3>
+<p>Sokszor azt mérjük, hogy egy gáz nyomása <strong>mennyivel nagyobb (vagy kisebb) a légnyomásnál</strong>. Ilyen a vízzel töltött <strong>U alakú cső</strong>: egyik ága a vizsgált gázhoz csatlakozik, a másik nyitott. Egyenlő nyomásnál a víz a két ágban egy szinten áll (közlekedőedény). Ha a gáz nyomása nagyobb, lejjebb nyomja a vizet a saját oldalán.</p>
+
+<figure class="fig" id="f-ucso"><figcaption>8. ábra. Vízzel töltött U-csöves nyomásmérő. A bal ág a palack gázához csatlakozik, a jobb ág nyitott, azt a légnyomás ($100\unit{kPa}$) nyomja. A $\Delta h$ szintkülönbségből kiszámítható, mennyivel nagyobb a gáz nyomása a légnyomásnál: $\Delta p = \rho_\text{víz}\cdot g\cdot\Delta h$; minden 10 cm szintkülönbség $1\unit{kPa}$-t jelent ($g = 10\unit{N/kg}$). Húzd a csúszkát: negatív értéknél a gáz nyomása kisebb a légnyomásnál.</figcaption></figure>
+<script>
+Fig.make('#f-ucso', { x: [-4.8, 5.2], y: [-0.6, 8.6], width: 460,
+  params: { dp: { min: -2, max: 3, value: 1.5, step: 0.1, label: '\\Delta p', unit: 'kPa', format: v => huTxt(v, 1) } } }, (f, p) => {
+  const y0 = 3.6, yL = y0 - p.dp / 2, yR = y0 + p.dp / 2;          // 1 egység = 10 cm
+  const xl0 = -1.3, xl1 = -0.9, xr0 = 0.9, xr1 = 1.3, yb = 0.4, ytop = 7.2;
+  // víz
+  f.rect([xl0, yb], xr1 - xl0, 0.4, { fill: 'blue', fillOpacity: 0.35, color: 'none' });
+  f.rect([xl0, yb + 0.4], xl1 - xl0, yL - yb - 0.4, { fill: 'blue', fillOpacity: 0.35, color: 'none' });
+  f.rect([xr0, yb + 0.4], xr1 - xr0, yR - yb - 0.4, { fill: 'blue', fillOpacity: 0.35, color: 'none' });
+  // a cső
+  // a cső (a bal ág tömlőként folytatódik a palackig)
+  f.polyline([[-2.75, 6.6], [-2.75, 7.55], [xl0, 7.55], [xl0, yb], [xr1, yb], [xr1, ytop]], { width: 2 });
+  f.polyline([[-3.1, 6.6], [-3.1, 7.9], [xl1, 7.9], [xl1, yb + 0.4], [xr0, yb + 0.4], [xr0, ytop]], { width: 2 });
+  f.polygon([[-3.1, 6.6], [-3.1, 6.2], [-4.4, 5.6], [-4.4, 2.0], [-1.45, 2.0], [-1.45, 5.6], [-2.75, 6.2], [-2.75, 6.6]], { fill: 'teal', fillOpacity: 0.15 + 0.03 * p.dp, width: 2 });
+  f.text([-2.92, 3.8], '\\text{gáz}', { size: 15 });
+  // légnyomás a nyitott ágon
+  f.arrow([1.1, 8.5], [1.1, 7.35], { color: 'blue', width: 2.2 });
+  f.text([1.35, 8.1], '\\text{légnyomás}', { anchor: 'e', size: 14, color: 'blue' });
+  // szintkülönbség
+  f.line([xl1, yL], [2.0, yL], { color: 'muted', width: 1.1, dash: '4 3' });
+  f.line([xr1, yR], [2.0, yR], { color: 'muted', width: 1.1, dash: '4 3' });
+  if (Math.abs(p.dp) > 0.25) f.arrow([1.85, yL], [1.85, yR], { color: 'red', width: 1.5, double: true, head: 8 });
+  f.text([2.1, (yL + yR) / 2], '\\Delta h = ' + hu(Math.abs(p.dp) * 10, 0) + '\\unit{cm}', { anchor: 'e', size: 14, color: 'red' });
+  f.text([2.1, 1.3], 'p_\\text{gáz} = ' + hu(100 + p.dp, 1) + '\\unit{kPa}', { anchor: 'e', size: 14 });
+});
+</script>
+
+<p>A gumiabroncs nyomásmérője is a „mennyivel nagyobb” értéket, a <strong>túlnyomást</strong> mutatja, gyakran <strong>bar</strong>ban: $1\unit{bar} = 100\unit{kPa}$, nagyjából egy légnyomásnyi. Ha a mérő 2,2 bart mutat, a gumiban a nyomás valójában kb. $3{,}2\unit{bar} = 320\unit{kPa}$. A lapos gumira a mérő 0-t mutat – pedig benne még légnyomásnyi levegő van!</p>
+</section>
+
+<section>
+<h2>Légnyomás a hegyen és a repülőn</h2>
+<p>Ha felmegyünk egy hegyre, kevesebb levegő marad fölöttünk, ezért ott <strong>kisebb a légnyomás</strong>. Mennyivel? A talaj közelében a levegő sűrűsége kb. állandó, $1{,}2\unit{kg/m^3}$, így számolhatunk úgy, mint a vízben. Ha 100 métert emelkedünk, egy 100 m magas levegőréteg kerül alánk, amelynek nyomása</p>
+$$\begin{aligned} \Delta p &= \rho_\text{levegő}\cdot g\cdot h \\ &= 1{,}2\unit{kg/m^3}\cdot 10\unit{N/kg}\cdot 100\unit{m} \\ &= 1200\unit{Pa} = 1{,}2\unit{kPa}. \end{aligned}$$
+<p>A talaj közelében tehát <strong>100 méterenként kb. 1,2 kPa-lal csökken</strong> a légnyomás. A telefon légnyomásmérője ebből tudja, hányadik emeleten vagyunk.</p>
+<p>Feljebb a csökkenés lassul. A levegő ugyanis – a víztől eltérően – könnyen <strong>összenyomható</strong>: az alsó rétegeket a fölöttük levő levegő súlya összenyomja, ezért sűrűbbek; fent a levegő ritkább, egy 100 m-es réteg ott kevesebbet nyom. A grafikon ezért nem egyenes, hanem görbe.</p>
+
+<figure class="fig" id="f-magassag"><figcaption>9. ábra. A légnyomás a tengerszint feletti magasság függvényében (átlagos értékek). Húzd a csúszkát! Kb. 5,5 km magasan a légnyomás már csak fele a tengerszintinek, 11 km magasan (ahol az utasszállító repülők szállnak) alig negyede. A grafikon a talaj közelében a legmeredekebb: lent csökken a leggyorsabban a légnyomás.</figcaption></figure>
+<script>
+Fig.make('#f-magassag', { x: [-1.9, 13.4], y: [-17, 120], width: 540, height: 360,
+  params: { h: { min: 0, max: 12, value: 4.8, step: 0.1, label: 'h', unit: 'km', format: v => huTxt(v, 1) } } }, (f, p) => {
+  f.axes({ xticks: 2, yticks: 20, grid: true, xlabel: 'h\\,(\\mathrm{km})', ylabel: 'p\\,(\\mathrm{kPa})' });
+  f.plot(pAlt, { domain: [0, 12.6], color: 'blue', width: 2.6 });
+  const places = [[1.014, '\\text{Kékes}', 'ne'], [4.808, '\\text{Mont Blanc}', 'ne'], [8.849, '\\text{Everest}', 'ne'], [11, '\\text{repülő}', 's']];
+  for (const [h, name, at] of places) {
+    f.point([h, pAlt(h)], { r: 4, hollow: true, color: 'muted' });
+    f.text([h, pAlt(h)], name, { anchor: at, size: 13, color: 'muted', offset: 8 });
+  }
+  const P = pAlt(p.h);
+  f.line([p.h, 0], [p.h, P], { color: 'red', width: 1.2, dash: '4 3' });
+  f.line([0, P], [p.h, P], { color: 'red', width: 1.2, dash: '4 3' });
+  f.point([p.h, P], { r: 6, color: 'red' });
+  f.text([12.9, 108], 'p \\approx ' + hu(P, 0) + '\\unit{kPa}', { anchor: 'w', size: 15, color: 'red', bg: true });
+});
+</script>
+
+<table>
+<tr><th>hely</th><th>magasság</th><th>légnyomás (kb.)</th></tr>
+<tr><td>tengerpart</td><td>0 m</td><td>101 kPa</td></tr>
+<tr><td>Kékes (Magyarország legmagasabb pontja)</td><td>1014 m</td><td>90 kPa</td></tr>
+<tr><td>Mont Blanc (Európa legmagasabb hegye)</td><td>4808 m</td><td>55 kPa</td></tr>
+<tr><td>Mount Everest (a Föld legmagasabb hegye)</td><td>8849 m</td><td>31 kPa</td></tr>
+<tr><td>utasszállító repülőgép</td><td>10–11 km</td><td>23–26 kPa</td></tr>
+</table>
+
+<h3>Mit érzünk ebből?</h3>
+<ul>
+<li><strong>Bedugul a fülünk</strong> felvonóban, hegyi úton vagy repülőn: a dobhártya mögött bezárt levegő van, és ha kint gyorsan változik a nyomás, a dobhártya két oldalán eltér a nyomás. Nyeléskor a nyomás kiegyenlítődik – „pattan” a fülünk.</li>
+<li>A hegyen <strong>nehezebb a légzés</strong>: a ritkább levegőből egy levegővétellel kevesebb oxigén jut a tüdőbe.</li>
+<li>A repülőgép utasterében szivattyúkkal kb. 75–80 kPa nyomást tartanak. Kint, 10 km magasan csak kb. 26 kPa van, így a nyomáskülönbség a gép falát és ablakait kifelé nyomja. A magasban egy zacskó chips felfúvódik, egy ott lezárt üres műanyag palack pedig leszállás után összenyomódik.</li>
+</ul>
+</section>
+
+<section>
+<h2>Szívás és pumpálás</h2>
+<p>Azt mondjuk: „felszívom a szörpöt”, „kiszívom a levegőt”. Ez a szóhasználat azonban félrevezető. A levegő és a folyadék nem húzható, csak tolható. Minden „szívás” valójában úgy működik, hogy valahol <strong>lecsökkentjük a nyomást</strong>, és a máshol nagyobb nyomás <strong>odatolja</strong> a folyadékot vagy a levegőt.</p>
+
+<h3>A szívószál</h3>
+<figure class="fig" id="f-szivoszal"><figcaption>10. ábra. Iszunk a szívószállal. A szánkban a nyomást ($p_\text{száj}$) kissé lecsökkentjük. A pohárban a folyadék felszínét a teljes, $100\unit{kPa}$-os légnyomás nyomja, a szívószálban levő folyadékot felülről a kisebb $p_\text{száj}$ (<span style="color:var(--fig-blue)">kék</span> nyilak). A nyomáskülönbség tolja fel a folyadékot, mégpedig olyan $h$ magasra, hogy a $h$ magas folyadékoszlop nyomása éppen $\Delta p = 100\unit{kPa} - p_\text{száj}$ legyen: minden 1 kPa csökkentés 10 cm emelkedést jelent. Húzd a csúszkát! (A szívószálban levő nyíl rövidülését eltúloztuk: a valódi különbség csak néhány százalék.)</figcaption></figure>
+<script>
+Fig.make('#f-szivoszal', { x: [-3.4, 3.8], y: [-0.4, 6.5], width: 380,
+  params: { ps: { min: 97, max: 100, value: 98, step: 0.1, label: 'p_\\text{száj}', unit: 'kPa', format: v => huTxt(v, 1) } } }, (f, p) => {
+  f.ground([-3.4, 0], [3.8, 0]);
+  const lvl = 2.3, dp = 100 - p.ps, hl = lvl + dp;                 // 1 egység = 10 cm; 1 kPa ↔ 10 cm
+  f.rect([-1.4, 0], 2.8, lvl, { fill: 'orange', fillOpacity: 0.35, color: 'none' });
+  f.polyline([[-1.5, 3.2], [-1.4, 0], [1.4, 0], [1.5, 3.2]], { width: 2.2 });
+  // szívószál
+  f.rect([0.5, 0.35], 0.3, hl - 0.35, { fill: 'orange', fillOpacity: 0.6, color: 'none' });
+  f.polyline([[0.5, 5.6], [0.5, 0.35]], { width: 1.8 });
+  f.polyline([[0.8, 5.6], [0.8, 0.35]], { width: 1.8 });
+  // légnyomás a pohárban, kisebb nyomás a szívószálban
+  for (const x of [-1.05, -0.45, 0.15]) f.arrow([x, lvl + 1.0], [x, lvl + 0.05], { color: 'blue', width: 2.2 });
+  f.text([-0.45, lvl + 1.0], '\\text{légnyomás}', { anchor: 'n', size: 14, color: 'blue' });
+  const L = 1.0 - 0.1 * dp;
+  f.arrow([0.65, hl + L], [0.65, hl + 0.05], { color: 'blue', width: 2.2, head: 8 });
+  f.text([0.85, hl + 0.5 * L], 'p_\\text{száj}', { anchor: 'e', size: 14, color: 'blue' });
+  // emelkedési magasság
+  f.line([1.5, lvl], [2.3, lvl], { color: 'muted', width: 1.1, dash: '4 3' });
+  if (dp > 0.05) f.line([0.8, hl], [2.3, hl], { color: 'muted', width: 1.1, dash: '4 3' });
+  if (dp > 0.3) f.arrow([2.1, lvl], [2.1, hl], { color: 'red', width: 1.5, double: true, head: 8 });
+  if (dp > 0.05) f.text([2.2, (lvl + hl) / 2], 'h', { anchor: 'e', size: 15, color: 'red' });
+  f.text([-3.3, 6.0], '\\Delta p = ' + hu(dp, 1) + '\\unit{kPa}', { anchor: 'e', size: 15 });
+  f.text([-3.3, 5.35], 'h = ' + hu(dp * 10, 0) + '\\unit{cm}', { anchor: 'e', size: 15, color: 'red' });
+});
+</script>
+<p>Mennyivel kell csökkenteni a nyomást? Ha a szörpnek 20 cm-t kell emelkednie, akkor egy 20 cm-es folyadékoszlop nyomásával: $\Delta p = 1000\unit{kg/m^3}\cdot 10\unit{N/kg}\cdot 0{,}2\unit{m} = 2000\unit{Pa} = 2\unit{kPa}$. A szánkban a nyomás tehát $100\unit{kPa}$ helyett $98\unit{kPa}$ – alig kisebb!</p>
+
+<h3>A pipetta és a cseppentő</h3>
+<figure class="fig" id="f-pipetta"><figcaption>11. ábra. A pipetta (cseppentő) működése. 1. Összenyomjuk a gumipumpát: a levegő egy része kimegy belőle. 2. A csövet a folyadékba merítjük, és elengedjük a pumpát: a benne maradt levegő nagyobb helyre jut, a nyomása lecsökken, és a folyadékot a légnyomás feltolja a csőbe. 3. Kiemeljük: a folyadék a csőben marad, mert alulról a légnyomás tartja (mint a fordított pohárban). Ha újra megnyomjuk a pumpát, a folyadék kicseppen.</figcaption></figure>
+<script>
+Fig.make('#f-pipetta', { x: [0, 12], y: [-0.8, 5.9], width: 540 }, f => {
+  const beaker = x => {
+    f.rect([x - 1.25, 0], 2.5, 1.2, { fill: 'blue', fillOpacity: 0.25, color: 'none' });
+    f.polyline([[x - 1.25, 1.9], [x - 1.25, 0], [x + 1.25, 0], [x + 1.25, 1.9]], { width: 2 });
+  };
+  const pip = (x, tip, liq, squeeze) => {
+    if (liq > 0) f.rect([x - 0.12, tip], 0.24, liq, { fill: 'blue', fillOpacity: 0.55, color: 'none' });
+    f.polyline([[x - 0.12, tip + 2.7], [x - 0.12, tip + 0.2], [x - 0.04, tip], [x + 0.04, tip], [x + 0.12, tip + 0.2], [x + 0.12, tip + 2.7]], { width: 1.6 });
+    f.ellipse([x, tip + 3.25], squeeze ? 0.3 : 0.5, 0.6, { fill: 'red', fillOpacity: 0.35, width: 1.6 });
+  };
+  beaker(2); pip(2, 1.6, 0, true);
+  f.arrow([1.0, 4.85], [1.62, 4.85], { color: 'red', width: 2, head: 8 });
+  f.arrow([3.0, 4.85], [2.38, 4.85], { color: 'red', width: 2, head: 8 });
+  beaker(6); pip(6, 0.3, 2.0, false);
+  for (const x of [5.15, 6.85]) f.arrow([x, 2.3], [x, 1.25], { color: 'blue', width: 2 });
+  beaker(10); pip(10, 2.0, 1.0, false);
+  f.arrow([10, 1.4], [10, 1.95], { color: 'blue', width: 2, head: 8 });
+  f.text([2, -0.4], '1.\\ \\text{összenyomjuk}', { size: 14 });
+  f.text([6, -0.4], '2.\\ \\text{elengedjük}', { size: 14 });
+  f.text([10, -0.4], '3.\\ \\text{kiemeljük}', { size: 14 });
+});
+</script>
+
+<h3>A tapadókorong</h3>
+<p>A tapadókorongot a sima felülethez nyomjuk, ekkor a levegő nagy része kiszorul alóla. Elengedve a rugalmas gumi visszahúzódna, alatta megnő a hely, és a bent maradt kevés levegő nyomása lecsökken. Kívülről a teljes légnyomás nyomja: a nyomáskülönbség szorítja a felülethez.</p>
+
+<figure class="fig" id="f-tapado"><figcaption>12. ábra. A mennyezetre tapasztott tapadókorong. Alatta kis nyomású levegő van, kívülről a légnyomás (<span style="color:var(--fig-blue)">kék</span> nyilak) a mennyezethez szorítja. A korong akkora súlyt (<span style="color:var(--fig-red)">piros</span> nyíl) tud megtartani, amekkora erővel a nyomáskülönbség a mennyezethez nyomja. Ha a pereme alatt levegő szivárog be, a nyomáskülönbség eltűnik, és a korong leesik.</figcaption></figure>
+<script>
+Fig.make('#f-tapado', { x: [-3.6, 3.6], y: [-3.4, 3.0], width: 400 }, f => {
+  const V = Fig.V;
+  f.ground([-3.6, 2.4], [3.6, 2.4], { side: 'above' });
+  const dome = [];
+  for (let a = 180; a <= 360; a += 6) dome.push([1.7 * Math.cos(a * Math.PI / 180), 2.4 + 0.75 * Math.sin(a * Math.PI / 180)]);
+  f.polygon(dome, { fill: 'gray', fillOpacity: 0.15, color: 'none' });
+  f.polyline(dome, { width: 3.2, color: 'orange' });
+  f.text([0, 2.05], '\\text{kevés levegő}', { size: 12 });
+  // szár és kampó, teher
+  f.line([0, 1.65], [0, 0.95], { width: 3 });
+  f.arc([0, 0.75], 0.2, 90, 400, { width: 2.2 });
+  f.line([0.15, 0.6], [0, -0.6], { width: 1.5 });
+  f.box([0, -1.15], 1.3, 1.1, { fill: 'brown', fillOpacity: 0.3 });
+  f.arrow([0, -1.15], [0, -2.9], { color: 'red', width: 2.6 });
+  f.text([0, -2.4], 'G', { anchor: 'e', size: 16, color: 'red', offset: 10 });
+  // légnyomás a korong külső felületén (a felületre merőlegesen)
+  for (const a of [200, 235, 270, 305, 340]) {
+    const t = a * Math.PI / 180, q = [1.7 * Math.cos(t), 2.4 + 0.75 * Math.sin(t)];
+    const nrm = V.norm([Math.cos(t) / 1.7, Math.sin(t) / 0.75]);
+    if (a === 270) f.arrow(V.add([0.75, 1.68], [0, -1.05]), [0.75, 1.72], { color: 'blue', width: 2.2 });
+    else f.arrow(V.add(q, V.mul(nrm, 1.0)), V.add(q, V.mul(nrm, 0.08)), { color: 'blue', width: 2.2 });
+  }
+  f.text([1.75, 0.95], '\\text{légnyomás}', { anchor: 'e', size: 14, color: 'blue' });
+});
+</script>
+
+<h3>A kútszivattyú – és a 10 méteres határ</h3>
+<p>A régi kerti <strong>szívókutak</strong> vízébe egy cső lóg le, a cső tetején szivattyú van. A szivattyú dugattyúja felfelé mozogva csökkenti a nyomást a csőben, a kút vízfelszínét nyomó légnyomás pedig feltolja a vizet – mint a szívószálban.</p>
+
+<figure class="fig" id="f-kut"><figcaption>13. ábra. Szívókút. A csőben a szivattyú alatt a nyomás $p_\text{bent}$; a kút vízfelszínét a légnyomás ($100\unit{kPa}$) nyomja. A víz addig emelkedik, amíg a vízoszlop nyomása ki nem egyenlíti a nyomáskülönbséget: $\rho\cdot g\cdot h = 100\unit{kPa} - p_\text{bent}$. A <span style="color:var(--fig-teal)">zöldeskék</span> pontok a csőben maradt levegő részecskéi: kisebb nyomásnál ritkábban vannak. Húzd a csúszkát! Még ha a csőből az összes levegőt kiszívnánk is ($p_\text{bent} = 0$), a víz akkor is csak kb. 10 m magasra emelkedne. Ebben a kútban a víz 11 m mélyen van: ide már nem elég a szívókút.</figcaption></figure>
+<script>
+Fig.make('#f-kut', { x: [-4.6, 6.2], y: [-1.8, 13.0], width: 400,
+  params: { pb: { min: 0, max: 100, value: 40, step: 5, label: 'p_\\text{bent}', unit: 'kPa' } } }, (f, p) => {
+  const R = rng(3), top = 11, h = Math.min((100 - p.pb) / 10, 12);   // 1 egység = 1 m
+  // kútakna
+  f.rect([-1.6, -1.5], 3.2, 1.5, { fill: 'blue', fillOpacity: 0.3, color: 'none' });
+  f.line([-1.6, top], [-1.6, -1.5], { width: 2 });
+  f.line([1.6, top], [1.6, -1.5], { width: 2 });
+  f.line([-1.6, -1.5], [1.6, -1.5], { width: 2 });
+  f.ground([-4.6, top], [-1.6, top]); f.ground([1.6, top], [6.2, top]);
+  // cső és víz a csőben
+  const w = 0.17;
+  f.rect([-w, -1.0], 2 * w, Math.min(h, top + 0.6) + 1.0, { fill: 'blue', fillOpacity: 0.55, color: 'none' });
+  // a levegő részecskéi a víz fölött: a számuk a nyomással és a hely hosszával is arányos
+  const len = top + 0.2 - h, n = Math.round(1.3 * p.pb / 100 * len);
+  for (let i = 0; i < n; i++) f.point([(R() - 0.5) * 0.15, h + 0.3 + (i + 0.5) / n * len], { r: 2, color: 'teal' });
+  f.text([-0.3, 10.2], 'p_\\text{bent}', { anchor: 'w', size: 13, color: 'teal' });
+  f.line([-w, -1.0], [-w, top + 0.6], { width: 1.8 });
+  f.line([w, -1.0], [w, top + 0.6], { width: 1.8 });
+  // szivattyú
+  f.rect([-0.55, top + 0.6], 1.1, 1.0, { fill: 'gray', fillOpacity: 0.4, width: 1.8 });
+  f.line([0, top + 1.6], [0, top + 1.9], { width: 2 });
+  f.line([0, top + 1.9], [-1.8, top + 1.4], { width: 3 });
+  // légnyomás a kút vizén
+  for (const x of [-1.05, 1.05]) f.arrow([x, 1.3], [x, 0.05], { color: 'blue', width: 2.2 });
+  f.text([-1.75, 0.9], '100\\unit{kPa}', { anchor: 'w', size: 13, color: 'blue' });
+  // magasságskála
+  f.line([2.4, 0], [2.4, 10], { color: 'muted', width: 1.2 });
+  for (let k = 0; k <= 10; k += 2) {
+    f.line([2.4, k], [2.6, k], { color: 'muted', width: 1.2 });
+    f.text([2.6, k], k + '\\unit{m}', { anchor: 'e', size: 12, color: 'muted' });
+  }
+  f.line([0.2, h], [2.4, h], { color: 'red', width: 1.2, dash: '4 3' });
+  f.text([6.1, 12.5], 'h = ' + hu(h, 1) + '\\unit{m}', { anchor: 'w', size: 15, color: 'red' });
+  if (p.pb === 0) f.text([6.1, 11.75], '\\text{feljebb nem megy!}', { anchor: 'w', size: 13, color: 'red' });
+});
+</script>
+
+<p>Mekkora a legnagyobb magasság? Akkor emelkedik a víz a legmagasabbra, ha a csőben a víz fölött egyáltalán nincs levegő ($p_\text{bent} = 0$). Ekkor a teljes légnyomást a vízoszlop nyomása egyensúlyozza ki:</p>
+$$\rho\cdot g\cdot h = 100\,000\unit{Pa},$$
+$$h = \frac{100\,000\unit{Pa}}{1000\unit{kg/m^3}\cdot 10\unit{N/kg}} = 10\unit{m}.$$
+<p>Szívókúttal tehát legfeljebb kb. <strong>10 m</strong> mélyről lehet vizet felhozni (ugyanez a 10 m jött ki a vízzel töltött Torricelli-csőre). A gyakorlatban – mert a szivattyú nem csinál tökéletes vákuumot – csak kb. 7–8 m-ig működik. Mélyebb kutakba a szivattyút lent, a víz közelébe szerelik: az a vizet alulról <strong>nyomja</strong> felfelé, akár több száz méter magasra.</p>
+
+<div class="box warn">
+<p><strong>„A szívás húzza fel a vizet.”</strong> Nem: a vizet <em>alulról a légnyomás tolja</em> fel, a szivattyú csak a cső tetejéről távolítja el a levegőt. Ezért van a 10 m-es határ – és ezért nem lehetne a Holdon, ahol nincs levegő, szívószállal inni.</p>
+</div>
+
+<h3>Pumpálás</h3>
+<p>A pumpálás a szívás fordítottja: <strong>megnöveljük</strong> a nyomást. A biciklipumpa dugattyúja összenyomja a levegőt a hengerben, és a nagyobb nyomás átnyomja a levegőt a belsőbe (a szelep visszafelé nem enged). A levegő mindig a <strong>nagyobb nyomású helyről a kisebb nyomású felé</strong> áramlik.</p>
+</section>
+
+<section>
+<h2>A gáz nyomása a részecskemodellben</h2>
+<p>A lezárt palackban vagy a felfújt labdában bezárt levegő is nyom – ott honnan jön a nyomás? A választ a <a href="L1-hotan-01-anyag-reszecskei.html">részecskemodell</a> adja.</p>
+<p>A gáz részecskéi rendezetlenül, nagy sebességgel repülnek. Amikor egy részecske a falnak ütközik, visszapattan, és kicsit meglöki a falat. Egy ütközés parányi lökés, de a falat másodpercenként elképzelhetetlenül sok részecske találja el. A sok kis lökés együtt egyenletes erőnek érződik: ez a gáz <strong>nyomóereje</strong>.</p>
+
+<figure class="fig" id="f-reszecske"><figcaption>14. ábra. Gáz egy dobozban (modell). Indítsd el az animációt! A <span style="color:var(--fig-red)">piros</span> falnak ütköző részecskéket a program megszámolja. Több részecske ugyanakkora dobozban több ütközést jelent. Melegebb gázban a részecskék gyorsabbak: gyakrabban és erősebben ütköznek. Mindkét esetben nagyobb lesz a nyomás. (A valódi gázban sokkal-sokkal több és sokkal kisebb részecske van.)</figcaption></figure>
+<script>
+(() => {
+  const BW = 10, BH = 6, r = 0.18, MAX = 40;
+  const R = rng(21), parts = [];
+  for (let i = 0; i < MAX; i++) {
+    const ang = 2 * Math.PI * R(), sp = 0.7 + 0.6 * R();
+    parts.push({ x: r + (BW - 2 * r) * R(), y: r + (BH - 2 * r) * R(), vx: sp * Math.cos(ang), vy: sp * Math.sin(ang) });
+  }
+  const names = ['hideg', 'szobahőmérsékletű', 'meleg'], speeds = [2.2, 3.2, 4.6];
+  Fig.make('#f-reszecske', { x: [-0.6, 10.6], y: [-1.6, 7.4], width: 500,
+    params: { n: { min: 5, max: MAX, value: 15, step: 1, label: '\\text{részecskék száma}' },
+              T: { min: 0, max: 2, value: 1, step: 1, label: '\\text{a gáz}', format: v => names[v] },
+              t: { min: 0, max: 10, value: 0, step: 0.05, label: 't', unit: 's', animate: true, speed: 1, format: v => huTxt(v, 1) } } }, (f, p) => {
+    const k = speeds[p.T], a = r, b = BW - r, L = b - a;
+    let hits = 0;
+    f.rect([0, 0], BW, BH, { fill: 'gray', fillOpacity: 0.06, color: 'none' });
+    for (let i = 0; i < p.n; i++) {
+      const q = parts[i], ux = q.x + k * q.vx * p.t, uy = q.y + k * q.vy * p.t;
+      const x = fold(ux, a, b), y = fold(uy, r, BH - r);
+      hits += Math.abs(Math.floor((ux - a - L) / (2 * L)) - Math.floor((q.x - a - L) / (2 * L)));
+      // nyomvonal: a részecske helyei az elmúlt 0,2 s-ban (a falakról visszapattanva)
+      const tr = [];
+      for (let j = 0; j <= 8; j++) { const dt = 0.025 * j; tr.push([fold(ux - k * q.vx * dt, a, b), fold(uy - k * q.vy * dt, r, BH - r)]); }
+      f.polyline(tr, { color: 'blue', width: 1.4, opacity: 0.45 });
+      f.circle([x, y], r, { fill: 'blue', fillOpacity: 0.7, color: 'blue', width: 1 });
+    }
+    f.polyline([[BW, 0], [0, 0], [0, BH], [BW, BH]], { width: 2.6 });
+    f.line([BW, 0], [BW, BH], { color: 'red', width: 4 });
+    f.text([BW / 2, BH], '\\text{ütközések a piros falon: }' + hits, { anchor: 'n', size: 15, color: 'red', offset: 12 });
+    f.text([BW / 2, 0], hu(p.t, 1) + '\\unit{s}\\text{ alatt}', { anchor: 's', size: 14, color: 'muted', offset: 10 });
+  });
+})();
+</script>
+
+<p>Ebből a képből sok minden megérthető:</p>
+<ul>
+<li><strong>Több részecske – nagyobb nyomás.</strong> A labdába pumpált levegővel több részecske lesz ugyanabban a térfogatban, gyakoribbak az ütközések. A vákuumban nincsenek részecskék, nincs ami nyomjon.</li>
+<li><strong>Melegebb gáz – nagyobb nyomás.</strong> A gyorsabb részecskék gyakrabban és erősebben ütköznek. Ezért keményebb a napon hagyott biciklibelső, és ezért tilos a dezodoros flakont tűzbe dobni.</li>
+<li><strong>A nyomás minden irányban hat</strong>, mert a részecskék minden irányban mozognak.</li>
+<li><strong>A légkörben</strong> lent a levegő össze van nyomva, a részecskék sűrűbben vannak, több ütközés éri a felületeket: nagyobb a nyomás.</li>
+</ul>
+</section>
+
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li>A levegőnek <strong>tömege és súlya</strong> van: 1 liter levegő tömege kb. 1,2 g ($\rho \approx 1{,}2\unit{kg/m^3}$).</li>
+<li>A <strong>légnyomás</strong> a fölöttünk levő levegő súlyából származik. Tengerszinten kb. <strong>100 kPa</strong> (pontosabban 101 kPa = 1013 hPa = 760 Hgmm). <strong>Minden irányban</strong> hat.</li>
+<li>Egy felületre a két oldalán levő nyomás <strong>különbsége</strong> hat: $F = \Delta p\cdot A$. A nyomáskülönbség a nagyobb nyomású oldalról a kisebb felé tol (kiszívott doboz, magdeburgi féltekék).</li>
+<li><strong>Torricelli-kísérlet:</strong> a légnyomás egy kb. <strong>76 cm</strong> magas higanyoszlop nyomásával tart egyensúlyt: $p_\text{lég} = \rho_\text{higany}\cdot g\cdot h$. Vízből 10 m magas oszlop kellene.</li>
+<li>A légnyomást <strong>barométerrel</strong> mérjük (higanyos, szelencés, elektronikus). Az U-csöves nyomásmérő és a gumiabroncs nyomásmérője azt mutatja, mennyivel tér el a nyomás a légnyomástól. $1\unit{bar} = 100\unit{kPa}$, $1\unit{hPa} = 100\unit{Pa}$.</li>
+<li>A légnyomás <strong>a magassággal csökken</strong>: a talaj közelében 100 m-enként kb. 1,2 kPa-lal, feljebb egyre lassabban. 5,5 km magasan kb. a fele, 11 km magasan kb. a negyede a tengerszintinek.</li>
+<li><strong>Szívás:</strong> csökkentjük a nyomást, és a külső légnyomás tolja oda a folyadékot (szívószál, pipetta, tapadókorong, szívókút). Szívással legfeljebb kb. <strong>10 m</strong> magasra lehet vizet emelni. <strong>Pumpálás:</strong> növeljük a nyomást.</li>
+<li><strong>Részecskemodell:</strong> a gáz nyomását a falnak ütköző részecskék lökései okozzák. Több részecske vagy melegebb gáz → nagyobb nyomás.</li>
+</ul>
+</section>
+
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="Időjárás-jelentés">
+<p>A rádióban azt mondják: „a légnyomás 1020 hektopascal”. Hány kPa ez? Nagyobb vagy kisebb a normál légnyomásnál?</p>
+<div class="check" data-answer="102" data-tol="0.5%" data-unit="\mathrm{kPa}" data-label="p ="></div>
+<details class="hint"><p>$1\unit{hPa} = 100\unit{Pa}$ és $1\unit{kPa} = 1000\unit{Pa}$.</p></details>
+<details class="solution">
+<p>$1020\unit{hPa} = 1020\cdot 100\unit{Pa} = 102\,000\unit{Pa} = 102\unit{kPa}$.</p>
+<p>A normál légnyomás $1013\unit{hPa}$, tehát ez egy kicsit <strong>nagyobb</strong> annál (valószínűleg szép, derült idő van).</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Az asztallap">
+<p>Egy asztallap 1,2 m hosszú és 0,8 m széles. Mekkora erővel nyomja felülről a levegő, ha a légnyomás $100\unit{kPa}$? Miért nem törik össze az asztal?</p>
+<div class="check" data-answer="96000" data-tol="0.5%" data-unit="\mathrm{N}" data-label="F ="></div>
+<details class="hint"><p>Számítsd ki a területet m²-ben, és használd az $F = p\cdot A$ képletet ($100\unit{kPa} = 100\,000\unit{Pa}$).</p></details>
+<details class="solution">
+<p>A terület $A = 1{,}2\unit{m}\cdot 0{,}8\unit{m} = 0{,}96\unit{m^2}$. Az erő:</p>
+$$\begin{aligned} F &= p\cdot A = 100\,000\unit{Pa}\cdot 0{,}96\unit{m^2} \\ &= 96\,000\unit{N}. \end{aligned}$$
+<p>Ez akkora, mint egy kb. 9600 kg-os test súlya! Az asztal mégsem törik össze, mert a levegő az asztallapot <strong>alulról is</strong> ugyanekkora nyomással, tehát ugyanekkora erővel nyomja felfelé. A két erő kiegyenlíti egymást.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Szívószál és pumpa a Holdon">
+<p>A Holdon nincs légkör. a) Tudna-e ott valaki (ha nem lenne rajta sisak) szívószállal inni egy nyitott pohárból? b) Fel lehetne-e ott fújni egy labdát egy közönséges biciklipumpával?</p>
+<details class="hint"><p>Mi tolja fel az italt a szívószálban? Honnan veszi a pumpa a levegőt, amit a labdába nyom?</p></details>
+<details class="solution">
+<p>a) <strong>Nem.</strong> Szíváskor mi csak csökkentjük a nyomást a szánkban; az italt a pohárban levő folyadék felszínét nyomó <strong>légnyomás</strong> tolja fel. A Holdon az ital felszínét semmi sem nyomja, így hiába csökkentjük a nyomást a szívószálban, nincs, ami felnyomja a folyadékot.</p>
+<p>b) <strong>Nem.</strong> A pumpa nem gyárt levegőt: a dugattyú visszahúzásakor a környezetből tölti meg a hengert levegővel, és ezt nyomja össze és préseli a labdába. A Holdon nincs levegő, a henger üres marad, nincs mit a labdába nyomni.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Higanyos barométer">
+<p>Egy higanyos barométerben a higanyoszlop 74 cm magas. Mekkora a légnyomás? ($\rho_\text{higany} = 13\,600\unit{kg/m^3}$, $g = 10\unit{N/kg}$.)</p>
+<div class="check" data-answer="100.64" data-tol="0.5%" data-unit="\mathrm{kPa}" data-label="p ="></div>
+<details class="hint"><p>A légnyomás egyenlő a higanyoszlop nyomásával: $p = \rho\cdot g\cdot h$. A magasságot méterben írd!</p></details>
+<details class="solution">
+$$\begin{aligned} p &= \rho\cdot g\cdot h \\ &= 13\,600\unit{kg/m^3}\cdot 10\unit{N/kg}\cdot 0{,}74\unit{m} \\ &= 100\,640\unit{Pa} \approx 100{,}6\unit{kPa}. \end{aligned}$$
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Hosszú szívószál">
+<p>Egy 25 cm hosszú szívószállal iszunk limonádét ($\rho = 1000\unit{kg/m^3}$). A szívószál alja a limonádé felszínén van. Mennyire kell lecsökkentenünk a nyomást a szánkban, hogy a limonádé a szívószál tetejéig felérjen? A légnyomás $100\unit{kPa}$, $g = 10\unit{N/kg}$.</p>
+<div class="check" data-answer="97.5" data-tol="0.3%" data-unit="\mathrm{kPa}" data-label="p_\text{száj} ="></div>
+<details class="hint"><p>A nyomáskülönbségnek egy 25 cm magas limonádéoszlopot kell megtartania. Mekkora ennek a nyomása?</p></details>
+<details class="solution">
+<p>A szükséges nyomáskülönbség egy 0,25 m magas folyadékoszlop nyomása:</p>
+$$\begin{aligned} \Delta p &= 1000\unit{kg/m^3}\cdot 10\unit{N/kg}\cdot 0{,}25\unit{m} \\ &= 2500\unit{Pa} = 2{,}5\unit{kPa}. \end{aligned}$$
+<p>A szánkban tehát a nyomás $100\unit{kPa} - 2{,}5\unit{kPa} = 97{,}5\unit{kPa}$ legyen (vagy ennél kisebb). A légnyomás tolja fel a limonádét, mi csak egy kicsit csökkentjük a nyomást a szánkban.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Az összenyomódott palack">
+<p>A repülőn, utazómagasságban, ahol az utastérben kb. $80\unit{kPa}$ a nyomás, lezárunk egy üres műanyag palackot. Leszállás után, a földön ($100\unit{kPa}$) a palack összenyomódik. Magyarázd meg a részecskemodellel! Mi történik a palack falának belülről, illetve kívülről ütköző részecskékkel?</p>
+<details class="hint"><p>A nyomás attól függ, hány részecske ütközik a falnak (és milyen erősen). Változik-e a palackban levő részecskék száma, amikor kint megnő a nyomás?</p></details>
+<details class="solution">
+<p>A palackot lezártuk, ezért benne mindvégig <strong>ugyanannyi részecske</strong> marad: annyi, amennyi a 80 kPa-os levegőben ekkora térfogatban van. Leszálláskor a kinti levegő nyomása 100 kPa-ra nő: kint a levegő sűrűbb lesz, ugyanakkora falrészt kívülről másodpercenként <strong>több részecske</strong> talál el, mint belülről. (A hőmérséklet közben alig változik, a részecskék nagyjából ugyanolyan gyorsak.)</p>
+<p>A kinti ütközések tehát erősebben nyomják a falat befelé, mint a belsők kifelé: a nyomáskülönbség ($\Delta p \approx 20\unit{kPa}$) befelé nyomja a palack falát, és a palack összenyomódik. Ahogy kisebb lesz, a bent levő részecskék kisebb helyre szorulnak, sűrűbben lesznek, és gyakrabban ütköznek a falnak. A palack addig nyomódik össze, amíg a belső ütközések (a fal merevségével együtt) ki nem egyensúlyozzák a kintieket.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Barométer a hegyen">
+<p>Tengerszinten, $101\unit{kPa}$ légnyomásnál a Torricelli-csőben a higanyoszlop 76 cm magas. Milyen magas a higanyoszlop egy hegyen, ahol a légnyomás $90\unit{kPa}$?</p>
+<div class="check" data-answer="67.7" data-tol="1%" data-unit="\mathrm{cm}" data-label="h ="></div>
+<details class="hint"><p>A higanyoszlop nyomása egyenesen arányos a magasságával. Hány cm higanyoszlop tartozik 1 kPa-hoz?</p></details>
+<details class="solution">
+<p>A $p = \rho\cdot g\cdot h$ képletben $\rho$ és $g$ nem változik, ezért a nyomás <a href="L1-mat-02-aranyossag-grafikon.html">egyenesen arányos</a> a magassággal. 101 kPa-hoz 76 cm tartozik, így 1 kPa-hoz $76 : 101 \approx 0{,}752\unit{cm}$, és 90 kPa-hoz:</p>
+$$h = 90\cdot\frac{76\unit{cm}}{101} \approx 67{,}7\unit{cm}.$$
+<p>A higanyoszlop tehát kb. 8 cm-rel alacsonyabb, mint tengerszinten – ugyanannyival, mint Pascal kísérletében, ahol szintén kb. 1000 m volt a szintkülönbség. (A 90 kPa kb. 1000 m magasnak felel meg, mint a Kékes.)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Tapadókorong a mennyezeten">
+<p>Egy 5 cm átmérőjű tapadókorongot a mennyezetre nyomunk. Alatta a levegő nyomása $30\unit{kPa}$ marad, kint $100\unit{kPa}$ a légnyomás. a) Mekkora erővel nyomja a nyomáskülönbség a korongot a mennyezethez? b) Legfeljebb mekkora tömegű tárgyat akaszthatunk rá, hogy ne essen le? (A korong saját súlyát hanyagold el; $\pi \approx 3{,}14$, $g = 10\unit{N/kg}$.)</p>
+<div class="check" data-answer="137.4" data-tol="1.5%" data-unit="\mathrm{N}" data-label="\text{a) } F ="></div>
+<div class="check" data-answer="13.74" data-tol="1.5%" data-unit="\mathrm{kg}" data-label="\text{b) } m ="></div>
+<details class="hint"><p>A korong kör alakú, sugara 2,5 cm. A területet váltsd át m²-be ($1\unit{cm^2} = 0{,}0001\unit{m^2}$). A nyomáskülönbség $100 - 30 = 70\unit{kPa}$.</p></details>
+<details class="solution">
+<p>a) A korong területe:</p>
+$$\begin{aligned} A &= \pi\cdot r^2 \approx 3{,}14\cdot 2{,}5\unit{cm}\cdot 2{,}5\unit{cm} \\ &\approx 19{,}6\unit{cm^2} = 0{,}00196\unit{m^2}. \end{aligned}$$
+<p>A nyomáskülönbség $\Delta p = 100\unit{kPa} - 30\unit{kPa} = 70\unit{kPa} = 70\,000\unit{Pa}$. Az erő:</p>
+$$\begin{aligned} F &= \Delta p\cdot A \approx 70\,000\unit{Pa}\cdot 0{,}00196\unit{m^2} \\ &\approx 137\unit{N}. \end{aligned}$$
+<p>b) A tárgy súlya legfeljebb 137 N lehet. Mivel 1 kg súlya 10 N, a tömege legfeljebb $137 : 10 \approx 13{,}7\unit{kg}$. (A valóságban a gumi pereme alatt lassan beszivárog a levegő, ezért ennél sokkal kisebb terhet tartson csak.)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Kerti kút">
+<p>a) Egy kertben a kút vízszintje 8 m mélyen van. Legfeljebb mekkora lehet a nyomás a cső tetején, a szivattyú alatt, hogy a víz felérjen? b) A szomszéd kútjában a víz 12 m mélyen van. Működhet-e ott a szívókút? (Légnyomás: $100\unit{kPa}$, $g = 10\unit{N/kg}$, $\rho_\text{víz} = 1000\unit{kg/m^3}$.)</p>
+<div class="check" data-answer="20" data-tol="1%" data-unit="\mathrm{kPa}" data-label="\text{a) } p_\text{bent} ="></div>
+<details class="hint"><p>A 8 m magas vízoszlop nyomását kell a nyomáskülönbségnek kiegyenlítenie: $\Delta p = \rho\cdot g\cdot h$.</p></details>
+<details class="solution">
+<p>a) A 8 m-es vízoszlop nyomása:</p>
+$$\begin{aligned} \Delta p &= 1000\unit{kg/m^3}\cdot 10\unit{N/kg}\cdot 8\unit{m} \\ &= 80\,000\unit{Pa} = 80\unit{kPa}. \end{aligned}$$
+<p>A cső tetején tehát a nyomás legfeljebb $100\unit{kPa} - 80\unit{kPa} = 20\unit{kPa}$ lehet.</p>
+<p>b) Nem. Egy 12 m-es vízoszlop nyomása $120\unit{kPa}$ lenne, ez több, mint a teljes légnyomás. Még teljes vákuummal is csak 10 m-re emelkedne a víz (13. ábra). Ide a vízbe merülő, a vizet alulról nyomó szivattyú kell.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="A repülőgép ablaka">
+<p>Egy utasszállító repülőgép 10 km magasan repül, ott kint kb. $26\unit{kPa}$ a légnyomás. Az utastérben $80\unit{kPa}$ a nyomás. Mekkora erő hat egy 25 cm × 35 cm-es ablakra, és milyen irányban?</p>
+<div class="check" data-answer="4725" data-tol="1%" data-unit="\mathrm{N}" data-label="F ="></div>
+<details class="hint"><p>Az ablakra a belső és a külső nyomás különbsége hat. A nagyobb nyomású oldalról a kisebb felé tol.</p></details>
+<details class="solution">
+<p>A nyomáskülönbség $\Delta p = 80\unit{kPa} - 26\unit{kPa} = 54\unit{kPa} = 54\,000\unit{Pa}$. Az ablak területe $A = 0{,}25\unit{m}\cdot 0{,}35\unit{m} = 0{,}0875\unit{m^2}$. Az erő:</p>
+$$\begin{aligned} F &= \Delta p\cdot A = 54\,000\unit{Pa}\cdot 0{,}0875\unit{m^2} \\ &= 4725\unit{N}. \end{aligned}$$
+<p>Ez kb. egy 470 kg-os test súlya. Az erő <strong>belülről kifelé</strong> nyomja az ablakot, mert bent nagyobb a nyomás. Ezért készülnek a repülőablakok vastag, többrétegű, erős anyagból, és ezért kicsik és lekerekítettek.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Ha a levegő nem lenne összenyomható">
+<p>Képzeljük el, hogy a levegő sűrűsége a légkörben mindenhol ugyanakkora, $1{,}2\unit{kg/m^3}$ lenne, mint a talaj közelében. Milyen vastag légkör hozná létre a $100\unit{kPa}$ légnyomást? Kilógna-e ebből a légkörből a Mount Everest (8849 m)? ($g = 10\unit{N/kg}$)</p>
+<div class="check" data-answer="8333" data-tol="1%" data-unit="\mathrm{m}" data-label="h ="></div>
+<details class="hint"><p>Ekkor a levegő úgy viselkedne, mint egy folyadék: $p = \rho\cdot g\cdot h$. Fejezd ki belőle $h$-t!</p></details>
+<details class="solution">
+<p>A $p = \rho\cdot g\cdot h$ összefüggésből $h = \dfrac{p}{\rho\cdot g}$:</p>
+$$h = \frac{100\,000\unit{Pa}}{1{,}2\unit{kg/m^3}\cdot 10\unit{N/kg}} \approx 8333\unit{m}.$$
+<p>Ez a légkör kb. 8,3 km vastag lenne, a 8849 m-es Mount Everest teteje tehát <strong>kilógna</strong> belőle, a csúcson nem lenne levegő! A valóságban a légkör sokkal vastagabb: mivel a levegő összenyomható, felfelé egyre ritkább lesz, de még 10–20 km magasan is van levegő (9. ábra). Az Everest tetején a légnyomás kb. a harmada a tengerszintinek.</p>
+</details>
+</div>
+
+</section>
+
+</article>
+</body>
+</html>

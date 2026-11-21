@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Munka, energia, teljesítmény, hatásfok</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvények a lecke ábráihoz.
+// hu(x, d): szám tizedesvesszővel, TeX-hez (2{,}5); huTxt: sima szöveghez (2,5).
+window.hu = (x, d = 0) => x.toFixed(d).replace('.', '{,}');
+window.huTxt = (x, d = 0) => x.toFixed(d).replace('.', ',');
+// táska: c = a táska aljának közepe, w szélesség, h magasság; a fül tetejét adja vissza
+window.bag = (f, c, w, h, o = {}) => {
+  const top = c[1] + h, r = w * 0.24;
+  f.arc([c[0], top], r, 0, 180, { width: 2.4, color: o.color || 'fg', opacity: o.opacity });
+  f.rect([c[0] - w / 2, c[1]], w, h, { fill: o.fill || 'brown', fillOpacity: o.fillOpacity != null ? o.fillOpacity : 0.3, width: 1.8, dash: o.dash, opacity: o.opacity });
+  if (o.label) f.text([c[0], c[1] + h / 2], o.label, { size: 14, color: o.labelColor });
+  return [c[0], top + r];
+};
+// energiaszínek (az egész leckében ugyanazok)
+window.EC = { h: 'blue', m: 'green', b: 'orange', o: 'purple' };
+</script>
+</head>
+<body data-lesson="L1-mech-11-munka-energia-teljesitmeny">
+<article class="lesson">
+
+<section>
+<h2>Mikor dolgozunk?</h2>
+<p>„Egész délután dolgoztam: tanultam a dolgozatra.” „Már tíz perce tartom ezt a nehéz táskát, nagyon elfáradtam.” A hétköznapokban sok mindenre mondjuk, hogy munka. A fizikában a <strong>munka</strong> szónak pontos jelentése van, és nem mindig esik egybe azzal, amit érzünk.</p>
+<p>Ebben a leckében megtanuljuk:</p>
+<ul>
+  <li>mikor végzünk munkát a fizika szerint, és hogyan számoljuk ki ($W = F\cdot s$),</li>
+  <li>miért nem csökkentik a munkát az egyszerű gépek,</li>
+  <li>mi az <strong>energia</strong>, és milyen formái vannak (helyzeti, mozgási, rugalmas, belső, kémiai),</li>
+  <li>hogyan alakul át az energia egyik formából a másikba, és miért nem vész el soha,</li>
+  <li>mi a <strong>teljesítmény</strong>, és hogyan mérheted meg a sajátodat egy lépcsőn,</li>
+  <li>mit mutat meg a <strong>hatásfok</strong>.</li>
+</ul>
+</section>
+
+<section>
+<h2>A munka</h2>
+<h3>Mikor végzünk munkát a fizika szerint?</h3>
+<p>Nézzünk két helyzetet! Az elsőben egy 5 kg-os táskát felemelünk a földről. A táska <a href="L1-mech-04-kolcsonhatas-ero.html">súlya</a> $5\unit{kg}\cdot 10\unit{N/kg} = 50\unit{N}$, ezért ha lassan, egyenletesen emeljük, a kezünk 50 N erővel húzza felfelé. Közben a táska felfelé mozdul el.</p>
+
+<figure class="fig" id="f-emeles"><figcaption>1. ábra. A táskát 1 m-rel feljebb emeljük. A kéz által kifejtett erő (<span style="color:var(--fig-red)">piros</span>) felfelé mutat, és a táska elmozdulása (<span style="color:var(--fig-teal)">türkiz</span>) is felfelé mutat: az erő irányában van elmozdulás, tehát <strong>a kéz munkát végez</strong>. A halvány, szaggatott táska a kiinduló helyzet.</figcaption></figure>
+<script>
+Fig.make('#f-emeles', { x: [-3.4, 5.6], y: [-0.5, 5.4], width: 500 }, f => {
+  f.ground([-3.4, 0], [5.6, 0]);
+  bag(f, [0, 0], 1.6, 1.1, { dash: '5 4', opacity: 0.45 });
+  const h = bag(f, [0, 2.0], 1.6, 1.1, { label: '5\\,\\mathrm{kg}' });
+  // a kar
+  f.line(h, [0, 5.3], { color: 'muted', width: 5, opacity: 0.5 });
+  f.text([0, 5.0], '\\text{kéz}', { anchor: 'w', size: 13, color: 'muted', offset: 10 });
+  f.arrow(h, [0, h[1] + 1.3], { color: 'red', width: 3 });
+  f.text([0, h[1] + 0.8], 'F = 50\\unit{N}', { anchor: 'e', color: 'red', size: 15, offset: 10 });
+  // elmozdulás: 2 egység = 1 m
+  f.arrow([-1.5, 0.55], [-1.5, 2.55], { color: 'teal', width: 3 });
+  f.text([-1.5, 1.55], 's = 1\\unit{m}', { anchor: 'w', color: 'teal', size: 15, offset: 8 });
+  f.text([1.6, 1.3], '\\text{az erő irányában}', { anchor: 'e', size: 14 });
+  f.text([1.6, 0.8], '\\text{van elmozdulás:}', { anchor: 'e', size: 14 });
+  f.text([1.6, 0.25], 'W = 50\\unit{N}\\cdot 1\\unit{m} = 50\\unit{J}', { anchor: 'e', size: 14, color: 'fg' });
+});
+</script>
+
+<p>A második helyzetben ugyanezt a táskát egyenletesen visszük egy vízszintes folyosón. A kezünk most is felfelé húzza a táskát 50 N erővel (különben leesne), de a táska <em>vízszintesen</em> mozdul el. Felfelé egy centit sem mozdul.</p>
+
+<figure class="fig" id="f-cipeles"><figcaption>2. ábra. A táskát egyenletesen, vízszintesen visszük. A kéz által kifejtett erő (<span style="color:var(--fig-red)">piros</span>) felfelé mutat, az elmozdulás (<span style="color:var(--fig-teal)">türkiz</span>) vízszintes, a kettő merőleges egymásra. Az erő irányában nincs elmozdulás: <strong>a tartóerő nem végez munkát</strong>.</figcaption></figure>
+<script>
+Fig.make('#f-cipeles', { x: [-3.6, 6.4], y: [-0.5, 4.9], width: 520 }, f => {
+  f.ground([-3.6, 0], [6.4, 0]);
+  bag(f, [-1.8, 1.4], 1.6, 1.1, { dash: '5 4', opacity: 0.45 });
+  const h = bag(f, [3.4, 1.4], 1.6, 1.1, { label: '5\\,\\mathrm{kg}' });
+  f.line(h, [3.4, 4.8], { color: 'muted', width: 5, opacity: 0.5 });
+  f.arrow(h, [3.4, h[1] + 1.2], { color: 'red', width: 3 });
+  f.text([3.4, h[1] + 0.75], 'F = 50\\unit{N}', { anchor: 'w', color: 'red', size: 15, offset: 10 });
+  // elmozdulás
+  f.arrow([-1.8, 0.75], [3.4, 0.75], { color: 'teal', width: 3 });
+  f.text([0.8, 0.75], 's', { anchor: 's', color: 'teal', size: 16, offset: 8 });
+  f.line([3.4, 1.4], [3.4, 0.75], { color: 'muted', width: 1.2, dash: '3 3' });
+  f.rightAngle([3.4, 0.75], [3.4, 1.4], [2.4, 0.75], { color: 'muted' });
+  f.text([-3.3, 4.4], '\\text{felfelé nincs elmozdulás:}', { anchor: 'e', size: 14 });
+  f.text([-3.3, 3.85], '\\text{a kéz nem végez munkát}', { anchor: 'e', size: 14 });
+});
+</script>
+
+<div class="box def" data-title="Munka (fizikai értelemben)">
+<p>Egy erő akkor végez <strong>munkát</strong>, ha a test, amelyre hat, <strong>az erő irányában elmozdul</strong>. Két feltétel kell tehát egyszerre:</p>
+<ul>
+<li>hasson <strong>erő</strong> a testre, és</li>
+<li>a test mozduljon el <strong>az erő irányában</strong>.</li>
+</ul>
+</div>
+
+<p>Ha nincs elmozdulás (a táskát egy helyben tartjuk), vagy az elmozdulás merőleges az erőre (vízszintesen visszük), akkor ez az erő <strong>nem végez munkát</strong>. Munkát végzünk viszont, ha egy szekrényt tolunk végig a szobán, ha a szánkót húzzuk a havon, ha egy vödör vizet felhúzunk a kútból.</p>
+<p>Van egy harmadik eset is: amikor az erő a mozgással <strong>ellentétes</strong> irányú, mint a fékező erő vagy a súrlódás. Ilyenkor az erő nem segíti, hanem fékezi a mozgást. Az ilyen fékező erő nem ad, hanem <em>elvesz</em> energiát a testtől – erről az energiánál lesz szó.</p>
+
+<div class="box warn">
+<p><strong>„Elfáradtam, tehát munkát végeztem.”</strong> Nem feltétlenül! Ha egy nehéz táskát egy helyben tartasz, elfáradsz, mert az izmaidban az izomrostok folyamatosan megfeszülnek és elernyednek. A táskán azonban a kezed nem végez munkát: a táska nem mozdul el. Egy asztal is órákig „tartja” a könyvet anélkül, hogy elfáradna.</p>
+</div>
+
+<h3>A munka kiszámítása</h3>
+<p>Mitől függ, mennyi munkát végzünk? Két táskát felemelni kétszer annyi munka, mint egyet; egy táskát kétszer olyan magasra emelni is kétszer annyi munka. A munka tehát egyenesen arányos az erővel és az úttal is.</p>
+<div class="box def" data-title="A munka kiszámítása">
+<p>Ha a test az $F$ erő irányában $s$ utat tesz meg, akkor az erő munkája</p>
+$$W = F\cdot s.$$
+<p>A munka jele $W$ (az angol <em>work</em> szóból). Mértékegysége a <strong>joule</strong> (ejtsd: „dzsúl”), jele $\mathrm{J}$:</p>
+$$1\unit{J} = 1\unit{N}\cdot 1\unit{m}.$$
+<p>1 joule munkát végez az az 1 newtonos erő, amely a testet a saját irányában 1 méterrel elmozdítja.</p>
+</div>
+<p>Mekkora 1 joule? Ha egy 100 g-os tábla csokit (súlya kb. 1 N) 1 méterrel feljebb emelsz, 1 J munkát végzel. Ez nem sok, ezért gyakran használjuk a <strong>kilojoule</strong>t is: $1\unit{kJ} = 1000\unit{J}$. A mértékegység <strong>James Prescott Joule</strong> (1818–1889) angol fizikus nevét viseli.</p>
+<div class="box note">
+<p>Az <a href="L1-mech-10-emelo-egyszeru-gepek.html">előző leckében</a>, az aranyszabálynál az erő és az út szorzatát $\mathrm{N\cdot m}$-ben írtuk: ez éppen a joule. <strong>Vigyázz:</strong> a forgatónyomaték ($M = F\cdot k$) mértékegysége is $\mathrm{N\cdot m}$, de ott a $k$ erőkar nem elmozdulás, hanem a forgástengely távolsága az erő hatásvonalától, és merőleges az erőre. A forgatónyomaték és a munka két különböző mennyiség: a forgatónyomatékot nem mérjük joule-ban.</p>
+</div>
+
+<div class="box example" data-title="Vödör a kútból">
+<p>Egy 12 kg tömegű, vízzel teli vödröt egyenletesen húzunk fel egy 8 m mély kútból. Mennyi munkát végzünk?</p>
+<p><strong>Megoldás.</strong> Egyenletes húzásnál a kötélerő egyensúlyt tart a súllyal: $F = 12\unit{kg}\cdot 10\unit{N/kg} = 120\unit{N}$. Az erő felfelé mutat, a vödör felfelé mozdul el 8 m-t:</p>
+$$W = F\cdot s = 120\unit{N}\cdot 8\unit{m} = 960\unit{J}.$$
+</div>
+
+<div class="box example" data-title="Szekrény tolása">
+<p>Egy szekrényt egyenletesen tolunk végig a szoba padlóján 4 m-en. A padló 150 N súrlódási erővel fékezi a szekrényt. Mennyi munkát végzünk?</p>
+<p><strong>Megoldás.</strong> A szekrény egyenletesen mozog, tehát <a href="L1-mech-05-eredo-ero-surlodas.html">egyensúlyban van</a>: a rá ható erők eredője nulla. A toló erőnk ezért ugyanakkora, mint a súrlódási erő: $F = 150\unit{N}$. A toló erő iránya és az elmozdulás iránya ugyanaz (vízszintesen előre):</p>
+$$W = F\cdot s = 150\unit{N}\cdot 4\unit{m} = 600\unit{J}.$$
+<p>Figyeld meg: itt nem a szekrény súlyával számolunk! A súly lefelé hat, a szekrény vízszintesen mozog. A toló erő munkáját a toló erő és az út szorzata adja.</p>
+</div>
+
+<h3>Az egyszerű gépek nem csökkentik a munkát</h3>
+<p>Az <a href="L1-mech-10-emelo-egyszeru-gepek.html">egyszerű gépeknél</a> láttuk: a lejtővel, a mozgócsigával, az emelővel kisebb erővel is boldogulunk, de ennek ára van – hosszabb úton kell az erőt kifejtenünk. Most már meg is mondhatjuk, mennyi ez az ár.</p>
+<p>Egy 40 kg-os hordót (súlya 400 N) kell feltennünk egy 1 m magas platóra. Ha egyenesen felemeljük, a munka $400\unit{N}\cdot 1\unit{m} = 400\unit{J}$. Ha deszkát fektetünk a platóra, és azon görgetjük fel, kisebb erő is elég – de a deszka mentén hosszabb utat kell megtenni.</p>
+
+<figure class="fig" id="f-lejto"><figcaption>3. ábra. A 400 N súlyú hordót lejtőn juttatjuk fel az 1 m magas platóra (a súrlódástól eltekintünk). Változtasd a lejtő $l$ hosszát! Hosszabb lejtőn kisebb erő (<span style="color:var(--fig-red)">piros</span>) is elég. A <span style="color:var(--fig-gray)">szürke</span> nyíl az egyenes felemeléshez szükséges 400 N-os erő, ugyanabban a léptékben. Az erő szorzata az úttal mindig ugyanannyi: 400 J, mintha egyenesen emeltük volna fel.</figcaption></figure>
+<script>
+Fig.make('#f-lejto', { x: [-1.0, 7.6], y: [-0.5, 4.4], width: 560,
+  params: { l: { min: 1.5, max: 5, value: 3, step: 0.5, label: 'l', unit: 'm', format: v => huTxt(v, 1) } } }, (f, p) => {
+  const V = Fig.V;
+  const ang = Math.asin(1 / p.l) * 180 / Math.PI;
+  const I = f.incline([0, 0], ang, p.l, { angleLabel: false });
+  f.ground([-1.0, 0], [7.6, 0]);
+  // plató
+  f.rect([I.top[0], 0], 6.2 - I.top[0], 1, { fill: 'gray', fillOpacity: 0.3, width: 1.8 });
+  f.text([(I.top[0] + 6.2) / 2 + 0.3, 0.5], '\\text{plató}', { size: 14, color: 'muted' });
+  f.dim([6.5, 0], [6.5, 1], '', { offset: 0 });
+  f.text([6.5, 0.5], 'h = 1\\unit{m}', { anchor: 'e', size: 14, offset: 6 });
+  // hordó a lejtőn
+  const c = V.add(I.at(0.45), V.mul(I.normal, 0.34));
+  f.circle(c, 0.34, { fill: 'brown', fillOpacity: 0.35, width: 1.8 });
+  f.circle(c, 0.12, { color: 'brown', width: 1.2 });
+  const F = 400 / p.l;
+  const a = V.add(c, V.mul(I.dir, 0.34)), b = V.add(a, V.mul(I.dir, F / 200));
+  f.arrow(a, b, { color: 'red', width: 3 });
+  f.text(b, 'F', { anchor: V.add(I.normal, V.mul(I.dir, 0.4)), color: 'red', size: 16, offset: 6 });
+  // a lejtő hossza
+  f.dim(I.a, I.top, 'l', { offset: 0.95 });
+  // összehasonlítás: egyenes emeléshez 400 N (ugyanaz a lépték: 200 N = 1 egység)
+  f.arrow([5.5, 1], [5.5, 3], { color: 'gray', width: 3 });
+  f.text([5.5, 2.2], '400\\unit{N}', { anchor: 'e', color: 'gray', size: 14, offset: 6 });
+  const Ft = Math.abs(F - Math.round(F)) < 1e-6 ? '= ' + Math.round(F) : '\\approx ' + Math.round(F);
+  f.text([-0.4, 3.7], '\\text{egyenesen felemelve: } 400\\unit{N}\\cdot 1\\unit{m} = 400\\unit{J}', { anchor: 'e', size: 15 });
+  f.text([-0.4, 3.15], '\\text{lejtőn: } F ' + Ft + '\\unit{N},\\ \\ l = ' + hu(p.l, 1) + '\\unit{m}', { anchor: 'e', size: 15, color: 'red' });
+  f.text([-0.4, 2.6], 'F\\cdot l = ' + hu(400, 0) + '\\unit{J}', { anchor: 'e', size: 15, color: 'red' });
+});
+</script>
+
+<p>A lejtő hossza és a szükséges erő <a href="L1-mat-02-aranyossag-grafikon.html">fordítottan arányos</a>: kétszer olyan hosszú lejtőn fele akkora erő kell. A szorzatuk, vagyis a munka, nem változik. A mozgócsigánál ugyanez a helyzet: egy 200 N súlyú terhet 100 N erővel emelhetünk vele, de ha a terhet 1 m-rel akarjuk feljebb vinni, 2 m kötelet kell meghúznunk. A munka: $100\unit{N}\cdot 2\unit{m} = 200\unit{J}$, pontosan annyi, mint $200\unit{N}\cdot 1\unit{m}$.</p>
+
+<div class="box law" data-title="A mechanika aranyszabálya">
+<p>Az egyszerű gépekkel <strong>erőt</strong> takaríthatunk meg, de <strong>munkát nem</strong>: amit erőben nyerünk, azt úton elveszítjük. Súrlódás nélkül a gép segítségével végzett munka ugyanannyi, mint gép nélkül; a valóságban a súrlódás miatt mindig egy kicsit <em>több</em>.</p>
+</div>
+</section>
+
+<section>
+<h2>Az energia</h2>
+<p>Egy építkezésen a <strong>cölöpverő</strong> gép felemel egy nehéz vasdarabot (a „kost”), majd leejti. A lezuhanó kos a cölöpöt mélyen a földbe veri: erővel hat rá, és a cölöp az erő irányában elmozdul. A kos tehát <em>munkát végez</em>. Erre azért képes, mert előtte felemelték.</p>
+
+<figure class="fig" id="f-colop"><figcaption>4. ábra. Cölöpverő. A felemelt kos munkát tud végezni: ha leesik, a cölöpöt beveri a földbe. Azt mondjuk, hogy a felemelt kosnak <strong>energiája</strong> van.</figcaption></figure>
+<script>
+Fig.make('#f-colop', { x: [-4.2, 5.8], y: [-2.5, 5.6], width: 460 }, f => {
+  f.rect([-4.2, -2.5], 10, 2.5, { fill: 'brown', fillOpacity: 0.12, color: 'none' });
+  f.ground([-4.2, 0], [5.8, 0]);
+  // vezetősínek
+  f.line([-1.0, 0], [-1.0, 5.3], { width: 2.2, color: 'muted' });
+  f.line([1.0, 0], [1.0, 5.3], { width: 2.2, color: 'muted' });
+  f.line([-1.3, 5.3], [1.3, 5.3], { width: 3, color: 'muted' });
+  // cölöp
+  f.rect([-0.4, -1.6], 0.8, 2.4, { fill: 'brown', fillOpacity: 0.45, width: 1.6 });
+  f.polygon([[-0.4, -1.6], [0.4, -1.6], [0, -2.1]], { fill: 'brown', fillOpacity: 0.45, width: 1.6 });
+  // kos
+  f.box([0, 4.0], 1.7, 1.0, { fill: 'gray', fillOpacity: 0.6 });
+  f.text([0, 4.0], '\\text{kos}', { size: 14 });
+  f.line([0, 4.5], [0, 5.3], { width: 1.4 });
+  // esés
+  f.arrow([0, 3.35], [0, 1.0], { color: 'blue', width: 2.2, dash: '6 4' });
+  f.dim([-2.0, 0.8], [-2.0, 3.5], '', { offset: 0 });
+  f.text([-2.0, 2.15], 'h', { anchor: 'w', size: 16, offset: 8 });
+  f.line([-2.3, 3.5], [-0.85, 3.5], { color: 'muted', width: 1, dash: '3 3' });
+  f.line([-2.3, 0.8], [-0.45, 0.8], { color: 'muted', width: 1, dash: '3 3' });
+  f.text([1.3, 4.3], '\\text{felemelve:}', { anchor: 'e', size: 14 });
+  f.text([1.3, 3.75], '\\text{energiája van}', { anchor: 'e', size: 14, color: 'blue' });
+  f.text([1.3, 1.1], '\\text{leesve beveri}', { anchor: 'e', size: 14 });
+  f.text([1.3, 0.55], '\\text{a cölöpöt}', { anchor: 'e', size: 14 });
+  f.text([1.3, -1.0], '\\text{talaj}', { anchor: 'e', size: 14, color: 'muted' });
+});
+</script>
+
+<div class="box def" data-title="Energia">
+<p>Egy test <strong>energiája</strong> azt fejezi ki, hogy mennyi munkát képes végezni. Az energia tehát <strong>munkavégző képesség</strong>.</p>
+<p>Jele $E$, mértékegysége ugyanaz, mint a munkáé: a <strong>joule</strong> ($\mathrm{J}$).</p>
+</div>
+<p>A kapcsolat fordítva is igaz: amikor munkát végzünk egy testen, megváltozik az energiája. Azt is meg tudjuk mondani, hogy mennyivel:</p>
+<div class="box law" data-title="Munka és energiaváltozás">
+<p>Amennyi munkát végzünk egy testen, <strong>annyival nő</strong> az energiája (ha közben semmi más nem vesz el tőle energiát).</p>
+<p>Ha a testre <strong>fékező erő</strong> hat (fék, súrlódás, közegellenállás), vagyis a test az erővel ellentétes irányban mozdul el $s$ utat, akkor az erő energiát vesz el a testtől: a test energiája <strong>$F\cdot s$-sel csökken</strong>. Ilyenkor azt mondjuk, hogy a test munkát végez a fékező erő ellenében.</p>
+</div>
+<p>A kos felemelésekor a gép munkát végez, és ez a munka a kosban „tárolódik”, amíg le nem esik. Becsapódáskor a cölöp fékezi a kost: a kos munkát végez a cölöpön, és közben elveszíti az energiáját. A tolt szekrénynél (fent) a toló erő 600 J energiát ad, a súrlódás 600 J-t elvesz (ez a padló és a szekrény melegedésére fordítódik), ezért a szekrény sebessége nem változik.</p>
+
+<h3>A helyzeti energia</h3>
+<p>Mennyi energiát tárol a felemelt test? Annyit, amennyi munkát a felemeléséhez végeztünk. Egy $m$ tömegű testet egyenletesen emelve akkora erővel kell húznunk, mint a súlya. A <a href="L1-mech-04-kolcsonhatas-ero.html">súly</a> nyugvó vagy egyenletesen mozgó testnél $m\cdot 10\unit{N/kg}$. Ezt a 10 N/kg-ot a fizikában $g$-vel jelöljük:</p>
+$$g \approx 10\unit{\frac{N}{kg}}, \qquad G = m\cdot g.$$
+<p>(Ugyanez a szám a <a href="L1-mech-03-valtozo-mozgas.html">szabadon eső test</a> gyorsulása is, $10\unit{m/s^2}$; ebben a leckében a kerekített 10-es értékkel számolunk.) Ha a testet $h$ magasra emeljük, a munkánk $W = G\cdot h = m\cdot g\cdot h$. Ennyi lesz a felemelt test energiája.</p>
+<div class="box def" data-title="Helyzeti energia">
+<p>Az $m$ tömegű, $h$ magasra felemelt test <strong>helyzeti energiája</strong></p>
+$$E_\text{h} = m\cdot g\cdot h,$$
+<p>ahol $g \approx 10\unit{N/kg}$. Ha $m$-et kilogrammban, $h$-t méterben írjuk be, joule-t kapunk.</p>
+</div>
+<div class="box note">
+<p>A magasságot mindig valamihez képest mérjük: a padlótól, az asztaltól, a talajtól. Ezt a szintet nevezzük <strong>nullszintnek</strong>: ott a helyzeti energia nulla. A nullszintet szabadon választhatjuk, de egy feladaton belül végig ugyanazt kell használnunk.</p>
+</div>
+
+<div class="box example" data-title="Kosárlabda a polcon">
+<p>Egy 0,6 kg-os kosárlabdát a földről egy 2 m magas szekrény tetejére teszünk. Mennyi lesz a helyzeti energiája a padlóhoz képest?</p>
+<p><strong>Megoldás.</strong></p>
+$$\begin{aligned} E_\text{h} &= m\cdot g\cdot h \\ &= 0{,}6\unit{kg}\cdot 10\unit{N/kg}\cdot 2\unit{m} = 12\unit{J}. \end{aligned}$$
+<p>Ugyanennyi munkát végeztünk, amikor feltettük a labdát.</p>
+</div>
+
+<h3>A mozgási energia</h3>
+<p>Nemcsak a felemelt test tud munkát végezni. A guruló tekegolyó feldönti a bábukat, a szél forgatja a szélkereket, a mozgó autó ütközéskor összegyűri a karosszériát. A mozgó testnek is van energiája: ez a <strong>mozgási energia</strong>. Minél nagyobb a test tömege és a sebessége, annál nagyobb.</p>
+<div class="box def" data-title="Mozgási energia">
+<p>Az $m$ tömegű, $v$ sebességű test <strong>mozgási energiája</strong></p>
+$$E_\text{m} = \frac{1}{2}\cdot m\cdot v^2.$$
+<p>Itt $v^2 = v\cdot v$ (a sebesség négyzete). Ha $m$-et kilogrammban, $v$-t méter per szekundumban írjuk be, joule-t kapunk.</p>
+</div>
+<p>Ezt a képletet most még nem vezetjük le (ez a középiskolában következik), de használni már tudjuk. A legfontosabb üzenete: a mozgási energia a tömeggel egyenesen arányos, de a sebesség <em>négyzetével</em> nő. Kétszer akkora sebességnél a mozgási energia nem kétszer, hanem $2\cdot 2 = 4$-szer akkora; háromszoros sebességnél $3\cdot 3 = 9$-szeres.</p>
+
+<figure class="fig" id="f-mozgasi"><figcaption>5. ábra. Egy 1000 kg-os autó mozgási energiája a sebesség függvényében. A grafikon nem egyenes, hanem egyre meredekebben emelkedő görbe. Állítsd be a sebességet! 10 m/s-nál 50 kJ, 20 m/s-nál már 200 kJ, 30 m/s-nál 450 kJ.</figcaption></figure>
+<script>
+Fig.make('#f-mozgasi', { x: [-4.5, 34], y: [-70, 650], width: 520, height: 400,
+  params: { v: { min: 0, max: 30, value: 20, step: 1, label: 'v', unit: 'm/s' } } }, (f, p) => {
+  f.axes({ xticks: 5, yticks: 100, grid: true, xlabel: 'v\\,(\\mathrm{m/s})', ylabel: 'E_\\text{m}\\,(\\mathrm{kJ})' });
+  f.plot(v => 0.5 * v * v, { domain: [0, 31], color: 'green', width: 2.4 });
+  const E = 0.5 * p.v * p.v;
+  f.line([p.v, 0], [p.v, E], { color: 'muted', width: 1.2, dash: '4 3' });
+  f.line([0, E], [p.v, E], { color: 'muted', width: 1.2, dash: '4 3' });
+  f.point([p.v, E], { r: 6, color: 'green' });
+  f.text([1.5, 600], 'v = ' + p.v + '\\unit{m/s} = ' + hu(p.v * 3.6, 0) + '\\unit{km/h}', { anchor: 'e', size: 15, bg: true });
+  f.text([1.5, 535], 'E_\\text{m} = ' + hu(E, E % 1 ? 1 : 0) + '\\unit{kJ}', { anchor: 'e', size: 15, color: 'green', bg: true });
+});
+</script>
+
+<div class="box example" data-title="Az autó mozgási energiája">
+<p>Mekkora egy 1000 kg-os autó mozgási energiája 36 km/h, illetve 72 km/h sebességnél?</p>
+<p><strong>Megoldás.</strong> Először <a href="L1-mech-02-egyenletes-mozgas.html">váltsunk</a> m/s-ra: $36\unit{km/h} = 10\unit{m/s}$, $72\unit{km/h} = 20\unit{m/s}$.</p>
+$$\begin{aligned} E_1 &= \tfrac{1}{2}\cdot 1000\unit{kg}\cdot (10\unit{m/s})^2 \\ &= 500\cdot 100\unit{J} = 50\,000\unit{J} = 50\unit{kJ}, \\[4pt] E_2 &= \tfrac{1}{2}\cdot 1000\unit{kg}\cdot (20\unit{m/s})^2 \\ &= 500\cdot 400\unit{J} = 200\,000\unit{J} = 200\unit{kJ}. \end{aligned}$$
+<p>A kétszeres sebességhez négyszeres mozgási energia tartozik. Fékezéskor ezt az energiát a fékező erő veszi el az autótól: a <em>munka és energiaváltozás</em> szabálya szerint $s$ úton $F\cdot s$ energiát. Megállásig az egész mozgási energiát el kell vennie, tehát $F\cdot s = E_\text{m}$. Ugyanakkora fékező erővel a négyszeres energiához négyszer akkora út kell: ezért nő meg annyira a fékút gyorsabb haladáskor.</p>
+</div>
+
+<div class="box warn">
+<p><strong>A négyzetre emelés csak a sebességre vonatkozik!</strong> A $\frac12\cdot m\cdot v^2$ képletben nem a $\frac12\cdot m\cdot v$ szorzatot emeljük négyzetre, hanem csak $v$-t. Számolj ebben a sorrendben: 1. $v\cdot v$; 2. szorozd meg $m$-mel; 3. vedd a felét.</p>
+</div>
+
+<h3>Az energia további formái</h3>
+<p>A helyzeti és a mozgási energián kívül az energiának sok más formája is van. Mindegyikben közös, hogy munkavégzésre (vagy más energiaformává alakulásra) képes.</p>
+<table>
+<tr><th>energiaforma: mi tárolja?</th><th>példa</th></tr>
+<tr><td><strong>helyzeti:</strong> a felemelt test</td><td>a cölöpverő kosa, a víztorony vize, a gát mögött felduzzasztott víz</td></tr>
+<tr><td><strong>mozgási:</strong> a mozgó test</td><td>a szél, a folyó vize, a guruló golyó, a repülő labda</td></tr>
+<tr><td><strong>rugalmas:</strong> a megfeszített vagy összenyomott rugalmas test</td><td>a felhúzott íj, a megnyújtott gumi, az összenyomott rugó, a trambulin</td></tr>
+<tr><td><strong>belső:</strong> az anyag <a href="L1-hotan-01-anyag-reszecskei.html">részecskéinek</a> mozgása</td><td>a meleg tea; ha egy test felmelegszik, a belső energiája nő</td></tr>
+<tr><td><strong>kémiai:</strong> az anyagok összetétele (égéskor, emésztéskor szabadul fel)</td><td>az étel, a benzin, a fa, a földgáz, az elem</td></tr>
+</table>
+<p>Ide tartozik még például az <strong>elektromos energia</strong> (amit a konnektorból kapunk) és a <strong>fény</strong> energiája is (a napelem ebből termel áramot). A belső energiáról és a hőről <a href="L1-hotan-03-ho-fajho.html">később</a> részletesen tanulunk.</p>
+</section>
+
+<section>
+<h2>Energiaátalakulás és energiamegmaradás</h2>
+<h3>Az inga</h3>
+<p>Egy fonálra akasztott golyót kitérítünk, majd elengedünk. A golyó lelendül, a legalsó ponton a leggyorsabb, aztán a túloldalon ugyanolyan magasra lendül fel, megáll, és visszaindul. Kövessük nyomon az energiáját!</p>
+
+<figure class="fig" id="f-inga"><figcaption>6. ábra. Inga: egy 0,5 kg-os golyó 1 m hosszú fonálon. A golyót 20 cm magasra emeltük a legalsó pont fölé (ez a nullszint), majd elengedtük. Indítsd el az animációt (lassítva)! Az oszlopok a <span style="color:var(--fig-blue)">helyzeti</span>, a <span style="color:var(--fig-green)">mozgási</span> és az <span style="color:var(--fig-purple)">összes</span> energiát mutatják. Az összes energia végig 1 J.</figcaption></figure>
+<script>
+Fig.make('#f-inga', { x: [-2.4, 6.8], y: [-0.9, 3.5], width: 580,
+  params: { t: { min: 0, max: 2, value: 0.3, step: 0.02, label: 't', unit: 's', animate: true, speed: 0.4, format: v => huTxt(v, 2) } } }, (f, p) => {
+  const V = Fig.V;
+  const P = [0, 3.0], L = 2.6, th0 = Math.acos(0.8);            // 2,6 egység = 1 m
+  const th = th0 * Math.cos(2 * Math.PI * p.t / 2);             // lengésidő ≈ 2 s
+  const pos = th => V.add(P, [-L * Math.sin(th), -L * Math.cos(th)]);
+  const yb = P[1] - L;
+  // nullszint és a kiinduló magasság
+  f.line([-2.2, yb], [2.2, yb], { color: 'muted', width: 1.2, dash: '5 4' });
+  f.text([-2.2, yb], '\\text{nullszint}', { anchor: 'se', size: 12, color: 'muted', offset: 4 });
+  f.line([-2.2, yb + 0.2 * L], [2.2, yb + 0.2 * L], { color: 'blue', width: 1, dash: '3 4', opacity: 0.7 });
+  f.arc(P, L, -90 - th0 * 180 / Math.PI, -90 + th0 * 180 / Math.PI, { color: 'muted', width: 1, dash: '2 4' });
+  f.pin(P);
+  const b = pos(th);
+  f.line(P, b, { width: 1.5 });
+  f.ball(b, 0.2, { fill: 'red', fillOpacity: 0.55 });
+  // h: a golyó középpontjának magassága a nullszint fölött, a golyó mellett
+  if (b[1] - yb > 0.28) {
+    f.line([b[0] - 0.5, b[1]], [b[0] - 0.22, b[1]], { color: 'blue', width: 1 });
+    f.dim([b[0] - 0.35, yb], [b[0] - 0.35, b[1]], '', { offset: 0, color: 'blue' });
+    f.text([b[0] - 0.35, (yb + b[1]) / 2], 'h', { anchor: 'w', color: 'blue', size: 15, offset: 6 });
+  } else if (b[1] - yb > 0.03) {                                 // kis h: nyílhegyek nélkül
+    f.line([b[0] - 0.5, b[1]], [b[0] - 0.22, b[1]], { color: 'blue', width: 1 });
+    f.line([b[0] - 0.35, yb], [b[0] - 0.35, b[1]], { color: 'blue', width: 1.6 });
+  }
+  // energiák (J)
+  const h = (1 - Math.cos(th));                                 // m
+  const Eh = 0.5 * 10 * h, Eo = 1, Em = Math.max(0, Eo - Eh);
+  const base = 0, S = 2.6;                                      // 1 J = 2,6 egység
+  const bar = (x, E, c, lab) => {
+    if (E > 0.002) f.rect([x - 0.4, base], 0.8, E * S, { fill: c, fillOpacity: 0.6, color: c, width: 1.5 });
+    f.text([x, base], lab, { anchor: 's', size: 14, offset: 6 });
+    f.text([x, base + E * S], hu(E, 2) + '\\unit{J}', { anchor: 'n', size: 13, offset: 5, color: c });
+  };
+  f.line([3.0, base], [6.6, base], { width: 1.5 });
+  bar(3.5, Eh, EC.h, 'E_\\text{h}');
+  bar(4.75, Em, EC.m, 'E_\\text{m}');
+  bar(6.0, Eo, EC.o, 'E_\\text{össz}');
+  f.text([-2.2, -0.45], 'h = ' + hu(h * 100, 0) + '\\unit{cm}', { anchor: 'e', size: 14, color: 'blue' });
+});
+</script>
+
+<ul>
+<li><strong>A legfelső helyzetben</strong> a golyó egy pillanatra megáll: mozgási energiája nulla, helyzeti energiája a legnagyobb, $E_\text{h} = 0{,}5\unit{kg}\cdot 10\unit{N/kg}\cdot 0{,}2\unit{m} = 1\unit{J}$.</li>
+<li><strong>Lefelé lendülve</strong> a golyó egyre lejjebb kerül és egyre gyorsabb: a helyzeti energia mozgási energiává alakul.</li>
+<li><strong>A legalsó ponton</strong> a helyzeti energia nulla (ez a nullszint), a mozgási energia a legnagyobb: 1 J.</li>
+<li><strong>Felfelé lendülve</strong> a mozgási energia visszaalakul helyzeti energiává.</li>
+</ul>
+<p>Közben a kettő összege végig ugyanannyi: 1 J. Az energia nem tűnik el és nem keletkezik, csak <strong>átalakul</strong> egyik formából a másikba.</p>
+
+<div class="box law" data-title="Az energiamegmaradás törvénye">
+<p>Az energia nem keletkezik a semmiből, és nem vész el: csak <strong>átalakul</strong> egyik formájából egy másikba, vagy <strong>átadódik</strong> egyik testről a másikra. Az energiák összege mindig ugyanannyi marad.</p>
+</div>
+
+<div class="box example" data-title="Milyen gyors a golyó alul?">
+<p>Mekkora sebességgel halad át a 6. ábra ingájának golyója a legalsó ponton?</p>
+<p><strong>Megoldás.</strong> Alul az egész 1 J mozgási energia: $E_\text{m} = \frac12\cdot m\cdot v^2 = 1\unit{J}$. A golyó tömege 0,5 kg:</p>
+$$\begin{aligned} \tfrac12\cdot 0{,}5\cdot v^2 &= 1 \\ 0{,}25\cdot v^2 &= 1 \qquad | \cdot 4 \\ v^2 &= 4. \end{aligned}$$
+<p>Melyik az a szám, amelyet önmagával szorozva 4-et kapunk? A 2, mert $2\cdot 2 = 4$. Tehát $v = 2\unit{m/s}$.</p>
+</div>
+
+<h3>A hullámvasút</h3>
+<p>A hullámvasút kocsiját az elején egy lánc felhúzza a legmagasabb pontra: munkát végez rajta, a kocsi helyzeti energiát kap. Innen a kocsit már semmi sem hajtja. Lefelé gyorsul (a helyzeti energia mozgási energiává alakul), felfelé lassul (a mozgási energia visszaalakul helyzetivé).</p>
+
+<figure class="fig" id="f-hullamvasut"><figcaption>7. ábra. Egy 500 kg-os hullámvasútkocsi a 20 m magas csúcsról indul, nyugalomból. Indítsd el a lejátszást (valós sebességgel), vagy húzd az időcsúszkát! Figyeld meg: a kocsi a völgyekben gyorsan, a dombtetőkön lassan halad. Súrlódás nélkül az összes energia végig 100 kJ. Kapcsold be a súrlódást: ekkor az energia egy része <span style="color:var(--fig-orange)">belső energiává</span> alakul (melegszik a sín, a kerék, a levegő), és a kocsi a dombokon lassabban halad át. Az összes energia ekkor is 100 kJ marad.</figcaption></figure>
+<script>
+(() => {
+  const K = [[0, 20], [14, 2], [28, 12], [40, 1], [50, 8], [60, 3]];
+  const y = x => {
+    for (let i = 0; i < K.length - 1; i++) {
+      const [x0, y0] = K[i], [x1, y1] = K[i + 1];
+      if (x <= x1 || i === K.length - 2) {
+        const u = Math.min(1, Math.max(0, (x - x0) / (x1 - x0)));
+        return y0 + (y1 - y0) * (1 - Math.cos(Math.PI * u)) / 2;
+      }
+    }
+  };
+  // Menetrend: a kocsi helyzete az idő függvényében, a pálya menti v = sqrt(2·E_m/m)
+  // sebességből, kis lépésekben összegezve (az induláskor v legalább 1 m/s, különben
+  // a nyugalomból induló kocsi a lapos csúcson sosem indulna el).
+  const Eb = (fr, x) => fr ? 0.5 * x : 0;                      // belső energia, kJ
+  const tab = [0, 1].map(fr => {
+    const xs = [0], ts = [0], dx = 0.05; let t = 0;
+    for (let i = 0; i < 1200; i++) {
+      const x = i * dx, xm = x + dx / 2, ds = Math.hypot(dx, y(x + dx) - y(x));
+      const Em = Math.max(0, 100 - 5 * y(xm) - Eb(fr, xm));
+      t += ds / Math.max(1, Math.sqrt(2 * Em * 1000 / 500));
+      xs.push(x + dx); ts.push(t);
+    }
+    return { xs, ts };
+  });
+  const xAt = (fr, t) => {
+    const { xs, ts } = tab[fr];
+    if (t >= ts[ts.length - 1]) return 60;
+    let i = 0; while (ts[i + 1] < t) i++;
+    return xs[i] + (xs[i + 1] - xs[i]) * (t - ts[i]) / (ts[i + 1] - ts[i]);
+  };
+  Fig.make('#f-hullamvasut', { x: [-3, 64], y: [-2.5, 35.5], width: 600,
+    params: { t: { min: 0, max: 7.7, value: 3.6, step: 0.05, label: 't', unit: 's', animate: true, speed: 1, format: v => huTxt(v, 1) },
+              s: { min: 0, max: 1, value: 0, step: 1, label: '\\text{súrlódás}', format: v => v ? 'van' : 'nincs' } } }, (f, p) => {
+    const V = Fig.V;
+    const pts = []; for (let x = 0; x <= 60.001; x += 0.5) pts.push([x, y(x)]);
+    f.polygon([[0, 0], ...pts, [60, 0]], { fill: 'gray', fillOpacity: 0.12, color: 'none' });
+    for (let x = 4; x <= 58; x += 6) f.line([x, 0], [x, y(x) - 0.4], { color: 'muted', width: 1, opacity: 0.6 });
+    f.ground([-3, 0], [64, 0]);
+    f.line([0, 20], [33, 20], { color: 'blue', width: 1, dash: '4 4', opacity: 0.6 });
+    f.text([33, 20], '\\text{indulási szint}', { anchor: 'sw', size: 12, color: 'blue', offset: 4 });
+    f.polyline(pts, { width: 2.6 });
+    // kocsi
+    const x = xAt(p.s ? 1 : 0, p.t), yy = y(x), sl = (y(x + 0.05) - y(x - 0.05)) / 0.1, ang = Math.atan(sl) * 180 / Math.PI;
+    const n = V.norm([-sl, 1]);
+    f.box(V.add([x, yy], V.mul(n, 1.0)), 3.6, 1.8, { angle: ang, fill: 'red', fillOpacity: 0.5 });
+    // energiák (kJ)
+    const Eo = 100, Eh = 500 * 10 * yy / 1000, Eb_ = Eb(p.s, x), Em = Math.max(0, Eo - Eh - Eb_);
+    const v = Math.sqrt(2 * Em * 1000 / 500);
+    const rows = [['\\text{helyzeti}', Eh, EC.h], ['\\text{mozgási}', Em, EC.m], ['\\text{belső}', Eb_, EC.b], ['\\text{összes}', Eo, EC.o]];
+    rows.forEach(([lab, E, c], i) => {
+      const yr = 33 - 3.4 * i;
+      f.text([36, yr], lab, { anchor: 'w', size: 14, offset: 6 });
+      if (E > 0.05) f.rect([36.5, yr - 1.2], E * 0.15, 2.4, { fill: c, fillOpacity: 0.6, color: c, width: 1.4 });
+      f.text([36.5 + E * 0.15, yr], hu(E, 0) + '\\unit{kJ}', { anchor: 'e', size: 13, offset: 5, color: c });
+    });
+    f.text([3.5, 33], 'h = ' + hu(yy, 1) + '\\unit{m}', { anchor: 'e', size: 15, color: 'blue' });
+    f.text([3.5, 29.4], 'v \\approx ' + hu(v, 0) + '\\unit{m/s}', { anchor: 'e', size: 15, color: 'green' });
+  });
+})();
+</script>
+
+<p>Súrlódás nélkül a kocsi minden olyan dombra feljutna, amely nem magasabb a kiindulási pontnál, és a 20 m magas szintre érve meg is állna. A valódi hullámvasútnál mindig van súrlódás és közegellenállás: ezek az energia egy részét <strong>belső energiává</strong> alakítják (a sín, a kerekek, a levegő egy kicsit felmelegszik). Ezért a második domb mindig alacsonyabb az elsőnél. Az energia ilyenkor sem vész el – csak olyan formába kerül, amelyet a kocsi már nem tud mozgásra fordítani.</p>
+
+<div class="box example" data-title="A hullámvasút sebessége">
+<p>Mekkora sebességgel érne le a 7. ábra kocsija a 20 m magas csúcsról a talaj szintjére, ha nem volna súrlódás?</p>
+<p><strong>Megoldás.</strong> Fent: $E_\text{h} = 500\unit{kg}\cdot 10\unit{N/kg}\cdot 20\unit{m} = 100\,000\unit{J}$, a mozgási energia nulla. Lent a helyzeti energia nulla, tehát az egész mozgási energiává alakult:</p>
+$$\begin{aligned} \tfrac12\cdot 500\cdot v^2 &= 100\,000 \\ 250\cdot v^2 &= 100\,000 \qquad | : 250 \\ v^2 &= 400. \end{aligned}$$
+<p>Mivel $20\cdot 20 = 400$, a sebesség $v = 20\unit{m/s}$, vagyis $72\unit{km/h}$. (Érdekes: a tömeggel egyszerűsíthettünk volna, egy üres és egy teli kocsi ugyanilyen gyors lenne.)</p>
+</div>
+
+<div class="box warn">
+<p><strong>„Az energia elfogyott.”</strong> A hétköznapokban így mondjuk, ha lemerül az elem vagy kifogy a benzin. A fizika szerint az energia nem fogy el, hanem <em>átalakul</em> – többnyire belső energiává, amitől valami felmelegszik. A „felhasznált” energia valójában olyan formába került, amelyet már nem tudunk hasznosítani.</p>
+</div>
+
+<div class="box experiment" data-title="Próbáld ki: a pattogó labda">
+<p>Ejts le egy labdát 1 m magasról egy mérőszalag mellett! Miért pattan vissza kisebb magasságra? Az ütközéskor az energia egy része belső energiává alakul (a labda és a padló kicsit felmelegszik), egy részét pedig a koppanás hangja viszi el. Ezért minden pattanás kisebb az előzőnél.</p>
+</div>
+</section>
+
+<section>
+<h2>A teljesítmény</h2>
+<p>Két diák felviszi ugyanazt a 20 kg-os zsákot az emeletre. Ugyanakkora munkát végeznek, hiszen ugyanazt a terhet ugyanolyan magasra viszik. Az egyik mégis „jobban dolgozott”: neki csak fél perc kellett hozzá, a másiknak két perc. Ezt a különbséget fejezi ki a teljesítmény.</p>
+<div class="box def" data-title="Teljesítmény">
+<p>A <strong>teljesítmény</strong> megmutatja, hogy mennyi munkát végzünk egységnyi (1 másodpercnyi) idő alatt:</p>
+$$P = \frac{W}{t}.$$
+<p>Jele $P$ (az angol <em>power</em> szóból). Mértékegysége a <strong>watt</strong>, jele $\mathrm{W}$:</p>
+$$1\unit{W} = \frac{1\unit{J}}{1\unit{s}}.$$
+<p>Nagyobb egységek: $1\unit{kW} = 1000\unit{W}$ (kilowatt), $1\unit{MW} = 1\,000\,000\unit{W}$ (megawatt).</p>
+</div>
+<div class="box warn">
+<p><strong>Kétféle W!</strong> A dőlt $W$ a munka jele (például $W = 600\unit{J}$), az álló $\mathrm{W}$ a watt, a teljesítmény mértékegysége (például $P = 600\unit{W}$). Ne keverd össze őket!</p>
+</div>
+<p>A zsákos példában a zsák súlya 200 N, az emelet 3 m magasan van. A munka mindkét diáknál $W = 200\unit{N}\cdot 3\unit{m} = 600\unit{J}$. Az első teljesítménye $P = 600\unit{J} : 30\unit{s} = 20\unit{W}$, a másodiké $600\unit{J} : 120\unit{s} = 5\unit{W}$. (Valójában a saját testüket is felvitték, erről alább.)</p>
+<p>A 8. ábrán az eddig elvégzett munka látszik az idő függvényében, úgy, mint az <a href="L1-mech-02-egyenletes-mozgas.html">út–idő grafikonon</a> a megtett út. Ott a meredekebb egyenes a nagyobb sebességet jelentette, itt a nagyobb teljesítményt.</p>
+
+<figure class="fig" id="f-teljesitmeny"><figcaption>8. ábra. Ugyanaz a 600 J munka, különböző idő alatt (mindkét diák egyenletesen dolgozik). A szaggatott vonalak a két diák: az egyik 30 s alatt (20 W), a másik 120 s alatt (5 W) viszi fel a zsákot. Állítsd be, te mennyi idő alatt viszed fel! Minél rövidebb az idő, annál meredekebb a <span style="color:var(--fig-red)">piros</span> vonal, és annál nagyobb a teljesítmény. (A meredekséget csak így, közös tengelyeken szabad összehasonlítani.)</figcaption></figure>
+<script>
+Fig.make('#f-teljesitmeny', { x: [-20, 142], y: [-90, 780], width: 520, height: 380,
+  params: { T: { min: 10, max: 120, value: 60, step: 5, label: 't_\\text{fel}', unit: 's' } } }, (f, p) => {
+  f.axes({ xticks: 20, yticks: 100, grid: true, xlabel: 't\\,(\\mathrm{s})', ylabel: 'W\\,(\\mathrm{J})' });
+  // a két diák (szaggatott)
+  f.polyline([[0, 0], [30, 600], [135, 600]], { color: 'blue', width: 1.8, dash: '6 4' });
+  f.polyline([[0, 0], [120, 600], [135, 600]], { color: 'green', width: 1.8, dash: '6 4' });
+  f.text([30, 600], '20\\unit{W}', { anchor: 'n', size: 13, color: 'blue', offset: 8 });
+  f.text([120, 600], '5\\unit{W}', { anchor: 'n', size: 13, color: 'green', offset: 8 });
+  // a beállított idő
+  f.polyline([[0, 0], [p.T, 600], [135, 600]], { color: 'red', width: 3 });
+  f.point([p.T, 600], { r: 5, color: 'red' });
+  const P = 600 / p.T, Pt = Math.abs(P - Math.round(P)) < 1e-6 ? '= ' + Math.round(P) : '\\approx ' + hu(P, 1);
+  f.text([62, 230], 'P = \\dfrac{600\\unit{J}}{' + p.T + '\\unit{s}}', { anchor: 'e', size: 15, color: 'red', bg: true });
+  f.text([62, 110], 'P ' + Pt + '\\unit{W}', { anchor: 'e', size: 15, color: 'red', bg: true });
+});
+</script>
+<p>A képletet <a href="L1-mat-03-kepletek-atrendezese.html">átrendezve</a> a munkát is kiszámolhatjuk, ha a teljesítmény és az idő ismert: $W = P\cdot t$. Egy 60 W-os ventilátor 1 perc alatt $60\unit{W}\cdot 60\unit{s} = 3600\unit{J}$ elektromos energiát használ fel.</p>
+
+<div class="box example" data-title="Az építkezési daru">
+<p>Egy daru 500 kg-os betonelemet emel fel 12 m magasra, egyenletesen, 20 s alatt. Mekkora a teljesítménye?</p>
+<p><strong>Megoldás.</strong> Az emelő erő a súllyal egyenlő: $F = 500\unit{kg}\cdot 10\unit{N/kg} = 5000\unit{N}$.</p>
+$$\begin{aligned} W &= F\cdot s = 5000\unit{N}\cdot 12\unit{m} = 60\,000\unit{J}, \\ P &= \frac{W}{t} = \frac{60\,000\unit{J}}{20\unit{s}} = 3000\unit{W} = 3\unit{kW}. \end{aligned}$$
+</div>
+
+<div class="box history">
+<p><strong>James Watt</strong> (1736–1819) skót mérnök tökéletesítette a gőzgépet. A gépeit a lovakhoz hasonlította, így született a <strong>lóerő</strong> (LE). $1\unit{LE} \approx 736\unit{W}$. Autók motorjánál ma is gyakran lóerőben adják meg a teljesítményt: egy 100 LE-s motor kb. 74 kW-os. Egy ember tartósan kb. 100 W-ot tud leadni, rövid ideig, sprintben akár 1000 W-ot is.</p>
+</div>
+
+<h3>Mérd meg a saját teljesítményedet!</h3>
+<p>Ha felszaladsz a lépcsőn, a saját testedet emeled fel. Az ehhez szükséges munka a helyzeti energiád növekedése: $W = m\cdot g\cdot h$. Ha megméred, mennyi idő alatt értél fel, kiszámolhatod a teljesítményedet.</p>
+
+<figure class="fig" id="f-lepcso"><figcaption>9. ábra. A teljesítmény mérése lépcsőn. A $h$ magasság a lépcsőfokok száma szorozva egy lépcsőfok magasságával. Az időt egy társad méri stopperrel, a tömegedet mérlegen méred meg.</figcaption></figure>
+<script>
+Fig.make('#f-lepcso', { x: [-1.4, 9.4], y: [-0.7, 5.8], width: 480 }, f => {
+  const n = 10, w = 0.5, hs = 0.4, x0 = 1.2;
+  const pts = [[-1.4, 0], [x0, 0]];
+  for (let i = 0; i < n; i++) { pts.push([x0 + i * w, (i + 1) * hs]); pts.push([x0 + (i + 1) * w, (i + 1) * hs]); }
+  pts.push([7.8, n * hs]);
+  f.polygon([...pts, [7.8, 0]], { fill: 'gray', fillOpacity: 0.15, color: 'none' });
+  f.polyline(pts, { width: 2 });
+  f.line([-1.4, 0], [7.8, 0], { width: 2 });
+  // pálcikaember lent (szaggatott) és fent
+  const man = (x, y0, o) => {
+    f.circle([x, y0 + 1.35], 0.18, Object.assign({ width: 1.8 }, o));
+    f.line([x, y0 + 1.17], [x, y0 + 0.6], Object.assign({ width: 2 }, o));
+    f.polyline([[x - 0.3, y0], [x, y0 + 0.6], [x + 0.32, y0 + 0.05]], Object.assign({ width: 2 }, o));
+    f.polyline([[x - 0.32, y0 + 0.72], [x, y0 + 1.0], [x + 0.35, y0 + 0.8]], Object.assign({ width: 2 }, o));
+  };
+  man(0.2, 0, { color: 'muted', dash: '3 3' });
+  man(7.0, n * hs, { color: 'fg' });
+  f.arrow([0.6, 1.9], [5.6, 4.6], { color: 'blue', width: 2, dash: '6 4' });
+  f.dim([8.3, 0], [8.3, n * hs], '', { offset: 0 });
+  f.line([7.8, n * hs], [8.6, n * hs], { color: 'muted', width: 1, dash: '3 3' });
+  f.line([7.8, 0], [8.6, 0], { color: 'muted', width: 1, dash: '3 3' });
+  f.text([8.3, n * hs / 2], 'h', { anchor: 'e', size: 16, offset: 8 });
+  // egy lépcsőfok
+  f.dim([x0 + 4 * w + 0.12, 4 * hs], [x0 + 4 * w + 0.12, 5 * hs], '', { offset: 0, color: 'red' });
+  f.text([x0 + 4 * w + 0.12, 4.5 * hs], '17\\unit{cm}', { anchor: 'e', size: 13, color: 'red', offset: 6 });
+  // stopper
+  const S = [-0.2, 4.6];
+  f.circle(S, 0.55, { width: 2, fill: 'fill' });
+  f.line([S[0], S[1] + 0.55], [S[0], S[1] + 0.75], { width: 2.4 });
+  f.line(S, [S[0] + 0.28, S[1] + 0.3], { width: 1.8, color: 'red' });
+  f.text([S[0] + 0.55, S[1]], '\\text{stopper: } t', { anchor: 'e', size: 14, offset: 8 });
+});
+</script>
+
+<div class="box experiment" data-title="Próbáld ki: teljesítmény a lépcsőn">
+<ol>
+<li>Számold meg egy lépcsősor fokait, és mérd meg vonalzóval egy fok magasságát. A kettő szorzata a teljes $h$ magasság.</li>
+<li>Mérd meg a tömegedet fürdőszobai mérlegen.</li>
+<li>Szaladj fel a lépcsőn, egy társad mérje stopperrel az időt! (Vigyázz, ne ess el! Kapaszkodj a korlátba.)</li>
+<li>Számold ki a munkát ($W = m\cdot g\cdot h$) és a teljesítményt ($P = W/t$). Ismételd meg lassú sétával is, és hasonlítsd össze!</li>
+</ol>
+</div>
+
+<div class="box example" data-title="Egy mérés kiértékelése">
+<p>Bence tömege 50 kg. Egy 20 fokos lépcsőn, amelynek minden foka 15 cm magas, 5 s alatt szaladt fel. Mekkora volt a teljesítménye?</p>
+<p><strong>Megoldás.</strong> A magasság $h = 20\cdot 15\unit{cm} = 300\unit{cm} = 3\unit{m}$.</p>
+$$\begin{aligned} W &= m\cdot g\cdot h \\ &= 50\unit{kg}\cdot 10\unit{N/kg}\cdot 3\unit{m} = 1500\unit{J}, \\ P &= \frac{W}{t} = \frac{1500\unit{J}}{5\unit{s}} = 300\unit{W}. \end{aligned}$$
+<p>Ha ugyanezt a lépcsőt 15 s alatt sétálja fel, a munka ugyanannyi (1500 J), de a teljesítmény csak $1500\unit{J} : 15\unit{s} = 100\unit{W}$.</p>
+</div>
+</section>
+
+<section>
+<h2>A hatásfok</h2>
+<p>Egy villanymotor elektromos energiát kap, és terhet emel vele. A motor közben melegszik is: a kapott energia egy része belső energiává alakul, és nem a terhet emeli. A gépek sosem tudják a beléjük táplált energia egészét arra fordítani, amire szeretnénk.</p>
+<div class="box def" data-title="Hatásfok">
+<p>A gép által hasznosított energia (vagy munka) a <strong>hasznos energia</strong>, a gépbe táplált energia a <strong>befektetett energia</strong>. A <strong>hatásfok</strong> megmutatja, hogy a befektetett energia hányad része hasznos:</p>
+$$\eta = \frac{E_\text{hasznos}}{E_\text{befektetett}}.$$
+<p>A hatásfok jele $\eta$ (görög betű, ejtsd: „éta”). Nincs mértékegysége; legtöbbször <strong>százalékban</strong> adjuk meg. A hatásfok mindig kisebb, mint 100%.</p>
+</div>
+
+<figure class="fig" id="f-hatasfok"><figcaption>10. ábra. Hová kerül a befektetett energia? A sáv szélessége az energiával arányos; minden esetben 100 J energiát táplálunk be. Válassz gépet! Jellemző (kerekített) értékek.</figcaption></figure>
+<script>
+(() => {
+  const C = [
+    { n: 'izzólámpa', in: 'elektromos', u: 'fény', l: 'belső (hő)', e: 5 },
+    { n: 'LED-lámpa', in: 'elektromos', u: 'fény', l: 'belső (hő)', e: 30 },
+    { n: 'villanymotor', in: 'elektromos', u: 'mozgási', l: 'belső (hő)', e: 85 },
+    { n: 'autó benzinmotorja', in: 'kémiai', u: 'mozgási', l: 'belső (hő)', e: 25 },
+    { n: 'kerékpározó ember', in: 'kémiai', u: 'mozgási', l: 'belső (hő)', e: 20 },
+  ];
+  Fig.make('#f-hatasfok', { x: [-0.6, 12.4], y: [-4.4, 4.4], width: 560,
+    params: { k: { min: 0, max: 4, value: 2, step: 1, label: '\\text{gép}', format: v => C[v].n } } }, (f, p) => {
+    const c = C[p.k], H = 2.4, eta = c.e / 100, wl = H * (1 - eta), wu = H * eta, R = 0.5, xs = 3.2;
+    // befektetett
+    f.polygon([[0, 0], [xs, 0], [xs, H], [0, H]], { fill: 'purple', fillOpacity: 0.35, color: 'purple', width: 1.2 });
+    // hasznos sáv (felső rész, tovább jobbra)
+    if (wu > 0.01) {
+      const xe = 8.2;
+      f.polygon([[xs, H - wu], [xe, H - wu], [xe, H - wu - 0.25], [xe + 0.8, H - wu / 2], [xe, H + 0.25], [xe, H], [xs, H]], { fill: 'green', fillOpacity: 0.45, color: 'green', width: 1.2 });
+      f.text([xe + 0.8, H - wu / 2], '\\text{' + c.u + ': }' + c.e + '\\unit{J}', { anchor: 'e', size: 14, offset: 8, color: 'green' });
+    }
+    // veszteség (alsó rész, lefelé kanyarodik)
+    const C0 = [xs, -R], outer = [], inner = [];
+    for (let i = 0; i <= 24; i++) {
+      const a = (90 - 90 * i / 24) * Math.PI / 180;
+      inner.push([C0[0] + R * Math.cos(a), C0[1] + R * Math.sin(a)]);
+      outer.push([C0[0] + (R + wl) * Math.cos(a), C0[1] + (R + wl) * Math.sin(a)]);
+    }
+    const yd = -3.0, xa = xs + R, xb = xs + R + wl;
+    f.polygon([...outer, [xb, yd], [xb + 0.25, yd], [(xa + xb) / 2, yd - 0.8], [xa - 0.25, yd], [xa, yd], ...inner.reverse()], { fill: 'orange', fillOpacity: 0.45, color: 'orange', width: 1.2 });
+    f.text([xb + 0.3, -2.0], '\\text{' + c.l + ': }' + (100 - c.e) + '\\unit{J}', { anchor: 'e', size: 14, offset: 6, color: 'orange' });
+    f.text([0, H], '\\text{befektetett (' + c.in + '): } 100\\unit{J}', { anchor: 'ne', size: 14, offset: 8, color: 'purple' });
+    f.text([0, 4.0], '\\text{' + c.n + '}', { anchor: 'e', size: 16 });
+    f.text([0, -1.4], '\\eta = \\dfrac{' + c.e + '\\unit{J}}{100\\unit{J}} = ' + c.e + '\\,\\%', { anchor: 'e', size: 16 });
+  });
+})();
+</script>
+
+<div class="box example" data-title="A villanymotoros emelő">
+<p>Egy villanymotor 5000 J elektromos energia felhasználásával egy 40 kg-os ládát 10 m magasra emel. Mekkora a hatásfoka?</p>
+<p><strong>Megoldás.</strong> A hasznos energia a láda helyzeti energiájának növekedése:</p>
+$$E_\text{hasznos} = 40\unit{kg}\cdot 10\unit{N/kg}\cdot 10\unit{m} = 4000\unit{J}.$$
+$$\eta = \frac{4000\unit{J}}{5000\unit{J}} = 0{,}8 = 80\,\%.$$
+<p>A maradék $5000\unit{J} - 4000\unit{J} = 1000\unit{J}$ a motor, a kötél, a csiga melegítésére fordítódott.</p>
+</div>
+
+<div class="box warn">
+<p><strong>100%-nál nagyobb hatásfok nincs!</strong> Az energiamegmaradás miatt a gép nem adhat ki több energiát, mint amennyit kapott. Ha a számításodban 100%-nál nagyobb hatásfok jön ki, akkor felcserélted a hasznos és a befektetett energiát. „Örökmozgó”, amely energia betáplálása nélkül örökké járna, nem létezik.</p>
+</div>
+<p>A hatásfok a teljesítményekből is kiszámolható, mert ugyanannyi idő alatt a hasznos és a befektetett energia aránya ugyanaz, mint a teljesítményeké: $\eta = P_\text{hasznos} / P_\text{befektetett}$. Ha egy 2000 W-os motor 85%-os hatásfokú, hasznos teljesítménye $0{,}85\cdot 2000\unit{W} = 1700\unit{W}$.</p>
+</section>
+
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li>Egy erő akkor végez <strong>munkát</strong>, ha a test <strong>az erő irányában</strong> elmozdul. Tartáskor vagy az erőre merőleges elmozdulásnál nincs munka.</li>
+<li>Az <strong>egyszerű gépek</strong> erőt takarítanak meg, munkát nem: amit erőben nyerünk, úton elveszítjük (a mechanika aranyszabálya).</li>
+<li>Az <strong>energia</strong> munkavégző képesség. Formái: helyzeti, mozgási, rugalmas, belső, kémiai (és például elektromos, fény).</li>
+<li><strong>Energiamegmaradás:</strong> az energia nem keletkezik és nem vész el, csak átalakul vagy átadódik. Súrlódáskor belső energiává alakul (melegedés).</li>
+<li>A <strong>teljesítmény</strong> az 1 s alatt végzett munka. A <strong>hatásfok</strong> a hasznos és a befektetett energia aránya, mindig kisebb 100%-nál.</li>
+</ul>
+<table>
+<tr><th>mennyiség</th><th>képlet</th><th>mértékegység</th></tr>
+<tr><td>munka</td><td>$W = F\cdot s$</td><td>joule, $1\unit{J} = 1\unit{N}\cdot 1\unit{m}$</td></tr>
+<tr><td>helyzeti energia</td><td>$E_\text{h} = m\cdot g\cdot h$, $g\approx 10\unit{N/kg}$</td><td>$\mathrm{J}$</td></tr>
+<tr><td>mozgási energia</td><td>$E_\text{m} = \frac12\cdot m\cdot v^2$</td><td>$\mathrm{J}$</td></tr>
+<tr><td>teljesítmény</td><td>$P = \dfrac{W}{t}$, ebből $W = P\cdot t$</td><td>watt, $1\unit{W} = 1\unit{J/s}$</td></tr>
+<tr><td>hatásfok</td><td>$\eta = \dfrac{E_\text{hasznos}}{E_\text{befektetett}}$</td><td>nincs (gyakran %)</td></tr>
+</table>
+</section>
+
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="Végez-e munkát?">
+<p>Melyik esetben végez munkát a megnevezett erő?</p>
+<p>a) A súlyemelő a feje fölött tartja a 100 kg-os súlyzót 3 másodpercig. b) A daru felemeli a konténert. c) A pincér a tálcát vízszintesen viszi az asztalokig (a kezének tartóereje). d) Anna húzza a szánkót a havas úton. e) A Föld vonzóereje a leeső almára.</p>
+<details class="hint"><p>Mindegyik esetben nézd meg: mozdul-e a test, és ha igen, az erő irányában (vagy annak egy részében) mozdul-e?</p></details>
+<details class="solution">
+<p>a) <strong>Nem</strong>: a súlyzó nem mozdul el, bár a súlyemelő nagyon elfárad. b) <strong>Igen</strong>: az emelő erő felfelé mutat, a konténer felfelé mozdul. c) <strong>Nem</strong>: a tartóerő felfelé mutat, a tálca vízszintesen mozdul. d) <strong>Igen</strong>: a húzóerő irányában mozdul a szánkó. e) <strong>Igen</strong>: a vonzóerő lefelé mutat, az alma lefelé mozdul el. (Az alma helyzeti energiája mozgási energiává alakul.)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Emelés munkája">
+<p>Egy 5 kg-os zsák krumplit a földről egy 1,2 m magas pultra teszünk. Mennyi munkát végzünk? Mennyivel nő a zsák helyzeti energiája?</p>
+<div class="check" data-answer="60" data-tol="1%" data-unit="\mathrm{J}" data-label="W ="></div>
+<details class="hint"><p>Egyenletes emelésnél az erő a súllyal egyenlő. A munka ugyanannyi, mint a helyzeti energia növekedése.</p></details>
+<details class="solution">
+<p>A zsák súlya $G = 5\unit{kg}\cdot 10\unit{N/kg} = 50\unit{N}$, ennyi erővel emeljük.</p>
+$$W = F\cdot s = 50\unit{N}\cdot 1{,}2\unit{m} = 60\unit{J}.$$
+<p>A helyzeti energia is ennyivel nő: $E_\text{h} = 5\cdot 10\cdot 1{,}2 = 60\unit{J}$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Milyen energiaátalakulás?">
+<p>Milyen energiaátalakulás történik? a) Az íjász kilövi a nyílvesszőt. b) A kerékpáros fékez, és megáll. c) A gázon melegszik a víz a lábasban. d) A lejtő tetejéről leguruló golyó egyre gyorsabb. e) A napelem áramot termel.</p>
+<details class="hint"><p>Mindegyik esetben kérdezd meg: mi volt az energia formája előtte, és mivé lett utána? Használd az energiaformák táblázatát!</p></details>
+<details class="solution">
+<p>a) A felhúzott íj <strong>rugalmas</strong> energiája a nyílvessző <strong>mozgási</strong> energiájává alakul.</p>
+<p>b) A kerékpár <strong>mozgási</strong> energiája <strong>belső</strong> energiává alakul: a fékbetét és a kerék felmelegszik.</p>
+<p>c) A földgáz <strong>kémiai</strong> energiája égéskor a víz (és a lábas, a levegő) <strong>belső</strong> energiájává alakul.</p>
+<p>d) A golyó <strong>helyzeti</strong> energiája <strong>mozgási</strong> energiává alakul (egy kis része a súrlódás miatt belső energiává).</p>
+<p>e) A <strong>fény</strong> energiája <strong>elektromos</strong> energiává alakul.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Ládatolás">
+<p>Egy ládát egyenletesen tolunk vízszintes padlón 25 m-en. A láda súlya 600 N, a súrlódási erő 120 N. Mennyi munkát végez a toló erő?</p>
+<div class="check" data-answer="3000" data-tol="1%" data-unit="\mathrm{J}" data-label="W ="></div>
+<details class="hint"><p>Egyenletes mozgásnál a toló erő egyensúlyt tart a súrlódási erővel. A súly itt nem számít bele, mert lefelé hat, a láda pedig vízszintesen mozog.</p></details>
+<details class="solution">
+<p>Egyenletes mozgásnál az eredő erő nulla, tehát a toló erő $F = 120\unit{N}$.</p>
+$$W = F\cdot s = 120\unit{N}\cdot 25\unit{m} = 3000\unit{J} = 3\unit{kJ}.$$
+<p>Gyakori hiba a $600\unit{N}\cdot 25\unit{m} = 15\,000\unit{J}$: a súly nem a toló erő!</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Teniszlabda">
+<p>Adogatáskor a teniszező feldobja a 60 g-os labdát, és a feldobás legfelső pontján, ahol a labda szinte áll, 180 km/h sebességgel üti el. Mekkora a labda mozgási energiája az ütés után? Mennyi munkát végzett rajta az ütő?</p>
+<div class="check" data-answer="75" data-tol="1%" data-unit="\mathrm{J}" data-label="E_\text{m} ="></div>
+<details class="hint"><p>Váltsd át a sebességet m/s-ra (osszd el 3,6-tal), a tömeget kg-ra!</p></details>
+<details class="solution">
+<p>$v = 180 : 3{,}6 = 50\unit{m/s}$, $m = 60\unit{g} = 0{,}06\unit{kg}$.</p>
+$$\begin{aligned} E_\text{m} &= \tfrac12\cdot m\cdot v^2 = \tfrac12\cdot 0{,}06\cdot 50\cdot 50 \\ &= 0{,}03\cdot 2500 = 75\unit{J}. \end{aligned}$$
+<p>Az ütés előtt a labda szinte állt, mozgási energiája nulla volt. A <em>munka és energiaváltozás</em> szabálya szerint az ütő munkája éppen ennyivel növelte a labda energiáját: az ütő kb. 75 J munkát végzett a labdán. (Ha a labda már szemből érkezne, ez nem volna igaz: akkor a labdának az ütés előtt is volna mozgási energiája.)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Lépcsőn fel">
+<p>Egy 45 kg-os tanuló egy 18 fokos lépcsőn szalad fel 4,5 s alatt. Minden lépcsőfok 17 cm magas. Mennyi munkát végez, és mekkora a teljesítménye?</p>
+<div class="check" data-answer="1377" data-tol="1%" data-unit="\mathrm{J}" data-label="W ="></div>
+<div class="check" data-answer="306" data-tol="1%" data-unit="\mathrm{W}" data-label="P ="></div>
+<details class="hint"><p>Először számold ki a teljes magasságot méterben! A munka $m\cdot g\cdot h$.</p></details>
+<details class="solution">
+<p>$h = 18\cdot 17\unit{cm} = 306\unit{cm} = 3{,}06\unit{m}$.</p>
+$$\begin{aligned} W &= m\cdot g\cdot h = 45\cdot 10\cdot 3{,}06\unit{J} = 1377\unit{J}, \\ P &= \frac{W}{t} = \frac{1377\unit{J}}{4{,}5\unit{s}} = 306\unit{W}. \end{aligned}$$
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Vízforraló">
+<p>Egy 2 kW teljesítményű vízforraló 3 percig működik. Mennyi elektromos energiát használ fel ezalatt?</p>
+<div class="check" data-answer="360000" data-tol="1%" data-unit="\mathrm{J}" data-label="W ="></div>
+<details class="hint"><p>Rendezd át a $P = W/t$ képletet: $W = P\cdot t$. Előbb váltsd át a teljesítményt wattra, az időt másodpercre!</p></details>
+<details class="solution">
+<p>$P = 2\unit{kW} = 2000\unit{W}$, $t = 3\unit{min} = 3\cdot 60\unit{s} = 180\unit{s}$.</p>
+$$\begin{aligned} W &= P\cdot t = 2000\unit{W}\cdot 180\unit{s} \\ &= 360\,000\unit{J} = 360\unit{kJ}. \end{aligned}$$
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="A lift motorja">
+<p>A lift fülkéje az utasokkal együtt 600 kg. A lift 30 s alatt egyenletesen 24 m magasra emelkedik. a) Mennyi munkát végez a motor a fülke emelésekor? b) Mekkora a hasznos teljesítménye? c) A motor 6 kW elektromos teljesítményt vesz fel. Mekkora a hatásfoka?</p>
+<div class="check" data-answer="144000" data-tol="1%" data-unit="\mathrm{J}" data-label="a)\ W ="></div>
+<div class="check" data-answer="4800" data-tol="1%" data-unit="\mathrm{W}" data-label="b)\ P ="></div>
+<div class="check" data-answer="80" data-tol="1%" data-unit="\%" data-label="c)\ \eta ="></div>
+<details class="hint"><p>c) A hatásfok a teljesítményekből is számolható: $\eta = P_\text{hasznos} / P_\text{befektetett}$. Ne felejtsd el a kW-ot W-ra váltani!</p></details>
+<details class="solution">
+<p>a) Az emelő erő $F = 600\unit{kg}\cdot 10\unit{N/kg} = 6000\unit{N}$, így $W = 6000\unit{N}\cdot 24\unit{m} = 144\,000\unit{J} = 144\unit{kJ}$.</p>
+<p>b) $P = \dfrac{144\,000\unit{J}}{30\unit{s}} = 4800\unit{W} = 4{,}8\unit{kW}$.</p>
+<p>c) $\eta = \dfrac{4800\unit{W}}{6000\unit{W}} = 0{,}8 = 80\,\%$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Hullámvasút">
+<p>Egy hullámvasútkocsi 45 m magas csúcsról indul nyugalomból. Tömege az utasokkal együtt 500 kg. a) Mekkora a helyzeti energiája a talajhoz képest? b) Mekkora sebességgel ér le a talaj szintjére, ha a súrlódástól eltekintünk? Add meg km/h-ban is!</p>
+<div class="check" data-answer="225000" data-tol="1%" data-unit="\mathrm{J}" data-label="a)\ E_\text{h} ="></div>
+<div class="check" data-answer="30" data-tol="1%" data-unit="\mathrm{m/s}" data-label="b)\ v ="></div>
+<div class="check" data-answer="108" data-tol="1%" data-unit="\mathrm{km/h}" data-label="v ="></div>
+<details class="hint"><p>Lent az egész helyzeti energia mozgási energiává alakul: $\frac12\cdot m\cdot v^2 = E_\text{h}$. Melyik szám négyzete jön ki?</p></details>
+<details class="solution">
+<p>a) $E_\text{h} = 500\unit{kg}\cdot 10\unit{N/kg}\cdot 45\unit{m} = 225\,000\unit{J}$.</p>
+<p>b) Lent $\frac12\cdot 500\cdot v^2 = 225\,000$, azaz $250\cdot v^2 = 225\,000$, így $v^2 = 900$. Mivel $30\cdot 30 = 900$, $v = 30\unit{m/s}$. Km/h-ban: $30\cdot 3{,}6 = 108\unit{km/h}$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Hordó a deszkán">
+<p>Egy 80 kg-os hordót egy 3 m hosszú deszkán görgetnek fel egy 1,2 m magas teherautó-platóra. a) Mekkora erő kellene, ha nem volna súrlódás? b) A valóságban 400 N erő kell. Mekkora a deszka (mint lejtő) hatásfoka?</p>
+<div class="check" data-answer="320" data-tol="1%" data-unit="\mathrm{N}" data-label="a)\ F ="></div>
+<div class="check" data-answer="80" data-tol="1%" data-unit="\%" data-label="b)\ \eta ="></div>
+<details class="hint"><p>a) Súrlódás nélkül a lejtőn végzett munka ($F\cdot 3\unit{m}$) ugyanannyi, mint az egyenes emelés munkája. b) A befektetett munka $400\unit{N}\cdot 3\unit{m}$.</p></details>
+<details class="solution">
+<p>a) Egyenes emelésnél $W = 800\unit{N}\cdot 1{,}2\unit{m} = 960\unit{J}$. Súrlódás nélkül a lejtőn is ennyi: $F\cdot 3\unit{m} = 960\unit{J}$, tehát</p>
+$$F = \frac{960\unit{J}}{3\unit{m}} = 320\unit{N}.$$
+<p>b) A befektetett munka $400\unit{N}\cdot 3\unit{m} = 1200\unit{J}$, a hasznos $960\unit{J}$:</p>
+$$\eta = \frac{960\unit{J}}{1200\unit{J}} = 0{,}8 = 80\,\%.$$
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Vízerőmű">
+<p>Egy kis vízerőműben másodpercenként 2000 kg víz zuhan le 30 m magasról, és hajtja meg a turbinát. a) Mennyi helyzeti energiát veszít a víz 1 másodperc alatt? b) Mekkora az erőmű elektromos teljesítménye, ha a hatásfoka 85%?</p>
+<div class="check" data-answer="600000" data-tol="1%" data-unit="\mathrm{J}" data-label="a)"></div>
+<div class="check" data-answer="510" data-tol="1%" data-unit="\mathrm{kW}" data-label="b)\ P ="></div>
+<details class="hint"><p>Az 1 s alatt felszabaduló energia egyben a befektetett teljesítmény is (J/s = W). Ennek a 85%-a hasznos.</p></details>
+<details class="solution">
+<p>a) $E_\text{h} = 2000\unit{kg}\cdot 10\unit{N/kg}\cdot 30\unit{m} = 600\,000\unit{J}$ másodpercenként.</p>
+<p>b) A befektetett teljesítmény tehát $600\,000\unit{W} = 600\unit{kW}$. Ennek 85%-a hasznos: $P = 0{,}85\cdot 600\unit{kW} = 510\unit{kW}$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="5" data-title="Fékút">
+<p>Egy autó 50 km/h sebességről 12 m-es úton tud megállni vészfékezéssel. Mekkora lesz a fékút 100 km/h-ról, ha a fékező erő ugyanakkora?</p>
+<div class="check" data-answer="48" data-tol="1%" data-unit="\mathrm{m}" data-label="s ="></div>
+<details class="hint"><p>Fékezéskor a fékező erő $s$ úton $F\cdot s$ energiát vesz el az autótól, megállásig az egész mozgási energiát. Hányszorosára nő a mozgási energia, ha a sebesség kétszeresére nő?</p></details>
+<details class="solution">
+<p>A sebesség kétszeresére nő, ezért a mozgási energia $2\cdot 2 = 4$-szeresére. Megállásig a fékező erő $F\cdot s$ energiát vesz el az autótól (lásd a <em>munka és energiaváltozás</em> szabályát), és ennek egyenlőnek kell lennie a teljes mozgási energiával: $F\cdot s = E_\text{m}$. Ha $F$ ugyanaz, akkor a négyszeres energiához négyszeres út kell:</p>
+$$s = 4\cdot 12\unit{m} = 48\unit{m}.$$
+<p>Ezért olyan veszélyes a gyorshajtás: kétszeres sebességnél nem kétszer, hanem négyszer olyan hosszú úton áll meg az autó.</p>
+</details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

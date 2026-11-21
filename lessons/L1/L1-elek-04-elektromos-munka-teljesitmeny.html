@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elektromos munka és teljesítmény, az áram hatásai</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// számformázás tizedesvesszővel: TeX-be (hu) és csúszka-kijelzőbe (huT)
+function hu(x, d) { return x.toFixed(d).replace('.', '{,}'); }
+function huT(x, d) { return x.toFixed(d).replace('.', ','); }
+// egész szám ezres tagolással (TeX), 5 jegytől: 414000 → 414\,000
+function grp(n) { n = Math.round(n); return n < 10000 ? String(n) : String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\\,'); }
+// biztosíték jele: téglalap, rajta végigfutó vonallal; blown: kiolvadt (piros, megszakadt)
+function fuse(f, p, q, o = {}) {
+  const V = Fig.V, len = f.u(40), w = f.u(8);
+  f.resistor(p, q, { len, w, label: o.label, labelAt: o.labelAt, labelOffset: o.labelOffset, labelColor: o.labelColor });
+  const d = V.norm(V.sub(q, p)), n = V.perp(d), m = V.mid(p, q);
+  const A = V.add(m, V.mul(d, -len / 2)), B = V.add(m, V.mul(d, len / 2));
+  if (!o.blown) { f.line(A, B, { width: 1.6 }); return; }
+  f.polygon([V.add(A, V.mul(n, w)), V.add(B, V.mul(n, w)), V.add(B, V.mul(n, -w)), V.add(A, V.mul(n, -w))],
+    { color: 'red', width: 2, fill: 'red', fillOpacity: 0.15 });
+  f.line(A, V.add(m, V.mul(d, -len * 0.12)), { width: 1.6, color: 'red' });
+  f.line(V.add(m, V.mul(d, len * 0.12)), B, { width: 1.6, color: 'red' });
+}
+</script>
+</head>
+<body data-lesson="L1-elek-04-elektromos-munka-teljesitmeny">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Mire fizetünk a villanyszámlában?</h2>
+<p>Minden lakásban van egy <b>villanyóra</b> (fogyasztásmérő). Ez azt méri, hogy <b>mennyi energiát</b> használtunk fel. A villanyszámlán ezért egy furcsa mértékegység áll: a <b>kilowattóra</b> (kWh). A lecke végére kiszámolod, mennyibe kerül egy tea megfőzése vagy egy hónapnyi tévézés.</p>
+<p>Fordítsd meg otthon a vízforralót vagy a hajszárítót! Az alján találsz egy kis címkét, az <b>adattáblát</b> (1. ábra). Rajta két fontos adat áll: a <b>feszültség</b>, amelyre a készülék készült (nálunk a hálózat $230\unit{V}$-os), és a <b>teljesítmény</b> wattban (W).</p>
+
+<figure class="fig" id="f-adattabla"><figcaption>1. ábra. Egy vízforraló adattáblája. A „~” és az 50 Hz a konnektor váltakozó áramát jelzi (erről később tanulunk); számolásainkban a $230\unit{V}$-ot úgy használjuk, mint egy elem feszültségét.</figcaption></figure>
+<script>
+Fig.make('#f-adattabla', { x: [0, 11], y: [0, 5.4], width: 480 }, f => {
+  f.rect([0.4, 0.4], 6.0, 4.6, { color: 'fg', width: 2, fill: 'gray', fillOpacity: 0.12 });
+  f.text([3.4, 4.35], '\\textbf{VÍZFORRALÓ}', { size: 17 });
+  f.text([3.4, 3.6], '\\text{Típus: VF-23}', { size: 14, color: 'muted' });
+  f.text([3.4, 2.7], '230\\unit{V}\\ \\sim\\ 50\\unit{Hz}', { size: 18 });
+  f.text([3.4, 1.8], '2300\\unit{W}', { size: 20 });
+  f.text([3.4, 1.0], '1{,}7\\unit{L}', { size: 15, color: 'muted' });
+  f.line([5.4, 2.7], [7.0, 2.7], { color: 'blue', width: 1.4 });
+  f.text([7.0, 2.7], '\\text{feszültség}', { anchor: 'e', color: 'blue', size: 15 });
+  f.line([4.8, 1.8], [7.0, 1.8], { color: 'red', width: 1.4 });
+  f.text([7.0, 1.8], '\\text{teljesítmény}', { anchor: 'e', color: 'red', size: 15 });
+  f.line([4.2, 1.0], [7.0, 1.0], { color: 'muted', width: 1.2 });
+  f.text([7.0, 1.0], '\\text{űrtartalom}', { anchor: 'e', color: 'muted', size: 15 });
+});
+</script>
+
+<p>Építünk a <a href="../L1/L1-mech-11-munka-energia-teljesitmeny.html">teljesítményre</a> (az 1 másodperc alatt végzett munka, $P = W/t$, egysége a watt) és az <a href="../L1/L1-elek-03-ellenallas-ohm-torveny.html">Ohm-törvényre</a>.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az elektromos teljesítmény</h2>
+<p>Az áramforrás energiát ad át a fogyasztónak: az izzó világít, a motor forog. Azt mondjuk, hogy az elektromos áram <b>munkát végez</b>. A teljesítmény most is azt mutatja meg, hogy <b>1 másodperc alatt mennyi munkát</b> végez az áram, vagyis milyen „gyorsan” adja át az energiát.</p>
+
+<h3>Gondolatkísérlet egyforma izzókkal</h3>
+<p>Hogyan függ a teljesítmény a feszültségtől és az áramerősségtől? Kössünk egy izzót egy elemre: $U$ feszültséget kap, és $I$ áram folyik át rajta (2. ábra, „1 izzó” állás). Most kétféleképpen „duplázzuk meg” a világítást.</p>
+
+<p><b>1. Két izzó párhuzamosan</b> („párhuzamos” állás). Párhuzamos kapcsolásnál mindkét izzó ugyanazt az $U$ feszültséget kapja, ezért mindkettőn $I$ áram folyik, és mindkettő ugyanolyan fényesen világít, mint előbb az egy izzó. Két izzó világít: a teljesítmény kétszeres. A feszültség nem változott, az elemből kifolyó áram viszont kétszeres lett ($2I$).</p>
+
+<p><b>2. Két izzó sorosan, két elemmel</b> („soros” állás). A két sorba kötött elem feszültsége összeadódik: $2U$. Ez a két egyforma izzó között egyenlően oszlik meg, mindegyikre $U$ jut, és mindkettőn ugyanaz az $I$ áram folyik. Most is két izzó világít ugyanolyan fényesen: a teljesítmény kétszeres. Az áram nem változott, a feszültség viszont kétszeres lett.</p>
+
+<figure class="fig" id="f-izzok"><figcaption>2. ábra. Gondolatkísérlet egyforma izzókkal. Állítsd a csúszkát! Az izzók mindhárom állásban ugyanolyan fényesen világítanak (sárga fénykör), így két izzóval kétszeres a teljesítmény.</figcaption></figure>
+<script>
+Fig.make('#f-izzok', { x: [-1.7, 9.4], y: [-0.8, 5.4], width: 500,
+  params: { k: { min: 0, max: 2, value: 0, step: 1, label: '\\text{kapcsolás}', format: v => ['1 izzó', 'párhuzamos', 'soros'][v] } } }, (f, p) => {
+  const glow = c => f.circle(c, 0.62, { color: 'none', fill: 'yellow', fillOpacity: 0.3 });
+  let P;
+  if (p.k < 2) {                                   // 1 izzó vagy 2 párhuzamosan
+    const yt = 4.1, yb = 1.0, xs = p.k ? [4, 7] : [5];
+    f.battery([1, yt], [1, yb], { label: 'U', labelAt: 'w', labelOffset: 20 });
+    const xe = xs[xs.length - 1];
+    f.wire([[1, yt], [xe, yt]]); f.wire([[1, yb], [xe, yb]]);
+    for (const x of xs) {
+      glow([x, (yt + yb) / 2]);
+      f.lamp([x, yt], [x, yb]);
+      f.arrow([x + 0.45, 3.6], [x + 0.45, 3.0], { color: 'red', label: 'I', at: 'mid', labelAt: 'e' });
+      f.text([x, 2.55], 'U', { anchor: 'w', offset: 34, color: 'blue' });
+    }
+    if (p.k) { f.node([4, yt]); f.node([4, yb]); }
+    f.arrow([1.7, yt + 0.35], [3.3, yt + 0.35], { color: 'red', width: p.k ? 2.4 : 2, label: p.k ? '2I' : 'I', at: 'mid', labelAt: 'n' });
+    P = p.k ? 'P = U\\cdot 2I = 2\\cdot (U\\cdot I)' : 'P = U\\cdot I';
+  } else {                                         // 2 izzó sorosan, 2 elemmel
+    const yt = 4.2, ym = 2.6, yb = 1.0;
+    f.battery([1, yt], [1, ym], { label: 'U', labelAt: 'e', labelOffset: 18 });
+    f.battery([1, ym], [1, yb], { label: 'U', labelAt: 'e', labelOffset: 18 });
+    f.brace([1 - 0.45, yb], [1 - 0.45, yt], '2U', { color: 'blue', labelColor: 'blue' });
+    glow([2.75, yt]); glow([6.25, yt]);
+    f.lamp([1, yt], [4.5, yt]); f.lamp([4.5, yt], [8, yt]);
+    f.wire([[8, yt], [8, yb], [1, yb]]);
+    f.text([2.75, yt], 'U', { anchor: 's', offset: 26, color: 'blue' });
+    f.text([6.25, yt], 'U', { anchor: 's', offset: 26, color: 'blue' });
+    f.arrow([8.35, 3.3], [8.35, 1.9], { color: 'red', label: 'I', at: 'mid', labelAt: 'e' });
+    f.arrow([5.6, yb - 0.32], [3.6, yb - 0.32], { color: 'red', label: 'I', at: 'mid', labelAt: 's' });
+    P = 'P = 2U\\cdot I = 2\\cdot (U\\cdot I)';
+  }
+  f.text([4.0, -0.35], '\\text{összes teljesítmény: }\\ ' + P, { size: 16 });
+});
+</script>
+
+<p>A két kísérletből: kétszeres áram → kétszeres teljesítmény, és kétszeres feszültség → kétszeres teljesítmény. A teljesítmény tehát <b>egyenesen arányos</b> az áramerősséggel is és a feszültséggel is. Ezt a két mennyiség <b>szorzata</b> tudja: ha bármelyiket megduplázzuk, a szorzat is duplájára nő. A mérések pontosan ezt igazolják.</p>
+
+<div class="box def" data-title="Elektromos teljesítmény">
+  <p>Egy fogyasztó elektromos teljesítménye a rajta lévő feszültség és a rajta átfolyó áram erősségének szorzata:</p>
+  $$P = U\cdot I.$$
+  <p>Mértékegysége a <b>watt</b> (W): ha $1\unit{V}$ feszültség mellett $1\unit{A}$ áram folyik, a teljesítmény $1\unit{W}$. Röviden: $1\unit{W} = 1\unit{V}\cdot 1\unit{A}$. Nagyobb egység a kilowatt: $1\unit{kW} = 1000\unit{W}$.</p>
+</div>
+
+<div class="box note">
+  <p><b>Vízkör-analógia.</b> Egy vízturbina teljesítménye annál nagyobb, minél nagyobb magasságból zuhan rá a víz (feszültség), és minél több víz zúdul át rajta másodpercenként (áramerősség).</p>
+</div>
+
+<div class="box example" data-title="Egy izzó teljesítménye">
+  <p>Egy zseblámpaizzó $4{,}5\unit{V}$-os elemről működik, és $0{,}3\unit{A}$ áram folyik át rajta. Egy hálózati izzón $230\unit{V}$ mellett $0{,}26\unit{A}$ folyik. Mekkora a teljesítményük?</p>
+  <p><b>Megoldás.</b></p>
+  $$P_1 = 4{,}5\unit{V}\cdot 0{,}3\unit{A} = 1{,}35\unit{W},$$
+  $$P_2 = 230\unit{V}\cdot 0{,}26\unit{A} \approx 60\unit{W}.$$
+  <p>A hálózati izzó teljesítménye kb. 44-szer akkora, pedig az áramerőssége kisebb! A nagy teljesítményt a nagy feszültség adja.</p>
+</div>
+
+<div class="box example" data-title="Mekkora áram folyik a vízforralóban?">
+  <p>Az 1. ábra vízforralójának teljesítménye $2300\unit{W}$, feszültsége $230\unit{V}$. Mekkora áram folyik át rajta? Mekkora a fűtőszál ellenállása?</p>
+  <p><b>Megoldás.</b> A $P = U\cdot I$ képletből az áramerősséget úgy kapjuk, hogy mindkét oldalt elosztjuk $U$-val:</p>
+  $$I = \frac{P}{U} = \frac{2300\unit{W}}{230\unit{V}} = 10\unit{A}.$$
+  <p>Az ellenállás Ohm törvényéből:</p>
+  $$R = \frac{U}{I} = \frac{230\unit{V}}{10\unit{A}} = 23\unit{\Omega}.$$
+  <p>(Ezt az értéket az <a href="../L1/L1-elek-03-ellenallas-ohm-torveny.html">előző leckében</a> is használtuk.)</p>
+</div>
+
+<p>Néhány háztartási készülék szokásos teljesítménye:</p>
+<table>
+  <tr><th>készülék</th><th>teljesítmény</th></tr>
+  <tr><td>LED-égő</td><td>$5$–$10\unit{W}$</td></tr>
+  <tr><td>televízió</td><td>$50$–$150\unit{W}$</td></tr>
+  <tr><td>hajszárító</td><td>$1500$–$2200\unit{W}$</td></tr>
+  <tr><td>vízforraló</td><td>$2000$–$2400\unit{W}$</td></tr>
+</table>
+<p>A hőt termelő készülékek (vízforraló, hajszárító, vasaló) a „nagyfogyasztók”.</p>
+
+<div class="box warn">
+  <p><b>Gyakori hiba:</b> „A nagyobb feszültségű készüléknek mindig nagyobb a teljesítménye.” Nem! A teljesítmény a feszültség <b>és</b> az áram szorzata. A lakás minden készüléke $230\unit{V}$-ot kap, a LED-égő mégis $5\unit{W}$-os, a vízforraló $2300\unit{W}$-os: rajtuk nagyon különböző áram folyik át.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az elektromos munka</h2>
+<p>A teljesítmény definíciójából ($P = W/t$) a munkát úgy kapjuk meg, hogy a teljesítményt megszorozzuk az idővel: $W = P\cdot t$. Ha ide beírjuk a $P = U\cdot I$ szorzatot, megkapjuk az elektromos munkát.</p>
+
+<div class="box def" data-title="Elektromos munka">
+  <p>Az elektromos áram munkája (az átadott elektromos energia) $t$ idő alatt:</p>
+  $$W = P\cdot t = U\cdot I\cdot t.$$
+  <p>Ha a feszültséget voltban, az áramerősséget amperben, az időt másodpercben írjuk be, a munkát <b>joule</b>-ban (J) kapjuk: $1\unit{J} = 1\unit{W}\cdot 1\unit{s}$.</p>
+</div>
+
+<p>A $W = P\cdot t$ szorzatot egy grafikonon is láthatjuk. Ha a vízszintes tengelyre az időt, a függőlegesre a teljesítményt rajzoljuk, egy állandó teljesítményű készülék grafikonja vízszintes vonal. Alatta egy téglalap van, amelynek egyik oldala $t$, a másik $P$: a <b>területe</b> éppen $P\cdot t$, vagyis a felhasznált energia (3. ábra).</p>
+
+<figure class="fig" id="f-terulet"><figcaption>3. ábra. Teljesítmény–idő grafikon. A narancs téglalap területe a felhasznált elektromos energia: $W = P\cdot t$. Változtasd a teljesítményt és az időt! Ugyanannyi energiát használhat fel egy nagy teljesítményű készülék rövid idő alatt és egy kis teljesítményű hosszú idő alatt.</figcaption></figure>
+<script>
+Fig.make('#f-terulet', { x: [-2.0, 11.4], y: [-1.0, 7.4], width: 560,
+  params: { P: { min: 100, max: 2500, value: 2300, step: 100, label: 'P', unit: 'W' },
+            t: { min: 0.5, max: 10, value: 3, step: 0.5, label: 't', unit: 'perc', format: v => huT(v, 1) } } }, (f, p) => {
+  const k = 1 / 500;                                  // függőlegesen 1 egység = 500 W
+  f.axes({ xticks: 1, yticks: 1, grid: true, xrange: [-0.3, 10.9], yrange: [-0.3, 5.7],
+           xlabel: 't\\,(\\text{perc})', ylabel: 'P\\,(\\mathrm{W})', ytickLabels: false });
+  for (let j = 1; j <= 5; j++) f.text([0, j], String(500 * j), { anchor: 'w', size: 13, offset: 9 });
+  const h = p.P * k;
+  f.rect([0, 0], p.t, h, { color: 'orange', width: 1.6, fill: 'orange', fillOpacity: 0.32 });
+  f.line([0, h], [10.5, h], { color: 'blue', width: 2.6 });
+  if (p.t >= 1.5 && h >= 0.8) f.text([p.t / 2, h / 2], 'W', { size: 20, color: 'orange' });
+  const s = p.t * 60, W = p.P * s, kwh = W / 3.6e6;
+  const kw = kwh >= 0.1 ? hu(kwh, 3) : hu(kwh, 4);
+  f.text([5.4, 7.0], 'W = P\\cdot t = ' + p.P + '\\unit{W}\\cdot ' + grp(s) + '\\unit{s}', { anchor: 'c', size: 16 });
+  f.text([5.4, 6.3], '= ' + grp(W) + '\\unit{J} \\approx ' + kw + '\\unit{kWh}', { anchor: 'c', size: 16 });
+});
+</script>
+
+<div class="box example" data-title="Vízforraló: mennyi energia, és mennyi hasznos?">
+  <p>Az 1. ábra vízforralójában 1 liter (azaz $1\unit{kg}$) $20\unit{^\circ C}$-os vizet forralunk fel. A melegítés 3 percig tart. a) Mennyi elektromos energiát használ fel a vízforraló? b) Mennyi hő kell a víz felmelegítéséhez $100\unit{^\circ C}$-ra? c) Mekkora a vízforraló hatásfoka?</p>
+  <p><b>Megoldás.</b> a) Ismert: $U = 230\unit{V}$, $I = 10\unit{A}$ (előző példa), $t = 3\unit{perc} = 180\unit{s}$.</p>
+  $$\begin{aligned} W &= U\cdot I\cdot t\\ &= 230\unit{V}\cdot 10\unit{A}\cdot 180\unit{s}\\ &= 414\,000\unit{J}. \end{aligned}$$
+  <p>b) A <a href="../L1/L1-hotan-03-ho-fajho.html">fajhőről tanultak</a> szerint (a víz fajhője $4200\unit{J/(kg\cdot{}^\circ C)}$, a hőmérséklet-változás $80\unit{^\circ C}$):</p>
+  $$\begin{aligned} Q &= c\cdot m\cdot\Delta T\\ &= 4200\unit{\tfrac{J}{kg\cdot{}^\circ C}}\cdot 1\unit{kg}\\ &\phantom{=}\cdot 80\unit{^\circ C}\\ &= 336\,000\unit{J}. \end{aligned}$$
+  <p>c) A hasznos energia a víz által felvett hő, a befektetett az elektromos munka:</p>
+  $$\eta = \frac{336\,000\unit{J}}{414\,000\unit{J}} \approx 0{,}81 = 81\,\%.$$
+  <p>A maradék kb. 19% a vízforraló falát és a levegőt melegítette, egy része pedig gőzzel távozott.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A kilowattóra</h2>
+<p>A joule a háztartásban nagyon kicsi egység: egyetlen teafőzés is több százezer joule. Ezért a villanyszolgáltató egy sokkal nagyobb egységet használ.</p>
+
+<div class="box def" data-title="Kilowattóra">
+  <p><b>1 kilowattóra</b> (1 kWh) az az energia, amelyet egy $1\unit{kW}$ teljesítményű készülék <b>1 óra</b> alatt használ fel:</p>
+  $$\begin{aligned} 1\unit{kWh} &= 1000\unit{W}\cdot 3600\unit{s}\\ &= 3\,600\,000\unit{J} = 3{,}6\unit{MJ}. \end{aligned}$$
+</div>
+
+<p>A kWh-ban kifejezett energiát a legkönnyebb úgy kiszámolni, hogy a teljesítményt <b>kilowattban</b>, az időt <b>órában</b> írjuk be a $W = P\cdot t$ képletbe. Például a vízforraló 3 perce: $3\unit{perc} = \tfrac{3}{60}\unit{h} = 0{,}05\unit{h}$, és</p>
+$$W = 2{,}3\unit{kW}\cdot 0{,}05\unit{h} = 0{,}115\unit{kWh}.$$
+<p>Ha $1\unit{kWh}$ ára <b>36 Ft</b> (a pontos árat megnézheted a saját villanyszámlátokon), akkor egy liter víz felforralása $0{,}115\cdot 36\unit{Ft} \approx 4\unit{Ft}$-ba kerül.</p>
+
+<div class="box warn">
+  <p><b>Gyakori hiba: összekeverni a kW-ot és a kWh-t.</b> A kilowatt a <b>teljesítmény</b> egysége (milyen gyorsan használja az energiát a készülék), a kilowattóra az <b>energia</b> egysége (mennyit használt fel összesen). Olyan ez, mint a km/h és a km: sebesség (km/h) · idő (h) = út (km), teljesítmény (kW) · idő (h) = energia (kWh). A „kWh” tehát kilowatt <b>szorozva</b> órával, nem „kilowatt per óra”.</p>
+</div>
+
+<h3>Egy család havi fogyasztása</h3>
+<p>Mennyi energiát használ el egy hónap (30 nap) alatt egy család néhány készüléke? Minden sorban: havi energia = teljesítmény (kW) · napi használat (h) · 30. A hűtő motorja be- és kikapcsolgat, összesen kb. napi 8 órát működik.</p>
+<table>
+  <tr><th>készülék</th><th>$P$</th><th>naponta</th><th>havonta</th></tr>
+  <tr><td>hűtő</td><td>$0{,}1\unit{kW}$</td><td>$8\unit{h}$</td><td>$24\unit{kWh}$</td></tr>
+  <tr><td>vízforraló</td><td>$2{,}3\unit{kW}$</td><td>$\tfrac{1}{6}\unit{h}$ (10 perc)</td><td>$11{,}5\unit{kWh}$</td></tr>
+  <tr><td>tévé</td><td>$0{,}1\unit{kW}$</td><td>$3\unit{h}$</td><td>$9\unit{kWh}$</td></tr>
+  <tr><td>hajszárító</td><td>$2\unit{kW}$</td><td>$0{,}1\unit{h}$ (6 perc)</td><td>$6\unit{kWh}$</td></tr>
+  <tr><th>összesen</th><td></td><td></td><th>$50{,}5\unit{kWh}$</th></tr>
+</table>
+<p>Például a vízforraló: $2{,}3\unit{kW}\cdot \tfrac{1}{6}\unit{h}\cdot 30 = 11{,}5\unit{kWh}$.</p>
+<p>Ennek ára $50{,}5\cdot 36\unit{Ft} = 1818\unit{Ft}$ egy hónapra. A legtöbbet a „kis” teljesítményű hűtő fogyasztja, mert sokáig működik; a nagy teljesítményű hajszárító keveset, mert rövid ideig megy. <b>Az energia a teljesítménytől és az időtől is függ.</b></p>
+
+<h3>LED vagy izzó?</h3>
+<p>A hagyományos izzóban egy vékony fémszál (wolframszál) kb. $2500\unit{^\circ C}$-ra hevül, és ezért világít. A felvett energiának azonban csak kb. 5%-a lesz fény, a többi hő. A LED (világító dióda) izzás nélkül állít elő fényt, és az energia sokkal nagyobb részét alakítja fénnyé (4. ábra). Ezért egy $8\unit{W}$-os LED-égő nagyjából ugyanolyan világos, mint egy $60\unit{W}$-os izzó.</p>
+
+<figure class="fig" id="f-fenyhatasfok"><figcaption>4. ábra. Mi lesz 100 J elektromos energiából? (Kerekített, szemléltető értékek.) A fényre vonatkoztatott hatásfok az izzónál kb. 5%, a LED-nél kb. 30%.</figcaption></figure>
+<script>
+Fig.make('#f-fenyhatasfok', { x: [-0.2, 12.6], y: [0.2, 4.7], width: 560 }, f => {
+  const x0 = 2.2, s = 0.1;                    // 100 J = 10 egység
+  const rows = [[3.0, '\\text{izzó}', 5], [0.9, '\\text{LED}', 30]];
+  for (const [y, name, light] of rows) {
+    f.rect([x0, y], light * s, 0.75, { color: 'orange', width: 1.4, fill: 'yellow', fillOpacity: 0.7 });
+    f.rect([x0 + light * s, y], (100 - light) * s, 0.75, { color: 'red', width: 1.4, fill: 'red', fillOpacity: 0.25 });
+    f.text([x0, y + 0.375], name, { anchor: 'w', offset: 10, size: 16 });
+    f.text([x0 + light * s + (100 - light) * s / 2, y + 0.375], (100 - light) + '\\unit{J}\\ \\text{hő}', { size: 15, color: 'red' });
+    if (light >= 20) f.text([x0 + light * s / 2, y + 0.375], light + '\\unit{J}\\ \\text{fény}', { size: 15, color: 'orange' });
+    else f.text([x0, y + 0.75], light + '\\unit{J}\\ \\text{fény}', { anchor: 'ne', offset: 4, size: 15, color: 'orange' });
+  }
+  f.text([x0 + 5, 4.45], '100\\unit{J}\\ \\text{elektromos energiából:}', { size: 15 });
+});
+</script>
+
+<p>Mennyit takarítunk meg, ha az izzót LED-re cseréljük? Ez attól függ, naponta hány órát ég a lámpa. Próbáld ki az 5. ábrán!</p>
+
+<figure class="fig" id="f-led"><figcaption>5. ábra. Egy $60\unit{W}$-os izzó és egy ugyanolyan világos $8\unit{W}$-os LED-égő egy évi (365 napi) energiafelhasználása és költsége (36 Ft/kWh árral). A sávok hossza a költséggel arányos. Állítsd be, naponta hány órát ég a lámpa!</figcaption></figure>
+<script>
+Fig.make('#f-led', { x: [-0.4, 12.4], y: [-0.9, 5.0], width: 560,
+  params: { h: { min: 1, max: 12, value: 4, step: 1, label: '\\text{napi használat}', unit: 'óra' } } }, (f, p) => {
+  const x0 = 0.3, sx = 11.5 / 10000;           // 10 000 Ft = 11,5 egység
+  const rows = [[3.0, 'izzó', 60, 'red'], [0.9, 'LED', 8, 'green']];
+  for (const [y, name, P, c] of rows) {
+    const E = P / 1000 * p.h * 365, Ft = E * 36;
+    f.rect([x0, y], Ft * sx, 0.7, { color: c, width: 1.4, fill: c, fillOpacity: 0.35 });
+    f.text([x0, y + 0.7], '\\text{' + name + ', } ' + P + '\\unit{W}\\text{: }\\ ' + hu(E, E < 100 ? 1 : 0) + '\\unit{kWh} \\to ' + grp(Ft) + '\\unit{Ft}',
+      { anchor: 'ne', offset: 5, size: 15, color: c });
+  }
+  const y0 = 0.25;
+  f.line([x0, y0], [x0 + 11.5, y0], { color: 'muted', width: 1 });
+  for (let v = 0; v <= 10000; v += 2000) {
+    f.line([x0 + v * sx, y0], [x0 + v * sx, y0 - 0.15], { color: 'muted', width: 1 });
+    f.text([x0 + v * sx, y0 - 0.15], grp(v), { anchor: 's', size: 12, offset: 3, color: 'muted' });
+  }
+  f.text([x0 + 11.5, y0], '\\text{Ft/év}', { anchor: 'nw', size: 12, offset: 4, color: 'muted' });
+});
+</script>
+
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az elektromos áram hatásai</h2>
+<p>Az áramot nem látjuk, csak a <b>hatásait</b>. Négy fontos hatását ismerjük meg. (Az otthoni kísérletekhez <b>csak elemet</b> használj, soha ne a konnektort!)</p>
+
+<h3>1. Hőhatás</h3>
+<p>Ahol áram folyik, ott a vezető <b>melegszik</b>. Az <a href="../L1/L1-elek-03-ellenallas-ohm-torveny.html">ellenállásról tanultak</a> szerint a vezetőben haladó elektronok ütköznek a fém részecskéivel, és meglökik őket. A részecskék ettől hevesebben rezegnek: nő a vezető <a href="../L1/L1-hotan-03-ho-fajho.html">belső energiája</a> és a hőmérséklete.</p>
+<p>Ezt használja ki a vízforraló, a vasaló és a hajszárító. Ezekben <b>fűtőszál</b> van, amelynek ellenállása sokkal nagyobb, mint a hozzá vezető vezetékeké, ezért a hő túlnyomó része a fűtőszálban keletkezik, nem a vezetékben. (Ha viszont két készüléket hasonlítunk össze azonos feszültségen, a <b>kisebb</b> ellenállásúban folyik nagyobb áram, ezért annak nagyobb a teljesítménye; lásd a $23\unit{\Omega}$-os vízforralót.) A hőhatás sokszor káros is: túl nagy áramnál a vezeték túlmelegszik, a szigetelése megolvadhat, tűz keletkezhet.</p>
+
+<h3>2. Fényhatás</h3>
+<p>Az izzóban a fémszál a hőhatás miatt olyan forró lesz, hogy <b>izzik</b>, és fényt bocsát ki. A LED izzás nélkül állít elő fényt, ezért alig melegszik. A villám vakító fénye is az áram fényhatása.</p>
+
+<h3>3. Kémiai hatás</h3>
+<p>Ha az áram bizonyos <b>folyadékokon</b> (oldatokon) halad át, azokban <b>kémiai változás</b> történik: új anyagok keletkeznek. Ezt a jelenséget <b>elektrolízisnek</b> nevezzük.</p>
+
+<figure class="fig" id="f-elektrolizis"><figcaption>6. ábra. Elektrolízis. A szódabikarbónás vízbe merülő, elemhez kötött grafitrudakon gázbuborékok keletkeznek: a negatív pólusnál hidrogén, a pozitívnál oxigén. A víz alkotórészeire bomlik.</figcaption></figure>
+<script>
+Fig.make('#f-elektrolizis', { x: [-0.9, 10.9], y: [0.1, 7.6], width: 460 }, f => {
+  const xa = 3.6, xb = 6.4, top = 5.6;
+  // folyadék és edény
+  f.rect([2, 0.6], 6, 3.3, { color: 'none', fill: 'teal', fillOpacity: 0.16 });
+  f.line([2, 3.9], [8, 3.9], { color: 'teal', width: 1.2 });
+  f.polyline([[2, 4.7], [2, 0.6], [8, 0.6], [8, 4.7]], { width: 2.2 });
+  // elektródok
+  f.rect([xa - 0.22, 1.3], 0.44, top - 1.3, { color: 'fg', width: 1.4, fill: 'gray', fillOpacity: 0.55 });
+  f.rect([xb - 0.22, 1.3], 0.44, top - 1.3, { color: 'fg', width: 1.4, fill: 'gray', fillOpacity: 0.55 });
+  // vezetékek és elem (a + pólus a jobb oldali rúdhoz)
+  f.wire([[xa, top], [xa, 6.6]]); f.wire([[xb, top], [xb, 6.6]]);
+  f.battery([xb, 6.6], [xa, 6.6], { label: '4{,}5\\unit{V}', labelAt: 'n', labelOffset: 18 });
+  f.text([xb - 0.28, 6.6], '+', { anchor: 'nw', offset: 6, size: 15 });
+  f.text([xa + 0.28, 6.6], '-', { anchor: 'ne', offset: 6, size: 15 });
+  // buborékok: a negatív rúdnál (bal) kétszer annyi
+  const bub = (x, n, seed) => {
+    for (let i = 0; i < n; i++) {
+      const yy = 1.5 + (i * 2.3 / n) + ((i * seed) % 3) * 0.12;
+      const dx = (i % 2 ? 1 : -1) * (0.38 + ((i * 7 + seed) % 4) * 0.07);
+      f.circle([x + dx, yy], 0.07 + ((i + seed) % 3) * 0.025, { color: 'blue', width: 1.1, fill: 'fill' });
+    }
+  };
+  bub(xa, 14, 5); bub(xb, 7, 3);
+  f.text([1.9, 2.6], '\\text{hidrogén}', { anchor: 'w', size: 14, color: 'blue', offset: 4 });
+  f.text([8.1, 2.6], '\\text{oxigén}', { anchor: 'e', size: 14, color: 'blue', offset: 4 });
+  f.text([5, 1.0], '\\text{szódabikarbónás víz}', { size: 13, color: 'teal' });
+  f.line([xb + 0.3, 5.0], [8.6, 5.6], { color: 'muted', width: 1 });
+  f.text([8.6, 5.6], '\\text{grafitrúd}', { anchor: 'e', size: 14, offset: 4 });
+});
+</script>
+
+<p>Így vonnak be fémtárgyakat vékony króm- vagy aranyréteggel (<b>galvanizálás</b>), és ez történik az <b>akkumulátor</b> töltésekor is: az elektromos energia kémiai energiaként tárolódik.</p>
+
+<div class="box experiment" data-title="Buborékok a pohárban">
+  <p>Kell hozzá: $4{,}5\unit{V}$-os laposelem, két mindkét végén kihegyezett ceruza, két vezeték, egy pohár víz egy kanál szódabikarbónával. A ceruzák egyik végét kösd az elem pólusaihoz, a másikat merítsd a vízbe (egymáshoz ne érjenek!). Melyik grafitbélen keletkezik több buborék? (Konyhasót ne használj: abból mérgező klórgáz fejlődhet.)</p>
+</div>
+
+<h3>4. Mágneses hatás</h3>
+<p>Az <b>iránytű</b> tűje egy kis mágnes, amely magától észak–déli irányba áll be. 1820-ban a dán <b>Hans Christian Ørsted</b> észrevette, hogy ha egy áramvezető drótot az iránytű fölé tart, a tű <b>elfordul</b>. Áram nélkül a tű visszaáll északra. Az áram tehát mágnesként hat (7. ábra).</p>
+
+<figure class="fig" id="f-orsted"><figcaption>7. ábra. Ørsted kísérlete felülnézetben. A vezeték az iránytű fölött, észak–déli irányban fut. Nagyobb áramnál nagyobb a kitérés; ha megfordítod az áram irányát (negatív érték), a tű a másik irányba fordul.</figcaption></figure>
+<script>
+Fig.make('#f-orsted', { x: [-5, 5], y: [-3.9, 3.7], width: 420,
+  params: { I: { min: -3, max: 3, value: 2, step: 0.5, label: 'I', unit: 'A', format: v => huT(v, 1) } } }, (f, p) => {
+  const V = Fig.V, R = 2.2;
+  // iránytű
+  f.circle([0, 0], R, { color: 'fg', width: 2, fill: 'gray', fillOpacity: 0.08 });
+  for (let a = 0; a < 360; a += 30) f.line(V.polar(R, a), V.polar(R - (a % 90 ? 0.15 : 0.3), a), { color: 'muted', width: 1.2 });
+  f.text([-0.45, R], '\\text{É}', { anchor: 'n', offset: 22, size: 15 });
+  f.text([-0.45, -R], '\\text{D}', { anchor: 's', offset: 22, size: 15 });
+  f.text([R, 0], '\\text{K}', { anchor: 'e', offset: 10, size: 15 });
+  f.text([-R, 0], '\\text{Ny}', { anchor: 'w', offset: 10, size: 15 });
+  // a tű: áram északi irányában (I > 0) az északi vége nyugat felé fordul
+  const th = Math.atan(p.I / 1.5) * 180 / Math.PI;
+  const tip = V.polar(1.85, 90 + th), tail = V.polar(1.85, 270 + th);
+  const s1 = V.polar(0.2, th), s2 = V.polar(0.2, 180 + th);
+  f.polygon([tip, s1, s2], { color: 'red', width: 1.2, fill: 'red', fillOpacity: 0.75 });
+  f.polygon([tail, s1, s2], { color: 'fg', width: 1.2, fill: 'gray', fillOpacity: 0.5 });
+  f.point([0, 0], { r: 3.5 });
+  // vezeték (a tű fölött)
+  f.line([0, -3.75], [0, 3.6], { color: 'orange', width: 8, opacity: 0.45 });
+  if (Math.abs(p.I) > 0.01) {
+    const up = p.I > 0;
+    f.arrow([0.55, up ? -3.6 : -2.5], [0.55, up ? -2.5 : -3.6], { color: 'red', width: 2.2, label: 'I', at: 'mid', labelAt: 'e' });
+    f.arrow([0.55, up ? 2.5 : 3.55], [0.55, up ? 3.55 : 2.5], { color: 'red', width: 2.2 });
+  }
+  f.text([-4.8, -3.4], 'I = ' + hu(p.I, 1) + '\\unit{A}', { anchor: 'e', offset: 0, size: 15, color: 'red' });
+  f.text([4.8, -3.4], '\\text{kitérés: } ' + Math.round(Math.abs(th)) + '^\\circ', { anchor: 'w', offset: 0, size: 15 });
+});
+</script>
+
+<p>Ezen alapul az <b>elektromágnes</b>, a hangszóró és az <b>elektromotor</b>; ezekről a <a href="../L1/L1-elek-05-magnesesseg-elektromagnes.html">következő leckében</a> részletesen tanulunk.</p>
+
+<div class="box experiment" data-title="Ørsted kísérlete otthon">
+  <p>Építs áramkört egy $4{,}5\unit{V}$-os laposelemből és egy zseblámpaizzóból (az izzó nélkül rövidzár lenne). A vezeték egy egyenes szakaszát tartsd észak–dél irányban egy iránytű fölé. Mit csinál a tű, amikor zárod az áramkört? És ha felcseréled az elem pólusait?</p>
+</div>
+
+<div class="box note">
+  <p>Az áramnak van egy ötödik, nagyon fontos hatása is: az <b>élettani hatás</b>, vagyis az, ahogyan az élő szervezetre hat. Erről a lecke végén, a biztonsági szabályoknál lesz szó.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Túlterhelés, rövidzár, biztosíték</h2>
+<p>A lakás készülékei <a href="../L1/L1-elek-03-ellenallas-ohm-torveny.html">párhuzamosan</a> kapcsolódnak a hálózatra: mindegyik $230\unit{V}$-ot kap, és az áramuk a közös fővezetékben <b>összeadódik</b>. Mivel a feszültség közös, a <b>teljesítmények is összeadódnak</b>: a fővezeték árama a teljes teljesítményből is kiszámolható, $I = P_\text{összes}/U$.</p>
+
+<h3>Túlterhelés</h3>
+<p>Ha túl sok nagy teljesítményű készüléket kapcsolunk be egyszerre ugyanarra a vezetékre, a fővezetékben túl nagy áram folyik: ez a <b>túlterhelés</b>. A vezeték túlmelegszik, tűz keletkezhet. Ezt akadályozza meg a <b>biztosíték</b>: a fővezetékbe <b>sorosan</b> kötött eszköz, amely megszakítja az áramkört, ha az áram nagyobb a megengedettnél (ez a biztosíték <b>névleges áramerőssége</b>, pl. $16\unit{A}$). Kapcsold be a készülékeket a 8. ábrán!</p>
+
+<figure class="fig" id="f-biztositek"><figcaption>8. ábra. Konyhai áramkör $16\unit{A}$-es biztosítékkal (jele: téglalap végigfutó vonallal). Kapcsold be és ki a készülékeket! Az alsó sáv a fővezeték áramát mutatja; $16\unit{A}$ fölött a biztosíték lekapcsol (piros, megszakadt jel), és egyik készüléken sem folyik áram.</figcaption></figure>
+<script>
+Fig.make('#f-biztositek', { x: [-0.4, 15.3], y: [-2.6, 6.3], width: 600,
+  params: { a: { min: 0, max: 1, value: 1, step: 1, label: '\\text{vízforraló}', format: v => v ? 'be' : 'ki' },
+            b: { min: 0, max: 1, value: 1, step: 1, label: '\\text{mikró}', format: v => v ? 'be' : 'ki' },
+            c: { min: 0, max: 1, value: 0, step: 1, label: '\\text{hajszárító}', format: v => v ? 'be' : 'ki' },
+            d: { min: 0, max: 1, value: 1, step: 1, label: '\\text{lámpa}', format: v => v ? 'be' : 'ki' } } }, (f, p) => {
+  const yt = 5.0, ym = 3.75, yb = 1.5;
+  const dev = [[4.9, '\\text{vízforraló}', '2300\\unit{W}', 10, p.a, 'resistor'],
+               [8.2, '\\text{mikró}', '1150\\unit{W}', 5, p.b, 'resistor'],
+               [11.4, '\\text{hajszárító}', '1840\\unit{W}', 8, p.c, 'resistor'],
+               [14.2, '\\text{lámpa}', '23\\unit{W}', 0.1, p.d, 'lamp']];
+  let I = 0; for (const d of dev) if (d[4]) I += d[3];
+  const blown = I > 16.001;
+  f.source([1.0, yt], [1.0, yb], { label: '230\\unit{V}', labelAt: 'e', labelOffset: 18 });
+  fuse(f, [1.0, yt], [4.9, yt], { label: '16\\unit{A}', labelAt: 'n', blown, labelColor: blown ? 'red' : 'fg' });
+  f.wire([[4.9, yt], [14.2, yt]]); f.wire([[1.0, yb], [14.2, yb]]);
+  dev.forEach(([x, name, pw, cur, on, kind], i) => {
+    f.switch([x, yt], [x, ym], { closed: !!on });
+    f[kind]([x, ym], [x, yb]);
+    if (i < 3) { f.node([x, yt]); f.node([x, yb]); }
+    f.text([x, yb], name, { anchor: 's', offset: 7, size: 14 });
+    f.text([x, yb - 0.55], pw, { anchor: 's', offset: 7, size: 13, color: 'muted' });
+    f.text([x, 2.65], (on && !blown ? hu(cur, cur < 1 ? 1 : 0) : '0') + '\\unit{A}', { anchor: 'w', offset: kind === 'lamp' ? 17 : 13, size: 14, color: on && !blown ? 'red' : 'muted' });
+  });
+  // áram-sáv: 0–25 A
+  const x0 = 1.0, sx = 13.0 / 25, y0 = -1.65, h = 0.55;
+  f.rect([x0, y0], 13.0, h, { color: 'muted', width: 1, fill: 'none' });
+  if (I > 0) f.rect([x0, y0], I * sx, h, { color: blown ? 'red' : 'green', width: 1.2, fill: blown ? 'red' : 'green', fillOpacity: 0.4 });
+  for (let v = 0; v <= 25; v += 5) f.text([x0 + v * sx, y0], v, { anchor: 's', size: 12, offset: 3, color: 'muted' });
+  f.line([x0 + 16 * sx, y0 - 0.15], [x0 + 16 * sx, y0 + h + 0.15], { color: 'red', width: 2, dash: '4 3' });
+  const P = 230 * I;
+  f.text([x0, y0 + h], blown ? 'I_\\text{fő} = ' + hu(I, 1) + '\\unit{A}\\ \\text{lenne}' : 'I_\\text{fő} = ' + hu(I, 1) + '\\unit{A},\\quad P = ' + grp(P) + '\\unit{W}', { anchor: 'ne', offset: 5, size: 15 });
+  f.text([x0 + 13.0, y0 + h], blown ? '\\to\\ \\text{lekapcsol!}' : '\\text{rendben}', { anchor: 'nw', offset: 5, size: 15, color: blown ? 'red' : 'green' });
+});
+</script>
+
+<div class="box example" data-title="Bekapcsolhatjuk-e a hajszárítót?">
+  <p>A konyhában a $2300\unit{W}$-os vízforraló működik. Bekapcsolhatjuk-e mellette ugyanarról a $16\unit{A}$-es biztosítékú áramkörről az $1840\unit{W}$-os hajszárítót?</p>
+  <p><b>Megoldás.</b> A teljesítmények összeadódnak: $P = 2300\unit{W} + 1840\unit{W} = 4140\unit{W}$. A fővezeték árama</p>
+  $$I = \frac{P}{U} = \frac{4140\unit{W}}{230\unit{V}} = 18\unit{A}.$$
+  <p>Ez több $16\unit{A}$-nél: a biztosíték lekapcsolna. Egy $16\unit{A}$-es, $230\unit{V}$-os áramkörre egyszerre legfeljebb $230\unit{V}\cdot 16\unit{A} = 3680\unit{W}$ teljesítményű készülékeket kapcsolhatunk.</p>
+</div>
+
+<h3>Rövidzár</h3>
+<p><b>Rövidzárról</b> akkor beszélünk, ha az áram a fogyasztót megkerülve, szinte ellenállás nélküli úton jut vissza az áramforráshoz. Ez történik például, ha egy sérült, kopott vezetékben a két ér szigeteletlen része összeér (9. ábra), vagy ha egy fémtárgy (pl. egy kés vagy egy gemkapocs) a konnektor két pólusát összeköti.</p>
+
+<figure class="fig" id="f-rovidzar"><figcaption>9. ábra. Rövidzár. A lámpával párhuzamosan egy szinte nulla ellenállású út nyílik (piros), az áram ezen folyik a lámpa helyett. Az áramerősség hatalmasra nő, ezért a biztosíték azonnal lekapcsol.</figcaption></figure>
+<script>
+Fig.make('#f-rovidzar', { x: [-1.9, 11.3], y: [0.0, 5.6], width: 480 }, f => {
+  const yt = 4.3, yb = 1.2, xs = 5.4;
+  f.source([1, yt], [1, yb], { label: '230\\unit{V}', labelAt: 'w', labelOffset: 18 });
+  fuse(f, [1, yt], [4.0, yt], { label: '\\text{biztosíték}', labelAt: 'n' });
+  f.wire([[4.0, yt], [9.0, yt]]); f.wire([[9.0, yb], [1, yb]]);
+  f.lamp([9.0, yt], [9.0, yb], { label: '\\text{lámpa}', labelAt: 'e', labelOffset: 18 });
+  f.line([xs, yt], [xs, yb], { color: 'red', width: 3 });
+  f.point([xs, yt], { r: 4, color: 'red' }); f.point([xs, yb], { r: 4, color: 'red' });
+  f.text([xs, (yt + yb) / 2], '\\text{rövidzár}', { anchor: 'e', offset: 10, size: 15, color: 'red' });
+  // az áram útja
+  f.arrow([1.9, yt + 0.4], [5.0, yt + 0.4], { color: 'red', width: 2.6 });
+  f.arrow([5.0, yb - 0.4], [1.9, yb - 0.4], { color: 'red', width: 2.6 });
+  f.arrow([xs - 0.4, 3.6], [xs - 0.4, 1.9], { color: 'red', width: 2.6, label: 'I', at: 'mid', labelAt: 'w' });
+});
+</script>
+
+<div class="box example" data-title="Mekkora áram folyik rövidzárkor?">
+  <p>Egy hosszabbító sérült vezetékében a két ér összeér. A zárt kör ellenállása (a vezetékekkel együtt) mindössze $0{,}1\unit{\Omega}$. Mekkora áram folyna, ha nem kapcsolna le a biztosíték? Mekkora volna a teljesítmény?</p>
+  <p><b>Megoldás.</b> Ohm törvényével:</p>
+  $$I = \frac{U}{R} = \frac{230\unit{V}}{0{,}1\unit{\Omega}} = 2300\unit{A}.$$
+  $$\begin{aligned} P &= U\cdot I = 230\unit{V}\cdot 2300\unit{A}\\ &= 529\,000\unit{W} = 529\unit{kW}. \end{aligned}$$
+  <p>Ez egy vízforraló áramának 230-szorosa! Ez pillanatok alatt felizzítaná a vezetéket, ezért a biztosíték a másodperc töredéke alatt megszakítja az áramot.</p>
+</div>
+
+<h3>Milyen a biztosíték?</h3>
+<ul>
+  <li><b>Olvadóbiztosíték:</b> vékony huzala túl nagy áramnál a hőhatás miatt <b>kiolvad</b>; utána ki kell cserélni.</li>
+  <li><b>Kismegszakító</b> („automata”, ma ez a szokásos): egy <a href="../L1/L1-hotan-02-homerseklet-hotagulas.html">bimetállemez</a> (hőhatás) vagy egy elektromágnes (mágneses hatás) kioldja a kapcsolót, amely utána egy karral visszakapcsolható.</li>
+</ul>
+<p>A biztosítékot a <b>vezetékhez</b> választják: a névleges áramerőssége nem lehet nagyobb, mint amekkora áramot a vezeték túlmelegedés nélkül elbír. Egy vékonyabb vezetékhez kisebb (pl. $10\unit{A}$-es), egy vastagabbhoz nagyobb (pl. $16$ vagy $20\unit{A}$-es) biztosíték tartozik.</p>
+
+<div class="box warn">
+  <p><b>Soha ne „javítsd meg” a kiolvadt biztosítékot dróttal, és ne cseréld nagyobbra!</b> Akkor a túl nagy áram tovább folyik, és a falban futó vezeték melegszik túl: ez tűzhöz vezethet. Ha a biztosíték újra és újra lekapcsol, hívj villanyszerelőt.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az áram élettani hatása és az érintésvédelem</h2>
+<p>Az izmainkat és a szívünket parányi elektromos jelek irányítják. A testen áthaladó külső áram összezavarja ezeket: az izmok görcsösen összehúzódnak, a szív ritmusa felborulhat, a hőhatás pedig égési sérülést okoz. A veszély attól függ, <b>mekkora áram</b> folyik át a testen, és mennyi ideig (tájékoztató értékek a konnektor áramára):</p>
+
+<table>
+  <tr><th>áramerősség a testen át</th><th>hatás</th></tr>
+  <tr><td>kb. $1\unit{mA}$</td><td>épp érezhető bizsergés</td></tr>
+  <tr><td>kb. $5\unit{mA}$</td><td>fájdalmas ütés</td></tr>
+  <tr><td>$10$–$15\unit{mA}$</td><td>izomgörcs: a kéz <b>nem tudja elengedni</b> a vezetéket</td></tr>
+  <tr><td>$30\unit{mA}$ felett</td><td>légzési nehézség, a szív ritmusa felborulhat: <b>életveszély</b></td></tr>
+  <tr><td>$100\unit{mA}$ felett</td><td>már rövid idő alatt is halálos lehet</td></tr>
+</table>
+
+<p>Mekkora áram folyik át a testen? Az emberi test ellenállása nagyon változó: száraz bőrnél néhány ezer ohm, nedves bőrnél sokkal kevesebb. Számoljunk $2000\unit{\Omega}$-mal!</p>
+<p>$230\unit{V}$-nál:</p>
+$$I = \frac{230\unit{V}}{2000\unit{\Omega}} = 0{,}115\unit{A} = 115\unit{mA},$$
+<p>$4{,}5\unit{V}$-nál:</p>
+$$I = \frac{4{,}5\unit{V}}{2000\unit{\Omega}} \approx 0{,}002\unit{A} = 2\unit{mA}.$$
+<p>A hálózati feszültség tehát <b>életveszélyes</b>, a laposelem nem az. Ezért kísérletezünk csak elemmel. <b>Nem a feszültség „öl”, hanem az áram – de a nagy feszültség hajt nagy áramot a testen át.</b></p>
+
+<h3>Fázis, nulla és föld</h3>
+<p>A konnektor két lyukához két vezeték tartozik. A <b>fázisvezeték</b> (jele L) „feszültség alatt van”. A <b>nullavezetéket</b> (jele N) az áramszolgáltató a <b>transzformátornál</b> (az utcai áramforrásnál, amelyről a lakások az áramot kapják) összeköti a földdel: <b>leföldeli</b>. A föld vezeti az áramot (ezért lehet <a href="../L1/L1-elek-01-elektromos-toltes.html">földelni</a>), így a föld is az áramkör része lehet. Aki a földön állva megérinti a fázisvezetéket, azon át zárul a kör: fázisvezeték → ember → föld → transzformátor. Ezért veszélyes már egyetlen vezeték megérintése is.</p>
+
+<h3>Földelés</h3>
+<p>Mi történik, ha egy fémházas készülékben (mosógép, hűtő) a fázisvezeték szigetelése megsérül, és a vezeték hozzáér a fémházhoz? A ház „feszültség alá kerül”: aki megérinti, azon át folyik az áram a földbe, onnan pedig vissza a transzformátorhoz. Ezt akadályozza meg a <b>védőföldelés</b>: a fémházat egy külön vezeték (a zöld-sárga <b>védővezeték</b>) köti össze a földdel. A konnektorban ehhez tartoznak a két oldalsó fém érintkezők. Nézd meg a 10. ábrát földelés nélkül és földeléssel!</p>
+
+<figure class="fig" id="f-foldeles"><figcaption>10. ábra. A fázisvezeték (L) hozzáér a mosógép fémházához (narancs cikcakk). Földelés nélkül az áram a házat megérintő emberen és a földön át jut vissza a földelt nullavezetékhez (szaggatott nyíl). Földeléssel a nagy hibaáram a védővezetéken (zöld) folyik el, és a biztosíték azonnal lekapcsol: a piros, megszakadt biztosíték lekapcsolt.</figcaption></figure>
+<script>
+Fig.make('#f-foldeles', { x: [-0.3, 13.0], y: [-1.2, 7.7], width: 560,
+  params: { F: { min: 0, max: 1, value: 1, step: 1, label: '\\text{földelés}', format: v => v ? 'van' : 'nincs' } } }, (f, p) => {
+  const yL = 6.8, yN = 5.4, yg = 0.3, xs = 0.6, xl = 5.4, xn = 8.0, ym = 3.5, xp = 3.4;
+  // mosógép háza
+  f.rect([4.4, 0.9], 4.6, 3.8, { color: 'fg', width: 2.4, fill: 'gray', fillOpacity: 0.12 });
+  f.circle([6.7, 2.1], 0.8, { color: 'fg', width: 1.6, fill: 'teal', fillOpacity: 0.12 });
+  f.text([9.0, 0.9], '\\text{fémház}', { anchor: 'nw', offset: 5, size: 13, color: 'muted' });
+  // transzformátor, fázis (L) és nulla (N); az N a transzformátornál földelve
+  f.source([xs, yL], [xs, yN]);
+  f.text([xs, (yL + yN) / 2], '\\text{transzformátor}', { anchor: 'e', offset: 20, size: 13 });
+  fuse(f, [xs, yL], [3.8, yL], { label: p.F ? '\\text{biztosíték: lekapcsolt!}' : '\\text{biztosíték}', labelAt: 'n', labelOffset: 13, blown: !!p.F, labelColor: p.F ? 'red' : undefined });
+  f.wire([[3.8, yL], [xl, yL], [xl, ym]]);
+  f.wire([[xs, yN], [xn, yN], [xn, ym]]);
+  f.wire([[xs, yN], [xs, yg]]); f.node([xs, yN]); f.node([xs, yg]);
+  f.text([xs, 3.4], '\\text{N földelve}', { anchor: 'e', offset: 8, size: 13 });
+  f.text([4.4, yL], 'L\\ (\\text{fázis})', { anchor: 's', offset: 6, size: 13 });
+  f.text([6.6, yN], 'N\\ (\\text{nulla})', { anchor: 's', offset: 6, size: 13 });
+  f.resistor([xl, ym], [xn, ym], { len: f.u(44), w: f.u(7) });
+  // szigetelési hiba: a fázisvezeték hozzáér a házhoz
+  f.polyline([[xl, 4.15], [5.05, 4.3], [4.95, 4.05], [4.4, 4.2]], { color: 'orange', width: 2.6 });
+  // talaj
+  f.ground([-0.2, yg], [12.8, yg]);
+  // ember, aki megérinti a házat (földelés nélkül rajta folyik az áram: piros)
+  const hx = 11.3, pc = p.F ? 'fg' : 'red';
+  f.circle([hx, 3.85], 0.36, { color: pc, width: 2 });
+  f.line([hx, 3.48], [hx, 1.9], { width: 2.4, color: pc });
+  f.line([hx, 1.9], [hx - 0.45, yg], { width: 2.4, color: pc }); f.line([hx, 1.9], [hx + 0.45, yg], { width: 2.4, color: pc });
+  f.line([hx, 3.1], [9.0, 3.0], { width: 2.4, color: pc }); f.line([hx, 3.1], [hx + 0.7, 2.2], { width: 2.4, color: pc });
+  const back = { color: 'red', width: 2.2, dash: '6 4', label: '\\text{a föld visszavezet}', at: 'mid', labelAt: 's', labelSize: 13 };
+  if (p.F) {
+    f.wire([[4.4, 2.6], [xp, 2.6], [xp, yg]], { color: 'green', width: 3.2 });
+    f.node([xp, yg]);
+    f.text([xp, 0.75], '\\text{védővezeték}', { anchor: 'w', offset: 7, size: 13, color: 'green' });
+    f.arrow([xp - 0.3, 2.4], [xp - 0.3, 1.2], { color: 'red', width: 2.6, label: 'I_\\text{hiba}', at: 'mid', labelAt: 'w' });
+    f.arrow([xp - 0.1, -0.45], [xs + 0.25, -0.45], back);
+    f.text([hx, 4.3], '\\text{biztonságban}', { anchor: 'n', offset: 4, size: 14, color: 'green' });
+  } else {
+    f.arrow([9.2, 3.38], [10.6, 3.38], { color: 'red', width: 2.6 });
+    f.arrow([hx - 0.55, 2.85], [hx - 0.55, 0.9], { color: 'red', width: 2.6, label: 'I', at: 'mid', labelAt: 'w' });
+    f.arrow([hx, -0.45], [xs + 0.25, -0.45], back);
+    f.text([hx, 4.3], '\\text{életveszély!}', { anchor: 'n', offset: 4, size: 14, color: 'red' });
+  }
+});
+</script>
+
+<h3>Áram-védőkapcsoló</h3>
+<p>A legmodernebb védelem az <b>áram-védőkapcsoló</b> (köznyelvben „FI-relé”). Folyamatosan összehasonlítja, mennyi áram megy be a fázisvezetéken, és mennyi jön vissza a nullavezetéken (11. ábra). Rendben működő áramkörben a kettő egyenlő. Ha a különbség meghaladja a $30\unit{mA}$-t, akkor az áram egy része „rossz úton”, például egy emberen és a földön át folyik vissza. Ekkor a kapcsoló néhány század másodperc alatt lekapcsol, még mielőtt a szív ritmusa felborulna. Fürdőszobában és kültéren különösen fontos.</p>
+
+<figure class="fig" id="f-fi"><figcaption>11. ábra. Az áram-védőkapcsoló (FI) összehasonlítja a befolyó ($I_\text{be}$) és a visszafolyó ($I_\text{vissza}$) áramot. Ha valaki a földön állva megérinti a sérült fázisvezetéket, a rajta átfolyó $115\unit{mA}$ a földön át jut vissza, nem a nullavezetéken. A különbség nagyobb $30\unit{mA}$-nél: a kapcsoló lekapcsol.</figcaption></figure>
+<script>
+Fig.make('#f-fi', { x: [-0.6, 13.0], y: [-1.5, 7.0], width: 560,
+  params: { t: { min: 0, max: 1, value: 1, step: 1, label: '\\text{ember megérinti}', format: v => v ? 'igen' : 'nem' } } }, (f, p) => {
+  const yL = 2.4, yN = 4.6, yg = -0.3, xs = 0.6, xd = 11.0, hx = 8.1;
+  // FI doboz (a két vezeték átmegy rajta)
+  f.rect([2.6, 1.8], 1.8, 3.4, { color: 'fg', width: 1.6, dash: '5 3', fill: 'gray', fillOpacity: 0.12 });
+  f.text([3.5, 3.5], '\\textbf{FI}', { size: 18 });
+  f.text([3.5, 1.8], '\\text{áram-védőkapcsoló}', { anchor: 's', offset: 6, size: 13 });
+  // transzformátor, vezetékek, készülék
+  f.source([xs, yN], [xs, yL]);
+  f.text([0.9, yN], '\\text{transzformátor}', { anchor: 'n', offset: 8, size: 13 });
+  f.wire([[xs, yL], [xd, yL]]); f.wire([[xs, yN], [xd, yN]]);
+  f.wire([[xs, yN], [0.0, yN], [0.0, yg]]); f.node([xs, yN]); f.node([0.0, yg]);
+  f.text([0.0, 1.0], '\\text{N földelve}', { anchor: 'e', offset: 8, size: 13 });
+  f.text([1.6, yL], 'L', { anchor: 's', offset: 6, size: 14 });
+  f.text([1.6, yN], 'N', { anchor: 's', offset: 6, size: 14 });
+  f.resistor([xd, yL], [xd, yN], { label: '\\text{készülék}', labelAt: 'w', labelOffset: 16 });
+  f.arrow([xd + 0.45, 3.0], [xd + 0.45, 4.0], { color: 'red', label: '1\\unit{A}', at: 'mid', labelAt: 'e' });
+  f.ground([-0.5, yg], [12.8, yg]);
+  // be- és visszafolyó áram a FI után
+  f.arrow([5.0, yL + 0.35], [6.6, yL + 0.35], { color: 'red', width: 2.2, label: 'I_\\text{be}', at: 'mid', labelAt: 'n' });
+  f.arrow([6.6, yN - 0.35], [5.0, yN - 0.35], { color: 'red', width: 2.2, label: 'I_\\text{vissza}', at: 'mid', labelAt: 's' });
+  // ember
+  const pc = p.t ? 'red' : 'fg';
+  f.circle([hx, 1.5], 0.28, { color: pc, width: 2 });
+  f.line([hx, 1.22], [hx, 0.35], { width: 2.4, color: pc });
+  f.line([hx, 0.35], [hx - 0.3, yg], { width: 2.4, color: pc }); f.line([hx, 0.35], [hx + 0.3, yg], { width: 2.4, color: pc });
+  f.line([hx, 1.05], [hx + 0.25, 0.4], { width: 2.4, color: pc });
+  if (p.t) {
+    f.polyline([[hx, 1.0], [hx - 0.62, 1.12], [hx - 0.62, yL]], { width: 2.4, color: pc });
+    f.point([hx - 0.62, yL], { r: 4, color: 'red' });
+    f.arrow([hx + 0.45, 1.4], [hx + 0.45, -0.1], { color: 'red', width: 2.2, label: '115\\unit{mA}', at: 'mid', labelAt: 'e' });
+    f.arrow([hx, -0.75], [0.25, -0.75], { color: 'red', width: 2.2, dash: '6 4', label: '\\text{a föld visszavezet}', at: 'mid', labelAt: 's', labelSize: 13 });
+  } else {
+    f.line([hx, 1.05], [hx - 0.3, 0.4], { width: 2.4, color: pc });
+  }
+  f.text([6.2, 6.5], 'I_\\text{be} = ' + (p.t ? '1{,}115' : '1{,}000') + '\\unit{A},\\quad I_\\text{vissza} = 1{,}000\\unit{A}', { size: 15 });
+  f.text([6.2, 5.8], p.t ? '\\text{különbség: } 115\\unit{mA} \\gt 30\\unit{mA} \\to \\text{lekapcsol!}' : '\\text{különbség: } 0 \\to \\text{nem kapcsol le}',
+    { size: 15, color: p.t ? 'red' : 'green' });
+});
+</script>
+
+<div class="box note">
+  <p><b>Miért nem rázza meg a vezetéken ülő madarat az áram?</b> Mert mindkét lába <b>ugyanazon</b> a vezetéken áll: a két láb között szinte nincs feszültség, a madáron át nem zárul kör. Ha viszont a szárnyával egyszerre a vezetéket és a földelt oszlopot is érinti, áramütést szenved, mint az az ember, aki a földön állva megérinti a fázisvezetéket.</p>
+</div>
+
+<div class="box warn" data-kind="Biztonsági szabályok">
+  <ul>
+    <li>Konnektorba ne dugj fémtárgyat; sérült vezetékű, repedt házú készüléket ne használj.</li>
+    <li>Nedves kézzel ne nyúlj elektromos készülékhez; kádban, zuhany alatt ne használj hálózati készüléket.</li>
+    <li>Ne terheld túl az elosztót, és ne dugj egymásba több hosszabbítót.</li>
+    <li>Leszakadt vezetéktől maradj távol, villanyoszlopra, vasúti kocsi tetejére soha ne mássz fel (a felsővezeték $25\,000\unit{V}$-os)!</li>
+    <li>Ha valakit áramütés ér, <b>ne érintsd meg</b>, amíg nem áramtalanítottál (biztosíték, dugó kihúzása)! Utána hívd a 112-t.</li>
+  </ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<table>
+  <tr><th>mennyiség</th><th>képlet</th><th>mértékegység</th></tr>
+  <tr><td>elektromos teljesítmény</td><td>$P = U\cdot I$</td><td>watt: $1\unit{W} = 1\unit{V}\cdot 1\unit{A}$</td></tr>
+  <tr><td>elektromos munka (energia)</td><td>$W = P\cdot t = U\cdot I\cdot t$</td><td>joule: $1\unit{J} = 1\unit{W}\cdot 1\unit{s}$</td></tr>
+  <tr><td>kilowattóra</td><td>$1\unit{kWh} = 1\unit{kW}\cdot 1\unit{h}$</td><td>$1\unit{kWh} = 3{,}6\unit{MJ} = 3\,600\,000\unit{J}$</td></tr>
+</table>
+<ul>
+  <li>A teljesítmény egyenesen arányos a feszültséggel és az áramerősséggel. A villanyszámlán az <b>energiáért</b> fizetünk, kWh-ban: a teljesítményt kW-ban, az időt órában írjuk be a $W = P\cdot t$ képletbe.</li>
+  <li>Az áram hatásai: <b>hő</b> (fűtőszál), <b>fény</b> (izzó, LED), <b>kémiai</b> (elektrolízis, akkumulátortöltés), <b>mágneses</b> (iránytű, elektromágnes) és <b>élettani</b> hatás.</li>
+  <li><b>Túlterhelés:</b> túl sok készülék egy áramkörön. <b>Rövidzár:</b> az áram a fogyasztót megkerülve, szinte ellenállás nélkül folyik. Mindkettő ellen a sorosan kötött <b>biztosíték</b> véd.</li>
+  <li>A testen átfolyó $30\unit{mA}$-nél nagyobb áram életveszélyes. A nullavezeték földelve van, ezért a föld is visszavezeti az áramot. Véd a <b>földelés</b> (védővezeték a fémháztól a földig) és az <b>áram-védőkapcsoló</b> (lekapcsol, ha a befolyó és a visszafolyó áram különbsége $30\unit{mA}$ fölötti).</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>Ahol a feladat nem mond mást, a hálózati feszültség $230\unit{V}$, és $1\unit{kWh}$ ára $36\unit{Ft}$.</p>
+
+<div class="exercise" data-difficulty="1" data-title="Zseblámpa">
+  <p>Egy zseblámpa izzójára $3\unit{V}$ feszültség jut, és $0{,}2\unit{A}$ áram folyik át rajta. Mekkora a teljesítménye?</p>
+  <div class="check" data-answer="0.6" data-tol="1%" data-unit="\mathrm{W}" data-label="P ="></div>
+  <details class="hint"><p>$P = U\cdot I$.</p></details>
+  <details class="solution"><p>$P = U\cdot I = 3\unit{V}\cdot 0{,}2\unit{A} = 0{,}6\unit{W}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="A mikró árama">
+  <p>Egy mikrohullámú sütő adattábláján ez áll: $230\unit{V}$, $1150\unit{W}$. Mekkora áram folyik át rajta működés közben?</p>
+  <div class="check" data-answer="5" data-tol="1%" data-unit="\mathrm{A}" data-label="I ="></div>
+  <details class="hint"><p>Fejezd ki az áramerősséget a $P = U\cdot I$ képletből: osszd el mindkét oldalt $U$-val.</p></details>
+  <details class="solution"><p>$I = \dfrac{P}{U} = \dfrac{1150\unit{W}}{230\unit{V}} = 5\unit{A}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Átváltások">
+  <p>a) Hány megajoule $5\unit{kWh}$? b) Hány kWh $7{,}2\unit{MJ}$?</p>
+  <div class="check" data-answer="18" data-tol="1%" data-unit="\mathrm{MJ}" data-label="\text{a)}\ W ="></div>
+  <div class="check" data-answer="2" data-tol="1%" data-unit="\mathrm{kWh}" data-label="\text{b)}\ W ="></div>
+  <details class="hint"><p>$1\unit{kWh} = 3{,}6\unit{MJ}$. Kilowattóráról megajoule-ra szorzunk 3,6-del, visszafelé osztunk.</p></details>
+  <details class="solution"><p>a) $5\cdot 3{,}6\unit{MJ} = 18\unit{MJ}$. b) $7{,}2 : 3{,}6 = 2$, tehát $2\unit{kWh}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="A hajszárító költsége">
+  <p>Egy $2000\unit{W}$-os hajszárítót naponta 6 percig használunk. Mennyi energiát fogyaszt 30 nap alatt, és mennyibe kerül ez?</p>
+  <div class="check" data-answer="6" data-tol="1%" data-unit="\mathrm{kWh}" data-label="W ="></div>
+  <div class="check" data-answer="216" data-tol="1%" data-unit="\mathrm{Ft}" data-label="\text{költség} ="></div>
+  <details class="hint"><p>Váltsd át: $2000\unit{W} = 2\unit{kW}$, $6\unit{perc} = 0{,}1\unit{h}$. Mennyi a teljes idő 30 nap alatt?</p></details>
+  <details class="solution">
+    <p>A teljes működési idő $30\cdot 0{,}1\unit{h} = 3\unit{h}$.</p>
+    $$W = P\cdot t = 2\unit{kW}\cdot 3\unit{h} = 6\unit{kWh}.$$
+    <p>Ára: $6\cdot 36\unit{Ft} = 216\unit{Ft}$.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Áramütés">
+  <p>Valaki nedves kézzel, a nedves földön állva hozzáér egy sérült vezeték csupasz, a fázisvezetékhez tartozó részéhez ($230\unit{V}$). A teste ellenállása (a kezétől a talpáig) ekkor $1150\unit{\Omega}$. Mekkora áram folyik át rajta? Lekapcsol-e a $30\unit{mA}$-es áram-védőkapcsoló? Lekapcsolna-e a $16\unit{A}$-es biztosíték?</p>
+  <div class="check" data-answer="200" data-tol="1%" data-unit="\mathrm{mA}" data-label="I ="></div>
+  <details class="hint"><p>Ohm törvénye: $I = U/R$. Az eredményt váltsd át mA-re ($1\unit{A} = 1000\unit{mA}$).</p></details>
+  <details class="solution">
+    $$I = \frac{230\unit{V}}{1150\unit{\Omega}} = 0{,}2\unit{A} = 200\unit{mA}.$$
+    <p>Ez életveszélyes áram (a $100\unit{mA}$-t is meghaladja).</p>
+    <p>Az áram-védőkapcsoló lekapcsol, mert az emberen át folyó $200\unit{mA}$ a földön át jut vissza a transzformátorhoz, nem a nullavezetéken: a befolyó és a visszafolyó áram különbsége $200\unit{mA}$, ez nagyobb $30\unit{mA}$-nél. A biztosíték <b>nem</b> kapcsolna le: $0{,}2\unit{A}$ sokkal kisebb $16\unit{A}$-nél. A biztosíték a vezetéket védi a túlmelegedéstől, nem az embert az áramütéstől!</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Fűtőszál">
+  <p>Egy villanyradiátor fűtőszálának ellenállása $46\unit{\Omega}$. a) Mekkora áram folyik át rajta a hálózaton? b) Mekkora a teljesítménye? c) Mennyi energiát használ fel 2 óra alatt, és mennyibe kerül ez?</p>
+  <div class="check" data-answer="5" data-tol="1%" data-unit="\mathrm{A}" data-label="\text{a)}\ I ="></div>
+  <div class="check" data-answer="1150" data-tol="1%" data-unit="\mathrm{W}" data-label="\text{b)}\ P ="></div>
+  <div class="check" data-answer="2.3" data-tol="1%" data-unit="\mathrm{kWh}" data-label="\text{c)}\ W ="></div>
+  <details class="hint"><p>Először Ohm törvényével számold ki az áramot, utána a teljesítményt.</p></details>
+  <details class="solution">
+    <p>a) $I = \dfrac{U}{R} = \dfrac{230\unit{V}}{46\unit{\Omega}} = 5\unit{A}$.</p>
+    <p>b) $P = U\cdot I = 230\unit{V}\cdot 5\unit{A} = 1150\unit{W}$, azaz $1{,}15\unit{kW}$.</p>
+    <p>c) $W = 1{,}15\unit{kW}\cdot 2\unit{h} = 2{,}3\unit{kWh}$; ára $2{,}3\cdot 36\unit{Ft} \approx 83\unit{Ft}$.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Melyik biztosíték kell?">
+  <p>A konyhában egyszerre működhet a $2300\unit{W}$-os vízforraló, az $1150\unit{W}$-os mikró és a $920\unit{W}$-os kenyérpirító. A konyha vezetéke legfeljebb $20\unit{A}$-t bír el túlmelegedés nélkül. A boltban $10$, $16$, $20$ és $25\unit{A}$-es biztosíték kapható. a) Mekkora áram folyik a fővezetékben, ha mindhárom készülék működik? b) Melyik biztosítékot válasszuk?</p>
+  <div class="check" data-answer="19" data-tol="1%" data-unit="\mathrm{A}" data-label="\text{a)}\ I ="></div>
+  <div class="check" data-answer="20" data-tol="0.1" data-unit="\mathrm{A}" data-label="\text{b)}\ \text{biztosíték:}"></div>
+  <details class="hint"><p>Add össze a teljesítményeket, és számolj $I = P/U$-val. A biztosíték ne kapcsoljon le a szokásos használatnál, de ne is engedjen több áramot, mint amit a vezeték elbír.</p></details>
+  <details class="solution">
+    <p>a) $P = 2300\unit{W} + 1150\unit{W} + 920\unit{W} = 4370\unit{W}$, $I = \dfrac{4370\unit{W}}{230\unit{V}} = 19\unit{A}$.</p>
+    <p>b) A $10$ és a $16\unit{A}$-es lekapcsolna, ha mindhárom készülék megy. A $25\unit{A}$-es már túl nagy: $20$ és $25\unit{A}$ között a vezeték túlmelegedhetne, de a biztosíték még nem kapcsolna le. A helyes választás a <b>$20\unit{A}$-es</b> biztosíték.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Teafőzés hatásfokkal">
+  <p>Egy $2000\unit{W}$-os vízforralóban 1,5 liter ($1{,}5\unit{kg}$) $20\unit{^\circ C}$-os vizet forralunk fel ($100\unit{^\circ C}$-ig). A vízforraló hatásfoka 90%. a) Mennyi hőt vesz fel a víz? b) Mennyi elektromos energiát használ fel a vízforraló? c) Mennyi ideig tart a forralás? d) Mennyibe kerül?</p>
+  <div class="check" data-answer="504000" data-tol="1%" data-unit="\mathrm{J}" data-label="\text{a)}\ Q ="></div>
+  <div class="check" data-answer="560000" data-tol="1%" data-unit="\mathrm{J}" data-label="\text{b)}\ W ="></div>
+  <div class="check" data-answer="280" data-tol="1%" data-unit="\mathrm{s}" data-label="\text{c)}\ t ="></div>
+  <details class="hint"><p>a) $Q = c\cdot m\cdot\Delta T$. b) A hasznos energia (a víz hője) a felhasznált elektromos energia 90%-a, vagyis $Q = 0{,}9\cdot W$. c) $t = W/P$.</p></details>
+  <details class="solution">
+    <p>a) A felvett hő:</p>
+    $$\begin{aligned} Q &= 4200\unit{\tfrac{J}{kg\cdot{}^\circ C}}\cdot 1{,}5\unit{kg}\cdot 80\unit{^\circ C}\\ &= 504\,000\unit{J}. \end{aligned}$$
+    <p>b) A hasznos energia a felhasznált 90%-a: $0{,}9\cdot W = 504\,000\unit{J}$. Mindkét oldalt 0,9-del osztva:</p>
+    $$W = \frac{504\,000\unit{J}}{0{,}9} = 560\,000\unit{J}.$$
+    <p>c) $W = P\cdot t$-ből:</p>
+    $$t = \frac{W}{P} = \frac{560\,000\unit{J}}{2000\unit{W}} = 280\unit{s},$$
+    <p>azaz 4 perc 40 másodperc.</p>
+    <p>d) $560\,000\unit{J} : 3\,600\,000 \approx 0{,}156\unit{kWh}$, ennek ára kb. $0{,}156\cdot 36\unit{Ft} \approx 5{,}6\unit{Ft}$.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Izzó vagy LED – a teljes költség">
+  <p>Egy $60\unit{W}$-os izzó ára $300\unit{Ft}$, és kb. $1000$ órát világít, mielőtt kiég. Egy ugyanolyan világos $8\unit{W}$-os LED-égő ára $1200\unit{Ft}$, és $15\,000$ órát bír. Mennyibe kerül $15\,000$ óra világítás (égők ára + energia) izzóval, illetve LED-del? Mennyit spórolunk a LED-del?</p>
+  <div class="check" data-answer="36900" data-tol="1%" data-unit="\mathrm{Ft}" data-label="\text{izzóval:}"></div>
+  <div class="check" data-answer="5520" data-tol="1%" data-unit="\mathrm{Ft}" data-label="\text{LED-del:}"></div>
+  <div class="check" data-answer="31380" data-tol="1%" data-unit="\mathrm{Ft}" data-label="\text{megtakarítás:}"></div>
+  <details class="hint"><p>Hány izzó ég ki $15\,000$ óra alatt? Az energiát kWh-ban számold: $W = P\cdot t$ (kW · h).</p></details>
+  <details class="solution">
+    <p><b>Izzóval:</b> $15\,000 : 1000 = 15$ izzó kell, ára $15\cdot 300\unit{Ft} = 4500\unit{Ft}$. Energia: $0{,}06\unit{kW}\cdot 15\,000\unit{h} = 900\unit{kWh}$, ára $900\cdot 36\unit{Ft} = 32\,400\unit{Ft}$. Összesen $36\,900\unit{Ft}$.</p>
+    <p><b>LED-del:</b> 1 égő, $1200\unit{Ft}$. Energia: $0{,}008\unit{kW}\cdot 15\,000\unit{h} = 120\unit{kWh}$, ára $120\cdot 36\unit{Ft} = 4320\unit{Ft}$. Összesen $5520\unit{Ft}$.</p>
+    <p>Megtakarítás: $36\,900\unit{Ft} - 5520\unit{Ft} = 31\,380\unit{Ft}$. A drágább LED bőven megéri, mert a költség nagy része az energia ára.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="5" data-title="Két autóizzó sorosan">
+  <p>Van két $12\unit{V}$-os autóizzónk: az egyik $6\unit{W}$-os („A”), a másik $24\unit{W}$-os („B”). Sorosan kapcsoljuk őket egy $12\unit{V}$-os akkumulátorra. Melyik világít erősebben? Számold ki mindkettő teljesítményét! (Tegyük fel, hogy az izzók ellenállása nem változik.)</p>
+  <div class="check" data-answer="3.84" data-tol="1%" data-unit="\mathrm{W}" data-label="P_A ="></div>
+  <div class="check" data-answer="0.96" data-tol="1%" data-unit="\mathrm{W}" data-label="P_B ="></div>
+  <details class="hint"><p>Először számold ki, mekkora áram folyik az egyes izzókon a saját $12\unit{V}$-jukon ($I = P/U$), és ebből az ellenállásukat ($R = U/I$). Utána számolj a soros kapcsolás szabályaival.</p></details>
+  <details class="solution">
+    <p><b>Az izzók ellenállása</b> (a saját $12\unit{V}$-jukon):</p>
+    $$I_A = \frac{6\unit{W}}{12\unit{V}} = 0{,}5\unit{A},\quad R_A = \frac{12\unit{V}}{0{,}5\unit{A}} = 24\unit{\Omega},$$
+    $$I_B = \frac{24\unit{W}}{12\unit{V}} = 2\unit{A},\quad R_B = \frac{12\unit{V}}{2\unit{A}} = 6\unit{\Omega}.$$
+    <p><b>Soros kapcsolásban</b> az eredő ellenállás $R_e = 24\unit{\Omega} + 6\unit{\Omega} = 30\unit{\Omega}$, a közös áram $I = \dfrac{12\unit{V}}{30\unit{\Omega}} = 0{,}4\unit{A}$.</p>
+    <p>Az izzókra jutó feszültség (együtt $12\unit{V}$ ✓):</p>
+    $$\begin{aligned} U_A &= 24\unit{\Omega}\cdot 0{,}4\unit{A} = 9{,}6\unit{V},\\ U_B &= 6\unit{\Omega}\cdot 0{,}4\unit{A} = 2{,}4\unit{V}. \end{aligned}$$
+    $$P_A = U_A\cdot I = 9{,}6\unit{V}\cdot 0{,}4\unit{A} = 3{,}84\unit{W},$$
+    $$P_B = U_B\cdot I = 2{,}4\unit{V}\cdot 0{,}4\unit{A} = 0{,}96\unit{W}.$$
+    <p>Meglepő módon a <b>kisebb</b> ($6\unit{W}$-os) izzó világít erősebben! Soros kapcsolásban az áram közös, és a nagyobb ellenállású izzóra jut a nagyobb feszültség, így annak nagyobb a teljesítménye.</p>
+  </details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

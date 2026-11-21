@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mértékegységek és prefixumok, átváltás</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvények a lecke ábráihoz.
+// num(x): szám TeX-hez tizedesvesszővel, a felesleges nullák nélkül, 5 jegytől ezres tagolással.
+window.num = x => {
+  let s = (Math.round(x * 1e6) / 1e6).toFixed(6).replace(/\.?0+$/, '');
+  let [i, fr] = s.split('.');
+  if (i.length > 4) i = i.replace(/\B(?=(\d{3})+(?!\d))/g, '\\,');
+  return fr ? i + '{,}' + fr : i;
+};
+// Prefixum-lépcső. units: az egységek (TeX) a legnagyobbtól; drops[i]: hány helyiértéket lép a vessző
+// az i. és az (i+1). egység között (ennyi „fok” a lépcső magassága); mult[i]: a felirat a lépcsőfokon.
+window.stairs = (f, units, drops, mult, o = {}) => {
+  const d = o.d || 0.65, w = o.w || 2.0, x0 = o.x0 || 0.8, base = o.base || 0.9, n = units.length;
+  const tops = [];
+  let acc = drops.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < n; i++) { tops.push(base + d * acc); if (i < n - 1) acc -= drops[i]; }
+  const pts = [[x0, 0]];
+  for (let i = 0; i < n; i++) { pts.push([x0 + w * i, tops[i]]); pts.push([x0 + w * (i + 1), tops[i]]); }
+  pts.push([x0 + w * n, 0]);
+  f.polygon(pts, { fill: o.color || 'blue', fillOpacity: 0.12, width: 1.8 });
+  f.ground([x0 - 0.4, 0], [x0 + w * n + 0.4, 0]);
+  for (let i = 0; i < n - 1; i++) {
+    const X = x0 + w * (i + 1);
+    for (let j = 1; j < drops[i]; j++) f.line([X - 0.18, tops[i + 1] + d * j], [X, tops[i + 1] + d * j], { width: 1.3 });
+    f.text([X - 0.22, (tops[i] + tops[i + 1]) / 2], mult[i], { anchor: 'w', size: 15, color: 'red', offset: 4 });
+  }
+  for (let i = 0; i < n; i++) f.box([x0 + w * i + w / 2, tops[i] + 0.31], 1.3, 0.62, { label: units[i], fill: o.color || 'blue', fillOpacity: 0.3 });
+  return tops;
+};
+</script>
+</head>
+<body data-lesson="L1-mat-01-mertekegysegek-atvaltas">
+<article class="lesson">
+
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>A boltban 1,5 literes ásványvizet veszel. A palacsintareceptben 20 dkg liszt és 3 dl tej szerepel. Az út szélén egy tábla szerint 12 km-re van a következő város, a gyógyszeres dobozon pedig ez áll: 500 mg.</p>
+<p>Mindegyik egy <a href="L1-meres-01-mi-a-fizika.html">fizikai mennyiség</a>, amely egy <strong>mérőszámból</strong> és egy <strong>mértékegységből</strong> áll. Ugyanazt a mennyiséget többféle mértékegységgel is megadhatjuk:</p>
+$$1{,}5\unit{\;l} = 15\unit{dl} = 1500\unit{ml}.$$
+<p>A palackban mindhárom esetben ugyanannyi víz van, csak más egységgel mérjük. Ebben a leckében megtanulod:</p>
+<ul>
+  <li>hogyan szorozz és ossz gyorsan 10-zel, 100-zal és 1000-rel,</li>
+  <li>mit jelentenek az egységek előtagjai (kilo, centi, milli…),</li>
+  <li>hogyan váltsd át a hosszúság-, tömeg-, terület-, térfogat- és időegységeket,</li>
+  <li>miért 100 a szorzó a területnél, 1000 a térfogatnál és 60 az időnél.</li>
+</ul>
+</section>
+
+<section>
+<h2>Szorzás és osztás 10-zel, 100-zal, 1000-rel</h2>
+<h3>A 10 hatványai</h3>
+<p>A 10, a 100 és az 1000 különleges számok: mindegyik csupa 10-es szorzata.</p>
+$$100 = 10\cdot 10, \qquad 1000 = 10\cdot 10\cdot 10.$$
+$$\begin{aligned} 1\,000\,000 &= 1000\cdot 1000 \\ &= 10\cdot 10\cdot 10\cdot 10\cdot 10\cdot 10. \end{aligned}$$
+<div class="box def" data-title="A 10 hatványai">
+<p>A 10, 100, 1000, 10&nbsp;000, …, 1&nbsp;000&nbsp;000 (egymillió) számokat a <strong>10 hatványainak</strong> nevezzük. Ahány nulla van a szám végén, annyi 10-est szoroztunk össze.</p>
+<p>Az ismételt szorzást egy kis felső számmal is rövidíthetjük: $10\cdot 10\cdot 10 = 10^3$ („tíz a harmadikon”). Ebben a leckében ezt az írásmódot csak a terület- és térfogategységeknél használjuk (például $\mathrm{m^2}$, $\mathrm{m^3}$).</p>
+</div>
+
+<h3>A tizedesvessző tologatása</h3>
+<p>Ha egy számot 10-zel szorzunk, minden számjegye tízszer annyit ér: az egyesekből tízesek, a tizedekből egyesek lesznek. Ezt a legegyszerűbben úgy írhatjuk le, hogy a számjegyek a helyükön maradnak, és a <strong>tizedesvessző lép egy hellyel jobbra</strong>.</p>
+
+<figure class="fig" id="f-vesszo"><figcaption>1. ábra. A tizedesvessző tologatása. Állítsd be a műveletet! Szorzáskor a vessző jobbra, osztáskor balra lép, mégpedig annyi helyet, ahány nulla van a szorzóban. A <span style="color:var(--fig-orange)">narancssárga</span> nullákat nekünk kell odaírni, ha elfogynak a számjegyek. A szürke vessző a kiinduló helyet mutatja; ha az eredmény egész szám, a vessző (halványan) a szám végére kerül, és nem írjuk ki.</figcaption></figure>
+<script>
+Fig.make('#f-vesszo', { x: [0.6, 11.4], y: [0.1, 5.3], width: 540,
+  params: { k: { min: -3, max: 3, value: 2, step: 1, label: '\\text{művelet}', format: v => (v >= 0 ? '· ' : ': ') + Math.pow(10, Math.abs(v)) } } }, (f, p) => {
+  const k = Math.round(p.k), P = 1.25, X0 = 6 - 3 * P, bw = 0.95, y0 = 1.25, bh = 1.45;
+  const cx = i => X0 + P * i;
+  const c = 3 + k;                      // a vessző a c indexű doboz után áll
+  const digit = i => {
+    if (i >= 3 && i <= 5) return ['2', '7', '5'][i - 3];
+    if (i < 3 && i >= c) return '0';
+    if (i > 5 && i <= c) return '0';
+    return null;
+  };
+  for (let i = 0; i < 7; i++) {
+    const d = digit(i), added = d && (i < 3 || i > 5);
+    f.rect([cx(i) - bw / 2, y0], bw, bh, { color: d ? 'fg' : 'grid', width: d ? 1.6 : 1.2, fill: added ? 'orange' : 'blue', fillOpacity: d ? 0.15 : 0 });
+    if (d) f.text([cx(i), y0 + bh / 2], '\\mathbf{' + d + '}', { size: 30, color: added ? 'orange' : 'fg' });
+  }
+  // a vessző (egész számnál halványan, „a szám végén rejtőzik”)
+  const xv = cx(c) + P / 2, op = c >= 5 ? 0.3 : 1;
+  const comma = (x, color, o) => {
+    f.circle([x, y0 + 0.14], 0.11, { fill: color, color: 'none', opacity: o });
+    f.polyline([[x + 0.08, y0 + 0.12], [x - 0.08, y0 - 0.26]], { color, width: 3.5, opacity: o });
+  };
+  if (k !== 0) comma(cx(3) + P / 2, 'gray', 0.45);     // az eredeti helye
+  comma(xv, 'red', op);
+  // ugrások
+  const xs = cx(3) + P / 2, dir = Math.sign(k);
+  for (let j = 0; j < Math.abs(k); j++) {
+    const a = xs + dir * P * j, b = a + dir * P;
+    f.arc([(a + b) / 2, y0 + bh + 0.2], P / 2, dir > 0 ? 180 : 0, dir > 0 ? 0 : 180, { arrow: true, color: 'red', width: 2 });
+  }
+  const res = 2.75 * Math.pow(10, k);
+  const op1 = k >= 0 ? '\\cdot ' + Math.pow(10, k) : ': ' + Math.pow(10, -k);
+  f.text([6, 4.7], '2{,}75 ' + op1 + ' = ' + num(res), { size: 22 });
+  const msg = k === 0 ? '\\text{a vessző a helyén marad}' : '\\text{a vessző ' + Math.abs(k) + ' hellyel ' + (k > 0 ? 'jobbra' : 'balra') + ' lép}';
+  f.text([6, 0.45], msg, { size: 16, color: 'red' });
+});
+</script>
+
+<div class="box law" data-title="Szorzás és osztás a 10 hatványaival">
+<ul>
+<li>10-zel szorzáskor a tizedesvessző <strong>1 hellyel jobbra</strong>, 100-zal szorzáskor <strong>2</strong>, 1000-rel szorzáskor <strong>3 hellyel jobbra</strong> lép.</li>
+<li>Osztáskor ugyanennyi hellyel <strong>balra</strong> lép.</li>
+<li>Ha elfogynak a számjegyek, nullákat írunk a helyükre.</li>
+</ul>
+</div>
+<p>Néhány példa:</p>
+$$3{,}75\cdot 100 = 375, \qquad 4{,}2\cdot 1000 = 4200,$$
+$$56 : 1000 = 0{,}056, \qquad 8 : 10 = 0{,}8.$$
+<div class="box note">
+<p>Egész számnál a vessző „láthatatlanul” a szám végén áll: $56 = 56{,}0$. Ezért $56 : 1000$-nél a 6 után induló vessző lép három helyet balra.</p>
+</div>
+</section>
+
+<section>
+<h2>Prefixumok: kilo, centi, milli…</h2>
+<p>A Balaton kb. 77&nbsp;000 méter hosszú, egy hangya kb. 0,005 méter. Ezek a számok kényelmetlenek, mert sok bennük a nulla. Ezért a mértékegység elé egy <strong>előtagot</strong> (idegen szóval <strong>prefixumot</strong>) írunk. Ez megmondja, hogy az egység hányszorosáról vagy hányad részéről van szó: a Balaton 77 kilométer, a hangya 5 milliméter hosszú.</p>
+
+<table>
+<tr><th>prefixum</th><th>jele</th><th>jelentése</th><th>példa</th></tr>
+<tr><td>mega</td><td>M</td><td>milliószoros</td><td>$1\unit{Mm} = 1\,000\,000\unit{m}$</td></tr>
+<tr><td>kilo</td><td>k</td><td>ezerszeres</td><td>$1\unit{km} = 1000\unit{m}$</td></tr>
+<tr><td>deci</td><td>d</td><td>tized rész</td><td>$1\unit{dm} = 0{,}1\unit{m}$</td></tr>
+<tr><td>centi</td><td>c</td><td>század rész</td><td>$1\unit{cm} = 0{,}01\unit{m}$</td></tr>
+<tr><td>milli</td><td>m</td><td>ezred rész</td><td>$1\unit{mm} = 0{,}001\unit{m}$</td></tr>
+</table>
+<p>A prefixum bármelyik egység elé kerülhet, és mindig ugyanazt jelenti: a <em>kilogramm</em> 1000 gramm, a <em>milliliter</em> a liter ezred része, a <em>centiliter</em> a liter század része. A megaméter ritka, de jó tudni, hogy a Föld kerülete kb. 40 Mm, azaz 40&nbsp;000 km.</p>
+<div class="box note">
+<p><strong>A deka.</strong> Magyarországon a boltban gyakran hallod: „10 deka sonkát kérek”. A <em>deka</em> tízszerest jelent. Hivatalos jele <strong>da</strong> (a dekagrammé tehát dag), de a hétköznapokban nálunk a dkg írásmód terjedt el, ezért ebben a leckében is így írjuk: $1\unit{dkg} = 10\unit{g}$, tehát 10 deka sonka $10\unit{dkg} = 100\unit{g}$. (Van még a <em>hekto</em> is, jele h, százszoros: hektoliter, hektár.)</p>
+</div>
+
+<p>Nézzük meg közelebbről, hogyan épül fel a méter! Ha egy métert 10 egyenlő részre osztunk, egy-egy rész 1 dm. Ha egy decimétert osztunk 10 részre, 1 cm-es részeket kapunk, és így tovább.</p>
+
+<figure class="fig" id="f-meter"><figcaption>2. ábra. „Nagyító” a mérőszalagon. Az 1 m-ben 10 dm van. A kiemelt deciméter alatta tízszeresre nagyítva látszik: ebben 10 cm van. A kiemelt centiméterben pedig 10 mm.</figcaption></figure>
+<script>
+Fig.make('#f-meter', { x: [0, 12.4], y: [-0.3, 6.5], width: 600 }, f => {
+  const X0 = 0.6, L = 7, h = 0.5;
+  const rows = [
+    { y: 5.4, lab: '1\\unit{m} = 10\\unit{dm}', col: 'blue' },
+    { y: 3.1, lab: '1\\unit{dm} = 10\\unit{cm}', col: 'green' },
+    { y: 0.8, lab: '1\\unit{cm} = 10\\unit{mm}', col: 'orange' },
+  ];
+  rows.forEach((r, k) => {
+    for (let i = 0; i < 10; i++) {
+      const hl = i === 0 && k < 2;
+      f.rect([X0 + i * L / 10, r.y], L / 10, h, { fill: hl ? rows[k + 1].col : r.col, fillOpacity: hl ? 0.75 : (i % 2 ? 0.12 : 0.3), width: 1.2 });
+    }
+    f.text([X0 + L + 0.3, r.y + h / 2], r.lab, { anchor: 'e', size: 16, color: r.col });
+    if (k < 2) {
+      const yb = r.y, yt = rows[k + 1].y + h;
+      f.line([X0, yb], [X0, yt], { color: 'muted', width: 1.2, dash: '4 4' });
+      f.line([X0 + L / 10, yb], [X0 + L, yt], { color: 'muted', width: 1.2, dash: '4 4' });
+    }
+  });
+  f.text([6.2, 0], '1\\unit{m} = 10\\unit{dm} = 100\\unit{cm} = 1000\\unit{mm}', { size: 16 });
+});
+</script>
+
+<h3>A prefixum-lépcső</h3>
+<p>Rendezzük az egységeket lépcsőbe, a legnagyobbtól a legkisebbig! A lépcső egy foka egy helyiértéket, vagyis egy 10-es szorzót jelent. A kilométer és a méter között ezért 3 fok van, hiszen $10\cdot 10\cdot 10 = 1000$. A méter és a deciméter között csak egy.</p>
+
+<figure class="fig" id="f-lepcso-hossz"><figcaption>3. ábra. A hosszúságegységek lépcsője. Lefelé lépve (kisebb egységre váltva) szorzunk, felfelé lépve (nagyobb egységre váltva) osztunk. Ahány fokot lépünk, annyi helyet lép a tizedesvessző.</figcaption></figure>
+<script>
+Fig.make('#f-lepcso-hossz', { x: [0, 11.6], y: [-0.4, 5.9], width: 560 }, f => {
+  stairs(f, ['\\mathrm{km}', '\\mathrm{m}', '\\mathrm{dm}', '\\mathrm{cm}', '\\mathrm{mm}'], [3, 1, 1, 1],
+    ['\\cdot 1000', '\\cdot 10', '\\cdot 10', '\\cdot 10']);
+  f.text([5.2, 5.25], '\\searrow\\ \\text{lefelé lépve: szorzás}', { anchor: 'e', size: 15 });
+  f.text([5.2, 4.55], '\\nwarrow\\ \\text{felfelé lépve: osztás}', { anchor: 'e', size: 15 });
+});
+</script>
+
+<p>A tömegnél ugyanígy gondolkodunk. Itt a lépcső tetején a <strong>tonna</strong> áll ($1\unit{t} = 1000\unit{kg}$): ez nem prefixumos egység, de nagy tömegeknél gyakran használjuk. Érdekesség, hogy az SI-alapegység, a kilogramm maga is prefixumos: kilo-gramm, vagyis 1000 gramm.</p>
+
+<figure class="fig" id="f-lepcso-tomeg"><figcaption>4. ábra. A tömegegységek lépcsője. A kilogrammtól a dekagrammig 2 fokot lépünk (·100), a grammtól a milligrammig 3-at (·1000).</figcaption></figure>
+<script>
+Fig.make('#f-lepcso-tomeg', { x: [0, 11.6], y: [-0.4, 7.85], width: 560 }, f => {
+  stairs(f, ['\\mathrm{t}', '\\mathrm{kg}', '\\mathrm{dkg}', '\\mathrm{g}', '\\mathrm{mg}'], [3, 2, 1, 3],
+    ['\\cdot 1000', '\\cdot 100', '\\cdot 10', '\\cdot 1000'], { color: 'green' });
+  f.text([5.2, 7.2], '\\searrow\\ \\text{lefelé lépve: szorzás}', { anchor: 'e', size: 15 });
+  f.text([5.2, 6.5], '\\nwarrow\\ \\text{felfelé lépve: osztás}', { anchor: 'e', size: 15 });
+});
+</script>
+
+<h3>Az átváltási szorzó</h3>
+<div class="box def" data-title="Átváltási szorzó">
+<p>Az <strong>átváltási szorzó</strong> megmutatja, hogy a nagyobb egységben hány kisebb egység van. Például a kilométer és a méter között 1000 ($1\unit{km} = 1000\unit{m}$), a méter és a centiméter között 100, a kilogramm és a gramm között 1000.</p>
+</div>
+<p>A legbiztosabb módszer: <strong>írd be az egység helyére azt, amennyit ér!</strong> Mivel $1\unit{km} = 1000\unit{m}$, ezért</p>
+$$2{,}4\unit{km} = 2{,}4\cdot 1000\unit{m} = 2400\unit{m}.$$
+<p>Visszafelé is működik. Mivel $1\unit{cm} = 0{,}01\unit{m}$, ezért</p>
+$$350\unit{cm} = 350\cdot 0{,}01\unit{m} = 3{,}5\unit{m}.$$
+<p>Ez ugyanaz, mintha 100-zal osztanánk: $350 : 100 = 3{,}5$. Ha több fokot lépünk, a szorzók összeszorzódnak. Kilométerből centiméterbe $1000\cdot 100 = 100\,000$ a szorzó:</p>
+$$\begin{aligned} 0{,}8\unit{km} &= 0{,}8\cdot 1000\unit{m} = 800\unit{m} \\ &= 800\cdot 100\unit{cm} = 80\,000\unit{cm}. \end{aligned}$$
+
+<div class="box example" data-title="Hosszúságok és tömegek">
+<p>Váltsd át! a) $1{,}75\unit{m} = {?}\unit{cm}$, b) $45\unit{mm} = {?}\unit{cm}$, c) $2{,}3\unit{t} = {?}\unit{kg}$, d) $35\unit{dkg} = {?}\unit{g} = {?}\unit{kg}$.</p>
+<details class="solution">
+<p>a) $1\unit{m} = 100\unit{cm}$, tehát $1{,}75\unit{m} = 1{,}75\cdot 100\unit{cm} = 175\unit{cm}$. (Lefelé lépünk, nagyobb lett a szám. ✓)</p>
+<p>b) $1\unit{mm} = 0{,}1\unit{cm}$, tehát $45\unit{mm} = 45 : 10\unit{cm} = 4{,}5\unit{cm}$. (Felfelé lépünk, kisebb lett a szám. ✓)</p>
+<p>c) $2{,}3\unit{t} = 2{,}3\cdot 1000\unit{kg} = 2300\unit{kg}$.</p>
+<p>d) $35\unit{dkg} = 35\cdot 10\unit{g} = 350\unit{g}$, és $350\unit{g} = 350 : 1000\unit{kg} = 0{,}35\unit{kg}$.</p>
+</details>
+</div>
+</section>
+
+<section>
+<h2>Kisebb egység – nagyobb mérőszám</h2>
+<p>Mérjük meg ugyanazt a ceruzát különböző egységekkel! Minél kisebb az egység, annál több fér el belőle a ceruza mellett.</p>
+
+<figure class="fig" id="f-ceruza"><figcaption>5. ábra. Egy 15 cm-es ceruza különböző egységekkel mérve. Állítsd át az egységet! A ceruza ugyanolyan hosszú marad, de kisebb egységből több kell hozzá, ezért nagyobb lesz a mérőszám.</figcaption></figure>
+<script>
+Fig.make('#f-ceruza', { x: [-0.9, 16.9], y: [-1.8, 3.5], width: 600,
+  params: { u: { min: 0, max: 2, value: 1, step: 1, label: '\\text{egység}', format: v => ['dm', 'cm', 'mm'][Math.round(v)] } } }, (f, p) => {
+  const u = Math.round(p.u), step = [10, 1, 0.1][u], name = ['dm', 'cm', 'mm'][u];
+  const n = 15 / step, col = ['blue', 'green', 'orange'][u];
+  // ceruza
+  const y0 = 1.45, h = 0.7;
+  f.rect([0, y0], 1.0, h, { fill: 'red', fillOpacity: 0.35, width: 1.5 });
+  f.rect([1.0, y0], 0.5, h, { fill: 'gray', fillOpacity: 0.4, width: 1.5 });
+  f.rect([1.5, y0], 11.0, h, { fill: 'yellow', fillOpacity: 0.7, width: 1.5 });
+  f.polygon([[12.5, y0], [12.5, y0 + h], [14.3, y0 + h / 2 + 0.13], [14.3, y0 + h / 2 - 0.13]], { fill: 'brown', fillOpacity: 0.25, width: 1.5 });
+  f.polygon([[14.3, y0 + h / 2 + 0.13], [15, y0 + h / 2], [14.3, y0 + h / 2 - 0.13]], { fill: 'fg', fillOpacity: 0.8, width: 1.2 });
+  f.line([0, y0 - 0.1], [0, 0.95], { color: 'muted', width: 1, dash: '3 3' });
+  f.line([15, y0 - 0.1], [15, 0.95], { color: 'muted', width: 1, dash: '3 3' });
+  // mérőszalag a választott egység darabjaiból
+  const yb = 0.25, bh = 0.6;
+  if (u < 2) {
+    for (let i = 0; i < Math.ceil(n); i++) {
+      const w = Math.min(step, 15 - i * step);
+      f.rect([i * step, yb], w, bh, { fill: col, fillOpacity: i % 2 ? 0.15 : 0.45, width: 1.2 });
+    }
+  } else {
+    f.rect([0, yb], 15, bh, { fill: col, fillOpacity: 0.15, width: 1.2 });
+    for (let i = 1; i < 150; i++) {
+      const l = i % 10 === 0 ? bh : i % 5 === 0 ? 0.42 : 0.26;
+      f.line([i * 0.1, yb + bh], [i * 0.1, yb + bh - l], { width: 0.9, color: 'fg' });
+    }
+  }
+  // feliratok a szalag alatt
+  const labs = u === 0 ? [[10, '1'], [15, '1{,}5']] : u === 1 ? [[5, '5'], [10, '10'], [15, '15']] : [[5, '50'], [10, '100'], [15, '150']];
+  f.text([0, yb], '0', { anchor: 's', size: 14, offset: 6 });
+  for (const [x, t] of labs) f.text([x, yb], t, { anchor: 's', size: 14, offset: 6 });
+  f.text([7.5, 3.05], '\\text{a ceruza hossza: } ' + num(n) + '\\unit{' + name + '}', { size: 18, color: col });
+  f.text([7.5, -1.25], num(n) + '\\text{ darab } 1\\unit{' + name + '}\\text{-es szakasz fér el mellette}', { size: 15 });
+});
+</script>
+
+<div class="box law" data-title="Kisebb egység – nagyobb mérőszám">
+<p>Ha <strong>kisebb egységre</strong> váltunk, a mérőszám <strong>nagyobb</strong> lesz: szorzunk. Ha <strong>nagyobb egységre</strong> váltunk, a mérőszám <strong>kisebb</strong> lesz: osztunk.</p>
+<p>A mennyiség maga közben nem változik: $1{,}5\unit{dm} = 15\unit{cm} = 150\unit{mm}$ ugyanaz a hosszúság.</p>
+</div>
+
+<h3>Ellenőrzés józan ésszel</h3>
+<p>Minden átváltás után tedd fel magadnak a kérdést: <em>Nagyobb vagy kisebb lett a szám? Annak kellett lennie? Hihető az eredmény?</em> Egy ajtó kb. 2 m magas. Ha azt kapod, hogy ez 20 cm, az egy ceruza hossza. Ha 2000 cm-t kapsz, az egy hatemeletes ház magassága. Helyesen: $2\unit{m} = 200\unit{cm}$.</p>
+
+<div class="box warn">
+<p><strong>Tipikus hibák:</strong></p>
+<ul>
+<li><em>Rossz irány:</em> „$5\unit{m} = 0{,}05\unit{cm}$”. Kisebb egységre váltunk, tehát nagyobb számnak kell kijönnie: $5\unit{m} = 500\unit{cm}$.</li>
+<li><em>Rossz szorzó:</em> „$3\unit{m} = 30\unit{cm}$”. A méter és a centiméter között 2 fok van, a szorzó 100: $3\unit{m} = 300\unit{cm}$.</li>
+<li><em>Összekevert jelek:</em> a kis m lehet a méter jele vagy a milli előtag; a nagy M a mega. A „mm” első m-je a milli, a második a méter. Az „Mm” (megaméter) egészen más, mint az „mm”!</li>
+</ul>
+</div>
+
+<div class="box example" data-title="Alma vagy körte?">
+<p>Egy zacskóban 0,3 kg alma, egy másikban 28 dkg körte van. Melyik a nehezebb? Mennyi a gyümölcs tömege összesen?</p>
+<p><strong>Megoldás.</strong> A 0,3 és a 28 közvetlenül nem hasonlítható össze, mert más az egységük. Váltsunk mindkettőt grammra:</p>
+$$0{,}3\unit{kg} = 0{,}3\cdot 1000\unit{g} = 300\unit{g},$$
+$$28\unit{dkg} = 28\cdot 10\unit{g} = 280\unit{g}.$$
+<p>Az alma a nehezebb, pedig a mérőszáma kisebbnek „látszott”. Összesen $300\unit{g} + 280\unit{g} = 580\unit{g} = 0{,}58\unit{kg}$.</p>
+<p><strong>Tanulság:</strong> összehasonlítani és összeadni csak azonos egységben megadott mennyiségeket lehet.</p>
+</div>
+</section>
+
+<section>
+<h2>Területegységek: miért 100?</h2>
+<p>A területet úgy mérjük, hogy megszámoljuk, hány egységnyi négyzet fér el a síkidomon. Az <strong>1 négyzetcentiméter</strong> ($1\unit{cm^2}$) az 1 cm oldalú négyzet területe. Egy 3 cm × 2 cm-es téglalapon 2 sorban 3-3, vagyis 6 ilyen négyzet fér el, a területe tehát $3\unit{cm}\cdot 2\unit{cm} = 6\unit{cm^2}$.</p>
+<p>A területet $T$-vel jelöljük. (Ugyanezzel a betűvel jelöltük a <a href=\"L1-meres-01-mi-a-fizika.html\">hőmérsékletet</a> is, de hogy melyikről van szó, az a szövegből mindig kiderül. Ebben a leckében $T$ mindig területet jelent.)</p>
+<p>A kis 2-es a $\mathrm{cm^2}$-ben azt jelzi, hogy két hosszúságot szoroztunk össze: $\mathrm{cm}\cdot\mathrm{cm} = \mathrm{cm^2}$. Ugyanígy $1\unit{dm^2}$ az 1 dm oldalú, $1\unit{m^2}$ az 1 m oldalú négyzet területe.</p>
+<p>Hány $\mathrm{cm^2}$ az $1\unit{dm^2}$? Az 1 dm oldalú négyzet oldala 10 cm, így 10 sorban fér el benne 10-10 kis négyzet.</p>
+
+<figure class="fig" id="f-negyzet"><figcaption>6. ábra. Az 1 dm oldalú négyzet kitöltése 1 cm²-es négyzetekkel. Húzd a csúszkát! Egy sorban 10 kis négyzet van, és 10 sor fér el, ezért $1\unit{dm^2} = 100\unit{cm^2}$.</figcaption></figure>
+<script>
+Fig.make('#f-negyzet', { x: [-0.9, 14.1], y: [-2.1, 12.5], width: 440,
+  params: { n: { min: 1, max: 10, value: 3, step: 1, label: '\\text{sorok}', format: v => Math.round(v) + ' sor' } } }, (f, p) => {
+  const n = Math.round(p.n);
+  f.rect([0, 0], 10, n, { fill: 'blue', fillOpacity: 0.28, color: 'none' });
+  for (let i = 1; i < 10; i++) {
+    f.line([i, 0], [i, 10], { color: 'muted', width: 0.9 });
+    f.line([0, i], [10, i], { color: 'muted', width: 0.9 });
+  }
+  f.rect([0, 0], 10, 10, { width: 2.2 });
+  f.rect([0, 9], 1, 1, { color: 'red', width: 2.5, fill: 'red', fillOpacity: 0.3 });
+  f.text([0.5, 10], '1\\unit{cm^2}', { anchor: 'n', size: 15, color: 'red', offset: 5 });
+  f.dim([0, 0], [10, 0], '10\\unit{cm} = 1\\unit{dm}', { offset: -0.6, labelAt: 's' });
+  f.dim([10, 0], [10, 10], '10\\unit{cm}', { offset: -0.6, labelAt: 'e' });
+  const tail = n === 10 ? ' = 1\\unit{dm^2}' : '';
+  f.text([6.2, 11.4], n + '\\text{ sor}\\cdot 10 = ' + 10 * n + '\\unit{cm^2}' + tail, { size: 18, color: 'blue' });
+});
+</script>
+
+<div class="box law" data-title="Területegységek">
+$$\begin{aligned} 1\unit{m^2} &= 100\unit{dm^2}, \\ 1\unit{dm^2} &= 100\unit{cm^2}, \\ 1\unit{cm^2} &= 100\unit{mm^2}. \end{aligned}$$
+<p>A lépcső egy foka itt is egy helyiérték (·10), de a területegységek lépcsőjén (7. ábra) két szomszédos egység között <strong>2 fok</strong> van: a szorzó <strong>100</strong>, a tizedesvessző <strong>2 helyet</strong> lép. Az ok: a négyzet mindkét oldalán tízszer annyi kisebb egység fér el, és $10\cdot 10 = 100$.</p>
+</div>
+
+<figure class="fig" id="f-lepcso-terulet"><figcaption>7. ábra. A területegységek lépcsője. Két szomszédos egység között 2 fok van (a kis vonások jelzik a fokokat), ezért a tizedesvessző 2 helyet lép, a szorzó pedig $10\cdot 10 = 100$.</figcaption></figure>
+<script>
+Fig.make('#f-lepcso-terulet', { x: [0, 9.8], y: [-0.4, 5.9], width: 480 }, f => {
+  stairs(f, ['\\mathrm{m^2}', '\\mathrm{dm^2}', '\\mathrm{cm^2}', '\\mathrm{mm^2}'], [2, 2, 2],
+    ['\\cdot 100', '\\cdot 100', '\\cdot 100'], { color: 'orange' });
+  f.text([3.4, 5.25], '\\searrow\\ \\text{lefelé lépve: szorzás}', { anchor: 'e', size: 15 });
+  f.text([3.4, 4.55], '\\nwarrow\\ \\text{felfelé lépve: osztás}', { anchor: 'e', size: 15 });
+});
+</script>
+
+<p>Ha több egységnyit lépünk, a fokok összeadódnak. m²-ről cm²-re (a dm²-en át) $2 + 2 = 4$ fokot lépünk lefelé, a vessző 4 helyet lép: $1\unit{m^2} = 100\cdot 100\unit{cm^2} = 10\,000\unit{cm^2}$. Ellenőrizd: az 1 m oldalú négyzet oldala 100 cm, ezért $100\unit{cm}\cdot 100\unit{cm} = 10\,000\unit{cm^2}$. ✓</p>
+
+<div class="box warn">
+<p>„$1\unit{m} = 100\unit{cm}$, tehát $1\unit{m^2} = 100\unit{cm^2}$.” <strong>Nem!</strong> A 100 cm² csak egy 10 cm × 10 cm-es négyzet, vagyis egy kis csempe. Az 1 m² ennek a százszorosa: $10\,000\unit{cm^2}$.</p>
+</div>
+
+<div class="box note">
+<p><strong>Nagy területek.</strong> A földeket <em>hektárban</em> (ha) mérik: $1\unit{ha}$ egy 100 m × 100 m-es négyzet területe, $10\,000\unit{m^2}$. Az országok, tavak területét $\mathrm{km^2}$-ben adjuk meg: $1\unit{km^2} = 1000\unit{m}\cdot 1000\unit{m} = 1\,000\,000\unit{m^2}$. A Balaton területe kb. 600 km².</p>
+</div>
+
+<div class="box example" data-title="Az asztallap">
+<p>Egy téglalap alakú asztallap 1,2 m hosszú és 0,8 m széles. Mekkora a területe m²-ben, dm²-ben és cm²-ben?</p>
+<p><strong>Megoldás.</strong> $T = 1{,}2\unit{m}\cdot 0{,}8\unit{m} = 0{,}96\unit{m^2}$. Átváltva:</p>
+$$0{,}96\unit{m^2} = 0{,}96\cdot 100\unit{dm^2} = 96\unit{dm^2},$$
+$$96\unit{dm^2} = 96\cdot 100\unit{cm^2} = 9600\unit{cm^2}.$$
+<p><strong>Ellenőrzés másképp:</strong> váltsuk át előbb a hosszúságokat! $1{,}2\unit{m} = 120\unit{cm}$, $0{,}8\unit{m} = 80\unit{cm}$, így $T = 120\unit{cm}\cdot 80\unit{cm} = 9600\unit{cm^2}$. ✓</p>
+</div>
+</section>
+
+<section>
+<h2>Térfogategységek és a liter: miért 1000?</h2>
+<p>A térfogatot egységnyi kockákkal mérjük. Az <strong>1 köbcentiméter</strong> ($1\unit{cm^3}$) az 1 cm élű kocka térfogata, kb. egy kis dobókockáé. A térfogatot $V$-vel jelöljük (a latin <em>volumen</em> szóból). A téglatest térfogata a három él szorzata, ezért a kis 3-as: $\mathrm{cm}\cdot\mathrm{cm}\cdot\mathrm{cm} = \mathrm{cm^3}$.</p>
+<p>Hány $\mathrm{cm^3}$ az $1\unit{dm^3}$? Töltsünk meg egy 10 cm élű dobozt 1 cm-es kockákkal, rétegenként!</p>
+
+<figure class="fig" id="f-kocka"><figcaption>8. ábra. Az 1 dm élű kocka megtöltése 1 cm³-es kockákkal. Egy rétegben $10\cdot 10 = 100$ kis kocka van, és 10 réteg fér el egymás fölött, ezért $1\unit{dm^3} = 1000\unit{cm^3}$. Húzd a csúszkát!</figcaption></figure>
+<script>
+Fig.make('#f-kocka', { x: [-1.0, 19.0], y: [-2.6, 16.3], width: 460,
+  params: { n: { min: 1, max: 10, value: 4, step: 1, label: '\\text{rétegek}', format: v => Math.round(v) + ' réteg' } } }, (f, p) => {
+  const n = Math.round(p.n), k = 0.42;
+  const P = (x, y, z) => [x + k * z, y + k * z];
+  // a teljes doboz körvonala
+  const box = [[P(0, 10, 0), P(10, 10, 0)], [P(0, 10, 0), P(0, 10, 10)], [P(0, 10, 10), P(10, 10, 10)], [P(10, 10, 10), P(10, 10, 0)],
+    [P(10, 10, 10), P(10, n, 10)], [P(0, 10, 0), P(0, n, 0)], [P(10, 10, 0), P(10, n, 0)]];
+  for (const [a, b] of box) f.line(a, b, { color: 'muted', width: 1.4, dash: '5 4' });
+  // a kitöltött rész három látható lapja
+  f.polygon([P(0, 0, 0), P(10, 0, 0), P(10, n, 0), P(0, n, 0)], { fill: 'blue', fillOpacity: 0.28, color: 'none' });
+  f.polygon([P(0, n, 0), P(10, n, 0), P(10, n, 10), P(0, n, 10)], { fill: 'blue', fillOpacity: 0.14, color: 'none' });
+  f.polygon([P(10, 0, 0), P(10, 0, 10), P(10, n, 10), P(10, n, 0)], { fill: 'blue', fillOpacity: 0.42, color: 'none' });
+  const g = { color: 'fg', width: 0.7, opacity: 0.55 };
+  for (let i = 1; i < 10; i++) {
+    f.line(P(i, 0, 0), P(i, n, 0), g); f.line(P(i, n, 0), P(i, n, 10), g);    // elöl és felül, x = állandó
+    f.line(P(0, n, i), P(10, n, i), g); f.line(P(10, 0, i), P(10, n, i), g);   // felül és oldalt, z = állandó
+  }
+  for (let j = 1; j < n; j++) { f.line(P(0, j, 0), P(10, j, 0), g); f.line(P(10, j, 0), P(10, j, 10), g); }
+  const e = { width: 2 };
+  f.polygon([P(0, 0, 0), P(10, 0, 0), P(10, n, 0), P(0, n, 0)], e);
+  f.polyline([P(0, n, 0), P(0, n, 10), P(10, n, 10), P(10, 0, 10), P(10, 0, 0)], e);
+  f.line(P(10, n, 0), P(10, n, 10), e);
+  // méretek
+  f.dim(P(0, 0, 0), P(10, 0, 0), '10\\unit{cm}', { offset: -0.7, labelAt: 's' });
+  f.dim(P(10, 0, 0), P(10, 0, 10), '10\\unit{cm}', { offset: -0.6, labelAt: 'se' });
+  f.dim(P(10, 0, 10), P(10, 10, 10), '10\\unit{cm}', { offset: -0.6, labelAt: 'e' });
+  const tail = n === 10 ? ' = 1\\unit{dm^3}' : '';
+  f.text([9, 15.5], n + '\\text{ réteg}\\cdot 100 = ' + 100 * n + '\\unit{cm^3}' + tail, { size: 18, color: 'blue' });
+});
+</script>
+
+<div class="box law" data-title="Térfogategységek">
+$$\begin{aligned} 1\unit{m^3} &= 1000\unit{dm^3}, \\ 1\unit{dm^3} &= 1000\unit{cm^3}, \\ 1\unit{cm^3} &= 1000\unit{mm^3}. \end{aligned}$$
+<p>A térfogategységek lépcsőjén (9. ábra) két szomszédos egység között <strong>3 fok</strong> van: a szorzó <strong>1000</strong>, a tizedesvessző <strong>3 helyet</strong> lép. Az ok: a kocka mindhárom élén tízszer annyi kisebb egység fér el, és $10\cdot 10\cdot 10 = 1000$.</p>
+</div>
+
+<figure class="fig" id="f-lepcso-terfogat"><figcaption>9. ábra. A térfogategységek lépcsője. Két szomszédos egység között 3 fok van, ezért a tizedesvessző 3 helyet lép, a szorzó pedig $10\cdot 10\cdot 10 = 1000$.</figcaption></figure>
+<script>
+Fig.make('#f-lepcso-terfogat', { x: [0, 9.8], y: [-0.4, 7.85], width: 480 }, f => {
+  stairs(f, ['\\mathrm{m^3}', '\\mathrm{dm^3}', '\\mathrm{cm^3}', '\\mathrm{mm^3}'], [3, 3, 3],
+    ['\\cdot 1000', '\\cdot 1000', '\\cdot 1000']);
+  f.text([3.4, 7.2], '\\searrow\\ \\text{lefelé lépve: szorzás}', { anchor: 'e', size: 15 });
+  f.text([3.4, 6.5], '\\nwarrow\\ \\text{felfelé lépve: osztás}', { anchor: 'e', size: 15 });
+});
+</script>
+
+<p>m³-ről cm³-re (a dm³-en át) $3 + 3 = 6$ fokot lépünk: $1\unit{m^3} = 1000\cdot 1000\unit{cm^3} = 1\,000\,000\unit{cm^3}$. Egy 1 m élű kockába tehát egymillió kis dobókocka férne!</p>
+
+<h3>A liter</h3>
+<p>A folyadékok térfogatát (a poharak, palackok, edények <em>űrtartalmát</em>) általában <strong>literben</strong> (l) adjuk meg. A liter nem új mennyiség, csak egy másik név:</p>
+<div class="box def" data-title="Liter">
+$$1\unit{\;l} = 1\unit{dm^3}.$$
+<p>Egy 10 cm élű kocka alakú dobozba pontosan 1 liter víz fér. A liter elé is írhatunk prefixumot: $1\unit{\;l} = 10\unit{dl} = 100\unit{cl} = 1000\unit{ml}$.</p>
+</div>
+<p>Mivel az 1 liter 1000 ml és 1000 cm³ is, ezért $1\unit{ml} = 1\unit{cm^3}$. Egy köbméterben pedig $1\unit{m^3} = 1000\unit{dm^3} = 1000\unit{\;l}$ van.</p>
+
+<figure class="fig" id="f-liter"><figcaption>10. ábra. A két térfogat-lépcső egymás mellett. Itt is minden sor egy fok (egy helyiérték). A bal oldalon a köbös egységek állnak: két szomszédos között 3 fok van (·1000). A jobb oldalon a liter és prefixumos változatai: köztük 1 fok van (·10). Az egy magasságban álló egységek egyenlők.</figcaption></figure>
+<script>
+Fig.make('#f-liter', { x: [-0.2, 10.6], y: [-0.1, 8.0], width: 480 }, f => {
+  const Y = r => 7.55 - r * 1.2, xl = 2.4, xr = 7.4, bw = 1.8, bh = 0.62;
+  const L = [[0, '1\\unit{m^3}'], [3, '1\\unit{dm^3}'], [6, '1\\unit{cm^3}']];
+  const R = [[0, '1000\\unit{\\;l}'], [3, '1\\unit{\\;l}'], [4, '1\\unit{dl}'], [5, '1\\unit{cl}'], [6, '1\\unit{ml}']];
+  for (const r of [0, 3, 6]) f.line([xl + bw / 2, Y(r)], [xr - bw / 2 - (r ? 0 : 0.3), Y(r)], { color: 'muted', width: 1.2, dash: '4 4' });
+  for (const r of [0, 3, 6]) f.text([(xl + xr) / 2 - 0.1, Y(r)], '=', { size: 22, bg: true });
+  for (let i = 0; i < L.length - 1; i++) {
+    f.arrow([xl, Y(L[i][0]) - bh / 2 - 0.05], [xl, Y(L[i + 1][0]) + bh / 2 + 0.05], { color: 'red', width: 2 });
+    f.text([xl - 0.12, (Y(L[i][0]) + Y(L[i + 1][0])) / 2], '\\cdot 1000', { anchor: 'w', size: 15, color: 'red' });
+  }
+  for (let i = 1; i < R.length - 1; i++) {
+    f.arrow([xr, Y(R[i][0]) - bh / 2 - 0.02], [xr, Y(R[i + 1][0]) + bh / 2 + 0.02], { color: 'red', width: 2, head: 8 });
+    f.text([xr + 0.15, (Y(R[i][0]) + Y(R[i + 1][0])) / 2], '\\cdot 10', { anchor: 'e', size: 15, color: 'red' });
+  }
+  for (const [r, t] of L) f.box([xl, Y(r)], bw, bh, { label: t, fill: 'blue' });
+  R.forEach(([r, t], i) => f.box([xr, Y(r)], bw + (i ? 0 : 0.6), bh, { label: t, fill: 'teal', fillOpacity: i ? 0.2 : 0.08, dash: i ? null : '4 3' }));
+});
+</script>
+
+<div class="box warn">
+<p>„$1\unit{dm^3} = 100\unit{cm^3}$” vagy „$1\unit{m^3} = 100\unit{\;l}$”. <strong>Nem!</strong> A térfogatnál két szomszédos egység között 1000 a szorzó: $1\unit{dm^3} = 1000\unit{cm^3}$, $1\unit{m^3} = 1000\unit{\;l}$. Gondolj arra, hogy egy fürdőkádba kb. 150–200 l víz fér, és egy köbméteres tartály ennél jóval nagyobb.</p>
+</div>
+
+<div class="box example" data-title="Az akvárium">
+<p>Egy téglatest alakú akvárium belső méretei: 50 cm hosszú, 30 cm széles és 40 cm magas. Hány liter víz fér bele?</p>
+<p><strong>Megoldás.</strong> $V = 50\unit{cm}\cdot 30\unit{cm}\cdot 40\unit{cm} = 60\,000\unit{cm^3}$. A literhez dm³-re kell váltanunk. cm³-ről dm³-re 3 fokot lépünk felfelé, tehát 1000-rel osztunk:</p>
+$$\begin{aligned} 60\,000\unit{cm^3} &= 60\,000 : 1000\unit{dm^3} \\ &= 60\unit{dm^3} = 60\unit{\;l}. \end{aligned}$$
+<p><strong>Ellenőrzés másképp:</strong> dm-ben számolva $V = 5\unit{dm}\cdot 3\unit{dm}\cdot 4\unit{dm} = 60\unit{dm^3} = 60\unit{\;l}$. ✓</p>
+</div>
+</section>
+
+<section>
+<h2>Az idő: miért 60?</h2>
+<p>Az idő mértékegységeit mindenki ismeri az óráról:</p>
+$$1\unit{h} = 60\unit{min}, \qquad 1\unit{min} = 60\unit{s},$$
+$$1\unit{nap} = 24\unit{h}.$$
+<p>Itt a h az óra (a latin <em>hora</em> szóból), a min a perc, az s a másodperc jele. Az óra és a másodperc között két lépés van: $1\unit{h} = 60\cdot 60\unit{s} = 3600\unit{s}$.</p>
+
+<figure class="fig" id="f-idolanc"><figcaption>11. ábra. Az időegységek láncolata. Kisebb egység felé szorzunk, nagyobb felé osztunk, de itt a szorzó 24 vagy 60, nem a 10 hatványa.</figcaption></figure>
+<script>
+Fig.make('#f-idolanc', { x: [-0.1, 12.1], y: [-2.0, 2.9], width: 560 }, f => {
+  const X = [1.5, 4.5, 7.5, 10.5], sym = ['\\text{nap}', '\\mathrm{h}', '\\mathrm{min}', '\\mathrm{s}'],
+    word = ['', '\\text{óra}', '\\text{perc}', '\\text{másodperc}'], m = ['24', '60', '60'];
+  const y = 0.45, w = 2.45, h = 1.3;
+  X.forEach((x, i) => {
+    f.box([x, y], w, h, { fill: 'purple', fillOpacity: 0.15 });
+    f.text([x, y + (word[i] ? 0.2 : 0)], sym[i], { size: 21 });
+    if (word[i]) f.text([x, y - 0.33], word[i], { size: 13, color: 'muted' });
+  });
+  for (let i = 0; i < 3; i++) {
+    const c = (X[i] + X[i + 1]) / 2;
+    f.arc([c, y + h / 2], 1.05, 165, 15, { arrow: true, color: 'red', width: 2 });
+    f.text([c, y + h / 2 + 1.05], '\\cdot ' + m[i], { anchor: 'n', size: 16, color: 'red', offset: 5 });
+    f.arc([c, y - h / 2], 1.05, -15, -165, { arrow: true, color: 'blue', width: 2 });
+    f.text([c, y - h / 2 - 1.05], '{:}\\,' + m[i], { anchor: 's', size: 16, color: 'blue', offset: 5 });
+  }
+});
+</script>
+
+<p>Az időnél tehát <strong>nem tologathatjuk a tizedesvesszőt</strong>, hanem tényleg 60-nal (vagy 24-gyel) kell szoroznunk vagy osztanunk.</p>
+
+<div class="box history">
+<p><strong>Miért éppen 60?</strong> Az ókori Mezopotámiában, kb. 4000 éve, a babiloni csillagászok 60-as számrendszerben számoltak. Tőlük örököltük az órát, a percet, a másodpercet és a kör 360 fokát is. A 60 nagyon „barátságos” szám: osztható 2-vel, 3-mal, 4-gyel, 5-tel, 6-tal, 10-zel, 12-vel, 15-tel, 20-szal és 30-cal. Ezért a fél, a harmad és a negyed óra is egész számú perc (30, 20, 15 perc).</p>
+<p>A francia forradalom idején, 1793-ban megpróbálták bevezetni a tízes időt: a nap 10 órából, az óra 100 percből, a perc 100 másodpercből állt volna. Az emberek azonban nem szokták meg, és másfél év múlva visszatértek a régi órához.</p>
+</div>
+
+<h3>Óra tizedes törttel</h3>
+<p>Az időt gyakran tizedes törttel adjuk meg, például „1,5 óra”. Ilyenkor vigyázni kell, mert egy órában 60 perc van, nem 100!</p>
+
+<figure class="fig" id="f-ora"><figcaption>12. ábra. Perc és tizedes tört óra. Húzd a csúszkát! A számegyenes fölött percek, alatta órák állnak: 6 perc éppen 0,1 óra, 30 perc 0,5 óra. Állítsd a csúszkát 15 percre: a negyed óra 0,25 óra.</figcaption></figure>
+<script>
+Fig.make('#f-ora', { x: [-6.6, 6.9], y: [-4.5, 3.15], width: 540,
+  params: { m: { min: 0, max: 60, value: 20, step: 1, label: 't', unit: 'min' } } }, (f, p) => {
+  const V = Fig.V, m = Math.round(p.m), C = [0, 0.95], R = 1.95;
+  // óralap a kitöltött résszel
+  if (m > 0) {
+    const pts = [C];
+    for (let i = 0; i <= 60; i++) pts.push(V.add(C, V.polar(R, 90 - 6 * m * i / 60)));
+    f.polygon(pts, { fill: 'orange', fillOpacity: 0.35, color: 'none' });
+  }
+  f.circle(C, R, { width: 2.2 });
+  for (let i = 0; i < 60; i++) {
+    const a = 90 - 6 * i, big = i % 5 === 0;
+    f.line(V.add(C, V.polar(R * (big ? 0.84 : 0.92), a)), V.add(C, V.polar(R, a)), { width: big ? 1.8 : 0.8 });
+  }
+  for (const [i, t] of [[0, '60'], [15, '15'], [30, '30'], [45, '45']]) f.text(V.add(C, V.polar(R * 0.66, 90 - 6 * i)), t, { size: 14 });
+  f.line(C, V.add(C, V.polar(R * 0.85, 90 - 6 * m)), { width: 2.5, color: 'red' });
+  f.point(C, { r: 4 });
+  // kettős számegyenes
+  const x0 = -5.6, x1 = 4.9, y = -2.2, X = t => x0 + (x1 - x0) * t / 60;
+  f.rect([x0, y - 0.2], x1 - x0, 0.4, { fill: 'gray', fillOpacity: 0.12, width: 1.2 });
+  if (m > 0) f.rect([x0, y - 0.2], X(m) - x0, 0.4, { fill: 'orange', fillOpacity: 0.6, color: 'none' });
+  for (let i = 0; i <= 10; i++) {
+    const x = X(6 * i);
+    f.line([x, y - 0.32], [x, y + 0.32], { width: 1.3 });
+    f.text([x, y + 0.32], String(6 * i), { anchor: 'n', size: 13, offset: 4 });
+    f.text([x, y - 0.32], num(i / 10), { anchor: 's', size: 13, offset: 4 });
+  }
+  f.text([x1 + 0.35, y + 0.55], '\\text{perc}', { anchor: 'e', size: 13, color: 'muted' });
+  f.text([x1 + 0.35, y - 0.55], '\\text{óra}', { anchor: 'e', size: 13, color: 'muted' });
+  f.point([X(m), y], { r: 5, color: 'red' });
+  const hh = m / 60, exact = Math.abs(hh * 1000 - Math.round(hh * 1000)) < 1e-9;
+  f.text([0, -3.95], m + '\\unit{min} = ' + m + ' : 60\\unit{h} ' + (exact ? '= ' + num(hh) : '\\approx ' + num(Math.round(hh * 100) / 100)) + '\\unit{h}', { size: 18 });
+});
+</script>
+
+<div class="box law" data-title="Óra és perc">
+<ul>
+<li>Órából percbe: <strong>szorzunk 60-nal</strong>. Például $1{,}5\unit{h} = 1{,}5\cdot 60\unit{min} = 90\unit{min}$, azaz 1 óra 30 perc.</li>
+<li>Percből órába: <strong>osztunk 60-nal</strong>. Például $45\unit{min} = 45 : 60\unit{h} = 0{,}75\unit{h}$.</li>
+</ul>
+</div>
+
+<div class="box warn">
+<p>„1,5 óra = 1 óra 50 perc” vagy „20 perc = 0,2 óra”. <strong>Nem!</strong> A 0,5 óra fél óra, vagyis 30 perc. A 0,2 óra pedig $0{,}2\cdot 60 = 12$ perc. A 20 perc az óra harmada: $20 : 60\approx 0{,}33$ óra.</p>
+</div>
+
+<div class="box example" data-title="Időátváltások">
+<p>a) $2{,}25\unit{h} = {?}\unit{min}$, b) $1\unit{h}\ 40\unit{min} = {?}\unit{s}$, c) $500\unit{s} = {?}\unit{min}\ {?}\unit{s}$.</p>
+<details class="solution">
+<p>a) $2{,}25\unit{h} = 2{,}25\cdot 60\unit{min} = 135\unit{min}$, azaz 2 óra 15 perc.</p>
+<p>b) Előbb percbe: $1\unit{h}\ 40\unit{min} = 60\unit{min} + 40\unit{min} = 100\unit{min}$. Aztán másodpercbe: $100\cdot 60\unit{s} = 6000\unit{s}$.</p>
+<p>c) Hányszor van meg a 60 az 500-ban? $8\cdot 60 = 480$, és $500 - 480 = 20$, vagyis $500 = 8\cdot 60 + 20$: a 60 nyolcszor van meg benne, és 20 marad. Tehát $500\unit{s} = 8\unit{min}\ 20\unit{s}$.</p>
+</details>
+</div>
+</section>
+
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li>A <strong>10 hatványaival</strong> (10, 100, 1000…) úgy szorzunk, hogy a tizedesvesszőt annyi hellyel toljuk <strong>jobbra</strong>, ahány nulla van a szorzóban. Osztáskor <strong>balra</strong> toljuk.</li>
+<li>A <strong>prefixumok</strong>: mega (M) = milliószoros, kilo (k) = ezerszeres, deci (d) = tized, centi (c) = század, milli (m) = ezred rész. (Deka: hivatalos jele da, de a hétköznapokban dkg-ot írunk; tízszeres.)</li>
+<li>Az <strong>átváltási szorzó</strong> megmondja, hány kisebb egység van egy nagyobban. Átváltáskor az egység helyére beírjuk, amennyit ér: $2{,}4\unit{km} = 2{,}4\cdot 1000\unit{m}$.</li>
+<li>A <strong>prefixum-lépcső</strong> egy foka mindig egy helyiérték (·10): ahány fokot lépünk, annyi helyet lép a tizedesvessző. A területnél két szomszédos egység között 2, a térfogatnál 3 fok van.</li>
+<li><strong>Kisebb egység – nagyobb mérőszám.</strong> Mindig ellenőrizd józan ésszel, hogy jó irányba váltottál-e!</li>
+</ul>
+<table>
+<tr><th>mennyiség</th><th>átváltások</th><th>szorzó a szomszédos egységek között</th></tr>
+<tr><td>hosszúság</td><td>$1\unit{km} = 1000\unit{m}$<br>$1\unit{m} = 10\unit{dm} = 100\unit{cm}$<br>$1\unit{cm} = 10\unit{mm}$</td><td>·10 (km és m között ·1000)</td></tr>
+<tr><td>tömeg</td><td>$1\unit{t} = 1000\unit{kg}$<br>$1\unit{kg} = 100\unit{dkg} = 1000\unit{g}$<br>$1\unit{g} = 1000\unit{mg}$</td><td>·10, ·100 vagy ·1000</td></tr>
+<tr><td>terület</td><td>$1\unit{m^2} = 100\unit{dm^2}$<br>$1\unit{dm^2} = 100\unit{cm^2}$<br>$1\unit{cm^2} = 100\unit{mm^2}$</td><td>·100 (2 fok)</td></tr>
+<tr><td>térfogat</td><td>$1\unit{m^3} = 1000\unit{dm^3}$<br>$1\unit{dm^3} = 1000\unit{cm^3}$</td><td>·1000 (3 fok)</td></tr>
+<tr><td>űrtartalom</td><td>$1\unit{\;l} = 1\unit{dm^3}$<br>$1\unit{\;l} = 10\unit{dl} = 1000\unit{ml}$<br>$1\unit{ml} = 1\unit{cm^3}$</td><td>·10 (1 fok)</td></tr>
+<tr><td>idő</td><td>$1\unit{nap} = 24\unit{h}$<br>$1\unit{h} = 60\unit{min}$<br>$1\unit{min} = 60\unit{s}$<br>$1\unit{h} = 3600\unit{s}$</td><td>·24, ·60</td></tr>
+</table>
+</section>
+
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="Hosszúságok">
+<p>Váltsd át! a) $4{,}5\unit{km} = {?}\unit{m}$, b) $36\unit{cm} = {?}\unit{m}$, c) $7{,}2\unit{cm} = {?}\unit{mm}$, d) $2500\unit{mm} = {?}\unit{m}$.</p>
+<div class="check" data-answer="4500" data-tol="0.1%" data-unit="\mathrm{m}" data-label="a)"></div>
+<div class="check" data-answer="0.36" data-tol="0.1%" data-unit="\mathrm{m}" data-label="b)"></div>
+<div class="check" data-answer="72" data-tol="0.1%" data-unit="\mathrm{mm}" data-label="c)"></div>
+<div class="check" data-answer="2.5" data-tol="0.1%" data-unit="\mathrm{m}" data-label="d)"></div>
+<details class="hint"><p>Nézd meg a 3. ábra lépcsőjét: hány fokot lépsz, és melyik irányba?</p></details>
+<details class="solution">
+<p>a) $4{,}5\unit{km} = 4{,}5\cdot 1000\unit{m} = 4500\unit{m}$.</p>
+<p>b) $36\unit{cm} = 36 : 100\unit{m} = 0{,}36\unit{m}$.</p>
+<p>c) $7{,}2\unit{cm} = 7{,}2\cdot 10\unit{mm} = 72\unit{mm}$.</p>
+<p>d) $2500\unit{mm} = 2500 : 1000\unit{m} = 2{,}5\unit{m}$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Tömegek">
+<p>Váltsd át! a) $2{,}5\unit{kg} = {?}\unit{g}$, b) $750\unit{g} = {?}\unit{kg}$, c) $30\unit{dkg} = {?}\unit{g}$, d) $0{,}4\unit{g} = {?}\unit{mg}$.</p>
+<div class="check" data-answer="2500" data-tol="0.1%" data-unit="\mathrm{g}" data-label="a)"></div>
+<div class="check" data-answer="0.75" data-tol="0.1%" data-unit="\mathrm{kg}" data-label="b)"></div>
+<div class="check" data-answer="300" data-tol="0.1%" data-unit="\mathrm{g}" data-label="c)"></div>
+<div class="check" data-answer="400" data-tol="0.1%" data-unit="\mathrm{mg}" data-label="d)"></div>
+<details class="hint"><p>A 4. ábra lépcsője segít: kg → g: ·1000, dkg → g: ·10, g → mg: ·1000.</p></details>
+<details class="solution">
+<p>a) $2{,}5\unit{kg} = 2{,}5\cdot 1000\unit{g} = 2500\unit{g}$.</p>
+<p>b) $750\unit{g} = 750 : 1000\unit{kg} = 0{,}75\unit{kg}$.</p>
+<p>c) $30\unit{dkg} = 30\cdot 10\unit{g} = 300\unit{g}$.</p>
+<p>d) $0{,}4\unit{g} = 0{,}4\cdot 1000\unit{mg} = 400\unit{mg}$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Űrtartalom">
+<p>Váltsd át! a) $1{,}5\unit{\;l} = {?}\unit{dl}$, b) $250\unit{ml} = {?}\unit{\;l}$, c) $3\unit{dl} = {?}\unit{ml}$.</p>
+<div class="check" data-answer="15" data-tol="0.1%" data-unit="\mathrm{dl}" data-label="a)"></div>
+<div class="check" data-answer="0.25" data-tol="0.1%" data-unit="\mathrm{l}" data-label="b)"></div>
+<div class="check" data-answer="300" data-tol="0.1%" data-unit="\mathrm{ml}" data-label="c)"></div>
+<details class="hint"><p>$1\unit{\;l} = 10\unit{dl} = 100\unit{cl} = 1000\unit{ml}$; a dl és a ml között 2 fok van.</p></details>
+<details class="solution">
+<p>a) $1{,}5\unit{\;l} = 1{,}5\cdot 10\unit{dl} = 15\unit{dl}$.</p>
+<p>b) $250\unit{ml} = 250 : 1000\unit{\;l} = 0{,}25\unit{\;l}$ (negyed liter).</p>
+<p>c) $1\unit{dl} = 100\unit{ml}$, tehát $3\unit{dl} = 3\cdot 100\unit{ml} = 300\unit{ml}$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Területek">
+<p>Váltsd át! a) $3\unit{m^2} = {?}\unit{dm^2}$, b) $450\unit{cm^2} = {?}\unit{dm^2}$, c) $2\unit{cm^2} = {?}\unit{mm^2}$, d) $0{,}5\unit{m^2} = {?}\unit{cm^2}$.</p>
+<div class="check" data-answer="300" data-tol="0.1%" data-unit="\mathrm{dm^2}" data-label="a)"></div>
+<div class="check" data-answer="4.5" data-tol="0.1%" data-unit="\mathrm{dm^2}" data-label="b)"></div>
+<div class="check" data-answer="200" data-tol="0.1%" data-unit="\mathrm{mm^2}" data-label="c)"></div>
+<div class="check" data-answer="5000" data-tol="0.1%" data-unit="\mathrm{cm^2}" data-label="d)"></div>
+<details class="hint"><p>A területnél két szomszédos egység között 2 fok van: ·100, a vessző 2 helyet lép (7. ábra). A d) részben m²-ről a dm²-en át cm²-re lépsz, ez 4 fok: ·10&nbsp;000.</p></details>
+<details class="solution">
+<p>a) $3\unit{m^2} = 3\cdot 100\unit{dm^2} = 300\unit{dm^2}$.</p>
+<p>b) $450\unit{cm^2} = 450 : 100\unit{dm^2} = 4{,}5\unit{dm^2}$.</p>
+<p>c) $2\unit{cm^2} = 2\cdot 100\unit{mm^2} = 200\unit{mm^2}$.</p>
+<p>d) $1\unit{m^2} = 10\,000\unit{cm^2}$, tehát $0{,}5\unit{m^2} = 0{,}5\cdot 10\,000\unit{cm^2} = 5000\unit{cm^2}$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Térfogatok">
+<p>Váltsd át! a) $2\unit{dm^3} = {?}\unit{cm^3}$, b) $500\unit{cm^3} = {?}\unit{\;l}$, c) $0{,}75\unit{m^3} = {?}\unit{\;l}$, d) $2{,}5\unit{\;l} = {?}\unit{cm^3}$.</p>
+<div class="check" data-answer="2000" data-tol="0.1%" data-unit="\mathrm{cm^3}" data-label="a)"></div>
+<div class="check" data-answer="0.5" data-tol="0.1%" data-unit="\mathrm{l}" data-label="b)"></div>
+<div class="check" data-answer="750" data-tol="0.1%" data-unit="\mathrm{l}" data-label="c)"></div>
+<div class="check" data-answer="2500" data-tol="0.1%" data-unit="\mathrm{cm^3}" data-label="d)"></div>
+<details class="hint"><p>Térfogatnál két szomszédos egység között 3 fok van: ·1000 (9. ábra). Ne feledd: $1\unit{\;l} = 1\unit{dm^3}$ és $1\unit{ml} = 1\unit{cm^3}$.</p></details>
+<details class="solution">
+<p>a) $2\unit{dm^3} = 2\cdot 1000\unit{cm^3} = 2000\unit{cm^3}$.</p>
+<p>b) $500\unit{cm^3} = 500 : 1000\unit{dm^3} = 0{,}5\unit{dm^3} = 0{,}5\unit{\;l}$.</p>
+<p>c) $0{,}75\unit{m^3} = 0{,}75\cdot 1000\unit{dm^3} = 750\unit{dm^3} = 750\unit{\;l}$.</p>
+<p>d) $2{,}5\unit{\;l} = 2{,}5\unit{dm^3} = 2{,}5\cdot 1000\unit{cm^3} = 2500\unit{cm^3}$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Idők">
+<p>Váltsd át! a) $2{,}5\unit{h} = {?}\unit{min}$, b) $180\unit{s} = {?}\unit{min}$, c) $1\unit{h}\ 20\unit{min} = {?}\unit{s}$, d) $0{,}1\unit{h} = {?}\unit{min}$.</p>
+<div class="check" data-answer="150" data-tol="0.1%" data-unit="\mathrm{min}" data-label="a)"></div>
+<div class="check" data-answer="3" data-tol="0.1%" data-unit="\mathrm{min}" data-label="b)"></div>
+<div class="check" data-answer="4800" data-tol="0.1%" data-unit="\mathrm{s}" data-label="c)"></div>
+<div class="check" data-answer="6" data-tol="0.1%" data-unit="\mathrm{min}" data-label="d)"></div>
+<details class="hint"><p>Itt 60-nal kell szorozni vagy osztani, nem 10-zel vagy 100-zal!</p></details>
+<details class="solution">
+<p>a) $2{,}5\unit{h} = 2{,}5\cdot 60\unit{min} = 150\unit{min}$.</p>
+<p>b) $180\unit{s} = 180 : 60\unit{min} = 3\unit{min}$.</p>
+<p>c) $1\unit{h}\ 20\unit{min} = 80\unit{min} = 80\cdot 60\unit{s} = 4800\unit{s}$.</p>
+<p>d) $0{,}1\unit{h} = 0{,}1\cdot 60\unit{min} = 6\unit{min}$ (lásd a 12. ábrát).</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Mi a hiba?">
+<p>Peti a házi feladatában ezeket írta. Mindegyikben rossz a mértékegység. Mi lehet a helyes?</p>
+<p>a) A tanterem ajtaja 210 mm magas. b) Egy alma tömege 15 kg. c) Egy pohárba 2 l üdítő fér. d) A füzetem egy lapjának területe kb. 6 m².</p>
+<details class="hint"><p>Gondolj valós tárgyakra! Mekkora 21 cm? Mennyi 15 kg (hány kiló krumpli)? Mennyi víz fér egy kis pohárba? Mekkora egy 1 m × 1 m-es négyzet?</p></details>
+<details class="solution">
+<p>a) $210\unit{mm} = 21\unit{cm}$, ez egy vonalzó hossza. Az ajtó 210 <strong>cm</strong> = 2,1 m magas.</p>
+<p>b) 15 kg egy nagy zsák krumpli. Az alma tömege 15 <strong>dkg</strong> = 150 g.</p>
+<p>c) 2 l egy nagy palack. Egy pohárba 2 <strong>dl</strong> = 200 ml fér.</p>
+<p>d) A füzetlap kb. 21 cm × 30 cm, a területe kb. $630\unit{cm^2}$, azaz kb. 6 <strong>dm²</strong>. A 6 m² egy kisebb szoba alapterülete!</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Sorrend">
+<p>Állítsd növekvő sorrendbe a következő hosszúságokat: 0,4 km; 4200 cm; 380 dm; 41&nbsp;000 mm.</p>
+<details class="hint"><p>Váltsd át mindegyiket ugyanarra az egységre, például méterre!</p></details>
+<details class="solution">
+<p>Méterben: $0{,}4\unit{km} = 400\unit{m}$, $4200\unit{cm} = 42\unit{m}$, $380\unit{dm} = 38\unit{m}$, $41\,000\unit{mm} = 41\unit{m}$.</p>
+<p>A sorrend: $380\unit{dm} \lt 41\,000\unit{mm} \lt 4200\unit{cm} \lt 0{,}4\unit{km}$. A legkisebb mérőszámú (0,4) a leghosszabb, mert a legnagyobb egységben van megadva!</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Túraútvonal">
+<p>Egy túraútvonal három szakaszból áll: 2,4 km, 850 m és 15&nbsp;000 cm. Milyen hosszú az egész útvonal kilométerben?</p>
+<div class="check" data-answer="3.4" data-tol="0.1%" data-unit="\mathrm{km}" data-label="s ="></div>
+<details class="hint"><p>Összeadni csak azonos egységeket lehet. Válts mindent méterre, add össze, majd válts kilométerre!</p></details>
+<details class="solution">
+<p>$2{,}4\unit{km} = 2400\unit{m}$, $15\,000\unit{cm} = 15\,000 : 100\unit{m} = 150\unit{m}$.</p>
+$$\begin{aligned} &2400\unit{m} + 850\unit{m} + 150\unit{m} \\ &= 3400\unit{m} = 3{,}4\unit{km}. \end{aligned}$$
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Járólap">
+<p>Egy 4 m hosszú és 3,6 m széles szoba padlóját 20 cm × 20 cm-es négyzet alakú járólapokkal burkolják. a) Hány m² a padló? b) Hány járólap kell?</p>
+<div class="check" data-answer="14.4" data-tol="0.1%" data-unit="\mathrm{m^2}" data-label="a)"></div>
+<div class="check" data-answer="360" data-tol="0.1%" data-unit="\text{db}" data-label="b)"></div>
+<details class="hint"><p>Számold ki egy járólap területét, és váltsd át mindkét területet ugyanarra az egységre (például dm²-re)!</p></details>
+<details class="solution">
+<p>a) $T = 4\unit{m}\cdot 3{,}6\unit{m} = 14{,}4\unit{m^2}$.</p>
+<p>b) Egy járólap: $20\unit{cm}\cdot 20\unit{cm} = 400\unit{cm^2} = 4\unit{dm^2}$. A padló: $14{,}4\unit{m^2} = 1440\unit{dm^2}$. A járólapok száma: $1440 : 4 = 360$.</p>
+<p><strong>Ellenőrzés másképp:</strong> a hosszabb fal mentén $400\unit{cm} : 20\unit{cm} = 20$, a rövidebb mentén $360\unit{cm} : 20\unit{cm} = 18$ lap fér el, és $20\cdot 18 = 360$. ✓</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="A nagy akvárium">
+<p>Egy akvárium belső méretei: 80 cm × 35 cm × 45 cm. a) Hány liter víz fér bele? b) Hány 1,5 literes palackkal lehet megtölteni?</p>
+<div class="check" data-answer="126" data-tol="0.1%" data-unit="\mathrm{l}" data-label="a)"></div>
+<div class="check" data-answer="84" data-tol="0.1%" data-unit="\text{db}" data-label="b)"></div>
+<details class="hint"><p>Számolj dm-ben: 80 cm = 8 dm, … Ekkor a térfogat rögtön dm³-ben, azaz literben jön ki.</p></details>
+<details class="solution">
+<p>a) $V = 8\unit{dm}\cdot 3{,}5\unit{dm}\cdot 4{,}5\unit{dm} = 126\unit{dm^3} = 126\unit{\;l}$. (cm-ben: $80\cdot 35\cdot 45 = 126\,000\unit{cm^3}$, és $126\,000 : 1000 = 126$. ✓)</p>
+<p>b) $126 : 1{,}5 = 84$ palack.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="A mozi">
+<p>Egy film 138 perces, és 19:45-kor kezdődik. a) Hány óra hosszú a film tizedes törttel? b) Mikor lesz vége?</p>
+<div class="check" data-answer="2.3" data-tol="0.1%" data-unit="\mathrm{h}" data-label="a)"></div>
+<details class="hint"><p>138 percben hány egész óra van, és mennyi marad? A tizedes törthöz oszd el a percet 60-nal.</p></details>
+<details class="solution">
+<p>a) $138\unit{min} = 138 : 60\unit{h} = 2{,}3\unit{h}$. (Nem 1,38 óra, és nem is 2,38 óra!)</p>
+<p>b) $138 = 2\cdot 60 + 18$, tehát a film 2 óra 18 perces. 19:45 + 2 óra = 21:45, és még 18 perc: 21:45 + 15 perc = 22:00, + 3 perc = <strong>22:03</strong>.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="A csöpögő csap">
+<p>Egy rosszul elzárt csapból másodpercenként egy csepp víz csöppen. Egy csepp térfogata kb. 0,05 ml. Hány liter víz folyik el így egy nap alatt?</p>
+<div class="check" data-answer="4.32" data-tol="0.5%" data-unit="\mathrm{l}" data-label="V ="></div>
+<details class="hint"><p>Először számold ki, hány másodperc egy nap: $1\unit{nap} = 24\unit{h}$, $1\unit{h} = 3600\unit{s}$.</p></details>
+<details class="solution">
+<p>Egy nap: $24\cdot 3600\unit{s} = 86\,400\unit{s}$, tehát $86\,400$ csepp esik le.</p>
+<p>A térfogatuk: $86\,400\cdot 0{,}05\unit{ml} = 4320\unit{ml}$. (A $0{,}05$-tel szorzás: szorzunk 5-tel, majd osztunk 100-zal: $86\,400\cdot 5 = 432\,000$, és $432\,000 : 100 = 4320$.)</p>
+<p>Literben: $4320\unit{ml} = 4320 : 1000\unit{\;l} = 4{,}32\unit{\;l}$. Ez naponta majdnem három nagy palacknyi víz!</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Kockák sorban">
+<p>Egy 1 m élű kockát feldarabolunk 1 cm élű kis kockákra, majd a kis kockákat szorosan egymás mellé, egy sorba rakjuk. Milyen hosszú lesz a sor kilométerben?</p>
+<div class="check" data-answer="10" data-tol="0.1%" data-unit="\mathrm{km}" data-label="\ell ="></div>
+<details class="hint"><p>Hány cm³-es kocka van egy m³-ben? Mindegyik 1 cm-rel hosszabbítja a sort.</p></details>
+<details class="solution">
+<p>$1\unit{m^3} = 1\,000\,000\unit{cm^3}$, tehát egymillió kis kockánk van. Egy sorban ezek $1\,000\,000\unit{cm}$ hosszút adnak.</p>
+$$\begin{aligned} 1\,000\,000\unit{cm} &= 1\,000\,000 : 100\unit{m} \\ &= 10\,000\unit{m} = 10\unit{km}. \end{aligned}$$
+<p>Egy asztalnyi kockából egy 10 km-es sor lesz! Ez is mutatja, milyen hatalmas a különbség a cm³ és a m³ között.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="5" data-title="Esőmérés">
+<p>Az időjárás-jelentésben azt hallod: „25 mm csapadék hullott”. Ez azt jelenti, hogy ha a víz nem folyna el és nem szivárogna be a talajba, akkor 25 mm magas vízréteg borítaná a vízszintes talajt. a) Hány liter víz esik 1 m²-re, ha 1 mm csapadék hullik? b) Hány liter esővíz gyűlik össze egy 50 m² alapterületű ház tetejéről 25 mm csapadéknál? Hány m³ ez?</p>
+<div class="check" data-answer="1" data-tol="0.1%" data-unit="\mathrm{l}" data-label="a)"></div>
+<div class="check" data-answer="1250" data-tol="0.1%" data-unit="\mathrm{l}" data-label="b)"></div>
+<details class="hint"><p>A vízréteg egy nagyon lapos téglatest. Számolj dm-ben: $1\unit{m} = 10\unit{dm}$, $1\unit{mm} = 0{,}01\unit{dm}$. A tetőnél a víz alapterülete a ház alapterülete.</p></details>
+<details class="solution">
+<p>a) A vízréteg egy 1 m × 1 m alapú, 1 mm magas téglatest. dm-ben: $10\unit{dm}\cdot 10\unit{dm}\cdot 0{,}01\unit{dm} = 1\unit{dm^3} = 1\unit{\;l}$. Tehát <strong>1 mm csapadék = 1 liter víz minden négyzetméteren</strong>.</p>
+<p>b) 25 mm csapadéknál 1 m²-re 25 l jut, 50 m²-re $50\cdot 25\unit{\;l} = 1250\unit{\;l}$. Köbméterben: $1250\unit{\;l} = 1250\unit{dm^3} = 1250 : 1000\unit{m^3} = 1{,}25\unit{m^3}$.</p>
+</details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

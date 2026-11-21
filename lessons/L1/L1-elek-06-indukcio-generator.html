@@ -1,0 +1,783 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elektromágneses indukció, generátor, transzformátor</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// számformázás tizedesvesszővel: TeX-be (hu) és csúszka-kijelzőbe (huT)
+function hu(x, d) { return x.toFixed(d).replace('.', '{,}'); }
+function huT(x, d) { return x.toFixed(d).replace('.', ','); }
+
+// rúdmágnes: c középpont, ang = az északi (É) vég iránya fokban, L hossz, H vastagság
+function magnet(f, c, ang, L, H, o = {}) {
+  const V = Fig.V, d = V.polar(1, ang), n = V.perp(d);
+  const P = (s, k) => V.add(c, V.add(V.mul(d, s), V.mul(n, k)));
+  f.polygon([P(-L / 2, H / 2), P(0, H / 2), P(0, -H / 2), P(-L / 2, -H / 2)], { fill: 'blue', fillOpacity: 0.45, width: 1.6 });
+  f.polygon([P(0, H / 2), P(L / 2, H / 2), P(L / 2, -H / 2), P(0, -H / 2)], { fill: 'red', fillOpacity: 0.45, width: 1.6 });
+  if (o.letters !== false) {
+    f.text(P(-L / 4, 0), '\\text{D}', { size: o.size || 15 });
+    f.text(P(L / 4, 0), '\\text{É}', { size: o.size || 15 });
+  }
+}
+
+// tekercs csavarvonalként az a→b tengely mentén, R sugárral, n menettel.
+// part: 'back' (a tekercs hátsó, takart fele) vagy 'front' (elülső fele).
+// A tekercs az a - R·perp(t) pontban kezdődik és a b - R·perp(t) pontban végződik.
+function coil(f, a, b, R, n, part, o = {}) {
+  const V = Fig.V, t = V.norm(V.sub(b, a)), L = V.len(V.sub(b, a)), nr = V.perp(t);
+  const e = o.e != null ? o.e : Math.min(0.22, 0.6 * L / n);
+  for (let i = 0; i < n; i++) {
+    const s0 = i / n, sm = (i + 0.5) / n, s1 = (i + 1) / n, pts = [];
+    for (let k = 0; k <= 18; k++) {
+      const ph = (part === 'front' ? -90 + 10 * k : 90 + 10 * k) * Math.PI / 180;
+      const s = part === 'front' ? s0 + (sm - s0) * (1 + Math.sin(ph)) / 2 : sm + (s1 - sm) * (1 - Math.sin(ph)) / 2;
+      pts.push(V.add(a, V.add(V.mul(t, L * s + e * Math.cos(ph)), V.mul(nr, R * Math.sin(ph)))));
+    }
+    f.polyline(pts, part === 'front' ? { color: 'brown', width: o.width || 2.2 } : { color: 'brown', width: (o.width || 2.2) * 0.8, opacity: 0.4 });
+  }
+}
+
+// középállású érzékeny árammérő: c középpont, r sugár, defl = a mutató kitérése fokban (+ jobbra)
+function galvo(f, c, r, defl) {
+  const V = Fig.V, pv = V.add(c, [0, -0.5 * r]);
+  f.circle(c, r, { width: 1.8, fill: 'fill' });
+  f.arc(pv, 1.12 * r, 38, 142, { width: 1.2, color: 'muted' });
+  for (const a of [40, 65, 90, 115, 140]) {
+    const k = a === 90 ? 0.9 : 0.98;
+    f.line(V.add(pv, V.polar(k * r, a)), V.add(pv, V.polar(1.12 * r, a)), { width: a === 90 ? 1.8 : 1.2, color: a === 90 ? 'fg' : 'muted' });
+  }
+  const dd = Math.max(-52, Math.min(52, defl));
+  f.line(pv, V.add(pv, V.polar(1.08 * r, 90 - dd)), { color: 'red', width: 2.2 });
+  f.point(pv, { r: 3.5 });
+}
+// transzformátor zárt vasmaggal (7. és 8. ábra). lamp = true: a szekunder körben izzó van, és a
+// vezetékek vastagsága az áramerősséget jelzi (w1, w2 px); egyébként voltmérő.
+function trafo(f, N1, N2, o = {}) {
+  const k1 = N1 / 100, k2 = N2 / 100, R = 0.6;
+  const h1 = Math.min(3.4, 0.36 * k1), h2 = Math.min(3.4, 0.36 * k2);
+  const w1 = { width: o.w1 || 1.8 }, w2 = { width: o.w2 || 1.8 };
+  f.wire([[-2.65 - R, h1 / 2], [-4.3, h1 / 2], [-4.3, 1.9], [-5.4, 1.9], [-5.4, 1.7]], w1);
+  f.wire([[-2.65 - R, -h1 / 2], [-4.3, -h1 / 2], [-4.3, -1.9], [-5.4, -1.9], [-5.4, -1.7]], w1);
+  f.source([-5.4, 1.7], [-5.4, -1.7]);
+  f.wire([[2.65 + R, h2 / 2], [4.3, h2 / 2], [4.3, 1.9], [5.4, 1.9], [5.4, 1.7]], w2);
+  f.wire([[2.65 + R, -h2 / 2], [4.3, -h2 / 2], [4.3, -1.9], [5.4, -1.9], [5.4, -1.7]], w2);
+  if (o.lamp) {
+    f.circle([5.4, 0], 0.6, { color: 'none', fill: 'yellow', fillOpacity: 0.55 });
+    f.lamp([5.4, 1.7], [5.4, -1.7]);
+    f.text([5.4, 0], '\\text{izzó}', { anchor: 'e', size: 13, offset: 26 });
+  } else f.meter([5.4, 1.7], [5.4, -1.7], 'V');
+  // tekercsek hátsó fele, vasmag, elülső fele
+  coil(f, [-2.65, h1 / 2], [-2.65, -h1 / 2], R, k1, 'back', { e: 0.1, width: 2 });
+  coil(f, [2.65, -h2 / 2], [2.65, h2 / 2], R, k2, 'back', { e: 0.1, width: 2 });
+  for (const r of [[-3, -2.3, 0.7, 4.6], [2.3, -2.3, 0.7, 4.6], [-2.3, 1.6, 4.6, 0.7], [-2.3, -2.3, 4.6, 0.7]])
+    f.rect([r[0], r[1]], r[2], r[3], { fill: 'gray', fillOpacity: 0.45, width: 0, color: 'none' });
+  f.rect([-3, -2.3], 6, 4.6, { width: 1.4 }); f.rect([-2.3, -1.6], 4.6, 3.2, { width: 1.4 });
+  coil(f, [-2.65, h1 / 2], [-2.65, -h1 / 2], R, k1, 'front', { e: 0.1, width: 2 });
+  coil(f, [2.65, -h2 / 2], [2.65, h2 / 2], R, k2, 'front', { e: 0.1, width: 2 });
+  f.text([0, 2.3], '\\text{vasmag}', { anchor: 'n', size: 13 });
+  f.text([-1.95, 0], '\\text{primer}', { anchor: 'e', size: 13, offset: 3 });
+  f.text([1.95, 0], '\\text{szekunder}', { anchor: 'w', size: 13, offset: 3 });
+  f.text([-4.4, -2.95], 'N_1 = ' + N1, { size: 15 });
+  f.text([4.4, -2.95], 'N_2 = ' + N2, { size: 15 });
+  const st = N2 > N1 ? '\\text{feltranszformál}' : N2 < N1 ? '\\text{letranszformál}' : '\\text{nem változtat}';
+  f.text([0, -2.95], st, { size: 14, color: 'muted' });
+}
+// érték TeX-be legfeljebb d tizedesjeggyel, záró nullák nélkül; ha kerekíteni kellett, „≈” elé
+function val(x, d) {
+  const r = Number(x.toFixed(d)), t = hu(r, d).replace(/(\{,\}\d*?)0+$/, '$1').replace(/\{,\}$/, '');
+  return (Math.abs(r - x) > 1e-9 ? '\\approx ' : '= ') + t;
+}
+</script>
+</head>
+<body data-lesson="L1-elek-06-indukcio-generator">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Áramot mágnessel?</h2>
+<p>Az <a href="../L1/L1-elek-05-magnesesseg-elektromagnes.html">előző leckében</a> láttuk, hogy az elektromos áram mágneses mezőt kelt: az áramjárta vezeték kitéríti az iránytűt, a tekercs vasmaggal erős elektromágnes lesz. Michael Faraday angol fizikus ezt fordítva is kipróbálta: <b>ha az áram mágnességet kelt, akkor a mágnesség nem kelthet áramot?</b></p>
+<p>Évekig hiába próbálkozott: ha egy mágnest egy tekercs mellé tett, semmi sem történt. 1831-ben jött rá a titokra: <b>a mágnesnek mozognia kell</b>, pontosabban a tekercsben a mágneses mezőnek <b>változnia</b> kell. Ezt a jelenséget <b>elektromágneses indukciónak</b> nevezzük.</p>
+<p>Ez a felfedezés változtatta meg a világot. A konnektorból kapott elektromos energia nagy része <b>generátorokból</b> származik, amelyek az indukció elvén működnek. A kerékpár dinamója, az erőművek óriási gépei, a szélerőművek és a vízerőművek mind ezt használják. Ebben a leckében megértjük:</p>
+<ul>
+  <li>mikor és miért keletkezik feszültség egy tekercsben,</li>
+  <li>hogyan működik a dinamó és a generátor, és mi a váltakozó áram,</li>
+  <li>miért ugyanaz a gép a motor és a generátor,</li>
+  <li>mire jó a transzformátor, és miért szállítjuk az elektromos energiát nagy feszültségen.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Mágnes és tekercs: mikor tér ki a műszer?</h2>
+<p>Kössünk egy sok menetes tekercs két végére egy nagyon érzékeny árammérőt. Ennek a műszernek a mutatója nyugalomban <b>középen</b> áll, és mindkét irányba ki tud térni: jobbra, ha az áram az egyik irányba folyik, balra, ha a másikba. Az áramkörben nincs elem! Most vegyünk egy rúdmágnest, és mozgassuk a tekercsbe, majd ki belőle. Indítsd el az animációt!</p>
+
+<figure class="fig" id="f-kiserlet"><figcaption>1. ábra. Mágnes mozgatása tekercsben. A középállású műszer csak akkor tér ki, amikor a mágnes mozog; kihúzáskor ellenkező irányba, mint betoláskor.</figcaption></figure>
+<script>
+Fig.make('#f-kiserlet', { x: [-7.2, 7.2], y: [-3.9, 3.4], width: 560,
+  params: { t: { min: 0, max: 8, value: 1, step: 0.01, label: 't', unit: 's', animate: true, speed: 1, format: v => huT(v, 1) } } }, (f, p) => {
+  const ss = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+  const ds = u => (u <= 0 || u >= 1) ? 0 : 6 * u * (1 - u);
+  const t = p.t % 8;
+  let pos, vel, msg;
+  if (t < 2) { pos = ss(t / 2); vel = ds(t / 2) / 2; msg = '\\text{betoljuk: a mutató kitér}'; }
+  else if (t < 4) { pos = 1; vel = 0; msg = '\\text{áll a tekercsben: nincs kitérés}'; }
+  else if (t < 6) { pos = 1 - ss((t - 4) / 2); vel = -ds((t - 4) / 2) / 2; msg = '\\text{kihúzzuk: a másik irányba tér ki}'; }
+  else { pos = 0; vel = 0; msg = '\\text{a mágnes áll: nincs kitérés}'; }
+  if (Math.abs(vel) < 0.01) msg = pos > 0.5 ? '\\text{áll a tekercsben: nincs kitérés}' : '\\text{a mágnes áll: nincs kitérés}';
+  const yc = 0.9, R = 1.0;
+  const xN = -3.4 + 5.8 * pos;               // a mágnes északi végének helye
+  // vezetékek a műszerhez
+  f.wire([[0, yc - R], [0, -2.4], [0.9, -2.4]]);
+  f.wire([[4, yc - R], [4, -2.4], [3.1, -2.4]]);
+  coil(f, [0, yc], [4, yc], R, 7, 'back');
+  magnet(f, [xN - 1.5, yc], 0, 3, 0.8);
+  coil(f, [0, yc], [4, yc], R, 7, 'front');
+  galvo(f, [2, -2.4], 1.1, vel / 0.75 * 50);
+  f.text([4.3, yc], '\\text{tekercs}', { anchor: 'e', size: 14 });
+  f.text([0.85, -3.1], '\\text{árammérő}', { anchor: 'w', size: 14 });
+  if (Math.abs(vel) > 0.02) {
+    const L = 0.6 + 1.6 * Math.abs(vel) / 0.75, c = xN - 1.5;
+    f.arrow([c - Math.sign(vel) * L / 2, 2.4], [c + Math.sign(vel) * L / 2, 2.4], { color: 'blue', width: 2.4 });
+  }
+  f.text([0, 3.05], msg, { size: 15 });
+});
+</script>
+
+<p>Mit figyelhetünk meg?</p>
+<ul>
+  <li>Amíg a mágnes <b>áll</b> (akár kint, akár bent a tekercsben), a mutató <b>nem tér ki</b>.</li>
+  <li>Amikor a mágnest <b>betoljuk</b>, a mutató kitér, például jobbra.</li>
+  <li>Amikor <b>kihúzzuk</b>, a mutató a <b>másik irányba</b> tér ki: most fordított irányban folyik az áram.</li>
+  <li>Ha a mágnest megfordítjuk (a déli pólusával toljuk be), a kitérések iránya is megfordul.</li>
+  <li>Ugyanezt tapasztaljuk, ha a mágnes áll, és a <b>tekercset</b> húzzuk rá, majd le róla. Csak az számít, hogy a mágnes és a tekercs egymáshoz képest mozogjon.</li>
+</ul>
+<p>Miért éppen a mozgás számít? A mágnes körül <a href="../L1/L1-elek-05-magnesesseg-elektromagnes.html">mágneses mező</a> van, amely a mágnes közelében erős, távolabb gyenge. Amikor a mágnes közeledik, a tekercsben egyre erősebb lesz a mező, amikor távolodik, egyre gyengébb. Ha a mágnes áll, a mező a tekercsben nem változik, akármilyen erős is.</p>
+
+<div class="box def" data-title="Elektromágneses indukció">
+  <p>Ha egy tekercsben (vagy egy vezetőhurokban) <b>változik a mágneses mező</b>, akkor a tekercs két vége között <b>feszültség keletkezik</b>. Ezt a jelenséget <b>elektromágneses indukciónak</b>, a keletkező feszültséget <b>indukált feszültségnek</b> nevezzük.</p>
+  <p>Ha a tekercs végeit egy fogyasztón (vagy műszeren) keresztül összekötjük, zárt áramkör jön létre, és <b>indukált áram</b> folyik.</p>
+</div>
+
+<div class="box warn">
+  <p><b>Gyakori tévedés:</b> „Ha a mágnes bent van a tekercsben, akkor áram folyik.” Nem! Egy álló mágnes, akármilyen erős, nem kelt feszültséget. Nem a mágneses mező megléte, hanem a <b>változása</b> a feltétel. A <b>tekercs</b> ezért úgy viselkedik, mint egy áramforrás (egy elem), de csak addig, amíg a mágnest mozgatjuk hozzá képest. Az áram nem a mágnesből „jön”: a feszültség a tekercs két vége között keletkezik.</p>
+</div>
+
+<h3>Változás mozgás nélkül: be- és kikapcsolás</h3>
+<p>A mágneses mezőt mozgatás nélkül is megváltoztathatjuk, ha a mágnes helyett <a href="../L1/L1-elek-05-magnesesseg-elektromagnes.html">elektromágnest</a> használunk. Húzzunk két tekercset egy közös vasrúdra. Az elsőt egy elemmel és egy kapcsolóval kötjük össze: ez lesz az elektromágnes. A második tekercshez az érzékeny árammérőt kötjük. A két tekercs között nincs vezetékes kapcsolat, és semmi sem mozog.</p>
+
+<figure class="fig" id="f-kettekercs"><figcaption>2. ábra. Két tekercs közös vasrúdon. A műszer csak a be- és a kikapcsolás pillanatában tér ki, mert csak ekkor változik a mágneses mező. A lila nyilak a vasrúdban kialakuló mágneses mezőt jelzik.</figcaption></figure>
+<script>
+Fig.make('#f-kettekercs', { x: [-7, 7], y: [-3.5, 3.0], width: 560,
+  params: { t: { min: 0, max: 4, value: 1.1, step: 0.01, label: 't', unit: 's', animate: true, speed: 0.6, format: v => huT(v, 1) } } }, (f, p) => {
+  const t = p.t % 4, on = t >= 1 && t < 3;
+  let defl = 0, msg;
+  if (t < 1) msg = '\\text{nincs áram az első tekercsben: nincs kitérés}';
+  else if (t < 1.6) { defl = 50 * Math.exp(-(t - 1) / 0.12); msg = '\\text{bekapcsoljuk: a mutató kitér}'; }
+  else if (t < 3) { defl = 50 * Math.exp(-(t - 1) / 0.12); msg = '\\text{állandó áram: nincs kitérés}'; }
+  else if (t < 3.6) { defl = -50 * Math.exp(-(t - 3) / 0.12); msg = '\\text{kikapcsoljuk: a másik irányba tér ki}'; }
+  else { defl = -50 * Math.exp(-(t - 3) / 0.12); msg = '\\text{nincs áram az első tekercsben: nincs kitérés}'; }
+  const yc = 0.6, R = 0.65;
+  // bal kör: elem és kapcsoló
+  f.wire([[-4.6, yc - R], [-4.6, -2.3]]);
+  f.battery([-4.6, -2.3], [-3.1, -2.3], { flip: true });
+  f.switch([-3.1, -2.3], [-1.2, -2.3], { closed: on });
+  f.wire([[-1.2, -2.3], [-1.2, yc - R]]);
+  f.text([-3.85, -2.3], '\\text{elem}', { anchor: 'n', size: 13, offset: 24 });
+  f.text([-2.15, -2.3], '\\text{kapcsoló}', { anchor: 's', size: 13, offset: 10 });
+  // jobb kör: árammérő
+  f.wire([[1.2, yc - R], [1.2, -2.3], [2.0, -2.3]]);
+  f.wire([[4.6, yc - R], [4.6, -2.3], [3.8, -2.3]]);
+  coil(f, [-4.6, yc], [-1.2, yc], R, 6, 'back');
+  coil(f, [1.2, yc], [4.6, yc], R, 6, 'back');
+  f.rect([-5.6, yc - 0.32], 11.2, 0.64, { fill: 'gray', fillOpacity: 0.45, width: 1.4 });
+  if (on) for (const x of [-4.5, -2.5, -0.5, 1.5, 3.5]) f.arrow([x, yc], [x + 1.0, yc], { color: 'purple', width: 2.2, head: 9 });
+  coil(f, [-4.6, yc], [-1.2, yc], R, 6, 'front');
+  coil(f, [1.2, yc], [4.6, yc], R, 6, 'front');
+  galvo(f, [2.9, -2.3], 0.9, defl);
+  f.text([-6.8, yc], '\\text{vas}', { anchor: 'e', size: 13, offset: 2 });
+  f.text([-2.9, yc + R], '\\text{1. tekercs}', { anchor: 'n', size: 13 });
+  f.text([2.9, yc + R], '\\text{2. tekercs}', { anchor: 'n', size: 13 });
+  f.text([0, 2.65], msg, { size: 14 });
+});
+</script>
+
+<p>Az eredmény meglepő: a műszer <b>a bekapcsolás pillanatában</b> kitér, majd visszatér nullára, pedig az első tekercsben továbbra is folyik az áram. <b>Kikapcsoláskor</b> megint kitér, most a másik irányba. Bekapcsoláskor a vasrúdban a mágneses mező a semmiből felerősödik, kikapcsoláskor eltűnik: ez a két pillanat a <i>változás</i>. Amíg állandó az áram, a mező sem változik, és nincs indukált feszültség.</p>
+<p>Ez a kísérlet a <b>transzformátor</b> alapja, amellyel a lecke második felében foglalkozunk.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Mitől függ az indukált feszültség?</h2>
+<p>Ha a mágnest lassan toljuk a tekercsbe, a műszer csak kicsit tér ki, ha gyorsan, akkor sokkal jobban. Három dolgon múlik, mekkora feszültség keletkezik:</p>
+<ol>
+  <li><b>A mozgatás gyorsaságán.</b> Minél gyorsabban változik a mező, annál nagyobb a feszültség. Kétszer gyorsabb mozgatás kétszer akkora feszültséget ad.</li>
+  <li><b>A mágnes erősségén.</b> Erősebb mágnessel (például két egymás mellé tett mágnessel) nagyobb a feszültség.</li>
+  <li><b>A tekercs menetszámán.</b> Minden egyes menetben keletkezik egy kis feszültség, és ezek összeadódnak, mint a sorba kapcsolt elemek feszültsége. Kétszer annyi menet kétszer akkora feszültséget ad.</li>
+</ol>
+<p>A következő ábrán mindhármat kipróbálhatod. Az ábrán látható számok egy elképzelt kísérletből valók, de az arányok helyesek: a feszültség <a href="../L1/L1-mat-02-aranyossag-grafikon.html">egyenesen arányos</a> a sebességgel, a mágnesek számával és a menetszámmal is.</p>
+
+<figure class="fig" id="f-mitol"><figcaption>3. ábra. Az indukált feszültség a mágnes sebességétől, a mágnes erősségétől (az egymás mellé tett mágnesek számától) és a tekercs menetszámától függ. A tekercsre kötött voltmérő a betolás közben mért feszültséget mutatja: a piros sáv hossza arányos a feszültséggel, kétszer akkora feszültségnél kétszer olyan hosszú. A tekercsen egy rajzolt menet 50 valódi menetet jelent.</figcaption></figure>
+<script>
+Fig.make('#f-mitol', { x: [-7.2, 7.2], y: [-4.1, 3.0], width: 560,
+  params: { v: { min: 0.5, max: 2, value: 1, step: 0.5, label: 'v', unit: 'm/s', format: v => huT(v, 1) },
+            m: { min: 1, max: 3, value: 1, step: 1, label: '\\text{mágnesek}', unit: 'db' },
+            N: { min: 100, max: 400, value: 200, step: 100, label: 'N', unit: 'menet' } } }, (f, p) => {
+  const yc = 0.8, R = 1.0, n = p.N / 50, xe = 0.5 * n;
+  const U = 4 * p.v * p.m * p.N / 100;            // mV
+  // vezetékek a voltmérőhöz
+  f.wire([[0, yc - R], [0, -1.9], [5.6, -1.9], [5.6, -1.7]]);
+  f.wire([[xe, yc - R], [xe, -0.5], [5.6, -0.5], [5.6, -0.6]]);
+  f.meter([5.6, -0.6], [5.6, -1.7], 'V');
+  f.text([5.6, -1.15], '\\text{voltmérő}', { anchor: 'w', size: 13, offset: 20 });
+  coil(f, [0, yc], [xe, yc], R, n, 'back');
+  const h = 0.45, y0 = yc - (p.m - 1) * h / 2;
+  for (let i = 0; i < p.m; i++) magnet(f, [-1.9, y0 + i * h], 0, 3, h, { letters: false });
+  f.text([-2.65, y0 - h / 2], '\\text{D}', { anchor: 's', size: 15, color: 'blue', offset: 5 });
+  f.text([-1.15, y0 - h / 2], '\\text{É}', { anchor: 's', size: 15, color: 'red', offset: 5 });
+  coil(f, [0, yc], [xe, yc], R, n, 'front');
+  const L = 0.9 * p.v;
+  f.arrow([-1.9 - L / 2, 2.15], [-1.9 + L / 2, 2.15], { color: 'blue', width: 2.4 });
+  f.text([-1.9 - L / 2 - 0.2, 2.15], 'v', { anchor: 'w', color: 'blue', size: 15 });
+  f.text([-4.0, -1.1], 'U_\\mathrm{i} = ' + hu(U, 0) + '\\,\\mathrm{mV}', { size: 22, color: 'red' });
+  f.text([xe / 2, yc + R], 'N = ' + p.N, { anchor: 'n', size: 14, offset: 6 });
+  // a műszer kijelzője: a sáv hossza arányos a feszültséggel (0–100 mV)
+  const x0 = -6.4, W = 12.8, yb = -3.15, hb = 0.55;
+  f.rect([x0, yb], W * U / 100, hb, { fill: 'red', fillOpacity: 0.6, width: 0, color: 'none' });
+  f.rect([x0, yb], W, hb, { width: 1.4 });
+  for (let k = 0; k <= 100; k += 25) {
+    const x = x0 + W * k / 100;
+    f.line([x, yb], [x, yb - 0.18], { width: 1.2 });
+    f.text([x, yb - 0.18], String(k), { anchor: 's', size: 13, offset: 3 });
+  }
+  for (let k = 5; k < 100; k += 5) if (k % 25) f.line([x0 + W * k / 100, yb + hb], [x0 + W * k / 100, yb + hb - 0.14], { width: 1, color: 'muted' });
+  f.text([x0, yb + hb], '\\text{a voltmérő kijelzése (mV)}', { anchor: 'ne', size: 13, offset: 4 });
+});
+</script>
+
+<p>A csúszkák állásából azt is kiolvashatod, hogyan számolhatunk az arányokkal. Ha a sebességet a kétszeresére növeled, a feszültség is kétszeres lesz; ha közben a menetszámot is megkétszerezed, a feszültség már négyszeres. A változások hatásai <b>összeszorzódnak</b>.</p>
+
+<div class="box example" data-title="Gyorsabban, több menettel">
+  <p>Egy $200$ menetes tekercsbe egy mágnest lassan betolva a műszer $6\unit{mV}$ ($6$ millivolt) feszültséget mutat. Mekkora lesz a feszültség, ha ugyanezt a mágnest háromszor gyorsabban toljuk be egy $400$ menetes tekercsbe?</p>
+  <details class="solution">
+    <p>A háromszoros sebesség miatt a feszültség háromszorosa lesz: $3\cdot 6\unit{mV} = 18\unit{mV}$.</p>
+    <p>A menetszám $200$-ról $400$-ra nő, ez kétszeres, ezért a feszültség ennek is a kétszerese: $2\cdot 18\unit{mV} = 36\unit{mV}$.</p>
+    <p>Összesen $3\cdot 2 = 6$-szoros a feszültség: $U = 6\cdot 6\unit{mV} = 36\unit{mV}$.</p>
+  </details>
+</div>
+
+<div class="box experiment" data-title="A rázós zseblámpa">
+  <p>Léteznek elem nélküli „rázós” zseblámpák. Ha szétszeded (vagy átlátszó a háza), egy csőben ide-oda csúszó erős mágnest látsz, a cső közepén pedig egy tekercset. Minden rázásnál a mágnes átszalad a tekercsen, és feszültség indukálódik. Ezzel egy kis akkumulátort töltünk fel, amely a LED-et táplálja. Minél gyorsabban és tovább rázod, annál több energiát gyűjtesz össze.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Dinamó és generátor</h2>
+<p>A mágnest ide-oda tologatni fárasztó, és a feszültség is csak egy-egy pillanatig tart. Sokkal ügyesebb megoldás, ha a mágnest <b>forgatjuk</b> egy tekercs mellett. Így a mágneses mező a tekercsben folyamatosan változik: egyszer erősödik, egyszer gyengül, egyszer az egyik, egyszer a másik irányba mutat. Ezen az elven működik a <b>kerékpárdinamó</b>.</p>
+
+<figure class="fig" id="f-dinamo"><figcaption>4. ábra. A kerékpárdinamó elve. A kerék által forgatott mágnes mezőjét a vasmag átvezeti a tekercsen. Az alsó grafikon a tekercs feszültségét mutatja az idő függvényében: két fordulat alatt kétszer megy végig a pozitív és a negatív értékeken. Az izzó minden fordulat alatt kétszer felvillan.</figcaption></figure>
+<script>
+Fig.make('#f-dinamo', { x: [-6.6, 6.6], y: [-6.5, 5.1], width: 520,
+  params: { phi: { min: 0, max: 720, value: 90, step: 1, label: '\\text{elfordulás}', unit: '°', animate: true, speed: 120, format: v => Math.round(v) } } }, (f, p) => {
+  const V = Fig.V, M = [-2.6, 1.6], ph = p.phi, u = Math.sin(ph * Math.PI / 180);
+  // vezetékek és izzó
+  const g = Math.abs(u);
+  if (g > 0.05) f.circle([3.2, 3.0], 0.35 + 0.55 * g, { color: 'none', fill: 'yellow', fillOpacity: 0.6 * g });
+  f.wire([[-3.8, 4.4], [-3.8, 4.85], [3.2, 4.85], [3.2, 3.9]]);
+  f.wire([[-1.4, 4.4], [-0.1, 4.4], [-0.1, 0.9], [3.2, 0.9], [3.2, 2.1]]);
+  f.lamp([3.2, 3.9], [3.2, 2.1]);
+  f.text([3.75, 3.0], '\\text{izzó}', { anchor: 'e', size: 14 });
+  // vasmag (fordított U alak) és tekercs
+  coil(f, [-1.4, 3.95], [-3.8, 3.95], 0.45, 6, 'back', { e: 0.12 });
+  f.polygon([[-4.6, 0.9], [-4.6, 4.2], [-0.6, 4.2], [-0.6, 0.9], [-1.2, 0.9], [-1.2, 3.6], [-4.0, 3.6], [-4.0, 0.9]],
+    { fill: 'gray', fillOpacity: 0.45, width: 1.4 });
+  coil(f, [-1.4, 3.95], [-3.8, 3.95], 0.45, 6, 'front', { e: 0.12 });
+  // forgó mágnes
+  f.circle(M, 1.22, { color: 'muted', width: 1, dash: '3 4' });
+  magnet(f, M, 180 + ph, 2.3, 0.72, { size: 13 });
+  f.point(M, { r: 3 });
+  f.arc(M, 1.45, -115, -65, { color: 'green', width: 2, arrow: true });
+  f.text([-4.7, 3.9], '\\text{tekercs}', { anchor: 'w', size: 13 });
+  f.text([-4.7, 2.0], '\\text{vasmag}', { anchor: 'w', size: 13 });
+  f.text([-2.6, 0.12], '\\text{forgó mágnes}', { anchor: 's', size: 13, offset: 4 });
+  // feszültség–idő grafikon
+  const y0 = -3.75, A = 1.75, X = a => -5.6 + a / 720 * 10.8;
+  f.axes({ origin: [-5.6, y0], xrange: [-5.9, 6.3], yrange: [-5.9, -1.3], xlabel: 't', ylabel: 'U', originLabel: false });
+  f.line([X(360), y0 - A - 0.1], [X(360), y0 + A + 0.1], { color: 'muted', width: 1, dash: '4 4' });
+  f.plot(x => y0 + A * Math.sin((x + 5.6) / 10.8 * 720 * Math.PI / 180), { domain: [-5.6, 5.2], color: 'blue', width: 1.4, opacity: 0.35 });
+  f.plot(x => y0 + A * Math.sin((x + 5.6) / 10.8 * 720 * Math.PI / 180), { domain: [-5.6, X(ph) + 1e-6], color: 'blue', width: 2.6 });
+  f.point([X(ph), y0 + A * u], { color: 'red', r: 5 });
+  f.dim([X(0), -6.1], [X(360), -6.1], '\\text{1 fordulat}', { offset: 0 });
+  f.text([X(450), y0 + A], '\\text{egyik irány}', { anchor: 'ne', size: 12, color: 'muted' });
+  f.text([X(630), y0 - A], '\\text{másik irány}', { anchor: 'se', size: 12, color: 'muted' });
+});
+</script>
+
+<p>Kövessük végig egy fordulatot! Amikor a mágnes vízszintes, a mező a vasmagban és a tekercsben a legerősebb, de éppen abban a pillanatban alig változik: a feszültség nulla. Amikor a mágnes függőleges helyzeten fordul át, a mező a vasmagban a leggyorsabban változik, és közben irányt vált: ilyenkor a legnagyobb a feszültség. Fél fordulat múlva a mágnes pólusai helyet cserélnek, ezért a feszültség is ellenkező előjelű lesz. Az izzó áramának iránya tehát folyton oda-vissza változik.</p>
+
+<div class="box def" data-title="Váltakozó feszültség, váltakozó áram">
+  <p>Ha egy feszültség iránya (előjele) szabályos időközönként megfordul, <b>váltakozó feszültségről</b> beszélünk, az általa hajtott áram pedig <b>váltakozó áram</b>. Az elem és az akkumulátor ezzel szemben <b>egyenfeszültséget</b> ad: az áram mindig ugyanabba az irányba folyik.</p>
+</div>
+
+<figure class="fig" id="f-acdc"><figcaption>5. ábra. Egyenfeszültség (elem) és a hálózati váltakozó feszültség az idő függvényében (a függőleges tengely nem méretarányos). A hálózati feszültség $20\unit{ms}$ alatt megy végig egy teljes ingadozáson, vagyis másodpercenként $50$-szer.</figcaption></figure>
+<script>
+Fig.make('#f-acdc', { x: [-0.9, 10.7], y: [-3.3, 4.1], width: 520 }, f => {
+  const k = 0.24;                                  // 1 ms = 0,24 egység
+  f.axes({ xticks: [10 * k, 20 * k, 30 * k, 40 * k], xtickLabels: false,
+           xrange: [-0.3, 10.4], yrange: [-3.0, 3.7], xlabel: 't\\,(\\mathrm{ms})', ylabel: 'U' });
+  // a jelölések feliratai a görbe mellé (ott, ahol a görbe nem halad)
+  [[10, 'sw'], [20, 'se'], [30, 'sw'], [40, 'se']].forEach(([ms, an]) => f.text([ms * k, 0], String(ms), { anchor: an, size: 13, offset: 6 }));
+  f.plot(x => 2.4 * Math.sin(2 * Math.PI * x / (20 * k)), { domain: [0, 40 * k], color: 'blue', width: 2.4 });
+  f.plot(x => 1.3, { domain: [0, 40 * k], color: 'orange', width: 2.4 });
+  f.text([7.4, 1.3], '\\text{elem}', { anchor: 'n', color: 'orange', size: 14, offset: 6 });
+  f.text([5 * k, 2.4], '\\text{váltakozó}', { anchor: 'n', color: 'blue', size: 14, offset: 5 });
+  f.dim([0, 3.3], [20 * k, 3.3], '20\\,\\mathrm{ms}', { offset: 0 });
+});
+</script>
+
+<p>A konnektorban is váltakozó feszültség van. Magyarországon (és egész Európában) a hálózati feszültség másodpercenként $50$ teljes ingadozást végez; ezt úgy mondjuk, hogy a frekvenciája $50$ hertz ($50\unit{Hz}$). Egy ingadozás alatt az áram kétszer fordul meg, így másodpercenként $100$-szor változtat irányt. Ezt nem vesszük észre, mert túl gyors.</p>
+
+<h3>Az erőművek generátora</h3>
+<p>Az erőművekben ugyanezen az elven működő, de óriási gépek, <b>generátorok</b> állítják elő az elektromos energiát. A különbségek:</p>
+<ul>
+  <li>A forgó rész (forgórész) nem állandó mágnes, hanem egy nagy <b>elektromágnes</b>, amely sokkal erősebb mezőt ad.</li>
+  <li>Az álló részen (állórészen) vastag rézrudakból vagy rézhuzalból készült tekercsek vannak, amelyekben a nagy áram sem okoz nagy veszteséget.</li>
+  <li>A forgórészt egy <b>turbina</b> hajtja: a hőerőművekben és az atomerőművekben nagy nyomású gőz, a vízerőművekben a lezúduló víz, a szélerőművekben a szél forgatja.</li>
+</ul>
+<p>A nagy erőművi generátorok forgórésze gyakran percenként $3000$-et fordul. Ez másodpercenként $3000 : 60 = 50$ fordulat, ezért ingadozik a hálózati feszültség éppen $50$-szer másodpercenként.</p>
+
+<div class="box history" data-title="Jedlik Ányos dinamója">
+  <p>Jedlik Ányos (1800–1895) bencés szerzetes és fizikus, a pesti egyetem tanára már 1828 körül épített elektromágneses forgógépet, azaz villanymotort. Később arra jött rá, hogy a generátorban nem kell állandó mágnes: a gép a saját maga által termelt áram egy részével táplálhatja az elektromágnesét, és így egyre erősebbé „gerjesztheti” magát. Ez a <b>dinamóelv</b>. Feljegyzései szerint az 1850-es évek végére megépítette az ilyen elven működő gépet, de nem tette közzé. Werner von Siemens 1867-ben ismertette ugyanezt, ezért a dinamó feltalálását sokáig csak az ő nevéhez kötötték.</p>
+</div>
+
+<div class="box note">
+  <p><b>Dinamó vagy generátor?</b> <b>Generátornak</b> nevezünk minden olyan gépet, amely forgásból elektromos energiát állít elő. A <b>dinamó</b> szó eredetileg Jedlik és Siemens öngerjesztő generátorát jelentette, amelyben az elektromágnest a gép saját árama táplálja. Ma a köznyelv a kis generátorokat is dinamónak hívja, például a kerékpárét, pedig abban állandó mágnes forog, tehát a szó eredeti értelmében nem dinamó, hanem egy kis generátor.</p>
+</div>
+
+<h3>Honnan jön az energia?</h3>
+<p>A generátor nem „gyártja” az energiát a semmiből. Ha a kerékpáron bekapcsolod a dinamót, nehezebb tekerni. A kerék <a href="../L1/L1-mech-11-munka-energia-teljesitmeny.html">mozgási energiájának</a> egy része alakul elektromos energiává, és ezt neked kell pótolnod. A generátor tehát <b>energiaátalakító</b>: mozgási energiából elektromos energiát készít. Az erőművekben a turbinát forgató gőz, víz vagy szél energiája alakul át.</p>
+
+<div class="box example" data-title="Mennyit kell tekerni a lámpáért?">
+  <p>Egy kerékpárdinamó $6\unit{V}$ feszültség mellett $0{,}5\unit{A}$ erősségű áramot ad a lámpának. a) Mekkora a lámpa teljesítménye? b) A dinamó hatásfoka $60\%$. Mekkora többletteljesítménnyel kell tekerni, hogy a lámpa világítson?</p>
+  <details class="solution">
+    <p>a) Az <a href="../L1/L1-elek-04-elektromos-munka-teljesitmeny.html">elektromos teljesítmény</a>: $P = U\cdot I = 6\unit{V}\cdot 0{,}5\unit{A} = 3\unit{W}$.</p>
+    <p>b) A hasznos (elektromos) teljesítmény a befektetett (mechanikai) teljesítménynek csak $60\%$-a. Másodpercenként tehát $3\unit{J}$ hasznos energiához annyi befektetett energia kell, amelynek $60\%$-a $3\unit{J}$:</p>
+    $$P_\text{befektetett} = \frac{3\unit{W}}{0{,}6} = 5\unit{W}.$$
+    <p>A kerékpárosnak tehát kb. $5\unit{W}$-tal nagyobb teljesítménnyel kell tekernie. Ez nem sok: egy kényelmesen tekerő ember teljesítménye $50$–$100\unit{W}$.</p>
+  </details>
+</div>
+
+<div class="box warn">
+  <p><b>Gyakori tévedés:</b> „A generátor energiát termel.” A hétköznapi nyelvben mondjuk, hogy az erőmű „áramot termel”, de az <b>energia nem keletkezik a semmiből</b>, csak átalakul. A generátor annyi elektromos energiát tud adni, amennyi mozgási energiát kap, sőt egy kicsit kevesebbet, mert a gép melegszik is (a hatásfoka $100\%$-nál kisebb).</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Motor és generátor: ugyanaz a gép</h2>
+<p>Az <a href="../L1/L1-elek-05-magnesesseg-elektromagnes.html">elektromotorban</a> mágneses mezőben forgatható tekercs van. Ha áramot vezetünk bele, a mágneses mező erőt fejt ki az áramjárta vezetőre, és a tekercs forogni kezd. Mi történik, ha egy ilyen motort nem elemre kötünk, hanem kézzel forgatjuk a tengelyét? A tekercs a mágneses mezőben forog, a mező a tekercsben folyamatosan változik, vagyis feszültség indukálódik. A motor <b>generátorként</b> működik!</p>
+
+<figure class="fig" id="f-motorgen"><figcaption>6. ábra. Ugyanaz a gép két irányban, elölnézetből (ugyanaz az egyszerű motor, mint az előző lecke 15. ábráján). A narancssárga vezetőkeret a mágnes pólusai között forog; a halványabban rajzolt szára éppen hátul, tőlünk távolabb van. A keret a kommutátoron és a szénkeféken keresztül kapcsolódik a külső áramkörhöz. Motorként elektromos energiából mozgási energiát, generátorként mozgási energiából elektromos energiát készít. Indítsd el a forgást, és állítsd át az üzemmódot! (Ugyanolyan irányú forgásnál generátorként ellenkező irányban folyik az áram, mint motorként.)</figcaption></figure>
+<script>
+Fig.make('#f-motorgen', { x: [-5.4, 5.4], y: [-3.6, 6.4], width: 540,
+  params: { phi: { min: 0, max: 360, value: 25, step: 1, label: '\\text{elfordulás}', unit: '°', animate: true, speed: 60, format: v => String(Math.round(v)) },
+            g: { min: 0, max: 1, value: 0, step: 1, label: '\\text{üzemmód}', format: v => v ? 'generátor' : 'motor' } } }, (f, p) => {
+  const gen = p.g === 1, th = p.phi * Math.PI / 180;
+  // a keret A szára: x = 2·cos(th), mélység z = -2·sin(th) (z > 0: felénk) → a jobb oldali szár tőlünk el mozog
+  const xA = 2 * Math.cos(th), zA = -2 * Math.sin(th), xB = -xA, zB = -zA;
+  const act = Math.abs(Math.cos(th));             // áram (motor) ill. indukált feszültség (generátor) nagysága
+  const on = act > 0.12;
+  // mágnes pólusai és indukcióvonalak
+  [1.3, 2.5, 3.7].forEach(y => f.arrow([-3.1, y], [3.1, y], { color: 'blue', width: 1.2, head: 8, dash: '5 4', opacity: 0.6 }));
+  f.rect([-4.8, 0.6], 1.6, 3.8, { fill: 'red', fillOpacity: 0.45, width: 1.6 });
+  f.rect([3.2, 0.6], 1.6, 3.8, { fill: 'blue', fillOpacity: 0.45, width: 1.6 });
+  f.text([-4.0, 2.5], '\\text{É}', { size: 17 });
+  f.text([4.0, 2.5], '\\text{D}', { size: 17 });
+  // tengely
+  f.line([0, -0.9], [0, 4.85], { color: 'muted', width: 1.2, dash: '8 4 2 4' });
+  // keret: a hátsó szár halványabb
+  const side = (x, z) => f.line([x, 0.9], [x, 4.0], { color: 'orange', width: 3.2, opacity: z < -0.05 ? 0.45 : 1 });
+  f.polyline([[-0.15, 0.4], [-0.15, 0.9], [xB, 0.9]], { color: 'orange', width: 3.2, opacity: zB < -0.05 ? 0.45 : 1 });
+  f.polyline([[0.15, 0.4], [0.15, 0.9], [xA, 0.9]], { color: 'orange', width: 3.2, opacity: zA < -0.05 ? 0.45 : 1 });
+  f.line([xB, 4.0], [xA, 4.0], { color: 'orange', width: 3.2 });
+  side(xA, zA); side(xB, zB);
+  f.text([-1.2, 4.75], '\\text{forgó keret}', { anchor: 'w', size: 13 });
+  // kommutátor és szénkefék
+  f.rect([-0.55, -0.35], 0.47, 0.75, { fill: 'orange', fillOpacity: 0.55, width: 1.4 });
+  f.rect([0.08, -0.35], 0.47, 0.75, { fill: 'orange', fillOpacity: 0.55, width: 1.4 });
+  f.rect([-1.35, -0.13], 0.8, 0.3, { fill: 'fg', fillOpacity: 0.6, width: 1.2 });
+  f.rect([0.55, -0.13], 0.8, 0.3, { fill: 'fg', fillOpacity: 0.6, width: 1.2 });
+  f.text([0, -0.35], '\\text{kommutátor}', { anchor: 's', size: 13, offset: 5 });
+  f.text([1.5, 0.02], '\\text{szénkefe}', { anchor: 'ne', size: 13, offset: 8 });
+  // külső áramkör a keféknél
+  f.wire([[1.35, 0.02], [2.4, 0.02], [2.4, -2.2]]);
+  f.wire([[-1.35, 0.02], [-2.4, 0.02], [-2.4, -2.2]]);
+  if (gen) {
+    if (on) f.circle([0, -2.2], 0.3 + 0.3 * act, { color: 'none', fill: 'yellow', fillOpacity: 0.6 * act });
+    f.lamp([2.4, -2.2], [-2.4, -2.2]);
+    f.text([0, -2.2], '\\text{izzó}', { anchor: 's', size: 13, offset: 26 });
+  } else {
+    f.battery([2.4, -2.2], [-2.4, -2.2]);
+    f.text([0.62, -2.2], '+', { anchor: 'n', size: 15, offset: 14 });
+    f.text([-0.62, -2.2], '-', { anchor: 'n', size: 15, offset: 14 });
+    f.text([0, -2.2], '\\text{elem}', { anchor: 'n', size: 13, offset: 34 });
+  }
+  // áram: motorként a jobb oldali szárban felfelé, generátorként lefelé (ugyanolyan forgásirány mellett)
+  if (on) {
+    const xr = Math.max(xA, xB), d = gen ? -1 : 1;
+    const c1 = [xr + 0.32, 2.35 - 0.5 * d], c2 = [xr + 0.32, 2.35 + 0.5 * d];
+    f.arrow(c1, c2, { color: 'red', width: 2, label: 'I', labelAt: 'e' });
+    f.arrow([2.75, -1.0 - 0.45 * d], [2.75, -1.0 + 0.45 * d], { color: 'red', width: 2.2, label: 'I', labelAt: 'e' });
+  }
+  // forgásirány a tengely tetején
+  const E = t => [0.9 * Math.cos(t), 4.85 + 0.28 * Math.sin(t)];
+  const pts = []; for (let t = 200; t <= 340; t += 5) pts.push(E(t * Math.PI / 180));
+  f.polyline(pts, { color: 'green', width: 1.8 });
+  f.arrow(pts[pts.length - 2], pts[pts.length - 1], { color: 'green', width: 1.8, head: 9 });
+  f.text([0.9, 4.85], gen ? '\\text{kézzel forgatjuk}' : '\\text{forog}', { anchor: 'e', color: 'green', size: 14, offset: 8 });
+  // energiaátalakítás
+  f.text([0, 6.0], gen ? '\\text{mozgási energia} \\to \\text{elektromos energia}' : '\\text{elektromos energia} \\to \\text{mozgási energia}', { size: 15 });
+});
+</script>
+
+<p>Generátorként az izzó akkor világít a legerősebben, amikor a keret síkja a mező irányába áll: ekkor változik a keretben a mágneses mező a leggyorsabban. Amikor a keret merőleges a mezőre, egy pillanatra nincs feszültség. A kommutátor itt is fél fordulatonként megfordítja a keret bekötését, ezért ez a gép generátorként nem váltakozó, hanem mindig egy irányba folyó, erősödő-gyengülő áramot ad.</p>
+
+<div class="box law" data-title="Motor és generátor">
+  <p>Az elektromotor és a generátor felépítése lényegében ugyanaz: mágneses mezőben forgó tekercs. A különbség az energia átalakításának irányában van:</p>
+  <ul>
+    <li><b>motor:</b> elektromos energia $\to$ mozgási energia (áramot adunk bele, és forog);</li>
+    <li><b>generátor:</b> mozgási energia $\to$ elektromos energia (forgatjuk, és feszültséget ad).</li>
+  </ul>
+</div>
+
+<p>Ezt a modern technika ki is használja. Az elektromos autók, villamosok és vonatok fékezéskor a motorjukat generátorként működtetik: a jármű mozgási energiája ilyenkor nem a fékbetétek melegítésére megy el, hanem elektromos energiává alakul, és visszatölti az akkumulátort (vagy visszakerül a hálózatba). Ez a <b>fékenergia-visszanyerés</b>. Közben a generátor „nehezen forog”, és ez fékezi a járművet.</p>
+
+<div class="box experiment" data-title="Próbáld ki!">
+  <p>Kössél egy kis játékmotor két kivezetésére egy LED-et, és pörgesd meg ujjaddal a tengelyét (vagy tekerj rá egy cérnát, és rántsd le). A LED felvillan! Ha nem világít, fordítsd meg a LED bekötését, mert a LED csak az egyik irányban engedi át az áramot.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A transzformátor</h2>
+<p>A 2. ábra kísérletében a második tekercsben csak a be- és a kikapcsolás pillanatában keletkezett feszültség. Mi lenne, ha az első tekercs áramát másodpercenként sokszor be- és kikapcsolnánk, sőt meg is fordítanánk? Ezt nem kell kézzel csinálni: a <b>váltakozó áram</b> pontosan ilyen! Ha az első tekercsre váltakozó feszültséget kapcsolunk, a vasmagban a mágneses mező folyamatosan változik, és a második tekercsben folyamatosan váltakozó feszültség indukálódik. Ez a <b>transzformátor</b>.</p>
+
+<div class="box def" data-title="Transzformátor">
+  <p>A <b>transzformátor</b> két tekercsből áll, amelyek egy közös, zárt <b>vasmagon</b> vannak. A váltakozó feszültségre kapcsolt tekercs a <b>primer</b> (bemeneti) tekercs, a fogyasztóra kötött a <b>szekunder</b> (kimeneti) tekercs. A két tekercs között nincs vezetékes kapcsolat: az energiát a vasmagban változó mágneses mező viszi át.</p>
+  <p>A transzformátor feladata, hogy a váltakozó feszültséget <b>megnövelje</b> (feltranszformálja) vagy <b>lecsökkentse</b> (letranszformálja).</p>
+</div>
+
+<p>Hogy növel vagy csökkent-e, az a menetszámokon múlik. Láttuk, hogy egy tekercs minden menetében keletkezik egy kis feszültség, és ezek összeadódnak. A zárt vasmag ugyanazt a változó mágneses mezőt vezeti át <b>mindkét tekercs minden menetén</b>. Ezért egy menetre mindkét oldalon ugyanakkora feszültség jut.</p>
+<p>A primer tekercs menetei is ebben a változó mezőben vannak, bennük is menetenként ugyanekkora feszültség indukálódik. Ezek együtt éppen akkorák, mint a rákapcsolt bemeneti feszültség. Ha például a primer tekercs $1000$ menetére $230\unit{V}$ jut, akkor egy menetre $230\unit{V} : 1000 = 0{,}23\unit{V}$. A $100$ menetes szekunder tekercsben így $100\cdot 0{,}23\unit{V} = 23\unit{V}$ keletkezik. Több primer menet esetén tehát egy menetre kevesebb jut, és kisebb lesz a kimeneti feszültség.</p>
+<p>Ha a szekunder tekercsnek kétszer annyi menete van, mint a primernek, a kimeneti feszültség kétszer akkora lesz, mint a bemeneti; ha feleannyi, akkor fele akkora.</p>
+
+<div class="box law" data-title="A transzformátor feszültségei">
+  <p>Egy (veszteség nélküli, ideális) transzformátorban a két tekercs feszültségének aránya megegyezik a menetszámok arányával. A bemeneti feszültség $U_1$, a primer tekercs menetszáma $N_1$, a kimeneti feszültség $U_2$, a szekunder menetszám $N_2$:</p>
+  $$\frac{U_2}{U_1} = \frac{N_2}{N_1}.$$
+  <p>Ha $N_2$ nagyobb, mint $N_1$, a transzformátor feltranszformál; ha kisebb, letranszformál.</p>
+</div>
+
+<figure class="fig" id="f-trafo"><figcaption>7. ábra. Transzformátor. A primer tekercsre $230\unit{V}$ váltakozó feszültséget kapcsolunk; a szekunder tekercs feszültségét voltmérő méri. A rajzolt menetek száma a valódi menetszám századrésze.</figcaption></figure>
+<script>
+Fig.make('#f-trafo', { x: [-7, 7], y: [-3.5, 3.7], width: 560,
+  params: { N1: { min: 100, max: 1000, value: 1000, step: 100, label: 'N_1' },
+            N2: { min: 100, max: 2000, value: 100, step: 100, label: 'N_2' } } }, (f, p) => {
+  const U2 = 230 * p.N2 / p.N1;
+  trafo(f, p.N1, p.N2);
+  f.text([-4.4, 3.1], 'U_1 = 230\\,\\mathrm{V}', { size: 16 });
+  f.text([4.4, 3.1], 'U_2 ' + val(U2, 1) + '\\,\\mathrm{V}', { size: 16, color: 'red' });
+});
+</script>
+
+<div class="box example" data-title="A játékvasút transzformátora">
+  <p>Egy játékvasút $12\unit{V}$-os váltakozó feszültséggel működik. A transzformátorát a $230\unit{V}$-os konnektorba dugjuk. A primer tekercsnek $1150$ menete van. Hány menetes a szekunder tekercs?</p>
+  <details class="solution">
+    <p>Először nézzük meg, hányadrésze a kimeneti feszültség a bemenetinek! $230 : 12 \approx 19{,}2$, vagyis a feszültséget kb. a $19{,}2$-ed részére kell csökkenteni. Ugyanennyiszer kevesebb menet kell a szekunder oldalon:</p>
+    $$\frac{N_2}{N_1} = \frac{U_2}{U_1} = \frac{12\unit{V}}{230\unit{V}}.$$
+    <p>Szorozzuk meg mindkét oldalt $N_1 = 1150$-nel:</p>
+    $$N_2 = 1150\cdot\frac{12}{230} = \frac{13\,800}{230} = 60.$$
+    <p>A szekunder tekercsnek $60$ menete van. Ellenőrzés: $230\unit{V}\cdot\dfrac{60}{1150} = 12\unit{V}$. ✓</p>
+  </details>
+</div>
+
+<h3>A transzformátor nem ad ingyen energiát</h3>
+<p>Ha a transzformátor a feszültséget megnöveli, akkor a teljesítményt is megnöveli? Nem! A transzformátor sem gyárt energiát. A szekunder oldalon legfeljebb annyi teljesítményt vehetünk ki, amennyit a primer oldalon betáplálunk. A jó transzformátorok nagyon kevés energiát veszítenek (a hatásfokuk $95$–$99\%$), ezért jó közelítéssel:</p>
+$$U_1\cdot I_1 = U_2\cdot I_2.$$
+<p>Ebből következik a legfontosabb tulajdonság: <b>ahányszorosára nő a feszültség, annyiad részére csökken az áramerősség</b>, és fordítva. A feltranszformált oldalon nagy feszültség, de kis áram van; a letranszformált oldalon kis feszültség, de nagy áram.</p>
+<p>Ezt mutatja a következő ábra. A szekunder tekercsre most mindig olyan izzót kötünk, amely az adott feszültségen éppen $23\unit{W}$ teljesítményt vesz fel. Veszteség nélkül a primer oldalon is $23\unit{W}$-ot kell betáplálni, így $I_1 = 23\unit{W} : 230\unit{V} = 0{,}1\unit{A}$, a szekunder oldalon pedig $I_2 = 23\unit{W} : U_2$.</p>
+
+<figure class="fig" id="f-trafo-aram"><figcaption>8. ábra. A transzformátor két oldalának árama. A szekunder körben egy $23\unit{W}$ teljesítményű izzó világít; a vezetékek vastagsága az áramerősséget jelzi. Ha a feszültség a tizedére csökken, az áram tízszeresére nő, a teljesítmény mindkét oldalon ugyanannyi.</figcaption></figure>
+<script>
+Fig.make('#f-trafo-aram', { x: [-7, 7], y: [-4.3, 4.4], width: 560,
+  params: { N1: { min: 100, max: 1000, value: 1000, step: 100, label: 'N_1' },
+            N2: { min: 100, max: 2000, value: 100, step: 100, label: 'N_2' } } }, (f, p) => {
+  const P = 23, U1 = 230, U2 = U1 * p.N2 / p.N1, I1 = P / U1, I2 = P / U2;
+  const w = I => 0.8 + 6 * I;                    // vezetékvastagság (px) az áramerősséggel
+  trafo(f, p.N1, p.N2, { lamp: true, w1: w(I1), w2: w(I2) });
+  f.text([-4.4, 3.85], 'U_1 = 230\\,\\mathrm{V}', { size: 16 });
+  f.text([-4.4, 3.15], 'I_1 ' + val(I1, 3) + '\\,\\mathrm{A}', { size: 16, color: 'blue' });
+  f.text([4.4, 3.85], 'U_2 ' + val(U2, 1) + '\\,\\mathrm{V}', { size: 16, color: 'red' });
+  f.text([4.4, 3.15], 'I_2 ' + val(I2, 3) + '\\,\\mathrm{A}', { size: 16, color: 'blue' });
+  f.text([0, -3.75], 'P_1 = U_1\\cdot I_1 = 23\\,\\mathrm{W} \\qquad P_2 = U_2\\cdot I_2 = 23\\,\\mathrm{W}', { size: 15 });
+});
+</script>
+
+
+<div class="box warn">
+  <p><b>Gyakori tévedés:</b> „A transzformátorral az elem feszültségét is megnövelhetjük.” Nem! Az elem egyenfeszültséget ad, az állandó áram pedig állandó mágneses mezőt kelt a vasmagban. Állandó mezőben nincs indukció, így a szekunder tekercsben nem keletkezik feszültség (csak a be- és kikapcsolás pillanatában). <b>A transzformátor csak váltakozó feszültséggel működik.</b> Részben ezért használunk a hálózatban váltakozó áramot.</p>
+</div>
+
+<div class="box history" data-title="Magyar találmány: a transzformátor">
+  <p>A zárt vasmagú transzformátort 1885-ben a budapesti Ganz-gyár három mérnöke, <b>Bláthy Ottó</b>, <b>Déri Miksa</b> és <b>Zipernowsky Károly</b> fejlesztette ki, és ők adták a „transzformátor” nevet is. Találmányuk tette lehetővé, hogy az elektromos energiát nagy távolságra, kis veszteséggel szállítsák, és hogy a városokban mindenütt ugyanakkora, biztonságos feszültség legyen. A Ganz-gyár hamarosan a világ számos városának villamosításában vett részt.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miért nagy feszültségen szállítjuk az energiát?</h2>
+<p>Az erőművek gyakran messze vannak a városoktól. A távvezeték is vezető, és mint minden vezetőnek, ennek is van <a href="../L1/L1-elek-03-ellenallas-ohm-torveny.html">ellenállása</a>. A vezetéken átfolyó áram ezért melegíti a vezetéket: az energia egy része hőként elvész, mielőtt a fogyasztókhoz érne. Hogyan lehet ezt a veszteséget csökkenteni?</p>
+<p>A vezeték két végén mérhető feszültség (a vezetéken „elhasznált” feszültség) <a href="../L1/L1-elek-03-ellenallas-ohm-torveny.html">Ohm törvénye</a> szerint $U_\text{v} = R\cdot I$, ahol $R$ a vezeték ellenállása, $I$ a rajta átfolyó áram. A vezetékben hővé alakuló teljesítmény (a veszteség):</p>
+$$P_\text{v} = U_\text{v}\cdot I = R\cdot I\cdot I.$$
+<p>A veszteség tehát <b>nagyon erősen függ az áramtól</b>: kétszer akkora áramnál nemcsak a feszültség kétszeres a vezetéken, hanem az áram is, így a veszteség négyszeres. Tízszer kisebb áramnál a veszteség százszor kisebb!</p>
+<p>A városnak adott $P$ teljesítményre van szüksége. Mivel $P = U\cdot I$, ugyanezt a teljesítményt nagy feszültséggel és kis árammal is elküldhetjük. A transzformátorral a feszültséget megnöveljük, az áram ugyanannyiad részére csökken, és a vezeték alig melegszik.</p>
+
+<div class="box example" data-title="Kis feszültség vagy nagy feszültség?">
+  <p>Egy falunak $20\unit{kW}$ teljesítményt küldünk egy vezetéken, amelynek ellenállása $1\unit{\Omega}$. Mekkora a vezeték vesztesége, ha az energiát a) $400\unit{V}$ feszültséggel, b) $4000\unit{V}$ feszültséggel szállítjuk?</p>
+  <details class="solution">
+    <p>a) Az áramerősséget $P = U\cdot I$-ből fejezzük ki:</p>
+    $$I = \frac{P}{U} = \frac{20\,000\unit{W}}{400\unit{V}} = 50\unit{A}.$$
+    <p>A vezetéken eső feszültség és a veszteség:</p>
+    $$\begin{aligned} U_\text{v} &amp;= R\cdot I = 1\unit{\Omega}\cdot 50\unit{A} = 50\unit{V},\\ P_\text{v} &amp;= U_\text{v}\cdot I = 50\unit{V}\cdot 50\unit{A} = 2500\unit{W}. \end{aligned}$$
+    <p>Ez a $20\,000\unit{W}$-nak $12{,}5\%$-a: minden nyolcadik joule a vezetéket melegíti!</p>
+    <p>b) Ugyanígy:</p>
+    $$\begin{aligned} I &amp;= \frac{20\,000\unit{W}}{4000\unit{V}} = 5\unit{A},\\ U_\text{v} &amp;= 1\unit{\Omega}\cdot 5\unit{A} = 5\unit{V},\\ P_\text{v} &amp;= 5\unit{V}\cdot 5\unit{A} = 25\unit{W}. \end{aligned}$$
+    <p>Ez már csak $0{,}125\%$. Tízszer nagyobb feszültségnél tizedannyi az áram, és <b>századannyi</b> a veszteség.</p>
+  </details>
+</div>
+
+<p>Az alábbi ábrán egy erőmű $10\unit{MW}$ (azaz $10\,000\,000\unit{W}$) teljesítményt küld egy városba egy $5\unit{\Omega}$ ellenállású távvezetéken. Válaszd ki a szállítás feszültségét, és figyeld, mekkora az áram és a veszteség!</p>
+
+<figure class="fig" id="f-halozat"><figcaption>9. ábra. Energiaszállítás távvezetéken. Az erőmű $10\unit{MW}$ teljesítményt küld egy $5\unit{\Omega}$ ellenállású vezetéken; a vezeték vastagsága az áramerősséget jelzi. Az alsó sáv a teljesítmény sorsát mutatja: a zöld rész ér el a városba, a piros rész a vezetéket melegíti.</figcaption></figure>
+<script>
+Fig.make('#f-halozat', { x: [-0.4, 14.4], y: [-2.9, 4.5], width: 600,
+  params: { k: { min: 0, max: 5, value: 1, step: 1, label: 'U', format: v => [10, 20, 35, 120, 220, 400][v] + ' kV' } } }, (f, p) => {
+  const Us = [10, 20, 35, 120, 220, 400], U = Us[p.k] * 1000, P = 1e7, R = 5;
+  const I = P / U, Pv = R * I * I, fr = Pv / P;
+  // erőmű
+  f.rect([0.1, 1.3], 2.2, 1.6, { fill: 'gray', fillOpacity: 0.2, width: 1.6 });
+  f.polygon([[0.1, 2.9], [0.75, 3.6], [1.4, 2.9]], { fill: 'gray', fillOpacity: 0.2, width: 1.6 });
+  f.circle([1.2, 2.05], 0.42, { width: 1.6, fill: 'fill' });
+  f.text([1.2, 2.05], '\\mathrm{G}', { size: 14 });
+  f.text([1.2, 1.3], '\\text{erőmű}', { anchor: 's', size: 13 });
+  // transzformátorok (két egymásba lógó kör)
+  const trafo = (x, lab) => {
+    f.circle([x - 0.22, 2.6], 0.34, { width: 1.6, fill: 'fill' });
+    f.circle([x + 0.22, 2.6], 0.34, { width: 1.6 });
+    f.text([x, 2.25], lab, { anchor: 's', size: 12 });
+  };
+  f.wire([[2.3, 2.05], [2.7, 2.05], [2.7, 2.6], [2.86, 2.6]]);
+  // távvezeték oszlopokkal
+  for (const x of [5, 7.2, 9.4]) {
+    f.polyline([[x - 0.5, 0.9], [x, 3.4], [x + 0.5, 0.9]], { color: 'muted', width: 1.4 });
+    f.line([x - 0.45, 3.0], [x + 0.45, 3.0], { color: 'muted', width: 1.4 });
+  }
+  const w = 1.4 + 6 * I / 1000;
+  if (fr > 0.01) f.line([3.6, 3.0], [10.4, 3.0], { color: 'orange', width: w + 8, opacity: Math.min(0.7, 0.2 + fr) });
+  f.line([3.6, 3.0], [10.4, 3.0], { color: 'red', width: w });
+  f.wire([[3.3, 2.6], [3.6, 2.6], [3.6, 3.0]]);
+  f.wire([[10.4, 3.0], [10.4, 2.6], [10.7, 2.6]]);
+  trafo(3.08, '\\text{fel}');
+  trafo(10.92, '\\text{le}');
+  f.wire([[11.14, 2.6], [11.7, 2.6], [11.7, 2.0], [12.0, 2.0]]);
+  // város (házak)
+  for (const [x, hh] of [[12.0, 1.0], [12.9, 1.4], [13.7, 0.9]]) {
+    f.rect([x, 1.0], 0.7, hh, { fill: 'gray', fillOpacity: 0.2, width: 1.4 });
+    f.polygon([[x - 0.1, 1.0 + hh], [x + 0.35, 1.45 + hh], [x + 0.8, 1.0 + hh]], { fill: 'red', fillOpacity: 0.25, width: 1.4 });
+  }
+  f.text([12.95, 1.0], '\\text{város}', { anchor: 's', size: 13 });
+  // értékek
+  const strip = t => t.replace(/(\{,\}\d*?)0+$/, '$1').replace(/\{,\}$/, '');   // felesleges záró nullák el
+  const If = I >= 100 ? String(Math.round(I)) : strip(hu(I, 1));
+  const Pvt = Pv >= 1e6 ? strip(hu(Pv / 1e6, 2)) + '\\,\\mathrm{MW}' : Pv >= 1e4 ? strip(hu(Pv / 1e3, 1)) + '\\,\\mathrm{kW}' : strip(hu(Pv / 1e3, 2)) + '\\,\\mathrm{kW}';
+  f.text([7, 4.15], 'I = ' + If + '\\,\\mathrm{A}', { size: 16, color: 'red' });
+  f.text([3.5, -0.05], 'U = ' + Us[p.k] + '\\,\\mathrm{kV}', { size: 15 });
+  f.text([10.5, -0.05], 'P_\\text{v} = ' + Pvt, { size: 15, color: 'red' });
+  // sáv
+  const x0 = 0.3, L = 13.6, xl = x0 + L * (1 - fr);
+  f.rect([x0, -2.0], L * (1 - fr), 0.8, { fill: 'green', fillOpacity: 0.45, width: 0, color: 'none' });
+  if (fr > 0) f.rect([xl, -2.0], L * fr, 0.8, { fill: 'red', fillOpacity: 0.7, width: 0, color: 'none' });
+  f.rect([x0, -2.0], L, 0.8, { width: 1.4 });
+  const d = fr >= 0.1 ? 1 : fr >= 0.01 ? 2 : 3;     // a két százalékot ugyanannyi tizedesjeggyel írjuk
+  const pc = v => strip(hu(v, d));
+  f.text([x0 + 0.2, -1.6], '\\text{a városba ér: }' + pc(100 * (1 - fr)) + '\\%', { anchor: 'e', size: 14, offset: 2 });
+  f.text([x0 + L, -2.0], '\\text{elvész: }' + pc(100 * fr) + '\\%', { anchor: 'sw', size: 14, color: 'red', offset: 4 });
+});
+</script>
+
+<p>Már $10\unit{kV}$-on is a teljesítmény fele elveszne, $400\unit{kV}$-on viszont csak $0{,}03\%$-a. Ezért épül a villamosenergia-hálózat így:</p>
+<ol>
+  <li>Az erőmű generátora néhány tíz kilovolt feszültséget ad (egy kilovolt $1000\unit{V}$).</li>
+  <li>Az erőmű mellett transzformátorok <b>feltranszformálják</b> a feszültséget $120$, $220$ vagy $400\unit{kV}$-ra. A távvezetékeken így kis áram folyik.</li>
+  <li>A városok szélén, az <b>alállomásokon</b> letranszformálják $10$–$35\unit{kV}$ körüli értékre.</li>
+  <li>Az utcai (vagy a házak közti) transzformátorházakban végül $230\unit{V}$-ra csökkentik, és ez jut a konnektorokba.</li>
+</ol>
+<p>Miért nem szállítunk még nagyobb feszültségen? Mert a nagyon nagy feszültség „átüthet” a levegőn: a vezetékeket egyre messzebb kell tartani egymástól és a talajtól, magasabb oszlopok és nagyobb szigetelők kellenek. Ez is drága, így van egy ésszerű határ.</p>
+
+<div class="box warn" data-kind="Biztonság">
+  <p>A távvezetékek és a transzformátorházak feszültsége halálos, ráadásul a nagyfeszültség <b>érintés nélkül</b>, néhány méterről is átüthet. Soha ne mássz fel villanyoszlopra, ne eregess sárkányt vagy drónt vezeték közelében, és ne menj be transzformátorházba! Ha leszakadt vezetéket látsz, maradj távol tőle, és szólj felnőttnek.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><b>Elektromágneses indukció:</b> ha egy tekercsben változik a mágneses mező, a tekercsben feszültség keletkezik (indukált feszültség); zárt áramkörben indukált áram folyik. Álló mágnes és állandó áram nem indukál.</li>
+  <li>A mezőt mágnes mozgatásával, a tekercs mozgatásával vagy egy elektromágnes áramának változtatásával (be-, kikapcsolás, váltakozó áram) változtathatjuk meg. Ellenkező irányú változás ellenkező irányú feszültséget ad.</li>
+  <li>Az indukált feszültség <b>nagyobb</b>, ha gyorsabban mozgatunk, ha erősebb a mágnes, és ha több a tekercs menete.</li>
+  <li>A <b>dinamóban és a generátorban</b> egy mágnes (elektromágnes) forog a tekercsek mellett. A keletkező feszültség iránya folyton megfordul: ez a <b>váltakozó feszültség</b>. A hálózati feszültség $50\unit{Hz}$-es: másodpercenként $50$ teljes ingadozás.</li>
+  <li>A generátor <b>energiaátalakító</b>: mozgási energiából elektromos energiát készít, nem a semmiből.</li>
+  <li>A <b>motor és a generátor ugyanaz a gép</b>: motor: elektromos $\to$ mozgási energia; generátor: mozgási $\to$ elektromos energia.</li>
+  <li>A <b>transzformátor</b> két tekercs közös vasmagon; csak váltakozó feszültséggel működik. $\dfrac{U_2}{U_1} = \dfrac{N_2}{N_1}$. Ahányszorosára nő a feszültség, annyiad részére csökken az áram, a teljesítmény nem nő: $U_1\cdot I_1 \approx U_2\cdot I_2$.</li>
+  <li>A távvezeték vesztesége $P_\text{v} = R\cdot I\cdot I$. Nagy feszültségen kis áram kell ugyanakkora teljesítményhez, ezért sokkal kisebb a veszteség. Tízszeres feszültség $\to$ tizedannyi áram $\to$ századannyi veszteség.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="Kitér vagy nem tér ki?">
+  <p>Egy tekercshez középállású árammérőt kötöttünk. Melyik esetben tér ki a műszer mutatója?</p>
+  <p>a) A mágnes mozdulatlanul fekszik a tekercs belsejében. b) A mágnest kihúzzuk a tekercsből. c) A mágnes az asztalon fekszik, a tekercset húzzuk rá. d) A mágnest a tekercsbe ragasztottuk, és a kettőt együtt visszük át a terem másik végébe.</p>
+  <details class="hint"><p>Változik-e a mágneses mező a tekercsben? Mozognak-e egymáshoz képest?</p></details>
+  <details class="solution">
+    <p>a) <b>Nem</b> tér ki: a mágnes áll, a mező a tekercsben nem változik.</p>
+    <p>b) <b>Kitér</b>: a mező a tekercsben gyengül.</p>
+    <p>c) <b>Kitér</b>: a tekercs és a mágnes egymáshoz képest mozog, a mező a tekercsben erősödik. Mindegy, melyiket mozgatjuk.</p>
+    <p>d) <b>Nem</b> tér ki: a mágnes és a tekercs együtt mozog, egymáshoz képest állnak, a tekercsben a mező nem változik.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Gyorsabban kihúzva">
+  <p>Ha a mágnest lassan betoljuk egy tekercsbe, a mutató kicsit jobbra tér ki. Mit tapasztalunk, ha ezután a mágnest gyorsan kirántjuk?</p>
+  <details class="hint"><p>Két dolgot kell megmondanod: a kitérés irányát és nagyságát.</p></details>
+  <details class="solution">
+    <p>A mutató <b>balra</b> tér ki, mert kihúzáskor a mező gyengül (betoláskor erősödött), az ellenkező irányú változás ellenkező irányú feszültséget ad. A kitérés <b>nagyobb</b> lesz, mint betoláskor, mert a gyorsabb mozgatás gyorsabb változást, nagyobb feszültséget jelent. (Viszont rövidebb ideig tart.)</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Hányszoros a feszültség?">
+  <p>Egy $300$ menetes tekercsben egy mágnest mozgatva $6\unit{mV}$ feszültség indukálódik. Mekkora lesz a feszültség, ha ugyanezt a mágnest kétszer olyan gyorsan mozgatjuk, és egy $600$ menetes tekercset használunk?</p>
+  <div class="check" data-answer="24" data-tol="1%" data-unit="\mathrm{mV}" data-label="U ="></div>
+  <details class="hint"><p>Mindkét változás külön-külön kétszeresére növeli a feszültséget. A hatások összeszorzódnak.</p></details>
+  <details class="solution">
+    <p>A kétszeres sebesség miatt $2\cdot 6\unit{mV} = 12\unit{mV}$, a kétszeres menetszám miatt ennek a kétszerese: $2\cdot 12\unit{mV} = 24\unit{mV}$. Összesen $2\cdot 2 = 4$-szeres a feszültség.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="A dinamó energiája">
+  <p>Egy kerékpárdinamó $6\unit{V}$ feszültséget és $0{,}5\unit{A}$ áramot ad a lámpának. a) Mekkora a lámpa teljesítménye? b) Mennyi elektromos energiát ad a dinamó $2$ óra alatt?</p>
+  <div class="check" data-answer="3" data-tol="1%" data-unit="\mathrm{W}" data-label="P ="></div>
+  <div class="check" data-answer="21600" data-tol="1%" data-unit="\mathrm{J}" data-label="W ="></div>
+  <details class="hint"><p>$P = U\cdot I$ és $W = P\cdot t$. Az időt másodpercben számold!</p></details>
+  <details class="solution">
+    <p>a) $P = U\cdot I = 6\unit{V}\cdot 0{,}5\unit{A} = 3\unit{W}$.</p>
+    <p>b) $t = 2\unit{h} = 2\cdot 3600\unit{s} = 7200\unit{s}$, így $W = P\cdot t = 3\unit{W}\cdot 7200\unit{s} = 21\,600\unit{J}$. Ezt az energiát a kerékpárosnak kell (a dinamó veszteségével együtt még többet) tekeréssel befektetnie.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Fel vagy le?">
+  <p>Egy transzformátor primer tekercsének $2000$, szekunder tekercsének $100$ menete van. A primer tekercsre $230\unit{V}$ váltakozó feszültséget kapcsolunk. Fel- vagy letranszformál? Mekkora a kimeneti feszültség?</p>
+  <div class="check" data-answer="11.5" data-tol="1%" data-unit="\mathrm{V}" data-label="U_2 ="></div>
+  <details class="hint"><p>Hányad része a szekunder menetszám a primernek?</p></details>
+  <details class="solution">
+    <p>A szekunder tekercsnek kevesebb menete van, tehát <b>letranszformál</b>. $N_2 : N_1 = 100 : 2000 = 1 : 20$, vagyis a feszültség a huszadára csökken:</p>
+    $$U_2 = 230\unit{V}\cdot\frac{100}{2000} = \frac{230\unit{V}}{20} = 11{,}5\unit{V}.$$
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Hány menet kell?">
+  <p>Egy $6\unit{V}$-os csengőt szeretnénk a $230\unit{V}$-os hálózatról működtetni. A transzformátor primer tekercsének $1150$ menete van. Hány menetes legyen a szekunder tekercs?</p>
+  <div class="check" data-answer="30" data-tol="1%" data-unit="" data-label="N_2 ="></div>
+  <details class="hint"><p>$\dfrac{N_2}{N_1} = \dfrac{U_2}{U_1}$, és szorozz $N_1$-gyel!</p></details>
+  <details class="solution">
+    $$N_2 = N_1\cdot\frac{U_2}{U_1} = 1150\cdot\frac{6}{230} = \frac{6900}{230} = 30.$$
+    <p>Ellenőrzés: $230\unit{V}\cdot\dfrac{30}{1150} = 6\unit{V}$. ✓</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Áram a primer tekercsben">
+  <p>Az 5. feladat transzformátorával ($230\unit{V}$-ról $11{,}5\unit{V}$-ra) egy lámpát működtetünk, amelyen $2\unit{A}$ áram folyik. Mekkora áram folyik a primer tekercsben, ha a transzformátor veszteségét elhanyagoljuk?</p>
+  <div class="check" data-answer="0.1" data-tol="1%" data-unit="\mathrm{A}" data-label="I_1 ="></div>
+  <details class="hint"><p>Számold ki a lámpa teljesítményét! Veszteség nélkül a primer oldalon ugyanekkora teljesítményt kell betáplálni.</p></details>
+  <details class="solution">
+    <p>A lámpa teljesítménye: $P = U_2\cdot I_2 = 11{,}5\unit{V}\cdot 2\unit{A} = 23\unit{W}$.</p>
+    <p>A primer oldalon is $23\unit{W}$ kell: $I_1 = \dfrac{P}{U_1} = \dfrac{23\unit{W}}{230\unit{V}} = 0{,}1\unit{A}$.</p>
+    <p>Másképp: a feszültség a huszadára csökkent, ezért az áram a primer oldalon huszadannyi, mint a szekunder oldalon: $2\unit{A} : 20 = 0{,}1\unit{A}$.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Miért nehezebb tekerni?">
+  <p>Egy kézzel hajtható generátorhoz izzót kötünk. Amíg az izzó ki van csavarva, a generátor könnyen forog. Amint becsavarjuk az izzót, és az világítani kezd, a hajtókart hirtelen nehezebb forgatni. Miért?</p>
+  <details class="hint"><p>Gondolj az energiamegmaradásra! Honnan kapja az izzó az energiát?</p></details>
+  <details class="solution">
+    <p>Kicsavart izzónál az áramkör nyitott: feszültség indukálódik ugyan, de áram nem folyik, a generátor nem ad le energiát. Becsavart izzónál áram folyik, az izzó másodpercenként sok joule elektromos energiát kap (fény és hő formájában adja le). Ez az energia nem keletkezhet a semmiből: a generátor a mi mozgási energiánkat alakítja át. Ezért több munkát kell végeznünk, nehezebb tekerni. (A generátor tekercsében folyó áramra a mágneses mező erőt fejt ki, ugyanúgy, mint a motorban, és ez az erő akadályozza a forgást.)</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Elem és transzformátor">
+  <p>Peti szeretne egy $1{,}5\unit{V}$-os elem feszültségéből egy transzformátorral $15\unit{V}$-ot csinálni. Összeköti az elemet a primer tekerccsel, a szekunder tekercsre izzót köt. Mit tapasztal? Miért?</p>
+  <details class="hint"><p>Változik-e a mágneses mező a vasmagban, ha az elem állandó áramot ad?</p></details>
+  <details class="solution">
+    <p>Az izzó nem világít (legfeljebb a bekötés és a kikötés pillanatában villanna fel egy nagyon kicsit). Az elem <b>egyenfeszültséget</b> ad, a primer tekercsben állandó áram folyik, így a vasmagban a mágneses mező állandó. Állandó mezőben nincs indukció, a szekunder tekercsben nem keletkezik feszültség. A transzformátor csak váltakozó feszültséggel működik.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Veszteség a vezetéken">
+  <p>Egy üzemnek $40\unit{kW}$ teljesítményt szállítunk egy $0{,}5\unit{\Omega}$ ellenállású vezetéken. Mekkora a vezetékben hővé alakuló teljesítmény, ha a) $400\unit{V}$, b) $10\unit{kV}$ feszültségen szállítunk?</p>
+  <div class="check" data-answer="5000" data-tol="1%" data-unit="\mathrm{W}" data-label="P_\text{v}(400\,\mathrm{V}) ="></div>
+  <div class="check" data-answer="8" data-tol="1%" data-unit="\mathrm{W}" data-label="P_\text{v}(10\,\mathrm{kV}) ="></div>
+  <details class="hint"><p>Először az áramot számold ki: $I = P/U$. Utána $U_\text{v} = R\cdot I$ és $P_\text{v} = U_\text{v}\cdot I$.</p></details>
+  <details class="solution">
+    <p>a) $I = \dfrac{40\,000\unit{W}}{400\unit{V}} = 100\unit{A}$, $U_\text{v} = 0{,}5\unit{\Omega}\cdot 100\unit{A} = 50\unit{V}$,</p>
+    $$P_\text{v} = 50\unit{V}\cdot 100\unit{A} = 5000\unit{W}.$$
+    <p>Ez a $40\unit{kW}$ $12{,}5\%$-a.</p>
+    <p>b) $I = \dfrac{40\,000\unit{W}}{10\,000\unit{V}} = 4\unit{A}$, $U_\text{v} = 0{,}5\unit{\Omega}\cdot 4\unit{A} = 2\unit{V}$,</p>
+    $$P_\text{v} = 2\unit{V}\cdot 4\unit{A} = 8\unit{W}.$$
+    <p>A feszültség $25$-szörös, az áram $25$-öd része, a veszteség $25\cdot 25 = 625$-öd része lett: $5000 : 625 = 8$. ✓</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Kurblis lámpa">
+  <p>Egy kézi hajtású generátort $10\unit{W}$ teljesítménnyel forgatunk. A generátor hatásfoka $70\%$. Egy $3{,}5\unit{V}$-os izzót működtet. Mekkora áram folyik az izzón?</p>
+  <div class="check" data-answer="2" data-tol="1%" data-unit="\mathrm{A}" data-label="I ="></div>
+  <details class="hint"><p>Előbb a hasznos, elektromos teljesítményt számold ki, aztán $P = U\cdot I$-ből az áramot.</p></details>
+  <details class="solution">
+    <p>Az elektromos (hasznos) teljesítmény a befektetett $70\%$-a: $P = 0{,}7\cdot 10\unit{W} = 7\unit{W}$.</p>
+    <p>$P = U\cdot I$-ből: $I = \dfrac{P}{U} = \dfrac{7\unit{W}}{3{,}5\unit{V}} = 2\unit{A}$.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="5" data-title="Két összekapcsolt motor">
+  <p>Két egyforma kis villanymotor tengelyét egy gumicsővel összekötjük. Az egyik motort elemre kötjük, a másik kivezetéseire egy LED-et. a) Mi történik, és miért? b) Az elem $2\unit{W}$ teljesítményt ad az első motornak. Mindkét gép hatásfoka $50\%$. Legfeljebb mekkora teljesítmény jut a LED-re?</p>
+  <div class="check" data-answer="0.5" data-tol="1%" data-unit="\mathrm{W}" data-label="P_\text{LED} ="></div>
+  <details class="hint"><p>Az első gép motorként, a második generátorként működik. Kövesd végig az energia útját, és minden gépnél vedd figyelembe a hatásfokot!</p></details>
+  <details class="solution">
+    <p>a) Az első motor forog, és a gumicső a második motor tengelyét is forgatja. A második gép tekercse mágneses mezőben forog, benne feszültség indukálódik: <b>generátorként</b> működik, és a LED világít. Energiaátalakítások: elektromos $\to$ mozgási (1. gép, motor) $\to$ elektromos (2. gép, generátor) $\to$ fény (LED).</p>
+    <p>b) Az első motor a $2\unit{W}$-nak csak $50\%$-át alakítja mozgási energiává: $1\unit{W}$. A második gép ennek is csak a felét adja tovább elektromos energiaként: $0{,}5\unit{W}$. A LED-re tehát legfeljebb $0{,}5\unit{W}$ jut (a gumicső súrlódása miatt valójában még kevesebb). A kapott $2\unit{W}$-ból $1{,}5\unit{W}$ a gépek melegítésére fordítódik.</p>
+  </details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

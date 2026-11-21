@@ -1,0 +1,1000 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A fény terjedése, árnyék, tükrök</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvények a lecke ábráihoz.
+// hu(x, d): szám tizedesvesszővel, TeX-hez (2{,}5); huTxt: sima szöveghez (2,5).
+window.hu = (x, d = 0) => x.toFixed(d).replace('.', '{,}');
+window.huTxt = (x, d = 0) => x.toFixed(d).replace('.', ',');
+// Szem oldalnézetben: c a szem közepe, s a fél szélessége, dir = +1: jobbra néz, -1: balra.
+window.drawEye = (f, c, s, dir = 1) => {
+  const [x, y] = c;
+  f.curve([[x - s, y], [x, y + 0.55 * s], [x + s, y]], { width: 1.6 });
+  f.curve([[x - s, y], [x, y - 0.55 * s], [x + s, y]], { width: 1.6 });
+  f.circle([x + dir * 0.4 * s, y], 0.3 * s, { fill: 'blue', fillOpacity: 0.45, width: 1.2 });
+  f.circle([x + dir * 0.4 * s, y], 0.12 * s, { fill: 'fg', color: 'fg', width: 0.5 });
+};
+// Izzó lámpa sugárkoszorúval.
+window.drawLamp = (f, c, r) => {
+  const V = Fig.V;
+  for (let a = 0; a < 360; a += 45) f.line(V.add(c, V.polar(r * 1.45, a)), V.add(c, V.polar(r * 2.0, a)), { color: 'orange', width: 1.6 });
+  f.circle(c, r, { fill: 'yellow', fillOpacity: 0.9, color: 'orange', width: 1.6 });
+};
+// Gyertyaláng: a csúcsa c fölött van, az alja c alatt.
+window.drawFlame = (f, c, s = 1) => {
+  const [x, y] = c;
+  f.curve([[x, y + 0.42 * s], [x + 0.16 * s, y + 0.02 * s], [x, y - 0.16 * s], [x - 0.16 * s, y + 0.02 * s], [x, y + 0.42 * s]], { fill: 'orange', fillOpacity: 0.85, color: 'orange', width: 1.2 });
+};
+// Egyenes (p pontból d irányban) és kör (c, r) első metszéspontja.
+window.hitCircle = (p, d, c, r) => {
+  const V = Fig.V, u = V.norm(d), w = V.sub(p, c);
+  const b = V.dot(u, w), q = V.dot(w, w) - r * r, D = b * b - q;
+  if (D < 0) return null;
+  return V.add(p, V.mul(u, -b - Math.sqrt(D)));
+};
+</script>
+</head>
+<body data-lesson="L1-opt-01-fenyterjedes-tukrok">
+<article class="lesson">
+
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>Délután az árnyékod hosszan elnyúlik a járdán, délben szinte a lábad alá húzódik. Este a lámpa mellett nyuszit vetítesz a falra a kezeddel. Reggel a tükörben ott állsz „még egyszer”, pedig a tükör mögött csak a fal van.</p>
+<p>Mindhárom jelenség mögött a <strong>fény</strong> áll. Ebben a leckében megtanuljuk, hogyan látunk, hogyan és milyen gyorsan terjed a fény, hogyan keletkezik az árnyék és a fogyatkozás, hogyan verődik vissza a fény a tükörről, és hol látjuk a tükörképet.</p>
+</section>
+
+<section>
+<h2>Fényforrások és megvilágított testek</h2>
+<p>Teljesen sötét szobában semmit sem látsz. Ha felkapcsolod a lámpát, minden előbukkan.</p>
+
+<div class="box def" data-title="Fényforrás és megvilágított test">
+<p>A <strong>fényforrás</strong> maga bocsát ki fényt. Például: a Nap, az izzó, a gyertyaláng, a telefon kijelzője.</p>
+<p>A <strong>megvilágított test</strong> maga nem világít, csak visszaveri a ráeső fény egy részét. Például: a Hold, a fal, a könyv, a felhők.</p>
+</div>
+
+<p>Egy tárgyat akkor látunk, ha <strong>a tárgyról fény jut a szemünkbe</strong> (1. ábra). A Hold is megvilágított test: a Nap fényét veri vissza.</p>
+
+<figure class="fig" id="f-latas"><figcaption>1. ábra. Hogyan látjuk az almát? A lámpa fénye ráesik az almára. Az almáról minden irányba szóródik a fény, és egy kis része a szemünkbe jut. A nyilak a fény haladási irányát mutatják: a szem felé, <em>nem</em> a szemtől kifelé.</figcaption></figure>
+<script>
+Fig.make('#f-latas', { x: [-0.4, 12.4], y: [-0.9, 5.0], width: 560 }, f => {
+  const V = Fig.V;
+  const L = [1.5, 3.6], A = [6.3, 1.65], E = [10.8, 2.7];
+  drawLamp(f, L, 0.42);
+  f.ground([4.8, 0.95], [7.8, 0.95]);
+  // a lámpa fénye minden irányba megy
+  for (const a of [10, 40, 160, 200, 250]) f.ray([V.add(L, V.polar(0.95, a)), V.add(L, V.polar(2.1, a))], { arrows: false, width: 1.4 });
+  // lámpa → alma → szem
+  const a1 = V.add(A, V.mul(V.norm(V.sub(L, A)), 0.7));
+  f.ray([V.add(L, V.mul(V.norm(V.sub(A, L)), 0.6)), a1], { width: 2.2 });
+  const a2 = V.add(A, V.mul(V.norm(V.sub(E, A)), 0.7));
+  f.ray([a2, V.add(E, [-0.75, 0])], { width: 2.2 });
+  // az almáról más irányokba is szóródik a fény
+  for (const a of [70, 105, 150]) f.ray([V.add(A, V.polar(0.75, a)), V.add(A, V.polar(1.75, a))], { width: 1.3, dash: '4 3' });
+  f.circle(A, 0.62, { fill: 'red', fillOpacity: 0.55, width: 1.6 });
+  f.line([6.3, 2.25], [6.45, 2.6], { color: 'brown', width: 2.2 });
+  drawEye(f, E, 0.55, -1);
+  f.text([1.5, 4.55], '\\text{fényforrás}', { anchor: 'n', size: 15 });
+  f.text([6.3, 0.95], '\\text{megvilágított test}', { anchor: 's', size: 15, offset: 14 });
+  f.text([10.8, 2.2], '\\text{szem}', { anchor: 's', size: 15 });
+});
+</script>
+
+<div class="box warn">
+<p><strong>Tévhit:</strong> „A szemünkből láthatatlan sugarak indulnak a tárgyak felé.” Valójában a fény <em>a tárgytól a szem felé</em> halad. Ha a szemünkből indulna valami, a sötétben is látnánk.</p>
+</div>
+</section>
+
+<section>
+<h2>A fény egyenes vonalban terjed</h2>
+<h3>Látunk-e fénysugarat?</h3>
+<p>Ha lézermutatóval a falra világítasz, a falon fényes pöttyöt látsz, de a fény útját a levegőben <em>nem</em>. Ha viszont port vagy vízpárát juttatsz a fény útjába, a lézer fénye vékony, <strong>nyílegyenes</strong> vonalként tűnik fel. A porszemek a fény egy kis részét oldalra, a szemed felé szórják.</p>
+
+<div class="box experiment" data-title="Lézer és por">
+<p>Sötétítsd el a szobát, és világíts a lézermutatóval a falra. Verj le krétaport a fény útjába, vagy fújj oda vízpárát egy szórófejes flakonnal. Görbül-e valahol a fény útja?</p>
+<p><strong>Vigyázat!</strong> A lézer fényét soha ne irányítsd senki szemébe, és ne nézz bele, tükörről visszaverődve se!</p>
+</div>
+
+<h3>Egy másik bizonyíték: a lyukas kártyák</h3>
+<p>Szúrj egy-egy kis lyukat három kártyalapba, ugyanabban a magasságban, és állítsd őket egymás mögé. A gyertya lángját csak akkor látod, ha a három lyuk és a láng <strong>egy egyenesbe</strong> esik.</p>
+
+<figure class="fig" id="f-kartyak"><figcaption>2. ábra. Három lyukas kártyalap a gyertya és a szem között. Told el a középső kártyát a csúszkával! A fény nem tudja „kikerülni” az akadályt.</figcaption></figure>
+<script>
+Fig.make('#f-kartyak', { x: [-0.3, 12.4], y: [-1.4, 4.5], width: 560,
+  params: { d: { min: -0.5, max: 0.5, value: 0.3, step: 0.1, label: '\\text{eltolás}', unit: 'cm', format: v => huTxt(v * 2, 1) } } }, (f, p) => {
+  const y0 = 2.0, hole = 0.08;
+  // gyertya
+  f.rect([0.78, 0.4], 0.44, 1.35, { fill: 'yellow', fillOpacity: 0.35, width: 1.5 });
+  f.line([1.0, 1.75], [1.0, 1.9], { width: 1.4 });
+  drawFlame(f, [1.0, 1.98], 1.0);
+  const card = (x, d) => {
+    f.rect([x - 0.09, 0.4 + d], 0.18, y0 + d - hole - 0.4 - d, { fill: 'gray', fillOpacity: 0.5, width: 1.3 });
+    f.rect([x - 0.09, y0 + d + hole], 0.18, 3.6 - y0 - hole, { fill: 'gray', fillOpacity: 0.5, width: 1.3 });
+  };
+  card(3.6, 0); card(6.1, p.d); card(8.6, 0);
+  drawEye(f, [11.25, y0], 0.5, -1);
+  const ok = Math.abs(p.d) < 0.05;
+  if (ok) {
+    f.ray([[1.2, y0], [10.65, y0]], { width: 2 });
+    f.text([6.1, -0.95], '\\text{A lyukak egy egyenesben vannak: látjuk a lángot.}', { size: 15, color: 'green' });
+  } else {
+    f.ray([[1.2, y0], [6.0, y0]], { width: 2 });
+    f.text([6.1, -0.95], '\\text{A középső kártya útban van: nem látjuk a lángot.}', { size: 15, color: 'red' });
+  }
+  f.text([1.0, 0.4], '\\text{gyertya}', { anchor: 's', size: 14 });
+  f.text([3.6, 3.6], '\\text{kártyák}', { anchor: 'n', size: 14 });
+});
+</script>
+
+<h3>A fénysugár mint modell</h3>
+<p>A lézer vékony nyalábját egyetlen vonallal rajzolhatjuk le. Egy zseblámpa széles nyalábját sok ilyen vékony nyalábnak képzeljük. Ez egy <a href="../L1/L1-meres-01-mi-a-fizika.html">modell</a>: a nyaláb vastagságát elhagyjuk, csak az útját és az irányát tartjuk meg.</p>
+
+<div class="box def" data-title="Fénysugár">
+<p>A <strong>fénysugár</strong> egy nagyon keskeny fénynyaláb modellje: egyenes vonal, rajta nyíllal, amely a fény haladási irányát mutatja.</p>
+</div>
+<div class="box law" data-title="A fény egyenes vonalú terjedése">
+<p>Egyforma átlátszó anyagban (levegőben, vízben, üvegben) és légüres térben a fény <strong>egyenes vonalban terjed</strong>.</p>
+</div>
+</section>
+
+<section>
+<h2>Milyen gyors a fény?</h2>
+<p>Villámláskor a dörgést csak később halljuk. A <a href="../L1/L1-rezg-01-rezges-hang.html">hang</a> sebessége a levegőben kb. $340\unit{m/s}$, a fény viszont sokkal gyorsabb.</p>
+
+<div class="box law" data-title="A fény sebessége">
+<p>A fény légüres térben (és közelítőleg levegőben is)</p>
+$$c \approx 300\,000\unit{km/s} = 300\,000\,000\unit{m/s}$$
+<p>sebességgel terjed. Semmi sem lehet gyorsabb a fénynél.</p>
+</div>
+
+<p>A hanggal ellentétben a fény a légüres világűrön át is eljut hozzánk. A fény egyenletesen halad, ezért használhatjuk a <a href="../L1/L1-mech-02-egyenletes-mozgas.html">sebességnél</a> tanult $t = s/v$ összefüggést.</p>
+
+<div class="box example" data-title="A Hold fénye">
+<p>A Hold átlagosan 384 000 km-re van a Földtől. Mennyi idő alatt ér ide a Holdról visszavert napfény?</p>
+$$t = \frac{s}{c} = \frac{384\,000\unit{km}}{300\,000\unit{km/s}} = 1{,}28\unit{s}.$$
+<p>A Holdat tehát úgy látjuk, amilyen 1,28 másodperccel korábban volt.</p>
+</div>
+
+<table>
+<tr><th>a fény útja</th><th>távolság</th><th>menetidő</th></tr>
+<tr><td>egyszer a Föld körül</td><td>40 000 km</td><td>$\approx 0{,}13\unit{s}$</td></tr>
+<tr><td>a Holdtól a Földig</td><td>384 000 km</td><td>$\approx 1{,}3\unit{s}$</td></tr>
+<tr><td>a Naptól a Földig</td><td>150 millió km</td><td>$\approx 500\unit{s}$</td></tr>
+</table>
+<p>A Nap fénye tehát kb. 8 perc 20 másodperc alatt ér ide.</p>
+
+<div class="box history">
+<p>1676-ban a dán Ole Rømer a Jupiter egyik holdjának megfigyeléséből mutatta ki először, hogy a fénynek is idő kell az odaéréshez: a sebessége véges, bár hatalmas.</p>
+</div>
+</section>
+
+<section>
+<h2>Árnyék</h2>
+<p>Ha egy átlátszatlan test a fény útjába kerül, a fény nem tud rajta áthatolni. Kikerülni sem tudja, hiszen egyenes vonalban halad. A test mögött ezért olyan tartomány keletkezik, ahová nem jut fény.</p>
+
+<div class="box def" data-title="Árnyék">
+<p>Az <strong>árnyék</strong> az átlátszatlan test mögötti tartomány, ahová a fényforrás fénye nem jut el. Egy ernyőn (falon, talajon) az árnyék az a sötét folt, ahol ez a tartomány az ernyőt metszi.</p>
+</div>
+
+<h3>Árnyék pontszerű fényforrással</h3>
+<p>Egy nagyon kicsi fényforrást (például egy apró LED-et) <strong>pontszerűnek</strong> tekinthetünk. Az árnyék széleit a fényforrásból a test szélein át húzott egyenesek adják.</p>
+
+<figure class="fig" id="f-arnyek"><figcaption>3. ábra. Egy 10 cm-es tárgy éles szélű árnyéka pontszerű lámpa fényében; az ernyő 100 cm-re van a lámpától. Mozgasd a tárgyat! Minél közelebb van a lámpához, annál nagyobb az árnyéka.</figcaption></figure>
+<script>
+Fig.make('#f-arnyek', { x: [-1.3, 13.0], y: [-1.1, 6.9], width: 560,
+  params: { d: { min: 2, max: 8, value: 4, step: 0.5, label: 'd', unit: 'cm', format: v => huTxt(v * 10) } } }, (f, p) => {
+  const L = [0, 3.2], d = p.d, X = 10;
+  const yT = 3.2 + 0.5 * X / d, yB = 3.2 - 0.5 * X / d;
+  // megvilágított ernyőrész és árnyéktartomány
+  f.polygon([[d, 3.7], [X, yT], [X, yB], [d, 2.7]], { fill: 'gray', fillOpacity: 0.3, color: 'none' });
+  f.ground([X, 0], [X, 6.4]);
+  f.line([X, 0], [X, yB], { color: 'yellow', width: 5 });
+  f.line([X, yT], [X, 6.4], { color: 'yellow', width: 5 });
+  f.line([X, yB], [X, yT], { color: 'fg', width: 5 });
+  f.ray([L, [d, 3.7], [X, yT]], { width: 1.8 });
+  f.ray([L, [d, 2.7], [X, yB]], { width: 1.8 });
+  f.rect([d - 0.09, 2.7], 0.18, 1.0, { fill: 'fg', width: 1.2 });
+  drawLamp(f, L, 0.28);
+  const sh = 100 / d;
+  f.dim([X, yB], [X, yT], (Math.abs(sh - Math.round(sh)) < 0.01 ? hu(sh) : hu(sh, 1)) + '\\unit{cm}', { offset: -0.75 });
+  f.dim([0, -0.35], [d, -0.35], 'd = ' + hu(d * 10) + '\\unit{cm}', { offset: 0, labelAt: 's' });
+  f.text([0, 2.55], '\\text{lámpa}', { anchor: 's', size: 14 });
+  f.text([d, 3.75], '\\text{tárgy}', { anchor: 'n', size: 14 });
+  f.text([X, 6.4], '\\text{ernyő}', { anchor: 'n', size: 14 });
+});
+</script>
+
+<p>Figyeld meg: ha a tárgy 50 cm-re van a lámpától (az ernyő távolságának felénél), az árnyéka 20 cm, a tárgy <strong>kétszerese</strong>. Ha 25 cm-re van (a negyedénél), az árnyéka 40 cm, a tárgy <strong>négyszerese</strong>. A két szélső sugár ugyanis úgy távolodik egymástól, mint egy kinyíló legyező két szára: kétszer akkora távolságban kétszer olyan messze vannak egymástól.</p>
+<div class="box law" data-title="Az árnyék mérete pontszerű fényforrásnál">
+<p>Az árnyék annyiszor nagyobb a tárgynál, ahányszor messzebb van az ernyő a fényforrástól, mint a tárgy:</p>
+$$\frac{\text{árnyék mérete}}{\text{tárgy mérete}} = \frac{\text{ernyő távolsága}}{\text{tárgy távolsága}}$$
+<p>(mindkét távolságot a fényforrástól mérjük).</p>
+</div>
+<p>Ez az <a href="../L1/L1-mat-02-aranyossag-grafikon.html">egyenes arányosság</a> egy újabb példája.</p>
+
+<div class="box example" data-title="Kéz-árnyjáték">
+<p>Egy pontszerű lámpa 2 m-re van a faltól. A 8 cm széles tenyeredet 40 cm-re tartod a lámpától. Milyen széles a tenyered árnyéka a falon?</p>
+<p>A fal $200\unit{cm} : 40\unit{cm} = 5$-ször olyan messze van a lámpától, mint a tenyér. Az árnyék tehát 5-ször akkora: $5\cdot 8\unit{cm} = 40\unit{cm}$.</p>
+</div>
+
+<h3>Árnyékhossz napsütésben</h3>
+<p>A Nap nagyon messze van, ezért a sugarai gyakorlatilag <strong>párhuzamosak</strong>. Minden bot csúcsán ugyanolyan dőlésű sugár halad át, így minden függőleges bot árnyéka ugyanannyiszor hosszabb (vagy rövidebb) a botnál.</p>
+
+<figure class="fig" id="f-napbot"><figcaption>4. ábra. A párhuzamos napsugarak minden függőleges tárgynál ugyanolyan arányú árnyékot adnak. Az 1 m-es bot árnyéka 1,5 m, a zászlórúdé 6 m. Milyen magas a zászlórúd?</figcaption></figure>
+<script>
+Fig.make('#f-napbot', { x: [-0.6, 12.8], y: [-1.4, 5.6], width: 560 }, f => {
+  const k = 1.5;          // 1 m magasságra 1,5 m árnyék
+  // napsugarak (párhuzamosak); mind a rúd csúcsa fölött halad el
+  for (const x0 of [4.6, 5.8, 7.0, 8.2]) f.ray([[x0, 5.4], [x0 + 5.4 * k, 0]], { width: 1.2, dash: '5 4' });
+  f.ray([[-0.35, 1 + 1.35 / k], [1, 1], [2.5, 0]], { width: 1.8 });
+  f.ray([[5.5 - 1.4 * k, 5.4], [5.5, 4], [11.5, 0]], { width: 1.8 });
+  f.ground([-0.6, 0], [12.8, 0]);
+  // árnyékok
+  f.line([1, 0], [2.5, 0], { color: 'gray', width: 7 });
+  f.line([5.5, 0], [11.5, 0], { color: 'gray', width: 7 });
+  // bot és zászlórúd
+  f.line([1, 0], [1, 1], { color: 'brown', width: 4 });
+  f.line([5.5, 0], [5.5, 4], { color: 'fg', width: 3.5 });
+  f.polygon([[5.5, 4], [4.7, 3.75], [5.5, 3.5]], { fill: 'red', fillOpacity: 0.6, width: 1.2 });
+  // Nap
+  f.circle([0.5, 4.7], 0.45, { fill: 'yellow', fillOpacity: 0.9, color: 'orange', width: 1.6 });
+  f.text([0.5, 4.7], '\\text{Nap}', { anchor: 's', offset: 24, size: 14 });
+  f.dim([1, 0], [1, 1], '1\\unit{m}', { offset: 0.35 });
+  f.dim([5.5, 0], [5.5, 4], 'h = \\,?', { offset: 0.35 });
+  f.dim([1, -0.45], [2.5, -0.45], '1{,}5\\unit{m}', { offset: 0, labelAt: 's' });
+  f.dim([5.5, -0.45], [11.5, -0.45], '6\\unit{m}', { offset: 0, labelAt: 's' });
+});
+</script>
+
+<div class="box example" data-title="Milyen magas a zászlórúd?">
+<p>Az 1 m-es bot árnyéka 1,5 m, a zászlórúdé 6 m (4. ábra). Milyen magas a zászlórúd?</p>
+<p><strong>Következtetés egységre:</strong> 1 m magasságra 1,5 m árnyék jut. A 6 m-ben az 1,5 m $6 : 1{,}5 = 4$-szer van meg. A zászlórúd tehát 4-szer olyan magas, mint a bot:</p>
+$$h = 4\cdot 1\unit{m} = 4\unit{m}.$$
+<p>Az árnyékok hossza napközben változik, ezért a két árnyékot <em>ugyanabban a pillanatban</em> kell megmérni. A hagyomány szerint így mérte meg Thalész az egyiptomi piramis magasságát.</p>
+</div>
+
+<h3>Két fényforrás: árnyék és félárnyék</h3>
+<p>Ha két lámpa világítja meg a tárgyat, mindkettő létrehozza a saját árnyékát. Ahol a két árnyék fedi egymást, oda egyik lámpa fénye sem jut el: ez a <strong>teljes árnyék</strong> (röviden árnyék). Ahol csak az egyik lámpa árnyéka van, oda a másik lámpa fénye még eljut: ez a <strong>félárnyék</strong>.</p>
+
+<figure class="fig" id="f-felarnyek"><figcaption>5. ábra. Két kis lámpa (A és B) és egy 10 cm-es tárgy. A csúszkával a lámpák távolságát állíthatod. Sötétszürke: teljes árnyék (ide egyik lámpa fénye sem jut). Világosszürke: félárnyék (ide csak az egyik lámpa fénye jut). Ha a lámpák messze kerülnek egymástól, a teljes árnyék el is tűnhet.</figcaption></figure>
+<script>
+Fig.make('#f-felarnyek', { x: [-1.3, 13.6], y: [-0.7, 6.9], width: 560,
+  params: { s: { min: 0, max: 2.4, value: 1.2, step: 0.1, label: '\\text{AB}', unit: 'cm', format: v => huTxt(v * 10) } } }, (f, p) => {
+  const X = 10, ox = 4, top = 3.6, bot = 2.6, h = p.s / 2;
+  const lamps = h < 0.01 ? [[0, 3.1]] : [[0, 3.1 + h], [0, 3.1 - h]];
+  const proj = (L, y) => L[1] + (y - L[1]) * X / ox;
+  const iv = lamps.map(L => [proj(L, bot), proj(L, top)]);
+  // a lámpák árnyékkúpjai (az átfedés sötétebb)
+  for (let i = 0; i < lamps.length; i++) f.polygon([[ox, top], [X, iv[i][1]], [X, iv[i][0]], [ox, bot]], { fill: 'gray', fillOpacity: 0.3, color: 'none' });
+  // ernyő és a rajta látható sávok
+  f.rect([X, 0], 0.35, 6.4, { fill: 'yellow', fillOpacity: 0.55, width: 1.4 });
+  const um = [Math.max(...iv.map(v => v[0])), Math.min(...iv.map(v => v[1]))];
+  const un = [Math.min(...iv.map(v => v[0])), Math.max(...iv.map(v => v[1]))];
+  const band = (a, b, c, op) => { if (b - a > 0.005) f.rect([X, a], 0.35, b - a, { fill: c, fillOpacity: op, color: 'none' }); };
+  for (const v of iv) { band(v[0], v[1], 'fill', 1); band(v[0], v[1], 'gray', 0.55); }
+  if (um[1] > um[0]) band(um[0], um[1], 'fg', 0.85);
+  f.rect([X, 0], 0.35, 6.4, { width: 1.4 });
+  // sugarak
+  lamps.forEach((L, i) => {
+    const o = { width: 1.5, dash: i ? '6 4' : null };
+    f.ray([L, [ox, top], [X, iv[i][1]]], o);
+    f.ray([L, [ox, bot], [X, iv[i][0]]], o);
+  });
+  f.rect([ox - 0.09, bot], 0.18, 1.0, { fill: 'fg', width: 1.2 });
+  lamps.forEach(L => drawLamp(f, L, 0.22));
+  if (lamps.length === 2) { f.text(lamps[0], 'A', { anchor: 'w', offset: 16 }); f.text(lamps[1], 'B', { anchor: 'w', offset: 16 }); }
+  // feliratok az ernyő mellett
+  const lx = X + 0.5;
+  if (um[1] - um[0] > 0.15) f.text([lx, (um[0] + um[1]) / 2], '\\text{árnyék}', { anchor: 'e', size: 15 });
+  if (lamps.length === 2) {
+    const upA = um[1] > um[0] ? um[1] : null;
+    const pu = upA != null ? [upA, un[1]] : [iv[0][0], iv[0][1]];
+    if (pu[1] - pu[0] > 0.15) f.text([lx, (pu[0] + pu[1]) / 2], '\\text{félárnyék}', { anchor: 'e', size: 15 });
+    const pl = um[1] > um[0] ? [un[0], um[0]] : [iv[1][0], iv[1][1]];
+    if (pl[1] - pl[0] > 0.15) f.text([lx, (pl[0] + pl[1]) / 2], '\\text{félárnyék}', { anchor: 'e', size: 15 });
+  }
+  f.text([ox, top], '\\text{tárgy}', { anchor: 'n', size: 14, offset: 9 });
+});
+</script>
+
+<h3>Kiterjedt fényforrás</h3>
+<p>A valódi fényforrások (lámpabúra, ablak, a Nap) nem pontszerűek, hanem <strong>kiterjedtek</strong>. Sok egymás melletti pontszerű fényforrásnak képzelhetjük őket. Mindegyik kicsit máshová veti az árnyékot, ezért a teljes árnyék körül kifelé egyre világosabb félárnyék van: <strong>a kiterjedt fényforrás árnyéka elmosódott szélű</strong> (6. ábra).</p>
+
+<figure class="fig" id="f-kiterjedt"><figcaption>6. ábra. Egy 10 cm-es tárgy árnyéka kiterjedt fényforrás (sárga sáv) fényében. Állítsd a fényforrás méretét és a tárgy–ernyő távolságot! Folytonos vonal: a teljes árnyék határa, szaggatott: a félárnyéké. A félárnyék annál szélesebb, minél nagyobb a fényforrás, és minél messzebb van a tárgy az ernyőtől.</figcaption></figure>
+<script>
+Fig.make('#f-kiterjedt', { x: [-1.3, 13.6], y: [-0.9, 6.9], width: 560,
+  params: { D: { min: 0, max: 2.4, value: 1.2, step: 0.2, label: '\\text{fényforrás}', unit: 'cm', format: v => huTxt(v * 10) },
+            e: { min: 2, max: 6, value: 4, step: 0.5, label: '\\text{tárgy–ernyő}', unit: 'cm', format: v => huTxt(v * 10) } } }, (f, p) => {
+  const X = 10, ox = X - p.e, top = 3.6, bot = 2.6, yc = 3.1, D = p.D;
+  const s0 = yc - D / 2, s1 = yc + D / 2, k = ox / X;
+  // egyenes a fényforrás s magasságú pontjából a tárgy y magasságú pontján át, az ernyőn
+  const onScreen = (s, y) => s + (y - s) / k;
+  const uT = onScreen(s1, top), uB = onScreen(s0, bot), pT = onScreen(s0, top), pB = onScreen(s1, bot);
+  // félárnyék- és árnyéktartomány a tárgy mögött
+  f.polygon([[ox, top], [X, pT], [X, pB], [ox, bot]], { fill: 'gray', fillOpacity: 0.18, color: 'none' });
+  if (uT > uB + 0.001) f.polygon([[ox, top], [X, uT], [X, uB], [ox, bot]], { fill: 'gray', fillOpacity: 0.35, color: 'none' });
+  else {
+    const xc = ox * D / (D - 1), ycr = s1 + (top - s1) * xc / ox;
+    f.polygon([[ox, top], [xc, ycr], [ox, bot]], { fill: 'gray', fillOpacity: 0.35, color: 'none' });
+  }
+  // ernyő: minden csíkon annyira sötét, amekkora része a fényforrásnak takarva van
+  f.rect([X, 0], 0.35, 6.4, { fill: 'yellow', fillOpacity: 0.55, color: 'none' });
+  // 7 szürkeségi lépcső; az azonos lépcsőbe eső csíkokat egy téglalappá vonjuk össze
+  const n = 320, hS = 6.4 / n, lev = [];
+  for (let i = 0; i < n; i++) {
+    const y = (i + 0.5) * hS;
+    let fr;
+    if (D < 0.01) { const yo = yc + (y - yc) * k; fr = yo >= bot && yo <= top ? 1 : 0; }
+    else {
+      const a = (bot - y * k) / (1 - k), b = (top - y * k) / (1 - k);
+      fr = Math.max(0, Math.min(b, s1) - Math.max(a, s0)) / D;
+    }
+    lev.push(Math.round(fr * 6));
+  }
+  for (let i = 0; i < n;) {
+    let j = i; while (j < n && lev[j] === lev[i]) j++;
+    if (lev[i] > 0) f.rect([X, i * hS], 0.35, (j - i) * hS, { fill: 'fg', fillOpacity: 0.85 * lev[i] / 6, color: 'none' });
+    i = j;
+  }
+  f.rect([X, 0], 0.35, 6.4, { width: 1.4 });
+  // határsugarak
+  f.ray([[0, s1], [ox, top], [X, uT]], { width: 1.5 });
+  f.ray([[0, s0], [ox, bot], [X, uB]], { width: 1.5 });
+  if (D >= 0.01) {
+    f.ray([[0, s0], [ox, top], [X, pT]], { width: 1.3, dash: '6 4' });
+    f.ray([[0, s1], [ox, bot], [X, pB]], { width: 1.3, dash: '6 4' });
+  }
+  f.rect([ox - 0.09, bot], 0.18, 1.0, { fill: 'fg', width: 1.2 });
+  if (D < 0.01) drawLamp(f, [0, yc], 0.22);
+  else f.rect([-0.13, s0], 0.26, D, { fill: 'yellow', fillOpacity: 0.95, color: 'orange', width: 1.6 });
+  f.text([0, Math.min(s0, yc - 0.45)], '\\text{fényforrás}', { anchor: 's', size: 14 });
+  f.text([ox, top], '\\text{tárgy}', { anchor: 'n', size: 14, offset: 9 });
+  f.text([X + 0.17, 6.4], '\\text{ernyő}', { anchor: 'n', size: 14 });
+  // feliratok az ernyő mellett
+  const lx = X + 0.5;
+  if (uT > uB) {
+    if (uT - uB > 0.3) f.text([lx, (uT + uB) / 2], '\\text{árnyék}', { anchor: 'e', size: 15 });
+    if (pT - uT > 0.55) f.text([lx, (pT + uT) / 2], '\\text{félárnyék}', { anchor: 'e', size: 15 });
+    if (uB - pB > 0.55) f.text([lx, (uB + pB) / 2], '\\text{félárnyék}', { anchor: 'e', size: 15 });
+  } else f.text([lx, yc], '\\text{félárnyék}', { anchor: 'e', size: 15 });
+});
+</script>
+
+<div class="box experiment" data-title="Árnyékok a szobában">
+<p>Tartsd a kezedet egy asztali lámpa alatt, előbb közel az asztallaphoz, majd egyre feljebb. Mikor éles az árnyék széle, és mikor elmosódott?</p>
+</div>
+
+<div class="box warn">
+<p>Az árnyék <strong>nem</strong> „a tárgyból kiáramló sötétség”. Az árnyék <em>fényhiány</em>: az a hely, ahová a tárgy miatt nem jut el a fény. Ezért függ az alakja és a mérete attól, honnan világítunk.</p>
+</div>
+</section>
+
+<section>
+<h2>Nap- és holdfogyatkozás</h2>
+<p>A Földet és a Holdat a Nap világítja meg, ezért mindkettő mögött árnyékkúp húzódik a világűrben. A Nap kiterjedt fényforrás, így van teljes árnyékuk és félárnyékuk is.</p>
+
+<h3>Napfogyatkozás</h3>
+<p>Napfogyatkozáskor a <strong>Hold a Nap és a Föld közé kerül</strong>, és a Hold árnyéka a Földre esik.</p>
+<ul>
+  <li>Ahol a Hold <strong>teljes árnyéka</strong> éri a Földet, ott a Hold teljesen eltakarja a Napot: <strong>teljes napfogyatkozás</strong> van. Néhány percre szürkület lesz.</li>
+  <li>Ahol csak a <strong>félárnyék</strong> éri a Földet, ott a Napnak csak egy részét takarja el: <strong>részleges napfogyatkozás</strong> van.</li>
+</ul>
+<p>A Hold teljes árnyéka éppen csak eléri a Földet. Ezért teljes napfogyatkozás egyszerre csak egy keskeny, legfeljebb néhány száz kilométer széles sávban látszik.</p>
+
+<figure class="fig" id="f-napfogy"><figcaption>7. ábra. Napfogyatkozás. Ahol a Hold teljes árnyéka (sötét kúp) éri a Földet, ott teljes, ahol a félárnyéka, ott részleges a napfogyatkozás. (Nem méretarányos: a valóságban a Nap sokkal nagyobb, a távolságok pedig sokkal nagyobbak.)</figcaption></figure>
+<script>
+Fig.make('#f-napfogy', { x: [-2.8, 13.6], y: [-2.9, 3.0], width: 560 }, f => {
+  const V = Fig.V;
+  const S = [0, 0], R = 2.4, M = [8, 0], r = 0.5, E = [11.2, 0], RE = 1.7;
+  const sT = [0, R], sB = [0, -R], mT = [8, r], mB = [8, -r];
+  // árnyékhatárok és Föld-metszéspontok
+  const hU1 = hitCircle(mT, V.sub(mT, sT), E, RE), hU2 = hitCircle(mB, V.sub(mB, sB), E, RE);
+  const hP1 = hitCircle(mT, V.sub(mT, sB), E, RE), hP2 = hitCircle(mB, V.sub(mB, sT), E, RE);
+  const arcPts = (a, b) => {           // a Föld bal oldali íve a két pont között
+    let a0 = V.angle(V.sub(a, E)), a1 = V.angle(V.sub(b, E));
+    if (a0 < 0) a0 += 360; if (a1 < 0) a1 += 360;
+    const pts = [];
+    for (let i = 0; i <= 20; i++) pts.push(V.add(E, V.polar(RE, a0 + (a1 - a0) * i / 20)));
+    return pts;
+  };
+  f.circle(E, RE, { fill: 'blue', fillOpacity: 0.35, width: 1.6 });
+  f.polygon([mT, ...arcPts(hP1, hP2), mB], { fill: 'gray', fillOpacity: 0.35, color: 'none' });
+  f.polygon([mT, ...arcPts(hU1, hU2), mB], { fill: 'fg', fillOpacity: 0.7, color: 'none' });
+  // a Föld felszínének árnyékos részei
+  f.polyline(arcPts(hP1, hP2), { color: 'gray', width: 6 });
+  f.polyline(arcPts(hU1, hU2), { color: 'fg', width: 6 });
+  f.ray([sT, mT, hU1], { width: 1.3 }); f.ray([sB, mB, hU2], { width: 1.3 });
+  f.ray([sB, mT, hP1], { width: 1.3, dash: '6 4' }); f.ray([sT, mB, hP2], { width: 1.3, dash: '6 4' });
+  f.circle(S, R, { fill: 'yellow', fillOpacity: 1, color: 'orange', width: 1.8 });
+  f.circle(M, r, { fill: 'gray', fillOpacity: 1, width: 1.4 });
+  f.text(S, '\\text{Nap}', { size: 16 });
+  f.text([8, -r], '\\text{Hold}', { anchor: 's', size: 14, offset: 26 });
+  f.text([11.2, -RE], '\\text{Föld}', { anchor: 's', size: 14 });
+  // magyarázó feliratok
+  f.line([9.0, 0.72], [8.2, 2.3], { color: 'muted', width: 1 });
+  f.text([8.2, 2.3], '\\text{félárnyék}', { anchor: 'n', size: 14 });
+  f.line([9.25, -0.04], [9.1, -2.2], { color: 'muted', width: 1 });
+  f.text([9.1, -2.2], '\\text{árnyék}', { anchor: 's', size: 14 });
+});
+</script>
+
+<div class="box warn">
+<p><strong>Soha ne nézz közvetlenül a Napba</strong>, napfogyatkozáskor sem, és napszemüvegen vagy kormos üvegen át sem: maradandóan károsítja a szemet! Csak szabványos napszűrő szemüveggel szabad nézni.</p>
+</div>
+
+<h3>Holdfogyatkozás</h3>
+<p>Holdfogyatkozáskor a <strong>Föld kerül a Nap és a Hold közé</strong>, és a Hold a Föld árnyékába jut. Ez csak teliholdkor lehet. A Föld teljes árnyéka a Holdnál majdnem háromszor olyan széles, mint a Hold, így a Hold teljesen belefér, és akár másfél óráig is benne maradhat.</p>
+
+<figure class="fig" id="f-holdfogy"><figcaption>8. ábra. Holdfogyatkozás. Mozgasd a Holdat a csúszkával, vagy indítsd el! Teljes fogyatkozáskor a Hold nem tűnik el, hanem vöröses lesz: a Föld légköre egy kevés vöröses fényt az árnyékba terel. (Nem méretarányos.)</figcaption></figure>
+<script>
+Fig.make('#f-holdfogy', { x: [-2.7, 13.6], y: [-4.05, 4.1], width: 560,
+  params: { m: { min: -3.0, max: 3.0, value: 0.8, step: 0.1, label: '\\text{a Hold helyzete}', format: () => '', animate: true, speed: 0.8 } } }, (f, p) => {
+  const R = 2.4, E = [7, 0], RE = 1.2, Mx = 9.2, r = 0.3, X1 = 13.6;
+  const uLine = x => RE - (R - RE) / 7 * (x - 7);       // teljes árnyék felső határa
+  const pLine = x => RE + (R + RE) / 7 * (x - 7);       // félárnyék felső határa
+  const u = uLine(Mx), pw = pLine(Mx), d = Math.abs(p.m);
+  let st, c;
+  if (d + r <= u) { st = '\\text{teljes holdfogyatkozás}'; c = 'red'; }
+  else if (d - r < u) { st = '\\text{részleges holdfogyatkozás}'; c = 'orange'; }
+  else if (d - r < pw) { st = '\\text{félárnyékban: alig halványabb}'; c = 'muted'; }
+  else { st = '\\text{nincs fogyatkozás}'; c = 'muted'; }
+  f.polygon([[7, RE], [X1, pLine(X1)], [X1, -pLine(X1)], [7, -RE]], { fill: 'gray', fillOpacity: 0.25, color: 'none' });
+  f.polygon([[7, RE], [X1, uLine(X1)], [X1, -uLine(X1)], [7, -RE]], { fill: 'fg', fillOpacity: 0.55, color: 'none' });
+  f.ray([[0, R], [7, RE], [X1, uLine(X1)]], { width: 1.2 });
+  f.ray([[0, -R], [7, -RE], [X1, -uLine(X1)]], { width: 1.2 });
+  f.ray([[0, -R], [7, RE], [7 + (4.0 - RE) / ((R + RE) / 7), 4.0]], { width: 1.2, dash: '6 4' });
+  f.ray([[0, R], [7, -RE], [7 + (4.0 - RE) / ((R + RE) / 7), -4.0]], { width: 1.2, dash: '6 4' });
+  f.circle(E, RE, { fill: 'fill', color: 'none' });
+  f.circle(E, RE, { fill: 'blue', fillOpacity: 0.4, width: 1.6 });
+  f.circle([0, 0], R, { fill: 'yellow', fillOpacity: 1, color: 'orange', width: 1.8 });
+  // Hold (az árnyék és a sugarak fölé rajzolva); a teljes árnyékba eső része vöröses
+  const C = [Mx, p.m];
+  f.circle(C, r, { fill: 'fill', color: 'none' });
+  if (d + r <= u) f.circle(C, r, { fill: 'red', fillOpacity: 0.75, width: 1.3 });
+  else {
+    f.circle(C, r, { fill: 'yellow', fillOpacity: d - r < pw ? 0.6 : 0.9, width: 1.3 });
+    if (d - r < u) {
+      const pts = [];
+      for (let i = 0; i <= 48; i++) {
+        const t = i / 48 * 2 * Math.PI, x = Mx + r * Math.cos(t), y = p.m + r * Math.sin(t), w = uLine(x);
+        pts.push([x, Math.max(-w, Math.min(w, y))]);
+      }
+      f.polygon(pts, { fill: 'red', fillOpacity: 0.75, color: 'none' });
+      f.circle(C, r, { width: 1.3 });
+    }
+  }
+  f.text([0, 0], '\\text{Nap}', { size: 16 });
+  f.text([7, -RE], '\\text{Föld}', { anchor: 's', size: 14 });
+  f.text([Mx + r, p.m], '\\text{Hold}', { anchor: 'e', size: 14, bg: true });
+  f.text([4.6, 3.55], st, { size: 15, color: c });
+});
+</script>
+
+<h3>Miért nincs minden hónapban fogyatkozás?</h3>
+<p>A Hold pályája kb. 5°-kal ferde a Föld pályájához képest (9. ábra). Ezért teliholdkor a Hold legtöbbször a Föld árnyéka fölött vagy alatt halad el. Fogyatkozás csak akkor van, ha a Hold éppen a Föld pályájának síkjában jár.</p>
+
+<figure class="fig" id="f-palya"><figcaption>9. ábra. A Föld árnyéka és a Hold ferde pályája oldalról, teliholdkor (a pálya hátsó fele szaggatott). Az év során a Nap más-más irányból világítja meg a pályát: állítsd a csúszkát! (Nem méretarányos, a szög eltúlozva.)</figcaption></figure>
+<script>
+Fig.make('#f-palya', { x: [-6.0, 8.4], y: [-2.45, 2.6], width: 560,
+  params: { phi: { min: 0, max: 90, value: 60, step: 5, label: '\\text{a pálya állása}', format: () => '' } } }, (f, p) => {
+  const RE = 0.7, a = 5, inc = 15 * Math.PI / 180, Lu = 11, r = 0.2, ph = p.phi * Math.PI / 180;
+  const uw = x => RE * (1 - x / Lu);                    // a teljes árnyék fél szélessége
+  // pályapont: x jobbra (a Nappal ellentétes irány), z felfelé, y a rajz síkja mögé
+  const orb = th => [a * (Math.cos(th) * Math.cos(ph) - Math.sin(th) * Math.cos(inc) * Math.sin(ph)), a * Math.sin(th) * Math.sin(inc)];
+  const depth = th => Math.cos(th) * Math.sin(ph) + Math.sin(th) * Math.cos(inc) * Math.cos(ph);
+  const half = back => {                                  // a pálya első vagy hátsó fele
+    let seg = [];
+    const out = [];
+    for (let i = 0; i <= 180; i++) {
+      const th = i / 180 * 2 * Math.PI, b = depth(th) > 0;
+      if (b === back) seg.push(orb(th)); else if (seg.length) { out.push(seg); seg = []; }
+    }
+    if (seg.length) out.push(seg);
+    for (const s of out) if (s.length > 1) f.polyline(s, { color: 'blue', width: 1.6, dash: back ? '5 4' : null });
+  };
+  f.line([-6.0, 0], [8.4, 0], { color: 'muted', width: 1.2, dash: '8 3 2 3' });
+  half(true);
+  f.polygon([[0, RE], [8.4, uw(8.4)], [8.4, -uw(8.4)], [0, -RE]], { fill: 'fg', fillOpacity: 0.5, color: 'none' });
+  f.circle([0, 0], RE, { fill: 'blue', fillOpacity: 0.45, width: 1.6 });
+  half(false);
+  // telihold: a Hold a Nappal ellentétes oldalon (y = 0, x > 0)
+  const thm = Math.atan2(-Math.sin(ph), Math.cos(inc) * Math.cos(ph));
+  const M = orb(thm), w = uw(M[0]), dz = Math.abs(M[1]);
+  let st, c;
+  if (dz + r <= w) { st = '\\text{a Hold az árnyékban: holdfogyatkozás}'; c = 'red'; }
+  else if (dz - r < w) { st = '\\text{részleges holdfogyatkozás}'; c = 'orange'; }
+  else { st = '\\text{a Hold elkerüli az árnyékot: nincs fogyatkozás}'; c = 'muted'; }
+  f.circle(M, r, { fill: 'fill', color: 'none' });
+  f.circle(M, r, { fill: dz + r <= w ? 'red' : 'yellow', fillOpacity: dz + r <= w ? 0.75 : 0.9, width: 1.3 });
+  if (dz + r > w && dz - r < w) {                       // részleges: az árnyékba eső rész vöröses
+    const pts = [];
+    for (let i = 0; i <= 48; i++) {
+      const t = i / 48 * 2 * Math.PI, x = M[0] + r * Math.cos(t), y = M[1] + r * Math.sin(t), ww = uw(x);
+      pts.push([x, Math.max(-ww, Math.min(ww, y))]);
+    }
+    f.polygon(pts, { fill: 'red', fillOpacity: 0.75, color: 'none' });
+    f.circle(M, r, { width: 1.3 });
+  }
+  f.text([-5.9, 2.25], '\\leftarrow\\ \\text{a Nap felé}', { anchor: 'e', size: 14 });
+  f.text([0, -RE], '\\text{Föld}', { anchor: 's', size: 14 });
+  f.text([M[0] + r, M[1]], '\\text{Hold}', { anchor: 'e', size: 14, bg: true });
+  f.text([8.3, 2.25], '\\text{kék: a Hold pályája}', { anchor: 'w', size: 14, color: 'blue' });
+  f.text([-5.9, 0], '\\text{a Föld pályájának síkja}', { anchor: 'se', size: 13, color: 'muted', bg: true });
+  f.text([1.2, -2.05], st, { size: 14, color: c });
+});
+</script>
+
+<table>
+<tr><th></th><th>nap&shy;fogyatkozás</th><th>hold&shy;fogyatkozás</th></tr>
+<tr><td>sorrend</td><td>Nap – Hold – Föld</td><td>Nap – Föld – Hold</td></tr>
+<tr><td>árnyék</td><td>a Holdé a Földön</td><td>a Földé a Holdon</td></tr>
+<tr><td>hol látszik?</td><td>teljes: keskeny sávban</td><td>az éjszakai oldalon</td></tr>
+<tr><td>a teljes szakasz</td><td>néhány perc</td><td>akár másfél óra</td></tr>
+</table>
+</section>
+
+<section>
+<h2>A fény visszaverődése</h2>
+<p>A tükörre eső fény „visszapattan”, és más irányba halad tovább: ez a <strong>visszaverődés</strong>. Milyen szabály szerint?</p>
+
+<h3>A szögek, amelyeket mérünk</h3>
+<p>A tükörre érkező fénysugár a <strong>beeső sugár</strong>, a tükörről távozó a <strong>visszavert sugár</strong>. Ahol a sugár a tükröt éri (<strong>beesési pont</strong>), a tükörre <strong>merőleges</strong> egyenest húzunk: ez a <strong>beesési merőleges</strong>. A szögeket ehhez a merőlegeshez mérjük:</p>
+<ul>
+  <li><strong>beesési szög</strong> ($\alpha$): a beeső sugár és a beesési merőleges szöge,</li>
+  <li><strong>visszaverődési szög</strong> ($\beta$): a visszavert sugár és a beesési merőleges szöge.</li>
+</ul>
+
+<figure class="fig" id="f-visszaver"><figcaption>10. ábra. Visszaverődés síktükörről. Szaggatott: a beesési merőleges. A félkör egy olyan skála, amely a merőlegestől méri a szöget. Változtasd a beesési szöget!</figcaption></figure>
+<script>
+Fig.make('#f-visszaver', { x: [-5.6, 5.6], y: [-0.9, 5.5], width: 520,
+  params: { a: { min: 0, max: 85, value: 35, step: 1, label: '\\alpha', unit: '°' } } }, (f, p) => {
+  const V = Fig.V, O = [0, 0], Rp = 4.6, a = p.a, L = Rp - 0.05;
+  // skála: a merőlegestől mért szög
+  f.arc(O, Rp, 0, 180, { color: 'muted', width: 1.2 });
+  for (let k = -9; k <= 9; k++) {
+    const th = 90 + 10 * k, len = k % 3 === 0 ? 0.32 : 0.18;
+    f.line(V.polar(Rp, th), V.polar(Rp - len, th), { color: 'muted', width: 1.2 });
+    if (k % 3 === 0) f.text(Math.abs(k) === 9 ? [k > 0 ? -5.15 : 5.15, 0.32] : V.polar(Rp + 0.42, th), Math.abs(10 * k) + '^\\circ', { size: 13, color: 'muted' });
+  }
+  f.mirror([-4.9, 0], [4.9, 0]);
+  f.line(O, [0, Rp], { color: 'muted', width: 1.4, dash: '6 4' });
+  const s = Math.sin(a * Math.PI / 180), c = Math.cos(a * Math.PI / 180);
+  let P, Q;
+  if (a < 1) {          // merőleges beesés: a két sugarat kicsit egymás mellé rajzoljuk
+    P = [-0.08, L]; Q = [0.08, L];
+    f.ray([P, [-0.08, 0]], { width: 2.4 });
+    f.ray([[0.08, 0], Q], { width: 2.4 });
+  } else {
+    P = [-L * s, L * c]; Q = [L * s, L * c];
+    f.ray([P, O, Q], { width: 2.4 });
+  }
+  if (a >= 15) {
+    const lr = a < 25 ? 2.0 : undefined;
+    f.angle(O, [0, 1], P, { r: 1.15, color: 'blue', label: '\\alpha', labelColor: 'blue', labelR: lr });
+    f.angle(O, Q, [0, 1], { r: 1.15, color: 'red', label: '\\beta', labelColor: 'red', labelR: lr });
+  }
+  // feliratok a sugarak mentén: kis szögnél kifelé, nagy szögnél a merőleges felé
+  const out = a < 45;
+  const dP = a < 1 ? [-1, 0] : out ? [-c, -s] : [c, s], dQ = [-dP[0], dP[1]];
+  f.text(V.mul(P, 0.62), '\\text{beeső}', { anchor: dP, offset: 8, size: 14 });
+  f.text(V.mul(Q, 0.62), '\\text{visszavert}', { anchor: dQ, offset: 8, size: 14 });
+  f.text([-5.4, 5.2], '\\alpha = ' + a + '^\\circ', { anchor: 'e', color: 'blue', size: 15 });
+  f.text([5.4, 5.2], '\\beta = ' + a + '^\\circ', { anchor: 'w', color: 'red', size: 15 });
+});
+</script>
+
+<h3>Mérjük meg!</h3>
+<div class="box experiment" data-title="A visszaverődés mérése">
+<p>Rajzolj egy papírlapra egy egyenest, és állíts rá függőlegesen egy kis tükröt. Világíts a lézerrel (vagy egy keskeny résen átengedett zseblámpafénnyel) a lapot súrolva a tükörre, és jelöld be pontokkal a beeső és a visszavert sugár útját.</p>
+<p>A szögmérő közepét tedd a beesési pontba, az egyenes élét a tükör vonalára. Olvasd le, mekkora szöget zár be a sugár a tükörrel, és vond ki 90°-ból: így kapod a merőlegestől mért szöget. Mérd meg így mindkét sugárt!</p>
+</div>
+<p>Egy ilyen mérés eredménye:</p>
+<table>
+<tr><th>beesési szög $\alpha$</th><th>visszaverődési szög $\beta$</th></tr>
+<tr><td>10°</td><td>10°</td></tr>
+<tr><td>20°</td><td>21°</td></tr>
+<tr><td>30°</td><td>30°</td></tr>
+<tr><td>45°</td><td>44°</td></tr>
+<tr><td>60°</td><td>60°</td></tr>
+<tr><td>75°</td><td>76°</td></tr>
+</table>
+<p>A két szög legfeljebb 1°-kal tér el; ennyi <a href="../L1/L1-meres-02-alapmennyisegek-merese.html">mérési eltérés</a> könnyen adódik. A mérés ezt a szabályt mutatja:</p>
+
+<div class="box law" data-title="A visszaverődés törvénye">
+<ol>
+  <li>A beeső sugár, a beesési merőleges és a visszavert sugár <strong>egy síkban</strong> van.</li>
+  <li>A visszaverődési szög <strong>egyenlő</strong> a beesési szöggel: $\beta = \alpha$.</li>
+</ol>
+</div>
+<p>Ha tehát a beeső sugár a papírlapon fut, a visszavert is azon marad. A merőlegesen érkező fény ($\alpha = 0^\circ$) önmagába verődik vissza.</p>
+
+<div class="box warn">
+<p><strong>Gyakori hiba:</strong> a szöget a tükör felületétől mérni. A szögeket mindig a <strong>beesési merőlegestől</strong> mérjük! Ha egy sugár a tükörrel 20°-os szöget zár be, a beesési szöge $90^\circ - 20^\circ = 70^\circ$. A beeső és a visszavert sugár szöge ekkor $70^\circ + 70^\circ = 140^\circ$.</p>
+</div>
+
+<h3>Tükrös és szórt visszaverődés</h3>
+<p>Miért látod magad a tükörben, de egy fehér papírlapban nem, pedig az is sok fényt ver vissza?</p>
+
+<figure class="fig" id="f-sima"><figcaption>11. ábra. Tükrös visszaverődés sima felületen: a párhuzamos sugarak a visszaverődés után is párhuzamosak.</figcaption></figure>
+<script>
+Fig.make('#f-sima', { x: [-0.6, 10.6], y: [-1.0, 4.0], width: 500 }, f => {
+  for (const xh of [3.4, 4.2, 5.0, 5.8]) f.ray([[xh - 3.6, 3.6], [xh, 0], [xh + 3.6, 3.6]], { width: 1.8 });
+  f.mirror([0, 0], [10, 0]);
+  f.text([5, -0.25], '\\text{sima felület (tükör)}', { anchor: 's', size: 15 });
+});
+</script>
+
+<figure class="fig" id="f-erdes"><figcaption>12. ábra. Szórt visszaverődés érdes felületen (felnagyítva). Minden sugárra érvényes a törvény, de a felület darabkái más-más irányba dőlnek.</figcaption></figure>
+<script>
+Fig.make('#f-erdes', { x: [-0.6, 10.6], y: [-1.0, 4.0], width: 500 }, f => {
+  const V = Fig.V;
+  const xs = [0, 0.4, 1.1, 1.5, 2.0, 2.7, 3.1, 3.6, 4.3, 4.8, 5.2, 5.9, 6.4, 7.0, 7.5, 8.1, 8.6, 9.2, 9.6, 10];
+  const ys = [0, 0.15, 0.05, 0.25, 0.08, 0.2, 0.0, 0.3, 0.12, 0.3, 0.15, 0.18, 0.02, 0.34, 0.1, 0.2, 0.0, 0.18, 0.06, 0];
+  const surf = xs.map((x, i) => [x, ys[i]]);
+  f.polygon([...surf, [10, -0.35], [0, -0.35]], { fill: 'gray', fillOpacity: 0.3, width: 1.6 });
+  const din = V.norm([1, -1]);
+  const yAt = x => { for (let i = 0; i < xs.length - 1; i++) if (x <= xs[i + 1]) return ys[i] + (ys[i + 1] - ys[i]) * (x - xs[i]) / (xs[i + 1] - xs[i]); return 0; };
+  for (const hx of [3.35, 3.95, 4.55, 5.55, 6.7, 7.8, 8.9]) {
+    const S = [hx - (3.6 - yAt(hx)), 3.6];
+    // metszés a felület szakaszaival (az első találat számít)
+    let best = null;
+    for (let i = 0; i < surf.length - 1; i++) {
+      const A = surf[i], B = surf[i + 1], e = V.sub(B, A);
+      const den = din[0] * e[1] - din[1] * e[0];
+      const w = V.sub(A, S);
+      const t = (w[0] * e[1] - w[1] * e[0]) / den, u = (w[0] * din[1] - w[1] * din[0]) / den;
+      if (t > 0 && u >= 0 && u <= 1 && (!best || t < best.t)) best = { t, e };
+    }
+    const H = V.add(S, V.mul(din, best.t));
+    let n = V.norm(V.perp(best.e)); if (n[1] < 0) n = V.mul(n, -1);
+    const dout = V.sub(din, V.mul(n, 2 * V.dot(din, n)));
+    f.ray([S, H, V.add(H, V.mul(dout, 3.0))], { width: 1.6 });
+  }
+  f.text([5, -0.35], '\\text{érdes felület (pl. papír)}', { anchor: 's', size: 15 });
+});
+</script>
+
+<p>A sima tükör a párhuzamos sugarakat párhuzamosan veri vissza: ez a <strong>tükrös visszaverődés</strong>. A papír, a fal, a ruha felülete közelről egyenetlen, ezért a fényt minden irányba szétszórja: ez a <strong>szórt visszaverődés</strong>. Emiatt látjuk a megvilágított tárgyakat bármelyik irányból.</p>
+</section>
+
+<section>
+<h2>A síktükör képe</h2>
+<p>Ha egy sík tükör elé gyertyát állítasz, a tükörben egy második gyertyát látsz, mintha a tükör mögött állna. Hol van ez a kép? Szerkesszük meg fénysugarakkal!</p>
+
+<h3>A kép szerkesztése lépésről lépésre</h3>
+<figure class="fig" id="f-szerk"><figcaption>13. ábra. A gyertyaláng (P) képének szerkesztése síktükörben. Lépkedj végig a négy lépésen! A tükör mögötti szaggatott vonalak nem fénysugarak, csak a visszavert sugarak meghosszabbításai.</figcaption></figure>
+<script>
+Fig.make('#f-szerk', { x: [-5.2, 4.4], y: [-1.3, 5.3], width: 540,
+  params: { k: { min: 1, max: 4, value: 4, step: 1, label: '\\text{lépés}', format: v => v + '.' } } }, (f, p) => {
+  const V = Fig.V, k = p.k;
+  const P = [-2.6, 2.6], Pp = [2.6, 2.6], M1 = [0, 3.5], M2 = [0, 1.0];
+  const refl = (M, s) => { const d = V.sub(M, P); return V.add(M, V.mul([-d[0], d[1]], s)); };
+  const R1 = refl(M1, 0.85), R2 = refl(M2, 1.12);
+  f.mirror([0, -1.1], [0, 4.4]);
+  // gyertya
+  f.rect([-2.78, 1.45], 0.36, 1.0, { fill: 'yellow', fillOpacity: 0.35, width: 1.4 });
+  drawFlame(f, [-2.6, 2.55], 0.9);
+  f.point(P, { r: 4, label: 'P', at: 'nw' });
+  // 1. lépés: két sugár a tükörre, beesési merőlegesek
+  f.ray([P, M1], { width: 2 });
+  f.ray([P, M2], { width: 2 });
+  f.line([-1.3, M1[1]], M1, { color: 'muted', width: 1.2, dash: '5 4' });
+  f.line([-1.3, M2[1]], M2, { color: 'muted', width: 1.2, dash: '5 4' });
+  const msg = ['\\text{1. Két sugár indul }P\\text{-ből a tükörre.}', '\\text{2. Visszaverődés: }\\beta_1 = \\alpha_1,\\ \\beta_2 = \\alpha_2',
+    '\\text{3. A meghosszabbítások metszéspontja: }P\'', '\\text{4. A szem úgy látja, mintha }P\'\\text{-ből jönne a fény.}'];
+  if (k >= 2) {
+    f.ray([M1, R1], { width: 2 });
+    f.ray([M2, R2], { width: 2 });
+    f.angle(M1, P, [-1, M1[1]], { r: 0.8, color: 'blue', label: '\\alpha_1', labelColor: 'blue', labelR: 1.2 });
+    f.angle(M1, [-1, M1[1]], R1, { r: 0.8, color: 'blue', label: '\\beta_1', labelColor: 'blue', labelR: 1.2 });
+    f.angle(M2, [-1, M2[1]], P, { r: 0.8, color: 'red', label: '\\alpha_2', labelColor: 'red', labelR: 1.2 });
+    f.angle(M2, R2, [-1, M2[1]], { r: 0.8, color: 'red', label: '\\beta_2', labelColor: 'red', labelR: 1.2 });
+  }
+  if (k >= 3) {
+    f.line(M1, Pp, { color: 'orange', width: 1.6, dash: '6 4' });
+    f.line(M2, Pp, { color: 'orange', width: 1.6, dash: '6 4' });
+    f.point(Pp, { r: 4.5, color: 'purple', label: "P'", at: 'ne' });
+  }
+  if (k >= 4) {
+    const E = [-3.75, 1.0];
+    const M3 = [0, E[1] + (Pp[1] - E[1]) * (-E[0]) / (Pp[0] - E[0])];
+    f.ray([P, M3, [E[0] + 0.25, E[1] + (M3[1] - E[1]) * 0.25 / (-E[0])]], { width: 2, color: 'green' });
+    f.line(M3, Pp, { color: 'green', width: 1.5, dash: '3 4' });
+    drawEye(f, [E[0] - 0.2, E[1]], 0.45, 1);
+  }
+  f.text([-0.4, 4.95], msg[k - 1], { size: 15 });
+  f.text([0.2, -1.0], '\\text{tükör}', { anchor: 'e', size: 14 });
+});
+</script>
+
+<ol>
+  <li>P-ből minden irányba indul fény. Kiválasztunk két sugarat, amely a tükörre esik, és megrajzoljuk a beesési merőlegeseket.</li>
+  <li>Mindkét sugarat a visszaverődés törvénye szerint verjük vissza: mindkét sugárnál $\beta = \alpha$, vagyis $\beta_1 = \alpha_1$ és $\beta_2 = \alpha_2$.</li>
+  <li>A visszavert sugarak széttartanak. Ha viszont <em>visszafelé</em>, a tükör mögé meghosszabbítjuk őket, egy pontban metszik egymást. Ez a P' pont a P pont <strong>képe</strong>.</li>
+  <li>A szemünkbe érkező fény úgy halad, mintha P'-ből indult volna, ezért a lángot P'-ben látjuk.</li>
+</ol>
+
+<div class="box def" data-title="Látszólagos kép">
+<p>A síktükör képe <strong>látszólagos kép</strong>: P'-be valójában nem jut fény, ott csak a sugarak meghosszabbításai metszik egymást. Ezért ernyőn nem fogható fel.</p>
+</div>
+
+<h3>A síktükör képének tulajdonságai</h3>
+<p>A tárgy távolsága a tükörtől a <strong>tárgytávolság</strong> ($t$), a kép távolsága a <strong>képtávolság</strong> ($k$). Hol van pontosan a kép? Ezt mérni is tudjuk.</p>
+
+<div class="box experiment" data-title="Hol van a tükörkép? Mérés üveglappal">
+<p>Állíts egy képkeretből kivett üveglapot függőlegesen az asztalra: tükröz, de át is látsz rajta. Elé tegyél egy égő gyertyát, mögé egy ugyanakkora, nem égőt. Tologasd a hátsót addig, amíg úgy látszik, mintha égne: ekkor éppen a kép helyén áll. Mérd meg vonalzóval mindkét gyertya távolságát az üveglaptól! (Felnőtt jelenlétében kísérletezz!)</p>
+</div>
+<table>
+<tr><th>tárgytávolság $t$</th><th>képtávolság $k$</th></tr>
+<tr><td>10,0 cm</td><td>10,2 cm</td></tr>
+<tr><td>15,0 cm</td><td>14,8 cm</td></tr>
+<tr><td>20,0 cm</td><td>20,1 cm</td></tr>
+<tr><td>25,0 cm</td><td>25,3 cm</td></tr>
+</table>
+<p>A mérés szerint $k = t$, az eltérés csak néhány milliméteres mérési hiba. A két gyertyát összekötő egyenes merőleges az üveglapra. A kép tehát a tárgypontból a tükörre bocsátott merőlegesen van, a tükör mögött ugyanolyan messze, mint a tárgy előtte.</p>
+
+<figure class="fig" id="f-tukorkep"><figcaption>14. ábra. A tárgy (T) és a képe (T'). Változtasd a tárgytávolságot! A kép mindig ugyanakkora, mint a tárgy, és $k = t$. A zöld sugár a tárgy csúcsáról verődik a szembe.</figcaption></figure>
+<script>
+Fig.make('#f-tukorkep', { x: [-5.9, 4.6], y: [-1.3, 3.3], width: 540,
+  params: { t: { min: 1.5, max: 4, value: 2.5, step: 0.5, label: 't', unit: 'm', format: v => huTxt(v, 1) } } }, (f, p) => {
+  const t = p.t, h = 1.6, E = [-5.0, 2.6];
+  f.ground([-5.9, 0], [0, 0]);
+  f.line([0, 0], [4.6, 0], { color: 'muted', width: 1.2, dash: '5 4' });
+  f.mirror([0, 0], [0, 3.0]);
+  // tárgy és kép összekötése
+  f.line([-t, h], [t, h], { color: 'muted', width: 1, dash: '3 4' });
+  f.rightAngle([0, h], [-1, h], [0, 3]);
+  // sugár a tárgy csúcsáról a szembe
+  const My = E[1] + (h - E[1]) * (-E[0]) / (t - E[0]);
+  f.ray([[-t, h], [0, My], [E[0] + 0.3, E[1] + (My - E[1]) * 0.3 / (-E[0])]], { color: 'green', width: 2 });
+  f.line([0, My], [t, h], { color: 'green', width: 1.4, dash: '3 4' });
+  f.objectArrow(-t, h, { label: 'T', at: 'end', labelAt: 'nw' });
+  f.objectArrow(t, h, { color: 'purple', dash: '6 4', label: "T'", at: 'end', labelAt: 'ne' });
+  drawEye(f, [E[0] - 0.15, E[1]], 0.4, 1);
+  f.dim([-t, -0.55], [0, -0.55], 't', { offset: 0, labelAt: 's' });
+  f.dim([0, -0.55], [t, -0.55], 'k', { offset: 0, labelAt: 's' });
+});
+</script>
+
+<div class="box law" data-title="A síktükör képe">
+<ul>
+  <li><strong>látszólagos</strong>,</li>
+  <li><strong>egyenes állású</strong> (nem fordított) és <strong>ugyanakkora</strong>, mint a tárgy,</li>
+  <li>a képtávolság egyenlő a tárgytávolsággal: $k = t$,</li>
+  <li>a tárgy és a kép <strong>szimmetrikus</strong> a tükörre (mint a rajzon a tükörtengelyre).</li>
+</ul>
+</div>
+
+<div class="box warn">
+<p><strong>Gyakori hiba:</strong> „A kép a tükör felületén van.” Nem, a tükör <em>mögött</em> van! Ha 1,5 m-re állsz a tükörtől, a képed 1,5 m-re van a tükör mögött, vagyis $1{,}5\unit{m} + 1{,}5\unit{m} = 3\unit{m}$-re tőled.</p>
+</div>
+
+<h3>Mekkora tükör kell, hogy teljes alakban lásd magad?</h3>
+<p>Ehhez a lábadról és a fejed tetejéről is a tükrön át kell fénynek a szemedbe jutnia (15. ábra).</p>
+
+<figure class="fig" id="f-egeszalak"><figcaption>15. ábra. Egy 170 cm magas ember (szemmagassága 158 cm) a tükörben. A vastag kék szakasz a teljes alakhoz szükséges tükörrész. Változtasd a $d$ távolságot!</figcaption></figure>
+<script>
+Fig.make('#f-egeszalak', { x: [-2.95, 2.95], y: [-0.5, 2.05], width: 560,
+  params: { d: { min: 1.2, max: 2.4, value: 1.6, step: 0.1, label: 'd', unit: 'm', format: v => huTxt(v, 1) } } }, (f, p) => {
+  const d = p.d, H = 1.7, e = 1.58;
+  const person = (x, o) => {
+    f.circle([x, 1.585], 0.115, Object.assign({ width: 1.8, fill: 'fill' }, o));
+    f.line([x, 1.47], [x, 0.88], Object.assign({ width: 2.2 }, o));
+    f.polyline([[x - 0.13, 0], [x, 0.88], [x + 0.13, 0]], Object.assign({ width: 2.2 }, o));
+    f.polyline([[x - 0.2, 0.92], [x, 1.38], [x + 0.2, 0.92]], Object.assign({ width: 2.2 }, o));
+  };
+  f.ground([-2.95, 0], [0, 0]);
+  f.line([0, 0], [2.95, 0], { color: 'muted', width: 1.2, dash: '5 4' });
+  f.line([0, 0], [0, 2.0], { color: 'gray', width: 2.5 });
+  person(-d, {});
+  person(d, { color: 'purple', dash: '4 3', opacity: 0.7 });
+  const mB = e / 2, mT = (e + H) / 2;
+  // lábról és fejtetőről a szembe
+  f.ray([[-d, 0], [0, mB], [-d + 0.06, e]], { width: 1.8 });
+  f.ray([[-d, H], [0, mT], [-d + 0.06, e]], { width: 1.8, color: 'red' });
+  f.line([0, mB], [d, 0], { color: 'orange', width: 1.3, dash: '3 4' });
+  f.line([0, mT], [d, H], { color: 'red', width: 1.3, dash: '3 4' });
+  f.line([0, mB], [0, mT], { color: 'blue', width: 6 });
+  f.point([-d + 0.05, e], { r: 3, color: 'blue' });
+  f.dim([0, mB], [0, mT], '', { offset: -0.2 });
+  f.dim([0, 0], [0, mB], '', { offset: -0.2 });
+  f.text([0.2, (mB + mT) / 2], '85\\unit{cm}', { anchor: 'e', offset: 6, color: 'blue', bg: true });
+  f.text([0.2, mB / 2], '79\\unit{cm}', { anchor: 'e', offset: 6, bg: true });
+  f.dim([-d, -0.25], [0, -0.25], 'd', { offset: 0, labelAt: 's' });
+});
+</script>
+
+<ol>
+  <li>A lábad képe a tükör mögött ugyanolyan messze van, mint a lábad előtte: $d$ távolságra. A szemedtől tehát $2d$-re, a tükör éppen félúton van.</li>
+  <li>A lábadról jövő fény úgy jut a szemedbe, mintha a láb képéből jönne. Ott verődik vissza, ahol a szemedtől a láb képéig húzott egyenes (narancs szaggatott) a tükröt metszi.</li>
+  <li>Ez az egyenes egyenletesen ereszkedik, mint a legyező szára az árnyéknál. Félútig a magasságkülönbség felét teszi meg: $158\unit{cm} : 2 = 79\unit{cm}$-t. A tükörnél tehát $158 - 79 = 79\unit{cm}$ magasan jár.</li>
+  <li>Ugyanígy a fejtető képéig húzott egyenes a szem fölött $(170 - 158)\unit{cm} : 2 = 6\unit{cm}$-rel, $164\unit{cm}$ magasan metszi a tükröt.</li>
+</ol>
+<p>A szükséges tükörrész $164\unit{cm} - 79\unit{cm} = 85\unit{cm}$, a testmagasság fele. A $d$ távolság nem számított!</p>
+
+<div class="box law" data-title="Teljes alakos tükör">
+<p>Hogy valaki tetőtől talpig lássa magát egy függőleges síktükörben, a tükörnek legalább a <strong>testmagassága felével</strong> egyenlő hosszúnak kell lennie, és az alsó széle a <strong>szemmagasság felénél</strong> legyen. Ez nem függ a tükörtől mért távolságtól.</p>
+</div>
+
+</section>
+
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li>A <strong>fényforrás</strong> maga bocsát ki fényt, a <strong>megvilágított test</strong> csak visszaveri. Akkor látunk egy tárgyat, ha róla fény jut a szemünkbe.</li>
+  <li>Egyforma anyagban a fény <strong>egyenes vonalban terjed</strong>. Modellje a <strong>fénysugár</strong>: egyenes vonal, nyíllal a haladási irányban.</li>
+  <li>A fény sebessége $c \approx 300\,000\unit{km/s}$; légüres térben is terjed.</li>
+  <li><strong>Árnyék</strong> ott van, ahová egy átlátszatlan test miatt nem jut fény. Pontszerű fényforrásnál éles, és annyiszor nagyobb a tárgynál, ahányszor messzebb van az ernyő a fényforrástól, mint a tárgy. Két vagy kiterjedt fényforrásnál <strong>félárnyék</strong> is van.</li>
+  <li>Napsütésben a függőleges tárgyak árnyékhossza egyenesen arányos a magasságukkal.</li>
+  <li><strong>Napfogyatkozás:</strong> Nap – Hold – Föld, a Hold árnyéka a Földre esik. <strong>Holdfogyatkozás:</strong> Nap – Föld – Hold, a Hold a Föld árnyékába jut.</li>
+  <li><strong>A visszaverődés törvénye:</strong> a beeső sugár, a beesési merőleges és a visszavert sugár egy síkban van, és $\beta = \alpha$. A szögeket a <strong>beesési merőlegestől</strong> mérjük.</li>
+    <li>A <strong>síktükör képe</strong> látszólagos, egyenes állású, ugyanakkora, mint a tárgy, és $k = t$. A teljes alakhoz a testmagasság felének megfelelő tükör kell.</li>
+</ul>
+</section>
+
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="Fényforrás vagy megvilágított test?">
+<p>Döntsd el, melyik fényforrás és melyik megvilágított test: a) a Hold, b) a gyertyaláng, c) a tükör, d) a bekapcsolt tévé képernyője, e) a kerékpár piros hátsó prizmája („macskaszeme”), f) a Nap, g) a felhő, h) a villám.</p>
+<details class="hint"><p>Kérdezd meg magadtól: világítana-e a tárgy teljesen sötét szobában is?</p></details>
+<details class="solution">
+<p><strong>Fényforrás:</strong> b) gyertyaláng, d) bekapcsolt képernyő, f) Nap, h) villám – ezek maguk bocsátanak ki fényt.</p>
+<p><strong>Megvilágított test:</strong> a) Hold, c) tükör, e) a prizma, g) felhő – ezek csak a rájuk eső fényt verik vissza. A prizma sötétben nem világít, csak ha egy autó lámpája rávilágít.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Fény a Holdról">
+<p>A Hold 384 000 km-re van a Földtől. A Holdon hagyott tükrökre a Földről lézerfényt küldenek. Mennyi idő múlva ér vissza a visszavert fény? ($c = 300\,000\unit{km/s}$)</p>
+<div class="check" data-answer="2.56" data-tol="1%" data-unit="\mathrm{s}" data-label="t ="></div>
+<details class="hint"><p>A fény oda is, vissza is megteszi a távolságot. $t = s/c$.</p></details>
+<details class="solution">
+<p>Az út oda és vissza: $s = 2\cdot 384\,000\unit{km} = 768\,000\unit{km}$.</p>
+$$t = \frac{s}{c} = \frac{768\,000\unit{km}}{300\,000\unit{km/s}} = 2{,}56\unit{s}.$$
+<p>Ezt az időt mérve a Hold távolságát centiméteres pontossággal ismerjük.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Szögek a tükrön">
+<p>Egy fénysugár a tükör síkjával 25°-os szöget zár be. a) Mekkora a beesési szög? b) Mekkora a visszaverődési szög? c) Mekkora szöget zár be egymással a beeső és a visszavert sugár?</p>
+<div class="check" data-answer="65" data-tol="0.5" data-unit="^\circ" data-label="\alpha ="></div>
+<div class="check" data-answer="65" data-tol="0.5" data-unit="^\circ" data-label="\beta ="></div>
+<div class="check" data-answer="130" data-tol="0.5" data-unit="^\circ" data-label="\text{c)}"></div>
+<details class="hint"><p>A szögeket a beesési merőlegestől mérjük, és a merőleges a tükörrel 90°-ot zár be.</p></details>
+<details class="solution">
+<p>a) $\alpha = 90^\circ - 25^\circ = 65^\circ$.</p>
+<p>b) A visszaverődés törvénye szerint $\beta = \alpha = 65^\circ$.</p>
+<p>c) A két sugár a merőleges két oldalán van: $65^\circ + 65^\circ = 130^\circ$. (Ellenőrzés: $25^\circ + 130^\circ + 25^\circ = 180^\circ$.)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Milyen magas a templomtorony?">
+<p>Egy napos délelőttön egy függőlegesen leszúrt 1,2 m-es bot árnyéka 0,9 m hosszú. Ugyanekkor a templomtorony árnyéka 36 m. Milyen magas a torony?</p>
+<div class="check" data-answer="48" data-tol="1%" data-unit="\mathrm{m}" data-label="h ="></div>
+<details class="hint"><p>A napsugarak párhuzamosak, ezért a torony annyiszor magasabb a botnál, ahányszor hosszabb az árnyéka.</p></details>
+<details class="solution">
+<p>A torony árnyéka $36\unit{m} : 0{,}9\unit{m} = 40$-szer olyan hosszú, mint a botáé. A torony tehát 40-szer olyan magas, mint a bot:</p>
+$$h = 40\cdot 1{,}2\unit{m} = 48\unit{m}.$$
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Közeledés a tükörhöz">
+<p>Anna 2 m-re áll egy nagy fali tükörtől, majd 0,5 m-t lép a tükör felé. a) Milyen messze van ezután Anna a saját tükörképétől? b) Mennyivel került közelebb hozzá a tükörképe?</p>
+<div class="check" data-answer="3" data-tol="1%" data-unit="\mathrm{m}" data-label="\text{a)}"></div>
+<div class="check" data-answer="1" data-tol="1%" data-unit="\mathrm{m}" data-label="\text{b)}"></div>
+<details class="hint"><p>A képtávolság mindig egyenlő a tárgytávolsággal. Rajzold le az elején és a végén is!</p></details>
+<details class="solution">
+<p>a) A lépés után Anna $2\unit{m} - 0{,}5\unit{m} = 1{,}5\unit{m}$-re van a tükörtől, a képe $1{,}5\unit{m}$-re a tükör mögött. A távolságuk $1{,}5\unit{m} + 1{,}5\unit{m} = 3\unit{m}$.</p>
+<p>b) Az elején a távolságuk $2\unit{m} + 2\unit{m} = 4\unit{m}$ volt, most $3\unit{m}$: a kép $1\unit{m}$-rel, Anna lépésének kétszeresével került közelebb hozzá.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Fogyatkozások">
+<p>a) Melyik égitest árnyéka okozza a napfogyatkozást, és melyiké a holdfogyatkozást? b) Miért láthatja egy holdfogyatkozást a Föld fél lakossága, egy teljes napfogyatkozást pedig csak egy keskeny sávban élők? c) Lehet-e holdfogyatkozás délben, amikor nálunk a Nap a legmagasabban jár, és mi itt látjuk?</p>
+<details class="hint"><p>Rajzold le a három égitest sorrendjét mindkét esetben!</p></details>
+<details class="solution">
+<p>a) Napfogyatkozáskor a <strong>Hold</strong> árnyéka esik a Földre (Nap – Hold – Föld). Holdfogyatkozáskor a <strong>Föld</strong> árnyéka esik a Holdra (Nap – Föld – Hold).</p>
+<p>b) Holdfogyatkozáskor maga a Hold sötétedik el, és ezt látja mindenki, akinél a Hold fent van: a Föld egész éjszakai oldala. A Hold teljes árnyéka viszont csak egy kis foltot takar a Földön.</p>
+<p>c) Nálunk nem látható. Holdfogyatkozáskor a Hold a Föld Nappal ellentétes oldalán van. Délben a Föld nappali oldalán vagyunk, a Hold ilyenkor a Föld túloldalán, a látóhatár alatt jár.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Korong árnyéka a falon">
+<p>Egy pontszerű lámpa 2 m-re van a faltól. A lámpa és a fal közé, a lámpától 50 cm-re egy 10 cm átmérőjű kartonkorongot tartunk, a fallal párhuzamosan. a) Mekkora az árnyék átmérője a falon? b) Milyen messze kell tartani a korongot a lámpától, hogy az árnyéka 20 cm átmérőjű legyen?</p>
+<div class="check" data-answer="40" data-tol="1%" data-unit="\mathrm{cm}" data-label="\text{a)}"></div>
+<div class="check" data-answer="100" data-tol="1%" data-unit="\mathrm{cm}" data-label="\text{b)}"></div>
+<details class="hint"><p>Váltsd át a távolságokat ugyanarra a mértékegységre!</p></details>
+<details class="solution">
+<p>a) A fal távolsága $2\unit{m} = 200\unit{cm}$. Ez $200 : 50 = 4$-szerese a korong távolságának, tehát az árnyék 4-szer akkora, mint a korong: $4\cdot 10\unit{cm} = 40\unit{cm}$.</p>
+<p>b) A 20 cm-es árnyék a korong kétszerese. Ehhez a falnak kétszer olyan messze kell lennie a lámpától, mint a korongnak: a korong $200\unit{cm} : 2 = 100\unit{cm}$-re van.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Teljes alakos tükör">
+<p>Dóra 168 cm magas, a szeme 156 cm magasan van. a) Legalább milyen hosszú függőleges tükör kell ahhoz, hogy teljes alakban lássa magát? b) Milyen magasan legyen a tükör alsó széle? c) Változik-e a válasz, ha Dóra két lépést hátrál?</p>
+<div class="check" data-answer="84" data-tol="1%" data-unit="\mathrm{cm}" data-label="\text{a)}"></div>
+<div class="check" data-answer="78" data-tol="1%" data-unit="\mathrm{cm}" data-label="\text{b)}"></div>
+<details class="hint"><p>A lábáról jövő sugár a szemmagasság felénél, a fejtetőről jövő a szem és a fejtető között félúton éri a tükröt (15. ábra).</p></details>
+<details class="solution">
+<p>b) Az alsó szél a szemmagasság felénél: $156\unit{cm} : 2 = 78\unit{cm}$ magasan.</p>
+<p>A felső szél a szem fölött $(168 - 156)\unit{cm} : 2 = 6\unit{cm}$-rel, vagyis $162\unit{cm}$ magasan.</p>
+<p>a) A tükör hossza $162\unit{cm} - 78\unit{cm} = 84\unit{cm}$, ami éppen $168\unit{cm} : 2$.</p>
+<p>c) Nem változik (próbáld ki a 15. ábra csúszkájával!).</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Lyukkamera">
+<p>Egy 20 cm hosszú doboz elejébe tűvel kis lyukat szúrunk, a hátsó falát áttetsző sütőpapírral helyettesítjük. A lyukkal egy 10 m-re álló, 15 m magas fa felé fordítjuk. a) Miért fordított állású a fa képe a sütőpapíron? b) Milyen magas a kép?</p>
+<div class="check" data-answer="30" data-tol="1%" data-unit="\mathrm{cm}" data-label="\text{b)}"></div>
+<details class="hint"><p>Rajzold le a fa csúcsáról és tövéről a lyukon át haladó egyenes sugarat! A két sugár úgy távolodik egymástól, mint a legyező két szára az árnyéknál.</p></details>
+<details class="solution">
+<p>a) A fa minden pontjából csak egy vékony nyaláb jut át a lyukon, és egyenesen halad tovább. A csúcsról induló sugár lefelé halad, ezért a papír <em>alsó</em> részére ér. A tőről induló a <em>felső</em> részére. A kép tehát fejjel lefelé áll.</p>
+<figure class="fig" id="f-lyukkamera"><figcaption>16. ábra. A lyukkamera képe fordított állású, mert a fény a lyukon át egyenesen halad tovább. (Nem méretarányos.)</figcaption></figure>
+<script>
+Fig.make('#f-lyukkamera', { x: [-0.8, 12.6], y: [-0.7, 4.6], width: 520 }, f => {
+  const T = [0.8, 3.8], B = [0.8, 0], O = [8, 1.6], W = 11.2;
+  const pT = [W, O[1] + (O[1] - T[1]) * (W - O[0]) / (O[0] - T[0])], pB = [W, O[1] + (O[1] - B[1]) * (W - O[0]) / (O[0] - B[0])];
+  f.ground([-0.8, 0], [7.2, 0]);
+  // fa
+  f.line(B, [0.8, 2.2], { color: 'brown', width: 4 });
+  f.polygon([[0.8, 3.8], [0.0, 1.9], [1.6, 1.9]], { fill: 'green', fillOpacity: 0.5, width: 1.5 });
+  // doboz
+  f.polygon([[8, 0.2], [W, 0.2], [W, 3.0], [8, 3.0]], { fill: 'gray', fillOpacity: 0.12, color: 'none' });
+  f.line([8, 0.2], [8, O[1] - 0.06], { width: 3 });
+  f.line([8, O[1] + 0.06], [8, 3.0], { width: 3 });
+  f.line([8, 3.0], [W, 3.0], { width: 2 }); f.line([8, 0.2], [W, 0.2], { width: 2 });
+  f.line([W, 0.2], [W, 3.0], { color: 'yellow', width: 4 });
+  f.ray([T, O, pT], { width: 1.7 });
+  f.ray([B, O, pB], { width: 1.7 });
+  f.arrow([W - 0.2, pB[1]], [W - 0.2, pT[1]], { color: 'purple', width: 2.5 });
+  f.text([0.3, 3.0], '\\text{fa}', { anchor: 'w', offset: 10, size: 14 });
+  f.text([8, 3.0], '\\text{lyuk}', { anchor: 'n', size: 14 });
+  f.text([W, 3.0], '\\text{kép}', { anchor: 'n', size: 14 });
+});
+</script>
+<p>b) A fa 1000 cm-re, a papír 20 cm-re van a lyuktól, vagyis $1000 : 20 = 50$-szer közelebb. A két szélső sugár a fánál 1500 cm-re van egymástól, a papírnál ennek ötvened részére:</p>
+$$\text{kép} = 1500\unit{cm} : 50 = 30\unit{cm}.$$
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Sarokreflektor">
+<p>Két síktükör derékszögben csatlakozik: az egyik vízszintes, a másik függőleges, tükröző oldalukkal egymás felé. Egy fénysugár 30°-os beesési szöggel érkezik a vízszintes tükörre, onnan a függőleges tükörre verődik. a) Mekkora a beesési szög a függőleges tükrön? b) Merre halad a fény a második visszaverődés után?</p>
+<div class="check" data-answer="60" data-tol="0.5" data-unit="^\circ" data-label="\text{a)}"></div>
+<details class="hint"><p>A vízszintes tükör beesési merőlegese függőleges, a függőleges tüköré vízszintes: a két merőleges derékszöget zár be.</p></details>
+<details class="solution">
+<figure class="fig" id="f-sarok"><figcaption>17. ábra. Sarokreflektor: két derékszögben álló tükörről visszaverődve a fény a beérkezéssel párhuzamosan, de ellentétes irányban halad vissza.</figcaption></figure>
+<script>
+Fig.make('#f-sarok', { x: [-1.0, 5.4], y: [-0.7, 5.2], width: 420 }, f => {
+  const s = 0.5, c = Math.sqrt(3) / 2;          // sin 30°, cos 30°
+  const H1 = [1.6, 0], H2 = [0, 1.6 / s * c];
+  const S = [H1[0] + s * 5.3, c * 5.3], Eend = [(4.8 - H2[1]) / c * s, 4.8];
+  f.mirror([0, 0], [5.2, 0]);
+  f.mirror([0, 0], [0, 5.0], { back: 'left' });
+  f.line(H1, [1.6, 1.7], { color: 'muted', width: 1.2, dash: '5 4' });
+  f.line(H2, [1.7, H2[1]], { color: 'muted', width: 1.2, dash: '5 4' });
+  f.ray([S, H1, H2, Eend], { width: 2.2 });
+  f.angle(H1, [1.6, 1], S, { r: 0.75, color: 'blue', label: '30^\\circ', labelColor: 'blue', labelR: 1.25 });
+  f.angle(H1, [1.6 - s, c], [1.6, 1], { r: 0.6, color: 'blue' });
+  f.angle(H2, [1, H2[1]], H1, { r: 0.75, color: 'red', label: '60^\\circ', labelColor: 'red', labelR: 1.25 });
+  f.angle(H2, Eend, [1, H2[1]], { r: 0.6, color: 'red' });
+});
+</script>
+<p>a) Az első visszaverődés után a sugár a <strong>függőleges</strong> iránnyal 30°-ot zár be. A függőleges tükör merőlegese <strong>vízszintes</strong>, ezért a beesési szög ott $90^\circ - 30^\circ = 60^\circ$.</p>
+<p>b) A visszaverődési szög is 60°. Az első tükör a „lefelé” haladást „felfelé” haladásra fordította, a második a „falnak tartót” „faltól távolodóra”. A fény tehát a beérkezéssel <strong>párhuzamosan, de ellentétes irányba</strong>, a forrása felé halad vissza.</p>
+<p>Három, páronként derékszögű tükörből (egy doboz sarkából) a fény bármilyen irányból a forrása felé verődik vissza. Ilyenekből áll a kerékpár macskaszeme és a 2. feladat holdi tükre is.</p>
+</details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

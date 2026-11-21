@@ -1,0 +1,872 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Folyadékok nyomása, Pascal törvénye</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvények a lecke ábráihoz.
+// hu(x, d): szám tizedesvesszővel, TeX-hez (2{,}5); huTxt: sima szöveghez (2,5).
+window.hu = (x, d = 0) => x.toFixed(d).replace('.', '{,}');
+window.huTxt = (x, d = 0) => x.toFixed(d).replace('.', ',');
+// num(x, d): legfeljebb d tizedesjegy (a végső nullák nélkül), 5+ jegyű egészrész ezres tagolással (TeX).
+window.num = (x, d = 0) => {
+  let s = x.toFixed(d);
+  if (d > 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
+  const [i, fr] = s.split('.');
+  const ii = i.length > 4 ? i.replace(/\B(?=(\d{3})+(?!\d))/g, '\\,') : i;
+  return fr ? ii + '{,}' + fr : ii;
+};
+// sokszög levágása az y = yl vízszintes alatti részre (vízfelszín rajzolásához)
+window.clipBelow = (poly, yl) => {
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    const ain = a[1] <= yl, bin = b[1] <= yl;
+    if (ain) out.push(a);
+    if (ain !== bin) { const t = (yl - a[1]) / (b[1] - a[1]); out.push([a[0] + t * (b[0] - a[0]), yl]); }
+  }
+  return out;
+};
+</script>
+</head>
+<body data-lesson="L1-mech-07-folyadekok-nyomasa">
+<article class="lesson">
+
+<section>
+<h2>Miért fáj a fülünk a medence alján?</h2>
+<p>Ha lemerülsz egy mély medence aljára, a füledben furcsa, nyomó érzést érzel – és minél mélyebbre úszol, annál erősebbet. A búvároknak külön meg kell tanulniuk, hogyan „egyenlítsék ki” a fülükben a nyomást. A tengeralattjárók falát és ablakait pedig olyan erősre építik, mintha páncélszekrényt készítenének.</p>
+<p>Mindez arról árulkodik, hogy a víz <strong>nyomja</strong> a benne levő testeket, és ez a nyomás a mélységgel nő. Az <a href="L1-mech-06-nyomas.html">előző leckében</a> megtanultuk, hogy a nyomás az egységnyi felületre jutó nyomóerő: $p = \dfrac{F}{A}$. Most megnézzük, honnan jön a folyadékok nyomása, és mire lehet használni.</p>
+<p>Ebben a leckében megtanuljuk:</p>
+<ul>
+  <li>miért nagyobb a nyomás a víz mélyén, és hogyan számoljuk ki: $p = \rho\cdot g\cdot h$,</li>
+  <li>hogy a folyadék nyomása <strong>minden irányban</strong> hat – oldalra és felfelé is,</li>
+  <li>mik a <strong>közlekedőedények</strong>, és hogyan működik a zsilip és a víztorony,</li>
+  <li>mit mond ki <strong>Pascal törvénye</strong>, és hogyan emelhet fel egy kézi erő egy autót.</li>
+</ul>
+</section>
+
+<section>
+<h2>Kísérlet: a lyukas palack</h2>
+<div class="box experiment" data-title="Próbáld ki otthon!">
+<p>Fúrj egy műanyag palack oldalába egymás alá három kis lyukat (kérj hozzá felnőtt segítséget). Ragaszd le a lyukakat, töltsd tele a palackot vízzel, és állítsd egy zsámoly szélére a mosdó vagy egy tálca fölé. Most húzd le a ragasztószalagot! Figyeld meg, milyen erős a vízsugár az egyes lyukakból, és hogyan változik, ahogy a palack ürül.</p>
+</div>
+
+<figure class="fig" id="f-palack"><figcaption>1. ábra. A lyukas palack. A számok azt mutatják, milyen mélyen van az egyes lyukak a vízfelszín alatt. Húzd a csúszkát, és változtasd a víz magasságát a palackban! A mélyebben levő lyukból erősebb sugár lövell ki. Ha a víz szintje egy lyuk alá süllyed, abból a lyukból nem folyik víz.</figcaption></figure>
+<script>
+Fig.make('#f-palack', { x: [-1.0, 10.2], y: [-0.5, 7.9], width: 560,
+  params: { L: { min: 2, max: 20, value: 19, step: 1, label: '\\text{a víz magassága}', unit: 'cm' } } }, (f, p) => {
+  const u = 5;                              // 1 egység = 5 cm
+  const T = 3, W = 1.8, Hb = 4.1;           // zsámoly magassága, palack szélessége és magassága
+  const lev = p.L / u;
+  f.ground([-1.0, 0], [10.2, 0]);
+  // zsámoly
+  f.rect([-0.5, T - 0.2], 2.8, 0.2, { fill: 'brown', fillOpacity: 0.35, width: 1.4 });
+  f.line([-0.3, T - 0.2], [-0.3, 0], { color: 'brown', width: 3.5 });
+  f.line([2.1, T - 0.2], [2.1, 0], { color: 'brown', width: 3.5 });
+  // víz a palackban
+  f.rect([0, T], W, lev, { fill: 'teal', fillOpacity: 0.3, color: 'none' });
+  f.line([0, T + lev], [W, T + lev], { color: 'teal', width: 1.6 });
+  // palack
+  f.polyline([[0.6, T + Hb + 0.75], [0.6, T + Hb + 0.45], [0, T + Hb], [0, T], [W, T], [W, T + Hb], [W - 0.6, T + Hb + 0.45], [W - 0.6, T + Hb + 0.75]], { width: 2 });
+  // lyukak és vízsugarak
+  for (const hc of [3, 9, 15]) {
+    const hh = hc / u, y = T + hh, d = lev - hh;
+    if (d > 0.01) {
+      const umax = 2 * Math.sqrt(d * y), pts = [];
+      for (let i = 0; i <= 40; i++) { const s = umax * i / 40; pts.push([W + s, y - s * s / (4 * d)]); }
+      f.polyline(pts, { color: 'teal', width: 3.2 });
+      f.text([W - 0.12, y], num(p.L - hc) + '\\unit{cm}', { anchor: 'w', size: 13, color: 'blue' });
+    }
+    f.point([W, y], { r: 3.5, hollow: d <= 0.01 });
+  }
+});
+</script>
+
+<p>Mit látunk?</p>
+<ul>
+  <li><strong>A legalsó lyukból a legerősebb a sugár</strong>, a legfelsőből a leggyengébb. A víz tehát a palack falát lejjebb jobban nyomja, mint feljebb.</li>
+  <li>Ahogy a palack ürül, minden sugár gyengül: kevesebb víz van a lyuk fölött, és kisebb a nyomás.</li>
+  <li>A víz <strong>oldalra</strong> is nyom: a sugarak vízszintesen lépnek ki a falból, pedig a víz súlya lefelé mutat.</li>
+</ul>
+<p>Az erősebb sugárból arra következtetünk, hogy ott nagyobb a víz nyomása: a nagyobb nyomás nagyobb sebességgel hajtja ki a vizet a lyukon. A kísérlet sejtése tehát: <strong>a folyadékban lefelé haladva nő a nyomás.</strong></p>
+</section>
+
+<section>
+<h2>Honnan jön a nyomás? A vízoszlop súlya</h2>
+<p>A víz részecskéi a Föld vonzása miatt lefelé húzódnak. Minden vízréteg rányomódik az alatta levőre. Egy mélyen fekvő réteget tehát az egész fölötte levő víz nyomja – minél mélyebben van, annál több víz van fölötte.</p>
+<p>Ezt számolással is követhetjük. Jelöljünk ki képzeletben a nyugvó vízben egy függőleges, hasáb alakú <strong>vízoszlopot</strong> (2. ábra). Az oszlop a vízfelszíntől $h$ mélységig ér, az alja egy $A$ területű vízszintes lap. Kérdés: mekkora nyomást fejt ki az oszlop az aljára?</p>
+
+<figure class="fig" id="f-oszlop"><figcaption>2. ábra. Képzeletbeli vízoszlop egy medencében: $h$ magas, az alapterülete $A$ (narancs). Az oszlop $G$ súlya egyenletesen nyomja az alatta levő vizet. A piros nyilak azt mutatják, mekkora súly jut az alaplap egy-egy egyforma kis darabjára. Változtasd a mélységet és az alapterületet! Nagyobb alapterületnél a súly nagyobb, de ugyanannyiszor nagyobb felületen oszlik el: több nyíl lesz, de egyik sem hosszabb, vagyis a nyomás nem változik. Mélyebb oszlopnál viszont minden nyíl hosszabb. A nyomás csak a mélységtől függ.</figcaption></figure>
+<script>
+Fig.make('#f-oszlop', { x: [-0.5, 12.5], y: [-1.0, 7.4], width: 580,
+  params: { h: { min: 1, max: 5, value: 3, step: 0.5, label: 'h', unit: 'm', format: v => huTxt(v, 1) },
+            A: { min: 0.5, max: 2, value: 1, step: 0.25, label: 'A', unit: 'm²', format: v => huTxt(v, 2) } } }, (f, p) => {
+  const S = 6;                                  // a vízfelszín magassága (a medence alja: 0)
+  f.rect([0, 0], 5, S, { fill: 'teal', fillOpacity: 0.16, color: 'none' });
+  f.line([0, S], [5, S], { color: 'teal', width: 1.6 });
+  f.polyline([[0, S + 0.7], [0, 0], [5, 0], [5, S + 0.7]], { width: 2.2 });
+  f.ground([-0.5, 0], [5.5, 0]);
+  const a = Math.sqrt(p.A) * 1.1, dx = 0.5 * a, dy = 0.3 * a, x0 = 1.7, yb = S - p.h;
+  // az oszlop
+  f.polygon([[x0, yb], [x0 + a, yb], [x0 + a + dx, yb + dy], [x0 + dx, yb + dy]], { fill: 'orange', fillOpacity: 0.55, color: 'orange', width: 1.6 });
+  f.polygon([[x0 + a, yb], [x0 + a + dx, yb + dy], [x0 + a + dx, S + dy], [x0 + a, S]], { fill: 'blue', fillOpacity: 0.12, color: 'blue', width: 1.4 });
+  f.rect([x0, yb], a, p.h, { fill: 'blue', fillOpacity: 0.16, color: 'blue', width: 1.6 });
+  f.polygon([[x0, S], [x0 + a, S], [x0 + a + dx, S + dy], [x0 + dx, S + dy]], { fill: 'blue', fillOpacity: 0.1, color: 'blue', width: 1.4 });
+  f.line([x0 + dx, yb + dy], [x0 + dx, S + dy], { color: 'blue', width: 1, dash: '4 3' });
+  f.line([x0, yb], [x0 + dx, yb + dy], { color: 'orange', width: 1.6 });
+  // a súly egyenletesen nyomja az alaplapot: a nyilak sűrűsége állandó (kb. 0,25 m-enként egy),
+  // a hosszuk a mélységgel arányos
+  const n = Math.round(Math.sqrt(p.A) / 0.25), L = 0.45 * p.h;
+  for (let i = 0; i < n; i++) {
+    const x = x0 + dx / 2 + (i + 0.5) * a / n, y = yb + dy / 2;
+    f.arrow([x, y + L], [x, y], { color: 'red', width: 2, head: 8 });
+  }
+  f.text([x0 + a + dx, yb + dy / 2], 'A', { anchor: 'e', offset: 8, color: 'orange', size: 17 });
+  f.dim([x0 - 0.15, yb], [x0 - 0.15, S], 'h', { offset: 0.35 });
+  // számolás
+  const V = p.A * p.h, m = 1000 * V, G = 10 * m, pr = G / p.A;
+  const tx = 5.9, ys = [6.6, 5.6, 4.6, 3.6];
+  f.text([tx, ys[0]], 'V = A\\cdot h = ' + num(V, 3) + '\\unit{m^3}', { anchor: 'e', size: 15 });
+  f.text([tx, ys[1]], 'm = \\rho\\cdot V = ' + num(m) + '\\unit{kg}', { anchor: 'e', size: 15 });
+  f.text([tx, ys[2]], 'G = m\\cdot g = ' + num(G) + '\\unit{N}', { anchor: 'e', size: 15, color: 'red' });
+  f.text([tx, ys[3]], 'p = G : A = ' + num(pr) + '\\unit{Pa}', { anchor: 'e', size: 15, color: 'blue' });
+  f.text([tx, 2.5], '\\rho = 1000\\unit{kg/m^3},\\ g = 10\\unit{N/kg}', { anchor: 'e', size: 13, color: 'muted' });
+});
+</script>
+
+<p>Számoljunk lépésről lépésre!</p>
+<ol>
+  <li>Az oszlop egy hasáb, a <a href="L1-mat-04-sikidomok-testek.html">térfogata</a> alapterület × magasság: $\quad V = A\cdot h$.</li>
+  <li>A <a href="L1-mech-01-suruseg.html">sűrűségből</a> a víz tömege: $\quad m = \rho\cdot V = \rho\cdot A\cdot h$.</li>
+  <li>A <a href="L1-mech-04-kolcsonhatas-ero.html">súlya</a>: minden kilogrammra 10 N jut. Ezt a 10 N/kg-ot a fizikában $g$ betűvel jelöljük (ugyanaz a betű, mint a szabadesés gyorsulásáé – ennek okát később látjuk). Így $\quad G = m\cdot g = \rho\cdot A\cdot h\cdot g$.</li>
+  <li>A nyomás a nyomóerő osztva a felülettel. A nyomóerő most az oszlop súlya:</li>
+</ol>
+$$p = \frac{G}{A} = \frac{\rho\cdot A\cdot h\cdot g}{A} = \rho\cdot g\cdot h.$$
+<p>Az $A$ a számlálóban és a nevezőben is szerepel, ezért <strong>kiesik</strong>. Ez az, amit a 2. ábrán is láttunk: kétszer akkora alapterületű oszlop kétszer olyan nehéz, de kétszer akkora felületen oszlik el a súlya, így a nyomás ugyanannyi.</p>
+
+<div class="box law" data-title="A hidrosztatikai nyomás">
+<p>A nyugvó folyadék saját súlyából származó nyomás a felszín alatt $h$ mélységben:</p>
+$$p = \rho\cdot g\cdot h$$
+<ul>
+  <li>$\rho$ – a folyadék sűrűsége ($\mathrm{kg/m^3}$),</li>
+  <li>$g \approx 10\unit{N/kg}$ (pontosabban $9{,}81\unit{N/kg}$, mi kerekítve számolunk),</li>
+  <li>$h$ – a mélység: a vizsgált pont <strong>függőleges távolsága a folyadék felszínétől</strong> (m).</li>
+</ul>
+<p>Ha a mennyiségeket ezekben az egységekben helyettesítjük be, a nyomást pascalban kapjuk. Ezt a nyomást <strong>hidrosztatikai nyomásnak</strong> nevezzük (a görög eredetű „hidro” vizet, a „sztatikus” nyugvót jelent).</p>
+</div>
+
+<p>Nézzük meg, valóban pascal jön-e ki! A mértékegységekkel ugyanúgy számolunk, mint a számokkal:</p>
+$$\begin{aligned}
+\frac{\mathrm{kg}}{\mathrm{m^3}}\cdot\frac{\mathrm{N}}{\mathrm{kg}}\cdot\mathrm{m}
+&= \frac{\mathrm{N}\cdot\mathrm{m}}{\mathrm{m^3}}\\
+&= \frac{\mathrm{N}}{\mathrm{m^2}} = \mathrm{Pa}.
+\end{aligned}$$
+<p>(A kilogramm kiesik, és mivel $\mathrm{m^3} = \mathrm{m}\cdot\mathrm{m}\cdot\mathrm{m}$, egy méterrel egyszerűsítve $\mathrm{m^2}$ marad a nevezőben.)</p>
+
+<h3>Egy jól megjegyezhető szám</h3>
+<p>Mekkora a víz nyomása 1 m mélyen?</p>
+$$p = 1000\unit{\frac{kg}{m^3}}\cdot 10\unit{\frac{N}{kg}}\cdot 1\unit{m} = 10\,000\unit{Pa} = 10\unit{kPa}.$$
+<div class="box note">
+<p><strong>Ökölszabály:</strong> vízben minden méter mélység $10\unit{kPa}$-lal, minden 10 méter $100\unit{kPa}$-lal növeli a nyomást.</p>
+</div>
+
+<h3>Mitől függ, és mitől nem?</h3>
+<p>A $p = \rho\cdot g\cdot h$ képlet szerint a hidrosztatikai nyomás</p>
+<ul>
+  <li><strong>egyenesen arányos a mélységgel</strong>: kétszer olyan mélyen kétszer akkora,</li>
+  <li><strong>egyenesen arányos a folyadék sűrűségével</strong>: ugyanabban a mélységben a sűrűbb folyadék nyomása nagyobb,</li>
+  <li><strong>nem függ</strong> attól, mekkora a felület, mennyi folyadék van az edényben, és milyen alakú az edény.</li>
+</ul>
+
+<figure class="fig" id="f-ph"><figcaption>3. ábra. A hidrosztatikai nyomás a mélység függvényében három folyadékban, közös tengelyeken. Mindhárom grafikon origón átmenő egyenes: a nyomás egyenesen arányos a mélységgel. A sűrűbb folyadék egyenese meredekebb. Húzd a csúszkát, és olvasd le a nyomásokat!</figcaption></figure>
+<script>
+Fig.make('#f-ph', { x: [-1.8, 13.6], y: [-16, 146], width: 560, height: 400,
+  params: { h: { min: 0, max: 10, value: 6, step: 0.5, label: 'h', unit: 'm', format: v => huTxt(v, 1) } } }, (f, p) => {
+  f.axes({ xticks: 1, yticks: 20, grid: true, xrange: [-0.3, 11.2], yrange: [-3, 140],
+    xlabel: 'h\\,(\\mathrm{m})', ylabel: 'p\\,(\\mathrm{kPa})' });
+  const L = [
+    { n: 'Holt-tenger', r: 1240, c: 'purple' },
+    { n: 'víz', r: 1000, c: 'blue' },
+    { n: 'benzin', r: 740, c: 'orange' },
+  ];
+  f.line([p.h, 0], [p.h, 12.4 * p.h], { color: 'muted', width: 1.3, dash: '5 4' });
+  L.forEach((q, i) => {
+    const k = q.r * 10 / 1000;
+    f.plot(h => k * h, { domain: [0, 10], color: q.c, width: 2.6 });
+    f.text([10, 10 * k], '\\text{' + q.n + '}', { anchor: 'e', offset: 8, color: q.c, size: 14 });
+    f.point([p.h, k * p.h], { r: 5, color: q.c });
+    f.text([0.3, 132 - 13 * i], '\\text{' + q.n + ': } ' + num(k * p.h, 1) + '\\unit{kPa}', { anchor: 'e', color: q.c, size: 14, bg: true });
+  });
+});
+</script>
+<p>A Holt-tenger vize nagyon sós, a sűrűsége kb. $1240\unit{kg/m^3}$; a benziné $740\unit{kg/m^3}$. Hat méter mélyen a víz nyomása $60\unit{kPa}$, a Holt-tengerben ennél több ($74{,}4\unit{kPa}$), benzinben kevesebb ($44{,}4\unit{kPa}$).</p>
+
+<div class="box warn">
+<p><strong>A $h$ a felszíntől mért mélység, nem az aljától mért magasság!</strong> Egy 5 m mély tóban, 1 m-rel a meder fölött a mélység $h = 4\unit{m}$, nem 1 m. A nyomás a felszínen nulla (a víz okozta rész), és lefelé haladva nő.</p>
+</div>
+<div class="box warn">
+<p><strong>Vigyázz a mértékegységekre!</strong> A $p = \rho\cdot g\cdot h$ képletbe a sűrűséget $\mathrm{kg/m^3}$-ben, a mélységet méterben írd, akkor jön ki pascal. A víz sűrűsége tehát $1000\unit{kg/m^3}$, nem „1”. Ha a mélység centiméterben adott, előbb váltsd át: $30\unit{cm} = 0{,}3\unit{m}$.</p>
+</div>
+<div class="box note">
+<p>A víz felszínét a levegő is nyomja. Ez a <a href="L1-mech-08-legnyomas.html">légnyomás</a>, amellyel a következő leckében foglalkozunk. A $p = \rho\cdot g\cdot h$ képlet csak azt a nyomást adja meg, amely a <em>folyadék súlyából</em> származik; a búvárt valójában a légnyomás és a víz nyomása együtt nyomja.</p>
+</div>
+
+<h3>Kidolgozott példák</h3>
+<div class="box example" data-title="Búvár a tóban és a tengerben">
+<p>Egy búvár 15 m mélyre merül. Mekkora a víz okozta nyomás a) egy édesvízi tóban, b) a tengerben? (A tengervíz sűrűsége $1030\unit{kg/m^3}$.)</p>
+<p><strong>Megoldás.</strong> a) Édesvízben $\rho = 1000\unit{kg/m^3}$, $h = 15\unit{m}$:</p>
+$$\begin{aligned}
+p &= \rho\cdot g\cdot h = 1000\unit{\frac{kg}{m^3}}\cdot 10\unit{\frac{N}{kg}}\cdot 15\unit{m}\\
+&= 150\,000\unit{Pa} = 150\unit{kPa}.
+\end{aligned}$$
+<p>Ellenőrzés az ökölszabállyal: 15 m mélység $15\cdot 10\unit{kPa} = 150\unit{kPa}$. ✓</p>
+<p>b) A tengerben:</p>
+$$\begin{aligned}
+p &= 1030\unit{\frac{kg}{m^3}}\cdot 10\unit{\frac{N}{kg}}\cdot 15\unit{m}\\
+&= 154\,500\unit{Pa} = 154{,}5\unit{kPa}.
+\end{aligned}$$
+<p>A sós tengervíz sűrűsége 3%-kal nagyobb, ezért a nyomás is 3%-kal nagyobb.</p>
+</div>
+
+<div class="box example" data-title="A tengeralattjáró ablaka">
+<p>Egy kutató-tengeralattjáró 200 m mélyen jár a tengerben. Az ablaka egy 20 cm × 20 cm-es négyzet. Mekkora nyomóerővel nyomja kívülről a víz az ablakot?</p>
+<p><strong>Megoldás.</strong> Először a nyomás:</p>
+$$\begin{aligned}
+p &= 1030\unit{\frac{kg}{m^3}}\cdot 10\unit{\frac{N}{kg}}\cdot 200\unit{m}\\
+&= 2\,060\,000\unit{Pa}.
+\end{aligned}$$
+<p>Az ablak területe: $A = 0{,}2\unit{m}\cdot 0{,}2\unit{m} = 0{,}04\unit{m^2}$. A $p = \dfrac{F}{A}$ képletből <a href="L1-mat-03-kepletek-atrendezese.html">átrendezéssel</a> $F = p\cdot A$:</p>
+$$\begin{aligned}
+F = p\cdot A &= 2\,060\,000\unit{Pa}\cdot 0{,}04\unit{m^2}\\
+&= 82\,400\unit{N}.
+\end{aligned}$$
+<p>Ez akkora, mint egy kb. 8200 kg tömegű test súlya – például hat-hét személyautóé (egy személyautó tömege kb. 1200–1400 kg)! Ezért készülnek az ilyen ablakok több centiméter vastag, különleges üvegből vagy műanyagból.</p>
+</div>
+
+<h3>Miért vastagabb a gát az alján?</h3>
+<p>A lyukas palacknál láttuk, hogy a víz az edény falát is nyomja, és lejjebb jobban. Ugyanez a helyzet egy völgyzáró gátnál: a gát falára ható nyomás a mélységgel egyenletesen nő. Ezért építik a gátakat lent sokkal vastagabbra, mint fent.</p>
+
+<figure class="fig" id="f-gat"><figcaption>4. ábra. Egy 50 m mély víztározó gátja keresztmetszetben. A nyilak a gát falára ható nyomást jelzik 5, 15, 25, 35 és 45 m mélyen: a hosszuk arányos a nyomással. A nyilak végei egy egyenesre illeszkednek (szaggatott vonal), mert a nyomás egyenesen arányos a mélységgel.</figcaption></figure>
+<script>
+Fig.make('#f-gat', { x: [-0.6, 11.4], y: [-0.9, 6.5], width: 540 }, f => {
+  const S = 5, k = 0.8;                         // 1 egység = 10 m; 100 kPa → 0,8 egység
+  f.polygon([[-0.6, 0], [5, 0], [5, S], [-0.6, S]], { fill: 'teal', fillOpacity: 0.2, color: 'none' });
+  f.line([-0.6, S], [5, S], { color: 'teal', width: 1.6 });
+  f.polygon([[5, 0], [9.6, 0], [6.1, 5.7], [5, 5.7]], { fill: 'gray', fillOpacity: 0.35, width: 1.8 });
+  f.ground([-0.6, 0], [11.4, 0]);
+  f.line([5, S], [5 - k * S, 0], { color: 'red', width: 1.2, dash: '5 4' });
+  for (const d of [0.5, 1.5, 2.5, 3.5, 4.5]) {
+    const y = S - d, L = k * d;
+    f.arrow([5 - L, y], [5, y], { color: 'red', width: 2.4, head: 10 });
+    f.text([5 - L, y], num(100 * d) + '\\unit{kPa}', { anchor: 'w', offset: 6, size: 13, color: 'red' });
+  }
+  f.text([7.1, 1.6], '\\text{gát}', { size: 16 });
+  f.text([0.1, S], '\\text{víz}', { anchor: 'ne', offset: 6, size: 15, color: 'teal' });
+  f.dim([10.2, 0], [10.2, S], '50\\unit{m}', { offset: 0, labelAt: 'e' });
+  f.line([5, S], [10.4, S], { color: 'muted', width: 1, dash: '3 3' });
+});
+</script>
+</section>
+
+<section>
+<h2>A nyomás minden irányban hat</h2>
+<p>A súly lefelé mutat – mégis láttuk, hogy a víz oldalra is nyomja a palack falát. Vajon felfelé is nyom? Ezt egy egyszerű nyomásmérővel vizsgálhatjuk meg.</p>
+<p>A <strong>gumihártyás nyomásmérő</strong> egy kis tölcsér, amelynek a száját vékony gumihártya zárja le. A tölcsér gumicsővel egy U alakú üvegcsőhöz csatlakozik, amelyben színezett víz van. Ha a hártyát nyomás éri, az befelé hajlik, és összenyomja a csőben levő levegőt. A levegő lenyomja a színes vizet az U-cső bal szárában, a jobb szárban pedig a víz felemelkedik. <strong>Minél nagyobb a nyomás, annál nagyobb a két szár közti szintkülönbség</strong> ($\Delta h$).</p>
+
+<figure class="fig" id="f-hartya"><figcaption>5. ábra. Gumihártyás nyomásmérő egy vízzel teli kádban. Állítsd be a mélységet és a hártya irányát! Ha a mélység ugyanaz, az U-cső ugyanakkora szintkülönbséget mutat, akár lefelé, oldalra, felfelé vagy ferdén néz a hártya. Mélyebben a szintkülönbség nagyobb. (Mivel a mérőfolyadék is víz, a szintkülönbség közel akkora, mint a mélység.)</figcaption></figure>
+<script>
+(() => {
+  const DIRS = [{ n: 'lefelé', a: -90 }, { n: 'oldalra', a: 180 }, { n: 'felfelé', a: 90 }, { n: 'ferdén', a: -135 }];
+  Fig.make('#f-hartya', { x: [-0.5, 11.3], y: [-0.5, 7.0], width: 560,
+    params: { h: { min: 4, max: 16, value: 10, step: 1, label: 'h', unit: 'cm' },
+              d: { min: 0, max: 3, value: 1, step: 1, label: '\\text{a hártya}', format: v => DIRS[v].n + ' néz' } } }, (f, p) => {
+    const V = Fig.V, S = 5, hu_ = p.h / 4;       // 1 egység = 4 cm
+    // kád
+    f.rect([0, 0], 5.2, S, { fill: 'teal', fillOpacity: 0.18, color: 'none' });
+    f.line([0, S], [5.2, S], { color: 'teal', width: 1.5 });
+    f.polyline([[0, 5.7], [0, 0], [5.2, 0], [5.2, 5.7]], { width: 2.2 });
+    // a tölcsér: a hártya közepe (m) mindig pontosan h mélyen van, a tölcsér e körül fordul
+    const u = V.polar(1, DIRS[p.d].a), v = V.perp(u);
+    const m = [2.6, S - hu_], c = V.sub(m, V.mul(u, 0.35)), nc = V.sub(c, V.mul(u, 0.3));
+    const n1 = V.sub(c, V.mul(u, 0.8));
+    // mélység (a hártya közepéig; a tölcsér alá rajzolva)
+    f.line([0.9, m[1]], m, { color: 'muted', width: 1, dash: '3 3' });
+    f.dim([0.9, m[1]], [0.9, S], 'h', { offset: 0.3 });
+    // gumicső a tölcsértől az U-csőig
+    f.polyline([nc, n1, [4.2, n1[1]], [4.2, 6.2], [7.0, 6.2], [7.0, 5.6]], { color: 'gray', width: 5 });
+    const fun = [V.add(m, V.mul(v, 0.45)), V.add(nc, V.mul(v, 0.12)), V.sub(nc, V.mul(v, 0.12)), V.sub(m, V.mul(v, 0.45))];
+    f.polygon(fun, { fill: 'gray', fillOpacity: 0.5, color: 'none' });
+    f.polyline(fun, { width: 1.6 });
+    const bulge = 0.04 + 0.035 * hu_;
+    f.curve([V.add(m, V.mul(v, 0.45)), V.sub(V.add(m, V.mul(v, 0.22)), V.mul(u, bulge * 0.75)), V.sub(m, V.mul(u, bulge)), V.sub(V.sub(m, V.mul(v, 0.22)), V.mul(u, bulge * 0.75)), V.sub(m, V.mul(v, 0.45))], { color: 'orange', width: 3 });
+    // U-cső: 1 egység = 4 cm, a szintkülönbség = a mélység
+    const y0 = 3.0, yl = y0 - hu_ / 2, yr = y0 + hu_ / 2, xl = 7.0, xr = 8.3, yb = 0.75, rr = (xr - xl) / 2;
+    const arcPts = n => { const pts = []; for (let i = 0; i <= n; i++) pts.push(V.add([xl + rr, yb], V.polar(rr, 180 + 180 * i / n))); return pts; };
+    f.polyline([[xl, 5.6], [xl, yb], ...arcPts(16), [xr, yb], [xr, 5.6]], { color: 'muted', width: 13, opacity: 0.45 });
+    f.polyline([[xl, yl], [xl, yb], ...arcPts(16), [xr, yb], [xr, yr]], { color: 'red', width: 8, opacity: 0.6, cap: 'butt' });
+    f.line([xl - 0.3, yl], [9.0, yl], { color: 'muted', width: 1, dash: '3 3' });
+    f.line([xr - 0.3, yr], [9.0, yr], { color: 'muted', width: 1, dash: '3 3' });
+    f.dim([9.0, yl], [9.0, yr], '\\Delta h \\approx ' + p.h + '\\unit{cm}', { offset: 0, labelAt: 'e' });
+    f.text([xr + 0.1, 5.6], '\\text{U-cső}', { anchor: 'ne', offset: 4, size: 14 });
+  });
+})();
+</script>
+
+<p>A mérés eredménye:</p>
+<ul>
+  <li>Ugyanabban a mélységben <strong>a hártya irányától függetlenül ugyanakkora</strong> a szintkülönbség: a víz ugyanakkora nyomással nyom lefelé, oldalra és felfelé is.</li>
+  <li>Mélyebbre engedve a tölcsért a szintkülönbség nő, mégpedig a mélységgel arányosan – ahogy a $p = \rho\cdot g\cdot h$ képlet is mondja.</li>
+</ul>
+<div class="box law" data-title="A nyomás iránya folyadékban">
+<p>A nyugvó folyadékban <strong>a nyomás minden irányban hat</strong>, és egy adott pontban minden irányban ugyanakkora. A folyadék minden felületet – az edény alját, oldalfalát, a benne levő testek felső és alsó lapját is – erre a felületre merőleges nyomóerővel nyom.</p>
+</div>
+<p><strong>Miért van ez így?</strong> A <a href="L1-hotan-01-anyag-reszecskei.html">részecskemodell</a> szerint a folyadék részecskéi szorosan egymás mellett vannak, de el tudnak csúszni egymás mellett. Ha a felülről nyomott részecskék nem tudnak lefelé kitérni, oldalra és minden más irányba szétnyomják a szomszédaikat. Ezért terjed a nyomás minden irányba. A szilárd test másképp viselkedik: egy téglát csak lefelé nyom a súlya, oldalra nem „folyik szét”.</p>
+<p>Ez a felfelé ható nyomás okozza majd a <a href="L1-mech-09-felhajtoero.html">felhajtóerőt</a> is: egy vízbe merülő testet alulról nagyobb nyomás éri, mint felülről.</p>
+
+<div class="box history">
+<p><strong>Pascal hordókísérlete.</strong> A francia Blaise Pascalról (1623–1662) azt mesélik, hogy egy vízzel teli, erős hordó tetejébe hosszú, vékony csövet erősített, és egy erkélyről néhány kancsó vizet öntött a csőbe. Amikor a víz a csőben kb. 10 m magasra emelkedett, a hordó szétrepedt. A csőben alig volt víz, de a hordóban a nyomás $\rho\cdot g\cdot h = 1000\cdot 10\cdot 10\unit{Pa} = 100\,000\unit{Pa}$-lal nőtt, és ez a hordó teljes belső falát nyomta. A nyomás tehát a mélységtől függ, nem a víz mennyiségétől.</p>
+</div>
+</section>
+
+<section>
+<h2>Közlekedőedények</h2>
+<p>Ha több, egymással alul összekötött, felül nyitott edénybe vizet töltünk, meglepő dolgot látunk: a víz <strong>minden edényben ugyanolyan magasan áll</strong>, akár széles, akár keskeny, akár ferde az edény.</p>
+
+<figure class="fig" id="f-kozl"><figcaption>6. ábra. Közlekedőedények: különböző alakú, alul összekötött, felül nyitott edények. Tölts bele több vagy kevesebb vizet a csúszkával! A vízszint (piros szaggatott vonal) minden edényben ugyanolyan magasan áll.</figcaption></figure>
+<script>
+Fig.make('#f-kozl', { x: [-0.4, 10.4], y: [-0.2, 5.8], width: 520,
+  params: { L: { min: 6, max: 24, value: 16, step: 1, label: '\\text{vízszint}', unit: 'cm' } } }, (f, p) => {
+  const lev = 0.3 + p.L / 5;                     // 1 egység = 5 cm, az edények alja 0,3-nál
+  const vessels = [
+    [[0.6, 0.8], [1.4, 0.8], [1.4, 5.2], [0.6, 5.2]],
+    [[2.9, 0.8], [3.5, 0.8], [4.4, 5.2], [2.0, 5.2]],
+    [[5.0, 0.8], [6.8, 0.8], [6.8, 3.0], [6.2, 4.0], [6.2, 5.2], [5.6, 5.2], [5.6, 4.0], [5.0, 3.0]],
+    [[7.8, 0.8], [8.4, 0.8], [9.9, 5.2], [9.3, 5.2]],
+  ];
+  f.rect([0.6, 0.3], 7.8, 0.5, { fill: 'teal', fillOpacity: 0.3, color: 'none' });
+  for (const v of vessels) f.polygon(clipBelow(v, lev), { fill: 'teal', fillOpacity: 0.3, color: 'none' });
+  const W = { width: 2 };
+  f.polyline([[0.6, 5.2], [0.6, 0.3], [8.4, 0.3], [8.4, 0.8], [9.9, 5.2]], W);
+  f.polyline([[1.4, 5.2], [1.4, 0.8], [2.9, 0.8], [2.0, 5.2]], W);
+  f.polyline([[4.4, 5.2], [3.5, 0.8], [5.0, 0.8], [5.0, 3.0], [5.6, 4.0], [5.6, 5.2]], W);
+  f.polyline([[6.2, 5.2], [6.2, 4.0], [6.8, 3.0], [6.8, 0.8], [7.8, 0.8], [9.3, 5.2]], W);
+  f.line([-0.2, lev], [10.2, lev], { color: 'red', width: 1.4, dash: '6 4' });
+  f.ground([-0.4, 0.3], [10.4, 0.3]);
+});
+</script>
+
+<div class="box law" data-title="Közlekedőedények">
+<p>Az alul összekötött, felül nyitott edényeket <strong>közlekedőedényeknek</strong> nevezzük. Ha ugyanaz a nyugvó folyadék van bennük, a folyadék felszíne <strong>minden edényben ugyanolyan magasan</strong> áll, az edények alakjától és méretétől függetlenül.</p>
+</div>
+<p><strong>Miért?</strong> Gondoljunk az összekötő cső egy kis vízdarabjára (7. ábra)! Bal oldalról a bal edény vize nyomja, jobb oldalról a jobb edényé. A nyomás csak a felszín alatti mélységtől függ, az edény alakjától nem. Ha a jobb oldalon magasabban állna a víz, ott nagyobb volna a mélység, így nagyobb lenne a nyomás is, és a víz addig folyna balra, amíg a két szint ki nem egyenlítődik. A víz csak akkor nyugszik, ha a nyomás a vízdarab két oldalán egyforma – vagyis ha a két felszín egy magasságban van. (Feltéve, hogy egyik edény sincs lezárva, így a felszíneket egyformán nyomja a levegő.)</p>
+
+<figure class="fig" id="f-darab"><figcaption>7. ábra. Két közlekedőedény és az összekötő csőben egy kiszemelt vízdarab (sötétebb). A bal edényben a víz felszíne 20 cm-rel van a cső közepe fölött. Képzeld el, hogy a jobb edényben egy pillanatra más magasan áll a víz, és állítsd be a csúszkával! A nyilak hossza a két oldali nyomással arányos. Ha a két szint egyforma, a két nyomás is egyenlő, és a víz nyugalomban marad; különben a víz a kisebb nyomás felé áramlik.</figcaption></figure>
+<script>
+Fig.make('#f-darab', { x: [-1.1, 11.1], y: [-0.4, 7.0], width: 540,
+  params: { h: { min: 12, max: 28, value: 20, step: 2, label: 'h_2', unit: 'cm' } } }, (f, p) => {
+  const yc = 0.65, h1 = 20, k = 0.09;          // 1 egység = 5 cm; a cső közepe yc-nél; nyíl: k egység / cm
+  const yL = yc + h1 / 5, yR = yc + p.h / 5, top = 6.6;
+  const W = { fill: 'teal', fillOpacity: 0.28, color: 'none' };
+  // víz
+  f.rect([0.5, 0.3], 9.5, 0.7, W);
+  f.rect([0.5, 1.0], 2.0, yL - 1.0, W);
+  f.rect([8.0, 1.0], 2.0, yR - 1.0, W);
+  f.line([0.5, yL], [2.5, yL], { color: 'teal', width: 1.6 });
+  f.line([8.0, yR], [10.0, yR], { color: 'teal', width: 1.6 });
+  // falak
+  f.polyline([[0.5, top], [0.5, 0.3], [10.0, 0.3], [10.0, top]], { width: 2.2 });
+  f.polyline([[2.5, top], [2.5, 1.0], [8.0, 1.0], [8.0, top]], { width: 2.2 });
+  // a kiszemelt vízdarab
+  const xa = 4.85, xb = 5.65;
+  f.rect([xa, 0.36], xb - xa, 0.58, { fill: 'blue', fillOpacity: 0.35, color: 'blue', width: 1.4 });
+  // nyomóerők a vízdarab két oldalán
+  const L1 = k * h1, L2 = k * p.h;
+  f.arrow([xa - L1, yc], [xa, yc], { color: 'red', width: 2.6, head: 10 });
+  f.arrow([xb + L2, yc], [xb, yc], { color: 'red', width: 2.6, head: 10 });
+  f.text([2.7, 1.0], 'p_1 = ' + num(100 * h1) + '\\unit{Pa}', { anchor: 'ne', offset: 4, size: 14, color: 'red' });
+  f.text([7.8, 1.0], 'p_2 = ' + num(100 * p.h) + '\\unit{Pa}', { anchor: 'nw', offset: 4, size: 14, color: 'red' });
+  // mélységek a cső közepétől
+  f.line([-0.3, yc], [0.5, yc], { color: 'muted', width: 1, dash: '3 3' });
+  f.line([10.0, yc], [10.8, yc], { color: 'muted', width: 1, dash: '3 3' });
+  f.line([-0.3, yL], [0.5, yL], { color: 'muted', width: 1, dash: '3 3' });
+  f.line([10.0, yR], [10.8, yR], { color: 'muted', width: 1, dash: '3 3' });
+  f.dim([-0.1, yc], [-0.1, yL], 'h_1', { offset: 0, labelAt: 'w' });
+  f.dim([10.6, yc], [10.6, yR], 'h_2', { offset: 0, labelAt: 'e' });
+  // mi történik?
+  const d = p.h - h1;
+  if (d === 0) {
+    f.text([5.25, 3.7], '\\text{egyenlő nyomás:}', { size: 15, color: 'green' });
+    f.text([5.25, 3.0], '\\text{a víz nyugalomban van}', { size: 15, color: 'green' });
+  } else {
+    f.text([5.25, 3.7], d > 0 ? '\\text{jobbról nagyobb a nyomás:}' : '\\text{balról nagyobb a nyomás:}', { size: 15, color: 'orange' });
+    f.text([5.25, 3.0], d > 0 ? '\\text{a víz balra áramlik}' : '\\text{a víz jobbra áramlik}', { size: 15, color: 'orange' });
+    f.arrow(d > 0 ? [6.4, 2.15] : [4.1, 2.15], d > 0 ? [4.1, 2.15] : [6.4, 2.15], { color: 'teal', width: 3, head: 12 });
+  }
+});
+</script>
+<p>Ugyanezért egy pontban akkor is $\rho\cdot g\cdot h$ a nyomás, ha közvetlenül fölötte nem víz, hanem az edény fala vagy teteje van. A víz az edényben összefüggő és nyugalomban van, ezért a $h$ mindig a pont függőleges távolsága a folyadék <strong>szabad felszínétől</strong> (attól a felszíntől, ahol a folyadék a levegővel érintkezik).</p>
+
+<div class="box warn">
+<p>Gyakori tévedés, hogy a széles edényben „több víz van, ezért erősebben nyom”, és ott lejjebb kellene állnia a víznek. Nem így van: a nyomás <strong>nem a víz mennyiségétől, hanem a mélységtől</strong> függ. A széles és a keskeny edény alján ugyanakkora a nyomás, ha egyforma magasan áll bennük a víz.</p>
+</div>
+
+<h3>Közlekedőedények a hétköznapokban</h3>
+<ul>
+  <li><strong>Kanna, teáskanna:</strong> a kiöntőcső és a kanna teste közlekedőedény. Ezért kell a kiöntőnek legalább olyan magasra érnie, mint a kanna teteje – különben nem lehetne színültig tölteni.</li>
+  <li><strong>Vízszintmérő tömlő (slagos vízmérték):</strong> az építők egy vízzel teli, átlátszó tömlő két végét a fal két távoli pontjához tartják. A víz a két végén ugyanolyan magasan áll, így a két ponton vízszintes jelet lehet tenni, akár a sarkon túl, egy másik szobában is.</li>
+  <li><strong>Csatornazsilip</strong> és <strong>víztorony</strong> – ezeket alább részletesen megnézzük.</li>
+</ul>
+
+<h3>A csatornazsilip</h3>
+<p>Ahol egy folyón gát vagy vízlépcső van, a hajók egy <strong>zsilipkamrán</strong> át jutnak a felső vízszintről az alsóra, vagy fordítva. A kamrát két kapu zárja. A kapukban kisebb nyílások (tolózárak) vannak, ezeken át a kamra összeköthető a felső vagy az alsó szakasszal – vagyis közlekedőedény lesz velük.</p>
+
+<figure class="fig" id="f-zsilip"><figcaption>8. ábra. Egy hajó felfelé halad a zsilipen. Az alsó kapu bezárul, majd a felső tolózáron át víz folyik a kamrába, amíg a kamra és a felső szakasz vízszintje ki nem egyenlítődik. Ekkor a felső kapu kinyitható. Húzd a csúszkát: a feltöltés 0%-nál a kamra vízszintje az alsó, 100%-nál a felső szakaszéval egyezik meg.</figcaption></figure>
+<script>
+Fig.make('#f-zsilip', { x: [-0.5, 12.5], y: [-1.1, 7.1], width: 580,
+  params: { L: { min: 0, max: 100, value: 40, step: 5, label: '\\text{feltöltés}', unit: '%' } } }, (f, p) => {
+  const lo = 1.8, hi = 4.2, L = lo + (hi - lo) * p.L / 100;
+  const upOpen = p.L >= 100, dnOpen = p.L <= 0;
+  // víz
+  f.rect([-0.5, 1.2], 4.5, hi - 1.2, { fill: 'teal', fillOpacity: 0.25, color: 'none' });
+  f.rect([8.6, 0], 3.9, lo, { fill: 'teal', fillOpacity: 0.25, color: 'none' });
+  f.rect([4.0, 0], (dnOpen ? 8.6 : 8.3) - 4.0, L, { fill: 'teal', fillOpacity: 0.25, color: 'none' });
+  f.line([-0.5, hi], [upOpen ? 8.3 : 3.7, hi], { color: 'teal', width: 1.5 });
+  f.line([dnOpen ? 4.0 : 8.6, lo], [12.5, lo], { color: 'teal', width: 1.5 });
+  if (!upOpen && !dnOpen) f.line([4.0, L], [8.3, L], { color: 'teal', width: 1.5 });
+  // meder
+  f.ground([-0.5, 1.2], [4.0, 1.2]);
+  f.line([4.0, 1.2], [4.0, 0], { width: 2 });
+  f.ground([4.0, 0], [12.5, 0]);
+  // kapuk (a nyitott kaput felemelve rajzoljuk)
+  const gate = (x, y0, open) => {
+    if (open) f.rect([x, 4.7], 0.3, 1.7, { fill: 'brown', fillOpacity: 0.45, width: 1.6 });
+    else f.rect([x, y0], 0.3, 4.9 - y0, { fill: 'brown', fillOpacity: 0.45, width: 1.6 });
+  };
+  gate(3.7, 1.2, upOpen);
+  gate(8.3, 0, dnOpen);
+  // a felső kapu nyitott tolózára: feltöltés közben ezen át folyik a víz a kamrába
+  if (!upOpen && !dnOpen) {
+    f.rect([3.7, 1.25], 0.3, 0.35, { fill: 'teal', fillOpacity: 0.6, color: 'none' });
+    f.arrow([3.05, 1.42], [4.6, 1.42], { color: 'teal', width: 2.8, head: 11 });
+    f.text([2.95, 1.42], '\\text{tolózár (nyitva)}', { anchor: 'w', size: 13, color: 'teal' });
+  }
+  f.text([3.85, upOpen ? 6.4 : 4.9], '\\text{felső kapu}', { anchor: 'n', offset: 5, size: 13 });
+  f.text([8.45, dnOpen ? 6.4 : 4.9], '\\text{alsó kapu}', { anchor: 'n', offset: 5, size: 13 });
+  // hajó
+  const sx = 6.3;
+  f.polygon([[sx - 1.35, L - 0.45], [sx + 1.35, L - 0.45], [sx + 1.65, L + 0.35], [sx - 1.65, L + 0.35]], { fill: 'brown', fillOpacity: 0.3, width: 1.6 });
+  f.rect([sx - 0.9, L + 0.35], 1.1, 0.55, { fill: 'gray', fillOpacity: 0.3, width: 1.4 });
+  f.text([1.75, hi], '\\text{felső szakasz}', { anchor: 'n', offset: 6, size: 13, color: 'teal' });
+  f.text([10.6, lo], '\\text{alsó szakasz}', { anchor: 'n', offset: 6, size: 13, color: 'teal' });
+  f.text([6.3, 0.15], '\\text{zsilipkamra}', { anchor: 'n', offset: 3, size: 13, color: 'muted' });
+  const msg = upOpen ? 'a felső kapu nyitható' : dnOpen ? 'az alsó kapu nyitható' : 'mindkét kapu zárva';
+  f.text([6.3, 0], '\\text{' + msg + '}', { anchor: 's', offset: 14, size: 14, color: upOpen || dnOpen ? 'green' : 'red' });
+});
+</script>
+<p>A zsilipelés lépései (felfelé haladó hajónál):</p>
+<ol>
+  <li>A kamrában a víz az alsó szinten áll, az alsó kapu nyitva van. A hajó beúszik a kamrába.</li>
+  <li>Az alsó kapu bezárul. A felső kapu tolózárát kinyitják: a kamra a felső szakasszal közlekedőedény lesz, ezért víz folyik be, és a hajóval együtt emelkedik a kamra vízszintje.</li>
+  <li>Amikor a két vízszint egyforma, a kapu két oldalán egyenlő a nyomás, ezért a kapu könnyen kinyitható. A hajó kiúszik a felső szakaszra.</li>
+</ol>
+<p>Lefelé haladó hajónál fordított a sorrend: a kamrából az alsó tolózáron át engedik ki a vizet. A zsiliphez nem kell szivattyú: a víz magától áramlik a közlekedőedények között.</p>
+
+<h3>A víztorony</h3>
+<p>A városok egy részében a vízvezetékbe egy magas toronyban levő tartályból jut a víz. A tartály és a házak csapjai a földbe fektetett csöveken át közlekedőedényt alkotnak. Ha a csap nyitva volna, és egy hosszú cső felfelé vezetne belőle, a víz a csőben a toronybeli vízszintig emelkedne. Zárt csapnál a víz ekkora nyomással nyomja a csapot.</p>
+
+<figure class="fig" id="f-torony"><figcaption>9. ábra. Víztorony és egy háromszintes ház. A toronyban a víz 20 m magasan áll. A csapoknál a víz nyomását a csap és a toronybeli vízszint közötti magasságkülönbség határozza meg (zárt csapnál): a földszinten 1 m-en 190 kPa, az emeleteken kevesebb.</figcaption></figure>
+<script>
+Fig.make('#f-torony', { x: [-2.5, 31.5], y: [-4.2, 24.6], width: 520 }, f => {
+  const H = 20;
+  // torony
+  f.line([0.6, 0], [1.6, 16.5], { width: 2.2 });
+  f.line([5.4, 0], [4.4, 16.5], { width: 2.2 });
+  f.line([1.0, 6], [5.0, 6], { width: 1.4 }); f.line([1.3, 11], [4.7, 11], { width: 1.4 });
+  f.rect([0, 16.5], 6, H + 1.5 - 16.5, { fill: 'fill', width: 2.2 });
+  f.rect([0, 16.5], 6, H - 16.5, { fill: 'teal', fillOpacity: 0.3, color: 'none' });
+  f.polygon([[-0.3, 22], [6.3, 22], [3, 24]], { fill: 'gray', fillOpacity: 0.3, width: 1.8 });
+  // cső
+  const P = { color: 'teal', width: 4.5 };
+  f.polyline([[3, 16.5], [3, -2], [17, -2], [17, 7]], P);
+  for (const y of [1, 4, 7]) {
+    f.line([17, y], [18.4, y], P);
+    f.rect([18.4, y - 0.35], 0.4, 0.7, { fill: 'gray', fillOpacity: 0.6, width: 1.2 });
+    f.text([18.9, y], num(10 * (H - y)) + '\\unit{kPa}', { anchor: 'e', offset: 6, size: 14, color: 'blue' });
+  }
+  // ház
+  f.rect([15, 0], 14, 9, { width: 2 });
+  f.line([15, 3], [29, 3], { width: 1.2, color: 'muted' }); f.line([15, 6], [29, 6], { width: 1.2, color: 'muted' });
+  f.polygon([[14.3, 9], [29.7, 9], [22, 13]], { fill: 'red', fillOpacity: 0.2, width: 1.8 });
+  f.ground([-2.5, 0], [31.5, 0]);
+  // vízszint
+  f.line([6, H], [31, H], { color: 'red', width: 1.3, dash: '6 4' });
+  f.text([31, H], '\\text{a vízszint a toronyban}', { anchor: 'nw', offset: 4, size: 13, color: 'red' });
+  f.line([11.6, 7], [17, 7], { color: 'muted', width: 1, dash: '3 3' });
+  f.dim([11.8, 7], [11.8, H], 'h = 13\\unit{m}', { offset: 0, labelAt: 'w' });
+});
+</script>
+<p>A legfelső csapnál a mélység a toronybeli vízszinthez képest $h = 20\unit{m} - 7\unit{m} = 13\unit{m}$, így ott a nyomás $p = 1000\cdot 10\cdot 13\unit{Pa} = 130\,000\unit{Pa} = 130\unit{kPa}$. Minél magasabban van a csap, annál kisebb a nyomás. Ha egy ház magasabb volna, mint a vízszint a toronyban, a legfelső emeletekre magától nem jutna fel a víz – oda szivattyú kell. Ezért építik a víztornyokat a település legmagasabb pontjára, és ezért magasak.</p>
+<p>(Amikor a csap nyitva van és a víz folyik, a csövekben a súrlódás miatt valamivel kisebb a nyomás, mint amit itt kiszámoltunk.)</p>
+</section>
+
+<section>
+<h2>Pascal törvénye</h2>
+<p>Eddig a folyadék saját súlyából származó nyomást vizsgáltuk. Mi történik, ha egy zárt edényben levő folyadékot kívülről, például egy dugattyúval nyomunk meg?</p>
+<div class="box experiment" data-title="A Pascal-gömb">
+<p>Egy üreges fémgömb falán körben sok kis lyuk van, a gömbhöz egy dugattyús henger csatlakozik (mint egy nagy fecskendő). Töltsük meg vízzel, és nyomjuk be a dugattyút! A víz <strong>minden lyukból egyformán erős sugárban</strong> lövell ki – nem csak a dugattyúval szemben levőkből, hanem oldalra, felfelé és visszafelé is.</p>
+</div>
+
+<figure class="fig" id="f-pascal"><figcaption>10. ábra. A Pascal-gömb. A dugattyút $F$ erővel jobbra nyomjuk, a víz mégis minden irányba egyformán spriccel ki. A dugattyú által okozott nyomás a folyadékban minden irányba, mindenhová ugyanakkora mértékben jut el.</figcaption></figure>
+<script>
+Fig.make('#f-pascal', { x: [-2.0, 10.0], y: [-1.3, 5.3], width: 520 }, f => {
+  const V = Fig.V, c = [6.0, 2.0], R = 1.5, hw = 0.45;
+  // víz a hengerben és a gömbben
+  const jx = c[0] - Math.sqrt(R * R - hw * hw);
+  f.rect([1.5, 2 - hw], jx - 1.5, 2 * hw, { fill: 'teal', fillOpacity: 0.3, color: 'none' });
+  f.circle(c, R, { fill: 'teal', fillOpacity: 0.3, color: 'none' });
+  // jets
+  for (const a of [-150, -110, -70, -30, 10, 50, 90, 130]) {
+    const p0 = V.add(c, V.polar(R, a)), p1 = V.add(c, V.polar(R + 1.3, a));
+    f.line(p0, p1, { color: 'teal', width: 3.5 });
+    f.circle(V.add(c, V.polar(R + 1.55, a)), 0.07, { fill: 'teal', color: 'teal', width: 1 });
+  }
+  // gömb fala (a henger csatlakozásánál nyitva)
+  const ja = Math.asin(hw / R) / Math.PI * 180;
+  f.arc(c, R, 180 + ja, 540 - ja, { width: 2.4 });
+  f.line([0.2, 2 + hw], [jx, 2 + hw], { width: 2.4 });
+  f.line([0.2, 2 - hw], [jx, 2 - hw], { width: 2.4 });
+  // dugattyú és rúd
+  f.rect([1.2, 2 - hw], 0.3, 2 * hw, { fill: 'gray', fillOpacity: 0.7, width: 1.4 });
+  f.line([-0.5, 2], [1.2, 2], { width: 3.5, color: 'gray' });
+  f.line([-0.5, 1.4], [-0.5, 2.6], { width: 4, color: 'gray' });
+  f.arrow([-1.9, 2], [-0.6, 2], { color: 'red', width: 2.6, label: 'F', at: 'mid', labelAt: 'n' });
+  f.text([1.35, 2 - hw], '\\text{dugattyú}', { anchor: 's', offset: 6, size: 13, color: 'muted' });
+});
+</script>
+
+<div class="box law" data-title="Pascal törvénye">
+<p>Ha egy zárt edényben levő folyadékot kívülről nyomás ér, ez a nyomás <strong>változatlan nagysággal, minden irányban továbbterjed</strong>, és a folyadék minden pontjában ugyanannyival növeli a nyomást.</p>
+</div>
+<p>A magyarázat ugyanaz, mint az előbb: a folyadék részecskéi szabadon elmozdulhatnak, ezért a dugattyú nyomását minden irányban továbbadják egymásnak. A folyadékok ráadásul alig nyomhatók össze, így a nyomás „elveszés” nélkül jut el mindenhová. (Egy szilárd rúd ezzel szemben csak egy irányban, a rúd mentén adja tovább a lökést.)</p>
+</section>
+
+<section>
+<h2>A hidraulikus emelő</h2>
+<p>Pascal törvényének legfontosabb alkalmazása a <strong>hidraulikus emelő</strong> (más néven hidraulikus sajtó). Két különböző méretű hengert alul cső köt össze, és olaj tölti ki őket. Mindkét hengerben dugattyú van: egy kicsi, $A_1$ területű, és egy nagy, $A_2$ területű.</p>
+
+<figure class="fig" id="f-emelo"><figcaption>11. ábra. A hidraulikus emelő. A kis dugattyút $F_1 = 100\unit{N}$ erővel nyomjuk. Állítsd be, hányszor nagyobb a nagy dugattyú területe, és nyomd le a kis dugattyút! A nagy dugattyúra ugyanannyiszor nagyobb erő hat, de ugyanannyiszor kisebb utat tesz meg. A szaggatott vonalak a dugattyúk kiinduló helyzetét mutatják.</figcaption></figure>
+<script>
+Fig.make('#f-emelo', { x: [-0.6, 11.4], y: [-0.5, 8.1], width: 540,
+  params: { k: { min: 1, max: 8, value: 4, step: 1, label: 'A_2 : A_1', format: v => v + ' : 1' },
+            s: { min: 0, max: 2, value: 1.2, step: 0.1, label: 's_1', unit: 'cm', format: v => huTxt(v, 1) } } }, (f, p) => {
+  const xL = 1.6, xR = 5.4, w1 = 0.7, w2 = 0.7 * Math.sqrt(p.k), y0 = 2.6, top = 4.9, pb = 0.6, th = 0.25;
+  const yL = y0 - p.s, yR = y0 + p.s / p.k;   // a dugattyúk alsó lapja (1 egység = 1 cm)
+  // olaj
+  const oil = { fill: 'orange', fillOpacity: 0.28, color: 'none' };
+  f.rect([xL - w1 / 2, 0], xR + w2 / 2 - (xL - w1 / 2), pb, oil);
+  f.rect([xL - w1 / 2, pb], w1, yL - pb, oil);
+  f.rect([xR - w2 / 2, pb], w2, yR - pb, oil);
+  // falak
+  f.polyline([[xL - w1 / 2, top], [xL - w1 / 2, 0], [xR + w2 / 2, 0], [xR + w2 / 2, top]], { width: 2.2 });
+  f.polyline([[xL + w1 / 2, top], [xL + w1 / 2, pb], [xR - w2 / 2, pb], [xR - w2 / 2, top]], { width: 2.2 });
+  // kiinduló helyzetek
+  f.line([xL - w1 / 2, y0 + th], [xL + w1 / 2, y0 + th], { color: 'muted', width: 1.2, dash: '4 3' });
+  f.line([xR - w2 / 2, y0 + th], [xR + w2 / 2, y0 + th], { color: 'muted', width: 1.2, dash: '4 3' });
+  // dugattyúk
+  f.rect([xL - w1 / 2, yL], w1, th, { fill: 'gray', fillOpacity: 0.7, width: 1.4 });
+  f.rect([xR - w2 / 2, yR], w2, th, { fill: 'gray', fillOpacity: 0.7, width: 1.4 });
+  const rodTop = yL + th + 1.6;
+  f.line([xL, yL + th], [xL, rodTop], { width: 3.5, color: 'gray' });
+  f.line([xL - 0.4, rodTop], [xL + 0.4, rodTop], { width: 4, color: 'gray' });
+  // teher
+  const bw = w2 + 0.5, bh = 0.9;
+  f.rect([xR - bw / 2, yR + th], bw, bh, { fill: 'blue', fillOpacity: 0.15, width: 1.6 });
+  // erők: 100 N → 0,55 egység
+  const e = 0.55;
+  f.arrow([xL, rodTop + 0.1 + e], [xL, rodTop + 0.1], { color: 'red', width: 2.6, label: 'F_1', at: 'mid', labelAt: 'w', offset: 22 });
+  // F₂: az olaj nyomóereje a nagy dugattyún (a dugattyúból indul; a teher átlátszó, a nyíl átlátszik rajta)
+  const y2 = yR + th + e * p.k;
+  f.arrow([xR, yR + th], [xR, y2], { color: 'blue', width: 2.6 });
+  if (y2 > yR + th + bh + 0.15) f.text([xR, y2], 'F_2', { anchor: 'e', offset: 6, size: 15, color: 'blue' });
+  else f.text([xR + bw / 2, y2 - 0.1], 'F_2', { anchor: 'e', offset: 6, size: 15, color: 'blue' });
+  f.text([xL - w1 / 2, yL + th / 2], 'A_1', { anchor: 'w', offset: 7, size: 14 });
+  f.text([xR - w2 / 2, yR + th / 2], 'A_2', { anchor: 'w', offset: 6, size: 14 });
+  // számok
+  const tx = 7.9;
+  f.text([tx, 6.8], 'F_1 = 100\\unit{N}', { anchor: 'e', size: 15, color: 'red' });
+  f.text([tx, 5.9], 'F_2 = ' + num(100 * p.k) + '\\unit{N}', { anchor: 'e', size: 15, color: 'blue' });
+  f.text([tx, 4.6], 's_1 = ' + hu(p.s, 1) + '\\unit{cm}', { anchor: 'e', size: 15 });
+  f.text([tx, 3.7], 's_2 = ' + num(p.s / p.k, 2) + '\\unit{cm}', { anchor: 'e', size: 15 });
+  f.text([tx, 2.3], '\\text{olaj}', { anchor: 'e', size: 14, color: 'orange' });
+});
+</script>
+
+<h3>Hányszoros erőt kapunk?</h3>
+<p>Kövessük végig, mi történik! (A két dugattyú magasságkülönbségéből adódó kis hidrosztatikai nyomást itt elhanyagoljuk, mert sokkal kisebb, mint a dugattyú okozta nyomás.)</p>
+<ol>
+  <li>A kis dugattyút $F_1$ erővel nyomjuk. Ez az olajban nyomást hoz létre: $\quad p = \dfrac{F_1}{A_1}$.</li>
+  <li>Pascal törvénye szerint ez a nyomás változatlanul eljut a nagy dugattyúhoz is.</li>
+  <li>A nagy dugattyút ez a nyomás $A_2$ felületen nyomja, a nyomóerő: $\quad F_2 = p\cdot A_2$.</li>
+</ol>
+<p>Mivel a nyomás mindkét dugattyúnál ugyanaz:</p>
+$$\frac{F_1}{A_1} = \frac{F_2}{A_2}, \qquad\text{átrendezve:}\qquad \frac{F_2}{F_1} = \frac{A_2}{A_1}.$$
+<div class="box law" data-title="A hidraulikus emelő erőnyeresége">
+<p>A nagy dugattyúra ható erő annyiszor nagyobb a kis dugattyúra kifejtett erőnél, ahányszor nagyobb a nagy dugattyú területe:</p>
+$$\frac{F_2}{F_1} = \frac{A_2}{A_1}.$$
+<p>Az $F_2 : F_1$ arányt az emelő <strong>erőnyereségének</strong> nevezzük.</p>
+</div>
+
+<h3>Nincs ingyen ebéd: amit erőben nyerünk, azt úton elveszítjük</h3>
+<p>Ha a kis dugattyút $s_1$ úttal lenyomjuk, $A_1\cdot s_1$ térfogatú olajat nyomunk át a nagy hengerbe (a hasáb térfogata: alapterület × magasság). Ez a térfogat a nagy hengerben $A_2$ alapterületen oszlik el, ezért a nagy dugattyú csak $s_2$-vel emelkedik, ahol</p>
+$$A_1\cdot s_1 = A_2\cdot s_2, \qquad\text{vagyis}\qquad s_2 = s_1\cdot\frac{A_1}{A_2}.$$
+<p>Ha a nagy dugattyú területe 100-szor akkora, akkor 100-szor nagyobb erőt kapunk, de a teher csak századannyit emelkedik, mint amennyit a kis dugattyút lenyomjuk. A 11. ábrán is kipróbálhatod.</p>
+<div class="box warn">
+<p>A hidraulikus emelő <strong>nem „gyárt” erőt a semmiből</strong>. Nagyobb erőt ad, de cserébe sokkal hosszabb úton kell nyomni a kis dugattyút. A valódi emelőkben ezért a kis dugattyút sokszor egymás után lenyomják (pumpálnak), és egy szelep akadályozza meg, hogy az olaj visszafolyjon.</p>
+</div>
+
+<div class="box example" data-title="Autóemelő a szervizben">
+<p>Egy hidraulikus emelő kis dugattyújának területe $10\unit{cm^2}$, a nagyé $1000\unit{cm^2}$. Mekkora erővel kell nyomni a kis dugattyút, hogy felemeljünk egy 1200 kg tömegű autót? Mekkora ekkor az olaj nyomása?</p>
+<p><strong>Megoldás.</strong> Az autó súlya: $G = m\cdot g = 1200\unit{kg}\cdot 10\unit{N/kg} = 12\,000\unit{N}$. A nagy dugattyúnak ekkora erőt kell kifejtenie: $F_2 = 12\,000\unit{N}$.</p>
+<p>A területek aránya: $\dfrac{A_2}{A_1} = \dfrac{1000\unit{cm^2}}{10\unit{cm^2}} = 100$. Az erőnyereség tehát 100, így</p>
+$$F_1 = \frac{F_2}{100} = \frac{12\,000\unit{N}}{100} = 120\unit{N}.$$
+<p>Ez kb. akkora erő, mint egy 12 kg-os táska súlya – egy felnőtt könnyedén ki tudja fejteni.</p>
+<p>Az olaj nyomása (a területet m²-be váltva: $A_1 = 10\unit{cm^2} = 0{,}001\unit{m^2}$):</p>
+$$\begin{aligned}
+p = \frac{F_1}{A_1} &= \frac{120\unit{N}}{0{,}001\unit{m^2}}\\
+&= 120\,000\unit{Pa} = 120\unit{kPa}.
+\end{aligned}$$
+<p>Ellenőrzés a nagy dugattyúval: $A_2 = 1000\unit{cm^2} = 0{,}1\unit{m^2}$, és $\dfrac{12\,000\unit{N}}{0{,}1\unit{m^2}} = 120\,000\unit{Pa}$. ✓</p>
+<p>Ha az autót 10 cm-rel akarjuk megemelni, a kis dugattyút összesen $100\cdot 10\unit{cm} = 1000\unit{cm} = 10\unit{m}$ úton kell lenyomni – sok pumpálással.</p>
+</div>
+
+<h3>Az autó fékrendszere</h3>
+<p>Az autók fékje is hidraulikus. A fékpedál egy kis dugattyút (a főfékhengert) nyom, amely egy vékony csőrendszeren át fékfolyadékot présel mind a négy kerékhez. Ott a fékfolyadék nyomása nagyobb dugattyúkat nyom, és ezek szorítják a fékbetéteket a kerékkel együtt forgó féktárcsához. Pascal törvénye miatt</p>
+<ul>
+  <li>a pedál nyomása <strong>mind a négy kerékhez egyformán</strong> eljut, akármilyen hosszú és kanyargós a cső,</li>
+  <li>a nagyobb kerékdugattyúk miatt a fékbetétekre <strong>nagyobb erő</strong> hat, mint amekkorával a pedált nyomjuk.</li>
+</ul>
+</section>
+
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li>A nyugvó folyadékban a nyomás a mélységgel nő, mert a mélyebb rétegeket a fölöttük levő folyadék súlya nyomja. Ez a <strong>hidrosztatikai nyomás</strong>: $p = \rho\cdot g\cdot h$, ahol $h$ a felszíntől mért mélység.</li>
+  <li>A hidrosztatikai nyomás egyenesen arányos a mélységgel és a folyadék sűrűségével; <strong>nem függ</strong> az edény alakjától és a folyadék mennyiségétől. Vízben méterenként kb. 10 kPa-lal nő.</li>
+  <li>A folyadék nyomása <strong>minden irányban hat</strong>: lefelé, oldalra és felfelé is, egy adott pontban minden irányban ugyanakkora.</li>
+  <li><strong>Közlekedőedényekben</strong> a nyugvó folyadék felszíne mindenütt ugyanolyan magasan áll. Ezen alapul a kanna, a vízszintmérő tömlő, a zsilip és a víztorony.</li>
+  <li><strong>Pascal törvénye:</strong> a zárt folyadékra kívülről kifejtett nyomás változatlanul, minden irányban továbbterjed.</li>
+  <li>A <strong>hidraulikus emelőben</strong> $\dfrac{F_2}{F_1} = \dfrac{A_2}{A_1}$; amit erőben nyerünk, azt úton elveszítjük: ${A_1\cdot s_1 = A_2\cdot s_2}$.</li>
+</ul>
+<table>
+<tr><th>mennyiség</th><th>képlet (mértékegység)</th></tr>
+<tr><td>hidrosztatikai nyomás</td><td>${p = \rho\cdot g\cdot h}$ (Pa)</td></tr>
+<tr><td>mélység a nyomásból</td><td>${h = \dfrac{p}{\rho\cdot g}}$ (m)</td></tr>
+<tr><td>nyomás vízben, ökölszabály</td><td>méterenként ${10\unit{kPa}}$</td></tr>
+<tr><td>nyomás a dugattyú alatt</td><td>${p = \dfrac{F_1}{A_1} = \dfrac{F_2}{A_2}}$ (Pa)</td></tr>
+<tr><td>erőnyereség</td><td>${\dfrac{F_2}{F_1} = \dfrac{A_2}{A_1}}$</td></tr>
+<tr><td>a dugattyúk útja</td><td>${A_1\cdot s_1 = A_2\cdot s_2}$</td></tr>
+</table>
+<p>A $p = \rho\cdot g\cdot h$ képletben a sűrűséget $\mathrm{kg/m^3}$-ben, a mélységet méterben írjuk, így a nyomást pascalban kapjuk.</p>
+</section>
+
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>Ahol nincs más megadva, számolj $g = 10\unit{N/kg}$-mal és a víz $1000\unit{kg/m^3}$-es sűrűségével. A feladatokban a nyomás mindig a folyadék okozta nyomást jelenti (a légnyomás nélkül).</p>
+
+<div class="exercise" data-difficulty="1" data-title="A medence alja">
+<p>Mekkora a víz okozta nyomás egy 1,8 m mély uszodai medence alján?</p>
+<div class="check" data-answer="18" data-tol="1%" data-unit="\mathrm{kPa}" data-label="p ="></div>
+<details class="hint"><p>$p = \rho\cdot g\cdot h$, a mélység méterben. Ellenőrizd az ökölszabállyal: méterenként 10 kPa.</p></details>
+<details class="solution">
+$$\begin{aligned}
+p &= 1000\unit{\frac{kg}{m^3}}\cdot 10\unit{\frac{N}{kg}}\cdot 1{,}8\unit{m}\\
+&= 18\,000\unit{Pa} = 18\unit{kPa}.
+\end{aligned}$$
+<p>Ökölszabállyal: $1{,}8\cdot 10\unit{kPa} = 18\unit{kPa}$. ✓</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Hol nagyobb a nyomás?">
+<p>A 12. ábrán egy vízzel teli, zárt tetejű edény látható, amelynek bal oldalán egy nyitott, keskeny cső emelkedik fel. Rendezd sorba az A, B, C és D pontban a nyomást! Melyik két pontban egyenlő? Mekkora a nyomás a B pontban?</p>
+<figure class="fig" id="f-pontok"><figcaption>12. ábra. A víz felszíne a keskeny csőben van. A bal oldali beosztás a felszín alatti mélységet mutatja.</figcaption></figure>
+<script>
+Fig.make('#f-pontok', { x: [-1.6, 8.2], y: [-0.6, 6.4], width: 440 }, f => {
+  const S = 5.5;
+  f.polygon([[0, 0], [7, 0], [7, 3], [1.5, 3], [1.5, S], [0, S]], { fill: 'teal', fillOpacity: 0.25, color: 'none' });
+  f.polyline([[0, 6.2], [0, 0], [7, 0], [7, 3], [1.5, 3], [1.5, 6.2]], { width: 2.2 });
+  f.line([0, S], [1.5, S], { color: 'teal', width: 1.6 });
+  for (let d = 0; d <= 5; d++) {
+    f.line([-0.25, S - d], [0, S - d], { color: 'muted', width: 1.2 });
+    f.text([-0.25, S - d], d * 10 + '\\unit{cm}', { anchor: 'w', offset: 4, size: 12, color: 'muted' });
+  }
+  const pts = [['A', [0.75, 4.5]], ['B', [3.5, 2.5]], ['C', [6.0, 0.5]], ['D', [0.75, 0.5]]];
+  for (const [n, q] of pts) f.point(q, { r: 4.5, color: 'red', label: '\\text{' + n + '}', at: 'e' });
+  f.line([0.75, 2.5], [3.5, 2.5], { color: 'muted', width: 1, dash: '3 3' });
+});
+</script>
+<div class="check" data-answer="3" data-tol="1%" data-unit="\mathrm{kPa}" data-label="p_B ="></div>
+<details class="hint"><p>A nyomás csak a felszín alatti mélységtől függ – attól nem, hogy a pont fölött közvetlenül víz vagy az edény teteje van. Olvasd le az egyes pontok mélységét a víz felszínétől!</p></details>
+<details class="solution">
+<p>A felszíntől mért mélységek: A: 10 cm, B: 30 cm, C: 50 cm, D: 50 cm. A nyomás a mélységgel arányos, ezért</p>
+$$p_A \lt p_B \lt p_C = p_D.$$
+<p>A C és a D pontban egyenlő a nyomás, mert ugyanolyan mélyen vannak. Az, hogy a C pont fölött nem víz, hanem az edény teteje van, nem számít: a víz az edényben összefüggő, és nyugalomban van, ezért a nyomás csak a felszíntől mért mélységtől függ – éppen úgy, mint a közlekedőedényekben. (A B pont fölött is az edény teteje van; a víz ezt a tetőt alulról, felfelé nyomja.)</p>
+<p>A B pontban $h = 30\unit{cm} = 0{,}3\unit{m}$:</p>
+$$p_B = 1000\cdot 10\cdot 0{,}3\unit{Pa} = 3000\unit{Pa} = 3\unit{kPa}.$$
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Búvár a tengerben">
+<p>Egy búvár a tengerben 25 m mélyen fényképez. Mekkora nyomás éri itt a víz miatt? A tengervíz sűrűsége $1030\unit{kg/m^3}$. Mennyivel nagyobb ez, mint ugyanilyen mélyen egy édesvizű tóban?</p>
+<div class="check" data-answer="257.5" data-tol="0.5%" data-unit="\mathrm{kPa}" data-label="p ="></div>
+<div class="check" data-answer="7.5" data-tol="1%" data-unit="\mathrm{kPa}" data-label="\text{különbség} ="></div>
+<details class="hint"><p>Helyettesíts be a $p = \rho\cdot g\cdot h$ képletbe kétszer, egyszer 1030, egyszer 1000 kg/m³-rel.</p></details>
+<details class="solution">
+<p>A tengerben:</p>
+$$\begin{aligned}
+p &= 1030\unit{\frac{kg}{m^3}}\cdot 10\unit{\frac{N}{kg}}\cdot 25\unit{m}\\
+&= 257\,500\unit{Pa} = 257{,}5\unit{kPa}.
+\end{aligned}$$
+<p>Édesvízben: $p = 1000\cdot 10\cdot 25\unit{Pa} = 250\,000\unit{Pa} = 250\unit{kPa}$. A különbség $257{,}5\unit{kPa} - 250\unit{kPa} = 7{,}5\unit{kPa}$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="A gát">
+<p>Egy víztározóban a víz 50 m mély. Mekkora a víz nyomása a) a gát alján, b) a gát falának egy olyan pontján, amely 15 m-rel van a meder fölött?</p>
+<div class="check" data-answer="500" data-tol="0.5%" data-unit="\mathrm{kPa}" data-label="a)"></div>
+<div class="check" data-answer="350" data-tol="0.5%" data-unit="\mathrm{kPa}" data-label="b)"></div>
+<details class="hint"><p>A b) részben vigyázz: a képletben a felszíntől mért mélység szerepel, nem a meder fölötti magasság!</p></details>
+<details class="solution">
+<p>a) A gát alján $h = 50\unit{m}$:</p>
+$$\begin{aligned}
+p &= 1000\cdot 10\cdot 50\unit{Pa}\\
+&= 500\,000\unit{Pa} = 500\unit{kPa}.
+\end{aligned}$$
+<p>b) A pont mélysége a felszíntől: $h = 50\unit{m} - 15\unit{m} = 35\unit{m}$, így</p>
+$$\begin{aligned}
+p &= 1000\cdot 10\cdot 35\unit{Pa}\\
+&= 350\,000\unit{Pa} = 350\unit{kPa}.
+\end{aligned}$$
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Milyen mélyen van?">
+<p>Egy búvár mélységmérője édesvízben $45\unit{kPa}$ víz okozta nyomást mutat. Milyen mélyen van a búvár?</p>
+<div class="check" data-answer="4.5" data-tol="1%" data-unit="\mathrm{m}" data-label="h ="></div>
+<details class="hint"><p>Rendezd át a $p = \rho\cdot g\cdot h$ képletet $h$-ra: osszd el mindkét oldalt $\rho\cdot g$-vel. A nyomást pascalban írd be!</p></details>
+<details class="solution">
+<p>$p = 45\unit{kPa} = 45\,000\unit{Pa}$. A képletből $h = \dfrac{p}{\rho\cdot g}$:</p>
+$$\begin{aligned}
+h &= \frac{45\,000\unit{Pa}}{1000\unit{kg/m^3}\cdot 10\unit{N/kg}}\\
+&= \frac{45\,000}{10\,000}\unit{m} = 4{,}5\unit{m}.
+\end{aligned}$$
+<p>Ökölszabállyal: 10 kPa 1 m-nek felel meg, így 45 kPa 4,5 m-nek. ✓</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="A víztorony">
+<p>Egy víztoronyban a víz felszíne 32 m-rel van a talaj fölött. Egy ház második emeletén a csap 8 m magasan van. a) Mekkora a víz nyomása a zárt csapnál? b) Legfeljebb milyen magasan lehet egy csap, hogy még kifolyjon belőle a víz (szivattyú nélkül)?</p>
+<div class="check" data-answer="240" data-tol="0.5%" data-unit="\mathrm{kPa}" data-label="a)"></div>
+<details class="hint"><p>A torony és a csap közlekedőedény. A mélység itt a toronybeli vízszint és a csap közti magasságkülönbség.</p></details>
+<details class="solution">
+<p>a) $h = 32\unit{m} - 8\unit{m} = 24\unit{m}$, így</p>
+$$\begin{aligned}
+p &= 1000\cdot 10\cdot 24\unit{Pa}\\
+&= 240\,000\unit{Pa} = 240\unit{kPa}.
+\end{aligned}$$
+<p>b) A közlekedőedényekben a víz legfeljebb a toronybeli vízszintig emelkedhet. A csapnak tehát 32 m-nél alacsonyabban kell lennie (a valóságban a csövek súrlódása miatt még valamivel lejjebb).</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Hidraulikus emelő">
+<p>Egy hidraulikus emelő kis dugattyújának területe $5\unit{cm^2}$, a nagyé $300\unit{cm^2}$. A kis dugattyút $150\unit{N}$ erővel nyomjuk. a) Mekkora erő hat a nagy dugattyúra? b) Legfeljebb mekkora tömegű terhet tud felemelni? c) Mennyit emelkedik a teher, ha a kis dugattyút 12 cm-rel nyomjuk le?</p>
+<div class="check" data-answer="9000" data-tol="0.5%" data-unit="\mathrm{N}" data-label="F_2 ="></div>
+<div class="check" data-answer="900" data-tol="0.5%" data-unit="\mathrm{kg}" data-label="m ="></div>
+<div class="check" data-answer="0.2" data-tol="1%" data-unit="\mathrm{cm}" data-label="s_2 ="></div>
+<details class="hint"><p>Számold ki először az $A_2 : A_1$ arányt. Az erő ennyiszer nagyobb, az út ennyiszer kisebb. A tömeg a súlyból: $m = G : 10\unit{N/kg}$.</p></details>
+<details class="solution">
+<p>A területek aránya: $\dfrac{A_2}{A_1} = \dfrac{300\unit{cm^2}}{5\unit{cm^2}} = 60$.</p>
+<p>a) $F_2 = 60\cdot F_1 = 60\cdot 150\unit{N} = 9000\unit{N}$.</p>
+<p>b) A teher súlya legfeljebb 9000 N lehet: $m = \dfrac{9000\unit{N}}{10\unit{N/kg}} = 900\unit{kg}$.</p>
+<p>c) Az út 60-szor kisebb: $s_2 = \dfrac{12\unit{cm}}{60} = 0{,}2\unit{cm} = 2\unit{mm}$. (Ellenőrzés: $A_1\cdot s_1 = 5\cdot 12 = 60\unit{cm^3}$ és $A_2\cdot s_2 = 300\cdot 0{,}2 = 60\unit{cm^3}$. ✓)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="A fék">
+<p>Egy autó fékrendszerében a főfékhenger dugattyújának területe $4\unit{cm^2}$, egy kerékdugattyúé $10\unit{cm^2}$. A pedál a főfékhenger dugattyúját $400\unit{N}$ erővel nyomja. a) Mekkora a fékfolyadék nyomása kPa-ban? b) Mekkora erővel nyom egy kerékdugattyú?</p>
+<div class="check" data-answer="1000" data-tol="0.5%" data-unit="\mathrm{kPa}" data-label="p ="></div>
+<div class="check" data-answer="1000" data-tol="0.5%" data-unit="\mathrm{N}" data-label="F ="></div>
+<details class="hint"><p>Váltsd át a területet m²-be: $1\unit{cm^2} = 0{,}0001\unit{m^2}$. Utána $p = F/A$, majd $F = p\cdot A$.</p></details>
+<details class="solution">
+<p>a) $A_1 = 4\unit{cm^2} = 0{,}0004\unit{m^2}$, így</p>
+$$\begin{aligned}
+p = \frac{F_1}{A_1} &= \frac{400\unit{N}}{0{,}0004\unit{m^2}}\\
+&= 1\,000\,000\unit{Pa} = 1000\unit{kPa}.
+\end{aligned}$$
+<p>b) $A_2 = 10\unit{cm^2} = 0{,}001\unit{m^2}$, és Pascal törvénye miatt itt is ugyanekkora a nyomás:</p>
+$$\begin{aligned}
+F_2 = p\cdot A_2 &= 1\,000\,000\unit{Pa}\cdot 0{,}001\unit{m^2}\\
+&= 1000\unit{N}.
+\end{aligned}$$
+<p>Másképp: $A_2 : A_1 = 10 : 4 = 2{,}5$, így $F_2 = 2{,}5\cdot 400\unit{N} = 1000\unit{N}$. ✓</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Higanyoszlop">
+<p>A higany sűrűsége $13\,600\unit{kg/m^3}$. a) Mekkora nyomást fejt ki az aljára egy 76 cm magas higanyoszlop? b) Milyen magas vízoszlop fejtene ki ugyanekkora nyomást? (Ezekre a számokra a <a href="L1-mech-08-legnyomas.html">légnyomásról</a> szóló leckében szükség lesz.)</p>
+<div class="check" data-answer="103.36" data-tol="0.5%" data-unit="\mathrm{kPa}" data-label="p ="></div>
+<div class="check" data-answer="10.336" data-tol="0.5%" data-unit="\mathrm{m}" data-label="h_\text{víz} ="></div>
+<details class="hint"><p>a) $h = 76\unit{cm} = 0{,}76\unit{m}$. b) A víz sűrűsége 13,6-szer kisebb, ezért ugyanakkora nyomáshoz 13,6-szer magasabb oszlop kell.</p></details>
+<details class="solution">
+<p>a)</p>
+$$\begin{aligned}
+p &= 13\,600\unit{\frac{kg}{m^3}}\cdot 10\unit{\frac{N}{kg}}\cdot 0{,}76\unit{m}\\
+&= 103\,360\unit{Pa} \approx 103{,}4\unit{kPa}.
+\end{aligned}$$
+<p>b) $h_\text{víz} = \dfrac{p}{\rho_\text{víz}\cdot g} = \dfrac{103\,360\unit{Pa}}{1000\cdot 10\unit{N/m^3}} = 10{,}336\unit{m} \approx 10{,}3\unit{m}$.</p>
+<p>Másképp: $13{,}6\cdot 0{,}76\unit{m} = 10{,}336\unit{m}$. Egy 76 cm-es higanyoszlop tehát ugyanakkora nyomást fejt ki, mint egy több mint 10 m-es vízoszlop!</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Víz és olaj az U-csőben">
+<p>Egy U alakú cső aljában víz van. A jobb szárba étolajat öntünk (sűrűsége $920\unit{kg/m^3}$), amely nem keveredik a vízzel, és fent marad. Az olajoszlop 25 cm magas. a) A bal szárban a víz felszíne milyen magasan áll az olaj és a víz határa fölött? b) Az ábrán látható, hogy az olaj felszíne magasabban áll, mint a vízé. Mennyivel magasabban, és miért?</p>
+<figure class="fig" id="f-ucso"><figcaption>13. ábra. Víz (kék) és olaj (sárga) az U-csőben. A szaggatott vonal az olaj és a víz határának magasságában húzódik.</figcaption></figure>
+<script>
+Fig.make('#f-ucso', { x: [-2.4, 6.4], y: [-1.0, 6.6], width: 400 }, f => {
+  const V = Fig.V, xl = 0.6, xr = 3.4, yb = 0.9, rr = (xr - xl) / 2, yh = 1.8, ho = 2.5, hw = 2.3;
+  const arc = n => { const pts = []; for (let i = 0; i <= n; i++) pts.push(V.add([xl + rr, yb], V.polar(rr, 180 + 180 * i / n))); return pts; };
+  f.polyline([[xl, 6.2], [xl, yb], ...arc(24), [xr, yb], [xr, 6.2]], { color: 'muted', width: 22, opacity: 0.35 });
+  f.polyline([[xl, yh + hw], [xl, yb], ...arc(24), [xr, yb], [xr, yh]], { color: 'blue', width: 16, opacity: 0.45, cap: 'butt' });
+  f.line([xr, yh], [xr, yh + ho], { color: 'yellow', width: 16, opacity: 0.9, cap: 'butt' });
+  f.line([-0.4, yh], [4.4, yh], { color: 'red', width: 1.2, dash: '5 4' });
+  f.dim([4.5, yh], [4.5, yh + ho], '25\\unit{cm}', { offset: 0, labelAt: 'e' });
+  f.line([xr + 0.4, yh + ho], [4.7, yh + ho], { color: 'muted', width: 1, dash: '3 3' });
+  f.line([-0.5, yh + hw], [xl - 0.4, yh + hw], { color: 'muted', width: 1, dash: '3 3' });
+  f.dim([-0.5, yh], [-0.5, yh + hw], 'h = \\,?', { offset: 0, labelAt: 'w' });
+  f.text([xr, yh + ho], '\\text{olaj}', { anchor: 'n', offset: 14, size: 14, color: 'orange' });
+  f.text([xl, yh + hw], '\\text{víz}', { anchor: 'n', offset: 14, size: 14, color: 'blue' });
+});
+</script>
+<div class="check" data-answer="23" data-tol="1%" data-unit="\mathrm{cm}" data-label="a)\ h ="></div>
+<div class="check" data-answer="2" data-tol="1%" data-unit="\mathrm{cm}" data-label="b)"></div>
+<details class="hint"><p>A határfelület magasságában (szaggatott vonal) a cső aljától mindkét szárig összefüggő víz van, ezért itt a két szárban egyenlő a nyomás. A jobb oldalon ezt a nyomást az olajoszlop, a bal oldalon a határ fölötti vízoszlop okozza.</p></details>
+<details class="solution">
+<p>a) A szaggatott vonal magasságában a nyomás a két szárban egyenlő (alatta végig víz van, mint a közlekedőedényekben). Így</p>
+$$\rho_\text{víz}\cdot g\cdot h = \rho_\text{olaj}\cdot g\cdot h_\text{olaj}.$$
+<p>Mindkét oldalt elosztjuk $g$-vel és $\rho_\text{víz}$-zel:</p>
+$$h = \frac{\rho_\text{olaj}}{\rho_\text{víz}}\cdot h_\text{olaj} = \frac{920}{1000}\cdot 25\unit{cm} = 23\unit{cm}.$$
+<p>b) A víz felszíne tehát 23 cm-rel van a határ fölött, az olajé 25 cm-rel. <strong>Az olaj felszíne áll 2 cm-rel magasabban</strong>: a kisebb sűrűségű folyadékból magasabb oszlop kell ugyanakkora nyomáshoz. (Különböző folyadékoknál tehát a közlekedőedényekben nem egyforma magasan áll a felszín!)</p>
+</details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

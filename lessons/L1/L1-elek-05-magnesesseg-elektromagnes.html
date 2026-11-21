@@ -1,0 +1,1043 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mágnesség és az áram mágneses hatása</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// számformázás tizedesvesszővel: TeX-be (hu) és csúszka-kijelzőbe (huT)
+function hu(x, d) { return x.toFixed(d).replace('.', '{,}'); }
+function huT(x, d) { return x.toFixed(d).replace('.', ','); }
+
+// közös rajzoló segédfüggvények a lecke ábráihoz
+const MG = {
+  // determinisztikus „véletlen” számok (minden betöltéskor ugyanaz a kép)
+  rng(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; },
+  // rúdmágnes: c középpont, L hossz, H vastagság, ang: a D→É irány szöge fokban
+  magnet(f, c, L, H, ang, o = {}) {
+    const V = Fig.V, d = V.polar(1, ang), n = V.perp(d);
+    const P = (s, k) => V.add(c, V.add(V.mul(d, s), V.mul(n, k)));
+    const op = o.fillOpacity != null ? o.fillOpacity : 0.45;
+    f.polygon([P(-L / 2, -H / 2), P(0, -H / 2), P(0, H / 2), P(-L / 2, H / 2)], { fill: 'blue', fillOpacity: op, width: o.width || 1.6 });
+    f.polygon([P(0, -H / 2), P(L / 2, -H / 2), P(L / 2, H / 2), P(0, H / 2)], { fill: 'red', fillOpacity: op, width: o.width || 1.6 });
+    if (o.labels !== false) {
+      f.text(P(-L / 4, 0), '\\text{D}', { size: o.size || 15 });
+      f.text(P(L / 4, 0), '\\text{É}', { size: o.size || 15 });
+    }
+  },
+  // iránytű: c középpont, r sugár, ang: a tű északi (piros) végének iránya fokban
+  compass(f, c, r, ang) {
+    const V = Fig.V;
+    f.circle(c, r, { fill: 'fill', width: 1.4 });
+    const d = V.polar(r * 0.82, ang), n = V.polar(r * 0.17, ang + 90);
+    f.polygon([V.add(c, d), V.add(c, n), V.sub(c, n)], { fill: 'red', color: 'red', width: 1, fillOpacity: 0.9 });
+    f.polygon([V.sub(c, d), V.add(c, n), V.sub(c, n)], { fill: 'blue', color: 'blue', width: 1, fillOpacity: 0.9 });
+    f.point(c, { r: 2 });
+  },
+  // pólusmodell: [[x, y, ±1], …] → mező függvény
+  poles(list) {
+    return (x, y) => list.reduce((s, [a, b, q]) => {
+      const dx = x - a, dy = y - b, r3 = Math.pow(dx * dx + dy * dy, 1.5) + 1e-6;
+      return [s[0] + q * dx / r3, s[1] + q * dy / r3];
+    }, [0, 0]);
+  },
+  // egyenes áramvezetők (merőlegesek a lapra): [[x, y, I], …], I > 0: felénk folyik
+  wires(list) {
+    return (x, y) => list.reduce((s, [a, b, I]) => {
+      const dx = x - a, dy = y - b, r2 = Math.max(dx * dx + dy * dy, 0.004);
+      return [s[0] - I * dy / r2, s[1] + I * dx / r2];
+    }, [0, 0]);
+  },
+  // köráramok (tengelyük párhuzamos az x-tengellyel) mezője a lap síkjában (Biot–Savart, numerikusan):
+  // [[x0, y0, sugár, I], …]; I > 0: a kör felső pontjában az áram felénk folyik → belül +x irányú mező
+  loops(list, n = 40) {
+    const segs = [];
+    list.forEach(([x0, y0, a, I]) => {
+      for (let j = 0; j < n; j++) {
+        const t = (j + 0.5) * 2 * Math.PI / n, k = I * a * 2 * Math.PI / n;
+        segs.push([x0, y0 + a * Math.cos(t), a * Math.sin(t), -k * Math.sin(t), k * Math.cos(t)]);
+      }
+    });
+    return (x, y) => {
+      let bx = 0, by = 0;
+      for (const [px, py, pz, ly, lz] of segs) {
+        const rx = x - px, ry = y - py, rz = -pz, r2 = rx * rx + ry * ry + rz * rz + 1e-5, r3 = r2 * Math.sqrt(r2);
+        bx += (ly * rz - lz * ry) / r3; by += lz * rx / r3;
+      }
+      return [bx, by];
+    };
+  },
+  // rúdmágnes helyettesítése köráramokkal: s = +1, ha az É pólus van jobbra
+  bar(cx, cy, L, a, s, n = 16) {
+    const out = [];
+    for (let i = 0; i < n; i++) out.push([cx - L / 2 + L * (i + 0.5) / n, cy, a, s]);
+    return out;
+  },
+  // rúdmágnes síkbeli modellje: a felső és alsó oldalán sűrűn egymás mellett futó, a lapra merőleges áramok
+  // (s = +1, ha az É pólus van jobbra); a MG.wires-szel együtt használjuk
+  sheet(cx, L, a, s, n = 40) {
+    const out = [];
+    for (let i = 0; i < n; i++) { const x = cx - L / 2 + L * (i + 0.5) / n; out.push([x, a, s], [x, -a, -s]); }
+    return out;
+  },
+  // zárt (vagy a vászonról kifutó) indukcióvonalak kiszámítása a megadott belső pontokon át
+  // → [{ pts: [...], heads: [[p, q], …] }, …]  (a rajzolás külön, hogy animációnál újra lehessen használni)
+  lineData(B, starts, box, o = {}) {
+    const V = Fig.V, h = o.h || 0.02, out = [];
+    starts.forEach(st => {
+      const fw = MG.trace(B, st, { h, steps: 8000, box, stop: (q, i) => i > 60 && V.len(V.sub(q, st)) < 1.5 * h });
+      const closed = V.len(V.sub(fw[fw.length - 1], st)) < 2 * h;
+      if (closed) {
+        let k = 0; fw.forEach((q, i) => { if (Math.abs(q[1] - st[1]) > Math.abs(fw[k][1] - st[1])) k = i; });
+        out.push({ pts: fw, heads: k > 3 ? [[fw[k - 3], fw[k]]] : [] });
+      } else {
+        const bw = MG.trace(B, st, { h, steps: 8000, box, dir: -1 });
+        const xa = o.arrowX || 4, heads = [];
+        const i1 = fw.findIndex(q => Math.abs(q[0] - st[0]) > xa);
+        if (i1 > 3) heads.push([fw[i1 - 3], fw[i1]]);
+        const i2 = bw.findIndex(q => Math.abs(q[0] - st[0]) > xa);
+        if (i2 > 3) heads.push([bw[i2], bw[i2 - 3]]);
+        out.push({ pts: bw.slice().reverse().concat(fw), heads });
+      }
+    });
+    return out;
+  },
+  drawLines(f, data, o = {}) {
+    data.forEach(d => {
+      f.polyline(d.pts, { color: o.color || 'blue', width: 1.5 });
+      d.heads.forEach(([p, q]) => f.arrow(p, q, { color: o.color || 'blue', width: 1.5, head: 9 }));
+    });
+  },
+  // vasreszelék-kép: rövid vonalkák a mező irányában, ahol erősebb a mező, ott sűrűbben
+  // (a sűrűséget a ref pontbeli térerősséghez viszonyítjuk)
+  filings(f, B, o) {
+    const V = Fig.V, rnd = MG.rng(o.seed || 11), st = o.step || 0.2, len = o.len || 0.2;
+    const m0 = o.ref ? V.len(B(o.ref[0], o.ref[1])) : 1;
+    for (let x = o.x0; x <= o.x1; x += st) for (let y = o.y0; y <= o.y1; y += st) {
+      const p = [x + (rnd() - 0.5) * st, y + (rnd() - 0.5) * st];
+      if (o.skip && o.skip(p)) continue;
+      const b = B(p[0], p[1]), m = V.len(b) / m0;
+      if (rnd() > Math.min(1, (o.dens || 1.5) * Math.pow(m, o.pow || 0.6))) continue;
+      const a = Math.atan2(b[1], b[0]) + (rnd() - 0.5) * 0.3;
+      const d = [Math.cos(a) * len / 2, Math.sin(a) * len / 2];
+      f.line(V.sub(p, d), V.add(p, d), { color: 'fg', width: 1.4, opacity: 0.6 });
+    }
+  },
+  // erővonal követése (RK2): visszaadja a pontsort
+  trace(B, start, o = {}) {
+    const V = Fig.V, h = o.h || 0.03, N = o.steps || 3000, dir = o.dir || 1, bx = o.box;
+    let p = start; const pts = [p];
+    for (let i = 0; i < N; i++) {
+      const v1 = V.norm(B(p[0], p[1])), m = V.add(p, V.mul(v1, dir * h / 2));
+      const v2 = V.norm(B(m[0], m[1])); p = V.add(p, V.mul(v2, dir * h)); pts.push(p);
+      if (bx && (p[0] < bx[0] || p[0] > bx[1] || p[1] < bx[2] || p[1] > bx[3])) break;
+      if (o.stop && o.stop(p, i)) break;
+    }
+    return pts;
+  },
+  // nyílhegy a pontsor adott hányadánál (fwd: a pontsor irányába mutat-e)
+  head(f, pts, frac, o = {}) {
+    const k = Math.max(3, Math.min(pts.length - 1, Math.floor(pts.length * frac)));
+    const a = pts[k - 3], b = pts[k];
+    if (o.fwd === false) f.arrow(b, a, { color: o.color || 'blue', width: 1.5, head: 9 });
+    else f.arrow(a, b, { color: o.color || 'blue', width: 1.5, head: 9 });
+  },
+  // áram jele egy vezeték keresztmetszetén: 1 = felénk (pont), -1 = tőlünk (kereszt), 0 = nincs áram
+  wireMark(f, c, r, s, color) {
+    const V = Fig.V;
+    f.circle(c, r, { fill: 'fill', width: 1.8, color: color || 'fg' });
+    if (s > 0) f.circle(c, r * 0.22, { fill: color || 'fg', color: color || 'fg', width: 1 });
+    if (s < 0) {
+      const k = r * 0.62;
+      f.line(V.add(c, [-k, -k]), V.add(c, [k, k]), { width: 1.8, color: color || 'fg' });
+      f.line(V.add(c, [-k, k]), V.add(c, [k, -k]), { width: 1.8, color: color || 'fg' });
+    }
+  },
+};
+</script>
+</head>
+<body data-lesson="L1-elek-05-magnesesseg-elektromagnes">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Láthatatlan erők körülöttünk</h2>
+<p>A hűtőszekrény ajtaján egy kis mágnes tartja a bevásárlólistát. A túrázó iránytűje mindig észak felé fordul. A hajszárítóban és a játékautóban villanymotor pörög. Mindegyik mögött ugyanaz áll: a <b>mágnesség</b>.</p>
+<p>Ebben a leckében megtudod, mit vonz a mágnes, mi a mágneses mező, miért mutat az iránytű észak felé, hogyan kelt az áram mágneses mezőt (elektromágnes, csengő, relé), és miért forog az elektromotor. Két korábbi leckére építünk: az <a href="../L1/L1-mech-04-kolcsonhatas-ero.html">erő és kölcsönhatás</a> fogalmára, valamint az <a href="../L1/L1-elek-02-aramkor-aram-feszultseg.html">áramkörre és az áramerősségre</a>.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Mágnesek és pólusaik</h2>
+
+<h3>Mit vonz a mágnes?</h3>
+<p>Közelíts egy mágnest különféle tárgyakhoz! A mágnes csak a <b>vasból</b>, <b>acélból</b> (az acél is főleg vas), <b>nikkelből</b> és <b>kobaltból</b> készült tárgyakat vonzza. A fát, a műanyagot és a papírt nem.</p>
+
+<div class="box warn">
+  <p><b>Nem minden fémet vonz a mágnes!</b> Az alumínium üdítősdobozt vagy a rézdrótot nem. A hulladékválogatóban ezért a mágnes kiemeli a vasat a fémhulladékból, az alumínium ott marad.</p>
+</div>
+
+<h3>Északi és déli pólus</h3>
+<p>Mártsunk egy rúdmágnest gemkapcsok közé! A két végén sok gemkapocs tapad meg, a közepén szinte egy sem. A két vég a mágnes két <b>pólusa</b>: ott a legerősebb a hatás. Ha a mágnest a közepénél cérnára függesztjük, mindig ugyanúgy áll be: egyik vége észak, a másik dél felé mutat.</p>
+
+<div class="box def" data-title="A mágnes pólusai">
+  <p>Amelyik pólus szabadon felfüggesztve <b>észak</b> felé fordul, az az <b>északi pólus</b> (jele: <b>É</b>, angolul N); a másik a <b>déli pólus</b> (jele: <b>D</b>, angolul S). Az ábráinkon az északi pólus piros, a déli kék.</p>
+</div>
+
+<h3>Vonzás és taszítás</h3>
+<p>Tegyünk két rúdmágnest egy-egy könnyen guruló kiskocsira! Ha az egyik északi pólusa a másik déli pólusa felé néz, a kocsik egymás felé gurulnak. Ha két északi (vagy két déli) pólus néz szembe, eltávolodnak egymástól.</p>
+
+<div class="box law" data-title="A mágneses pólusok kölcsönhatása">
+  <p><b>Az egynemű pólusok taszítják, a különnemű pólusok vonzzák egymást.</b></p>
+</div>
+
+<figure class="fig" id="f-par"><figcaption>1. ábra. Két rúdmágnes kölcsönhatása. Változtasd a távolságot, és fordítsd meg a jobb oldali mágnest! A <span style="color:var(--fig-red)">piros</span> nyilak a két mágnesre ható erők: egyforma hosszúak és ellentétes irányúak.</figcaption></figure>
+<script>
+Fig.make('#f-par', { x: [-6.4, 6.4], y: [-1.6, 2.1], width: 560,
+  params: { d: { min: 0.5, max: 4, value: 1.5, step: 0.1, label: '\\text{távolság}', unit: 'cm', format: v => huT(v, 1) },
+            r: { min: 0, max: 1, value: 0, step: 1, label: '\\text{szemben}', format: v => v ? 'É és É' : 'É és D' } } }, (f, p) => {
+  const xl = -p.d / 2 - 1.5, xr = p.d / 2 + 1.5;
+  MG.magnet(f, [xl, 0], 3, 0.8, 0);
+  MG.magnet(f, [xr, 0], 3, 0.8, p.r ? 180 : 0);
+  const F = 4 / Math.pow(p.d + 0.7, 2);
+  const s = p.r ? -1 : 1;            // vonzás: a bal mágnesre jobbra mutató erő
+  f.arrow([xl, 0.85], [xl + s * F, 0.85], { color: 'red', width: 2.6, label: 'F', labelAt: 'n' });
+  f.arrow([xr, -0.85], [xr - s * F, -0.85], { color: 'red', width: 2.6, label: 'F', labelAt: 's' });
+  f.text([0, 1.95], p.r ? '\\text{taszítás}' : '\\text{vonzás}', { anchor: 's', color: 'red', size: 16 });
+});
+</script>
+
+<p>Ez is <a href="../L1/L1-mech-04-kolcsonhatas-ero.html">kölcsönhatás</a>: a két erő Newton III. törvénye szerint egyenlő nagyságú és ellentétes irányú, ezért gurul el mindkét kocsi. Távolodva a hatás gyorsan gyengül. A vasszög is ugyanakkora erővel vonzza a mágnest, mint a mágnes a szöget.</p>
+
+<div class="box example" data-title="Melyik vége melyik pólus?">
+  <p>Van egy jelöletlen rúdmágnesünk és egy jelölt. A jelölt mágnes északi pólusát közelítjük a jelöletlen egyik végéhez. a) Mit tudunk meg, ha a két vég taszítja egymást? b) Mit tudunk meg, ha vonzzák egymást?</p>
+  <details class="solution">
+    <p>a) Taszítani csak egynemű pólus tud, tehát a jelöletlen mágnes ezen vége is <b>északi pólus</b>, a másik vége déli.</p>
+    <p>b) A vonzás nem biztos jel: akkor is vonzást látnánk, ha a test csak egy vasrúd volna. Ha biztosan mágnes, akkor ez a vége déli pólus. <b>A taszítás a mágnesség biztos jele.</b></p>
+  </details>
+</div>
+
+<h3>Nincs „fél mágnes”</h3>
+<p>Ha egy rúdmágnest kettétörünk, nem egy „csupa északi” és egy „csupa déli” darabot kapunk: <b>mindkét darab teljes mágnes, saját északi és déli pólussal.</b> Akárhányszor törjük tovább, minden darabnak két pólusa lesz.</p>
+
+<figure class="fig" id="f-tores"><figcaption>2. ábra. Egy rúdmágnest kettétörünk, majd a darabokat újra (a szaggatott vonal a következő törés helye). Minden darabnak van északi (É) és déli (D) pólusa. A törésnél keletkezett új végek vonzzák egymást.</figcaption></figure>
+<script>
+Fig.make('#f-tores', { x: [-0.2, 12.2], y: [0.1, 5.4], width: 560 }, f => {
+  MG.magnet(f, [6, 4.6], 9.6, 0.9, 0);
+  f.line([6, 3.95], [6, 5.25], { dash: '5 4', color: 'muted', width: 1.4 });
+  [3.0, 9.0].forEach(c => {
+    MG.magnet(f, [c, 2.75], 4.8, 0.9, 0);
+    f.line([c, 2.1], [c, 3.4], { dash: '5 4', color: 'muted', width: 1.4 });
+  });
+  [1.35, 4.45, 7.55, 10.65].forEach(c => MG.magnet(f, [c, 0.9], 2.2, 0.9, 0, { size: 14 }));
+});
+</script>
+
+<p>Ebben különbözik a mágnesség az elektromosságtól. Az <a href="../L1/L1-elek-01-elektromos-toltes.html">elektromos töltésnél</a> a kétféle töltés szétválasztható: a selyemmel megdörzsölt üvegrúd pozitív, a selyem negatív töltésű lesz, így egy test lehet csak pozitív vagy csak negatív töltésű. <b>Mágneses pólust viszont nem lehet elkülöníteni: az északi és a déli pólus elválaszthatatlan.</b></p>
+
+<h3>Mi van a mágnes belsejében?</h3>
+<p>Ezt egy egyszerű modell magyarázza meg. Képzeljük el, hogy a vas és az acél belseje rengeteg parányi mágnesből, úgynevezett <b>elemi mágnesből</b> áll. A közönséges vasban ezek <b>összevissza</b> állnak, hatásuk kioltja egymást. A mágnesben nagy részük <b>egy irányba áll</b>, hatásuk összeadódik.</p>
+
+<figure class="fig" id="f-elemi"><figcaption>3. ábra. Az elemi mágnesek modellje egy vasrúdban. Húzd a csúszkát! Ha az elemi mágnesek egy irányba fordulnak, a rúd egyik vége északi, a másik déli pólus lesz.</figcaption></figure>
+<script>
+Fig.make('#f-elemi', { x: [-1.2, 11.2], y: [-0.5, 4.6], width: 540,
+  params: { r: { min: 0, max: 1, value: 0.3, step: 0.05, label: '\\text{rendezettség}', format: v => Math.round(v * 100) + ' %' } } }, (f, p) => {
+  f.rect([0, 0], 10, 3.6, { fill: 'gray', fillOpacity: 0.15, width: 1.8 });
+  const rnd = MG.rng(5);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 9; c++) {
+    const a0 = rnd() * 360 - 180;
+    MG.magnet(f, [0.6 + c * 1.1, 0.45 + r * 0.9], 0.8, 0.22, a0 * (1 - p.r), { labels: false, width: 1, fillOpacity: 0.85 });
+  }
+  const msg = p.r < 0.25 ? '\\text{rendezetlen: a rúd nem mágnes}' : p.r < 0.8 ? '\\text{részben rendezett: gyenge mágnes}' : '\\text{rendezett: erős mágnes}';
+  f.text([5, 3.75], msg, { anchor: 'n', size: 15 });
+  if (p.r >= 0.5) {
+    f.text([-0.15, 1.8], '\\text{D}', { anchor: 'w', color: 'blue', size: 17 });
+    f.text([10.15, 1.8], '\\text{É}', { anchor: 'e', color: 'red', size: 17 });
+  }
+});
+</script>
+
+<p>A modell sok mindent megmagyaráz:</p>
+<ul>
+  <li><b>Miért lesz két mágnes a törés után?</b> A darabokban az elemi mágnesek ugyanúgy rendezetten állnak, mint előtte.</li>
+  <li><b>Miért vonzza a mágnes a vasat?</b> A mágnes közelében a vas elemi mágnesei befordulnak, a vas maga is mágnessé válik. A mágnes felé eső végén ellentétes pólus keletkezik, ezért vonzzák egymást.</li>
+  <li><b>Lágyvas és acél.</b> A tiszta, úgynevezett <b>lágyvas</b> elemi mágnesei könnyen befordulnak, de a mágnes eltávolításakor szét is rendeződnek. Az acél nehezebben mágnesezhető, de megtartja a mágnességét: belőle készülnek az <b>állandó mágnesek</b>. Ütögetés vagy hevítés összekuszálja az elemi mágneseket, és a mágnes gyengül.</li>
+</ul>
+
+<div class="box warn">
+  <p><b>A mágneses pólus nem elektromos töltés.</b> Az északi pólus nem „pozitív”, a déli nem „negatív”. A mágnes nem vonzza a papírszeleteket, egy megdörzsölt műanyag vonalzó viszont igen.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A mágneses mező</h2>
+<p>A mágnes érintés nélkül, a távolból is hat: a körülötte levő térben minden vasdarabra és mágnesre erő hat. Ezt az állapotot <b>mágneses mezőnek</b> (más szóval mágneses térnek) nevezzük. A mezőt nem látjuk, de láthatóvá tehetjük.</p>
+
+<div class="box experiment" data-title="Vasreszelék-kép">
+  <p>Tegyél egy rúdmágnesre papírlapot, szórj rá vasreszeléket (finom vasport), és finoman ütögesd meg a lapot. A reszelékdarabok vonalakba rendeződnek, amelyek a mágnes egyik pólusától ívelnek át a másikig. (Vigyázz, hogy a reszelék ne érjen a mágneshez, mert nehéz letisztítani!)</p>
+</div>
+
+<figure class="fig" id="f-reszelek"><figcaption>4. ábra. Vasreszelék-kép egy rúdmágnes fölötti papírlapon. A pólusok közelében sűrű a kép: ott a legerősebb a mező.</figcaption></figure>
+<script>
+Fig.make('#f-reszelek', { x: [-5.5, 5.5], y: [-2.9, 2.9], width: 560 }, f => {
+  f.rect([-5.3, -2.7], 10.6, 5.4, { fill: 'yellow', fillOpacity: 0.08, color: 'muted', width: 1.2 });
+  const B = MG.wires(MG.sheet(0, 4, 0.45, 1));
+  MG.filings(f, B, { x0: -5.15, x1: 5.15, y0: -2.55, y1: 2.55, step: 0.18, len: 0.22, dens: 0.35, pow: 1, ref: [0, 2.2],
+    skip: p => (Math.abs(p[0]) < 2.15 && Math.abs(p[1]) < 0.6) || Math.abs(p[0]) > 5.2 || Math.abs(p[1]) > 2.6 });
+  MG.magnet(f, [0, 0], 4, 0.9, 0);
+});
+</script>
+
+<p>Minden reszelékdarab parányi mágnessé válik, és úgy fordul be, mint egy kis iránytű: így rajzolja ki a mező „irányait”.</p>
+
+<div class="box def" data-title="Mágneses mező és indukcióvonalak">
+  <p>A <b>mágneses mező</b> a mágnesek (és, ahogy hamarosan látjuk, az áramok) környezetében kialakuló állapot, amely a vasra, a mágnesekre és az áramokra erővel hat.</p>
+  <p>A mezőt <b>indukcióvonalakkal</b> szemléltetjük. Egy kis iránytű tűje mindenhol az indukcióvonal irányába áll be. Az indukcióvonal <b>iránya</b> az, amerre az iránytű <b>északi</b> vége mutat.</p>
+</div>
+
+<p>Az indukcióvonalak tulajdonságai:</p>
+<ul>
+  <li>A mágnesen kívül az <b>északi pólustól a déli pólus felé</b> haladnak, a mágnes belsejében a déli pólustól az északi felé: <b>zárt görbék</b>.</li>
+  <li>Ahol <b>sűrűbbek</b> (például a pólusok közelében), ott <b>erősebb</b> a mező.</li>
+  <li>Két indukcióvonal sosem metszi egymást (egy helyen az iránytű csak egy irányba állhat).</li>
+</ul>
+
+<figure class="fig" id="f-vonalak"><figcaption>5. ábra. A rúdmágnes indukcióvonalai. Vidd körbe az iránytűt (vagy indítsd el)! A tű északi (piros) vége mindenhol a nyilak irányába mutat. A mágnes belsejében a vonalak a déli pólustól az északi felé haladnak (középső nyilak), így zárt görbék.</figcaption></figure>
+<script>
+let vonalakCache = null;
+Fig.make('#f-vonalak', { x: [-5.5, 5.5], y: [-3, 3], width: 560,
+  params: { phi: { min: 0, max: 360, value: 60, step: 1, label: '\\text{az iránytű helye}', unit: '°', animate: true, speed: 30 } } }, (f, p) => {
+  const B = MG.wires(MG.sheet(0, 4, 0.45, 1));
+  if (!vonalakCache) {
+    const ys = [0.3, 0.42, 0.52, 0.63, 0.75, 0.87].map(k => 0.45 * k);
+    const starts = ys.concat(ys.map(y => -y)).map(y => [0, y]);
+    vonalakCache = MG.lineData(B, starts, [-5.6, 5.6, -3.1, 3.1], { arrowX: 3.8 });
+  }
+  MG.drawLines(f, vonalakCache);
+  MG.magnet(f, [0, 0], 4, 0.9, 0, { fillOpacity: 0.4, labels: false });
+  [0.135, -0.135].forEach(y => f.arrow([-0.35, y], [0.35, y], { color: 'blue', width: 1.8, head: 10 }));
+  f.text([-1.45, 0], '\\text{D}', { size: 15, bg: true });
+  f.text([1.45, 0], '\\text{É}', { size: 15, bg: true });
+  const c = [3.7 * Math.cos(p.phi * Math.PI / 180), 2.2 * Math.sin(p.phi * Math.PI / 180)];
+  const b = B(c[0], c[1]);
+  MG.compass(f, c, 0.48, Math.atan2(b[1], b[0]) * 180 / Math.PI);
+});
+</script>
+
+<p>Két mágnes közelében a mezőik összeadódnak. Vonzásnál az indukcióvonalak átívelnek az egyik mágnes pólusából a másikéba, taszításnál „kitérnek” egymás elől.</p>
+
+<figure class="fig" id="f-ketmagnes"><figcaption>6. ábra. Két rúdmágnes közös vasreszelék-képe. Fordítsd meg a jobb oldali mágnest! Egynemű pólusoknál (taszítás) középen van egy pont (szaggatott kör), ahol nincs mágneses mező.</figcaption></figure>
+<script>
+Fig.make('#f-ketmagnes', { x: [-6, 6], y: [-2.9, 2.9], width: 560,
+  params: { r: { min: 0, max: 1, value: 0, step: 1, label: '\\text{szemben}', format: v => v ? 'É és É' : 'É és D' } } }, (f, p) => {
+  f.rect([-5.8, -2.7], 11.6, 5.4, { fill: 'yellow', fillOpacity: 0.08, color: 'muted', width: 1.2 });
+  const B = MG.wires(MG.sheet(-2.7, 3.6, 0.4, 1).concat(MG.sheet(2.7, 3.6, 0.4, p.r ? -1 : 1)));
+  MG.filings(f, B, { x0: -5.65, x1: 5.65, y0: -2.55, y1: 2.55, step: 0.18, len: 0.22, dens: 0.35, pow: p.r ? 1.5 : 1, ref: [-2.7, 2.2], seed: 3,
+    skip: v => (Math.abs(v[0]) > 0.85 && Math.abs(v[0]) < 4.75 && Math.abs(v[1]) < 0.55) || Math.abs(v[0]) > 5.7 || Math.abs(v[1]) > 2.6
+      || (p.r && Math.hypot(v[0], v[1]) < 0.4) });
+  MG.magnet(f, [-2.7, 0], 3.6, 0.8, 0);
+  MG.magnet(f, [2.7, 0], 3.6, 0.8, p.r ? 180 : 0);
+  if (p.r) {
+    f.circle([0, 0], 0.35, { dash: '4 3', color: 'red', width: 1.6 });
+    f.text([0, -0.4], '\\text{itt nincs mező}', { anchor: 's', size: 14, color: 'red', bg: true });
+  }
+});
+</script>
+
+<p>Gyakran használunk U alakú <b>patkómágnest</b> is (7. ábra). A két szára között az indukcióvonalak párhuzamosak és egyformán sűrűk: itt a mező mindenhol egyforma erős és egyirányú (<b>homogén</b>).</p>
+
+<figure class="fig" id="f-patko"><figcaption>7. ábra. A patkómágnes mezője vasreszelékkel és indukcióvonalakkal. A szárak között a vonalak párhuzamosak és egyenletes közűek: ott a mező homogén. Kívül szétterülnek, ott a mező gyengébb.</figcaption></figure>
+<script>
+Fig.make('#f-patko', { x: [-4.4, 4.4], y: [-3.9, 3.7], width: 440,
+  params: { k: { min: 0, max: 1, value: 1, step: 1, label: '\\text{kép}', format: v => v ? 'indukcióvonalak' : 'vasreszelék' } } }, (f, p) => {
+  const V = Fig.V, xi = 0.95, xo = 1.95, yt = 1.6, yb = -1.4, yp = -0.5;
+  // pólusmodell: a szárak belső lapján és a végén elosztott pólusok
+  const list = [];
+  for (let i = 0; i < 24; i++) { const y = yp + (yt - yp) * (i + 0.5) / 24; list.push([-xi, y, 1], [xi, y, -1]); }
+  for (let i = 0; i < 6; i++) { const x = xi + (xo - xi) * (i + 0.5) / 6; list.push([-x, yt, 0.5], [x, yt, -0.5]); }
+  const B = MG.poles(list);
+  const inMag = q => (Math.abs(q[0]) > xi - 0.02 && Math.abs(q[0]) < xo + 0.02 && q[1] < yt + 0.02 && q[1] > yb)
+    || (q[1] <= yb && Math.hypot(q[0], q[1] - yb) > xi - 0.02 && Math.hypot(q[0], q[1] - yb) < xo + 0.02);
+  if (p.k) {
+    [-0.2, 0.15, 0.5, 0.85, 1.2, 1.55, 2.2, 2.85, 3.5].forEach(y => {
+      const st = [0, y], box = [-4.5, 4.5, -4, 3.8];
+      const fw = MG.trace(B, st, { h: 0.02, steps: 3000, box, stop: inMag });
+      const bw = MG.trace(B, st, { h: 0.02, steps: 3000, box, dir: -1, stop: inMag });
+      f.polyline(bw.slice().reverse().concat(fw), { color: 'blue', width: 1.5 });
+      f.arrow([-0.15, y], [0.15, y], { color: 'blue', width: 1.5, head: 9 });
+    });
+  } else {
+    f.rect([-4.3, -3.8], 8.6, 7.4, { fill: 'yellow', fillOpacity: 0.08, color: 'muted', width: 1.2 });
+    MG.filings(f, B, { x0: -4.15, x1: 4.15, y0: -3.65, y1: 3.45, step: 0.17, len: 0.2, dens: 0.45, pow: 0.9, ref: [0, 0.9], seed: 7,
+      skip: q => inMag(q) || Math.abs(q[0]) > 4.2 || q[1] > 3.5 || q[1] < -3.7 });
+  }
+  // a mágnes: szürke hajlat, színes pólusvégek
+  const arcPts = (r, a0, a1) => Array.from({ length: 31 }, (_, i) => V.add([0, yb], V.polar(r, a0 + (a1 - a0) * i / 30)));
+  f.polygon([[-xo, yp], [-xo, yb], ...arcPts(xo, 180, 360), [xo, yp], [xi, yp], ...arcPts(xi, 0, -180), [-xi, yp]],
+    { fill: 'gray', fillOpacity: 0.45, width: 1.6 });
+  f.rect([-xo, yp], xo - xi, yt - yp, { fill: 'red', fillOpacity: 0.5, width: 1.6 });
+  f.rect([xi, yp], xo - xi, yt - yp, { fill: 'blue', fillOpacity: 0.5, width: 1.6 });
+  f.text([-(xi + xo) / 2, (yp + yt) / 2], '\\text{É}', { size: 16 });
+  f.text([(xi + xo) / 2, (yp + yt) / 2], '\\text{D}', { size: 16 });
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A Föld is mágnes</h2>
+<p>Az <b>iránytű</b> egy könnyű mágnestű, amely egy hegyes csúcson szabadon foroghat. Azért fordul észak felé, mert <b>a Föld maga is egy óriási mágnes</b> (William Gilbert, 1600). Az iránytű <b>északi</b> pólusa észak felé fordul, és a különnemű pólusok vonzzák egymást: a földrajzi északi sark közelében tehát a Föld mágneses <b>déli</b> pólusa van, a földrajzi déli sark közelében pedig a mágneses északi pólus.</p>
+
+<figure class="fig" id="f-fold"><figcaption>8. ábra. A Föld mágneses mezője olyan, mintha a belsejében egy rúdmágnes volna. A földrajzi északi sark közelében a mágneses déli pólus (D) van. A mágneses tengely kb. 10°-kal hajlik a forgástengelyhez (szaggatott vonal).</figcaption></figure>
+<script>
+Fig.make('#f-fold', { x: [-6.2, 6.2], y: [-3.4, 3.4], width: 520 }, f => {
+  const V = Fig.V, R = 1.8, tilt = 10;
+  const u = V.polar(1, 90 + tilt), w = V.polar(1, tilt);
+  [2.4, 3.0, 3.9, 5.3].forEach(L => [1, -1].forEach(side => {
+    const t0 = Math.asin(Math.sqrt(R / L));
+    const P = t => V.add(V.mul(u, L * Math.sin(t) ** 2 * Math.cos(t)), V.mul(w, side * L * Math.sin(t) ** 3));
+    f.param(P, { t: [t0, Math.PI - t0], color: 'blue', width: 1.5 });
+    f.arrow(P(Math.PI / 2 + 0.06), P(Math.PI / 2 - 0.06), { color: 'blue', width: 1.5, head: 9 });
+  }));
+  f.circle([0, 0], R, { fill: 'teal', fillOpacity: 0.18, width: 1.8 });
+  MG.magnet(f, [0, 0], 2.4, 0.5, -90 + tilt, { fillOpacity: 0.35, size: 14 });
+  f.line([0, -2.6], [0, 2.6], { dash: '8 4 2 4', color: 'muted', width: 1.4 });
+  f.text([0, 2.6], '\\text{földrajzi északi sark}', { anchor: 'n', size: 14 });
+  f.text([0, -2.6], '\\text{földrajzi déli sark}', { anchor: 's', size: 14 });
+});
+</script>
+
+<p>A mágneses pólusok nem esnek egybe a földrajzi sarkokkal, ezért az iránytű Magyarországon kb. 5–6°-kal keletebbre mutat a földrajzi északnál. Hétköznapi tájékozódáshoz ez elhanyagolható.</p>
+
+<h3>Tájolás iránytűvel</h3>
+<p>A térkép <b>tájolása</b> azt jelenti, hogy a térképet úgy forgatjuk, hogy az irányai egyezzenek a valódi irányokkal. Tedd a vízszintesen tartott iránytűt a térképre, és forgasd a térképet addig, amíg a térkép északi iránya (általában felfelé) a tű északi végével egy irányba nem mutat. Ekkor a térképen látható irányok megegyeznek a valódiakkal: ami a térképen tőled jobbra (például északkeletre) van, az a valóságban is arra van, és a térképen észak felé futó út a terepen is észak felé fut.</p>
+
+<div class="box warn">
+  <p><b>Az iránytű csak akkor mutat északra, ha más mágneses hatás nem zavarja.</b> Vastárgyak (korlát, autó), mágnesek közelében – és ahogy rögtön látni fogjuk, áramot vezető drótok mellett is – rossz irányt mutat.</p>
+</div>
+
+<div class="box history">
+  <p><b>A Föld mágneses védőpajzsa.</b> A Napból érkező töltött részecskék nagy részét a Föld mágneses mezője eltéríti, és a pólusok környékére tereli: ott a légkörbe csapódva keltik a <b>sarki fényt</b>. A vándormadarak és a tengeri teknősök érzékelik a Föld mágneses mezőjét, és tájékozódásra használják.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az áram mágneses hatása: Ørsted kísérlete</h2>
+<p>1820-ban Hans Christian Ørsted dán fizikus egy áramot vezető drótot tartott egy iránytű fölé, a tűvel párhuzamosan. Az iránytű kitért! Az áram kikapcsolásakor a tű visszafordult észak felé.</p>
+
+<figure class="fig" id="f-orsted"><figcaption>9. ábra. Ørsted kísérlete felülnézetből. A vezeték (narancssárga) észak–déli irányban fut, az iránytű fölött. Állítsd be az áramerősséget! A negatív érték azt jelenti, hogy az áram dél felé folyik. Árammal a tű kitér (zöld ív), nagyobb áramnál jobban.</figcaption></figure>
+<script>
+Fig.make('#f-orsted', { x: [-3.8, 3.8], y: [-2.9, 3.0], width: 420,
+  params: { I: { min: -3, max: 3, value: 2, step: 0.5, label: 'I', unit: 'A', format: v => huT(v, 1) } } }, (f, p) => {
+  const V = Fig.V;
+  const ang = 90 + Math.atan(0.6 * p.I) * 180 / Math.PI;
+  MG.compass(f, [0, 0], 1.7, ang);
+  if (p.I !== 0) f.angle([0, 0], [0, 1], V.polar(1, ang), { r: 1.15, color: 'green', width: 1.8 });
+  f.line([0, -2.9], [0, 3.0], { color: 'orange', width: 9, opacity: 0.5 });
+  if (p.I > 0) f.arrow([0.45, 1.7], [0.45, 2.8], { color: 'red', width: 2.2, label: 'I', labelAt: 'e' });
+  if (p.I < 0) f.arrow([0.45, 2.8], [0.45, 1.7], { color: 'red', width: 2.2, label: 'I', labelAt: 'e' });
+  // égtájjelző
+  f.arrow([-3.1, 1.6], [-3.1, 2.7], { width: 1.6, head: 9 });
+  f.text([-3.1, 2.7], '\\text{É}', { anchor: 'e', size: 15, offset: 6 });
+  f.text([0, -2.75], p.I === 0 ? '\\text{nincs áram: a tű északra mutat}' : '\\text{a tű kitér}', { anchor: 'n', size: 14, bg: true });
+});
+</script>
+
+<p>Ørsted megfigyelései:</p>
+<ul>
+  <li>Bekapcsoláskor az iránytű kitér, kikapcsoláskor visszaáll.</li>
+  <li>Az áram irányát megfordítva a tű az ellenkező irányba tér ki.</li>
+  <li>Nagyobb áramnál a kitérés nagyobb.</li>
+  <li>Ha a drótot nem a tű fölé, hanem alá tesszük, a tű ellenkező irányba tér ki.</li>
+</ul>
+
+<div class="box law" data-title="Az áram mágneses hatása (Ørsted, 1820)">
+  <p><b>Az elektromos áram maga körül mágneses mezőt kelt.</b> Ez a mező ugyanúgy hat az iránytűre, mint egy mágnes mezője.</p>
+</div>
+
+<div class="box note">
+  <p><b>Az áram iránya.</b> Megállapodás szerint a vezetékben az áram a telep <b>pozitív (+) pólusától a negatív (−) pólusa felé</b> folyik. (A fémekben az elektronok ezzel ellentétesen mozognak.)</p>
+</div>
+
+<h3>Az egyenes vezető mágneses mezője</h3>
+<p>Vezessünk át egy függőleges drótot egy vízszintes kartonlapon, szórjunk rá vasreszeléket, és kapcsoljunk a drótra nagy áramot! A reszelék a drót körül <b>körökbe</b> rendeződik: az egyenes vezető indukcióvonalai a vezetőt körülvevő körök. A drót közelében a legerősebb a mező.</p>
+
+<figure class="fig" id="f-egyenes"><figcaption>10. ábra. Egy egyenes áramvezető mágneses mezője felülnézetből. A vezető merőleges a lapra: a pont azt jelenti, hogy az áram felénk folyik, a kereszt azt, hogy tőlünk el. A kis iránytűk a körökre érintőlegesen állnak be. Fordítsd meg az áramot!</figcaption></figure>
+<script>
+Fig.make('#f-egyenes', { x: [-3.3, 3.3], y: [-3.1, 3.1], width: 380,
+  params: { r: { min: 0, max: 1, value: 0, step: 1, label: '\\text{áram}', format: v => v ? 'tőlünk el' : 'felénk' } } }, (f, p) => {
+  const V = Fig.V, s = p.r ? -1 : 1;       // s = +1: az óramutatóval ellentétes körök
+  [0.85, 1.7, 2.75].forEach(R => {
+    f.circle([0, 0], R, { color: 'blue', width: 1.5 });
+    [90, 270].forEach(a => f.arc([0, 0], R, a - s * 8, a + s * 4, { color: 'blue', width: 1.5, arrow: true, head: 9 }));
+  });
+  [45, 135, 225, 315].forEach(a => MG.compass(f, V.polar(1.7, a), 0.36, a + s * 90));
+  MG.wireMark(f, [0, 0], 0.26, s, 'red');
+  f.text([0.26, -0.18], 'I', { anchor: 'se', color: 'red', size: 15, offset: 4 });
+});
+</script>
+
+<div class="box law" data-title="Jobbkéz-szabály egyenes vezetőre">
+  <p>Képzeld el, hogy <b>jobb kézzel</b> megmarkolod a vezetéket úgy, hogy a kinyújtott <b>hüvelykujjad az áram irányába</b> mutat. Ekkor a behajlított <b>ujjaid</b> az indukcióvonalak irányát mutatják (11. ábra).</p>
+</div>
+
+<figure class="fig" id="f-jobbkez1"><figcaption>11. ábra. Jobbkéz-szabály egyenes vezetőre, kissé felülről nézve. A hüvelykujj (piros nyíl) az áram irányába mutat, a behajlított ujjak (kék körök) az indukcióvonalak irányába.</figcaption></figure>
+<script>
+Fig.make('#f-jobbkez1', { x: [-3.4, 3.4], y: [-2.6, 3.2], width: 380 }, f => {
+  const rx = 1.5, ry = 0.42;
+  const E = (y0, a0, a1) => { const pts = []; for (let a = a0; a <= a1 + 1e-9; a += 5) pts.push([rx * Math.cos(a * Math.PI / 180), y0 + ry * Math.sin(a * Math.PI / 180)]); return pts; };
+  const ys = [-1.3, 0.4];
+  // a körök hátsó fele (a drót mögött)
+  ys.forEach(y0 => {
+    f.polyline(E(y0, 0, 180), { color: 'blue', width: 1.8 });
+    const b = E(y0, 80, 100); f.arrow(b[0], b[b.length - 1], { color: 'blue', width: 1.8, head: 10 });
+  });
+  f.line([0, -2.3], [0, 2.4], { color: 'orange', width: 8, opacity: 0.7 });
+  // a körök első fele (a drót előtt)
+  ys.forEach(y0 => {
+    f.polyline(E(y0, 180, 360), { color: 'blue', width: 1.8 });
+    const b = E(y0, 260, 280); f.arrow(b[0], b[b.length - 1], { color: 'blue', width: 1.8, head: 10 });
+  });
+  f.arrow([0.45, 1.2], [0.45, 2.5], { color: 'red', width: 3, label: 'I', labelAt: 'e' });
+  f.text([0, 2.55], '\\text{hüvelykujj: az áram iránya}', { anchor: 'n', size: 14, color: 'red', offset: 6 });
+  f.text([0, -1.3 - ry], '\\text{ujjak: az indukcióvonalak iránya}', { anchor: 's', size: 14, color: 'blue', offset: 6, bg: true });
+});
+</script>
+
+<div class="box warn">
+  <p><b>Nem a drót „vonzza” a tűt.</b> Áram nélkül a rézdrót nem hat az iránytűre (a rezet a mágnes sem vonzza). Az iránytű az áram <b>mágneses mezője</b> miatt fordul el, és a mező iránya az áram irányától függ.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Tekercs és elektromágnes</h2>
+<p>Egyetlen egyenes drót mezője gyenge. Ha viszont a szigetelt huzalt sok menetben feltekerjük, a menetek mágneses mezői összeadódnak. A feltekert huzal neve <b>tekercs</b>, a feltekerések száma a <b>menetszám</b>.</p>
+
+<figure class="fig" id="f-tekercs"><figcaption>12. ábra. Egy tekercs hosszában kettévágva. Felül az áram felénk folyik a menetekben (pont), alul tőlünk el (kereszt). Belül az indukcióvonalak párhuzamosak és egyenletes közűek: a mező erős és homogén. Kívül olyan, mint egy rúdmágnesé: a jobb vég az északi, a bal a déli pólus.</figcaption></figure>
+<script>
+Fig.make('#f-tekercs', { x: [-5.5, 5.5], y: [-3, 3], width: 560 }, f => {
+  const a = 0.75, xs = Array.from({ length: 13 }, (_, i) => -2.4 + 0.4 * i);
+  const list = [];
+  xs.forEach(x => list.push([x, a, 1], [x, -a, -1]));
+  const B = MG.wires(list);
+  f.rect([-2.7, -a], 5.4, 2 * a, { fill: 'orange', fillOpacity: 0.08, color: 'none' });
+  const ys = [0, 0.13, 0.26, 0.39, 0.52];
+  const starts = ys.concat(ys.slice(1).map(y => -y)).map(y => [0, y]);
+  MG.drawLines(f, MG.lineData(B, starts, [-5.7, 5.7, -3.2, 3.2], { arrowX: 4.2 }));
+  xs.forEach(x => { MG.wireMark(f, [x, a], 0.15, 1, 'red'); MG.wireMark(f, [x, -a], 0.15, -1, 'red'); });
+  f.text([3.4, 0], '\\text{É}', { color: 'red', size: 18, bg: true });
+  f.text([-3.4, 0], '\\text{D}', { color: 'blue', size: 18, bg: true });
+});
+</script>
+
+<p>Melyik vége lesz az északi pólus? Ezt is egy jobbkéz-szabály adja meg.</p>
+
+<div class="box law" data-title="Jobbkéz-szabály tekercsre">
+  <p>Fogd meg a tekercset <b>jobb kézzel</b> úgy, hogy behajlított <b>ujjaid a menetekben folyó áram irányába</b> mutassanak. Ekkor kinyújtott <b>hüvelykujjad</b> a tekercs <b>északi pólusa</b> felé mutat (13. ábra).</p>
+</div>
+
+<figure class="fig" id="f-jobbkez2"><figcaption>13. ábra. Jobbkéz-szabály tekercsre: a 12. ábra tekercse kissé oldalról nézve (a menetek hátsó fele szaggatott). Az ujjak a menetekben folyó áram irányába mutatnak (piros nyilak), a hüvelykujj (zöld nyíl) az északi pólus felé.</figcaption></figure>
+<script>
+Fig.make('#f-jobbkez2', { x: [-3.6, 4.4], y: [-1.9, 2.0], width: 480 }, f => {
+  const r = 1, n = 6, x0 = -2.4, pitch = 0.75, k = 0.3;
+  const H = t => [x0 + pitch * t / (2 * Math.PI) + k * r * Math.sin(t), r * Math.cos(t)];
+  f.line([-3.1, 0], [x0 + pitch * n + 0.2, 0], { color: 'muted', width: 1, dash: '6 3 2 3' });
+  for (let i = 0; i < n; i++) {
+    const t0 = 2 * Math.PI * i, back = [], front = [];
+    for (let j = 0; j <= 24; j++) { front.push(H(t0 + Math.PI * j / 24)); back.push(H(t0 + Math.PI + Math.PI * j / 24)); }
+    f.polyline(back, { color: 'orange', width: 1.6, dash: '4 3', opacity: 0.7 });
+    f.polyline(front, { color: 'orange', width: 2.6 });
+    if (i === 1 || i === 4) f.arrow(H(t0 + Math.PI * 0.4), H(t0 + Math.PI * 0.62), { color: 'red', width: 2.2, head: 11 });
+  }
+  f.arrow([x0 + pitch * n + 0.3, 0], [x0 + pitch * n + 1.6, 0], { color: 'green', width: 3.4, head: 14 });
+  f.text([x0 + pitch * n + 1.6, 0], '\\text{É}', { anchor: 'e', size: 17, color: 'red', offset: 6 });
+  f.text([x0 + pitch * n + 0.9, 0.15], '\\text{hüvelykujj}', { anchor: 'n', size: 14, color: 'green', offset: 6 });
+  f.text([-0.2, r + 0.15], '\\text{ujjak: az áram iránya a menetekben}', { anchor: 'n', size: 14, color: 'red', offset: 2 });
+  f.text([-3.1, 0], '\\text{D}', { anchor: 'w', size: 17, color: 'blue', offset: 6 });
+});
+</script>
+
+<h3>Az elektromágnes</h3>
+<p>Ha a tekercsbe egy <b>lágyvasból</b> készült rudat (vasmagot) teszünk, a tekercs mezője a vas elemi mágneseit egy irányba fordítja. A vasmag maga is erős mágnessé válik, és a mező sokszorosára (akár több százszorosára) nő. A vasmagos tekercs neve <b>elektromágnes</b>.</p>
+
+<figure class="fig" id="f-elektromagnes"><figcaption>14. ábra. Elektromágnes gemkapcsokkal. Változtasd a menetszámot és az áramerősséget, és vedd ki a vasmagot! Több menettel és nagyobb árammal erősebb az elektromágnes, vasmag nélkül sokkal gyengébb. (A felemelt gemkapcsok száma csak szemléltetés, nem pontos mérés.)</figcaption></figure>
+<script>
+Fig.make('#f-elektromagnes', { x: [-3.4, 5.4], y: [-2.8, 5.6], width: 440,
+  params: { N: { min: 50, max: 200, value: 100, step: 50, label: '\\text{menetszám}', format: v => String(v) },
+            I: { min: 0, max: 2, value: 1, step: 0.25, label: 'I', unit: 'A', format: v => huT(v, 2) },
+            v: { min: 0, max: 1, value: 1, step: 1, label: '\\text{vasmag}', format: v => v ? 'van' : 'nincs' } } }, (f, p) => {
+  const V = Fig.V;
+  const n = p.v ? Math.floor(p.N * p.I / 40 + 1e-9) : Math.floor(p.N * p.I / 400 + 1e-9);
+  const bot = p.v ? 0.7 : 1.15;
+  if (p.v) f.rect([-0.32, 0.7], 0.64, 4.2, { fill: 'gray', fillOpacity: 0.55, width: 1.6 });
+  else f.rect([-0.32, 1.15], 0.64, 3.3, { fill: 'fill', color: 'muted', width: 1, dash: '4 3' });
+  const m = p.N / 10;
+  for (let k = 0; k < m; k++) {
+    const y = 1.2 + k * 3.1 / (m - 1);
+    f.line([-0.58, y - 0.06], [0.58, y + 0.06], { color: 'orange', width: 2.2 });
+  }
+  f.wire([[0.58, 4.36], [2.8, 4.36], [2.8, 3.4]]);
+  f.wire([[0.58, 1.14], [2.8, 1.14], [2.8, 2.2]]);
+  f.battery([2.8, 3.4], [2.8, 2.2], { label: '\\text{áramforrás}', labelAt: 'e', labelOffset: 18 });
+  if (p.I > 0) f.arrow([2.3, 4.66], [1.3, 4.66], { color: 'red', width: 2, label: 'I', labelAt: 'n' });
+  f.ground([-3.2, -2.3], [4.4, -2.3]);
+  // az asztalon fekvő gemkapcsok
+  [-2.6, -2.15, -1.7, 1.3, 1.75, 2.2, 2.65].forEach((x, i) => f.ellipse([x, -2.12], 0.3, 0.11, { angle: (i % 3 - 1) * 12, color: 'gray', width: 1.8 }));
+  // a felemelt gemkapcsok
+  for (let i = 0; i < n; i++) {
+    const row = Math.floor(i / 3), col = i % 3;
+    const c = [(col - 1) * 0.3 + (row % 2 ? 0.1 : 0), bot - 0.32 - row * 0.58];
+    f.ellipse(c, 0.11, 0.3, { angle: (col - 1) * 14, color: 'gray', width: 1.8 });
+    f.ellipse(Fig.V.add(c, [0, -0.04]), 0.05, 0.19, { angle: (col - 1) * 14, color: 'gray', width: 1.3 });
+  }
+  f.text([-3.2, 5.45], '\\text{felemelt gemkapcsok: } ' + n, { anchor: 'se', size: 15 });
+});
+</script>
+
+<div class="box law" data-title="Mitől erős az elektromágnes?">
+  <p>A tekercs mágneses mezője annál erősebb, minél <b>nagyobb az áramerősség</b> és a <b>menetszám</b>, és sokkal erősebb, ha <b>vasmag</b> van benne.</p>
+  <p>Egy adott hosszúságú, vasmag nélküli tekercs mezőjének erőssége <a href="../L1/L1-mat-02-aranyossag-grafikon.html">egyenesen arányos</a> a <b>menetszám × áramerősség</b> szorzattal. Ez mérhető dolgot jelent: kétszer akkora szorzatnál a tekercs belsejébe tett ugyanazon iránytűre vagy áramvezetőre kétszer akkora erővel hat a mező. Vasmaggal ez csak közelítőleg igaz.</p>
+</div>
+
+<div class="box example" data-title="Melyik tekercs erősebb?">
+  <p>Két egyforma hosszú, vasmag nélküli tekercsünk van. Az elsőnek $200$ menete van, és $1\unit{A}$ áram folyik benne. A másodiknak $100$ menete van, és $3\unit{A}$ folyik benne. a) Melyiknek erősebb a mezője? b) Mekkora áram kellene az első tekercsbe, hogy ugyanolyan erős legyen, mint a második?</p>
+  <details class="solution">
+    <p>a) Hasonlítsuk össze a menetszám × áramerősség szorzatot:</p>
+    $$\begin{aligned} \text{első: } &200 \cdot 1\unit{A} = 200\unit{A},\\ \text{második: } &100 \cdot 3\unit{A} = 300\unit{A}. \end{aligned}$$
+    <p>A második tekercs mezője erősebb (másfélszer olyan erős), pedig fele annyi menete van.</p>
+    <p>b) Az elsőnél is $300\unit{A}$ szorzat kell: $200 \cdot I = 300\unit{A}$, ebből $I = 300\unit{A} : 200 = 1{,}5\unit{A}$.</p>
+  </details>
+</div>
+
+<p>Az elektromágnes nagy előnye, hogy <b>ki- és bekapcsolható</b> (a lágyvas mag áram nélkül szinte teljesen elveszíti a mágnességét), erőssége az árammal <b>szabályozható</b>, pólusai az áram megfordításával <b>felcserélhetők</b>.</p>
+
+<h3>Hol használunk elektromágnest?</h3>
+<p><b>Emelődaru.</b> A hulladékudvarokon hatalmas elektromágnes emeli a vashulladékot: bekapcsolt árammal felkapja, kikapcsoláskor elengedi.</p>
+<p><b>Villamos csengő.</b> A régi iskolai csengők egy önmagát ki- és bekapcsoló elektromágnessel működnek.</p>
+
+<figure class="fig" id="f-csengo"><figcaption>15. ábra. A villamos csengő. Lépkedj végig az állapotokon! A gomb megnyomásakor áram folyik a tekercsen, a rugalmas vaslemezen és az érintkezőn át (piros nyilak). Az elektromágnes magához húzza a lemezt, a kalapács ráüt a csengőre – de a lemez közben elválik az érintkezőtől (rés), és megszakad az áram.</figcaption></figure>
+<script>
+Fig.make('#f-csengo', { x: [-1.6, 9.9], y: [-1.5, 6.2], width: 560,
+  params: { s: { min: 0, max: 2, value: 1, step: 1, label: '\\text{állapot}', format: v => ['1. nyugalom', '2. gomb lenyomva', '3. lemez behúzva'][v] } } }, (f, p) => {
+  const V = Fig.V, base = [3.95, 0.55], th = p.s === 2 ? -5.5 : 0;
+  const R = q => V.rot(q, th, base);
+  // telep, nyomógomb, vezetékek
+  f.battery([0.4, 2.6], [0.4, 0.6], { label: '\\text{telep}', labelAt: 'w' });
+  f.wire([[0.4, 2.6], [0.4, 3.3], [2.4, 3.3]]);
+  f.wire([[0.4, 0.6], [0.4, -0.6], [1.6, -0.6]]);
+  f.switch([1.6, -0.6], [3.6, -0.6], { label: '\\text{nyomógomb}', labelAt: 's', closed: p.s > 0 });
+  f.wire([[3.6, -0.6], [7.0, -0.6], [7.0, 2.0]]);
+  f.wire([[3.95, 0.55], [3.95, 0.25], [5.0, 0.25], [5.0, 2.0]]);
+  // érintkező csavar
+  f.rect([2.4, 3.15], 1.3, 0.3, { fill: 'gray', fillOpacity: 0.5, width: 1.4 });
+  f.polygon([[3.7, 3.15], [3.84, 3.3], [3.7, 3.45]], { fill: 'gray', fillOpacity: 0.8, width: 1.2 });
+  f.text([2.9, 3.45], '\\text{érintkező}', { anchor: 'n', size: 14, offset: 6 });
+  // rugalmas vaslemez a kalapáccsal (behúzott állapotban az elektromágnes felé dől)
+  f.rect([3.6, 0.2], 0.7, 0.35, { fill: 'gray', fillOpacity: 0.3, width: 1.4 });
+  f.polygon([[3.85, 0.55], [4.05, 0.55], [4.05, 4.25], [3.85, 4.25]].map(R), { fill: 'gray', fillOpacity: 0.7, width: 1.4 });
+  f.ball(R([3.95, 4.55]), 0.3, { fill: 'gray', fillOpacity: 0.8 });
+  f.text([3.85, 1.6], '\\text{vaslemez}', { anchor: 'w', size: 14, offset: 8 });
+  f.text([3.65, 4.6], '\\text{kalapács}', { anchor: 'w', size: 14, offset: 14 });
+  // csengő
+  f.circle([5.6, 5.0], 1.05, { fill: 'yellow', fillOpacity: 0.45, width: 1.8 });
+  f.point([5.6, 5.0], { r: 3 });
+  f.text([6.65, 5.0], '\\text{csengő}', { anchor: 'e', size: 14, offset: 8 });
+  // elektromágnes
+  f.rect([4.35, 2.1], 2.9, 0.6, { fill: 'gray', fillOpacity: 0.55, width: 1.6 });
+  for (let x = 5.0; x <= 6.9; x += 0.19) f.line([x, 1.98], [x + 0.1, 2.82], { color: 'orange', width: 2 });
+  f.text([7.25, 2.4], '\\text{elektromágnes}', { anchor: 'e', size: 14, offset: 8 });
+  // az áram útja, ha folyik
+  if (p.s === 1) {
+    f.arrow([1.0, 3.55], [2.0, 3.55], { color: 'red', width: 2.2, label: 'I', labelAt: 'n' });
+    f.arrow([7.25, 1.4], [7.25, 0.2], { color: 'red', width: 2.2, label: 'I', labelAt: 'e' });
+  }
+  if (p.s === 2) f.text([3.84, 3.3], '\\text{rés}', { anchor: 'sw', size: 14, color: 'red', offset: 10 });
+  const msg = ['\\text{nincs áram}', '\\text{áram folyik: behúzza a lemezt}', '\\text{a kalapács üt, nincs áram}'][p.s];
+  f.text([-1.5, 6.15], msg, { anchor: 'se', size: 14, color: p.s === 1 ? 'red' : 'fg', offset: 2 });
+});
+</script>
+
+<p>A csengő működése lépésről lépésre:</p>
+<ol>
+  <li>Megnyomjuk a gombot: zárul az áramkör, a vasmag mágnessé válik.</li>
+  <li>Az elektromágnes magához húzza a vaslemezt, a kalapács ráüt a csengőre.</li>
+  <li>A lemez közben elválik az érintkezőtől: az áram megszakad, az elektromágnes elengedi a lemezt.</li>
+  <li>A rugalmas lemez visszalendül, újra hozzáér az érintkezőhöz, és minden kezdődik elölről, másodpercenként sokszor.</li>
+</ol>
+
+<p><b>Relé.</b> Gyakran kis feszültségű, gyenge árammal szeretnénk egy nagy áramú készüléket kapcsolni: például az autóban egy kis kapcsolóval az indítómotort. Erre szolgál a <b>relé</b>: egy elektromágnessel működtetett kapcsoló, amelyben két külön áramkör van.</p>
+
+<figure class="fig" id="f-rele"><figcaption>16. ábra. A relé. Kapcsold be a vezérlő áramkört! A vasmag magához húzza a billenő vaslemezt (kotvát), amely összezárja a főáramkör érintkezőit: kigyullad az izzó. Kikapcsoláskor a rugó visszahúzza a lemezt. A két áramkör között nincs elektromos összeköttetés.</figcaption></figure>
+<script>
+Fig.make('#f-rele', { x: [-2.4, 10.6], y: [-1.0, 5.1], width: 580,
+  params: { k: { min: 0, max: 1, value: 0, step: 1, label: '\\text{vezérlő kapcsoló}', format: v => v ? 'bekapcsolva' : 'kikapcsolva' } } }, (f, p) => {
+  const V = Fig.V, P = [1.6, 2.62], L = 3.9, a = p.k ? -1.5 : 7;
+  // vezérlő áramkör
+  f.wire([[2.05, 2.25], [-0.8, 2.25]]);
+  f.battery([-0.8, 2.25], [-0.8, 0.25], { label: '6\\,\\mathrm{V}', labelAt: 'w' });
+  f.wire([[-0.8, 0.25], [-0.2, 0.25]]);
+  f.switch([-0.2, 0.25], [1.6, 0.25], { closed: !!p.k });
+  f.wire([[1.6, 0.25], [2.05, 0.25], [2.05, 0.95]]);
+  // tekercs vasmaggal
+  f.rect([2.3, 0.7], 0.6, 1.8, { fill: 'gray', fillOpacity: 0.55, width: 1.6 });
+  for (let k = 0; k < 8; k++) { const y = 0.95 + k * 0.185; f.line([2.05, y], [3.15, y + 0.1], { color: p.k ? 'orange' : 'orange', width: 2 }); }
+  // főáramkör
+  f.rect([5.05, 2.2], 0.4, 0.22, { fill: 'fg', fillOpacity: 0.7, width: 1 });
+  f.wire([[5.25, 2.2], [5.25, 0.25], [8.6, 0.25]]);
+  f.lamp([8.6, 0.25], [8.6, 2.4], { label: '\\text{izzó}', labelAt: 'e', labelOffset: 34 });
+  f.source([8.6, 2.4], [8.6, 4.6], { label: '230\\,\\mathrm{V}', labelAt: 'e' });
+  f.wire([[8.6, 4.6], [1.6, 4.6], [1.6, P[1]]]);
+  // kotva (billenő vaslemez) és rugó
+  const c = V.add(P, V.polar(L / 2, a));
+  f.box(c, L, 0.2, { angle: a, fill: 'gray', fillOpacity: 0.75 });
+  f.point(P, { r: 4 });
+  const sp = V.add(P, V.polar(3.0, a));
+  f.ground([4.1, 4.0], [5.1, 4.0], { side: 'above' });
+  f.spring(V.add(sp, [0, 0.1]), [sp[0], 4.0], { coils: 6, amp: 0.13 });
+  if (p.k) {
+    const lc = [8.6, 1.325];
+    for (let i = 0; i < 8; i++) { const d = V.polar(1, i * 45 + 22.5); f.line(V.add(lc, V.mul(d, 0.42)), V.add(lc, V.mul(d, 0.7)), { color: 'orange', width: 2 }); }
+    f.arrow([-0.3, 2.55], [0.7, 2.55], { color: 'red', width: 2, label: 'I', labelAt: 'n' });
+  }
+  f.text([3.2, 1.2], '\\text{tekercs}', { anchor: 'e', size: 14, offset: 8 });
+  f.text([3.1, 3.3], '\\text{kotva}', { anchor: 'n', size: 14, offset: 6 });
+  f.text([0.4, -0.25], '\\text{vezérlő áramkör}', { anchor: 's', size: 14, color: 'muted' });
+  f.text([7.0, -0.25], '\\text{főáramkör}', { anchor: 's', size: 14, color: 'muted' });
+});
+</script>
+
+<div class="box example" data-title="Kis árammal nagy áramot kapcsolni">
+  <p>Egy relé tekercsének ellenállása $120\unit{\Omega}$, a vezérlő áramkör telepének feszültsége $6\unit{V}$. A relé egy $230\unit{V}$-os, $2300\unit{W}$ teljesítményű villanykályhát kapcsol. a) Mekkora áram folyik a tekercsen? b) Mekkora áram folyik a kályhán? c) Hányszor nagyobb a kapcsolt áram a vezérlő áramnál?</p>
+  <details class="solution">
+    <p>a) <a href="../L1/L1-elek-03-ellenallas-ohm-torveny.html">Ohm törvénye</a> szerint:</p>
+    $$I_\text{tekercs} = \frac{U}{R} = \frac{6\unit{V}}{120\unit{\Omega}} = 0{,}05\unit{A} = 50\unit{mA}.$$
+    <p>b) Az <a href="../L1/L1-elek-04-elektromos-munka-teljesitmeny.html">elektromos teljesítmény</a> $P = U\cdot I$, ebből $I = P/U$:</p>
+    $$I_\text{kályha} = \frac{2300\unit{W}}{230\unit{V}} = 10\unit{A}.$$
+    <p>c) $10\unit{A} : 0{,}05\unit{A} = 200$-szor nagyobb, és a vezérlő áramkör kis feszültsége veszélytelen.</p>
+  </details>
+</div>
+
+<p>Elektromágnes működik még az elektromos ajtózárakban, a hangszórókban és a mágnesvasutakban is.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A mágneses mező erőt fejt ki az áramra</h2>
+<p>Ørsted kísérletében az áram mágneses mezője erővel hatott az iránytűre. A kölcsönhatás törvénye szerint akkor a mágnesnek is erővel kell hatnia az áramot vezető drótra!</p>
+
+<div class="box experiment" data-title="Áramvezető hinta">
+  <p>Egy könnyű alumínium- vagy rézpálcát két vékony, hajlékony vezetékre akasztunk, mint egy hintát. Egy oldalára fektetett patkómágnes egyik szára a pálca fölött, a másik alatta van (17. ábra). A két felfüggesztő vezetéket egy telephez és egy kapcsolóhoz kötjük. Az áram bekapcsolásakor a hinta <b>kilendül</b> oldalra!</p>
+</div>
+
+<figure class="fig" id="f-hinta-vazlat"><figcaption>17. ábra. Az áramvezető hinta térbeli vázlata. A pálca középső része a mágnes két szára között van, a szálak a mágnes előtt és mögött futnak. A szem jelzi, honnan nézzük a 18. ábrát: a pálca irányából. Ha az áram a rajzon jobbra folyik, az erő (F) a mágnes hajlata felé mutat.</figcaption></figure>
+<script>
+Fig.make('#f-hinta-vazlat', { x: [-4.4, 3.5], y: [-1.4, 5.8], width: 470 }, f => {
+  const P = (x, y, z) => [z + 0.42 * x, y + 0.28 * x];
+  const box = (x0, x1, y0, y1, z0, z1, c, op) => {
+    f.polygon([P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1), P(x0, y1, z0)], { fill: c, fillOpacity: op, width: 1.4 });
+    f.polygon([P(x0, y1, z0), P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0)], { fill: c, fillOpacity: op * 0.6, width: 1.4 });
+    f.polygon([P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)], { fill: c, fillOpacity: op * 0.8, width: 1.4 });
+  };
+  const zm = 0.9, yr = 1.05;
+  box(1.7, 2.5, -0.55, 2.65, -zm, zm, 'gray', 0.5);          // a hajlat (hátul)
+  box(-1.7, 1.7, -0.55, 0.25, -zm, zm, 'blue', 0.7);         // alsó szár: D
+  f.line(P(0, yr, -2.6), P(0, yr, 2.6), { color: 'gray', width: 7, cap: 'round' });   // pálca
+  box(-1.7, 1.7, 1.85, 2.65, -zm, zm, 'red', 0.7);           // felső szár: É
+  f.text(P(-1.7, 2.25, 0), '\\text{É}', { size: 15 });
+  f.text(P(-1.7, -0.15, 0), '\\text{D}', { size: 15 });
+  // szálak és áramkör
+  [-2.3, 2.3].forEach(z => { f.line([z, yr], [z, 4.4], { width: 1.4 }); f.point([z, 4.4], { r: 3 }); });
+  f.wire([[-2.3, 4.4], [-2.3, 5.0], [-1.6, 5.0]]);
+  f.battery([-1.6, 5.0], [-0.4, 5.0], { label: '\\text{telep}', labelAt: 'n' });
+  f.wire([[-0.4, 5.0], [0.4, 5.0]]);
+  f.switch([0.4, 5.0], [1.6, 5.0], { closed: true, label: '\\text{kapcsoló}', labelAt: 'n' });
+  f.wire([[1.6, 5.0], [2.3, 5.0], [2.3, 4.4]]);
+  f.text([2.6, yr], '\\text{pálca}', { anchor: 'e', size: 14, offset: 4 });
+  // áram és erő
+  f.arrow([-2.55, yr + 0.3], [-1.8, yr + 0.3], { color: 'red', width: 2.2, label: 'I', labelAt: 'n' });
+  f.arrow(P(0, yr, 0), P(1.6, yr, 0), { color: 'red', width: 2.6, label: 'F', labelAt: 'e' });
+  // a szem: innen nézzük a 18. ábrát
+  f.curve([[-4.1, yr], [-3.8, yr + 0.2], [-3.5, yr]], { width: 1.6 });
+  f.curve([[-4.1, yr], [-3.8, yr - 0.2], [-3.5, yr]], { width: 1.6 });
+  f.circle([-3.62, yr], 0.08, { fill: 'fg', width: 1 });
+  f.arrow([-3.35, yr], [-2.8, yr], { color: 'muted', width: 1.4, dash: '4 3', head: 8 });
+  f.text([-4.3, yr - 0.3], '\\text{innen nézzük}', { anchor: 'se', size: 14, offset: 2 });
+});
+</script>
+
+<figure class="fig" id="f-hinta"><figcaption>18. ábra. Az áramvezető hinta a pálca irányából nézve (a 17. ábrán a szem helyéről); a kék nyilak az indukcióvonalak. Pozitív áram: a pálcában tőlünk el folyik (kereszt), negatív: felénk (pont). Változtasd az áramot, és fordítsd meg a mágnest!</figcaption></figure>
+<script>
+Fig.make('#f-hinta', { x: [-3.6, 3.2], y: [-1.0, 5.6], width: 420,
+  params: { I: { min: -2, max: 2, value: 1.5, step: 0.5, label: 'I', unit: 'A', format: v => huT(v, 1) },
+            m: { min: 0, max: 1, value: 0, step: 1, label: '\\text{felső szár}', format: v => v ? 'D' : 'É' } } }, (f, p) => {
+  const V = Fig.V, piv = [0, 5.0], Ls = 3.9;
+  const sB = p.m ? -1 : 1;                 // +1: É felül, a mező lefelé mutat
+  const Fx = -p.I * sB;                    // pozitív áram (tőlünk el) és lefelé mutató mező: balra ható erő
+  const th = 7.5 * Fx;
+  const rod = V.add(piv, V.polar(Ls, -90 + th));
+  // mágnes: két szár és a hajlat (bal oldalon)
+  f.rect([-3.0, -0.55], 0.8, 3.2, { fill: 'gray', fillOpacity: 0.35, width: 1.6 });
+  f.rect([-2.2, 1.85], 3.9, 0.8, { fill: sB > 0 ? 'red' : 'blue', fillOpacity: 0.45, width: 1.6 });
+  f.rect([-2.2, -0.55], 3.9, 0.8, { fill: sB > 0 ? 'blue' : 'red', fillOpacity: 0.45, width: 1.6 });
+  f.text([1.05, 2.25], sB > 0 ? '\\text{É}' : '\\text{D}', { size: 16 });
+  f.text([1.05, -0.15], sB > 0 ? '\\text{D}' : '\\text{É}', { size: 16 });
+  [-1.75, -0.6, 0.6, 1.45].forEach(x => f.arrow([x, sB > 0 ? 1.8 : 0.3], [x, sB > 0 ? 0.3 : 1.8], { color: 'blue', width: 1.4, head: 8 }));
+  // hinta
+  f.line(piv, [0, 0.9], { color: 'muted', width: 1, dash: '4 4' });
+  f.pin(piv);
+  f.line(piv, rod, { width: 1.6 });
+  MG.wireMark(f, rod, 0.26, -Math.sign(p.I), 'fg');
+  if (p.I !== 0) {
+    const sg = Math.sign(Fx), len = 0.3 * Math.abs(Fx);
+    f.arrow(V.add(rod, [sg * 0.3, 0]), V.add(rod, [sg * (0.32 + len), 0]), { color: 'red', width: 2.6, label: 'F', labelAt: 'n' });
+  } else f.text([0, 3.6], '\\text{nincs áram: nincs erő}', { anchor: 'c', size: 14, bg: true });
+});
+</script>
+
+<p>Mit tapasztalunk?</p>
+<ul>
+  <li>Áram nélkül a hinta nyugodtan lóg, árammal kilendül: <b>a mágneses mező erővel hat az áramot vezető drótra.</b></li>
+  <li>Ha az áram irányát <i>vagy</i> a mágnest megfordítjuk, a hinta a másik irányba lendül ki. Ha mindkettőt megfordítjuk, ugyanarra lendül, mint eredetileg.</li>
+  <li>Nagyobb árammal vagy erősebb mágnessel nagyobb az erő.</li>
+  <li>Az erő nem a pólusok felé mutat, hanem <b>merőleges</b> az indukcióvonalakra és a drótra is.</li>
+</ul>
+
+<div class="box law" data-title="Mágneses mező és áram kölcsönhatása">
+  <p><b>A mágneses mezőben lévő áramvezetőre erő hat</b> (ha a vezető nem párhuzamos az indukcióvonalakkal). Az erő merőleges a vezetőre és az indukcióvonalakra is, és megfordul, ha az áram vagy a mező irányát megfordítjuk.</p>
+</div>
+
+<p>Ez is kölcsönhatás: a drót ugyanakkora, ellentétes irányú erővel hat a mágnesre.</p>
+
+<div class="box warn">
+  <p><b>Gyakori hiba:</b> „A mágnes magához vonzza a drótot.” Nem! A rézpálcát a mágnes áram nélkül nem vonzza, árammal pedig <b>oldalra</b> löki. Az erő oka a drótban folyó <b>áram</b>.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az elektromotor</h2>
+<p>Hogyan lehet a hinta kilendüléséből folyamatos <b>forgást</b> csinálni? Hajlítsuk a vezetéket téglalap alakú <b>keretté</b>, és tegyük forgathatóan egy mágnes pólusai közé!</p>
+
+<figure class="fig" id="f-motor-szerk"><figcaption>19. ábra. Az egyszerű elektromotor felépítése elölnézetből. A narancssárga keret függőleges tengely körül foroghat; itt a síkja párhuzamos a mezővel. Az áram a szénkeféken és a kommutátor két félgyűrűjén át jut a keretbe. A két szárban ellentétes irányban folyik az áram, ezért a két szárra ellentétes irányú erő hat (a hintánál láttuk: az áram megfordításával az erő is megfordul). A kísérlet szerint itt a jobb szárra tőlünk el (kereszt), a bal szárra felénk (pont) mutat az erő: a keret elfordul.</figcaption></figure>
+<script>
+Fig.make('#f-motor-szerk', { x: [-5.2, 5.2], y: [-2.3, 5.4], width: 540 }, f => {
+  const V = Fig.V;
+  // indukcióvonalak
+  [1.3, 2.5, 3.7].forEach(y => f.arrow([-3.1, y], [3.1, y], { color: 'blue', width: 1.2, head: 8, dash: '5 4', opacity: 0.75 }));
+  f.rect([-4.8, 0.6], 1.6, 3.8, { fill: 'red', fillOpacity: 0.45, width: 1.6 });
+  f.rect([3.2, 0.6], 1.6, 3.8, { fill: 'blue', fillOpacity: 0.45, width: 1.6 });
+  f.text([-4.0, 2.5], '\\text{É}', { size: 17 });
+  f.text([4.0, 2.5], '\\text{D}', { size: 17 });
+  // tengely
+  f.line([0, -0.9], [0, 4.85], { color: 'muted', width: 1.2, dash: '8 4 2 4' });
+  // keret
+  f.polyline([[-0.15, 0.4], [-0.15, 0.9], [-2, 0.9], [-2, 4.0], [2, 4.0], [2, 0.9], [0.15, 0.9], [0.15, 0.4]], { color: 'orange', width: 3.2 });
+  // kommutátor és szénkefék
+  f.rect([-0.55, -0.35], 0.47, 0.75, { fill: 'orange', fillOpacity: 0.55, width: 1.4 });
+  f.rect([0.08, -0.35], 0.47, 0.75, { fill: 'orange', fillOpacity: 0.55, width: 1.4 });
+  f.rect([-1.35, -0.13], 0.8, 0.3, { fill: 'fg', fillOpacity: 0.6, width: 1.2 });
+  f.rect([0.55, -0.13], 0.8, 0.3, { fill: 'fg', fillOpacity: 0.6, width: 1.2 });
+  f.wire([[1.35, 0.02], [2.4, 0.02], [2.4, -1.5]]);
+  f.wire([[-1.35, 0.02], [-2.4, 0.02], [-2.4, -1.5]]);
+  f.battery([2.4, -1.5], [-2.4, -1.5]);
+  f.text([0.62, -1.5], '+', { anchor: 'n', size: 15, offset: 14 });
+  f.text([-0.62, -1.5], '-', { anchor: 'n', size: 15, offset: 14 });
+  f.text([0, -0.35], '\\text{kommutátor}', { anchor: 's', size: 13, offset: 5 });
+  f.text([1.5, 0.02], '\\text{szénkefe}', { anchor: 'ne', size: 13, offset: 8 });
+  // áram a keretben
+  f.arrow([2.32, 1.35], [2.32, 2.35], { color: 'red', width: 2, label: 'I', labelAt: 'e' });
+  f.arrow([-2.32, 2.35], [-2.32, 1.35], { color: 'red', width: 2, label: 'I', labelAt: 'w' });
+  f.arrow([0.5, 4.3], [-0.5, 4.3], { color: 'red', width: 2 });
+  // erők
+  MG.wireMark(f, [2, 3.05], 0.24, -1, 'green');
+  MG.wireMark(f, [-2, 3.05], 0.24, 1, 'green');
+  f.text([2.26, 3.05], 'F', { anchor: 'e', color: 'green', size: 16, offset: 6 });
+  f.text([-2.26, 3.05], 'F', { anchor: 'w', color: 'green', size: 16, offset: 6 });
+  // forgásirány
+  const E = t => [0.9 * Math.cos(t), 4.85 + 0.28 * Math.sin(t)];
+  const pts = []; for (let t = 200; t <= 340; t += 5) pts.push(E(t * Math.PI / 180));
+  f.polyline(pts, { color: 'green', width: 1.8 });
+  f.arrow(pts[pts.length - 2], pts[pts.length - 1], { color: 'green', width: 1.8, head: 9 });
+});
+</script>
+
+<p>Nézzük meg a keretet <b>felülről</b>, a tengely irányából! Ekkor a két függőleges szárat csak keresztmetszetben látjuk (ponttal vagy kereszttel jelölve), a keretet pedig egy vonalnak.</p>
+
+<figure class="fig" id="f-motor"><figcaption>20. ábra. Az elektromotor felülnézetből (animáció). A két kör a keret két szára (A és B), a szürke vonal a keret, a zöld nyilak a szárakra ható erők. Kommutátorral a jobb oldali szárban mindig felénk folyik az áram, így a keret mindig ugyanarra forog. Kapcsold ki a kommutátort: a mezőre merőleges helyzeten túljutva az erők visszafelé forgatnák a keretet.</figcaption></figure>
+<script>
+Fig.make('#f-motor', { x: [-5, 5], y: [-3.7, 3.7], width: 520,
+  params: { phi: { min: 0, max: 360, value: 30, step: 1, label: '\\text{elfordulás}', unit: '°', animate: true, speed: 40, format: v => String(Math.round(v)) },
+            k: { min: 0, max: 1, value: 1, step: 1, label: '\\text{kommutátor}', format: v => v ? 'van' : 'nincs' } } }, (f, p) => {
+  const V = Fig.V, R = 2, ph = p.phi;
+  f.rect([-4.4, -2.1], 1.2, 4.2, { fill: 'red', fillOpacity: 0.45, width: 1.6 });
+  f.rect([3.2, -2.1], 1.2, 4.2, { fill: 'blue', fillOpacity: 0.45, width: 1.6 });
+  f.text([-3.8, 0], '\\text{É}', { size: 17 });
+  f.text([3.8, 0], '\\text{D}', { size: 17 });
+  [-1.6, -0.8, 0.8, 1.6].forEach(y => f.arrow([-3.1, y], [3.1, y], { color: 'blue', width: 1.2, head: 8, dash: '5 4', opacity: 0.6 }));
+  f.circle([0, 0], R, { color: 'muted', width: 1, dash: '3 4' });
+  const A = V.polar(R, ph), B = V.mul(A, -1);
+  f.line(A, B, { color: 'gray', width: 5, opacity: 0.7 });
+  f.point([0, 0], { r: 4 });
+  // áram: +1 felénk (pont), -1 tőlünk (kereszt)
+  let sA;
+  if (p.k) sA = Math.abs(A[0]) < 0.07 ? 0 : (A[0] > 0 ? 1 : -1);
+  else sA = 1;
+  const sB = -sA;
+  let tq = 0;
+  [[A, sA, 'A'], [B, sB, 'B']].forEach(([c, s, nm]) => {
+    if (s) {
+      const d = s > 0 ? 1 : -1;
+      f.arrow(V.add(c, [0, d * 0.28]), V.add(c, [0, d * 1.3]), { color: 'green', width: 2.6 });
+      f.text(V.add(c, [0, d * 0.85]), 'F', { anchor: c[0] >= 0 ? 'e' : 'w', color: 'green', size: 15, offset: 8 });
+      tq += c[0] * d;
+    }
+    MG.wireMark(f, c, 0.26, s, 'fg');
+    f.text(c, nm, { anchor: c[0] >= 0 ? [-1, d0(c)] : [1, d0(c)], size: 15, offset: 22 });
+  });
+  function d0(c) { return c[1] >= 0 ? -0.6 : 0.6; }
+  // forgató hatás jelzése: zöld körív a tengely körül és felirat a bal felső sarokban
+  const dead = Math.abs(tq) < 0.3;
+  if (!dead) {
+    if (tq > 0) f.arc([0, 0], 0.95, ph + 35, ph + 145, { color: 'green', width: 2, arrow: true, head: 9 });
+    else f.arc([0, 0], 0.95, ph + 145, ph + 35, { color: 'red', width: 2, arrow: true, head: 9 });
+  }
+  const msg = dead ? '\\text{holtpont: az erők nem forgatnak}'
+    : tq > 0 ? '\\text{az erők az óramutatóval ellentétesen forgatnak}'
+    : '\\text{az erők visszafelé forgatnak!}';
+  f.text([-4.9, 3.6], msg, { anchor: 'se', size: 15, color: dead ? 'fg' : tq > 0 ? 'green' : 'red' });
+});
+</script>
+
+<p>Kövessük végig a forgást lépésenként (a 20. ábrán):</p>
+<ol>
+  <li><b>A keret síkja párhuzamos a mezővel</b> (a 20. ábrán a keret vonala vízszintes; a 19. ábra is ezt a helyzetet mutatja). A jobb oldali szárra felfelé, a bal oldalira lefelé ható erő hat. Együtt az óramutató járásával ellentétesen forgatják a keretet, itt a legerősebben: hatásvonaluk a legmesszebb van a tengelytől.</li>
+  <li><b>A keret elfordul.</b> Az erők iránya nem változik (mindig merőleges a mezőre), de a hatásvonaluk egyre közelebb kerül a tengelyhez: csökken az <a href="../L1/L1-mech-10-emelo-egyszeru-gepek.html">erőkar</a>, ezért a forgatónyomaték is.</li>
+  <li><b>A keret síkja merőleges a mezőre</b> (az ábrán a vonala függőleges). Az erők hatásvonala átmegy a tengelyen, az erőkar nulla, nincs forgató hatás: ez a <b>holtpont</b>. (A kommutátoros motorban ekkor a kefék éppen a félgyűrűk közti résen vannak, áram sem folyik.) A keret a lendülete (tehetetlensége) miatt túlfordul rajta.</li>
+  <li><b>Kommutátor nélkül</b> a túlfordult keretre ható erők visszafelé forgatnának: a keret ide-oda billegne, és megállna. <b>A kommutátor</b> éppen a holtpontnál megfordítja az áramot, így az erők újra ugyanarra forgatnak: a keret folyamatosan forog.</li>
+</ol>
+
+<div class="box def" data-title="Az elektromotor és a kommutátor">
+  <p>Az <b>elektromotorban</b> a mágneses mezőben elhelyezett áramvezető keretre ható erők forgatják a keretet.</p>
+  <p>A <b>kommutátor</b> (áramfordító) a tengelyre szerelt két félgyűrű, amelyek a keret két végéhez csatlakoznak, és vele együtt forognak. Az áramot két álló <b>szénkefe</b> vezeti hozzájuk. Minden fél fordulatnál a félgyűrűk helyet cserélnek a kefék alatt, és az áram iránya a keretben megfordul.</p>
+</div>
+
+<p>A valódi motorok forgórésze vasmagra tekert, sok menetes tekercs. Elektromotor hajtja a ventilátort, a fúrógépet és az elektromos autót is.</p>
+
+<div class="box history">
+  <p><b>Jedlik Ányos „villamdelejes forgonya”.</b> Jedlik Ányos (1800–1895) bencés szerzetes, a pesti egyetem fizikaprofesszora 1827–1828 körül megépítette a világ egyik első elektromotorját. (A régi magyar nyelvben a <i>villamdelej</i> elektromágnest, a <i>forgony</i> forgó szerkezetet jelentett.) Motorjában az álló és a forgó rész is elektromágnes volt, az áramot pedig egy higanyos kommutátor fordította meg. Az eredeti szerkezet ma is működik.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li>A mágnes a <b>vasat, acélt, nikkelt és kobaltot</b> vonzza; a rezet, az alumíniumot nem.</li>
+  <li>Minden mágnesnek két <b>pólusa</b> van: <b>északi (É)</b> és <b>déli (D)</b>. <b>Egynemű pólusok taszítják, különneműek vonzzák egymást</b>, és ez kölcsönhatás: a két erő egyforma nagy, ellentétes irányú.</li>
+  <li>A pólusok <b>elválaszthatatlanok</b>: a széttört mágnes minden darabja teljes mágnes (<b>elemi mágnesek</b>).</li>
+  <li>A mágnes körül <b>mágneses mező</b> van, ezt <b>indukcióvonalakkal</b> szemléltetjük (vasreszelék). Kívül az É pólustól a D felé haladnak, zárt görbék; ahol sűrűbbek, ott erősebb a mező.</li>
+  <li>A <b>Föld is mágnes</b>: a földrajzi északi sark közelében mágneses déli pólus van, ezért az <b>iránytű</b> északi vége észak felé mutat.</li>
+  <li><b>Ørsted</b> (1820): <b>az elektromos áram mágneses mezőt kelt.</b> Egyenes vezető indukcióvonalai körök a vezető körül; a <b>tekercs</b> mezője olyan, mint egy rúdmágnesé (jobbkéz-szabályok).</li>
+  <li>Vasmagos tekercs: <b>elektromágnes</b>. Erősebb, ha nagyobb a menetszám × áramerősség szorzat, és ha van vasmag; ki- és bekapcsolható. Alkalmazások: daru, csengő, <b>relé</b>.</li>
+  <li><b>A mágneses mezőben lévő áramvezetőre erő hat</b>, amely merőleges a vezetőre és az indukcióvonalakra; az áram vagy a mező megfordításakor az erő is megfordul.</li>
+  <li>Az <b>elektromotor</b>: mágneses mezőben forgó áramvezető keret; a <b>kommutátor</b> fél fordulatonként megfordítja az áramot, ezért a forgás folyamatos.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="Mit vonz a mágnes?">
+  <p>Melyik tárgyakat vonzza a mágnes? a) vasszög, b) alumínium kanál, c) acél olló, d) rézdrót, e) tiszta nikkelből készült lemez, f) műanyag vonalzó, g) aranygyűrű, h) gemkapocs.</p>
+  <details class="hint"><p>A mágnes csak néhány fémet vonz: a vasat (és az acélt), a nikkelt és a kobaltot.</p></details>
+  <details class="solution"><p>Vonzza: a) vasszög, c) acél olló, e) nikkellemez, h) gemkapocs (acélból készül). Nem vonzza: b) alumínium, d) réz, f) műanyag, g) arany. A b), d) és g) is fém, mégsem vonzza: nem minden fém mágnesezhető. (Vigyázat: a „nikkel” színű pénzérmék többsége ötvözet, és sokat közülük a mágnes nem vonz.)</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Három darab">
+  <p>Egy rúdmágnes bal vége déli, jobb vége északi pólus. Két helyen eltörjük, három darabra. a) Milyen pólus lesz a középső darab bal végén és jobb végén? b) Ha a darabokat a törésnél újra összetoljuk, vonzzák vagy taszítják egymást?</p>
+  <details class="hint"><p>Nézd meg a 2. ábrát! A darabokban az elemi mágnesek ugyanúgy állnak, mint a törés előtt.</p></details>
+  <details class="solution">
+    <p>a) Minden darab ugyanúgy áll, mint az egész mágnes: bal vége déli, jobb vége északi. A középső darab bal vége tehát <b>D</b>, jobb vége <b>É</b>.</p>
+    <p>b) A törésnél mindig egy É és egy D pólus kerül szembe (például a bal darab jobb vége É, a középsőé bal vége D), ezért <b>vonzzák</b> egymást.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="A relé áramai">
+  <p>Egy kerti szivattyút a házból, egy vékony vezetékkel bekötött kis kapcsolóval szeretnénk be- és kikapcsolni. A relé tekercsének ellenállása $240\unit{\Omega}$, és egy $12\unit{V}$-os akkumulátor működteti. A relé a $230\unit{V}$-os, $1150\unit{W}$ teljesítményű szivattyút kapcsolja. a) Mekkora a tekercs árama? b) Mekkora a szivattyú árama? c) Hányszor nagyobb a szivattyú árama? d) Miért jobb ez, mint ha a $230\unit{V}$-ot közvetlenül a kis kapcsolóval kapcsolnánk?</p>
+  <div class="check" data-answer="0.05" data-tol="1%" data-unit="\mathrm{A}" data-label="\text{a)}\ I_\text{tekercs} ="></div>
+  <div class="check" data-answer="5" data-tol="1%" data-unit="\mathrm{A}" data-label="\text{b)}\ I_\text{szivattyú} ="></div>
+  <div class="check" data-answer="100" data-tol="1%" data-label="\text{c)}\ \text{arány} ="></div>
+  <details class="hint"><p>a) Ohm törvénye: $I = U/R$. b) A teljesítményből: $I = P/U$.</p></details>
+  <details class="solution">
+    <p>a) $I_\text{tekercs} = \dfrac{12\unit{V}}{240\unit{\Omega}} = 0{,}05\unit{A} = 50\unit{mA}$.</p>
+    <p>b) $I_\text{szivattyú} = \dfrac{1150\unit{W}}{230\unit{V}} = 5\unit{A}$.</p>
+    <p>c) $5\unit{A} : 0{,}05\unit{A} = 100$-szor nagyobb.</p>
+    <p>d) A kis kapcsolón és a hosszú, vékony vezetéken csak $12\unit{V}$ és $0{,}05\unit{A}$ van: ez veszélytelen, és a vékony vezeték sem melegszik. A $230\unit{V}$ a kezünk ügyében életveszélyes lenne, az $5\unit{A}$-hez vastag vezeték kellene, és a kis kapcsoló érintkezői szikráznának, felmelegednének.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Merre lendül a hinta?">
+  <p>Az áramvezető hinta bekapcsoláskor balra lendül ki. Merre lendül ki, ha a) kétszer akkora áramot vezetünk át rajta; b) felcseréljük a telep pólusait; c) megfordítjuk a patkómágnest (felcseréljük a pólusait); d) felcseréljük a telep pólusait és a mágnest is megfordítjuk; e) kikapcsoljuk az áramot?</p>
+  <details class="hint"><p>Az erő iránya megfordul, ha az áram vagy a mező iránya megfordul. Próbáld ki a 18. ábrán!</p></details>
+  <details class="solution">
+    <p>a) Balra, de jobban (nagyobb az erő). b) Jobbra (megfordult az áram). c) Jobbra (megfordult a mező). d) Balra: az egyik változtatás megfordítja az erőt, a másik visszafordítja. e) Sehova: áram nélkül nincs erő, a hinta visszalendül, és megáll az eredeti helyzetében.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="A motor kommutátora">
+  <p>Egy kis motor kommutátora másodpercenként $40$-szer fordítja meg az áram irányát a keretben. a) Hány fordulatot tesz a motor másodpercenként? b) Hány fordulatot tesz percenként?</p>
+  <div class="check" data-answer="20" data-tol="1%" data-label="\text{a) fordulat/s} ="></div>
+  <div class="check" data-answer="1200" data-tol="1%" data-label="\text{b) fordulat/perc} ="></div>
+  <details class="hint"><p>A kommutátor egy fordulat alatt kétszer fordít. Egy perc $60$ másodperc.</p></details>
+  <details class="solution">
+    <p>a) Fordulatonként kétszer fordít, tehát a fordulatok száma fele a fordításokénak: $40 : 2 = 20$ fordulat másodpercenként.</p>
+    <p>b) Egy perc alatt $60$-szor ennyi: $20 \cdot 60 = 1200$ fordulat percenként.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Melyik a pozitív pólus?">
+  <p>Találtunk egy régi telepet, amelyről lekopott a jelölés. Van egy darab szigetelt drótunk, egy zseblámpaizzónk és egy iránytűnk. Hogyan dönthetjük el, melyik pólusa a pozitív? (Az iránytű a 9. ábrán látható módon helyezkedik el a drót alatt, és a drót észak–déli irányban fut.)</p>
+  <details class="hint"><p>Ørsted kísérlete szerint a tű kitérésének iránya az áram irányától függ. A 9. ábrán pozitív áramnál (észak felé folyik) merre tér ki a tű északi vége?</p></details>
+  <details class="solution">
+    <p>Feszítsük ki a drótot észak–déli irányban az iránytű fölött, és az izzóval sorba kötve kapcsoljuk a telep pólusaira. (Izzó nélkül rövidzárat okoznánk!) Ha a tű északi vége <b>nyugat felé</b> (balra) tér ki, az áram a drótban <b>észak felé</b> folyik, mint a 9. ábrán pozitív áramnál. Az áram a pozitív pólustól indul, tehát a pozitív pólus a drót <b>déli</b> végével van összekötve. Ha a tű kelet felé tér ki, fordítva van.</p>
+    <p>(Ugyanerre jutunk a jobbkéz-szabállyal: ha a hüvelykujj észak felé mutat, a drót <i>alatt</i> az ujjak nyugat felé görbülnek.)</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Elektromágnes tervezése">
+  <p>Egy ajtózár elektromágnese $300$ menettel és $2\unit{A}$ árammal éppen elég erős. Ugyanarra a vasmagra, ugyanolyan hosszban vékonyabb huzalból $750$ menetes tekercset tekerünk; ennek ellenállása $18\unit{\Omega}$. A tápegység feszültsége $12\unit{V}$. a) Mekkora áram folyik az új tekercsen? b) Elég erős-e így a zár? c) Legalább mekkora feszültség kellene? (A menetszám × áramerősség szorzattal számolj!)</p>
+  <div class="check" data-answer="0.667" data-tol="1%" data-unit="\mathrm{A}" data-label="\text{a)}\ I ="></div>
+  <div class="check" data-answer="14.4" data-tol="1%" data-unit="\mathrm{V}" data-label="\text{c)}\ U ="></div>
+  <details class="hint"><p>a) <a href="../L1/L1-elek-03-ellenallas-ohm-torveny.html">Ohm törvénye</a>: $I = U/R$. b) Hasonlítsd össze a menetszám × áramerősség szorzatot a régi tekercsével. c) Mekkora áram kell a $750$ menethez, és ehhez mekkora feszültség?</p></details>
+  <details class="solution">
+    <p>a) $I = \dfrac{U}{R} = \dfrac{12\unit{V}}{18\unit{\Omega}} \approx 0{,}67\unit{A}$.</p>
+    <p>b) A régi tekercs szorzata $300 \cdot 2\unit{A} = 600\unit{A}$. Az újé $750 \cdot 0{,}67\unit{A} \approx 500\unit{A}$. Ez kevesebb, tehát a zár <b>nem elég erős</b>.</p>
+    <p>c) A $600\unit{A}$ szorzathoz $750 \cdot I = 600\unit{A}$, vagyis $I = 600\unit{A} : 750 = 0{,}8\unit{A}$ kell. Ehhez Ohm törvénye szerint $U = R\cdot I = 18\unit{\Omega} \cdot 0{,}8\unit{A} = 14{,}4\unit{V}$ feszültség kell.</p>
+  </details>
+</div>
+
+<div class="exercise" data-difficulty="5" data-title="A tekercs mint iránytű">
+  <p>Egy vasmag nélküli tekercset vízszintesen, a közepénél fogva cérnára függesztünk úgy, hogy szabadon foroghasson, és a vezetékeit egy telephez kötjük. a) Mi történik az áram bekapcsolásakor? b) Mi történik, ha felcseréljük a telep pólusait? c) Egy rúdmágnes északi pólusát közelítjük a tekercs egyik végéhez, és az a vég elfordul a mágnestől. Milyen pólus van a tekercs ezen végén?</p>
+  <details class="hint"><p>Az áramot vezető tekercs úgy viselkedik, mint egy rúdmágnes. Mit csinál egy szabadon felfüggesztett rúdmágnes?</p></details>
+  <details class="solution">
+    <p>a) Az árammal átjárt tekercs mágnesként viselkedik, ezért úgy fordul be, mint egy iránytű: a tengelye észak–déli irányba áll, az északi pólusa észak felé mutat. (Ehhez könnyű, jól forgó tekercs és elég nagy áram kell.)</p>
+    <p>b) A tekercs pólusai felcserélődnek: a tekercs megfordul, a másik vége fordul észak felé.</p>
+    <p>c) A tekercs vége eltávolodik a mágnes északi pólusától: taszítják egymást. Taszítani csak egynemű pólus tud, ezért ez a vég is <b>északi pólus</b>.</p>
+  </details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

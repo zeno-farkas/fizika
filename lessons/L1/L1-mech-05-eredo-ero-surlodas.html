@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Több erő együttes hatása, súrlódás</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvények a lecke ábráihoz.
+// hu(x, d): szám tizedesvesszővel, TeX-hez (2{,}5); huTxt: sima szöveghez (2,5).
+window.hu = (x, d = 0) => x.toFixed(d).replace('.', '{,}');
+window.huTxt = (x, d = 0) => x.toFixed(d).replace('.', ',');
+// kis kocsi: c = a kocsi alja közepén, w szélesség
+window.cart = (f, c, w, o = {}) => {
+  f.rect([c[0] - w / 2, c[1] + 0.3], w, o.h || 0.5, { fill: o.fill || 'gray', fillOpacity: 0.25, width: 1.6 });
+  for (const dx of [-w / 2 + 0.4, w / 2 - 0.4]) f.circle([c[0] + dx, c[1] + 0.18], 0.18, { fill: 'fill', width: 1.5 });
+};
+</script>
+</head>
+<body data-lesson="L1-mech-05-eredo-ero-surlodas">
+<article class="lesson">
+
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>Egy testre ritkán hat egyetlen erő. A szánkót húzza a barátod, de a hó fékezi; a lámpát lefelé húzza a Föld, felfelé tartja a zsinór. Az <a href="L1-mech-04-kolcsonhatas-ero.html">előző leckében</a> megismertük az erőt és a tehetetlenséget; most azt nézzük meg, mi történik, ha <em>egyszerre több erő</em> hat egy testre. Megtanuljuk:</p>
+<ul>
+  <li>hogyan számítjuk ki az egy egyenesbe eső erők <strong>eredőjét</strong>,</li>
+  <li>mikor van egy test <strong>egyensúlyban</strong>, és miért nem kell erő ahhoz, hogy egy test egyenes vonalban, egyenletesen mozogjon,</li>
+  <li>hogyan változtatja meg az eredő erő a test <strong>mozgásállapotát</strong>,</li>
+  <li>mi a <strong>tapadási</strong> és a <strong>csúszási súrlódás</strong>, és hogyan mérjük őket,</li>
+  <li>mitől függ a súrlódás és a <strong>közegellenállás</strong>.</li>
+</ul>
+</section>
+
+<section>
+<h2>Az eredő erő</h2>
+<p>Anna és Bence egy szánkót húz kötéllel a nagyon sima jégen (a jég fékezésétől most eltekintünk). Ha ugyanarra húzzák, a szánkó könnyen meglódul; ha ellentétes irányba, arra indul el, amerre az erősebb húzza. A két erő együttes hatását egyetlen erővel helyettesíthetjük.</p>
+<div class="box def" data-title="Eredő erő">
+<p>Ha egy testre több erő hat, akkor az az egyetlen erő, amelyik a testre <strong>ugyanolyan hatással</strong> volna, mint az összes erő együtt, az erők <strong>eredője</strong> (eredő erő). Jele: $F_\text{e}$.</p>
+</div>
+
+<h3>Egy irányba mutató erők</h3>
+<p>Ha az erők egy egyenesbe esnek, és <strong>ugyanarra</strong> mutatnak, az eredő nagysága az erők <strong>összege</strong>, iránya ugyanaz, mint az erőké:</p>
+$$F_\text{e} = F_1 + F_2.$$
+<p>Erőnyilakkal: a második erő nyilát az első nyíl hegyéhez illesztjük. Az eredő nyila az első nyíl elejétől a második nyíl hegyéig tart.</p>
+
+<h3>Ellentétes irányú erők</h3>
+<p>Ha a két erő <strong>ellentétes</strong> irányú, az eredő nagysága a két erő <strong>különbsége</strong> (a nagyobbikból vonjuk ki a kisebbet), iránya a <strong>nagyobbik</strong> erő iránya:</p>
+$$F_\text{e} = F_\text{nagyobb} - F_\text{kisebb}.$$
+<p>Ha a két erő egyenlő nagyságú, az eredő <strong>nulla</strong>: a két erő kioltja egymás hatását.</p>
+
+<figure class="fig" id="f-eredo"><figcaption>1. ábra. Anna (<span style="color:var(--fig-red)">piros</span>) és Bence (<span style="color:var(--fig-blue)">kék</span>) húzza a szánkót. Lent a két erőnyilat egymás után illesztettük; az eredő (<span style="color:var(--fig-green)">zöld</span>) az első nyíl elejétől a második hegyéig tart. Állítsd be az erőket és Bence irányát! Lépték: 1 kocka ↔ 10 N.</figcaption></figure>
+<script>
+Fig.make('#f-eredo', { x: [-7.6, 12.6], y: [-2.6, 4.4], width: 600,
+  params: { F1: { min: 0, max: 50, value: 30, step: 5, label: 'F_\\text{Anna}', unit: 'N' },
+            F2: { min: 0, max: 50, value: 20, step: 5, label: 'F_\\text{Bence}', unit: 'N' },
+            d: { min: 0, max: 1, value: 1, step: 1, label: '\\text{Bence}', format: v => v ? 'balra húz' : 'jobbra húz' } } }, (f, p) => {
+  const k = 0.1, a = p.F1 * k, b = (p.d ? -1 : 1) * p.F2 * k;   // jobbra pozitív
+  // rács (1 kocka = 10 N) az összeillesztéshez
+  for (let x = -7; x <= 12; x++) f.line([x, -1.5], [x, 1.5], { color: 'grid', width: 1 });
+  for (const y of [-1.5, -0.5, 0.5, 1.5]) f.line([-7, y], [12, y], { color: 'grid', width: 1 });
+  // jég és szánkó (rakománnyal)
+  f.ground([-7.6, 2.0], [12.6, 2.0], { color: 'teal' });
+  f.polyline([[-1.6, 2.05], [1.5, 2.05], [1.85, 2.4]], { width: 2.2 });
+  f.line([-0.9, 2.05], [-0.9, 2.3], { width: 1.6 }); f.line([0.9, 2.05], [0.9, 2.3], { width: 1.6 });
+  f.rect([-1.3, 2.3], 2.6, 1.4, { fill: 'brown', fillOpacity: 0.3, width: 1.6 });
+  // kötelek és erők a szánkón (Anna mindig jobbra húz)
+  const yA = p.d ? 3.0 : 3.4, yB = p.d ? 3.0 : 2.6, xe = 10.2;
+  f.line([1.3, yA], [xe, yA], { color: 'brown', width: 1.3 });
+  if (p.d) f.line([-1.3, yB], [-7.3, yB], { color: 'brown', width: 1.3 });
+  else f.line([1.3, yB], [xe, yB], { color: 'brown', width: 1.3 });
+  if (a > 0) f.arrow([1.3, yA], [1.3 + a, yA], { color: 'red', width: 3.2 });
+  const xB = p.d ? -1.3 : 1.3;
+  if (p.F2 > 0) f.arrow([xB, yB], [xB + b, yB], { color: 'blue', width: 3.2 });
+  f.text([xe, yA], '\\text{Anna}', { anchor: 'e', size: 15, offset: 5 });
+  if (p.d) f.text([-7.3, yB], '\\text{Bence}', { anchor: 'ne', size: 15, offset: 4 });
+  else f.text([xe, yB], '\\text{Bence}', { anchor: 'e', size: 15, offset: 5 });
+  // összeillesztés: Anna nyila, utána Bence nyila, alatta az eredő
+  const y1 = 1.0, y2 = 0.0, ye = -1.0;
+  f.line([0, -1.5], [0, 1.5], { color: 'muted', width: 1.2, dash: '4 3' });
+  if (a > 0) f.arrow([0, y1], [a, y1], { color: 'red', width: 3 });
+  if (p.F2 > 0) f.arrow([a, y2], [a + b, y2], { color: 'blue', width: 3 });
+  if (a > 0 && p.F2 > 0) f.line([a, y1], [a, y2], { color: 'muted', width: 1, dash: '2 3' });
+  const e = a + b;
+  if (Math.abs(e) > 1e-9) f.arrow([0, ye], [e, ye], { color: 'green', width: 3.6 });
+  else f.point([0, ye], { r: 5, color: 'green' });
+  const E = Math.round(Math.abs(e) / k);
+  const dir = e > 1e-9 ? '\\text{, jobbra}' : e < -1e-9 ? '\\text{, balra}' : '\\quad\\text{(egyensúly)}';
+  f.text([-7.4, -2.1], 'F_\\text{e} = ' + E + '\\unit{N}' + dir, { anchor: 'e', size: 16, color: 'green', offset: 0 });
+});
+</script>
+
+<div class="box example" data-title="Kötélhúzás a szánkóért">
+<p>Anna 30 N erővel húzza jobbra a szánkót. Mekkora és milyen irányú az eredő erő, ha Bence a) ugyancsak jobbra húzza 20 N erővel; b) balra húzza 20 N erővel; c) balra húzza 45 N erővel?</p>
+<p><strong>Megoldás.</strong></p>
+<p>a) A két erő egy irányba mutat, összeadjuk: $F_\text{e} = 30\unit{N} + 20\unit{N} = 50\unit{N}$, jobbra.</p>
+<p>b) A két erő ellentétes irányú, kivonjuk: $F_\text{e} = 30\unit{N} - 20\unit{N} = 10\unit{N}$. Az irány a nagyobbik erőé, Annáé: jobbra.</p>
+<p>c) Most Bence húz erősebben: $F_\text{e} = 45\unit{N} - 30\unit{N} = 15\unit{N}$, balra.</p>
+<p>Próbáld ki mindhárom esetet az 1. ábrán!</p>
+</div>
+
+<h3>Kettőnél több erő</h3>
+<p>Ha több erő hat egy egyenes mentén, <strong>összeadjuk</strong> az egyik irányba mutató erőket, majd a másik irányba mutatókat; a két összeg különbsége az eredő, iránya a nagyobbik összegé.</p>
+
+<div class="box example" data-title="Kutyaszán">
+<p>Egy szánt két kutya húz előre, 120 N és 90 N erővel. A hó 50 N erővel fékezi, és a szánon ülő, a lábával fékező gyerek további 40 N-nal. Mekkora az eredő erő?</p>
+<p><strong>Megoldás.</strong> Előre: $120\unit{N} + 90\unit{N} = 210\unit{N}$. Hátra: $50\unit{N} + 40\unit{N} = 90\unit{N}$. Az eredő $F_\text{e} = 210\unit{N} - 90\unit{N} = 120\unit{N}$, előre: a négy erő úgy hat, mintha egyetlen 120 N-os erő húzná a szánt (2. ábra).</p>
+</div>
+
+<figure class="fig" id="f-kutyaszan"><figcaption>2. ábra. A kutyaszánra ható négy erő: a kutyák húzása (<span style="color:var(--fig-red)">piros</span>), a hó és a gyerek fékezése (<span style="color:var(--fig-blue)">kék</span>). Lent a nyilakat egymás után illesztettük: előre 210 N, onnan vissza 90 N. Az eredő (<span style="color:var(--fig-green)">zöld</span>) 120 N, előre. Lépték: 1 kocka ↔ 20 N.</figcaption></figure>
+<script>
+Fig.make('#f-kutyaszan', { x: [-5.2, 9.4], y: [-1.9, 4.6], width: 560 }, f => {
+  const k = 0.05;                                   // 1 egység ↔ 20 N
+  // rács az összeillesztéshez
+  for (let x = -3; x <= 8; x++) f.line([x, -1.5], [x, 1.5], { color: 'grid', width: 1 });
+  for (const y of [-1.5, -0.5, 0.5, 1.5]) f.line([-3, y], [8, y], { color: 'grid', width: 1 });
+  // hó és szán
+  const yg = 2.6;
+  f.ground([-5.2, yg], [9.4, yg], { color: 'teal' });
+  f.polyline([[-1.6, yg + 0.05], [1.5, yg + 0.05], [1.85, yg + 0.4]], { width: 2.2 });
+  f.line([-0.9, yg + 0.05], [-0.9, yg + 0.3], { width: 1.6 }); f.line([0.9, yg + 0.05], [0.9, yg + 0.3], { width: 1.6 });
+  f.rect([-1.3, yg + 0.3], 2.6, 1.2, { fill: 'brown', fillOpacity: 0.3, width: 1.6 });
+  // a szánra ható erők
+  f.arrow([1.3, 3.85], [1.3 + 120 * k, 3.85], { color: 'red', width: 3 });
+  f.text([1.3 + 120 * k, 3.85], '120\\unit{N}', { anchor: 'e', size: 14, color: 'red', offset: 6 });
+  f.arrow([1.3, 3.25], [1.3 + 90 * k, 3.25], { color: 'red', width: 3 });
+  f.text([1.3 + 90 * k, 3.25], '90\\unit{N}', { anchor: 'e', size: 14, color: 'red', offset: 6 });
+  f.arrow([-1.3, 3.75], [-1.3 - 40 * k, 3.75], { color: 'blue', width: 3 });
+  f.text([-1.3 - 40 * k, 3.75], '40\\unit{N}', { anchor: 'w', size: 14, color: 'blue', offset: 6 });
+  f.arrow([-1.6, yg + 0.05], [-1.6 - 50 * k, yg + 0.05], { color: 'blue', width: 3 });
+  f.text([-1.6 - 25 * k, yg + 0.05], '50\\unit{N}', { anchor: 'n', size: 14, color: 'blue', offset: 6 });
+  // összeillesztés: előre 120 + 90, onnan vissza 50 + 40
+  const x0 = -3, y1 = 1.0, y2 = 0.0, ye = -1.0;
+  const a = x0 + 120 * k, b = a + 90 * k, c = b - 50 * k, d = c - 40 * k;
+  f.line([x0, -1.5], [x0, 1.5], { color: 'muted', width: 1.2, dash: '4 3' });
+  f.arrow([x0, y1], [a, y1], { color: 'red', width: 3 });
+  f.arrow([a, y1], [b, y1], { color: 'red', width: 3 });
+  f.text([(x0 + a) / 2, y1], '120\\unit{N}', { anchor: 'n', size: 14, color: 'red', offset: 4, bg: true });
+  f.text([(a + b) / 2, y1], '90\\unit{N}', { anchor: 'n', size: 14, color: 'red', offset: 4, bg: true });
+  f.line([b, y1], [b, y2], { color: 'muted', width: 1, dash: '2 3' });
+  f.arrow([b, y2], [c, y2], { color: 'blue', width: 3 });
+  f.arrow([c, y2], [d, y2], { color: 'blue', width: 3 });
+  f.text([(b + c) / 2, y2], '50\\unit{N}', { anchor: 's', size: 14, color: 'blue', offset: 4, bg: true });
+  f.text([(c + d) / 2, y2], '40\\unit{N}', { anchor: 's', size: 14, color: 'blue', offset: 4, bg: true });
+  f.line([d, y2], [d, ye], { color: 'muted', width: 1, dash: '2 3' });
+  f.arrow([x0, ye], [d, ye], { color: 'green', width: 3.6 });
+  f.text([d, ye], 'F_\\text{e} = 120\\unit{N}\\text{, előre}', { anchor: 'e', size: 15, color: 'green', offset: 8, bg: true });
+});
+</script>
+
+<div class="box warn">
+<p><strong>„Az eredő egy újabb erő, amely a többi mellett hat.”</strong> Nem! A kutyaszánra nem öt erő hat. Az eredő csak „összefoglalja” a négy valódi erőt: megmondja, mekkora <em>lenne</em> az az egyetlen erő, amely helyettesíthetné őket.</p>
+</div>
+</section>
+
+<section>
+<h2>Egyensúly</h2>
+<h3>Nyugvó test</h3>
+<p>Egy könyv fekszik az asztalon. A Föld lefelé húzza a <a href="L1-mech-04-kolcsonhatas-ero.html">gravitációs erővel</a>, mégsem esik le, mert az asztal felfelé nyomja. Azt az erőt, amellyel az alátámasztás (asztal, padló, talaj) felfelé nyomja a rajta lévő testet, <strong>tartóerőnek</strong> nevezzük, jele $F_\text{t}$.</p>
+
+<figure class="fig" id="f-konyv"><figcaption>3. ábra. A könyvre két erő hat: a Föld lefelé húzza ($F_\text{g}$, <span style="color:var(--fig-red)">piros</span>), az asztal felfelé nyomja ($F_\text{t}$, <span style="color:var(--fig-blue)">kék</span>). A két erő egyenlő nagyságú és ellentétes irányú, ezért az eredőjük nulla: a könyv egyensúlyban van. Lépték: 1 kocka ↔ 1 N.</figcaption></figure>
+<script>
+Fig.make('#f-konyv', { x: [-4.6, 4.6], y: [-3.2, 3.6], width: 440 }, f => {
+  // rács (fél egység = 1 kocka ↔ 1 N) az erők mögött
+  for (let x = -2; x <= 2.001; x += 0.5) f.line([x, -2.5], [x, 3.0], { color: 'grid', width: 1 });
+  for (let y = -2.5; y <= 3.001; y += 0.5) f.line([-2, y], [2, y], { color: 'grid', width: 1 });
+  f.ground([-4.6, -3.0], [4.6, -3.0]);
+  f.rect([-3.6, -0.3], 7.2, 0.3, { fill: 'brown', fillOpacity: 0.35, width: 1.6 });
+  f.rect([-3.4, -3.0], 0.3, 2.7, { fill: 'brown', fillOpacity: 0.35, width: 1.4 });
+  f.rect([3.1, -3.0], 0.3, 2.7, { fill: 'brown', fillOpacity: 0.35, width: 1.4 });
+  f.box([0, 0.5], 3.0, 1.0, { fill: 'green', fillOpacity: 0.3 });
+  // a könyvre ható két erő (6 N-os könyv, 1 egység ↔ 2 N, vagyis fél egység ↔ 1 N)
+  f.point([0.5, 0.5], { r: 4, color: 'red' });
+  f.arrow([0.5, 0.5], [0.5, -2.5], { color: 'red', width: 3 });
+  f.text([0.5, -2.5], 'F_\\text{g} = 6\\unit{N}', { anchor: 'e', color: 'red', size: 15, offset: 10, bg: true });
+  f.point([-0.5, 0], { r: 4, color: 'blue' });
+  f.arrow([-0.5, 0], [-0.5, 3.0], { color: 'blue', width: 3 });
+  f.text([-0.5, 3.0], 'F_\\text{t} = 6\\unit{N}', { anchor: 'w', color: 'blue', size: 15, offset: 10 });
+  f.text([1.5, 0.5], '\\text{könyv}', { anchor: 'e', size: 13, offset: 4 });
+});
+</script>
+
+<div class="box def" data-title="Egyensúly">
+<p>Egy test <strong>egyensúlyban</strong> van, ha a rá ható erők <strong>eredője nulla</strong>.</p>
+</div>
+<p>Hasonló a mennyezetről lógó lámpa (a zsinór tartja) és az erőmérőre akasztott nehezék (a rugóerő tartja).</p>
+
+<div class="box warn">
+<p><strong>„A gravitációs erő és a tartóerő erő és ellenerő.”</strong> Nem! Mindkettő a <em>könyvre</em> hat, ezért lehet az eredőjük nulla. Az erő és az ellenerő mindig két különböző testre hat (lásd az <a href="L1-mech-04-kolcsonhatas-ero.html">előző leckét</a>): a tartóerő ellenereje a könyv súlya (a könyv nyomja az asztalt), a gravitációs erőé az az erő, amellyel a könyv vonzza a Földet.</p>
+</div>
+
+<h3>Egyenes vonalban egyenletesen mozgó test</h3>
+<p>Egy kerékpáros egyenes, vízszintes úton egyenletesen, mindig $5\unit{m/s}$ sebességgel teker. A hajtott kerék előre viszi a kerékpárt (<strong>hajtóerő</strong>), a levegő és az út fékezi. Mivel a sebesség nem változik, a hajtóerő ugyanakkora, mint a fékező erők együtt: az eredő <strong>nulla</strong>. A mozgó kerékpáros is egyensúlyban van! Ez a <a href="L1-mech-04-kolcsonhatas-ero.html">tehetetlenség törvényéből</a> következik.</p>
+<div class="box law" data-title="Egyensúly és mozgásállapot">
+<p>Ha a testre ható erők eredője nulla, a test <strong>mozgásállapota nem változik</strong>: a nyugvó test nyugalomban marad, a mozgó test egyenes vonalú egyenletes mozgással halad tovább.</p>
+<p>És fordítva: ha egy test nyugszik vagy egyenes vonalú egyenletes mozgással halad, akkor a rá ható erők eredője nulla.</p>
+<p>Vigyázz: a kanyarodó autó vagy a körhinta hiába mozog egyenletesen, nincs egyensúlyban, mert a mozgás iránya változik: ehhez is erő kell.</p>
+</div>
+
+<div class="box warn">
+<p><strong>„Ha a test mozog, a mozgás irányába nagyobb erőnek kell hatnia.”</strong> Nem! Egyenes vonalú egyenletes mozgáshoz <em>nem kell</em> előre mutató eredő erő. A kerékpárost csak a fékező erők miatt kell hajtani; nélkülük hajtás nélkül is haladna tovább, mint az űrszonda a világűrben.</p>
+</div>
+
+<h3>Az eredő erő megváltoztatja a mozgásállapotot</h3>
+<p>Mi történik, ha az eredő <em>nem</em> nulla? Ekkor a test mozgásállapota megváltozik, mégpedig az eredő irányától függően:</p>
+<ul>
+<li>ha az eredő a mozgás irányába mutat, a test <strong>gyorsul</strong> (sebessége nő),</li>
+<li>ha a mozgással ellentétes irányba, a test <strong>lassul</strong> (és ha elég sokáig hat, megáll),</li>
+<li>ha a test áll, akkor az eredő irányába <strong>elindul</strong>.</li>
+</ul>
+<p>Minél nagyobb az eredő, annál gyorsabban változik a sebesség, vagyis annál nagyobb a <a href="L1-mech-03-valtozo-mozgas.html">gyorsulás</a>. Ugyanakkora eredő a nagyobb tömegű testnek kisebb gyorsulást ad, mert nagyobb a tehetetlensége.</p>
+
+<figure class="fig" id="f-kocsi"><figcaption>4. ábra. Egy 25 kg-os, $2\unit{m/s}$ sebességgel guruló kiskocsit előre húzunk (<span style="color:var(--fig-red)">piros</span>), a fékező erők hátra hatnak (<span style="color:var(--fig-blue)">kék</span>). Állítsd be a két erőt, és figyeld a <a href="L1-mech-03-valtozo-mozgas.html">sebesség–idő grafikont</a>! Minél nagyobb az eredő, annál meredekebb.</figcaption></figure>
+<script>
+Fig.make('#f-kocsi', { x: [-1.6, 10.6], y: [-1.1, 10.4], width: 540,
+  params: { Fh: { min: 0, max: 60, value: 40, step: 5, label: 'F_\\text{húzó}', unit: 'N' },
+            Ff: { min: 10, max: 50, value: 25, step: 5, label: 'F_\\text{fék}', unit: 'N' } } }, (f, p) => {
+  const m = 25, v0 = 2, Fe = p.Fh - p.Ff, acc = Fe / m;
+  // kocsi és erők
+  const yc = 7.4, xc = 4.6, k = 1 / 20;
+  f.ground([-1.6, yc], [10.6, yc]);
+  cart(f, [xc, yc], 2.6, { h: 0.6 });
+  f.box([xc - 0.4, yc + 1.25], 1.0, 0.7, { fill: 'brown', fillOpacity: 0.35 });
+  f.box([xc + 0.6, yc + 1.15], 0.8, 0.5, { fill: 'brown', fillOpacity: 0.35 });
+  if (p.Fh > 0) f.arrow([xc + 1.3, yc + 0.6], [xc + 1.3 + k * p.Fh, yc + 0.6], { color: 'red', width: 3 });
+  f.arrow([xc - 1.3, yc + 0.6], [xc - 1.3 - k * p.Ff, yc + 0.6], { color: 'blue', width: 3 });
+  if (p.Fh > 0) f.text([xc + 1.3 + k * p.Fh, yc + 0.6], p.Fh + '\\unit{N}', { anchor: 'n', size: 14, color: 'red', offset: 8 });
+  f.text([xc - 1.3 - k * p.Ff, yc + 0.6], p.Ff + '\\unit{N}', { anchor: 'n', size: 14, color: 'blue', offset: 8 });
+  const verdict = Fe > 0 ? '\\text{gyorsul}' : Fe < 0 ? '\\text{lassul, majd megáll}' : '\\text{egyenletesen halad}';
+  f.text([-1.4, 9.8], 'F_\\text{e} = ' + Math.abs(Fe) + '\\unit{N}' + (Fe > 0 ? '\\text{ előre}' : Fe < 0 ? '\\text{ hátra}' : '') + '\\;\\Rightarrow\\;' + verdict, { anchor: 'e', size: 15, color: 'green', offset: 0 });
+  // v–t grafikon
+  f.axes({ xticks: 1, yticks: 1, grid: true, xlabel: 't\\,(\\mathrm{s})', ylabel: 'v\\,(\\mathrm{m/s})', xrange: [-0.3, 10.3], yrange: [-0.3, 6.6] });
+  const tEnd = Fe > 0 ? Math.min(9.6, (6.2 - v0) / acc) : 9.6;   // a grafikon a rács tetejéig tart
+  f.plot(t => Math.max(0, v0 + acc * t), { domain: [0, tEnd], color: 'blue', width: 2.6, samples: 400 });
+});
+</script>
+
+<p>Figyeld meg: ha a húzóerő ugyanakkora, mint a fékező erő, a kocsi egyenletesen halad, <em>nem áll meg</em>, pedig az eredő nulla.</p>
+</section>
+
+<section>
+<h2>A súrlódás</h2>
+<p>Próbáltál már egy nehéz szekrényt eltolni? Először meg sem mozdul. Egyre erősebben tolod, egyszer csak megcsúszik – és onnantól kicsit könnyebb tolni. A szekrényt a padló <strong>súrlódása</strong> tartja vissza.</p>
+<p>A <strong>súrlódási erő</strong> két egymáshoz nyomódó felület között lép fel, a felületek mentén. A testre ható súrlódási erő azzal az iránnyal ellentétes, amerre a test a felületen elcsúszik (vagy elcsúszna).</p>
+
+<h3>Mérjük meg!</h3>
+<div class="box experiment" data-title="Fahasáb és erőmérő">
+<p>Tegyünk egy 400 g-os fahasábot (súlya 4 N) egy vízszintes asztalra, és akasszunk bele egy rugós erőmérőt! Az erőmérővel vízszintesen húzzuk a hasábot – először nagyon gyengén, aztán egyre erősebben –, és figyeljük, mit mutat.</p>
+</div>
+<p>Ezt tapasztaljuk:</p>
+<ul>
+<li>Amíg gyengén húzzuk, a hasáb <strong>nem mozdul</strong>: egyensúlyban van, tehát ugyanakkora erő hat rá visszafelé. Ez a <strong>tapadási súrlódási erő</strong>.</li>
+<li>Ennek van egy <strong>legnagyobb értéke</strong>, ennél a hasábnál 2 N. Ha ennél erősebben húzunk, a hasáb <strong>megcsúszik</strong>.</li>
+<li>Csúszás közben az erőmérő <strong>kevesebbet</strong> mutat: a hasáb 1,2 N-nal egyenletesen húzható. Ekkora a <strong>csúszási súrlódási erő</strong>.</li>
+</ul>
+
+<figure class="fig" id="f-hasab"><figcaption>5. ábra. Vízszintesen húzott fahasáb: a húzóerő (<span style="color:var(--fig-red)">piros</span>) és a súrlódási erő (<span style="color:var(--fig-blue)">kék</span>). Állítsd be a húzóerőt, és azt, hogy a hasáb kezdetben áll vagy már csúszik!</figcaption></figure>
+<script>
+Fig.make('#f-hasab', { x: [-1.4, 14.6], y: [-3.4, 3.0], width: 600,
+  params: { F: { min: 0, max: 3, value: 1.5, step: 0.1, label: 'F_\\text{húzó}', unit: 'N', format: v => huTxt(v, 1) },
+            m: { min: 0, max: 1, value: 0, step: 1, label: '\\text{a hasáb}', format: v => v ? 'már csúszik' : 'kezdetben áll' } } }, (f, p) => {
+  const F = Math.round(p.F * 10) / 10, k = 1.5, Ftap = 2, Fcs = 1.2;
+  // asztal
+  f.rect([-1.4, -0.6], 16, 0.6, { fill: 'brown', fillOpacity: 0.25, width: 1.6, color: 'brown' });
+  // hasáb
+  const c = [2.6, 0.7];
+  f.box(c, 2.6, 1.4, { fill: 'orange', fillOpacity: 0.35 });
+  f.text(c, '4\\unit{N}', { size: 13 });
+  // zsinór és rugós erőmérő (0…3 N skála; a rugó a ház jobb végéhez rögzített, a húzórúd balra kicsúszik)
+  const x1 = 3.9, xm = 9.3, y = 0.7, s0 = xm + 3.7, ds = 1.0;   // s0: a 0 N jel helye; 1 N ↔ 1 egység balra
+  const Fr = Math.round(p.F * 10) / 10, xp = s0 - ds * Fr;       // mutató helye
+  f.line([x1, y], [xm - 0.3, y], { color: 'brown', width: 1.4 });
+  f.rect([xm, y - 0.45], 4.2, 0.9, { fill: 'fill', width: 1.6 });
+  for (let v = 0; v <= 3.001; v += 0.5) {
+    const xx = s0 - ds * v;
+    f.line([xx, y + 0.45], [xx, y + (v % 1 ? 0.28 : 0.18)], { width: 1 });
+    if (v % 1 === 0) f.text([xx, y + 0.45], String(v), { anchor: 'n', size: 13, offset: 3 });
+  }
+  f.text([xm + 4.2, y + 0.45], '\\mathrm{N}', { anchor: 'ne', size: 13, offset: 3 });
+  f.spring([xm + 4.1, y], [xp, y], { coils: 6, amp: 0.2, lead: 0.1, color: 'muted', width: 1.2 });
+  f.line([xm - 0.3, y], [xp, y], { width: 1.8 });                 // húzórúd
+  f.line([xp, y - 0.38], [xp, y + 0.25], { color: 'red', width: 2.4 });
+  f.line([xm + 4.2, y], [xm + 4.9, y], { width: 1.8 });
+  f.circle([xm + 5.05, y], 0.15, { width: 1.6 });
+  // állapot
+  let Fs, moving, txt;
+  if (!p.m) {
+    if (F <= Ftap + 1e-9) { Fs = F; moving = false; }
+    else { Fs = Fcs; moving = true; }
+  } else { Fs = Fcs; moving = true; }
+  const Fe = F - Fs;
+  // erők
+  if (F > 0) f.arrow([x1, y], [x1 + k * F, y], { color: 'red', width: 3.2 });
+  if (Fs > 0) f.arrow([c[0], -0.02], [c[0] - k * Fs, -0.02], { color: 'blue', width: 3.2 });
+  if (F > 0) f.text([x1 + k * F, y], hu(F, 1) + '\\unit{N}', { anchor: 'n', size: 14, color: 'red', offset: 8 });
+  if (Fs > 0) f.text([c[0] - k * Fs / 2, -0.3], hu(Fs, 1) + '\\unit{N}', { anchor: 's', size: 14, color: 'blue', offset: 6, bg: true });
+  // mozgásjel
+  if (moving) {
+    f.arrow([1.6, 2.15], [3.6, 2.15], { color: 'muted', width: 1.8, dash: '5 3' });
+    f.text([3.6, 2.15], '\\text{csúszik}', { anchor: 'e', size: 13, color: 'muted' });
+  }
+  if (!moving) txt = ['\\text{A hasáb áll. Tapadási súrlódás: }' + hu(Fs, 1) + '\\unit{N}', '\\text{Eredő: } 0 \\text{ (egyensúly)}'];
+  else if (!p.m) txt = ['\\text{Megcsúszott! Csúszási súrlódás: } 1{,}2\\unit{N}', '\\text{Eredő: }' + hu(Fe, 1) + '\\unit{N} \\text{ előre} \\Rightarrow \\text{gyorsul}'];
+  else if (Math.abs(Fe) < 1e-9) txt = ['\\text{Csúszási súrlódás: } 1{,}2\\unit{N}', '\\text{Eredő: } 0 \\Rightarrow \\text{egyenletesen csúszik}'];
+  else if (Fe > 0) txt = ['\\text{Csúszási súrlódás: } 1{,}2\\unit{N}', '\\text{Eredő: }' + hu(Fe, 1) + '\\unit{N} \\text{ előre} \\Rightarrow \\text{gyorsul}'];
+  else txt = ['\\text{Csúszási súrlódás: } 1{,}2\\unit{N}', '\\text{Eredő: }' + hu(-Fe, 1) + '\\unit{N} \\text{ hátra} \\Rightarrow \\text{lassul, megáll}'];
+  f.text([-1.2, -1.75], txt[0], { anchor: 'e', size: 15, offset: 0 });
+  f.text([-1.2, -2.75], txt[1], { anchor: 'e', size: 15, color: 'green', offset: 0 });
+});
+</script>
+
+<p>Ha az erőmérő mutatóját végig figyeljük, ilyen grafikont kapunk:</p>
+
+<figure class="fig" id="f-surlido"><figcaption>6. ábra. Az erőmérő által mutatott erő az idő függvényében. 8 másodpercig egyre erősebben húzunk, a hasáb áll (tapadás). 2 N-nál megcsúszik, ezután egyenletesen húzzuk: az erőmérő kb. 1,2 N-t mutat (csúszás).</figcaption></figure>
+<script>
+Fig.make('#f-surlido', { x: [-1.0, 12.8], y: [-0.45, 2.85], width: 560, height: 330 }, f => {
+  f.axes({ xticks: 2, yticks: 0.5, grid: true, xlabel: 't\\,(\\mathrm{s})', ylabel: 'F\\,(\\mathrm{N})', xrange: [-0.2, 12.5], yrange: [-0.1, 2.75] });
+  const g = t => t <= 8 ? 0.25 * t : t < 8.25 ? 2 - (t - 8) / 0.25 * 0.8 : 1.2 + 0.05 * Math.sin(5 * t) + 0.03 * Math.sin(11 * t);
+  f.plot(g, { domain: [0, 12], color: 'red', width: 2.6, samples: 600 });
+  f.line([0, 2], [11.8, 2], { color: 'muted', width: 1.3, dash: '6 4' });
+  f.line([0, 1.2], [11.8, 1.2], { color: 'muted', width: 1.3, dash: '6 4' });
+  f.text([8, 2], 'F_\\text{tap, max} = 2\\unit{N}', { anchor: 'n', size: 14, offset: 8, bg: true });
+  f.text([10.2, 1.25], 'F_\\text{cs} = 1{,}2\\unit{N}', { anchor: 'n', size: 14, offset: 8, bg: true });
+  f.text([4, 0.55], '\\text{tapadás}', { anchor: 'c', size: 14, color: 'blue', bg: true });
+  f.text([10.2, 0.55], '\\text{csúszás}', { anchor: 'c', size: 14, color: 'blue', bg: true });
+  f.line([8.1, 0], [8.1, 2.4], { color: 'blue', width: 1.2, dash: '3 3' });
+});
+</script>
+
+<div class="box def" data-title="Tapadási és csúszási súrlódás">
+<p>A <strong>tapadási súrlódási erő</strong> az egymáshoz képest nyugvó felületek között lép fel, és megakadályozza a megcsúszást. Éppen akkora, amekkora a nyugalomhoz kell, de legfeljebb $F_\text{tap, max}$. Ha ennél nagyobb erő húzza a testet, megcsúszik.</p>
+<p>A <strong>csúszási súrlódási erő</strong> ($F_\text{cs}$) az egymáson elcsúszó felületek között lép fel. Csúszás közben nagyjából állandó, és általában <strong>kisebb</strong>, mint $F_\text{tap, max}$.</p>
+<p>Mindkettő a felületek mentén hat, a (lehetséges) elcsúszással ellentétes irányban.</p>
+</div>
+
+<div class="box warn">
+<p><strong>„A súrlódás mindig akkora, mint a legnagyobb értéke.”</strong> Nem! A tapadási súrlódás „alkalmazkodik”: ha a hasábot 0,5 N-nal húzzuk, akkor 0,5 N, ha 1,5 N-nal, akkor 1,5 N. Ha nem húzzuk, akkor <em>nem hat</em> rá súrlódási erő.</p>
+</div>
+
+<h3>Honnan ered a súrlódás?</h3>
+<p>Nagyítóval nézve a simának látszó felületek is egyenetlenek. A kiálló részek egymásba akadnak, és ahol nagyon közel kerülnek, ott a <a href="L1-hotan-01-anyag-reszecskei.html">részecskék vonzzák egymást</a>: az elcsúszáshoz ezeket a kapcsolatokat kell újra meg újra letörni.</p>
+
+<figure class="fig" id="f-mikro"><figcaption>7. ábra. Két felület érintkezése erősen felnagyítva. A kiálló részek egymásba akadnak, és csak néhány pontban érintkeznek igazán. Ha a felső testet jobbra húzzuk, ezek az akadások fékezik.</figcaption></figure>
+<script>
+Fig.make('#f-mikro', { x: [-0.6, 12.6], y: [-2.6, 3.0], width: 540 }, f => {
+  // determinisztikus „érdes” profilok: hegyes csúcsok, eltérő hullámhosszal
+  const tooth = (x, L, ph) => { const u = ((x / L + ph) % 1 + 1) % 1; return 1 - 2 * Math.abs(u - 0.5); };
+  const lo0 = x => 0.32 * tooth(x, 1.3, 0.1) + 0.18 * tooth(x, 0.55, 0.3) + 0.12 * Math.sin(0.9 * x);
+  const up0 = x => -0.30 * tooth(x, 1.1, 0.6) - 0.16 * tooth(x, 0.47, 0.2) + 0.10 * Math.sin(1.3 * x + 1);
+  const N = 480, X = i => 12 * i / N;
+  // a felső testet addig engedjük le, amíg csak néhány csúcs ér össze (azok kicsit „belapulnak”)
+  let gap = Infinity;
+  for (let i = 0; i <= N; i++) gap = Math.min(gap, up0(X(i)) - lo0(X(i)));
+  const lo = [], up = [];
+  for (let i = 0; i <= N; i++) {
+    const x = X(i), l = lo0(x), u = up0(x) - gap - 0.12;
+    const m = u < l ? (l + u) / 2 : null;
+    lo.push([x, m == null ? l : m]); up.push([x, m == null ? u : m]);
+  }
+  f.polygon([[0, -2.2], ...lo, [12, -2.2]], { fill: 'gray', fillOpacity: 0.3, width: 1.6 });
+  f.polygon([[0, 2.0], ...up, [12, 2.0]], { fill: 'orange', fillOpacity: 0.3, width: 1.6 });
+  f.text([6, 1.45], '\\text{a hasáb alja}', { size: 14, bg: true });
+  f.text([6, -1.6], '\\text{az asztal teteje}', { size: 14, bg: true });
+  // érintkezési helyek (ahol a két felület összeér)
+  let inC = false, st = 0;
+  for (let i = 0; i <= N; i++) {
+    const c = up[i][1] - lo[i][1] < 1e-6;
+    if (c && !inC) { inC = true; st = i; }
+    if ((!c || i === N) && inC) { inC = false; const m = Math.round((st + i - 1) / 2); f.point(lo[m], { r: 4, color: 'red' }); }
+  }
+  f.arrow([8.8, 2.55], [11.8, 2.55], { color: 'red', width: 2.4 });
+  f.text([8.8, 2.55], '\\text{húzás}', { anchor: 'w', size: 14, color: 'red', offset: 8 });
+});
+</script>
+</section>
+
+<section>
+<h2>Mitől függ a súrlódás?</h2>
+<h3>A nyomóerő</h3>
+<p>Egy üres dobozt könnyű a padlón tolni, egy könyvekkel telit sokkal nehezebb: minél erősebben nyomódnak egymáshoz a felületek, annál nagyobb a súrlódás.</p>
+<div class="box def" data-title="Nyomóerő">
+<p>A <strong>nyomóerő</strong> az az erő, amellyel a két felület egymást összenyomja; merőleges a felületekre. Jele: $F_\text{ny}$.</p>
+<p>Ha egy test vízszintes asztalon fekszik, és más nem nyomja, nem húzza függőlegesen, akkor a nyomóerő egyenlő a test <strong>súlyával</strong>. Ha nehezéket teszünk rá, a nyomóerő nagyobb lesz.</p>
+</div>
+<p>Mérjük meg! A 4 N-os fahasábra egyre több 2 N-os nehezéket teszünk, és mindig megmérjük, mekkora erővel húzható egyenletesen (ekkor a húzóerő egyenlő a csúszási súrlódással).</p>
+<table>
+<tr><th>rátett nehezékek</th><td>0</td><td>1</td><td>2</td><td>3</td><td>4</td></tr>
+<tr><th>nyomóerő, $F_\text{ny}$ (N)</th><td>4</td><td>6</td><td>8</td><td>10</td><td>12</td></tr>
+<tr><th>csúszási súrlódás, $F_\text{cs}$ (N)</th><td>1,2</td><td>1,8</td><td>2,5</td><td>3,0</td><td>3,6</td></tr>
+</table>
+
+<figure class="fig" id="f-meres"><figcaption>8. ábra. A csúszási súrlódási erő a nyomóerő függvényében (fahasáb fa asztalon). A mért pontok (piros) egy origón átmenő egyenesre esnek (a kis eltérés mérési hiba): a csúszási súrlódás egyenesen arányos a nyomóerővel.</figcaption></figure>
+<script>
+Fig.make('#f-meres', { x: [-1.3, 14.3], y: [-0.55, 4.7], width: 520, height: 340 }, f => {
+  f.axes({ xticks: 2, yticks: 0.5, grid: true, xlabel: 'F_\\text{ny}\\,(\\mathrm{N})', ylabel: 'F_\\text{cs}\\,(\\mathrm{N})', xrange: [-0.3, 14.0], yrange: [-0.15, 4.6] });
+  f.plot(x => 0.3 * x, { domain: [0, 13.2], color: 'blue', width: 2.2 });
+  [[4, 1.2], [6, 1.8], [8, 2.5], [10, 3.0], [12, 3.6]].forEach(q => f.point(q, { r: 5, color: 'red' }));
+  f.text([9, 2.7], '\\text{1 N-ra 0,3 N}', { anchor: 'nw', size: 14, color: 'blue', offset: 12, bg: true });
+});
+</script>
+
+<div class="box law" data-title="A súrlódás és a nyomóerő">
+<p>A csúszási súrlódási erő <strong>egyenesen arányos a nyomóerővel</strong>: kétszer akkora nyomóerőnél kétszer akkora, háromszor akkoránál háromszor akkora. A hányados ugyanannál a két felületnél állandó:</p>
+$$\frac{F_\text{cs}}{F_\text{ny}} = \text{állandó}.$$
+<p>Ez a szám megmutatja, hogy 1 N nyomóerőre hány newton súrlódás jut. A tapadási súrlódás legnagyobb értéke ugyanígy arányos a nyomóerővel.</p>
+</div>
+<p>A mérésünkben a hányados $1{,}2 : 4 = 0{,}3$ (és a többi oszlopban is kb. ennyi). Ebből bármely nyomóerőnél kiszámíthatjuk a súrlódást, <a href="L1-mat-02-aranyossag-grafikon.html">egységre következtetéssel</a>: például 14 N nyomóerőnél $14\cdot 0{,}3\unit{N} = 4{,}2\unit{N}$.</p>
+
+<h3>A felületek anyaga és minősége</h3>
+<p>A súrlódás azon is múlik, milyen anyagok csúsznak egymáson, és milyen a felületük: sima vagy érdes, száraz vagy nedves. Néhány körülbelüli érték:</p>
+<table>
+<tr><th>a két felület</th><th>1 N nyomóerőre jutó csúszási súrlódás</th></tr>
+<tr><td>acél korcsolyaél – jég</td><td>kb. 0,02 N</td></tr>
+<tr><td>fa – nedves hó (sí, szánkó)</td><td>kb. 0,05–0,1 N</td></tr>
+<tr><td>fa – fa</td><td>kb. 0,3 N</td></tr>
+<tr><td>autógumi – nedves aszfalt</td><td>kb. 0,4–0,5 N</td></tr>
+<tr><td>autógumi – száraz aszfalt</td><td>kb. 0,7 N</td></tr>
+</table>
+<p>Ha a felületek közé olajat kenünk, a súrlódás sokszorosan kisebb lesz: az olajréteg elválasztja egymástól az egyenetlenségeket.</p>
+
+<figure class="fig" id="f-felulet"><figcaption>9. ábra. Mekkora erő kell a hasáb egyenletes húzásához? Tegyél nehezékeket a 4 N-os hasábra, és válaszd ki, min húzzuk! Ekkor a húzóerő (<span style="color:var(--fig-red)">piros</span>) egyenlő a csúszási súrlódással (<span style="color:var(--fig-blue)">kék</span>).</figcaption></figure>
+<script>
+(() => {
+  const S = [{ n: 'jégpálya', r: 0.05, c: 'teal' }, { n: 'fa asztal', r: 0.3, c: 'brown' }, { n: 'gumiszőnyeg', r: 0.6, c: 'gray' }];
+  Fig.make('#f-felulet', { x: [-8.6, 8.6], y: [-3.3, 4.0], width: 560,
+    params: { n: { min: 0, max: 4, value: 2, step: 1, label: '\\text{nehezékek}', format: v => v + ' db' },
+              s: { min: 0, max: 2, value: 1, step: 1, label: '\\text{felület}', format: v => S[v].n } } }, (f, p) => {
+    const s = S[p.s], Fny = 4 + 2 * p.n, Fs = s.r * Fny, k = 0.8;
+    f.rect([-8.6, -0.5], 17.2, 0.5, { fill: s.c, fillOpacity: 0.35, width: 1.6 });
+    f.box([0, 0.6], 2.4, 1.2, { fill: 'orange', fillOpacity: 0.35 });
+    f.text([0, 0.6], '4\\unit{N}', { size: 13 });
+    for (let i = 0; i < p.n; i++) {
+      f.box([0, 1.5 + 0.6 * i], 1.4, 0.6, { fill: 'gray', fillOpacity: 0.55 });
+      f.text([0, 1.5 + 0.6 * i], '2\\unit{N}', { size: 12 });
+    }
+    f.arrow([1.2, 0.6], [1.2 + k * Fs, 0.6], { color: 'red', width: 3.2 });
+    f.arrow([0, -0.05], [-k * Fs, -0.05], { color: 'blue', width: 3.2 });
+    f.text([1.2 + k * Fs, 0.6], hu(Fs, Fs * 10 % 1 ? 2 : 1) + '\\unit{N}', { anchor: 'ne', size: 14, color: 'red', offset: 6 });
+    f.text([-k * Fs / 2, -0.5], hu(Fs, Fs * 10 % 1 ? 2 : 1) + '\\unit{N}', { anchor: 's', size: 14, color: 'blue', offset: 5 });
+    const d = Fs * 10 % 1 ? 2 : 1;
+    f.text([-8.4, -1.75], 'F_\\text{ny} = 4\\unit{N} + ' + p.n + '\\cdot 2\\unit{N} = ' + Fny + '\\unit{N}', { anchor: 'e', size: 15, offset: 0 });
+    f.text([-8.4, -2.75], 'F_\\text{cs} = ' + Fny + '\\cdot ' + hu(s.r, 2).replace(/0$/, '') + '\\unit{N} = ' + hu(Fs, d) + '\\unit{N}', { anchor: 'e', size: 15, color: 'blue', offset: 0 });
+  });
+})();
+</script>
+
+<div class="box note">
+<p><strong>Meglepő, de igaz:</strong> a súrlódás (jó közelítéssel) <em>nem függ</em> az érintkező felület nagyságától. A keskenyebb oldalára fordított hasáb ugyanakkora erővel húzható: kisebb felületen érintkezik, de ott erősebben nyomódnak egymáshoz a felületek.</p>
+</div>
+
+<div class="box example" data-title="Egyenletes húzás erőigénye">
+<p>Egy 30 kg-os ládát vízszintesen húzunk a padlón. Csúszás közben minden 1 N nyomóerőre 0,3 N súrlódás jut. Mekkora vízszintes erővel kell húzni, hogy a láda egyenletesen csússzon?</p>
+<p><strong>Megoldás.</strong> A láda súlya (és így a nyomóerő):</p>
+$$F_\text{ny} = G = 30\unit{kg}\cdot 10\unit{\frac{N}{kg}} = 300\unit{N}.$$
+<p>A csúszási súrlódási erő:</p>
+$$F_\text{cs} = 300\cdot 0{,}3\unit{N} = 90\unit{N}.$$
+<p>Egyenletes mozgásnál az eredő nulla, tehát a húzóerő is <strong>90 N</strong>. (Elindítani ennél nagyobb erővel kell, mert a tapadási súrlódás legnagyobb értéke nagyobb.)</p>
+</div>
+
+<h3>Hasznos és káros súrlódás</h3>
+<p>A súrlódás sokszor <strong>hasznos</strong>, nélküle nem is tudnánk élni:</p>
+<ul>
+<li><strong>Járás:</strong> a cipőnk hátrafelé tolja a talajt, a talaj tapadási súrlódással előre tol minket (10. ábra). Jeges úton a talp megcsúszik.</li>
+<li><strong>Járművek:</strong> a kerék a tapadás miatt nem pörög ki, a fék súrlódással lassít.</li>
+<li>A szög, a csavar, a csomó a súrlódás miatt tart; a gyufát súrlódással gyújtjuk meg.</li>
+</ul>
+
+<figure class="fig" id="f-jaras"><figcaption>10. ábra. Járáskor a cipő hátrafelé tolja a talajt (<span style="color:var(--fig-blue)">kék</span>), a talaj ugyanakkora tapadási súrlódással előre tolja a cipőt (<span style="color:var(--fig-red)">piros</span>): erő és ellenerő, ahogy a <a href="L1-mech-04-kolcsonhatas-ero.html">kölcsönhatás törvénye</a> mondja. Itt a súrlódási erő a haladás irányába mutat.</figcaption></figure>
+<script>
+Fig.make('#f-jaras', { x: [-4.6, 5.6], y: [-1.6, 3.3], width: 460 }, f => {
+  // talaj
+  f.rect([-4.6, -1.4], 10.2, 1.4, { fill: 'gray', fillOpacity: 0.25, width: 1.6 });
+  // láb és cipő (az elrugaszkodó hátsó láb)
+  f.line([-0.8, 1.0], [0.5, 3.0], { width: 9, color: 'muted' });
+  f.polygon([[-1.6, 0], [1.2, 0], [1.5, 0.2], [1.4, 0.5], [0.4, 0.65], [-0.3, 1.1], [-1.3, 1.1], [-1.6, 0.6]], { fill: 'brown', fillOpacity: 0.4, width: 1.6 });
+  // erő és ellenerő az érintkezési felületen
+  const c = [0.4, 0];
+  f.arrow([c[0], 0.12], [c[0] + 3, 0.12], { color: 'red', width: 3.2 });
+  f.text([c[0] + 3, 0.12], '\\text{a talaj előre tol}', { anchor: 'n', size: 14, color: 'red', offset: 8, bg: true });
+  f.arrow([c[0], -0.45], [c[0] - 3, -0.45], { color: 'blue', width: 3.2 });
+  f.text([c[0] - 1.5, -0.45], '\\text{a cipő hátratolja a talajt}', { anchor: 's', size: 14, color: 'blue', offset: 6, bg: true });
+  f.point(c, { r: 4 });
+  // haladás iránya
+  f.arrow([1.8, 2.5], [4.6, 2.5], { color: 'muted', width: 2, dash: '5 3' });
+  f.text([3.2, 2.5], '\\text{haladás}', { anchor: 'n', size: 14, color: 'muted', offset: 5 });
+});
+</script>
+<p>Máskor <strong>káros</strong>: a gépek alkatrészei kopnak, melegednek. Ezért kenjük olajjal a gépeket, és ezért használunk <strong>kereket</strong> és <strong>golyóscsapágyat</strong>: a guruló testet sokkal kisebb erő fékezi, mint a csúszót.</p>
+
+<div class="box note" data-title="Kötélhúzás: mi dönt?">
+<p>A kötél mindkét csapatot <em>ugyanakkora</em> erővel húzza (ahogy az <a href="L1-mech-04-kolcsonhatas-ero.html">egymásba akasztott két erőmérő</a> is ugyanannyit mutat), a talaj pedig tapadási súrlódással visszatartja őket. Akinek a lába előbb megcsúszik, az veszít. Hogy ez mitől függ, az utolsó feladatban kiderítheted.</p>
+</div>
+</section>
+
+<section>
+<h2>Közegellenállás</h2>
+<p>Szemből fújó szélben nehéz biciklizni, vízben futni sokkal nehezebb, mint a parton: a levegő és a víz is fékezi a benne mozgó testeket.</p>
+<div class="box def" data-title="Közegellenállás">
+<p>A levegőben, vízben vagy más gázban, folyadékban (közös szóval: <strong>közegben</strong>) mozgó testet a közeg fékezi. Ez a <strong>közegellenállás</strong>, levegőben <strong>légellenállás</strong>. Iránya a test mozgásával (a közeghez képest) ellentétes.</p>
+</div>
+<p>A közegellenállás nagysága függ:</p>
+<ul>
+<li>a test <strong>sebességétől</strong>: kétszer akkora sebességnél körülbelül négyszer akkora. Az álló testre nem hat közegellenállás (ha a közeg sem mozog);</li>
+<li>a test <strong>homlokfelületétől</strong>, vagyis attól, mekkora a test szemből nézve;</li>
+<li>a test <strong>alakjától</strong>: az áramvonalas testet kevésbé fékezi;</li>
+<li>a <strong>közegtől</strong>: vízben sokkal nagyobb, mint levegőben.</li>
+</ul>
+
+<h3>Az ejtőernyős</h3>
+<p>Egy ejtőernyősre (80 kg) $800\unit{N}$ gravitációs erő hat. Kiugrás után a légellenállás kicsi, az eredő lefelé mutat: egyre gyorsabban esik. Kb. $50\unit{m/s}$-nál a légellenállás eléri a 800 N-t, innentől <strong>egyenletesen</strong> esik. Ernyőnyitáskor a légellenállás jóval nagyobb lesz a gravitációs erőnél: az eredő <em>felfelé</em> mutat, az ugró – bár továbbra is lefelé esik – lassul, amíg kb. $5\unit{m/s}$-nál újra egyensúly lesz.</p>
+
+<figure class="fig" id="f-ernyo"><figcaption>11. ábra. Az ejtőernyősre ható erők: a gravitációs erő (<span style="color:var(--fig-red)">piros</span>), a légellenállás (<span style="color:var(--fig-blue)">kék</span>) és az eredőjük (<span style="color:var(--fig-green)">zöld</span>). A szürke szaggatott nyíl a sebesség: az ugró végig lefelé mozog. Melyik sebességnél lesz egyensúly? (Lépték: 1 kocka ↔ 200 N; a túl hosszú nyilak levágva, szaggatottan.)</figcaption></figure>
+<script>
+Fig.make('#f-ernyo', { x: [-6.4, 6.4], y: [-5.6, 7.9], width: 440,
+  params: { v: { min: 0, max: 60, value: 30, step: 1, label: 'v', unit: 'm/s' },
+            o: { min: 0, max: 1, value: 0, step: 1, label: '\\text{ernyő}', format: v => v ? 'nyitva' : 'csukva' } } }, (f, p) => {
+  const V = Fig.V, Fg = 800, kk = p.o ? 32 : 0.32, Fl = kk * p.v * p.v, s = 1 / 200, cap = 6.5;
+  for (let x = -6; x <= 6; x++) f.line([x, -4.5], [x, 7.5], { color: 'grid', width: 1 });
+  for (let y = -4; y <= 7; y++) f.line([-6.2, y], [6.2, y], { color: 'grid', width: 1 });
+  // erők a testen (lépték: 1 kocka ↔ 200 N)
+  f.arrow([0, 0], [0, -Fg * s], { color: 'red', width: 3.4 });
+  f.text([0, -Fg * s], 'F_\\text{g} = 800\\unit{N}', { anchor: 'w', size: 15, color: 'red', offset: 8, bg: true });
+  const Lb = Math.min(Fl * s, cap);
+  if (Lb > 0.05) f.arrow([0, 0], [0, Lb], { color: 'blue', width: 3.4, dash: Fl * s > cap ? '8 4' : false });
+  f.text([0, Math.max(Lb, 1.4)], 'F_\\text{lég} ' + (Fl * s > cap ? '\\gt 1300' : '= ' + Math.round(Fl)) + '\\unit{N}', { anchor: 'w', size: 15, color: 'blue', offset: 8, bg: true });
+  // ugró (a nyilak után rajzolva, hogy a nyilak a testből induljanak): csukott ernyővel hason fekve, nyitott ernyővel függőlegesen
+  if (!p.o) {
+    f.line([-0.9, 0], [0.75, 0], { width: 7, color: 'orange' });
+    f.circle([1.1, 0.05], 0.3, { fill: 'orange', fillOpacity: 0.4, width: 1.6 });
+    f.polyline([[0.5, 0.05], [0.9, 0.6], [1.5, 0.85]], { width: 2.4 });
+    f.polyline([[-0.9, 0], [-1.4, 0.5], [-2.0, 0.6]], { width: 2.6 });
+  } else {
+    f.line([0, -1.2], [0, 0.5], { width: 7, color: 'orange' });
+    f.circle([0, 0.9], 0.3, { fill: 'orange', fillOpacity: 0.4, width: 1.6 });
+    f.polyline([[-0.15, -1.2], [-0.3, -2.1]], { width: 2.6 });
+    f.polyline([[0.15, -1.2], [0.3, -2.1]], { width: 2.6 });
+    const cc = [0, 3.0];
+    f.arc(cc, 2.8, 22, 158, { width: 2.2, fill: 'purple', fillOpacity: 0.22 });
+    for (const a of [22, 60, 120, 158]) f.line([0, 0.4], V.add(cc, V.polar(2.8, a)), { width: 1, color: 'muted' });
+  }
+  f.point([0, 0], { r: 4 });                         // a támadáspont
+  // a mozgás iránya: mindig lefelé
+  if (p.v > 0) {
+    f.arrow([-4.2, 1], [-4.2, 1 - 0.05 * p.v], { color: 'muted', width: 2, dash: '5 3' });
+    f.text([-4.2, 1 - 0.025 * p.v], 'v', { anchor: 'w', size: 15, color: 'muted', offset: 6 });
+  }
+  const Fe = Fl - Fg, Le = Math.max(-cap, Math.min(cap, Fe * s)), xe = 4.2;
+  if (Math.abs(Fe) > 1) f.arrow([xe, 0], [xe, Le], { color: 'green', width: 3.4, dash: Math.abs(Fe * s) > cap ? '8 4' : false });
+  else f.point([xe, 0], { r: 5, color: 'green' });
+  f.text([xe, Le], 'F_\\text{e}', { anchor: Fe > 1 ? 'n' : 's', size: 16, color: 'green', offset: 6 });
+  const verdict = Math.abs(Fe) <= 1 ? '\\text{egyenletesen esik}' : Fe < 0 ? '\\text{egyre gyorsabban esik}' : '\\text{lassul}';
+  const val = Math.abs(Fe) <= 1 ? '0' : (Fe * s > cap ? '\\text{nagy, }' : Math.round(Math.abs(Fe)) + '\\unit{N}\\text{, }') + (Fe > 0 ? '\\text{felfelé}' : '\\text{lefelé}');
+  f.text([-6.2, -5.05], '\\text{Eredő: }' + val + '\\;\\Rightarrow\\;' + verdict, { anchor: 'e', size: 15, color: 'green', offset: 0 });
+});
+</script>
+
+<figure class="fig" id="f-ugras"><figcaption>12. ábra. Az ejtőernyős sebesség–idő grafikonja; a 25. másodpercben nyitja ki az ernyőt. A két vízszintes szakaszon egyenletesen esik, az eredő nulla.</figcaption></figure>
+<script>
+Fig.make('#f-ugras', { x: [-4.5, 44], y: [-6, 66], width: 560, height: 340 }, f => {
+  f.axes({ xticks: 5, yticks: 10, grid: true, xlabel: 't\\,(\\mathrm{s})', ylabel: 'v\\,(\\mathrm{m/s})', xrange: [-0.6, 42.5], yrange: [-1.5, 65] });
+  // numerikus megoldás: 80 kg, 800 N, légellenállás k·v², k az ernyő nyílásakor 2 s alatt nő
+  const pts = []; let v = 0, t = 0; const dt = 0.005;
+  const kf = t => t < 25 ? 0.32 : t < 27 ? 0.32 + (32 - 0.32) * (t - 25) / 2 : 32;
+  while (t <= 41) { if (Math.round(t / dt) % 20 === 0) pts.push([t, v]); v += dt * (800 - kf(t) * v * v) / 80; t += dt; }
+  f.polyline(pts, { color: 'blue', width: 2.6 });
+  f.line([0, 50], [41, 50], { color: 'muted', width: 1.2, dash: '6 4' });
+  f.line([0, 5], [41, 5], { color: 'muted', width: 1.2, dash: '6 4' });
+  f.text([18, 50], '\\text{egyenletes esés}', { anchor: 'n', size: 14, offset: 8, bg: true });
+  f.text([35, 5], '\\text{egyenletes ereszkedés}', { anchor: 'n', size: 14, offset: 8, bg: true });
+  f.text([5.2, 22], '\\text{gyorsul}', { anchor: 'e', size: 14, color: 'blue', offset: 6, bg: true });
+  f.text([25.4, 30], '\\text{lassul}', { anchor: 'e', size: 14, color: 'blue', offset: 10, bg: true });
+  f.line([25, 0], [25, 58], { color: 'purple', width: 1.4, dash: '3 3' });
+  f.text([25, 58], '\\text{ernyőnyitás}', { anchor: 'n', size: 13, color: 'purple', offset: 4, bg: true });
+});
+</script>
+
+<h3>Áramvonalas forma</h3>
+<p>Ugyanakkora homlokfelületű és sebességű testek közül a lapos lemezt fékezi legjobban a levegő, a gömböt kevésbé, a hátul elnyújtott, csepp alakú testet nagyon kevéssé. Az ilyen alakot <strong>áramvonalasnak</strong> nevezzük.</p>
+
+<figure class="fig" id="f-forma"><figcaption>13. ábra. Áramlás három, egyforma homlokfelületű test körül (a levegő balról jobbra áramlik); jobb oldalt a közegellenállás a lemezéhez viszonyítva. A lemez mögött nagy örvények keletkeznek, a csepp mögött a levegő simán záródik.</figcaption></figure>
+<script>
+Fig.make('#f-forma', { x: [-0.4, 13.2], y: [-10.0, 2.0], width: 540 }, f => {
+  const xb = 3.4, rows = [0, -4, -8];
+  const G = (x, c, wf, wb) => Math.exp(-(((x - c) / (x < c ? wf : wb)) ** 2));
+  const prof = [
+    x => 1.12 * G(x, xb, 0.75, 2.6),                                   // lemez: a vonalak lassan záródnak
+    x => 1.1 * G(x, xb, 0.85, 1.5),                                    // gömb
+    x => 1.08 * (x < xb ? G(x, xb, 0.9, 1) : Math.max(0, 1 - ((x - xb) / 3.4) ** 2) ** 1.2), // csepp
+  ];
+  const names = ['\\text{lemez}', '\\text{gömb}', '\\text{csepp}'], pct = ['100\\,\\%', '\\text{kb. } 40\\,\\%', '\\text{kb. } 4\\,\\%'];
+  rows.forEach((yc, i) => {
+    for (const h of [-1.5, -1.0, -0.5, 0.5, 1.0, 1.5]) {
+      const pts = [];
+      for (let x = 0; x <= 9.6; x += 0.1) { const b = prof[i](x); pts.push([x, yc + Math.sign(h) * Math.sqrt(h * h + b * b)]); }
+      f.polyline(pts, { color: 'teal', width: 1.3 });
+      f.arrow(pts[8], pts[12], { color: 'teal', width: 1.3, head: 8 });
+    }
+    if (i === 0) {
+      f.rect([xb - 0.08, yc - 1], 0.16, 2, { fill: 'fg', width: 1.4 });
+      // holttér: a felső örvény az óramutató járásával egyezően, az alsó ellentétesen forog (belső oldalukon a lemez felé áramlik a levegő)
+      for (const [dx, dy, r] of [[0.9, 0.55, 0.32], [0.9, -0.55, 0.32], [2.0, 0.45, 0.24], [2.0, -0.45, 0.24]]) f.arc([xb + dx, yc + dy], r, dy > 0 ? 200 : 160, dy > 0 ? -80 : 440, { color: 'red', width: 1.4, arrow: true, head: 7 });
+    } else if (i === 1) {
+      f.circle([xb, yc], 1, { fill: 'orange', fillOpacity: 0.35, width: 1.6 });
+      for (const [dx, dy] of [[1.4, 0.35], [1.4, -0.35]]) f.arc([xb + dx, yc + dy], 0.22, dy > 0 ? 200 : 160, dy > 0 ? -80 : 440, { color: 'red', width: 1.3, arrow: true, head: 6 });
+    } else {
+      const pts = [];
+      for (let a = 90; a <= 270; a += 5) pts.push(Fig.V.add([xb, yc], Fig.V.polar(1, a)));
+      for (let x = xb; x <= xb + 3.4 + 1e-9; x += 0.1) pts.push([x, yc - Math.max(0, 1 - ((x - xb) / 3.4) ** 2) ** 1.2]);
+      for (let x = xb + 3.4; x >= xb - 1e-9; x -= 0.1) pts.push([x, yc + Math.max(0, 1 - ((x - xb) / 3.4) ** 2) ** 1.2]);
+      f.polygon(pts, { fill: 'orange', fillOpacity: 0.35, width: 1.6 });
+    }
+    f.text([10.0, yc + 0.35], names[i], { anchor: 'e', size: 14, offset: 0 });
+    f.text([10.0, yc - 0.45], pct[i], { anchor: 'e', size: 15, color: 'red', offset: 0 });
+  });
+});
+</script>
+
+<p>Ezért áramvonalasak a halak, a madarak, a repülőgépek és a versenyautók. A <strong>kerékpáros testtartása</strong> is számít: ha előrehajol, kisebb a homlokfelülete és áramvonalasabb a teste, így a légellenállás akár harmadával is csökken.</p>
+
+<div class="box experiment" data-title="Próbáld ki: papírlap és papírgolyó">
+<p>Gyűrj össze egy papírlapot szoros golyóvá, és ejtsd le egyszerre egy ugyanolyan, sima lappal! A golyó hamarabb ér le, pedig ugyanakkora gravitációs erő hat rájuk: a nagy homlokfelületű lapra már kis sebességnél egyensúly jön létre.</p>
+</div>
+</section>
+
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li>Az <strong>eredő erő</strong> ($F_\text{e}$) az az egyetlen erő, amely a testre ugyanúgy hat, mint az összes rá ható erő együtt.</li>
+<li>Egy egyenesbe eső, <strong>azonos irányú</strong> erők eredője az összegük, $F_\text{e} = F_1 + F_2$; <strong>ellentétes irányú</strong> erőké a különbségük, $F_\text{e} = F_\text{nagyobb} - F_\text{kisebb}$, a nagyobbik irányában.</li>
+<li><strong>Egyensúly:</strong> az eredő nulla. A test ekkor nyugalomban marad, vagy egyenes vonalú egyenletes mozgással halad. <strong>Az egyenes vonalú egyenletes mozgáshoz nem kell eredő erő.</strong></li>
+<li>Ha az eredő nem nulla, a <strong>mozgásállapot megváltozik</strong>: a test az eredő irányában gyorsul (vagy elindul), ellentétes irányú eredőnél lassul.</li>
+<li>A <strong>tapadási súrlódás</strong> megakadályozza a megcsúszást; akkora, amekkora kell, de legfeljebb $F_\text{tap, max}$. A <strong>csúszási súrlódás</strong> ($F_\text{cs}$) a csúszó testet fékezi; általában kisebb, mint $F_\text{tap, max}$.</li>
+<li>A csúszási súrlódás és a tapadási súrlódás legnagyobb értéke <strong>egyenesen arányos a nyomóerővel</strong> ($F_\text{ny}$; vízszintes asztalon a súllyal egyenlő), és függ a <strong>felületek anyagától és minőségétől</strong>. <strong>Egyenletes húzásnál</strong> a húzóerő egyenlő a csúszási súrlódással.</li>
+<li>A <strong>közegellenállás</strong> a levegőben, vízben mozgó testet fékezi. Nő a sebességgel és a homlokfelülettel; az <strong>áramvonalas</strong> testre kicsi.</li>
+</ul>
+</section>
+
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="Két erő egy egyenesben">
+<p>Egy ládára két, egy egyenesbe eső erő hat: 35 N és 25 N. Mekkora az eredőjük, ha a) azonos irányúak; b) ellentétes irányúak? Melyik irányba mutat az eredő a b) esetben?</p>
+<div class="check" data-answer="60" data-tol="0.5%" data-unit="\mathrm{N}" data-label="a)"></div>
+<div class="check" data-answer="10" data-tol="0.5%" data-unit="\mathrm{N}" data-label="b)"></div>
+<details class="hint"><p>Azonos iránynál összeadunk, ellentétesnél a nagyobbikból kivonjuk a kisebbet.</p></details>
+<details class="solution">
+<p>a) $F_\text{e} = 35\unit{N} + 25\unit{N} = 60\unit{N}$, a két erő irányába.</p>
+<p>b) $F_\text{e} = 35\unit{N} - 25\unit{N} = 10\unit{N}$, a nagyobbik, a 35 N-os erő irányába.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Csúszás jégen és aszfalton">
+<p>Egy 600 N súlyú korcsolyázó vízszintes jégen siklik. A táblázat szerint a korcsolyaél és a jég között 1 N nyomóerőre 0,02 N csúszási súrlódás jut. a) Mekkora a súrlódási erő? b) Mekkora lenne, ha cipőben csúszna az aszfalton, ahol 1 N nyomóerőre kb. 0,7 N jut?</p>
+<div class="check" data-answer="12" data-tol="0.5%" data-unit="\mathrm{N}" data-label="a)"></div>
+<div class="check" data-answer="420" data-tol="0.5%" data-unit="\mathrm{N}" data-label="b)"></div>
+<details class="hint"><p>Vízszintes talajon a nyomóerő a súllyal egyenlő. Szorozd meg az 1 N-ra jutó súrlódással!</p></details>
+<details class="solution">
+<p>A nyomóerő mindkét esetben a súly: $F_\text{ny} = 600\unit{N}$.</p>
+<p>a) $F_\text{cs} = 600\cdot 0{,}02\unit{N} = 12\unit{N}$.</p>
+<p>b) $F_\text{cs} = 600\cdot 0{,}7\unit{N} = 420\unit{N}$, 35-ször annyi. Ezért lehet a jégen olyan messzire siklani.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Hasznos vagy káros?">
+<p>Hasznos vagy káros a súrlódás az alábbi esetekben? Mit teszünk, hogy növeljük vagy csökkentsük? a) Télen a jeges járdán könnyű elesni. b) A kerékpár lánca nyikorog és kopik. c) Egy nehéz bútort kell áttolni a szoba másik végébe.</p>
+<details class="hint"><p>Gondold meg, hogy ott a súrlódásra szükség van, vagy csak fékez és koptat! A súrlódás függ a felületek anyagától és minőségétől.</p></details>
+<details class="solution">
+<p>a) <strong>Hasznos</strong>, de a jégen kevés van belőle. Homokot vagy zúzalékot szórunk a járdára: az érdes szemcsék növelik a tapadási súrlódást, és a talp nem csúszik meg.</p>
+<p>b) <strong>Káros</strong>: fékez, melegít, koptat. A láncot olajozzuk, az olajréteg elválasztja egymástól a fémfelületeket.</p>
+<p>c) Itt <strong>káros</strong>. A bútor alá csúszó filcet vagy görgőt teszünk, vagy kocsira rakjuk: a guruló kereket sokkal kisebb erő fékezi, mint a csúsztatott terhet.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Egyensúlyban van-e?">
+<p>Melyik test van egyensúlyban? Indokold!</p>
+<p>a) A parkolóban álló autó. b) A zöld lámpánál elinduló autó. c) Az egyenletes sebességgel felfelé haladó lift. d) A fékező kerékpáros. e) Az egyenletes sebességgel ereszkedő ejtőernyős. f) A függőlegesen feldobott labda a pályája legfelső pontján, abban a pillanatban, amikor éppen megáll.</p>
+<details class="hint"><p>Egyensúlyban a test áll, vagy egyenes vonalban egyenletesen halad. Az f) részben: milyen erők hatnak a labdára abban a pillanatban?</p></details>
+<details class="solution">
+<p>a) <strong>Igen</strong>: áll, és állva marad (a gravitációs erőt a tartóerő kiegyenlíti).</p>
+<p>b) <strong>Nem</strong>: a sebessége nő, az eredő előre mutat.</p>
+<p>c) <strong>Igen</strong>: egyenletesen mozog, a kötél ugyanakkora erővel húzza felfelé, mint a gravitációs erő. Az egyensúlyhoz nem kell, hogy a test álljon!</p>
+<p>d) <strong>Nem</strong>: lassul, az eredő hátrafelé mutat.</p>
+<p>e) <strong>Igen</strong>: a légellenállás egyenlő a gravitációs erővel.</p>
+<p>f) <strong>Nem</strong>, pedig egy pillanatra áll! Ekkor csak a gravitációs erő hat rá, az eredő nem nulla: egy pillanattal előtte még felfelé ment, utána már lefelé esik. Egyensúlyban a test <em>meg is marad</em> nyugalomban.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Három gyerek, egy kiskocsi">
+<p>Egy kiskocsit Kati 40 N, Peti 30 N erővel tol előre, Zoli pedig 50 N erővel húzza hátrafelé. (A súrlódás most elhanyagolható.) a) Mekkora és milyen irányú az eredő erő? b) Mi történik a kezdetben álló kocsival? c) Mekkora erővel kellene Zolinak húznia, hogy a kocsi egyensúlyban legyen?</p>
+<div class="check" data-answer="20" data-tol="0.5%" data-unit="\mathrm{N}" data-label="a)"></div>
+<div class="check" data-answer="70" data-tol="0.5%" data-unit="\mathrm{N}" data-label="c)"></div>
+<details class="hint"><p>Add össze az előre mutató erőket, és vond ki belőlük a hátrafelé mutatót. Egyensúlyban a két irány összege egyenlő.</p></details>
+<details class="solution">
+<p>a) Előre: $40\unit{N} + 30\unit{N} = 70\unit{N}$. Hátra: $50\unit{N}$. Az eredő $F_\text{e} = 70\unit{N} - 50\unit{N} = 20\unit{N}$, előre.</p>
+<p>b) Az eredő nem nulla, ezért a kocsi mozgásállapota megváltozik: elindul előre, és egyre gyorsabban gurul.</p>
+<p>c) Egyensúlyban az eredő nulla, tehát a hátrafelé húzó erő ugyanakkora, mint az előre mutatók összege: Zolinak <strong>70 N</strong>-nal kellene húznia.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Toll és kavics">
+<p>a) Miért esik lassabban egy toll, mint egy ugyanolyan tömegű kavics? b) Miért hajolnak le a kormányra a kerékpárversenyzők?</p>
+<details class="hint"><p>Mitől függ a közegellenállás? Mikor esik egyenletesen egy test?</p></details>
+<details class="solution">
+<p>a) A rájuk ható gravitációs erő ugyanakkora, de a tollnak sokkal nagyobb a homlokfelülete. Rá a légellenállás már kis sebességnél akkora, mint a gravitációs erő; ettől kezdve lassan, egyenletesen száll.</p>
+<p>b) Lehajolva kisebb a homlokfelületük és áramvonalasabb a testük, így kisebb a légellenállás: ugyanakkora hajtóerővel nagyobb sebességnél lesz egyensúly.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="A makacs szekrény">
+<p>Egy szekrényt a padlón legfeljebb 240 N tapadási súrlódás tart vissza; csúszás közben 180 N csúszási súrlódás fékezi. a) Mekkora a súrlódási erő, ha a szekrényt 150 N-nal toljuk? Megmozdul-e? b) Ezután 260 N-nal toljuk. Mi történik? Mekkora az eredő erő csúszás közben? c) Mekkora erővel kell tolni a már csúszó szekrényt, hogy egyenletesen haladjon?</p>
+<div class="check" data-answer="150" data-tol="0.5%" data-unit="\mathrm{N}" data-label="\text{a)}\;F_\text{s} ="></div>
+<div class="check" data-answer="80" data-tol="0.5%" data-unit="\mathrm{N}" data-label="\text{b)}\;F_\text{e} ="></div>
+<div class="check" data-answer="180" data-tol="0.5%" data-unit="\mathrm{N}" data-label="\text{c)}\;F ="></div>
+<details class="hint"><p>A tapadási súrlódás csak akkora, amekkora a nyugalomhoz kell (legfeljebb 240 N). Csúszás közben a csúszási súrlódás hat.</p></details>
+<details class="solution">
+<p>a) 150 N kisebb, mint 240 N, ezért a szekrény nem mozdul. Nyugalomban van, tehát egyensúlyban: a tapadási súrlódás ugyanakkora, mint a toló erő, <strong>150 N</strong> (és nem 240 N!).</p>
+<p>b) 260 N nagyobb, mint 240 N, ezért a szekrény megcsúszik. Ettől kezdve 180 N csúszási súrlódás fékezi, az eredő $260\unit{N} - 180\unit{N} = 80\unit{N}$, előre: a szekrény gyorsul.</p>
+<p>c) Egyenletes mozgáshoz az eredő nulla: a toló erő egyenlő a csúszási súrlódással, <strong>180 N</strong>. (Ha megállna, újraindítani megint 240 N-nál nagyobb erő kellene.)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Hasáb nehezékekkel">
+<p>Egy 5 N súlyú fahasábot egy asztalon egyenletesen húzunk, az erőmérő ekkor 1,5 N-t mutat. a) Hány newton súrlódás jut 1 N nyomóerőre? b) A hasábra négy darab 2 N-os nehezéket teszünk. Mekkora erővel húzható most egyenletesen? c) Hány darab 2 N-os nehezéket kell a hasábra tenni ahhoz, hogy az egyenletes húzáshoz 3,3 N kelljen?</p>
+<div class="check" data-answer="0.3" data-tol="1%" data-unit="\mathrm{N}" data-label="a)"></div>
+<div class="check" data-answer="3.9" data-tol="1%" data-unit="\mathrm{N}" data-label="b)"></div>
+<div class="check" data-answer="3" data-tol="1%" data-unit="\text{db}" data-label="c)"></div>
+<details class="hint"><p>Egyenletes húzásnál a húzóerő egyenlő a csúszási súrlódással. A nyomóerő a hasáb és a nehezékek súlyának összege.</p></details>
+<details class="solution">
+<p>a) A nyomóerő 5 N, a súrlódás 1,5 N: $1{,}5 : 5 = 0{,}3$, tehát 1 N nyomóerőre <strong>0,3 N</strong> súrlódás jut.</p>
+<p>b) A nyomóerő $5\unit{N} + 4\cdot 2\unit{N} = 13\unit{N}$, a súrlódás $13\cdot 0{,}3\unit{N} = 3{,}9\unit{N}$. Ekkora erővel húzható egyenletesen: <strong>3,9 N</strong>.</p>
+<p>c) 3,3 N súrlódáshoz $3{,}3 : 0{,}3 = 11\unit{N}$ nyomóerő kell. Ebből 5 N a hasáb, a nehezékekre $11\unit{N} - 5\unit{N} = 6\unit{N}$ jut, ez $6 : 2 = 3$ nehezék: <strong>3 darab</strong>.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Ejtőernyős ugrás">
+<p>Egy ejtőernyős tömege a felszerelésével együtt 90 kg. a) Csukott ernyővel egy idő után egyenletesen esik. Mekkora ekkor a légellenállás? b) Az ernyő kinyitása után egy pillanatban 2700 N a légellenállás. Mekkora és milyen irányú az eredő? Mi történik az ugró sebességével, és merre mozog? c) Később kb. 5 m/s sebességgel egyenletesen ereszkedik. Mekkora most a légellenállás?</p>
+<div class="check" data-answer="900" data-tol="0.5%" data-unit="\mathrm{N}" data-label="a)"></div>
+<div class="check" data-answer="1800" data-tol="0.5%" data-unit="\mathrm{N}" data-label="b)"></div>
+<div class="check" data-answer="900" data-tol="0.5%" data-unit="\mathrm{N}" data-label="c)"></div>
+<details class="hint"><p>A gravitációs erő mindvégig $90\unit{kg}\cdot 10\unit{N/kg}$. Egyenletes mozgásnál az eredő nulla.</p></details>
+<details class="solution">
+<p>a) A gravitációs erő $F_\text{g} = 90\unit{kg}\cdot 10\unit{N/kg} = 900\unit{N}$. Egyenletes esésnél egyensúly van, tehát a légellenállás is <strong>900 N</strong>.</p>
+<p>b) $F_\text{e} = 2700\unit{N} - 900\unit{N} = 1800\unit{N}$, <strong>felfelé</strong>. Az ugró ettől nem repül felfelé! Továbbra is lefelé esik, csak <strong>lassul</strong> (lásd a 12. ábrát).</p>
+<p>c) Egyenletes ereszkedésnél ismét egyensúly van: a légellenállás <strong>900 N</strong> – ugyanannyi, mint az a) részben, csak most a nagy ernyő miatt sokkal kisebb sebességnél.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Ki nyeri a kötélhúzást?">
+<p>Két csapat kötelet húz. Az A csapat összsúlya 3600 N, jól tapadó cipőt viselnek: a talaj 1 N nyomóerőnként legfeljebb 0,5 N tapadási súrlódással tartja vissza őket. A nehezebb B csapat összsúlya 4000 N, de csúszós a cipőjük: náluk ez 0,4 N. A kötélbe épített erőmérő 1700 N-t mutat.</p>
+<p>a) Legfeljebb mekkora erővel tudja a talaj visszatartani az egyes csapatokat? b) Melyik csapat lába csúszik meg? Ki nyer?</p>
+<div class="check" data-answer="1800" data-tol="0.5%" data-unit="\mathrm{N}" data-label="\text{a) A csapat:}"></div>
+<div class="check" data-answer="1600" data-tol="0.5%" data-unit="\mathrm{N}" data-label="\text{a) B csapat:}"></div>
+<details class="hint"><p>A kötél mindkét csapatot 1700 N-nal húzza. Egy csapat addig marad a helyén, amíg a talaj tapadási súrlódása ezt ki tudja egyenlíteni.</p></details>
+<details class="solution">
+<p>a) A csapat: $3600\cdot 0{,}5\unit{N} = 1800\unit{N}$. B csapat: $4000\cdot 0{,}4\unit{N} = 1600\unit{N}$.</p>
+<p>b) A kötél mindkét csapatot 1700 N-nal húzza. Az A csapatot a talaj legfeljebb 1800 N-nal tudja visszatartani: ez elég, a csapat egyensúlyban maradhat. A B csapatnál a legfeljebb 1600 N kevés: a B csapat lába <strong>megcsúszik</strong>. <strong>Az A csapat nyer</strong>, pedig könnyebb! A nagyobb súly (nagyobb nyomóerő) is segít, de itt a jól tapadó cipő többet ért.</p>
+</details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

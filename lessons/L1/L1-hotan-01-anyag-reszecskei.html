@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Az anyag részecskékből áll</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvények a lecke ábráihoz.
+// hu(x, d): szám tizedesvesszővel, TeX-hez (2{,}5); huTxt: sima szöveghez (2,5).
+window.hu = (x, d = 0) => x.toFixed(d).replace('.', '{,}');
+window.huTxt = (x, d = 0) => x.toFixed(d).replace('.', ',');
+// Ismételhető „véletlen” számok (minden betöltéskor ugyanazok), hogy az ábrák ne ugráljanak.
+window.rng = seed => () => {
+  seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+  let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+};
+// normális eloszlású véletlen szám (Box–Muller)
+window.gauss = R => Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(2 * Math.PI * R());
+// visszaverődés a falakról: a v értéket az [a, b] szakaszba „hajtjuk vissza”
+window.fold = (v, a, b) => {
+  const L = b - a; let u = (v - a) % (2 * L); if (u < 0) u += 2 * L;
+  return a + (u < L ? u : 2 * L - u);
+};
+</script>
+</head>
+<body data-lesson="L1-hotan-01-anyag-reszecskei">
+<article class="lesson">
+
+<section>
+<h2>Egy csepp tinta</h2>
+<p>Ha egy pohár vízbe egy csepp tintát cseppentesz, és utána békén hagyod, a tinta lassan szétterjed az egész pohárban, pedig senki sem kevergeti. Nagyítóval nézve sem látsz semmit, ami mozogna. Mi viszi szét a tintát? Kezdjük egy egyszerű kísérlettel!</p>
+
+<div class="box experiment" data-title="Tinta hideg és meleg vízben">
+<p><strong>Kellékek:</strong> két egyforma, átlátszó pohár, hideg és meleg (nem forró!) víz, tinta vagy ételfesték, cseppentő.</p>
+<ol>
+<li>Töltsd meg az egyik poharat hideg, a másikat meleg vízzel. Várj egy-két percet, amíg a víz megnyugszik.</li>
+<li>Cseppents egyszerre mindkét pohárba egy-egy csepp tintát, óvatosan, a víz felszínéhez közel.</li>
+<li>Ne mozgasd a poharakat! Figyeld meg őket 1, 5 és 10 perc múlva.</li>
+</ol>
+<p><strong>Megfigyelés:</strong> a tinta mindkét pohárban magától szétterjed, de <strong>a meleg vízben sokkal gyorsabban</strong>: ott a színes felhő hamar szétterül, a hideg vízben viszont még sokáig egy helyen marad.</p>
+</div>
+
+<figure class="fig" id="f-tinta"><figcaption>1. ábra. A tintacsepp szétterjedése hideg és meleg vízben. Indítsd el az animációt, vagy húzd a csúszkát! A pontok csak a tinta helyét jelzik, nem a valódi részecskéket.</figcaption></figure>
+<script>
+(() => {
+  const R = rng(11), N = 260, G = [];
+  for (let i = 0; i < N; i++) G.push([gauss(R), gauss(R)]);
+  Fig.make('#f-tinta', { x: [-0.4, 12.4], y: [-1.1, 7.6], width: 560,
+    params: { t: { min: 0, max: 10, value: 3, step: 0.1, label: 't', unit: 'perc', animate: true, speed: 1, format: v => huTxt(v, 1) } } }, (f, p) => {
+    const cups = [{ x0: 0.4, k: 0.25, name: '\\text{hideg víz}', col: 'blue' },
+                  { x0: 6.6, k: 1.0, name: '\\text{meleg víz}', col: 'red' }];
+    for (const c of cups) {
+      const x1 = c.x0 + 5.4, wl = 5.6;          // a pohár jobb széle, a vízszint magassága
+      f.rect([c.x0, 0], 5.4, wl, { fill: 'teal', fillOpacity: 0.13, color: 'none' });
+      f.line([c.x0 + 0.25, wl], [x1 - 0.25, wl], { color: 'teal', width: 1.4 });
+      f.polyline([[c.x0, 6.6], [c.x0, 0], [x1, 0], [x1, 6.6]], { width: 2.4 });
+      // a tinta: a csepp helyéről egyre nagyobb felhő
+      const sd = 0.22 + c.k * Math.sqrt(p.t), cy = 4.6 - 1.4 * (1 - Math.exp(-p.t / 3)), cx = c.x0 + 2.7;
+      for (const g of G) {
+        const x = fold(cx + sd * g[0], c.x0 + 0.15, x1 - 0.15), y = fold(cy + sd * g[1], 0.15, wl - 0.15);
+        f.circle([x, y], 0.1, { fill: 'purple', fillOpacity: 0.5, color: 'none' });
+      }
+      f.text([c.x0 + 2.7, 0], c.name, { anchor: 's', offset: 10, color: c.col });
+    }
+    // gőz a meleg víz fölött
+    for (const x of [8.0, 9.3, 10.6]) f.curve([[x, 5.9], [x + 0.25, 6.3], [x - 0.15, 6.8], [x + 0.1, 7.3]], { color: 'muted', width: 1.4 });
+    f.text([6.2, 7.6], 't = ' + hu(p.t, 1) + '\\ \\text{perc}', { anchor: 's', size: 15 });
+  });
+})();
+</script>
+
+<p>Mivel magyarázható ez? A fizikában ilyenkor <strong>sejtést</strong> fogalmazunk meg, és ellenőrizzük, hogy megmagyarázza-e a megfigyeléseket. Ehhez egy <a href="L1-meres-01-mi-a-fizika.html">modellt</a> használunk: egyszerűsített „képet” arról, milyen az anyag belseje, ha nagyon-nagyon közelről néznénk. Ez a modell a halmazállapotokat, a diffúziót és a Brown-mozgást is megmagyarázza.</p>
+</section>
+
+<section>
+<h2>Atomok és molekulák</h2>
+<p>Már az ókori görögök is vitatkoztak azon, hogy egy anyagot a végtelenségig kisebb darabokra lehet-e vágni. <strong>Démokritosz</strong> (kb. i. e. 460–370) szerint nem: egyszer olyan apró darabkákhoz jutunk, amelyek tovább nem oszthatók. Ezeket <em>atomosz</em>nak, azaz „oszthatatlannak” nevezte. Ő ezt csak elképzelte; ma már sok kísérlet igazolja.</p>
+
+<div class="box def" data-title="Atom és molekula">
+<p>Minden anyag nagyon kicsi részecskékből áll. A legkisebb építőkövek az <strong>atomok</strong>. Az atomoknak kb. száz különböző fajtája létezik (például hidrogén-, oxigén-, szén-, vas-, aranyatom).</p>
+<p>Az atomok összekapcsolódhatnak: az összekapcsolódott atomok csoportját <strong>molekulának</strong> nevezzük. Például egy <strong>vízmolekula</strong> két hidrogénatomból és egy oxigénatomból áll.</p>
+<p>Ha nem fontos, hogy atomról vagy molekuláról van-e szó, egyszerűen <strong>részecskéről</strong> beszélünk.</p>
+</div>
+
+<figure class="fig" id="f-molekula"><figcaption>2. ábra. Egy atom és néhány molekula „golyós” modellje: <span style="color:var(--fig-red)">piros</span> az oxigén, <span style="color:var(--fig-blue)">halványkék</span> a hidrogén, szürke a szén, <span style="color:var(--fig-yellow)">sárga</span> a hélium. A valóságban az atomoknak nincs színe; a színek csak a megkülönböztetést segítik.</figcaption></figure>
+<script>
+Fig.make('#f-molekula', { x: [0, 10], y: [-0.2, 7.8], width: 460 }, f => {
+  const V = Fig.V;
+  const O = c => f.circle(c, 0.62, { fill: 'red', fillOpacity: 0.9, width: 1.5 });
+  const H = c => f.circle(c, 0.42, { fill: 'blue', fillOpacity: 0.2, width: 1.5 });
+  const C = c => f.circle(c, 0.66, { fill: 'gray', fillOpacity: 0.9, width: 1.5 });
+  // hélium (egyetlen atom)
+  f.circle([2.5, 5.6], 0.48, { fill: 'yellow', fillOpacity: 0.8, width: 1.5 });
+  f.text([2.5, 4.4], '\\text{héliumatom}', { anchor: 'c', size: 15 });
+  f.text([2.5, 3.85], '\\text{(egyetlen atom)}', { anchor: 'c', size: 13, color: 'muted' });
+  // oxigénmolekula
+  O([7.0, 5.6]); O([8.0, 5.6]);
+  f.text([7.5, 4.4], '\\text{oxigénmolekula}', { anchor: 'c', size: 15 });
+  f.text([7.5, 3.85], '\\text{(2 oxigénatom)}', { anchor: 'c', size: 13, color: 'muted' });
+  // vízmolekula
+  const w = [2.5, 1.85];
+  H(V.add(w, V.polar(0.85, -90 + 52))); H(V.add(w, V.polar(0.85, -90 - 52))); O(w);
+  f.text([2.5, 0.35], '\\text{vízmolekula}', { anchor: 'c', size: 15 });
+  f.text([2.5, -0.2], '\\text{(2 hidrogén + 1 oxigén)}', { anchor: 'c', size: 13, color: 'muted' });
+  // szén-dioxid-molekula
+  O([6.45, 1.85]); O([8.55, 1.85]); C([7.5, 1.85]);
+  f.text([7.5, 0.35], '\\text{szén-dioxid-molekula}', { anchor: 'c', size: 15 });
+  f.text([7.5, -0.2], '\\text{(1 szén + 2 oxigén)}', { anchor: 'c', size: 13, color: 'muted' });
+});
+</script>
+
+<p>Néhány anyag egyes atomokból áll (például a lufikba töltött héliumgáz vagy a fémek), a legtöbb azonban molekulákból: a víz vízmolekulákból, a cukor cukormolekulákból. A szén-dioxid az a gáz, amelyet kilélegzünk, és amelytől a szóda pezseg. A levegő főleg nitrogén- és oxigénmolekulákból áll.</p>
+
+<div class="box note">
+<p>A golyós ábra <strong>modell</strong>, nagyon leegyszerűsített kép: az atomok valójában nem kemény, színes golyók, belül is bonyolult szerkezetük van. Ebben a leckében azonban elég parányi golyóknak elképzelni őket.</p>
+</div>
+
+<h3>A részecskemodell</h3>
+<p>Az anyagok sok tulajdonsága megmagyarázható néhány egyszerű állítással. Ezek együtt alkotják a <strong>részecskemodellt</strong>:</p>
+<div class="box law" data-title="A részecskemodell">
+<ol>
+<li><strong>Minden anyag apró részecskékből (atomokból, molekulákból) áll.</strong> A részecskék között üres tér van.</li>
+<li><strong>A részecskék állandóan, rendezetlenül mozognak.</strong> Soha nem állnak meg. Minél melegebb az anyag, annál gyorsabban mozognak.</li>
+<li><strong>A részecskék vonzzák egymást</strong>, ha közel vannak egymáshoz. Ha túlságosan közel kerülnek, taszítják egymást.</li>
+</ol>
+</div>
+<p>A <strong>rendezetlen</strong> szó azt jelenti, hogy a részecskéknek nincs közös mozgási iránya: mindegyik másfelé halad, egymásba ütköznek, és folyton irányt változtatnak. (A szélben vagy a folyóban ezzel szemben sok részecske együtt, egy irányba mozog: ez <strong>áramlás</strong>.) A részecskék rendezetlen mozgását <strong>hőmozgásnak</strong> is nevezik; a következő leckében látjuk, hogyan függ össze a hőmérséklettel.</p>
+
+<p><strong>Most már megmagyarázhatjuk a tintás kísérletet.</strong> A víz és a tinta részecskéi állandóan, rendezetlenül mozognak és ütköznek, így a tinta részecskéi lépésről lépésre összekeverednek a víz részecskéivel. A meleg vízben a részecskék gyorsabban mozognak, ezért ez a keveredés is gyorsabb.</p>
+
+<div class="box note">
+<p><strong>Figyelem:</strong> a meleg vízben a gyors elszíneződést nemcsak a részecskék rendezetlen mozgása okozza. A meleg víz a felszínén és a pohár falánál hűl, ezért lassan kavarogni, áramlani kezd, és ez az áramlás is viszi a tintát. Áramlás nélkül egy pohár víz csak hetek alatt színeződne el egyenletesen: egy megdermedt zselébe cseppentett ételfesték napok alatt is csak 1–2 centiméterre terjed szét.</p>
+</div>
+
+<div class="box warn">
+<p><strong>„A részecskék között levegő van.”</strong> Nem! A részecskék között <em>semmi sincs</em>, üres tér. A levegő maga is részecskékből (molekulákból) áll; a vízmolekulák között nem levegő van, hanem semmi.</p>
+</div>
+</section>
+
+<section>
+<h2>Mekkorák a részecskék?</h2>
+<p>A részecskék olyan kicsik, hogy még a legjobb fénymikroszkóppal sem láthatók. Méretük megadásához a <a href="L1-mat-01-mertekegysegek-atvaltas.html">milliméternél</a> sokkal kisebb egységre van szükségünk.</p>
+
+<div class="box math" data-title="A nanométer">
+<p>A <strong>nanométer</strong> (jele: $\mathrm{nm}$) a milliméter <strong>egymilliomod</strong> része:</p>
+$$1\unit{mm} = 1\,000\,000\unit{nm},$$
+$$1\unit{nm} = 0{,}000001\unit{mm}.$$
+</div>
+
+<p>A legkisebb atom, a hidrogénatom átmérője kb. $0{,}1\unit{nm}$. A legtöbb atom és a kis molekulák (például a vízmolekula) átmérője kb. $0{,}3\unit{nm}$. Ez azt jelenti, hogy egy milliméterben több millió vízmolekula férne el egymás mellett, egy sorban. Az alábbi ábrán lépésről lépésre, mindig tízszer jobban „ránagyíthatsz” egy kis darabka anyagra.</p>
+
+<figure class="fig" id="f-zoom"><figcaption>3. ábra. Utazás a nagyon kicsik világába. Minden lépésnél tízszer keskenyebb részt látsz, tízszer jobban felnagyítva (a látott terület így százszor kisebb lesz). A méretvonal a látott rész valódi szélességét mutatja.</figcaption></figure>
+<script>
+(() => {
+  const V = Fig.V;
+  const W = ['10\\unit{mm}', '1\\unit{mm}', '0{,}1\\unit{mm}', '0{,}01\\unit{mm}', '0{,}001\\unit{mm}', '0{,}0001\\unit{mm}', '0{,}00001\\unit{mm} = 10\\unit{nm}', '0{,}000001\\unit{mm} = 1\\unit{nm}'];
+  const Wt = ['10 mm', '1 mm', '0,1 mm', '0,01 mm', '0,001 mm', '0,0001 mm', '10 nm', '1 nm'];
+  const T = ['\\text{sószemcsék és egy hajszál}', '\\text{egy sószemcse és a hajszál}', '\\text{a hajszál (kb. 0,06 mm vastag)}', '\\text{vörösvértest és baktériumok}',
+             '\\text{vírusok}', '\\text{egy vírus közelről}', '\\text{egy fehérjemolekula: sok ezer atom}', '\\text{vízmolekulák (kb. 0,3 nm)}'];
+  const sq = (c, a, ang) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(q => V.add(c, V.rot(V.mul(q, a / 2), ang)));
+  // fehérje: atomok egy szabálytalan foltban
+  const prot = [];
+  { const R = rng(5);
+    for (let j = 0; j < 40; j++) for (let i = 0; i < 40; i++) {
+      const x = 0.31 * i + (j % 2) * 0.155, y = 0.27 * j, c = [x - 6.2, y - 5.4];
+      const r = V.len(c), a = Math.atan2(c[1], c[0]);
+      if (r < 2.6 + 0.35 * Math.sin(3 * a + 1) + 0.25 * Math.cos(5 * a)) prot.push([V.add([5, 3.5], c), R()]);
+    } }
+  const virus = (c, r) => {
+    for (let k = 0; k < 16; k++) {
+      const d = V.polar(1, 22.5 * k);
+      f0.line(V.add(c, V.mul(d, r)), V.add(c, V.mul(d, r * 1.22)), { color: 'green', width: Math.max(1.2, f0.px(r) * 0.035) });
+      f0.circle(V.add(c, V.mul(d, r * 1.25)), r * 0.07, { fill: 'green', color: 'none' });
+    }
+    f0.circle(c, r, { fill: 'green', fillOpacity: 0.3, color: 'green', width: 1.5 });
+  };
+  const water = (c, ang) => {
+    for (const s of [-52, 52]) f0.circle(V.add(c, V.polar(0.95, ang + s)), 0.58, { fill: 'blue', fillOpacity: 0.2, width: 1.5 });
+    f0.circle(c, 1.0, { fill: 'red', fillOpacity: 1, width: 1.5 });
+  };
+  let f0;
+  Fig.make('#f-zoom', { x: [-0.3, 10.3], y: [-1.5, 8.0], width: 460,
+    params: { k: { min: 0, max: 7, value: 3, step: 1, label: '\\text{látómező}', format: v => Wt[v] } } }, (f, p) => {
+    f0 = f; const k = p.k;
+    f.rect([0, 0], 10, 7, { fill: 'fill', color: 'none' });
+    if (k === 0) {
+      f.line([0, 5.2], [10, 5.2], { color: 'brown', width: Math.max(1.5, f.px(0.06)) });
+      for (const [x, y, a] of [[1.5, 2.0, 10], [3.6, 3.1, 40], [5.2, 1.4, 25], [7.1, 2.7, 70], [8.6, 1.2, 5], [2.4, 0.8, 55], [6.3, 3.9, 15]])
+        f.polygon(sq([x, y], 0.4, a), { fill: 'gray', fillOpacity: 0.5, width: 1 });
+    } else if (k === 1) {
+      f.rect([0, 4.9], 10, 0.6, { fill: 'brown', fillOpacity: 0.45, color: 'brown', width: 1.2 });
+      f.polygon(sq([5.6, 2.3], 3.0, 15), { fill: 'gray', fillOpacity: 0.3, width: 1.5 });
+      f.polygon(sq([5.6, 2.3], 2.0, 15), { fill: 'gray', fillOpacity: 0.2, color: 'muted', width: 1 });
+    } else if (k === 2) {
+      f.rect([0, 0.5], 10, 6, { fill: 'brown', fillOpacity: 0.35, color: 'brown', width: 1.5 });
+      for (let x = 0.6; x < 10; x += 1.2) f.curve([[x, 0.6], [x + 0.45, 3.5], [x, 6.4]], { color: 'brown', width: 1.2 });
+    } else if (k === 3) {
+      f.circle([5.4, 3.5], 3.3, { fill: 'red', fillOpacity: 0.45, color: 'red', width: 1.5 });
+      f.circle([5.4, 3.5], 1.5, { fill: 'red', fillOpacity: 0.2, color: 'none' });
+      f.ellipse([0.9, 5.6], 0.9, 0.3, { angle: 80, fill: 'teal', fillOpacity: 0.5, color: 'teal', width: 1.2 });
+      f.ellipse([9.3, 1.3], 0.9, 0.3, { angle: 100, fill: 'teal', fillOpacity: 0.5, color: 'teal', width: 1.2 });
+    } else if (k === 4) {
+      for (const c of [[1.5, 1.6], [3.8, 5.0], [5.4, 2.2], [7.6, 5.4], [8.4, 1.4], [1.4, 5.6]]) virus(c, 0.3);
+    } else if (k === 5) {
+      virus([5, 3.5], 2.6);
+      f.curve([[3.9, 3.2], [4.5, 4.4], [5.3, 3.0], [6.0, 4.2], [5.6, 2.4], [4.6, 2.6]], { color: 'green', width: 1.5 });
+    } else if (k === 6) {
+      // szén (szürke), oxigén (piros), nitrogén (kék), hidrogén (halványkék)
+      const cols = [['gray', 0.9], ['gray', 0.9], ['gray', 0.9], ['red', 0.75], ['blue', 0.75], ['blue', 0.2]];
+      for (const [c, r] of prot) { const [col, op] = cols[Math.floor(r * cols.length)]; f.circle(c, 0.15, { fill: col, fillOpacity: op, width: 0.8 }); }
+    } else {
+      water([2.0, 2.0], 90); water([5.2, 1.8], 200); water([8.2, 2.4], 330); water([3.4, 5.0], 20); water([7.0, 5.1], 250);
+    }
+    f.rect([0, 0], 10, 7, { width: 2 });
+    f.text([5, 7], T[k], { anchor: 'n', offset: 8, size: 15 });
+    f.dim([0, -0.4], [10, -0.4], W[k], { offset: 0, labelAt: 's' });
+  });
+})();
+</script>
+
+<p>Hogy jobban érzékeld, mennyire kicsik a részecskék, nagyítsunk fel egy almát akkorára, mint a Föld! A Föld átmérője kb. 12 800 km, az almáé kb. 8 cm, ez kb. 160 milliószoros nagyítás (lásd a 4. feladatot). Ha az alma molekuláit is ennyiszeresére nagyítanánk, akkorák lennének, mint egy szilva (kb. 5 cm).</p>
+
+<figure class="fig" id="f-alma"><figcaption>4. ábra. Ugyanakkora, kb. 160 milliószoros nagyítás kétszer: az almából Föld lesz, egy molekulából pedig egy szilványi golyó. (Az ábra nem méretarányos: a molekula valójában láthatatlanul kicsi lenne, a Föld pedig nem férne ki.)</figcaption></figure>
+<script>
+Fig.make('#f-alma', { x: [-0.2, 11.4], y: [-0.1, 7.7], width: 520 }, f => {
+  const apple = (c, r) => {
+    f.line([c[0], c[1] + 0.8 * r], [c[0] + 0.12 * r, c[1] + 1.25 * r], { color: 'brown', width: 2.2 });
+    f.ellipse([c[0] + 0.38 * r, c[1] + 1.15 * r], 0.32 * r, 0.14 * r, { angle: 20, fill: 'green', fillOpacity: 0.8, color: 'green', width: 1 });
+    f.circle(c, r, { fill: 'red', fillOpacity: 0.7, color: 'red', width: 1.6 });
+    f.circle([c[0] - 0.35 * r, c[1] + 0.35 * r], 0.15 * r, { fill: 'fill', fillOpacity: 0.6, color: 'none' });
+  };
+  // 1. sor: alma → Föld
+  apple([1.4, 5.7], 0.65);
+  f.text([1.4, 5.05], '\\text{alma, 8 cm}', { anchor: 's', offset: 4, size: 14 });
+  f.arrow([2.9, 5.7], [7.4, 5.7], { color: 'orange', width: 2.5 });
+  f.text([5.15, 5.7], '\\times\\, 160\\ \\text{millió}', { anchor: 'n', offset: 8, color: 'orange', size: 15 });
+  f.circle([9.4, 5.7], 1.7, { fill: 'blue', fillOpacity: 0.35, color: 'blue', width: 1.6 });
+  f.curve([[8.4, 6.4], [9.0, 6.9], [9.6, 6.3], [9.2, 5.5], [8.5, 5.3]], { close: true, fill: 'green', fillOpacity: 0.5, color: 'green', width: 1 });
+  f.curve([[9.9, 5.4], [10.6, 5.8], [10.7, 5.0], [10.0, 4.5]], { close: true, fill: 'green', fillOpacity: 0.5, color: 'green', width: 1 });
+  f.text([9.4, 4.0], '\\text{Föld, 12 800 km}', { anchor: 's', offset: 4, size: 14 });
+  // 2. sor: molekula → szilványi golyó (5 cm : 8 cm arányban az almához képest)
+  f.point([1.4, 1.5], { r: 2.5, color: 'blue' });
+  f.text([1.4, 1.5], '\\text{molekula}', { anchor: 'n', offset: 10, size: 14 });
+  f.text([1.4, 1.5], '0{,}3\\unit{nm}', { anchor: 's', offset: 10, size: 14, color: 'muted' });
+  f.arrow([2.9, 1.5], [8.3, 1.5], { color: 'orange', width: 2.5 });
+  f.text([5.6, 1.5], '\\times\\, 160\\ \\text{millió}', { anchor: 'n', offset: 8, color: 'orange', size: 15 });
+  f.circle([9.4, 1.5], 0.41, { fill: 'blue', fillOpacity: 0.55, color: 'blue', width: 1.6 });
+  f.text([9.4, 1.91], '\\text{felnagyított molekula}', { anchor: 'n', offset: 4, size: 14 });
+  f.text([9.4, 1.09], '\\text{kb. 5 cm}', { anchor: 's', offset: 4, size: 14 });
+});
+</script>
+
+<div class="box example" data-title="Vízmolekulák egy sorban">
+<p>Hány vízmolekula férne el egymás mellett, egy sorban, egy 1 mm hosszú szakaszon? (Egy vízmolekula átmérője kb. $0{,}3\unit{nm}$.)</p>
+<p><strong>Megoldás.</strong> Először váltsuk át az 1 mm-t nanométerre: $1\unit{mm} = 1\,000\,000\unit{nm}$. Azt kell megnéznünk, hogy ebben hányszor van meg a $0{,}3\unit{nm}$:</p>
+$$1\,000\,000 : 0{,}3 = 10\,000\,000 : 3 \approx 3\,333\,333.$$
+<p>(Az osztandót és az osztót is megszoroztuk 10-zel, így a hányados nem változott, de nem kell tizedes törttel osztanunk.)</p>
+<p>Egy milliméteren tehát kb. <strong>3,3 millió</strong> vízmolekula férne el egymás mellett.</p>
+</div>
+
+</section>
+
+<section>
+<h2>A három halmazállapot</h2>
+<p>A körülöttünk lévő anyagok háromféle <strong>halmazállapotban</strong> lehetnek: <strong>szilárd</strong> (jég, kő, vas, fa), <strong>folyékony</strong> (víz, olaj, tej, méz) és <strong>légnemű</strong>, más szóval gáz (levegő, vízgőz, a lufiban lévő hélium). Ugyanaz az anyag mindhárom halmazállapotban előfordulhat: a víz lehet jég, folyékony víz és vízgőz is.</p>
+<p>Mit tapasztalunk az egyes halmazállapotokban?</p>
+<ul>
+<li><strong>Szilárd:</strong> saját alakja és állandó térfogata van, alig nyomható össze.</li>
+<li><strong>Folyékony:</strong> felveszi az edény alakját, de a térfogata állandó; alig nyomható össze.</li>
+<li><strong>Légnemű:</strong> kitölti az egész edényt, könnyen összenyomható.</li>
+</ul>
+<p>A részecskemodell mindhárom viselkedést megmagyarázza. A különbség nem a részecskékben van, hanem abban, hogy <strong>hogyan helyezkednek el</strong> és <strong>hogyan mozognak</strong>.</p>
+
+<figure class="fig" id="f-halmaz"><figcaption>5. ábra. A három halmazállapot részecskeképe (modell). Válaszd ki a halmazállapotot, és indítsd el az animációt! A szilárd test edény nélkül is megtartja az alakját, a gáz kitölti a zárt edényt. (A valódi gázban a részecskék még sokkal ritkábbak, mint az ábrán.)</figcaption></figure>
+<script>
+(() => {
+  const BW = 10, BH = 7, FR = 400;
+  // Egyszerű részecske-szimuláció (a 7. ábra is ezt használja): a részecskék közelről vonzzák egymást,
+  // nagyon közelről taszítják. A hőmérsékletet (T) a sebességek folyamatos igazítása tartja.
+  // Visszaadja FR képkocka részecske-helyzeteit; két képkocka között „sub” lépés telik el.
+  window.partSim = function (pos, T, g, seed, eq, sub) {
+    const R = rng(seed), N = pos.length, dt = 0.004;
+    const x = pos.map(p => p[0]), y = pos.map(p => p[1]);
+    const vx = x.map(() => (R() - 0.5) * 2 * Math.sqrt(3 * T)), vy = x.map(() => (R() - 0.5) * 2 * Math.sqrt(3 * T));
+    { const mx = vx.reduce((a, b) => a + b) / N, my = vy.reduce((a, b) => a + b) / N;   // a minta egésze ne sodródjon
+      for (let i = 0; i < N; i++) { vx[i] -= mx; vy[i] -= my; } }
+    const ax = new Array(N).fill(0), ay = new Array(N).fill(0);
+    const wall = d => (d < 0.6 ? 200 * (0.6 - d) : 0);
+    const force = () => {
+      for (let i = 0; i < N; i++) { ax[i] = wall(x[i]) - wall(BW - x[i]); ay[i] = -g + wall(y[i]) - wall(BH - y[i]); }
+      for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
+        const dx = x[i] - x[j], dy = y[i] - y[j], r2 = dx * dx + dy * dy;
+        if (r2 > 6.25) continue;
+        const i2 = 1 / Math.max(r2, 0.5), i6 = i2 * i2 * i2, F = 24 * i2 * i6 * (2 * i6 - 1);
+        ax[i] += F * dx; ay[i] += F * dy; ax[j] -= F * dx; ay[j] -= F * dy;
+      }
+    };
+    force();
+    const out = [];
+    for (let s = 0; s < eq + FR * sub; s++) {
+      for (let i = 0; i < N; i++) { vx[i] += 0.5 * dt * ax[i]; vy[i] += 0.5 * dt * ay[i]; x[i] += dt * vx[i]; y[i] += dt * vy[i]; }
+      force();
+      let ke = 0;
+      for (let i = 0; i < N; i++) { vx[i] += 0.5 * dt * ax[i]; vy[i] += 0.5 * dt * ay[i]; ke += vx[i] * vx[i] + vy[i] * vy[i]; }
+      const lam = Math.sqrt(1 + 0.02 * (T / (ke / (2 * N)) - 1));
+      for (let i = 0; i < N; i++) { vx[i] *= lam; vy[i] *= lam; }
+      if (s >= eq && (s - eq) % sub === 0) out.push(x.map((xx, i) => [xx, y[i]]));
+    }
+    return out;
+  };
+  // Háromszögrács (dx: szomszédos részecskék távolsága). A golyók sugara kb. a szomszédok átlagos távolságának fele.
+  const RAD = 0.53, D = 1.1;
+  const lattice = (n, cols, x0, y0, dx = D) => {
+    const p = [];
+    for (let j = 0; p.length < n; j++) for (let i = 0; i < cols && p.length < n; i++) p.push([x0 + i * dx + (j % 2) * dx / 2, y0 + j * dx * 0.866]);
+    return p;
+  };
+  window.partLattice = lattice;
+  const gasStart = [];
+  for (let k = 0; k < 12; k++) gasStart.push([1.2 + (k % 4) * 2.5, 1.2 + Math.floor(k / 4) * 2.2]);
+  const LIQ = partSim(lattice(30, 8, 0.62, 0.62, 1.12), 0.6, 3, 4, 4000, 24), GAS = partSim(gasStart, 3, 0, 3, 200, 12);
+  // szilárd: szabadon álló rács + rezgés a helyük körül
+  const R = rng(7), SOL = lattice(30, 6, (BW - 5.5 * D) / 2, RAD + 0.1).map(q => ({ x: q[0], y: q[1], w1: 6 + 4 * R(), w2: 6 + 4 * R(), p1: R() < 0.5 ? 0 : Math.PI, p2: R() < 0.5 ? 0 : Math.PI }));   // t = 0-ban pontosan rácsban
+  const names = ['szilárd', 'folyékony', 'légnemű'];
+  Fig.make('#f-halmaz', { x: [-0.5, 10.5], y: [-1.2, 8.4], width: 500,
+    params: { h: { min: 0, max: 2, value: 1, step: 1, label: '\\text{halmazállapot}', format: v => names[v] },
+              t: { min: 0, max: 20, value: 0, step: 0.05, label: 't', unit: 's', animate: true, speed: 1, format: v => huTxt(v, 1) } } }, (f, p) => {
+    const h = p.h, k = Math.min(FR - 1, Math.floor(p.t * FR / 20));
+    let pts;
+    if (h === 0) pts = SOL.map(q => [q.x + 0.11 * Math.sin(q.w1 * p.t + q.p1), q.y + 0.11 * Math.sin(q.w2 * p.t + q.p2)]);
+    else pts = (h === 1 ? LIQ : GAS)[k];
+    if (h > 0) f.rect([0, 0], BW, BH, { fill: 'gray', fillOpacity: 0.06, color: 'none' });
+    for (const q of pts) f.circle(q, RAD, { fill: 'blue', fillOpacity: 0.55, color: 'blue', width: 1.3 });
+    if (h === 0) f.ground([0, 0], [BW, 0]);
+    else f.polyline([[0, BH + 0.3], [0, 0], [BW, 0], [BW, BH + 0.3]], { width: 2.6 });
+    if (h === 2) f.line([-0.15, BH], [BW + 0.15, BH], { width: 4 });
+    f.text([BW / 2, BH], '\\text{' + names[h] + '}', { anchor: 'n', offset: 14, size: 17 });
+    const desc = ['\\text{rendezett rács, helyben rezegnek}', '\\text{szorosan, rendezetlenül, elgördülnek}', '\\text{messze egymástól, szabadon repülnek}'];
+    f.text([BW / 2, 0], desc[h], { anchor: 's', offset: 10, size: 14, color: 'muted' });
+  });
+})();
+</script>
+
+<div class="box def" data-title="A halmazállapotok részecskemodellje">
+<p><strong>Szilárd</strong> anyagban a részecskék szorosan, legtöbbször rendezett <strong>rácsban</strong> helyezkednek el. Erősen vonzzák egymást, ezért mindegyik a helyén marad, csak a helye körül <strong>rezeg</strong>. Ezért van a szilárd testnek saját alakja és térfogata.</p>
+<p><strong>Folyékony</strong> anyagban a részecskék majdnem ugyanolyan szorosan vannak, mint a szilárdban, de rendezetlenül. A vonzás összetartja őket, de nem köti helyhez: a részecskék <strong>elgördülnek egymás mellett</strong>, helyet cserélnek. Ezért a folyadék önthető, és felveszi az edény alakját, de a térfogata állandó.</p>
+<p><strong>Légnemű</strong> anyagban (gázban) a részecskék <strong>messze vannak egymástól</strong> (átlagosan kb. tízszer olyan messze, mint a saját méretük), és szinte nem vonzzák egymást. Szabadon repülnek, amíg egy másik részecskének vagy az edény falának nem ütköznek. Ezért töltik ki a gázok az egész edényt.</p>
+</div>
+
+<div class="box example" data-title="A befogott fecskendő">
+<p>Egy orvosi fecskendőt (tű nélkül) megtöltünk levegővel, ujjunkkal befogjuk a végét, és megnyomjuk a dugattyút. Utána ugyanezt vízzel töltve is kipróbáljuk. Mit tapasztalunk, és mi a magyarázat?</p>
+<details class="solution">
+<p><strong>Tapasztalat:</strong> a levegővel töltött fecskendő dugattyúját jócskán be tudjuk nyomni (elengedve visszaugrik), a vízzel töltöttét viszont szinte egyáltalán nem.</p>
+<p><strong>Magyarázat:</strong> a levegő molekulái messze vannak egymástól, összenyomáskor közelebb kerülhetnek egymáshoz. A vízben a molekulák már eleve szorosan egymás mellett vannak; ha még közelebb nyomnánk őket, erősen taszítanák egymást. Ezért a folyadékok (és a szilárd testek) alig nyomhatók össze.</p>
+</details>
+</div>
+
+<div class="box warn">
+<p><strong>„A jég molekulái hidegek és kemények, a vízgőz molekulái melegek.”</strong> Nem! A jég, a víz és a vízgőz <em>ugyanolyan</em> vízmolekulákból áll. Egyetlen molekula nem kemény és nem „olvad meg”: a tulajdonságok abból adódnak, hogy a sok részecske hogyan helyezkedik el és mozog.</p>
+<p><strong>„A szilárd testben a részecskék állnak.”</strong> Nem: a helyük körül folyamatosan rezegnek.</p>
+</div>
+
+<div class="box note">
+<p>Nem minden szilárd anyagban rendezettek a részecskék: az üvegben vagy a műanyagokban rendezetlenül, mint egy „megdermedt folyadékban” helyezkednek el, de ott is csak a helyük körül rezegnek.</p>
+</div>
+</section>
+
+<section>
+<h2>A részecskék vonzzák egymást</h2>
+<p>Miért nem esik szét magától egy kő? Miért nem párolog el pillanatok alatt a víz, ha a molekulái folyton mozognak? Azért, mert <strong>a részecskék vonzzák egymást</strong>. Ez a vonzás tartja össze a szilárd testeket és a folyadékokat. Néhány jel, amely erre utal:</p>
+<ul>
+<li>Egy vasdrót vagy egy kötél elszakításához nagy erőfeszítés kell.</li>
+<li>A csapról lassan csöpögő víz cseppekbe áll össze, és a csepp egy darabig „lóg”, mielőtt leszakad.</li>
+<li>Két tiszta, nedves üveglapot nagyon nehéz egymásról lehúzni (csak elcsúsztatni lehet).</li>
+<li>Két frissen vágott, sima felületű ólomhenger összenyomva összetapad; még egy teher is ráakasztható.</li>
+</ul>
+
+<figure class="fig" id="f-olom"><figcaption>6. ábra. Két ólomhenger sima, frissen vágott végét erősen összenyomva a hengerek összetapadnak, még teher is ráakasztható. Felső kör: a felnagyított illesztés, ahol nagyon sok részecske kerül elég közel egymáshoz. Alsó kör: egy eltört üveg érdes törésfelületei csak néhány helyen érnek össze.</figcaption></figure>
+<script>
+Fig.make('#f-olom', { x: [-0.6, 11.4], y: [-0.7, 9.3], width: 480 }, f => {
+  const V = Fig.V, A = 0.8, B = 0.25;            // a henger fél szélessége és a véglap (ellipszis) fél magassága
+  const halfEll = (cx, y) => { const p = []; for (let k = 0; k <= 24; k++) { const t = Math.PI + Math.PI * k / 24; p.push([cx + A * Math.cos(t), y + B * Math.sin(t)]); } return p; };
+  // henger y0 és y1 között: oldalfal + alsó és felső véglap (az alsó henger teteje a felső alján „rejtőzik”)
+  const cyl = (cx, y0, y1) => f.polygon([...halfEll(cx, y0), ...halfEll(cx, y1).reverse()], { fill: 'gray', fillOpacity: 0.45, width: 1.8 });
+  f.ground([0.2, 8.6], [3.8, 8.6], { side: 'above' });
+  f.line([2, 8.6], [2, 7.6], { width: 2 });
+  cyl(2, 3.6, 5.6); cyl(2, 5.6, 7.6);
+  f.ellipse([2, 7.6], A, B, { fill: 'gray', fillOpacity: 0.2, width: 1.8 });
+  f.polyline(halfEll(2, 5.6), { color: 'red', width: 2.5 });
+  f.circle([2, 7.6], 0.1, { fill: 'fg' });
+  f.line([2, 3.35], [2, 2.6], { width: 2 });
+  f.polygon([[0.9, 0.2], [3.1, 0.2], [2.8, 2.6], [1.2, 2.6]], { fill: 'brown', fillOpacity: 0.35, width: 1.8 });
+  f.text([2, 1.4], '\\text{teher}', { anchor: 'c', size: 15 });
+  f.text([1.2, 6.6], '\\text{ólom}', { anchor: 'e', offset: 6, size: 14 });
+  f.text([1.2, 4.6], '\\text{ólom}', { anchor: 'e', offset: 6, size: 14 });
+  // nagyító körök
+  const RC = 1.9, rp = 0.22, d = 0.5, C1 = [8.4, 6.9], C2 = [8.4, 2.3];
+  const inside = (c, q) => V.len(V.sub(q, c)) < RC - rp - 0.02;
+  f.circle([2.8, 5.45], 0.3, { color: 'red', width: 1.5 });
+  const dir = V.norm(V.sub(C1, [2.8, 5.45]));
+  f.line(V.add([2.8, 5.45], V.mul(dir, 0.3)), V.sub(C1, V.mul(dir, RC)), { color: 'red', width: 1.2, dash: '5 4' });
+  // 1. kör: ólom, sima illesztés – a két rács szorosan, végig összeér
+  f.circle(C1, RC, { fill: 'fill', width: 1.8 });
+  for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) {
+    const q = [C1[0] + (i + (j & 1) * 0.5) * d, C1[1] + (j + 0.5) * d * 0.866];
+    if (inside(C1, q)) f.circle(q, rp, { fill: 'gray', fillOpacity: j >= 0 ? 0.65 : 0.3, color: 'fg', width: 0.8 });
+  }
+  f.line([C1[0] - RC, C1[1]], [C1[0] + RC, C1[1]], { color: 'red', width: 1.5, dash: '5 4' });
+  f.text([C1[0], C1[1] - RC], '\\text{ólom: sok helyen összeér}', { anchor: 's', offset: 4, size: 13 });
+  // 2. kör: üveg, érdes törésfelületek – csak néhány helyen érnek össze
+  // törésvonal (base) és a két darab közti rés fél szélessége (gap); ahol gap = 0, ott érnek össze a darabok
+  const base = [[-2, 0.25], [-1.4, -0.05], [-0.8, 0.45], [-0.1, -0.25], [0.5, 0.35], [1.1, -0.1], [1.6, 0.3], [2, 0.1]];
+  const gap = [[-2, 0.3], [-1.8, 0.3], [-1.65, 0], [-1.25, 0], [-1.1, 0.3], [0.75, 0.3], [0.9, 0], [1.3, 0], [1.45, 0.3], [2, 0.3]];
+  const lin = (pts, u) => { for (let k = 1; k < pts.length; k++) if (u <= pts[k][0]) { const [a, b] = [pts[k - 1], pts[k]]; return a[1] + (b[1] - a[1]) * (u - a[0]) / (b[0] - a[0]); } return pts[pts.length - 1][1]; };
+  f.circle(C2, RC, { fill: 'fill', width: 1.8 });
+  for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) {
+    const u = (i + (j & 1) * 0.5) * d, v = j * d * 0.866, q = [C2[0] + u, C2[1] + v];
+    if (!inside(C2, q)) continue;
+    if (v > lin(base, u) + lin(gap, u)) f.circle(q, rp, { fill: 'teal', fillOpacity: 0.55, color: 'fg', width: 0.8 });
+    else if (v < lin(base, u) - lin(gap, u)) f.circle(q, rp, { fill: 'teal', fillOpacity: 0.25, color: 'fg', width: 0.8 });
+  }
+  f.text([C2[0], C2[1] - RC], '\\text{üveg: csak néhány helyen ér össze}', { anchor: 's', offset: 4, size: 13 });
+});
+</script>
+
+<p>A részecskék közti vonzás azonban <strong>csak nagyon kis távolságon</strong> számottevő, ha a részecskék legfeljebb néhány részecskeátmérőnyire vannak egymástól. Ezért nem tapad vissza egy eltört pohár két darabja: az egyenetlen törésfelületeken csak kevés helyen kerülnek a részecskék elég közel egymáshoz. A gázokban pedig a részecskék olyan messze vannak egymástól, hogy a vonzásuk szinte semmit sem számít: a gáz nem tart össze, szétterjed.</p>
+
+<div class="box note">
+<p>A vonzás és a mozgás „versenyez”: a vonzás összetartaná a részecskéket, a mozgás szétszórná őket. Hidegben a részecskék lassan mozognak, a vonzás „győz”: az anyag szilárd. Melegítéskor egyre élénkebben mozognak: előbb elgördülnek egymás mellett (az anyag megolvad), végül ki is szakadnak a többi közül (az anyag gázzá válik). Próbáld ki a 7. ábrán!</p>
+</div>
+
+<figure class="fig" id="f-homerseklet"><figcaption>7. ábra. Ugyanaz a 20 részecske zárt dobozban, háromféle hőmérsékleten (modell). Kezdetben mindig rácsban állnak. Válassz hőmérsékletet, és indítsd el az animációt!</figcaption></figure>
+<script>
+(() => {
+  const BW = 10, BH = 7, RAD = 0.53;
+  const start = partLattice(20, 5, 2.48, 0.6, 1.12);
+  // [hőmérséklet, a lefelé húzó hatás erőssége, véletlenmag]
+  const RUNS = [[0.08, 0.5, 5], [0.45, 1.5, 5], [3, 0, 7]].map(([T, g, seed]) => partSim(start, T, g, seed, 0, 24));
+  const names = ['hideg', 'langyos', 'meleg'], desc = ['\\text{szilárd: rács, helyben rezegnek}', '\\text{folyékony: elgördülnek egymás mellett}', '\\text{légnemű: szétrepülnek}'];
+  Fig.make('#f-homerseklet', { x: [-0.5, 10.5], y: [-1.2, 8.4], width: 500,
+    params: { T: { min: 0, max: 2, value: 1, step: 1, label: '\\text{hőmérséklet}', format: v => names[v] },
+              t: { min: 0, max: 20, value: 10, step: 0.05, label: 't', unit: 's', animate: true, speed: 1, format: v => huTxt(v, 1) } } }, (f, p) => {
+    const k = Math.min(399, Math.floor(p.t * 20)), cols = ['blue', 'orange', 'red'];
+    f.rect([0, 0], BW, BH, { fill: 'gray', fillOpacity: 0.06, color: 'none' });
+    for (const q of RUNS[p.T][k]) f.circle(q, RAD, { fill: cols[p.T], fillOpacity: 0.55, color: cols[p.T], width: 1.3 });
+    f.rect([0, 0], BW, BH, { width: 2.6 });
+    f.text([BW / 2, BH], '\\text{' + names[p.T] + '}', { anchor: 'n', offset: 14, size: 17, color: cols[p.T] });
+    f.text([BW / 2, 0], desc[p.T], { anchor: 's', offset: 10, size: 14, color: 'muted' });
+  });
+})();
+</script>
+</section>
+
+<section>
+<h2>Diffúzió</h2>
+<p>Ha a konyhában sül a kalács, az illata hamarosan az egész lakásban érezhető. Ha egy filteres teát forró vízbe teszel, a víz kevergetés nélkül is elszíneződik a filter körül. Ezekben, akárcsak a tintás kísérletben, a részecskék rendezetlen mozgása keveri össze az anyagokat (amit gyakran áramlás is segít).</p>
+<div class="box def" data-title="Diffúzió">
+<p><strong>Diffúziónak</strong> nevezzük azt a jelenséget, amikor különböző anyagok részecskéi a saját rendezetlen mozgásuk következtében, <strong>külső beavatkozás (keverés, áramlás) nélkül</strong>, maguktól összekeverednek.</p>
+</div>
+<p>Az alábbi ábrán egy dobozban kétféle gáz van: kezdetben a piros részecskék a bal, a kékek a jobb oldalon. A $t = 0$ pillanatban kivesszük a középső falat. Figyeld meg, hogyan keverednek össze, és mennyit számít a hőmérséklet!</p>
+
+<figure class="fig" id="f-diff"><figcaption>8. ábra. Két gáz diffúziója. A szaggatott vonal az eltávolított fal helye; az alsó számok a doboz két felében lévő piros és kék részecskéket számolják. (Az ábrán a doboz parányi; egy nagy dobozban a keveredés sokkal tovább tartana.)</figcaption></figure>
+<script>
+(() => {
+  const R = rng(21), N = 40, STEPS = 300, P = [];
+  for (let i = 0; i < 2 * N; i++) {
+    const left = i < N, S = [[0, 0]];
+    for (let s = 1; s <= STEPS; s++) { const a = 2 * Math.PI * R(); S.push([S[s - 1][0] + Math.cos(a), S[s - 1][1] + Math.sin(a)]); }
+    P.push({ left, x0: (left ? 0.25 : 6.25) + 5.5 * R(), y0: 0.25 + 5.5 * R(), S });
+  }
+  const K = [0.15, 0.3, 0.5], names = ['hideg', 'langyos', 'meleg'];
+  Fig.make('#f-diff', { x: [-0.4, 12.4], y: [-1.6, 7.3], width: 560,
+    params: { T: { min: 0, max: 2, value: 1, step: 1, label: '\\text{hőmérséklet}', format: v => names[v] },
+              t: { min: 0, max: 20, value: 5, step: 0.1, label: 't', unit: 's', animate: true, speed: 2, format: v => huTxt(v, 1) } } }, (f, p) => {
+    const k = K[p.T], u = p.t * STEPS / 20, n = Math.min(STEPS - 1, Math.floor(u)), fr = u - n;
+    f.rect([0, 0], 12, 6, { fill: 'gray', fillOpacity: 0.06, color: 'none' });
+    f.line([6, 0], [6, 6], { color: 'muted', width: 1.5, dash: '6 5' });
+    const cnt = [[0, 0], [0, 0]];        // [bal, jobb] × [piros, kék]
+    for (const q of P) {
+      const sx = q.S[n][0] + fr * (q.S[n + 1][0] - q.S[n][0]), sy = q.S[n][1] + fr * (q.S[n + 1][1] - q.S[n][1]);
+      const x = fold(q.x0 + k * sx, 0.15, 11.85), y = fold(q.y0 + k * sy, 0.15, 5.85);
+      cnt[x < 6 ? 0 : 1][q.left ? 0 : 1]++;
+      f.circle([x, y], 0.15, { fill: q.left ? 'red' : 'blue', color: 'none' });
+    }
+    f.rect([0, 0], 12, 6, { width: 2.4 });
+    for (const s of [0, 1]) {
+      f.text([3 + 6 * s - 0.15, 0], '\\text{piros: }' + cnt[s][0], { anchor: 'sw', offset: 10, size: 14, color: 'red' });
+      f.text([3 + 6 * s + 0.15, 0], '\\text{kék: }' + cnt[s][1], { anchor: 'se', offset: 10, size: 14, color: 'blue' });
+    }
+    f.text([6, 6], 't = ' + hu(p.t, 1) + '\\unit{s}', { anchor: 'n', offset: 8, size: 15 });
+  });
+})();
+</script>
+
+<h3>Diffúzió gázokban, folyadékokban és szilárd testekben</h3>
+<ul>
+<li><strong>Gázokban</strong> sokkal gyorsabb a diffúzió, mint folyadékokban. Egy szobányi távolságon azonban az illatot főleg a levegő mindig jelen lévő gyenge áramlásai viszik: tiszta diffúzióval órákig, napokig tartana, mire a szoba másik végébe ér.</li>
+<li><strong>Folyadékokban</strong> a diffúzió nagyon lassú: tiszta diffúzióval a tinta vagy a tea színe napok alatt is csak 1–2 centiméterre jut el. A részecskék szorosan vannak, és szinte folyton ütköznek a szomszédaikkal.</li>
+<li><strong>Szilárd testekben</strong> is van diffúzió, de rendkívül lassú. Egy évekig egymáshoz szorított arany- és ólomlap atomjai csak egy vékony rétegben keverednek össze.</li>
+<li>Minden halmazállapotban igaz: <strong>melegebb anyagban gyorsabb a diffúzió</strong>, mert a részecskék gyorsabban mozognak.</li>
+</ul>
+
+<div class="box history">
+<p><strong>Miért nem azonnal érezzük az illatot?</strong> A levegő molekulái szobahőmérsékleten nagyon gyorsak: ha semminek sem ütköznének, egy másodperc alatt kb. 500 métert tennének meg! Egy molekula azonban másodpercenként több milliárdszor ütközik a többivel: két ütközés között csak parányi utat tesz meg, és minden ütközésnél irányt változtat. Ezért cikcakkban, nagyon lassan halad előre, mint egy zsúfolt téren átfurakodó ember: a szoba másik végébe tiszta diffúzióval csak órák, napok alatt érne el. Hogy a parfümöt mégis hamarabb megérezzük, azt a levegő áramlása okozza.</p>
+</div>
+
+<div class="box warn">
+<p><strong>„A diffúzió ugyanaz, mint a keverés.”</strong> Nem. Kevergetéskor (vagy ha a szél, a víz áramlása viszi az anyagot) nagyobb anyagdarabkák együtt, egy irányba mozognak. A diffúzió kevergetés és áramlás nélkül, <em>magától</em> megy végbe, a részecskék rendezetlen mozgása miatt. A valóságban a kettő gyakran egyszerre történik, és nagyobb távolságon általában az áramlás keveri gyorsabban az anyagokat.</p>
+</div>
+
+<h3>Hová lett a térfogat?</h3>
+<p>Ha 50 cm³ vizet és 50 cm³ tiszta alkoholt (szeszt) összeöntünk és összerázunk, a keverék térfogata <strong>nem 100 cm³</strong>, hanem csak kb. 96–97 cm³! Ez is mutatja, hogy a részecskék között hézagok vannak.</p>
+<p>Az alkohol- és a vízmolekulák különböző méretűek, és keveréskor a kisebbek részben a nagyobbak közötti hézagokba kerülnek. „Nagyított modellel” is kipróbálhatod: egy pohár borsó és egy pohár mák összerázva kevesebb lesz két pohárnál.</p>
+
+<figure class="fig" id="f-borso"><figcaption>9. ábra. A borsó és a mák modellje. Balra: a borsó és a mák külön rétegben. Jobbra: ugyanannyi borsó és mák összerázva. A mák egy része a borsószemek közötti hézagokba jutott, ezért a keverék szintje alacsonyabb (szaggatott vonal: a bal oldali szint).</figcaption></figure>
+<script>
+(() => {
+  const big = [], r1 = 0.55, r2 = 0.09, Wc = 3.4, nMak = 150;
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) big.push([0.6 + i * 1.1, 0.56 + j * 1.1]);
+  const topBig = 0.56 + 2.2 + r1;
+  // „Leöntjük” a mákot: alulról fölfelé haladva minden szemet a legalsó szabad helyre teszünk.
+  const pour = floor => {
+    const out = [];
+    for (let y = floor + r2; out.length < nMak; y += 0.02)
+      for (let x = r2 + 0.01; x <= Wc - r2 - 0.01 && out.length < nMak; x += 0.02) {
+        if (big.some(b => Math.hypot(b[0] - x, b[1] - y) < r1 + r2)) continue;
+        if (out.some(q => Math.hypot(q[0] - x, q[1] - y) < 2 * r2)) continue;
+        out.push([x, y]);
+      }
+    return out;
+  };
+  const left = pour(topBig), right = pour(0);
+  const hL = Math.max(...left.map(q => q[1])) + r2, hR = Math.max(...right.map(q => q[1])) + r2;
+  Fig.make('#f-borso', { x: [-0.6, 10.6], y: [-1.4, 6.6], width: 480 }, f => {
+    [[0.6, left], [6.6, right]].forEach(([x0, mak], s) => {
+      const sh = q => [x0 + q[0], q[1]];
+      for (const b of big) f.circle(sh(b), r1, { fill: 'green', fillOpacity: 0.55, color: 'green', width: 1.3 });
+      for (const q of mak) f.circle(sh(q), r2, { fill: 'fg', fillOpacity: 0.7, color: 'none' });
+      f.polyline([[x0, 5.6], [x0, 0], [x0 + Wc, 0], [x0 + Wc, 5.6]], { width: 2.4 });
+      f.text([x0 + Wc / 2, 0], s ? '\\text{összerázva}' : '\\text{külön rétegben}', { anchor: 's', offset: 10, size: 15 });
+    });
+    f.line([0.3, hL], [10.3, hL], { color: 'red', width: 1.5, dash: '6 4' });
+    f.line([6.6, hR], [10.0, hR], { color: 'blue', width: 2 });
+    f.dim([10.3, hR], [10.3, hL], '', { offset: 0, color: 'red' });
+  });
+})();
+</script>
+</section>
+
+<section>
+<h2>A Brown-mozgás: a láthatatlan ütközések nyoma</h2>
+<p>A részecskék mozgását közvetlenül nem láthatjuk, mert maguk a részecskék láthatatlanul kicsik. Van azonban egy jelenség, amelyben a mozgásuk <em>nyomát</em> mikroszkóppal is megfigyelhetjük.</p>
+<p>1827-ben <strong>Robert Brown</strong> skót botanikus mikroszkóppal vízben lebegő, apró (kb. 0,001 mm-es) szemcséket vizsgált. Azt látta, hogy a szemcsék <strong>szüntelenül, szabálytalanul cikáznak</strong>, pedig a víz teljesen nyugodt volt. Élettelen szemcsék (például finom kőpor) is ugyanígy viselkedtek, tehát nem élőlényeket látott.</p>
+
+<figure class="fig" id="f-brown"><figcaption>10. ábra. Brown-mozgás. A <span style="color:var(--fig-brown)">barna</span> szemcse körül a kék pontok a vízmolekulákat jelképezik (a valóságban ezek sokkal kisebbek és többen vannak, és mikroszkópban sem látszanak). A <span style="color:var(--fig-red)">piros</span> vonal a szemcse útja: egyenlő időközönként megjelöltük a helyét, és a pontokat összekötöttük. Hogyan mozog a kis és a nagy szemcse?</figcaption></figure>
+<script>
+(() => {
+  const R = rng(31), NS = 2000, path = [[0, 0]];
+  for (let i = 1; i <= NS; i++) path.push([path[i - 1][0] + gauss(R), path[i - 1][1] + gauss(R)]);
+  const mol = [];
+  for (let i = 0; i < 110; i++) { const a = 2 * Math.PI * R(), v = 2 + 3 * R(); mol.push([10 * R(), 7 * R(), v * Math.cos(a), v * Math.sin(a)]); }
+  const RAD = [0.2, 0.4, 0.8], names = ['kicsi', 'közepes', 'nagy'], TMAX = 30;
+  Fig.make('#f-brown', { x: [-0.2, 10.2], y: [-0.2, 7.2], width: 520,
+    params: { m: { min: 0, max: 2, value: 1, step: 1, label: '\\text{szemcse}', format: v => names[v] },
+              t: { min: 0, max: TMAX, value: 12, step: 0.1, label: 't', unit: 's', animate: true, speed: 1.5, format: v => huTxt(v, 1) } } }, (f, p) => {
+    const r = RAD[p.m], sd = 0.075 * Math.sqrt(0.4 / r), n = Math.min(NS, Math.floor(p.t / TMAX * NS));
+    const pos = i => [fold(5 + sd * path[i][0], r + 0.05, 10 - r - 0.05), fold(3.5 + sd * path[i][1], r + 0.05, 7 - r - 0.05)];
+    f.rect([0, 0], 10, 7, { fill: 'teal', fillOpacity: 0.08, color: 'none' });
+    const tr = [];
+    for (let i = 0; i <= n; i += 25) tr.push(pos(i));
+    const c = pos(n);
+    tr.push(c);
+    if (tr.length > 1) f.polyline(tr, { color: 'red', width: 1.6 });
+    for (let i = 0; i < tr.length - 1; i++) f.circle(tr[i], 0.05, { fill: 'red', color: 'none' });
+    for (const m of mol) {
+      const q = [fold(m[0] + m[2] * p.t, 0.05, 9.95), fold(m[1] + m[3] * p.t, 0.05, 6.95)];
+      if (Math.hypot(q[0] - c[0], q[1] - c[1]) > r + 0.07) f.circle(q, 0.05, { fill: 'blue', color: 'none' });
+    }
+    f.circle(c, r, { fill: 'brown', fillOpacity: 0.75, color: 'brown', width: 1.5 });
+    f.rect([0, 0], 10, 7, { width: 2 });
+  });
+})();
+</script>
+
+<p>A jelenséget <strong>Albert Einstein</strong> magyarázta meg 1905-ben, és <strong>Jean Perrin</strong> igazolta kísérletekkel 1908-ban, a részecskemodell alapján:</p>
+<div class="box def" data-title="Brown-mozgás">
+<p>A folyadékban vagy gázban lebegő, mikroszkóppal még éppen látható, apró szemcsék szüntelen, szabálytalan, cikcakkos mozgását <strong>Brown-mozgásnak</strong> nevezzük. Oka: a szemcsét minden oldalról éri a körülötte rendezetlenül mozgó, láthatatlan részecskék (például vízmolekulák) ütközése. Ezek a lökések egy-egy pillanatban nem egyenlítik ki egymást, ezért a szemcse hol erre, hol arra mozdul el.</p>
+</div>
+
+<figure class="fig" id="f-lokes"><figcaption>11. ábra. A szemcsét egy pillanatban ért lökések (a kék nyilak hossza a lökés erősségét jelzi). Most balról több és erősebb lökés érte, ezért jobbra mozdul el; a következő pillanatban már máshonnan érkezik több lökés.</figcaption></figure>
+<script>
+Fig.make('#f-lokes', { x: [-4.6, 5.2], y: [-3.3, 3.3], width: 420 }, f => {
+  const V = Fig.V, r = 1.6;
+  const hits = [[150, 1.3], [175, 1.5], [200, 1.2], [215, 0.9], [130, 0.8], [240, 1.0], [190, 0.7], [20, 0.7], [-40, 0.6], [80, 0.6], [290, 0.5]];
+  f.circle([0, 0], r, { fill: 'brown', fillOpacity: 0.6, color: 'brown', width: 1.8 });
+  for (const [a, L] of hits) {
+    const d = V.polar(1, a), tip = V.mul(d, r + 0.12), tail = V.mul(d, r + 0.12 + L);
+    f.arrow(tail, tip, { color: 'blue', width: 2 });
+    f.circle(tail, 0.13, { fill: 'blue', color: 'none' });
+  }
+  f.arrow([1.75, 0], [4.0, 0], { color: 'red', width: 3.5 });
+  f.text([3.2, 0], '\\text{elmozdul}', { anchor: 'n', offset: 12, color: 'red', size: 15 });
+});
+</script>
+
+<p>A részecskemodell azt is megmagyarázza, mikor élénkebb a Brown-mozgás:</p>
+<ul>
+<li><strong>Minél kisebb a szemcse</strong>, annál élénkebben mozog: egy kis szemcsét kevesebb molekula lök meg egyszerre, ezért a lökések kevésbé egyenlítik ki egymást, és a kis szemcsét könnyebb is meglökni (próbáld ki a 10. ábrán!). Egy 1 mm-es testet már annyi molekula lökdös minden oldalról, hogy a lökések kiegyenlítik egymást.</li>
+<li><strong>Minél melegebb a folyadék</strong>, annál élénkebb a mozgás, mert a molekulák gyorsabban mozognak és erősebben ütköznek.</li>
+<li>A Brown-mozgás <strong>soha nem áll le</strong>, mert a molekulák mozgása sem áll le soha.</li>
+</ul>
+<p>A Brown-mozgás volt az egyik legfontosabb bizonyíték arra, hogy az atomok és molekulák valóban léteznek.</p>
+
+<div class="box experiment" data-title="Brown-mozgás a füstben">
+<p>Az iskolai szertárban gyakran van „füstkamra”: kis üvegdoboz, amelybe egy kevés füstöt fújnak, és oldalról erősen megvilágítják. Mikroszkóppal nézve a füstszemcsék csillogó pontok, amelyek szüntelenül reszketnek és cikáznak: a levegő molekulái lökdösik őket.</p>
+</div>
+
+<div class="box warn">
+<p><strong>„A napsugárban táncoló porszemek Brown-mozgást végeznek.”</strong> Nem egészen. A szabad szemmel látható porszemek ehhez túl nagyok; ezeket főleg a szoba gyenge légáramlásai sodorják. Brown-mozgás csak mikroszkóppal látható, nagyon apró szemcséknél figyelhető meg.</p>
+</div>
+</section>
+
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li>Minden anyag <strong>atomokból</strong> áll; az összekapcsolódott atomok csoportja a <strong>molekula</strong> (a vízmolekula: 2 hidrogén- és 1 oxigénatom).</li>
+<li>A részecskék mérete kb. $0{,}1$–$0{,}3\unit{nm}$, ahol $1\unit{nm} = 0{,}000001\unit{mm}$. Ha egy almát akkorára nagyítanánk, mint a Föld, a molekulái akkorák lennének, mint egy szilva.</li>
+<li>A <strong>részecskemodell</strong>: (1) az anyag részecskékből áll, közöttük üres tér van; (2) a részecskék állandóan, rendezetlenül mozognak, melegebben gyorsabban; (3) közelről vonzzák, nagyon közelről taszítják egymást.</li>
+<li>A halmazállapotok részecskeképe:
+<ul>
+<li><strong>szilárd:</strong> rácsban, szorosan, helyben rezegnek → saját alak és térfogat;</li>
+<li><strong>folyékony:</strong> rendezetlenül, szorosan, elgördülnek → az edény alakja, állandó térfogat;</li>
+<li><strong>légnemű:</strong> rendezetlenül, messze egymástól, szabadon repülnek → kitölti az edényt.</li>
+</ul></li>
+<li>A <strong>diffúzió</strong> a különböző anyagok részecskéinek magától, keverés nélküli összekeveredése. Gázokban gyorsabb, folyadékokban lassabb, szilárd testekben nagyon lassú; melegebb anyagban gyorsabb. Nagyobb távolságon az áramlás sokkal gyorsabban keveri az anyagokat.</li>
+<li>A <strong>Brown-mozgás</strong> a folyadékban vagy gázban lebegő apró szemcsék szüntelen, cikcakkos mozgása, amelyet a részecskék ütközései okoznak. Kisebb szemcse és melegebb közeg esetén élénkebb.</li>
+<li>A részecskék közti <strong>vonzás</strong> tartja össze a szilárd testeket és a folyadékokat; csak nagyon kis távolságon hat.</li>
+</ul>
+</section>
+
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="Parfüm a szobában">
+<p>Anna a szoba egyik sarkában kinyit egy üveg parfümöt. Kis idő múlva Peti a szoba másik végében is érzi az illatát. a) Hogyan jutott el az illat Petihez? Hogy hívják ezt a jelenséget? b) Miért telik el egy kis idő, mire Peti megérzi az illatot, ha a levegő molekulái olyan gyorsak?</p>
+<details class="hint"><p>Az illatot az orrunkba jutó parfümmolekulák okozzák. Mit csinálnak a parfüm és a levegő molekulái?</p></details>
+<details class="solution">
+<p>a) A parfüm egy része elpárolog. A parfüm és a levegő molekulái állandóan, rendezetlenül mozognak, ezért a parfümmolekulák összekeverednek a levegő molekuláival, és szétterjednek a szobában. Ez a <strong>diffúzió</strong>, amelyet a szobában a levegő gyenge áramlásai is segítenek. Amikor néhány parfümmolekula Peti orrába jut, ő megérzi az illatot.</p>
+<p>b) Egy parfümmolekula nem egyenesen repül Peti felé: másodpercenként több milliárdszor ütközik a levegő molekuláival, és minden ütközésnél irányt változtat. Így cikcakkban, nagyon lassan jut előre: tiszta diffúzióval órákig tartana, mire a szoba másik végébe ér. Az illat azért ér oda mégis néhány perc alatt, mert a molekulákat a levegő áramlásai is viszik.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="A só is önthető">
+<p>Zsófi szerint a só folyadék, hiszen ki lehet önteni a sótartóból, és felveszi az edény alakját. Igaza van? Hogyan döntenéd el, és mit mond erről a részecskemodell?</p>
+<details class="hint"><p>Nézz meg egyetlen sószemcsét (például nagyítóval)! Változik-e az alakja, amikor kiöntöd?</p></details>
+<details class="solution">
+<p>Zsófinak nincs igaza: a só <strong>szilárd</strong>. A sókupac azért „folyik”, mert sok apró szemcséből áll, amelyek elgurulnak egymáson. De minden sószemcse megtartja a saját alakját (nagyítóval látszik, hogy kis kockák): benne a részecskék rendezett rácsban vannak, és csak a helyük körül rezegnek. Egy folyadékban viszont maguk a részecskék gördülnek el egymás mellett.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Víz és alkohol">
+<p>Egy kísérletben 100 cm³ vizet és 100 cm³ alkoholt öntöttek össze. Összerázás után a keverék térfogata 193 cm³ lett. a) Hány cm³-rel kevesebb ez, mint amennyit várnánk? b) Ez a várt térfogat hány százaléka? c) Mi a magyarázat?</p>
+<div class="check" data-answer="7" data-tol="0.1" data-unit="\mathrm{cm^3}" data-label="a)"></div>
+<div class="check" data-answer="3.5" data-tol="0.05" data-unit="\%" data-label="b)"></div>
+<details class="hint"><p>Várt térfogat: $100 + 100 = 200\unit{cm^3}$. A b) részben: hány százaléka a hiány a 200 cm³-nek?</p></details>
+<details class="solution">
+<p>a) A várt térfogat $200\unit{cm^3}$, a hiány $200\unit{cm^3} - 193\unit{cm^3} = 7\unit{cm^3}$.</p>
+<p>b) $\dfrac{7}{200} = 0{,}035$, vagyis a várt térfogat <strong>3,5%-a</strong>.</p>
+<p>c) A részecskék között hézagok vannak. A víz- és az alkoholmolekulák különböző méretűek, és keveréskor részben egymás hézagaiba kerülnek, ezért a keverék kevesebb helyet foglal el (mint a borsó és a mák a 9. ábrán).</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Alma és Föld">
+<p>A Föld átmérője kb. 12 800 km, egy almáé kb. 8 cm. a) Hányszorosára kell nagyítani az almát, hogy akkora legyen, mint a Föld? b) Ha egy $0{,}3\unit{nm}$-es molekulát ugyanennyiszeresére nagyítanánk, hány centiméteres lenne?</p>
+<div class="check" data-answer="160000000" data-tol="1%" data-unit="" data-label="a)\ \text{nagyítás:}"></div>
+<div class="check" data-answer="4.8" data-tol="2%" data-unit="\mathrm{cm}" data-label="b)"></div>
+<details class="hint"><p>a) Váltsd át a 12 800 km-t centiméterre ($1\unit{km} = 1000\unit{m}$, $1\unit{m} = 100\unit{cm}$). b) $1\unit{cm} = 10\unit{mm} = 10\,000\,000\unit{nm}$.</p></details>
+<details class="solution">
+<p>a) $12\,800\unit{km} = 12\,800\,000\unit{m} = 1\,280\,000\,000\unit{cm}$. A nagyítás:</p>
+$$1\,280\,000\,000 : 8 = 160\,000\,000,$$
+<p>vagyis <strong>160 milliószoros</strong>.</p>
+<p>b) $0{,}3\unit{nm}\cdot 160\,000\,000 = 48\,000\,000\unit{nm}$. Mivel $1\unit{cm} = 10\,000\,000\unit{nm}$:</p>
+$$48\,000\,000 : 10\,000\,000 = 4{,}8,$$
+<p>tehát a felnagyított molekula kb. <strong>4,8 cm</strong>-es lenne, akkora, mint egy szilva.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Teafilter">
+<p>Két pohárba ugyanolyan teafiltert teszünk: az egyikben hideg, a másikban forró víz van. Egyiket sem kevergetjük. a) Melyik pohárban színeződik el hamarabb a víz? Miért? b) Miért gyorsítja a kevergetés a tea elkészülését? Diffúzió-e a kevergetés?</p>
+<details class="hint"><p>Hogyan függ a részecskék mozgása attól, hogy meleg vagy hideg-e a víz? A kevergetésnél egyenként vagy együtt mozognak a részecskék?</p></details>
+<details class="solution">
+<p>a) A forró vízben. A tea festékanyagának részecskéi a rendezetlen mozgásuk miatt (diffúzióval) jutnak ki a filterből. Forró vízben a részecskék gyorsabban mozognak, ezért a diffúzió gyorsabb. Ráadásul a forró víz hűlés közben lassan kavarogni is kezd, és ez az áramlás is széthordja a színes vizet.</p>
+<p>b) Kevergetéskor a víz nagyobb darabjai együtt, egy irányba áramlanak, és elviszik a filter mellől a színes vizet. Ez gyorsítja a keveredést, de <strong>nem diffúzió</strong>: a diffúzió a részecskék saját, rendezetlen mozgása miatt, kevergetés nélkül megy végbe.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Mennyire ritka a gőz?">
+<p>Ha 1 cm³ vizet felforralunk és teljesen gőzzé alakítunk, a keletkező vízgőz térfogata (100 °C-on és a szokásos légnyomáson) kb. 1700 cm³ lesz. a) Hány liter ez? b) A molekulák száma közben nem változik, csak távolabb kerülnek egymástól. A <a href="L1-mat-04-sikidomok-testek.html">nagyításról</a> tanultuk: ha minden hosszúság $k$-szorosára nő, a térfogat $k\cdot k\cdot k$-szorosára nő. Próbálgatással keress olyan egész számot $k$-nak, amelyre $k\cdot k\cdot k$ közel van 1700-hoz! Kb. hányszorosára nőtt a szomszédos molekulák távolsága?</p>
+<div class="check" data-answer="1.7" data-tol="1%" data-unit="\mathrm{l}" data-label="a)"></div>
+<div class="check" data-answer="12" data-tol="0.5" data-unit="" data-label="b) k ="></div>
+<details class="hint"><p>$1\unit{l} = 1\unit{dm^3} = 1000\unit{cm^3}$. A b) részben kezdd például a $k = 10$-zel: $10\cdot 10\cdot 10 = 1000$. Ez még kevés.</p></details>
+<details class="solution">
+<p>a) $1700\unit{cm^3} = 1700 : 1000\unit{l} = 1{,}7\unit{l}$: egyetlen köbcentiméter vízből majdnem két liter gőz lesz!</p>
+<p>b) Próbálgatás: $10\cdot 10\cdot 10 = 1000$ (kevés), $11\cdot 11\cdot 11 = 1331$ (még kevés), $12\cdot 12\cdot 12 = 1728$ (ez már nagyon közel van 1700-hoz), $13\cdot 13\cdot 13 = 2197$ (sok). Tehát $k \approx 12$.</p>
+<p>A gőzben a szomszédos molekulák átlagos távolsága kb. <strong>12-szer akkora</strong>, mint a vízben, ahol a molekulák szinte érintik egymást. A gőzben tehát a távolságuk kb. tízszerese a saját méretüknek, ahogy a halmazállapotoknál mondtuk.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Ólom és üveg">
+<p>Két frissen vágott, sima felületű ólomhenger összenyomva összetapad (6. ábra). Egy eltört üvegpohár két darabja viszont nem tapad össze. a) Mi tartja össze az ólomhengereket? b) Miért nem tapadnak össze az üvegdarabok? c) Miért nem érdemes ugyanezt két régi, poros, rozsdás felületű fémdarabbal próbálni?</p>
+<details class="hint"><p>Milyen távolságon hat a részecskék közti vonzás? Hány részecske kerül elég közel egymáshoz a két felületen?</p></details>
+<details class="solution">
+<p>a) A két henger felületén lévő részecskék közti <strong>vonzás</strong>. A friss, sima felületeket erősen összenyomva nagyon sok helyen kerülnek a részecskék olyan közel egymáshoz, hogy vonzzák egymást (6. ábra, felső kör). Az ólom puha fém, összenyomáskor a kis egyenetlenségek is elsimulnak.</p>
+<p>b) A vonzás csak nagyon kis, néhány részecskeátmérőnyi távolságon belül hat. A törésfelületek egyenetlenek, és az üveg kemény, nem simul össze: csak nagyon kevés ponton kerülnek a részecskék elég közel egymáshoz (6. ábra, alsó kör). Ez a kevés pont nem elég ahhoz, hogy a darabok összetartsanak.</p>
+<p>c) A por, a rozsda és a szennyeződés „távtartóként” a két fém közé kerül, így a fémek részecskéi nem jutnak elég közel egymáshoz.</p>
+</details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

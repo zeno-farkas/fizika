@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A nyomás</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvények a lecke ábráihoz.
+// hu(x, d): szám tizedesvesszővel, TeX-hez (2{,}5); huTxt: sima szöveghez (2,5).
+window.hu = (x, d = 0) => x.toFixed(d).replace('.', '{,}');
+window.huTxt = (x, d = 0) => x.toFixed(d).replace('.', ',');
+// ezres tagolás TeX-hez: 20000 → 20\,000
+window.huK = x => String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, '\\,');
+</script>
+</head>
+<body data-lesson="L1-mech-06-nyomas">
+<article class="lesson">
+
+<section>
+<h2>Miért süpped el a bakancs, és miért nem a hótalp?</h2>
+<p>Mély, friss hóban sétálsz. Minden lépésnél térdig süllyedsz, alig tudsz haladni. A barátod ugyanolyan nehéz, mint te, de a cipőjére széles, lapos <strong>hótalpat</strong> csatolt – és szinte a hó tetején jár. Ugyanakkora a súlyotok, mégis másképp hattok a hóra. Mi a különbség?</p>
+
+<figure class="fig" id="f-ho"><figcaption>1. ábra. Két egyforma tömegű ember áll a hóban. Mindkettő a súlyával egyenlő, $F = 600\unit{N}$ nagyságú erővel nyomja a havat (a piros nyilak ezt a hóra ható nyomóerőt mutatják). A bakancs talpa kicsi, ezért a bakancsos ember mélyen besüpped. A hótalp felülete sokkal nagyobb, ezért viselője alig süpped be.</figcaption></figure>
+<script>
+Fig.make('#f-ho', { x: [-7.2, 7.2], y: [-2.6, 5.2], width: 560 }, f => {
+  // hó, a bakancs és a hótalp lenyomatával
+  f.polygon([[-7.2, -2.4], [7.2, -2.4], [7.2, 0], [4.75, 0], [4.75, -0.18], [1.85, -0.18], [1.85, 0],
+             [-2.75, 0], [-2.75, -1.3], [-4.25, -1.3], [-4.25, 0], [-7.2, 0]],
+            { fill: 'blue', fillOpacity: 0.1, color: 'fg', width: 1.6 });
+  // egyszerű pálcikaember: x középvonal, yf a talp, h magasság
+  const person = (x, yf, h, col) => {
+    f.circle([x, yf + h - 0.32], 0.32, { fill: col, fillOpacity: 0.35, width: 1.6 });
+    const hip = [x, yf + h * 0.45];
+    f.line([x, yf + h - 0.64], hip, { width: 7, color: col, opacity: 0.85 });
+    f.polyline([[x - 0.35, yf + 0.12], hip, [x + 0.35, yf + 0.12]], { width: 2.6 });
+    f.polyline([[x - 0.75, yf + h * 0.48], [x, yf + h - 0.85], [x + 0.75, yf + h * 0.48]], { width: 2.4 });
+  };
+  // bakancsos ember
+  person(-3.5, -1.3, 3.5, 'orange');
+  for (const dx of [-0.35, 0.35]) f.rect([-3.5 + dx - 0.3, -1.3], 0.6, 0.14, { fill: 'brown', fillOpacity: 0.8, width: 1.2 });
+  // hótalpas ember
+  person(3.3, -0.04, 3.5, 'green');
+  f.ellipse([3.3, -0.11], 1.45, 0.08, { fill: 'brown', fillOpacity: 0.6, width: 1.4 });
+  // a nyomóerő (nagysága a súllyal egyenlő) a hóra hat
+  f.arrow([-3.5, -1.3], [-3.5, -2.3], { color: 'red', width: 3 });
+  f.text([-3.5, -1.8], 'F = 600\\unit{N}', { anchor: 'w', color: 'red', size: 14, offset: 12 });
+  f.arrow([3.3, -0.18], [3.3, -1.18], { color: 'red', width: 3 });
+  f.text([3.3, -0.68], 'F = 600\\unit{N}', { anchor: 'e', color: 'red', size: 14, offset: 12 });
+  f.text([-3.5, 4.75], '\\text{bakancs: kis felület}', { anchor: 'c', size: 14 });
+  f.text([-3.5, 4.2], '\\text{mélyen besüpped}', { anchor: 'c', size: 14, color: 'muted' });
+  f.text([3.3, 4.75], '\\text{hótalp: nagy felület}', { anchor: 'c', size: 14 });
+  f.text([3.3, 4.2], '\\text{alig süpped be}', { anchor: 'c', size: 14, color: 'muted' });
+});
+</script>
+
+<p>Hasonló furcsaság: egy elegáns, tűsarkú cipős hölgy a parkettán apró gödröcskéket hagy, a gyepen pedig a sarka belefúródik a földbe. Egy sokkal nehezebb ember sportcipőben semmi nyomot nem hagy. Sőt, ahogy majd kiszámoljuk, a tűsarkú cipő jobban „nyomja” a padlót, mint egy elefánt!</p>
+<p>Úgy tűnik, nemcsak az számít, hogy <em>mekkora erővel</em> nyomunk valamit, hanem az is, hogy <em>mekkora felületen</em>. Ebben a leckében megtanuljuk:</p>
+<ul>
+  <li>mi a <strong>nyomóerő</strong> és a <strong>nyomott felület</strong>,</li>
+  <li>mi a <strong>nyomás</strong>, és hogyan számoljuk ki: $p = F/A$,</li>
+  <li>mi a nyomás mértékegysége, a <strong>pascal</strong> (Pa) és a <strong>kilopascal</strong> (kPa),</li>
+  <li>hogyan kerüld el a leggyakoribb számolási hibát (cm² → m²),</li>
+  <li>hogyan <strong>növeljük</strong> vagy <strong>csökkentjük</strong> a nyomást a hétköznapokban.</li>
+</ul>
+</section>
+
+<section>
+<h2>Kísérlet: tégla a homokban</h2>
+<p>Vegyünk egy téglatest alakú téglát: 20 cm hosszú, 10 cm széles és 5 cm vastag, a tömege 2 kg. A súlya tehát <a href="L1-mech-04-kolcsonhatas-ero.html">a Földön</a> $G = 2\unit{kg}\cdot 10\unit{N/kg} = 20\unit{N}$. Tegyük óvatosan egy homokkal teli ládába, egyszer a legnagyobb lapjára, egyszer az élére, egyszer a végére állítva, és nézzük meg, mennyire süpped be!</p>
+
+<figure class="fig" id="f-tegla"><figcaption>2. ábra. A tégla a homokban. Válaszd ki, melyik oldalára állítjuk! A tégla súlya mindig 20 N, csak az alátámasztott felület változik. A szaggatott vonal a tégla homokba süllyedt részét, a kék lap a <strong>nyomott felületet</strong> (a tégla alsó lapját) mutatja. Minél kisebb a felület, annál több erő jut egy négyzetcentiméterre, és annál mélyebbre süpped a tégla. (A besüppedés mértéke csak szemléltetés.)</figcaption></figure>
+<script>
+Fig.make('#f-tegla', { x: [-0.6, 15], y: [-3.4, 6.4], width: 560,
+  params: { k: { min: 0, max: 2, value: 0, step: 1, label: '\\text{állás}', format: v => ['lapjára', 'élére', 'végére'][v] } } }, (f, p) => {
+  const V = Fig.V;
+  const dims = [[20, 10, 5], [20, 5, 10], [10, 5, 20]][p.k];   // [elöl látszó szélesség, mélység, magasság] cm-ben
+  const [aC, bC, hC] = dims, A = aC * bC, pr = 20 / (A / 10000);
+  const u = 4;                                    // 1 egység = 4 cm
+  const a = aC / u, b = bC / u, h = hC / u;
+  const sink = pr / 1000;                         // a rajzon a besüppedés cm-ben (csak szemléltetés)
+  const d = sink / u;
+  const z = [0.41, 0.29];                         // ferde vetítés: a mélység iránya
+  const P = (x, y, zz) => V.add([x, y], V.mul(z, zz));
+  // homokláda: felső lap, elülső és oldalsó lap
+  const W = 7.4, D = 4.2, Hs = 2.3;
+  f.polygon([P(0, 0, 0), P(W, 0, 0), P(W, 0, D), P(0, 0, D)], { fill: 'orange', fillOpacity: 0.2, width: 1.4 });
+  f.polygon([P(0, -Hs, 0), P(W, -Hs, 0), P(W, 0, 0), P(0, 0, 0)], { fill: 'orange', fillOpacity: 0.32, width: 1.6 });
+  f.polygon([P(W, -Hs, 0), P(W, -Hs, D), P(W, 0, D), P(W, 0, 0)], { fill: 'orange', fillOpacity: 0.42, width: 1.6 });
+  // a tégla (csak a homok fölötti rész látszik)
+  const x0 = W / 2 - a / 2 - 0.5, z0 = (D - b) / 2, top = h - d;
+  // a nyomott felület: a tégla homokba süllyedt alsó lapja (átlátszóan, „röntgennel”)
+  f.polygon([P(x0, -d, z0), P(x0 + a, -d, z0), P(x0 + a, -d, z0 + b), P(x0, -d, z0 + b)], { fill: 'blue', fillOpacity: 0.4, color: 'blue', width: 1.6, dash: '4 3' });
+  f.polygon([P(x0, top, z0), P(x0 + a, top, z0), P(x0 + a, top, z0 + b), P(x0, top, z0 + b)], { fill: 'red', fillOpacity: 0.25, width: 1.6 });
+  f.polygon([P(x0 + a, 0, z0), P(x0 + a, 0, z0 + b), P(x0 + a, top, z0 + b), P(x0 + a, top, z0)], { fill: 'red', fillOpacity: 0.5, width: 1.6 });
+  f.polygon([P(x0, 0, z0), P(x0 + a, 0, z0), P(x0 + a, top, z0), P(x0, top, z0)], { fill: 'red', fillOpacity: 0.38, width: 1.6 });
+  // a homokba süllyedt rész (rejtett)
+  f.polyline([P(x0, 0, z0), P(x0, -d, z0), P(x0 + a, -d, z0), P(x0 + a, 0, z0)], { color: 'red', width: 1.4, dash: '4 3' });
+  // méretek: magasság a téglán, az alsó lap két éle a homokban
+  f.text(P(x0 + a, top / 2, z0 + b), hC + '\\,\\mathrm{cm}', { anchor: 'e', size: 13, offset: 6 });
+  f.text(P(x0 + a / 2, -d, z0), aC + '\\,\\mathrm{cm}', { anchor: 'n', size: 13, color: 'blue', offset: 5, bg: true });
+  f.text(P(x0 + a, -d, z0 + b / 2), bC + '\\,\\mathrm{cm}', { anchor: 'e', size: 13, color: 'blue', offset: 6, bg: true });
+  f.line(P(x0 + a, -d, z0), [7.4, -Hs - 0.3], { color: 'blue', width: 1.2 });
+  f.text([7.4, -Hs - 0.3], '\\text{nyomott felület}', { anchor: 's', size: 14, color: 'blue', offset: 4 });
+  // jobb oldali kijelzések
+  const tx = 9.3;
+  f.text([tx, 5.6], 'F = G = 20\\unit{N}', { anchor: 'e', size: 15 });
+  f.text([tx, 4.6], 'A = ' + aC + '\\,\\mathrm{cm}\\cdot ' + bC + '\\,\\mathrm{cm}', { anchor: 'e', size: 15, color: 'blue' });
+  f.text([tx, 3.75], '\\phantom{A} = ' + A + '\\unit{cm^2}', { anchor: 'e', size: 15, color: 'blue' });
+  f.text([tx, 2.6], '1\\unit{cm^2}\\text{-re jut:}', { anchor: 'e', size: 15 });
+  f.text([tx, 1.75], '20\\unit{N} : ' + A + ' = ' + hu(20 / A, 1) + '\\unit{N}', { anchor: 'e', size: 15 });
+  f.text([tx, 0.6], '\\text{besüppedés: ' + ['kicsi', 'közepes', 'nagy'][p.k] + '}', { anchor: 'e', size: 15, color: 'red' });
+});
+</script>
+
+<p>Az eredmény: <strong>lapjára fektetve</strong> a tégla alig süpped be, <strong>élére állítva</strong> mélyebben, <strong>a végére állítva</strong> pedig a legmélyebben. Pedig a tégla mindhárom esetben ugyanaz, ugyanakkora erővel, 20 N-nal nyomja a homokot. Csak az a felület más, amelyen a tégla a homokra támaszkodik.</p>
+<p>Számoljuk ki, egy négyzetcentiméternyi homokra mennyi erő jut! Ez egyszerű <a href="L1-mat-02-aranyossag-grafikon.html">következtetés egységre</a>: a 20 N-t elosztjuk a négyzetcentiméterek számával. Lapjára fektetve a felület $20\unit{cm}\cdot 10\unit{cm} = 200\unit{cm^2}$, így egy cm²-re $20\unit{N} : 200 = 0{,}1\unit{N}$ jut. Élére állítva $20\cdot 5 = 100\unit{cm^2}$, végére állítva $10\cdot 5 = 50\unit{cm^2}$ a felület.</p>
+<table>
+<tr><th>állás</th><th>felület</th><th>1 cm²-re jut</th><th>besüppedés</th></tr>
+<tr><td>lapjára</td><td>200 cm²</td><td>0,1 N</td><td>kicsi</td></tr>
+<tr><td>élére</td><td>100 cm²</td><td>0,2 N</td><td>közepes</td></tr>
+<tr><td>végére</td><td>50 cm²</td><td>0,4 N</td><td>nagy</td></tr>
+</table>
+<p>A besüppedés tehát nem az egész erőtől függ, hanem attól, hogy <strong>mennyi erő jut egységnyi felületre</strong>. Ha a felület fele akkora, akkor egy négyzetcentiméterre kétszer akkora erő jut.</p>
+
+<div class="box experiment" data-title="Próbáld ki otthon!">
+<p><strong>1.</strong> Szórj egy tálcára 2–3 cm vastagon lisztet (vagy homokot), és simítsd el. Fektess rá egy téglatest alakú tárgyat (egy szappant, egy kis dobozos üdítőt vagy egy vastag könyvet) a legnagyobb lapjára, majd emeld fel óvatosan. Ismételd meg úgy, hogy a tárgyat az élére, végül a végére állítod. Hasonlítsd össze a lenyomatok mélységét!</p>
+<p><strong>2.</strong> Fogj meg egy kihegyezett ceruzát a két mutatóujjad közé, az egyik ujjad a hegyénél, a másik a tompa végénél legyen. Nyomd össze (óvatosan!). Melyik ujjad érzi jobban? A ceruza mindkét ujjadat ugyanakkora erővel nyomja – különben elmozdulna. Mégis a hegyes vége „szúr”, mert ott az erő nagyon kis felületen hat.</p>
+</div>
+</section>
+
+<section>
+<h2>Nyomóerő és nyomott felület</h2>
+<p>Mielőtt pontosan megfogalmaznánk, mi a nyomás, nevezzük meg a két szereplőt!</p>
+<div class="box def" data-title="Nyomóerő és nyomott felület">
+<p>A <strong>nyomóerő</strong> az az erő, amellyel egy test egy felületet <strong>merőlegesen</strong> nyom. Jele: $F$, mértékegysége a newton ($\mathrm{N}$).</p>
+<p>A <strong>nyomott felület</strong> az a felület, amelyen a két test érintkezik, és amelyen a nyomóerő eloszlik. Nagyságát (területét) $A$-val jelöljük, és négyzetméterben ($\mathrm{m^2}$) vagy négyzetcentiméterben ($\mathrm{cm^2}$) adjuk meg.</p>
+</div>
+<p>Az $A$ betű az angol <em>area</em> (terület) szóból jön. A <a href="L1-mat-04-sikidomok-testek.html">matematika leckében</a> a területet $T$-vel jelöltük – itt ugyanaz a mennyiség, csak más betűvel.</p>
+<p>Ha egy test egy <strong>vízszintes</strong> felületen nyugszik (és más nem nyomja, nem húzza), akkor a nyomóereje éppen akkora, mint a <a href="L1-mech-04-kolcsonhatas-ero.html">súlya</a>: $F = G = m\cdot 10\unit{N/kg}$ (3. ábra). Figyeld meg: a súly a dobozra hat, a nyomóerő viszont az asztalra – két különböző erő, csak a nagyságuk egyezik meg.</p>
+
+<figure class="fig" id="f-doboz"><figcaption>3. ábra. Doboz az asztalon. A <span style="color:var(--fig-green)">zöld</span> nyíl a doboz súlya, ez a dobozra hat. A <span style="color:var(--fig-red)">piros</span> nyíl a nyomóerő: ezzel nyomja a doboz az asztalt, merőlegesen az asztallapra. A <span style="color:var(--fig-blue)">kék</span> sáv a nyomott felület: a doboz aljának az a része, amely az asztalon fekszik.</figcaption></figure>
+<script>
+Fig.make('#f-doboz', { x: [-3.4, 6.2], y: [-2.9, 3.1], width: 440 }, f => {
+  // asztal
+  f.rect([-3, -0.35], 6, 0.35, { fill: 'brown', fillOpacity: 0.45, width: 1.6 });
+  f.rect([-2.7, -2.6], 0.3, 2.25, { fill: 'brown', fillOpacity: 0.45, width: 1.4 });
+  f.rect([2.4, -2.6], 0.3, 2.25, { fill: 'brown', fillOpacity: 0.45, width: 1.4 });
+  f.text([-1.6, -0.35], '\\text{asztal}', { anchor: 's', size: 14, offset: 6 });
+  // doboz és a nyomott felület
+  f.rect([-1.5, 0], 3, 2.4, { fill: 'orange', fillOpacity: 0.25, width: 1.8 });
+  f.text([-0.75, 1.95], '\\text{doboz}', { anchor: 'c', size: 14 });
+  f.rect([-1.5, 0], 3, 0.16, { fill: 'blue', fillOpacity: 0.75, color: 'blue', width: 1.2 });
+  f.line([1.55, 0.1], [2.5, 0.75], { color: 'blue', width: 1.2 });
+  f.text([2.5, 0.75], '\\text{nyomott felület}', { anchor: 'ne', size: 14, color: 'blue', offset: 3 });
+  // súly a doboz közepén, nyomóerő az érintkezési felületen
+  f.point([0, 1.2], { r: 3 });
+  f.arrow([0, 1.2], [0, 0.2], { color: 'green', width: 3 });
+  f.text([0, 0.75], 'G', { anchor: 'w', size: 16, color: 'green', offset: 8 });
+  f.arrow([0.8, 0], [0.8, -1.0], { color: 'red', width: 3 });
+  f.text([0.8, -0.75], 'F = G', { anchor: 'e', size: 16, color: 'red', offset: 8, bg: true });
+});
+</script>
+
+<p>De a nyomóerő nem mindig a súly! Ha egy rajzszöget a falba nyomsz, a nyomóerő vízszintes, és a hüvelykujjad fejti ki, nem a Föld vonzása (4. ábra). A nyomóerő itt is merőleges a nyomott felületre, csak most a felület – a fal – függőleges.</p>
+
+<figure class="fig" id="f-rajzszog"><figcaption>4. ábra. Rajzszög a falban, felülről nézve. A hüvelykujj vízszintes $F$ erővel nyomja a rajzszög <span style="color:var(--fig-blue)">fejét</span>; itt a nyomott felület nagy. A rajzszög ugyanekkora erővel nyomja a falat a <span style="color:var(--fig-red)">hegyénél</span>; ott a nyomott felület nagyon kicsi. Mindkét erő merőleges a nyomott felületre.</figcaption></figure>
+<script>
+Fig.make('#f-rajzszog', { x: [-1.4, 6.4], y: [-2.0, 2.4], width: 440 }, f => {
+  // fal (függőleges), jobbra a fal anyaga
+  f.rect([3, -1.6], 1.9, 3.6, { fill: 'brown', fillOpacity: 0.15, width: 0 });
+  f.ground([3, 2.0], [3, -1.6]);
+  f.text([4.0, 2.0], '\\text{fal}', { anchor: 's', size: 14, offset: 6 });
+  // hüvelykujj
+  f.ellipse([0.85, 0], 1.15, 0.72, { fill: 'orange', fillOpacity: 0.35, width: 1.6 });
+  f.text([0.85, -0.72], '\\text{hüvelykujj}', { anchor: 's', size: 14, offset: 6 });
+  // rajzszög: fej, szár, a falban lévő rész (rejtett)
+  f.rect([2.0, -0.8], 0.22, 1.6, { fill: 'gray', fillOpacity: 0.6, width: 1.4 });
+  f.rect([1.94, -0.8], 0.1, 1.6, { fill: 'blue', fillOpacity: 0.8, color: 'blue', width: 1 });
+  f.line([2.22, 0], [3, 0], { color: 'fg', width: 2.6 });
+  f.line([3, 0], [3.55, 0], { color: 'fg', width: 2.6, dash: '4 3' });
+  f.point([3.6, 0], { r: 4, color: 'red' });
+  f.text([3.6, 0], '\\text{hegy}', { anchor: 's', size: 14, color: 'red', offset: 8, bg: true });
+  f.text([2.05, 0.8], '\\text{fej}', { anchor: 'n', size: 14, color: 'blue', offset: 6 });
+  // erők
+  f.arrow([-0.2, 1.25], [1.9, 1.25], { color: 'red', width: 3 });
+  f.text([0.85, 1.25], 'F', { anchor: 'n', size: 16, color: 'red', offset: 6 });
+  f.arrow([3.65, 0], [5.2, 0], { color: 'red', width: 3 });
+  f.text([4.45, 0], 'F', { anchor: 'n', size: 16, color: 'red', offset: 6, bg: true });
+});
+</script>
+
+<div class="box warn">
+<p><strong>A nyomott felület nem a test teljes felülete!</strong> A tégla felszíne mind a hat lapjából áll, de nyomott felület csak az az egy lap, amelyik a homokon fekszik. Egy álló ember esetén a nyomott felület a két cipőtalp együttes területe – nem a test bőrfelülete, és nem is egyetlen talp, ha mindkét lábán áll.</p>
+</div>
+</section>
+
+<section>
+<h2>A nyomás</h2>
+<p>A tégla kísérlete megmutatta, hogy a hatást az egységnyi felületre jutó erő jellemzi. Ezt a mennyiséget nevezzük nyomásnak.</p>
+<div class="box def" data-title="Nyomás">
+<p>A <strong>nyomás</strong> megmutatja, mekkora nyomóerő jut egységnyi (például $1\unit{m^2}$) nyomott felületre. Kiszámítása: a nyomóerőt elosztjuk a nyomott felülettel:</p>
+$$p = \frac{F}{A}\qquad\left(\text{nyomás} = \frac{\text{nyomóerő}}{\text{nyomott felület}}\right).$$
+<p>A nyomás jele $p$ (a latin <em>pressio</em>, nyomás szóból).</p>
+</div>
+<p>A képlet két dolgot mond el:</p>
+<ul>
+  <li>Ugyanakkora felületen <strong>kétszer akkora erő kétszer akkora nyomást</strong> okoz: a nyomás egyenesen arányos a nyomóerővel.</li>
+  <li>Ugyanakkora erő <strong>kétszer akkora felületen fele akkora nyomást</strong> okoz: a nyomás fordítottan arányos a nyomott felülettel.</li>
+</ul>
+
+<h3>A pascal</h3>
+<p>Ha az erőt newtonban, a felületet négyzetméterben mérjük, a nyomás mértékegysége newton per négyzetméter: $\mathrm{N/m^2}$. Ennek külön neve van.</p>
+<div class="box def" data-title="A nyomás mértékegysége">
+<p>A nyomás mértékegysége a <strong>pascal</strong>, jele $\mathrm{Pa}$:</p>
+$$1\unit{Pa} = 1\unit{\frac{N}{m^2}}.$$
+<p>1 Pa a nyomás, ha $1\unit{N}$ erő $1\unit{m^2}$ felületre egyenletesen eloszolva hat. Gyakran használjuk a <strong>kilopascalt</strong> is: $1\unit{kPa} = 1000\unit{Pa}$.</p>
+</div>
+<p>Az 1 pascal nagyon kicsi nyomás. Egy asztalon fekvő papírlap körülbelül ekkora nyomást fejt ki: egy 1 m²-es papírlap tömege kb. 80 g, a súlya tehát kb. 0,8 N, és ez 1 m²-en oszlik el, ami kb. 0,8 Pa. Ezért a hétköznapi nyomásokat általában kilopascalban adjuk meg.</p>
+
+<div class="box history">
+<p>A mértékegység <strong>Blaise Pascal</strong> (1623–1662) francia tudós nevét viseli. Pascal matematikus, fizikus és filozófus volt; már 19 évesen számológépet szerkesztett az apjának, aki adószedő volt. Kísérletei a folyadékok és a levegő nyomásáról szóltak – ezekről a <a href="L1-mech-07-folyadekok-nyomasa.html">következő leckében</a> lesz szó.</p>
+</div>
+
+<figure class="fig" id="f-eloszlas"><figcaption>5. ábra. A nyomóerő eloszlik a nyomott felületen. Egy 10 cm széles, könnyű hasáb fekszik egy szivacson; az alja 1 dm²-es (10 cm × 10 cm-es) négyzetekből áll, ezekből egy sor látszik. A hasábot felülről $F$ erővel nyomjuk a szivacshoz (<span style="color:var(--fig-red)">piros</span> nyíl; a hasáb saját súlyát elhanyagoljuk). Ez az erő a hasáb alján egyenlően oszlik el a négyzetek között: a <span style="color:var(--fig-orange)">narancs</span> nyilak a szivacsra egy-egy négyzeten át ható nyomóerőt mutatják. Változtasd az erőt és a felületet! Minél több négyzetre oszlik el ugyanaz az erő, annál kisebb a nyomás, és annál kevésbé nyomódik be a szivacs.</figcaption></figure>
+<script>
+Fig.make('#f-eloszlas', { x: [-0.8, 10.8], y: [-3.7, 5.3], width: 560,
+  params: { F: { min: 10, max: 60, value: 60, step: 10, label: 'F', unit: 'N' },
+            n: { min: 1, max: 6, value: 3, step: 1, label: 'A', format: v => v + ' dm²' } } }, (f, p) => {
+  const n = p.n, F = p.F, A = n * 0.01, pr = F / A;
+  const cw = 1.4, w = n * cw, xl = 5 - w / 2, xr = 5 + w / 2;
+  const d = pr / 6000 * 0.6;                     // a szivacs benyomódása (szemléltetés)
+  // asztal és szivacs
+  f.ground([-0.8, -3.2], [10.8, -3.2]);
+  f.polygon([[0, -3.2], [10, -3.2], [10, 0], [xr, 0], [xr, -d], [xl, -d], [xl, 0], [0, 0]], { fill: 'yellow', fillOpacity: 0.35, width: 1.5 });
+  // hasáb, cellákra osztva
+  const hb = 1.1;
+  f.rect([xl, -d], w, hb, { fill: 'blue', fillOpacity: 0.2, width: 1.8 });
+  for (let i = 1; i < n; i++) f.line([xl + i * cw, -d], [xl + i * cw, -d + hb], { color: 'muted', width: 1, dash: '3 3' });
+  // egy négyzetre jutó erők
+  const k = 0.04;                                // 1 N = 0,04 egység
+  for (let i = 0; i < n; i++) {
+    const x = xl + (i + 0.5) * cw;
+    f.arrow([x, -d], [x, -d - k * F / n], { color: 'orange', width: 2.4, head: 9 });
+  }
+  // a hasábot felülről nyomó erő
+  const top = -d + hb;
+  f.arrow([5, top + 0.04 * F], [5, top], { color: 'red', width: 3.2 });
+  f.text([5, top + 0.02 * F], 'F = ' + F + '\\unit{N}', { anchor: 'e', size: 15, color: 'red', offset: 10 });
+  f.text([5, top + 0.04 * F], '\\text{nyomjuk}', { anchor: 'n', size: 14, color: 'red', offset: 4 });
+  // kijelzés
+  f.text([-0.6, 4.75], '1\\unit{dm^2}\\text{-re jut: }' + hu(F / n, F % n ? 1 : 0) + '\\unit{N}', { anchor: 'e', size: 15, color: 'orange' });
+  f.text([-0.6, 3.6], 'p = \\dfrac{' + F + '\\unit{N}}{' + hu(A, 2) + '\\unit{m^2}} = ' + huK(pr) + '\\unit{Pa}', { anchor: 'e', size: 15 });
+});
+</script>
+
+<h3>Átrendezett alakok</h3>
+<p>A $p = F/A$ képlet ugyanolyan alakú, mint a $v = s/t$. Ahogy a <a href="L1-mat-03-kepletek-atrendezese.html">képletek átrendezésénél</a> tanultuk, a másik két mennyiség is kifejezhető belőle:</p>
+$$F = p\cdot A, \qquad A = \frac{F}{p}.$$
+<p>Az első megmondja, mekkora erővel nyom egy adott nyomás egy adott felületet. A második azt, mekkora felület kell ahhoz, hogy egy adott erő ne okozzon egy adott értéknél nagyobb nyomást – ez fontos lesz a vékony jégen vagy a puha talajon. Mindkét alakot használjuk majd: az $A = F/p$-t a „Mekkora hótalp kell?” kidolgozott példában, az $F = p\cdot A$-t a kés élénél.</p>
+
+</section>
+
+<section>
+<h2>A cm² → m² csapda</h2>
+<p>Számoljuk ki a végére állított tégla nyomását! A nyomóerő $F = 20\unit{N}$, a nyomott felület $A = 50\unit{cm^2}$. Csábító így számolni: $20 : 50 = 0{,}4$, tehát 0,4 Pa. <strong>Ez hibás!</strong> A pascal newton per <em>négyzetméter</em>, ezért a felületet előbb négyzetméterbe kell váltani.</p>
+<p>És itt jön a csapda. Hány cm² egy négyzetméter? Sokan rávágják, hogy 100, hiszen $1\unit{m} = 100\unit{cm}$. De a négyzetméter egy 1 m oldalú négyzet: ebbe soronként 100, és 100 sorban fér el 1 cm²-es kis négyzet.</p>
+
+<figure class="fig" id="f-m2"><figcaption>6. ábra. Egy 1 m × 1 m-es négyzetben 10 × 10 = 100 darab 1 dm²-es négyzet van. Egy 1 dm²-es négyzet (nagyítva jobbra) pedig 10 × 10 = 100 darab 1 cm²-es négyzetből áll. Ezért $1\unit{m^2} = 100\cdot 100\unit{cm^2} = 10\,000\unit{cm^2}$.</figcaption></figure>
+<script>
+Fig.make('#f-m2', { x: [-1.3, 13.0], y: [-1.6, 5.6], width: 540 }, f => {
+  const S = 5;
+  // 1 m²
+  for (let i = 1; i < 10; i++) {
+    f.line([i * 0.5, 0], [i * 0.5, S], { color: 'muted', width: 0.8 });
+    f.line([0, i * 0.5], [S, i * 0.5], { color: 'muted', width: 0.8 });
+  }
+  f.rect([4.5, 4.5], 0.5, 0.5, { fill: 'orange', fillOpacity: 0.6, width: 1.4 });
+  f.rect([0, 0], S, S, { width: 2 });
+  f.dim([0, -0.3], [S, -0.3], '', { offset: 0 });
+  f.text([S / 2, -0.3], '1\\unit{m} = 10\\unit{dm}', { anchor: 's', size: 14, offset: 6 });
+  f.dim([-0.3, 0], [-0.3, S], '', { offset: 0 });
+  f.text([-0.3, S / 2], '1\\unit{m}', { anchor: 'w', size: 14, offset: 6 });
+  // nagyítás
+  const x0 = 7.6;
+  f.line([5, 5], [x0, S], { color: 'orange', width: 1.2, dash: '4 3' });
+  f.line([5, 4.5], [x0, 0], { color: 'orange', width: 1.2, dash: '4 3' });
+  f.rect([x0, 0], S, S, { fill: 'orange', fillOpacity: 0.12, width: 0 });
+  for (let i = 1; i < 10; i++) {
+    f.line([x0 + i * 0.5, 0], [x0 + i * 0.5, S], { color: 'muted', width: 0.8 });
+    f.line([x0, i * 0.5], [x0 + S, i * 0.5], { color: 'muted', width: 0.8 });
+  }
+  f.rect([x0, 0], 0.5, 0.5, { fill: 'blue', fillOpacity: 0.6, width: 1.4 });
+  f.rect([x0, 0], S, S, { width: 2, color: 'orange' });
+  f.dim([x0, -0.3], [x0 + S, -0.3], '', { offset: 0 });
+  f.text([x0 + S / 2, -0.3], '1\\unit{dm} = 10\\unit{cm}', { anchor: 's', size: 14, offset: 6 });
+  f.text([x0 + 0.25, 0.5], '1\\unit{cm^2}', { anchor: 'ne', size: 13, color: 'blue', offset: 4, bg: true });
+  f.text([x0 + S / 2, S], '1\\unit{dm^2}', { anchor: 'n', size: 14, color: 'orange', offset: 6 });
+});
+</script>
+
+<div class="box law" data-title="Területátváltás a nyomáshoz">
+$$1\unit{m^2} = 100\unit{dm^2} = 10\,000\unit{cm^2}$$
+<p>Tehát cm²-ből m²-be úgy váltunk, hogy <strong>10 000-rel osztunk</strong> (a tizedesvessző 4 helyet lép balra):</p>
+$$50\unit{cm^2} = 0{,}005\unit{m^2},$$
+$$300\unit{cm^2} = 0{,}03\unit{m^2}.$$
+</div>
+<p>Most már helyesen számolhatunk:</p>
+$$p = \frac{F}{A} = \frac{20\unit{N}}{0{,}005\unit{m^2}} = 4000\unit{Pa} = 4\unit{kPa}.$$
+<p>A hibás 0,4 Pa a helyes érték tízezred része lett volna! Ugyanígy a lapjára fektetett téglánál $A = 200\unit{cm^2} = 0{,}02\unit{m^2}$, és $p = 20\unit{N} : 0{,}02\unit{m^2} = 1000\unit{Pa} = 1\unit{kPa}$; az élére állítottnál $p = 2000\unit{Pa} = 2\unit{kPa}$. A három értéket a 7. ábra grafikonján láthatod.</p>
+
+<figure class="fig" id="f-grafikon"><figcaption>7. ábra. A tégla nyomása (20 N nyomóerő) a nyomott felület függvényében. Ha a felület kétszeresére nő, a nyomás a felére csökken: ez <a href="L1-mat-02-aranyossag-grafikon.html">fordított arányosság</a>. A három pont a tégla három állása; értékeiket az előbb számoltuk ki.</figcaption></figure>
+<script>
+Fig.make('#f-grafikon', { x: [-55, 300], y: [-1300, 9600], width: 520, height: 330 }, f => {
+  f.axes({ xticks: [50, 100, 150, 200, 250], yticks: [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000], grid: true, xlabel: 'A\\,(\\mathrm{cm^2})', ylabel: 'p\\,(\\mathrm{Pa})', tickSize: 12 });
+  f.plot(A => 200000 / A, { domain: [22, 235], color: 'blue', samples: 200 });
+  const pts = [[50, 4000, '\\text{végére}'], [100, 2000, '\\text{élére}'], [200, 1000, '\\text{lapjára}']];
+  for (const [A, pp, lab] of pts) {
+    f.line([A, 0], [A, pp], { color: 'red', width: 1.2, dash: '4 3' });
+    f.line([0, pp], [A, pp], { color: 'red', width: 1.2, dash: '4 3' });
+    f.point([A, pp], { color: 'red', r: 5 });
+    f.text([A, pp], lab, { anchor: 'ne', size: 14, color: 'red', offset: 8, bg: true });
+  }
+});
+</script>
+
+<div class="box note">
+<p><strong>Egy hasznos rövidítés.</strong> Ha az erőt elosztod a cm²-ek számával, megkapod, hány newton jut 1 cm²-re. Mivel 1 m²-ben 10 000 cm² van, az 1 m²-re jutó erő ennek 10 000-szerese:</p>
+$$1\unit{\frac{N}{cm^2}} = 10\,000\unit{\frac{N}{m^2}} = 10\,000\unit{Pa} = 10\unit{kPa}.$$
+<p>A végére állított téglánál 1 cm²-re 0,4 N jut, ez $0{,}4\cdot 10\,000\unit{Pa} = 4000\unit{Pa}$. Ugyanaz jött ki!</p>
+</div>
+
+<div class="box warn">
+<p><strong>Gyakori hibák a nyomás számolásánál</strong></p>
+<ul>
+<li><strong>cm²-rel osztunk m² helyett.</strong> A pascalhoz az erő newtonban, a felület négyzetméterben kell. És 1 m² = 10 000 cm², nem 100!</li>
+<li><strong>A tömeggel osztunk a súly helyett.</strong> A $p = F/A$ képletben erő áll, newtonban. Egy 60 kg-os ember nyomóereje $600\unit{N}$, nem 60.</li>
+<li><strong>Csak egy talppal számolunk.</strong> Ha valaki két lábon áll, a súlya a két talp együttes felületén oszlik el.</li>
+<li><strong>Összekeverjük az erőt és a nyomást.</strong> A nagyobb erő nem mindig okoz nagyobb nyomást: a 600 N-os hótalpas ember kisebb nyomást fejt ki, mint egy 200 N-os gyerek tűhegyes cipősarokkal.</li>
+</ul>
+</div>
+</section>
+
+<section>
+<h2>Kidolgozott példák: ember, elefánt, tűsarok, hótalp</h2>
+<p>Most kiszámoljuk, mekkora nyomást fejt ki a talajra egy álló ember, egy elefánt és egy tűsarkú cipő. A 8. ábrán a lenyomatok méretarányosan láthatók. Végül megfordítjuk a kérdést: kiszámoljuk, mekkora hótalp kell.</p>
+
+<figure class="fig" id="f-lenyomat"><figcaption>8. ábra. Talplenyomatok méretarányosan, egy rácsnégyzet 10 cm × 10 cm. Balra az elefánt négy lába (mindegyik kb. 40 cm átmérőjű kör), középen egy ember két cipőtalpa (kb. 25 cm × 6 cm), jobbra egy tűsarok (1 cm × 1 cm, alig látszik). Az elefánt lába sokkal nagyobb – de a súlya is sokkal nagyobb.</figcaption></figure>
+<script>
+Fig.make('#f-lenyomat', { x: [-0.6, 19.6], y: [-1.5, 10.4], width: 560 }, f => {
+  for (let x = 0; x <= 19; x++) f.line([x, 0], [x, 9], { color: 'grid', width: 1 });
+  for (let y = 0; y <= 9; y++) f.line([0, y], [19, y], { color: 'grid', width: 1 });
+  f.line([10, 0], [10, 9], { color: 'muted', width: 1.2 });
+  // elefánt
+  for (const c of [[2.3, 2.3], [6.7, 2.3], [2.3, 6.7], [6.7, 6.7]]) {
+    f.circle(c, 2, { fill: 'gray', fillOpacity: 0.45, width: 1.6 });
+  }
+  f.dim([0.3, 4.5], [4.3, 4.5], '40\\unit{cm}', { offset: 0, color: 'fg' });
+  // ember
+  f.rect([11.4, 3.2], 0.6, 2.5, { fill: 'blue', fillOpacity: 0.45, width: 1.4 });
+  f.rect([12.6, 3.2], 0.6, 2.5, { fill: 'blue', fillOpacity: 0.45, width: 1.4 });
+  f.dim([11.0, 3.2], [11.0, 5.7], '25\\unit{cm}', { offset: 0, color: 'fg', labelAt: 'w' });
+  f.dim([12.6, 2.8], [13.2, 2.8], '', { offset: 0, color: 'fg' });
+  f.text([13.2, 2.8], '6\\unit{cm}', { anchor: 'e', size: 13, offset: 6 });
+  // tűsarok
+  f.rect([16.45, 4.45], 0.1, 0.1, { fill: 'red', fillOpacity: 1, color: 'red', width: 1.5 });
+  f.circle([16.5, 4.5], 0.45, { color: 'red', width: 1.2 });
+  f.text([16.5, 4.95], '1\\unit{cm^2}', { anchor: 'n', size: 13, color: 'red', offset: 4 });
+  f.text([4.5, 9], '\\text{elefánt}', { anchor: 'n', size: 15, offset: 8 });
+  f.text([12.3, 9], '\\text{ember}', { anchor: 'n', size: 15, offset: 8 });
+  f.text([16.5, 9], '\\text{tűsarok}', { anchor: 'n', size: 15, offset: 8 });
+  f.text([4.5, 0], '4\\cdot 1256\\unit{cm^2}', { anchor: 's', size: 14, offset: 8 });
+  f.text([12.3, 0], '2\\cdot 150\\unit{cm^2}', { anchor: 's', size: 14, offset: 8 });
+  f.text([16.5, 0], '1\\unit{cm^2}', { anchor: 's', size: 14, offset: 8 });
+});
+</script>
+
+<div class="box example" data-title="Álló ember nyomása">
+<p>Egy 60 kg tömegű ember két lábon áll. Egy cipőtalpának területe $150\unit{cm^2}$. Mekkora nyomást fejt ki a talajra? És ha fél lábon áll?</p>
+<p><strong>Megoldás.</strong> A nyomóerő az ember súlya:</p>
+$$F = G = 60\unit{kg}\cdot 10\unit{\frac{N}{kg}} = 600\unit{N}.$$
+<p>A nyomott felület a két talp együtt, átváltva négyzetméterbe:</p>
+$$A = 2\cdot 150\unit{cm^2} = 300\unit{cm^2} = 0{,}03\unit{m^2}.$$
+<p>A nyomás:</p>
+$$p = \frac{F}{A} = \frac{600\unit{N}}{0{,}03\unit{m^2}} = 20\,000\unit{Pa} = 20\unit{kPa}.$$
+<p>Fél lábon állva a nyomóerő ugyanannyi, de a felület a felére csökken ($0{,}015\unit{m^2}$), ezért a nyomás a kétszeresére nő: $p = 40\,000\unit{Pa} = 40\unit{kPa}$.</p>
+<p><strong>Ellenőrzés:</strong> $p\cdot A = 20\,000\unit{Pa}\cdot 0{,}03\unit{m^2} = 600\unit{N}$. ✓</p>
+</div>
+
+<div class="box example" data-title="Az elefánt nyomása">
+<p>Egy elefánt tömege 4 tonna (4000 kg). Mind a négy lába kb. 40 cm átmérőjű kör alakú felületen érintkezik a talajjal. Mekkora nyomást fejt ki a talajra, ha mind a négy lábán áll?</p>
+<p><strong>Megoldás.</strong> A nyomóerő az elefánt súlya:</p>
+$$F = G = 4000\unit{kg}\cdot 10\unit{\frac{N}{kg}} = 40\,000\unit{N}.$$
+<p>Egy talp egy $r = 20\unit{cm}$ sugarú kör. A <a href="L1-mat-04-sikidomok-testek.html">kör területe</a> ($\pi \approx 3{,}14$-gyel):</p>
+$$\begin{aligned} T_1 = \pi\cdot r^2 &\approx 3{,}14\cdot 20\unit{cm}\cdot 20\unit{cm} \\ &= 1256\unit{cm^2}. \end{aligned}$$
+<p>A négy talp együtt:</p>
+$$A = 4\cdot 1256\unit{cm^2} = 5024\unit{cm^2} = 0{,}5024\unit{m^2}.$$
+<p>A nyomás:</p>
+$$\begin{aligned} p = \frac{F}{A} &= \frac{40\,000\unit{N}}{0{,}5024\unit{m^2}} \\ &\approx 79\,600\unit{Pa} \approx 80\unit{kPa}. \end{aligned}$$
+<p>Az elefánt tehát kb. négyszer akkora nyomást fejt ki, mint az álló ember (80 kPa és 20 kPa). A súlya kb. 67-szer akkora, de a talpa is sokkal nagyobb.</p>
+</div>
+
+<div class="box example" data-title="A tűsarok és az elefánt">
+<p>Egy 50 kg-os hölgy tűsarkú cipőben sétál. Lépés közben egy pillanatra a teljes súlya az egyik cipő sarkára nehezedik, amelynek talpa $1\unit{cm}\times 1\unit{cm}$-es négyzet. Mekkora ekkor a nyomás? Hasonlítsd össze az elefántéval!</p>
+<p><strong>Megoldás.</strong> $F = G = 50\unit{kg}\cdot 10\unit{N/kg} = 500\unit{N}$, és $A = 1\unit{cm^2} = 0{,}0001\unit{m^2}$. Így</p>
+$$\begin{aligned} p = \frac{F}{A} &= \frac{500\unit{N}}{0{,}0001\unit{m^2}} \\ &= 5\,000\,000\unit{Pa} = 5000\unit{kPa}. \end{aligned}$$
+<p>(A rövidítéssel: 1 cm²-re 500 N jut, ez $500\cdot 10\unit{kPa} = 5000\unit{kPa}$.)</p>
+<p>Összehasonlítás: $5000\unit{kPa} : 80\unit{kPa} \approx 63$. A tűsarok tehát <strong>több mint hatvanszor akkora nyomást</strong> fejt ki, mint az elefánt! Ezért tiltják egyes múzeumokban és tornatermekben a tűsarkú cipőt: a parkettába, a régi faburkolatba gödröket nyom, az elefánt talpa viszont nem.</p>
+</div>
+
+<table>
+<tr><th></th><th>nyomóerő</th><th>nyomott felület</th><th>nyomás</th></tr>
+<tr><td>álló ember</td><td>600 N</td><td>300 cm²</td><td>20 kPa</td></tr>
+<tr><td>elefánt</td><td>40 000 N</td><td>5024 cm²</td><td>kb. 80 kPa</td></tr>
+<tr><td>tűsarok</td><td>500 N</td><td>1 cm²</td><td>5000 kPa</td></tr>
+</table>
+
+<div class="box example" data-title="Mekkora hótalp kell?">
+<p>Egy túrázó a hátizsákjával együtt 700 N súlyú. A friss hó legfeljebb 3,5 kPa nyomást bír el úgy, hogy az ember ne süppedjen bele mélyen. Legalább mekkora legyen a két hótalp együttes felülete? Mekkora legyen egy hótalp?</p>
+<p><strong>Megoldás.</strong> Most nem a nyomást keressük, hanem a felületet. Ezért az átrendezett alakot használjuk: $A = F/p$. A nyomóerő $F = 700\unit{N}$. A nyomást pascalba váltjuk: $p = 3{,}5\unit{kPa} = 3500\unit{Pa}$. Így</p>
+$$A = \frac{F}{p} = \frac{700\unit{N}}{3500\unit{Pa}} = 0{,}2\unit{m^2}.$$
+<p>Miért jön ki négyzetméter? A 3500 Pa azt jelenti, hogy 1 m²-re legfeljebb 3500 N juthat. A 700 N ennek ötöde, ezért egy négyzetméter ötödére, $0{,}2\unit{m^2}$-re kell elosztani.</p>
+<p>Váltsuk át cm²-be! Most kisebb egységre váltunk, ezért 10 000-rel szorzunk: $0{,}2\unit{m^2} = 2000\unit{cm^2}$. Ez a két hótalp együtt, tehát egy hótalp legalább $1000\unit{cm^2}$-es legyen – például 50 cm × 20 cm-es.</p>
+<p><strong>Ellenőrzés</strong> visszahelyettesítéssel: $p = F : A = 700\unit{N} : 0{,}2\unit{m^2} = 3500\unit{Pa} = 3{,}5\unit{kPa}$. ✓</p>
+</div>
+</section>
+
+<section>
+<h2>A nyomás növelése és csökkentése</h2>
+<p>A $p = F/A$ képletből látszik, hogyan változtathatjuk a nyomást. Mivel a nyomóerőt sokszor nem tudjuk megváltoztatni (az ember súlya adott), a legtöbbször a <strong>felületet</strong> változtatjuk.</p>
+<ul>
+  <li>Ha <strong>nagy nyomásra</strong> van szükség (vágni, szúrni, beverni akarunk valamit), a felületet <strong>kicsivé</strong> tesszük.</li>
+  <li>Ha <strong>kis nyomásra</strong> van szükség (nem akarunk besüppedni, nem akarunk kárt tenni valamiben), a felületet <strong>nagyobbá</strong> tesszük.</li>
+</ul>
+
+<h3>Éles kés, hegyes szög</h3>
+<p>Az éles kés éle nagyon keskeny, ezért ugyanakkora erővel nyomva sokkal nagyobb nyomást hoz létre, mint a tompa kés. A paradicsom héja csak akkor szakad át, ha a nyomás elég nagy – ezért vág jól az éles kés, és ezért kell a tompa kést megélezni.</p>
+
+<figure class="fig" id="f-kes"><figcaption>9. ábra. A késpenge keresztmetszete a paradicsom fölött (nagyítva, nem méretarányos). A penge 10 cm = 100 mm hosszan ér a paradicsomhoz, a nyomott felület tehát $A = 100\unit{mm}\cdot w$, ahol $w$ az él szélessége. Tegyük fel, hogy a héj kb. 1500 kPa nyomásnál szakad át. Változtasd az erőt és az él szélességét! Az éles kés már kis erővel is átvágja a héjat. A tompa késhez sokkal nagyobb erő kellene (1 mm-es élnél kb. 150 N, 2 mm-esnél kb. 300 N), ennyitől viszont a paradicsom inkább szétnyomódik.</figcaption></figure>
+<script>
+Fig.make('#f-kes', { x: [-4.6, 9.4], y: [-2.6, 8.0], width: 540,
+  params: { F: { min: 5, max: 40, value: 20, step: 5, label: 'F', unit: 'N' },
+            w: { min: 0.1, max: 2, value: 0.1, step: 0.1, label: 'w', unit: 'mm', format: v => huTxt(v, 1) } } }, (f, p) => {
+  const F = p.F, w = Math.round(p.w * 10) / 10;
+  const Amm = 100 * w, pk = 10 * F / w;          // kPa
+  const cut = pk >= 1500 - 1e-9;
+  const dent = cut ? 1.1 : 0.35 * pk / 1500;
+  // paradicsom (egy nagy kör teteje)
+  const R = 9, pts = [];
+  for (let x = -4.4; x <= 4.4 + 1e-9; x += 0.2) pts.push([x, Math.sqrt(R * R - x * x) - R]);
+  // a felület a benyomódással (átvágáskor a héj felszakad, nem horpad)
+  const surf = cut ? pts : pts.map(([x, y]) => [x, y - dent * Math.exp(-((x / 0.6) ** 2))]);
+  f.polygon([[-4.4, -2.4], ...surf, [4.4, -2.4]], { fill: 'red', fillOpacity: 0.3, color: 'none' });
+  f.curve(surf, { color: 'red', width: 2 });
+  if (cut) {
+    f.polyline([[-0.25, -dent - 0.1], [-0.05, -dent - 0.6], [0.1, -dent - 0.25], [0.3, -dent - 0.8]], { color: 'red', width: 1.4 });
+  }
+  // penge
+  const ew = 0.08 + 0.55 * w, yb = -dent, yt = 3.6;
+  const blade = [[-ew / 2, yb], [ew / 2, yb], [0.8, yb + 2.2], [0.8, yt], [-0.8, yt], [-0.8, yb + 2.2]];
+  f.polygon(blade, { fill: 'fill', color: 'none' });
+  f.polygon(blade, { fill: 'gray', fillOpacity: 0.45, width: 1.6 });
+  f.rect([-0.95, yt], 1.9, 0.5, { fill: 'brown', fillOpacity: 0.5, width: 1.4 });
+  // erő
+  const L = 0.09 * F;
+  f.arrow([0, yt + 0.5 + L], [0, yt + 0.5], { color: 'red', width: 3 });
+  f.text([0, yt + 0.5 + L / 2], 'F', { anchor: 'w', color: 'red', size: 16, offset: 10 });
+  f.text([ew / 2, yb + 0.3], 'w', { anchor: 'e', size: 14, offset: 10, bg: true });
+  // kijelzés
+  const tx = 2.6;
+  f.text([tx, 7.2], 'F = ' + F + '\\unit{N}', { anchor: 'e', size: 15, color: 'red' });
+  f.text([tx, 6.3], 'A = ' + hu(Amm, 0) + '\\unit{mm^2}', { anchor: 'e', size: 15 });
+  f.text([tx, 5.4], 'p = ' + huK(pk) + '\\unit{kPa}', { anchor: 'e', size: 15 });
+  f.text([tx, 4.4], cut ? '\\text{átvágja!}' : '\\text{nem vágja át}', { anchor: 'e', size: 16, color: cut ? 'green' : 'red' });
+});
+</script>
+
+<p>Az ábra számai így jönnek ki: $w = 0{,}1\unit{mm}$ élszélességnél $A = 100\unit{mm}\cdot 0{,}1\unit{mm} = 10\unit{mm^2}$. Mivel $1\unit{m^2} = 1\,000\,000\unit{mm^2}$, ez $0{,}00001\unit{m^2}$. Így 20 N erőnél $p = 20\unit{N} : 0{,}00001\unit{m^2} = 2\,000\,000\unit{Pa} = 2000\unit{kPa}$. Ha az él 1 mm széles, a felület tízszer akkora, a nyomás tizedannyi: csak 200 kPa.</p>
+<p>Mekkora erővel kellene nyomni az 1 mm-es élű tompa kést, hogy átvágja a héjat? Ehhez az átrendezett $F = p\cdot A$ alakot használjuk. A felület $A = 100\unit{mm}\cdot 1\unit{mm} = 100\unit{mm^2} = 0{,}0001\unit{m^2}$, a szükséges nyomás $p = 1500\unit{kPa} = 1\,500\,000\unit{Pa}$, így</p>
+$$\begin{aligned} F = p\cdot A &= 1\,500\,000\unit{Pa}\cdot 0{,}0001\unit{m^2} \\ &= 150\unit{N}. \end{aligned}$$
+<p>(Mivel $1\unit{Pa} = 1\unit{N/m^2}$, a pascalt négyzetméterrel szorozva newtont kapunk.) Ez akkora erő, mintha egy 15 kg-os zsákot tennénk a késre. A tompa késsel tehát elvben is lehet vágni, csak nagyon erősen kellene nyomni – és ekkora erőtől a puha paradicsom inkább szétnyomódik, mint hogy a héja átszakadjon.</p>
+<p>Ugyanezen az elven működik a <strong>szög</strong> és a <strong>rajzszög</strong>: a kalapács vagy a hüvelykujjunk ereje a hegyes végen nagyon kis felületre jut, ezért a nyomás óriási, és a szög behatol a fába. A rajzszög <em>feje</em> viszont széles, hogy az ujjunkat ugyanaz az erő kis nyomással nyomja – így nem fáj. Hasonlóan: a tű, a fejsze, az olló, a korcsolya éle, a darázs fullánkja, a fogaink közül a metszőfogak.</p>
+
+<h3>Lánctalp, hótalp, síléc</h3>
+<p>A nehéz <strong>traktorok</strong>, munkagépek és tankok kerekeire széles <strong>lánctalpat</strong> szerelnek. A lánctalp hosszú és széles szalagként fekszik a talajon, így a jármű nagy súlya nagy felületen oszlik el. A nyomás kicsi marad, és a gép nem süpped bele a sáros, puha földbe. (A gyakorló feladatok között kiszámoljuk, hogy egy ötször nehezebb lánctalpas traktor kisebb nyomást fejt ki, mint egy személyautó!)</p>
+<p>Ugyanezért használunk a hóban <strong>hótalpat</strong> és <strong>sílécet</strong>, ezért van a tevének széles, párnás talpa a homoksivatagban, és ezért terítenek a mocsaras terepen deszkákat a gyalogösvényre.</p>
+
+<table>
+<tr><th>a nyomás növelése (kis felület)</th><th>a nyomás csökkentése (nagy felület)</th></tr>
+<tr><td>éles kés, olló, fejsze</td><td>lánctalp, széles traktorgumi</td></tr>
+<tr><td>szög és rajzszög hegye, tű</td><td>rajzszög feje, alátét a csavarfej alatt</td></tr>
+<tr><td>korcsolya éle</td><td>hótalp, síléc, a teve talpa</td></tr>
+<tr><td>tűsarok, futócipő szöges talpa</td><td>széles vállpánt a hátizsákon és a táskán</td></tr>
+<tr><td>metszőfogak, karmok, fullánk</td><td>vasúti sín alatti talpfák, ház alapja</td></tr>
+</table>
+
+<div class="box note">
+<p><strong>Mentés a jégről.</strong> Ha valaki beszakadt a jégbe, ne menj oda hozzá felállva! Feküdj hasra, és kúszva közelíts, vagy tolj magad előtt egy létrát, egy deszkát. Fekve a súlyod sokkal nagyobb felületen oszlik el, mint állva, ezért a nyomásod a jégen sokszorosan kisebb, és a jég nagyobb eséllyel megtart.</p>
+</div>
+</section>
+
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li>Ugyanaz az erő kis felületen nagyobb hatást (mélyebb besüppedést, könnyebb vágást) okoz, mint nagy felületen.</li>
+<li><strong>Nyomóerő</strong> ($F$, N): az az erő, amellyel egy test egy felületet merőlegesen nyom. Vízszintes alátámasztáson nyugvó testnél ez akkora, mint a súlya: $F = G = m\cdot 10\unit{N/kg}$.</li>
+<li><strong>Nyomott felület</strong> ($A$, m²): az érintkezési felület, amelyen a nyomóerő eloszlik – nem a test teljes felülete.</li>
+<li><strong>Nyomás</strong> ($p$): az egységnyi felületre jutó nyomóerő. A nyomás egyenesen arányos a nyomóerővel, és fordítottan arányos a nyomott felülettel.</li>
+<li>Kis felület → nagy nyomás (kés, szög, tű); nagy felület → kis nyomás (lánctalp, hótalp, síléc).</li>
+</ul>
+<table>
+<tr><th>mennyiség</th><th>képlet</th><th>mértékegység</th></tr>
+<tr><td>nyomás</td><td>$p = \dfrac{F}{A}$</td><td>$\mathrm{Pa} = \mathrm{N/m^2}$</td></tr>
+<tr><td>nyomóerő</td><td>$F = p\cdot A$</td><td>$\mathrm{N}$</td></tr>
+<tr><td>nyomott felület</td><td>$A = \dfrac{F}{p}$</td><td>$\mathrm{m^2}$</td></tr>
+</table>
+<ul>
+<li>$1\unit{kPa} = 1000\unit{Pa}$.</li>
+<li><strong>Vigyázz:</strong> $1\unit{m^2} = 10\,000\unit{cm^2}$, ezért cm²-ből m²-be 10 000-rel osztva váltunk. Hasznos: $1\unit{N/cm^2} = 10\,000\unit{Pa} = 10\unit{kPa}$.</li>
+<li>Tipikus értékek: papírlap az asztalon ≈ 1 Pa, álló ember ≈ 20 kPa, elefánt ≈ 80 kPa, tűsarok ≈ 5000 kPa.</li>
+</ul>
+</section>
+
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="Növelni vagy csökkenteni?">
+<p>Döntsd el, hogy az alábbi esetekben a nyomást növelni vagy csökkenteni akarjuk-e, és hogyan érjük el!</p>
+<p>a) Megélezzük a kést. b) A hátizsák vállpántja széles és párnázott. c) A teherautónak a hátsó tengelyén két-két kerék van egymás mellett. d) A varrótű hegyes. e) A mélyhóban túrázó síelő hosszú, széles sílécet visel. f) A ház falait széles betonalapra építik.</p>
+<details class="hint"><p>Ha valamit át akarunk vágni, szúrni, akkor nagy nyomás kell. Ha valami nem süllyedhet be vagy nem sérülhet meg, akkor kicsi.</p></details>
+<details class="solution">
+<p>a) <strong>Növelni:</strong> az él keskenyebb lesz, kisebb a nyomott felület. b) <strong>Csökkenteni:</strong> a táska súlya nagyobb felületen oszlik el a vállunkon, nem vág bele. c) <strong>Csökkenteni:</strong> több kerék nagyobb felületen érintkezik az úttal, a teherautó nem nyomja be az aszfaltot. d) <strong>Növelni:</strong> a hegy kis felülete miatt könnyen átszúrja az anyagot. e) <strong>Csökkenteni:</strong> nagy felület, nem süpped a hóba. f) <strong>Csökkenteni:</strong> a ház óriási súlya nagy felületen oszlik el, így a talaj nem süpped meg alatta.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Láda a padlón">
+<p>Egy 400 N súlyú láda alja 0,8 m × 0,5 m-es téglalap. Mekkora nyomást fejt ki a padlóra? Add meg pascalban és kilopascalban is!</p>
+<div class="check" data-answer="1000" data-tol="0.5%" data-unit="\mathrm{Pa}" data-label="p ="></div>
+<details class="hint"><p>Először számold ki a láda aljának területét. Itt már négyzetméterben kapod!</p></details>
+<details class="solution">
+<p>$A = 0{,}8\unit{m}\cdot 0{,}5\unit{m} = 0{,}4\unit{m^2}$, és $F = 400\unit{N}$, ezért</p>
+$$p = \frac{F}{A} = \frac{400\unit{N}}{0{,}4\unit{m^2}} = 1000\unit{Pa} = 1\unit{kPa}.$$
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Átváltások">
+<p>Váltsd át! a) $40\unit{cm^2} = ?\unit{m^2}$ b) $0{,}25\unit{m^2} = ?\unit{cm^2}$ c) $3{,}5\unit{kPa} = ?\unit{Pa}$ d) $800\unit{Pa} = ?\unit{kPa}$</p>
+<div class="check" data-answer="0.004" data-tol="0.5%" data-unit="\mathrm{m^2}" data-label="a)"></div>
+<div class="check" data-answer="2500" data-tol="0.5%" data-unit="\mathrm{cm^2}" data-label="b)"></div>
+<div class="check" data-answer="3500" data-tol="0.5%" data-unit="\mathrm{Pa}" data-label="c)"></div>
+<div class="check" data-answer="0.8" data-tol="0.5%" data-unit="\mathrm{kPa}" data-label="d)"></div>
+<details class="hint"><p>$1\unit{m^2} = 10\,000\unit{cm^2}$ és $1\unit{kPa} = 1000\unit{Pa}$. Nagyobb egységre váltva osztunk, kisebbre váltva szorzunk.</p></details>
+<details class="solution">
+<p>a) $40 : 10\,000 = 0{,}004$, tehát $40\unit{cm^2} = 0{,}004\unit{m^2}$.</p>
+<p>b) $0{,}25\cdot 10\,000 = 2500$, tehát $0{,}25\unit{m^2} = 2500\unit{cm^2}$.</p>
+<p>c) $3{,}5\cdot 1000 = 3500$, tehát $3{,}5\unit{kPa} = 3500\unit{Pa}$.</p>
+<p>d) $800 : 1000 = 0{,}8$, tehát $800\unit{Pa} = 0{,}8\unit{kPa}$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Bakancs vagy hótalp?">
+<p>Egy 60 kg-os túrázó 10 kg-os hátizsákkal sétál a hóban. a) Mekkora nyomást fejt ki a hóra bakancsban, ha a két bakancstalp együttes területe $350\unit{cm^2}$? b) Mekkorát hótalppal, ha egy hótalp 70 cm × 25 cm-es (és két lábon áll)? c) Hányszor kisebb a nyomás hótalppal?</p>
+<div class="check" data-answer="20" data-tol="0.5%" data-unit="\mathrm{kPa}" data-label="a)"></div>
+<div class="check" data-answer="2" data-tol="0.5%" data-unit="\mathrm{kPa}" data-label="b)"></div>
+<div class="check" data-answer="10" data-tol="0.5%" data-label="c)"></div>
+<details class="hint"><p>A nyomóerő a túrázó és a hátizsák <em>együttes</em> súlya. A hótalpnál ne felejtsd el, hogy kettő van.</p></details>
+<details class="solution">
+<p>A teljes tömeg $70\unit{kg}$, a nyomóerő $F = 70\unit{kg}\cdot 10\unit{N/kg} = 700\unit{N}$.</p>
+<p>a) $A = 350\unit{cm^2} = 0{,}035\unit{m^2}$, így $p = 700\unit{N} : 0{,}035\unit{m^2} = 20\,000\unit{Pa} = 20\unit{kPa}$.</p>
+<p>b) Egy hótalp $70\cdot 25 = 1750\unit{cm^2}$, kettő $3500\unit{cm^2} = 0{,}35\unit{m^2}$. Így $p = 700\unit{N} : 0{,}35\unit{m^2} = 2000\unit{Pa} = 2\unit{kPa}$.</p>
+<p>c) $20 : 2 = 10$, a nyomás tízszer kisebb – hiszen a felület tízszer akkora ($3500 : 350 = 10$).</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="A tégla három állása">
+<p>Egy tégla 25 cm hosszú, 10 cm széles és 5 cm vastag, a tömege 2,5 kg. a) Melyik oldalára kell állítani, hogy a legnagyobb nyomást fejtse ki a talajra? b) Mekkora a legnagyobb és a legkisebb nyomás? c) Hányszorosa a legnagyobb nyomás a legkisebbnek?</p>
+<div class="check" data-answer="5000" data-tol="0.5%" data-unit="\mathrm{Pa}" data-label="b) legnagyobb"></div>
+<div class="check" data-answer="1000" data-tol="0.5%" data-unit="\mathrm{Pa}" data-label="b) legkisebb"></div>
+<div class="check" data-answer="5" data-tol="0.5%" data-label="c)"></div>
+<details class="hint"><p>A nyomóerő mindig ugyanaz. Számold ki a három lap területét, és gondold meg, melyiknél jut a legtöbb erő egységnyi felületre.</p></details>
+<details class="solution">
+<p>A nyomóerő $F = 2{,}5\unit{kg}\cdot 10\unit{N/kg} = 25\unit{N}$, mindhárom állásban.</p>
+<p>a) A legkisebb lapjára, vagyis a <strong>végére</strong> állítva, mert ott a legkisebb a nyomott felület.</p>
+<p>b) A legkisebb lap: $10\cdot 5 = 50\unit{cm^2} = 0{,}005\unit{m^2}$, így $p_\text{max} = 25\unit{N} : 0{,}005\unit{m^2} = 5000\unit{Pa}$. A legnagyobb lap: $25\cdot 10 = 250\unit{cm^2} = 0{,}025\unit{m^2}$, így $p_\text{min} = 25\unit{N} : 0{,}025\unit{m^2} = 1000\unit{Pa}$. (Élére állítva: $25\cdot 5 = 125\unit{cm^2}$, $p = 2000\unit{Pa}$.)</p>
+<p>c) $5000 : 1000 = 5$. Érdemes észrevenni: a felületek aránya is pont ennyi, $250 : 50 = 5$ – a nyomás fordítottan arányos a felülettel.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Vékony jégen">
+<p>Egy tó vékony jege legfeljebb 15 kPa nyomást bír ki. Egy 60 kg-os ember két cipőtalpának együttes területe $300\unit{cm^2}$. a) Mekkora nyomást fejt ki állva? Megtartja-e a jég? b) Legalább mekkora felületen kellene eloszlania a súlyának, hogy a jég megtartsa? Add meg cm²-ben!</p>
+<div class="check" data-answer="20" data-tol="0.5%" data-unit="\mathrm{kPa}" data-label="a)"></div>
+<div class="check" data-answer="400" data-tol="0.5%" data-unit="\mathrm{cm^2}" data-label="b)"></div>
+<details class="hint"><p>A b) részben használd az átrendezett alakot: $A = F/p$. A 15 kPa-t előbb váltsd pascalra!</p></details>
+<details class="solution">
+<p>A nyomóerő $F = 600\unit{N}$.</p>
+<p>a) $A = 300\unit{cm^2} = 0{,}03\unit{m^2}$, $p = 600\unit{N} : 0{,}03\unit{m^2} = 20\,000\unit{Pa} = 20\unit{kPa}$. Ez több, mint 15 kPa, tehát a jég <strong>beszakad</strong>.</p>
+<p>b) $p = 15\unit{kPa} = 15\,000\unit{Pa}$. A szükséges felület:</p>
+$$A = \frac{F}{p} = \frac{600\unit{N}}{15\,000\unit{Pa}} = 0{,}04\unit{m^2} = 400\unit{cm^2}.$$
+<p>Ellenőrzés: $600\unit{N} : 0{,}04\unit{m^2} = 15\,000\unit{Pa}$. ✓ Ha az ember hasra fekszik, a teste ennél sokkal nagyobb felületen (több ezer cm²-en) érintkezik a jéggel, ezért fekve a jég megtartja.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Traktor és személyautó">
+<p>Egy 6 tonnás lánctalpas traktor két lánctalpa egyenként 2 m hosszan és 0,5 m szélesen fekszik a talajon. Egy 1200 kg-os személyautó mind a négy kereke egy-egy 15 cm × 20 cm-es felületen érintkezik a talajjal. a) Mekkora nyomást fejt ki a talajra a traktor? b) Mekkorát az autó? c) Melyik süpped jobban a sárba?</p>
+<div class="check" data-answer="30" data-tol="0.5%" data-unit="\mathrm{kPa}" data-label="a)"></div>
+<div class="check" data-answer="100" data-tol="0.5%" data-unit="\mathrm{kPa}" data-label="b)"></div>
+<details class="hint"><p>A traktor tömege 6000 kg. Az autónál négy kerék felületét kell összeadni, és cm²-ből m²-be váltani.</p></details>
+<details class="solution">
+<p>a) $F = 6000\unit{kg}\cdot 10\unit{N/kg} = 60\,000\unit{N}$. A két lánctalp felülete $A = 2\cdot 2\unit{m}\cdot 0{,}5\unit{m} = 2\unit{m^2}$. Így $p = 60\,000\unit{N} : 2\unit{m^2} = 30\,000\unit{Pa} = 30\unit{kPa}$.</p>
+<p>b) $F = 1200\unit{kg}\cdot 10\unit{N/kg} = 12\,000\unit{N}$. Egy kerék $15\cdot 20 = 300\unit{cm^2}$, négy kerék $1200\unit{cm^2} = 0{,}12\unit{m^2}$. Így $p = 12\,000\unit{N} : 0{,}12\unit{m^2} = 100\,000\unit{Pa} = 100\unit{kPa}$.</p>
+<p>c) Az <strong>autó</strong> nyomása több mint háromszor akkora, ezért az autó süpped jobban a sárba – pedig a traktor ötször nehezebb!</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="A rajzszög">
+<p>Hüvelykujjunkkal 20 N erővel nyomunk egy rajzszöget a parafatáblába. A rajzszög fejének területe $1\unit{cm^2}$, a hegyéé $0{,}1\unit{mm^2}$. A rajzszög a hüvelykujjunk erejét változatlanul továbbadja a hegyére. a) Mekkora nyomás éri a hüvelykujjunkat (kPa-ban)? b) Mekkora nyomást fejt ki a hegy a táblára (kPa-ban)? c) Hányszor nagyobb a második nyomás?</p>
+<div class="check" data-answer="200" data-tol="0.5%" data-unit="\mathrm{kPa}" data-label="a)"></div>
+<div class="check" data-answer="200000" data-tol="0.5%" data-unit="\mathrm{kPa}" data-label="b)"></div>
+<div class="check" data-answer="1000" data-tol="0.5%" data-label="c)"></div>
+<details class="hint"><p>$1\unit{cm^2} = 100\unit{mm^2}$, tehát $0{,}1\unit{mm^2} = 0{,}001\unit{cm^2}$. Használhatod a rövidítést: $1\unit{N/cm^2} = 10\unit{kPa}$.</p></details>
+<details class="solution">
+<p>a) A fejnél 1 cm²-re 20 N jut, azaz $20\unit{N/cm^2} = 20\cdot 10\unit{kPa} = 200\unit{kPa}$. (Másképp: $A = 0{,}0001\unit{m^2}$, $p = 20 : 0{,}0001 = 200\,000\unit{Pa}$.)</p>
+<p>b) A hegy felülete $0{,}1\unit{mm^2} = 0{,}001\unit{cm^2}$. Egy cm²-re jutó erő: $20 : 0{,}001 = 20\,000\unit{N/cm^2}$, ami $20\,000\cdot 10\unit{kPa} = 200\,000\unit{kPa}$ (azaz 200 000 000 Pa).</p>
+<p>c) $200\,000 : 200 = 1000$. A hegy felülete ezredrésze a fejének, ezért ugyanaz az erő ezerszer akkora nyomást okoz. Az ujjunkat éri 200 kPa nem fáj, a parafába viszont a hatalmas nyomás miatt könnyen behatol a hegy.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Alátét az asztal lába alá">
+<p>Egy asztal a rajta lévő tárgyakkal együtt 50 kg. Négy lába van, mindegyik alja 4 cm × 4 cm-es négyzet. a) Mekkora nyomást fejtenek ki a lábak a padlóra (kPa-ban)? b) Egy puha padlóburkolat legfeljebb 50 kPa nyomást bír ki benyomódás nélkül. Mekkora négyzet alakú alátétet kell tenni mindegyik láb alá? Add meg a négyzet oldalát!</p>
+<div class="check" data-answer="78.125" data-tol="1%" data-unit="\mathrm{kPa}" data-label="a)"></div>
+<div class="check" data-answer="5" data-tol="0.5%" data-unit="\mathrm{cm}" data-label="b) oldal"></div>
+<details class="hint"><p>A b) részben először az összes szükséges felületet számold ki ($A = F/p$), azután oszd el a négy láb között. Melyik szám négyzete adja az egy lábra jutó területet?</p></details>
+<details class="solution">
+<p>a) $F = 50\unit{kg}\cdot 10\unit{N/kg} = 500\unit{N}$. Egy láb alja $4\cdot 4 = 16\unit{cm^2}$, négy lábé $64\unit{cm^2} = 0{,}0064\unit{m^2}$. Így</p>
+$$p = \frac{500\unit{N}}{0{,}0064\unit{m^2}} = 78\,125\unit{Pa} \approx 78\unit{kPa}.$$
+<p>Ez több, mint 50 kPa, a lábak benyomnák a burkolatot.</p>
+<p>b) A szükséges összes felület $p = 50\,000\unit{Pa}$ mellett:</p>
+$$A = \frac{F}{p} = \frac{500\unit{N}}{50\,000\unit{Pa}} = 0{,}01\unit{m^2} = 100\unit{cm^2}.$$
+<p>Egy lábra ennek negyede jut: $100 : 4 = 25\unit{cm^2}$. A négyzet oldala az a szám, amelyet önmagával szorozva 25-öt kapunk: $5\cdot 5 = 25$, tehát <strong>5 cm × 5 cm-es</strong> alátét kell (vagy ennél nagyobb).</p>
+</details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

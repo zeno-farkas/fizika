@@ -35,7 +35,17 @@ lessons/_dev/figtest.html   ábrakatalógus / tesztoldal
 ## Fejlesztés
 
 ```
-node tools/build.mjs
-node tools/check.mjs                 # összes lecke
-node tools/check.mjs --shot <fájl>   # képernyőképek a tmp/shots mappába
+node tools/build.mjs                       # tanterv → assets/js/curriculum.js
+node tools/prior.mjs L1-mech-08            # mit tud a tanuló a lecke előtt (egyedi id-előtag is elég)
+node tools/check.mjs                       # összes lecke (párhuzamosan, kb. 1,5 perc)
+node tools/check.mjs L1-mech-08 …          # megadott leckék (fájlnév, mappa, lecke-id vagy egyedi id-előtag)
+node tools/check.mjs --figs <fájl>         # + ábránkénti képek minden vizsgált csúszkaállásban és sötét témában
+node tools/check.mjs --shot <fájl>         # + teljes oldalas képek (szeletekben)
+node tools/check.mjs --dark <fájl>         # + csak a sötét témájú ábraképek
+node tools/check.mjs --json …              # gépi feldolgozásra
 ```
+
+A képek a `tmp/shots/<id>/` mappába kerülnek; a mappát minden futás elején kiüríti.
+Kilépési kód: `0` = nincs hiba (figyelmeztetés lehet), `1` = van hibás fájl, `2` = az ellenőrző nem tudott lefutni
+(ismeretlen kapcsoló, hiányzó fájl, Chrome-hiba). Csővezetékben (`… | tail`) a `$?` az utolsó parancs kódja –
+a sor végén kiírt „Kilépési kód: …” a mérvadó. A részleteket lásd: `docs/AUTHORING.md`, „Ellenőrzés”.

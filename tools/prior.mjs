@@ -1,4 +1,4 @@
-// Mit tud a tanuló egy adott lecke előtt?   node tools/prior.mjs <lecke-id> [--full]
+// Mit tud a tanuló egy adott lecke előtt?   node tools/prior.mjs <lecke-id | egyedi id-előtag> [--full]
 // Kiírja: a lecke tantervi adatait, a teljes (tranzitív) előfeltétel-láncot,
 // és az összes korábbi lecke címét + bevezetett fogalmait (--full nélkül csak az
 // azonos és alacsonyabb szintek tömörítve, a lánc részletesen).
@@ -6,9 +6,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const C = JSON.parse(fs.readFileSync(path.join(root, 'data/curriculum.json'), 'utf8'));
-const id = process.argv[2]; const full = process.argv.includes('--full');
-const idx = C.lessons.findIndex(l => l.id === id);
-if (idx < 0) { console.error('Nincs ilyen lecke: ' + id); process.exit(1); }
+const arg = process.argv.slice(2).find(a => !a.startsWith('--')); const full = process.argv.includes('--full');
+if (!arg) { console.error('Használat: node tools/prior.mjs <lecke-id vagy egyedi id-előtag, pl. L1-csill-01> [--full]'); process.exit(2); }
+// pontos id, különben egyedi előtag (pl. „L1-csill-01” → L1-csill-01-fold-hold-naprendszer)
+let idx = C.lessons.findIndex(l => l.id === arg);
+if (idx < 0) {
+  const cand = C.lessons.filter(l => l.id.startsWith(arg));
+  if (cand.length > 1) { console.error(`Nem egyértelmű: „${arg}” – ${cand.length} lecke illik rá:\n` + cand.map(l => `  ${l.id} – ${l.title}`).join('\n')); process.exit(1); }
+  if (!cand.length) { console.error('Nincs ilyen lecke: ' + arg); process.exit(1); }
+  idx = C.lessons.indexOf(cand[0]);
+}
+const id = C.lessons[idx].id;
 const L = C.lessons[idx], by = Object.fromEntries(C.lessons.map(l => [l.id, l]));
 const chain = new Set(); const walk = i => { for (const p of by[i].prereqs) if (!chain.has(p)) { chain.add(p); walk(p); } }; walk(id);
 const exists = l => fs.existsSync(path.join(root, 'lessons', l.level, l.id + '.html'));

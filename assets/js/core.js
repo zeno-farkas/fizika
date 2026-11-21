@@ -61,7 +61,7 @@
   // ---------- dobozok ----------
   const BOX_KIND = {
     def: 'Definíció', law: 'Törvény', example: 'Kidolgozott példa', note: 'Megjegyzés', warn: 'Gyakori hiba',
-    experiment: 'Kísérlet', history: 'Érdekesség', math: 'Matematikai eszköz',
+    caution: 'Vigyázat!', experiment: 'Kísérlet', history: 'Érdekesség', math: 'Matematikai eszköz',
   };
   function decorateBoxes(root) {
     root.querySelectorAll('.box').forEach(b => {
@@ -110,7 +110,7 @@
       const tolS = c.getAttribute('data-tol') || '1%';
       const unit = c.getAttribute('data-unit');
       const label = c.getAttribute('data-label');
-      if (label) { const l = document.createElement('span'); l.className = 'tex'; l.textContent = label; c.appendChild(l); renderInline(l, label); }
+      if (label) { const l = document.createElement('span'); l.className = 'tex'; l.textContent = label; c.appendChild(l); renderInline(l, checkLabel(label)); }
       const inp = document.createElement('input'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.placeholder = 'eredmény'; inp.setAttribute('aria-label', 'Eredmény');
       c.appendChild(inp);
       if (unit) { const u = document.createElement('span'); renderInline(u, unit); c.appendChild(u); }
@@ -129,8 +129,12 @@
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
     });
   }
+  // „a) ”, „b)\ ” stb. részkérdés-előtag: álló betűvel, megtartott szóközzel
+  function checkLabel(tex) {
+    return String(tex).replace(/^\s*([a-z]\))\s*(?:(?:\\[ ,;:]|\\quad|~)\s*)*/, (m, a, i, str) => '\\text{' + a + '}' + (m.length === str.length ? '' : '\\; '));
+  }
   function renderInline(node, tex) {
-    if (window.katex) { try { window.katex.render(tex, node, { throwOnError: false }); return; } catch (e) { } }
+    if (window.katex) { try { window.katex.render(tex, node, { throwOnError: false, strict: 'ignore', macros: MACROS }); return; } catch (e) { } }
     node.textContent = tex;
   }
 
@@ -150,9 +154,18 @@
       macros: MACROS,
     });
   }
+  // rövid szövegközi képlet ne törjön ketté a sor végén (pl. „g =” | „9,81 N/kg”): az egész képlet a következő sorba kerül.
+  // Csak a keskeny képletek (≤ 180 px, a mobilhasáb fele alatt) – ezek nem okozhatnak túlcsordulást; táblázatban nem
+  // (ott a cella szélességét növelné).
+  function keepShortMath(root) {
+    const ks = [...root.querySelectorAll('.katex')].filter(k => !k.closest('.katex-display,table,.fig-label,.fig-controls,.check'));
+    const w = ks.map(k => [...k.getClientRects()].reduce((s, r) => s + r.width, 0));
+    ks.forEach((k, i) => { if (w[i] > 0 && w[i] <= 180) k.classList.add('nobr'); });
+  }
   // közös makrók minden leckéhez
   const MACROS = {
     '\\unit': '\\,\\mathrm{#1}',
+    '\\liter': '\\mkern6mu\\mathrm{l}',   // liter: szélesebb köz, hogy az „1000 l” ne olvasódjon 10001-nek
     '\\dd': '\\mathrm{d}',
     '\\e': '\\mathrm{e}',
     '\\vv': '\\vec{#1}',
@@ -247,6 +260,7 @@
       sync();
     }
     renderMath(art);
+    keepShortMath(art);
   }
 
   // ---------- nyitóoldal ----------

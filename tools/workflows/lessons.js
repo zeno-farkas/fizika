@@ -11,6 +11,17 @@ const ROOT = '/media/3TB/Zeno/Fizika'
 const lessons = args.lessons || []
 const fixOnly = args.fixOnly || []
 const extra = args.extraGuidance || ''
+// Hullámok: a w. hullám írói csak akkor indulnak, ha a (w-1). hullám összes írója végzett
+// (így a tételen belüli előfeltétel-leckék fájljai már léteznek, a jelölések összehangolhatók).
+const waves = [...new Set(lessons.map(L => L.wave || 0))].sort((a, b) => a - b)
+const waveDone = {}, waveLeft = {}
+for (const w of waves) {
+  let res; waveDone[w] = new Promise(r => { res = r }); waveDone[w].resolve = res
+  waveLeft[w] = lessons.filter(L => (L.wave || 0) === w).length
+}
+const prevWave = w => { const i = waves.indexOf(w); return i > 0 ? waveDone[waves[i - 1]] : Promise.resolve() }
+const writerFinished = w => { if (--waveLeft[w] === 0) waveDone[w].resolve() }
+if (waves.length > 1) log(`Hullámok: ${waves.map(w => w + ': ' + lessons.filter(L => (L.wave || 0) === w).length + ' lecke').join(', ')}`)
 
 const COMMON = `Projekt: ${ROOT} – magyar nyelvű fizika tananyag (statikus HTML+JS, KaTeX, saját SVG ábrakönyvtár), 5 szint (L1 kezdő … L5 diákolimpia).
 Kötelező olvasmány: ${ROOT}/docs/AUTHORING.md (formátum, elemek, ábra-API, jelölések, minőségi elvárások, ellenőrzés). Ábra-példák: ${ROOT}/lessons/_dev/figtest.html. Az ábrakönyvtár forrása: ${ROOT}/assets/js/fig.js. Már kész leckék mintának: ${ROOT}/lessons/L*/ (pl. L1-mech-02-egyenletes-mozgas.html, L2-mech-04-hajitasok.html).
@@ -49,7 +60,7 @@ Utána futtasd a check.mjs --figs --shot-ot, nézd meg a módosított részek k�
 ${JSON.stringify(todo, null, 1)}`
 
 const main = pipeline(lessons,
-  (L) => agent(`${COMMON}
+  (L) => prevWave(L.wave || 0).then(() => agent(`${COMMON}
 
 FELADAT: Írd meg a(z) "${L.id}" leckét a ${ROOT}/lessons/${L.level}/${L.id}.html fájlba.
 Lépések:
@@ -57,7 +68,8 @@ Lépések:
 2. Tervezd meg a leckét a tantervi vázlat alapján: minden "concepts" elem bevezetése, minden outline-pont lefedése, a szintnek megfelelő mélységben. Gondold át, mely ábrák segítik leginkább a megértést (legalább 3; ahol egy paraméter hatása a lényeg, ott interaktív csúszkás ábra).
 3. Írd meg a teljes HTML-t. Legyen igazán jó tananyag: világos magyarázat lépésről lépésre, szemléletes ábrák, kidolgozott példák, tipikus hibák, összefoglalás, gyakorló feladatok növekvő nehézséggel (tipp + teljes megoldás, ahol lehet .check számellenőrzővel). Minden számot számolj ki pontosan (python3).
 4. Futtasd a check.mjs --figs --shot-ot, nézd meg a képeket (főleg az ábránkéntieket, desktop és mobil), javíts, és ismételd, amíg a check ✓ és az ábrák szépek, olvashatók.`,
-    { label: `write:${L.id}`, phase: 'Write', schema: DONE }),
+    { label: `write:${L.id}`, phase: 'Write', schema: DONE }))
+    .finally(() => writerFinished(L.wave || 0)),
   (w, L) => parallel(LENSES.map(lens => () => agent(`${COMMON}
 
 FELADAT: Szakmai lektorálás. A lecke: ${ROOT}/lessons/${L.level}/${L.id}.html (id: ${L.id}). Olvasd el a teljes fájlt.
@@ -74,7 +86,8 @@ Minden problémánál add meg a helyét és a konkrét javítást. Súlyosság: 
       .then(fix => ({ ...base, fix: fix && fix.summary, checkPassed: fix && fix.checkPassed, fixNotes: fix && fix.frameworkNotes }))
   })
 
-const side = parallel(fixOnly.map(L => () => agent(fixPrompt(L, [{ severity: 'medium', where: 'check.mjs', problem: 'A szigorított ellenőrző (node tools/check.mjs --figs --shot) hibákat jelez: túl széles kiemelt képletek mobilon, kilógó vagy átfedő ábrafeliratok. Az fig.js axes() alapértelmezett tengelyfelirat-helye is megváltozott (x: nw, y: e), ami új átfedéseket okozhatott.', fix: 'Futtasd a check.mjs-t, és javíts minden jelzett hibát (képlettördelés aligned-dal, feliratok áthelyezése/margó növelése). Nézd meg az érintett ábrák képeit.' }]),
+const DEFAULT_RECHECK = { severity: 'medium', where: 'check.mjs', problem: 'A keretrendszer frissült; a check.mjs új hibákat/figyelmeztetéseket jelezhet.', fix: 'Futtasd a check.mjs --figs --shot-ot, és javíts minden jelzett hibát és valódi figyelmeztetést. Nézd meg az érintett ábrák képeit.' }
+const side = parallel(fixOnly.map(L => () => agent(fixPrompt(L, L.issues || [DEFAULT_RECHECK]),
   { label: `recheck:${L.id}`, phase: 'Fix', schema: DONE }).then(r => ({ id: L.id, recheck: r }))))
 
 const [res, fixes] = await Promise.all([main, side])

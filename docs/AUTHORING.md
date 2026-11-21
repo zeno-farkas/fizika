@@ -56,7 +56,7 @@ A `fig.js` **nem** defer-rel töltődik (hogy a leckében lévő `<script>Fig.ma
 4. **Összefoglalás** – a legfontosabb képletek, gondolatok tömören (lista vagy táblázat).
 5. **Gyakorló feladatok** – legalább 6 (L4–L5-ben 8–12), növekvő nehézséggel, mindegyikhez teljes, lépésenkénti megoldás.
 
-Terjedelem (tiszta szöveg a feladatokkal együtt) kb.: L1 2000–3500 szó, L2–L3 3000–5000, L4–L5 4000–7000. A minőség és az érthetőség fontosabb a hossznál, de L1-ben ne legyen nyomasztóan hosszú: inkább több ábra, kevesebb szöveg.
+Terjedelem (tiszta szöveg a feladatokkal és megoldásokkal együtt) kb.: L1 2000–3500 szó, L2–L3 3000–5000, L4–L5 4000–7000. **A szavakat prózaként számoljuk, képletek nélkül**: a `$…$` / `$$…$$` képletek, az ábrák (szkriptek, feliratok, ábraaláírások nélkül számolt szöveg) és a HTML-jelölés nem számít bele – ezt a számot írja ki a `check.mjs`, és a fenti határok erre vonatkoznak. A minőség és az érthetőség fontosabb a hossznál, de L1-ben ne legyen nyomasztóan hosszú: inkább több ábra, kevesebb szöveg.
 
 ## 4. Elemek
 
@@ -66,12 +66,14 @@ Terjedelem (tiszta szöveg a feladatokkal együtt) kb.: L1 2000–3500 szó, L2�
 <div class="box law" data-title="Newton II. törvénye"> … </div>  <!-- Törvény / tétel -->
 <div class="box example" data-title="Fékező autó"> … <details class="solution"> … </details></div>
 <div class="box note"> … </div>        <!-- Megjegyzés -->
-<div class="box warn"> … </div>        <!-- Gyakori hiba -->
+<div class="box warn"> … </div>        <!-- Gyakori hiba (tévképzet, tipikus tévedés) -->
+<div class="box caution"> … </div>     <!-- Vigyázat! – biztonsági figyelmeztetés (áram, lézer, Napba nézés, forró víz…) -->
 <div class="box experiment" data-title="…"> … </div>  <!-- Kísérlet / Próbáld ki otthon -->
 <div class="box history"> … </div>     <!-- Érdekesség, történet -->
 <div class="box math" data-title="…"> … </div>  <!-- Matematikai kitérő -->
 ```
-A `data-kind="…"` felülírja a doboz fajtájának feliratát (pl. `data-kind="Tétel"`).
+A `data-kind="…"` felülírja a doboz fajtájának feliratát (pl. `data-kind="Tétel"`, `data-kind="Biztonsági szabályok"`).
+A `box warn` a tévedésekre való („Gyakori hiba”); életvédelmi, balesetvédelmi figyelmeztetéshez a `box caution` dobozt használd (piros, felirata „Vigyázat!”).
 A kidolgozott példák megoldása lehet nyitva is (sima szöveg), vagy `<details class="solution">`-ban – ha a tanuló előbb maga próbálkozhat.
 
 ### Feladatok
@@ -85,18 +87,26 @@ A kidolgozott példák megoldása lehet nyitva is (sima szöveg), vagy `<details
 ```
 - `data-difficulty`: 1–5 csillag (a szinten belüli nehézség).
 - `.check`: számeredmény-ellenőrző. `data-answer` ponttal írt szám (SI vagy a megadott egységben), `data-tol` relatív (`2%`) vagy abszolút (`0.1`) tűrés. Több részkérdésnél több `.check` is lehet. Csak akkor használd, ha egyértelmű számeredmény van.
+- `data-label` és `data-unit` KaTeX matek módban jelenik meg, a közös makrókkal (`\unit`, `\liter`, `\dd` …): pl. `data-label="F_\text{f} ="`, `data-unit="\mathrm{m/s^2}"` vagy `data-unit="\liter"`. Részkérdésnél az elején álló `a) `, `b)\ ` stb. előtagot a core.js álló betűvel és szóközzel szedi (`a) F =` és `a)\ F =` egyaránt jó). Szövegrészt `\text{…}`-be tegyél (`data-label="\text{hossz:}\ \ell ="`).
 - A `summary` (Tipp / Megoldás) automatikusan generálódik; adhatsz sajátot is.
 
 ### Képletek (KaTeX)
 - Szövegközi: `$...$`, kiemelt: `$$...$$`. Igazításhoz: `$$\begin{aligned} … \end{aligned}$$`.
 - **Tizedesvessző**: `2{,}5` (kapcsos zárójelben, különben a KaTeX szóközt tesz utána). Szövegben: 2,5.
 - **Mértékegység**: `\unit{m/s^2}` → vékony szóköz + álló betű: `$9{,}81\unit{m/s^2}$`. Fok: `30^\circ`. Önmagában: `\mathrm{kg}`.
-- Makrók: `\unit{}`, `\dd` (álló d differenciálhoz: `\frac{\dd x}{\dd t}`), `\e` (álló e), `\vv{F}` = `\vec F`, `\abs{x}`, `\avg{x}`.
+- **Liter**: `\liter` (NEM `\unit{l}`): szélesebb közzel szedi az álló l-t, hogy az „1000 l” ne olvasódjon 10001-nek: `$1000\liter = 1\unit{m^3}$`. Összetett egységben marad a `\unit{dl}`, `\unit{ml}`, `\unit{l/s}` (ha kell, `\unit{\;l/s}`).
+- Makrók: `\unit{}`, `\liter`, `\dd` (álló d differenciálhoz: `\frac{\dd x}{\dd t}`), `\e` (álló e), `\vv{F}` = `\vec F`, `\abs{x}`, `\avg{x}`.
 - Vektor: `\vec F`, egységvektor: `\hat n`. Szorzás: `\cdot`, nagy szám: `3\cdot 10^8`.
 - **Mobilon a hasáb kb. 320 px széles.** Hosszú kiemelt képletet tördelj `aligned` környezettel (több sor, `&=` igazítással), vagy bontsd több `$$…$$` blokkra; a számolások behelyettesítési lépéseit tedd külön sorokba. A check.mjs jelzi a túl széles képleteket.
 - HTML-ben a `<` és `&` karaktert képletben is kerüld: `\lt`, `\gt`, `\le`, `\ge`, és mátrixnál `aligned` helyett `\\` sortörés oké, de `&` helyett írd `&amp;` – a böngésző úgyis visszaalakítja.
 - Dollárjelet szövegként ne használj (pénz: „dollár”).
-- Magyar jelölések: út $s$, elmozdulás $\Delta x$ vagy $\vec{s}$, idő $t$, sebesség $v$, gyorsulás $a$, tömeg $m$, erő $F$, nehézségi gyorsulás $g$ (L1–L2-ben kerekítve $g \approx 10\unit{m/s^2}$ is megengedett, de mondd ki), sűrűség $\rho$, nyomás $p$, lendület (impulzus) $I = mv$ (L4-től $\vec p$ is bevezethető, megjegyezve, hogy a nemzetközi irodalom így jelöli), munka $W$, energia $E$, teljesítmény $P$, hőmennyiség $Q$, hőmérséklet $T$ (K) ill. $t$ (°C), feszültség $U$, áramerősség $I$, ellenállás $R$, töltés $Q$ vagy $q$, kapacitás $C$, mágneses indukció $B$, frekvencia $f$, körfrekvencia $\omega$, hullámhossz $\lambda$, perdület $\vec N$ vagy $\vec L$ (mondd ki melyiket használod).
+- Magyar jelölések: út $s$, elmozdulás $\Delta x$ vagy $\vec{s}$, idő $t$, sebesség $v$, gyorsulás $a$, tömeg $m$, erő $F$, nehézségi gyorsulás $g$ (L1–L2-ben kerekítve $g \approx 10\unit{m/s^2}$ is megengedett, de mondd ki), sűrűség $\rho$, nyomás $p$, lendület (impulzus) $I = mv$ (L4-től $\vec p$ is bevezethető, megjegyezve, hogy a nemzetközi irodalom így jelöli), munka $W$, energia $E$, teljesítmény $P$, hőmennyiség $Q$, feszültség $U$, áramerősség $I$, ellenállás $R$, töltés $Q$ vagy $q$, kapacitás $C$, mágneses indukció $B$, frekvencia $f$, körfrekvencia $\omega$, hullámhossz $\lambda$, perdület $\vec N$ vagy $\vec L$ (mondd ki melyiket használod).
+- Rögzített jelölési döntések (minden szinten egységesen):
+  - **Hőmérséklet: mindig $T$**, Celsius-fokban vagy kelvinben – mindig mondd ki, melyikben (pl. $T = 20\,{}^\circ\mathrm{C}$, $T = 293\unit{K}$); változása $\Delta T$ (ez °C-ban és K-ben ugyanaz a szám). A kis $t$ **csak az időé**, hőmérsékletre ne használd.
+  - **Súly: $G$** (a test által az alátámasztásra/felfüggesztésre kifejtett erő); a **nehézségi erő** $F_g = m\cdot g$ (szövegben „nehézségi erő”, ábrán $m\vec g$ is lehet). A kettőt ne keverd: egyensúlyban nagyságuk egyenlő, de más testre hatnak.
+  - **Liter: `\liter`** (lásd fent).
+  - **Töltés mértékegysége:** a coulomb ($\mathrm{C}$) csak az L2-elek-01 leckében jelenik meg; L1-ben a töltést elektronok számában (elemi töltésekben) számoljuk.
+  - **Fűtőérték:** L1-ben kiírva, szóval („fűtőérték”, pl. $30\unit{MJ/kg}$), külön betűjel nélkül.
 
 ### Ábrák (fig.js) – vektoros SVG
 Minden ábra egy `<figure class="fig" id="f-…">` és egy közvetlenül utána álló `<script>`. A `figcaption` kötelező, számozva: „1. ábra. …”.
@@ -117,38 +127,57 @@ Fig.make('#f-lejto', { x: [-0.5, 9], y: [-0.8, 6], width: 520 }, f => {
 
 **Koordináták** matematikaiak (y felfelé). `x`, `y`: a látható tartomány; `width`: px-ben a teljes szélesség (alapért. 560; a lépték `width/(x1-x0)`, az y-irányú lépték ugyanaz → a magasság ebből adódik). Hagyj margót a feliratoknak. Az ábra mobilon arányosan kicsinyedik.
 
-**Feliratok** (minden `label`, `text`) LaTeX MATEK módban: `'v_0'`, `'\\vec F'`, sima szöveghez `'\\text{talaj}'`. JS-sztringben a `\` duplázandó!
+**Feliratok** (minden `label`, `text`) LaTeX MATEK módban: `'v_0'`, `'\\vec F'`, sima szöveghez `'\\text{talaj}'`. JS-sztringben a `\` duplázandó! Számot `Fig.hu(x, tizedesjegy)` alakítson TeX-be: tizedesvesszővel és valódi előjellel (`Fig.hu(-2.5, 1)` → `'{-}2{,}5'`; a `{-}` miatt `\text{…}` után sem lesz belőle kivonásjel). Csúszka-kijelzőbe, sima szövegbe: `Fig.huText(x, d)` → `'−2,5'`. (A leckék saját `hu()` segédfüggvényei ugyanígy maradhatnak.)
 
-**Színek**: `'fg'` (alap), `'muted'`, `'blue'`, `'red'`, `'green'`, `'orange'`, `'purple'`, `'teal'`, `'brown'`, `'gray'`, `'yellow'`, `'fill'` (háttérszín). Sötét módban automatikusan igazodnak – ne használj fix hex színt. Konvenció: erők piros/kék/zöld, sebesség kék, gyorsulás narancs/lila, fénysugár narancs, pozitív töltés piros, negatív kék.
+**Horgony (`anchor`, `labelAt`, `at` a `point`-nál): azt adja meg, hogy a felirat a pont MELYIK OLDALÁRA kerüljön** – nem azt, hogy a felirat melyik pontja van a ponton. `'e'` (kelet) = a felirat a ponttól **jobbra**, `'n'` = a pont **fölé**, `'sw'` = balra lent, `'c'` = rá a pontra. Példa: `f.point([2, 1], { label: 'A', at: 'e' })` → az „A” a ponttól jobbra áll; egy függőleges nyíl hegyéhez `labelAt: 'n'` teszi a feliratot a hegy fölé. A `rotate` (fokban, az óramutatóval ellentétesen, mint a matematikában) elforgatja a feliratot, pl. lejtő mentén: `f.text(p, '\\text{lejtő}', { rotate: 30, anchor: 'n' })`.
 
-**Közös opciók**: `color`, `width` (vonalvastagság px), `fill`, `fillOpacity`, `dash` (`true` vagy `'6 4'`), `opacity`, `label`, `at` ('end'|'mid'|'start'|0..1 – felirat helye a szakaszon), `side` ('left'|'right'), `labelAt` (horgony: 'n','s','e','w','ne','nw','se','sw','c' vagy [dx,dy] irány), `offset` (px).
+**Színek**: `'fg'` (alap), `'muted'`, `'blue'`, `'red'`, `'green'`, `'orange'`, `'purple'`, `'teal'`, `'brown'`, `'gray'`, `'yellow'`, `'grid'` (halvány rácsvonal), `'fill'` (az ábra háttérszíne – takaráshoz). Ezek sötét módban automatikusan igazodnak – ne használj fix hex színt. Kivétel: **`'ink'`** (majdnem fekete) és **`'paper'`** (majdnem fehér) témafüggetlen, sötét módban sem fordul meg – fizikailag fekete/fehér tárgyakhoz (fekete test, fehér lap, sakktábla, fekete-fehér csíkos rúd). Kitöltésnek `fill: 'hatch'` vonalkázást ad (`hatchColor`, `hatchStep` px, `hatchAngle` fok). Konvenció: erők piros/kék/zöld, sebesség kék, gyorsulás narancs/lila, fénysugár narancs, pozitív töltés piros, negatív kék, mágnes északi pólusa piros, déli kék.
+
+**Közös opciók**: `color`, `width` (vonalvastagság px), `fill`, `fillOpacity`, `dash` (`true` vagy `'6 4'`), `opacity`, `label`, `at` ('end'|'mid'|'start'|0..1 – felirat helye a szakaszon), `side` ('left'|'right'), `labelAt` (horgony: 'n','s','e','w','ne','nw','se','sw','c' vagy [dx,dy] irány – lásd fent), `offset` (px), `labelColor`.
 
 **Elemek**
 | Hívás | Leírás |
 |---|---|
 | `line(p, q, o)`, `polyline(pts, o)`, `polygon(pts, o)`, `rect(p, w, h, o)` | alapalakzatok (`rect`: p = bal alsó sarok) |
-| `circle(c, r, o)`, `ellipse(c, rx, ry, {angle})`, `arc(c, r, a0, a1, o)` | kör, körív (fokban, pozitív = óramutatóval ellentétes; `arrow:true` nyílheggyel) |
+| `circle(c, r, {px})`, `ellipse(c, rx, ry, {angle, a0, a1})`, `arc(c, r, a0, a1, {ry, angle, arrow})` | kör, ellipszis, körív (fokban, pozitív = óramutatóval ellentétes; `arrow:true` nyílheggyel). Eltérő x/y léptéknél (`height`) a kör ellipszis lesz – `px:true`-val az `r` px-ben értendő, és mindig kör. `ellipse` `a0`/`a1`-gyel és `arc` `ry`-vel: ellipszisív (pl. henger takart alsó éle szaggatva). |
 | `curve(pts, o)` | sima görbe a pontokon át |
-| `point(p, {label, at, color, r, hollow})` | pont |
+| `point(p, {label, at, color, r, hollow, opacity})` | pont |
 | `arrow(p, q, o)`, `vector(p, d, o)` | nyíl p→q, ill. p-ből d vektorral (`double:true` kétvégű, `head` nyílhegy-méret px) |
-| `text(p, tex, {anchor, offset, color, size, bg})` | felirat |
-| `axes({xticks, yticks, grid, xlabel, ylabel, xlabelAt, ylabelAt, origin, xrange, yrange, tickFormat, xtickFormat, ytickFormat, tickSize, originLabel})` | koordinátatengelyek (tizedesvesszővel). Eltérő tengelyléptékhez add meg a `height` opciót a `Fig.make`-ben (px) – ekkor az y-lépték `height/(y1-y0)`. A `grid` lehet `true` (a jelekhez igazodik), egy lépés, vagy `[xlépés, ylépés]`. Alapból az x-felirat a nyílhegy fölött-balra, az y-felirat a nyílhegytől jobbra kerül. `f.u(px)`, `f.uy(px)`: px → egység átváltás a két irányban. |
+| `text(p, tex, {anchor, offset, color, size, bg, rotate})` | felirat; `bg: true` háttérrel takarja, ami mögötte van |
+| `axes({…})` | koordinátatengelyek – lásd lent |
 | `grid(step)`, `plot(fn, {domain, color, dash, label, labelX, labelAt, samples})`, `param(t=>[x,y], {t:[a,b]})` | rács, grafikon, paraméteres görbe |
 | `angle(csúcs, p1, p2, {label, r})`, `rightAngle(csúcs, p1, p2)` | szögív, derékszög-jel |
-| `dim(p, q, label, {offset})`, `brace(p, q, label)` | méretvonal, kapcsos zárójel |
+| `dim(p, q, label, {offset, labelAt, bg, at})`, `brace(p, q, label)` | méretvonal, kapcsos zárójel. `offset` (egység) a merőleges eltolás; `offset: 0`-nál a vonal a tárgyon fut. `at: 'end'`/`'start'`: a felirat a méretvonal vége/eleje után, a vonal irányában (semmit nem takar). Ha a felirat a vonalra esne (`labelAt: 'c'`, vagy függőleges vonalnál `'s'`/`'n'`), automatikusan háttért kap. Nagyon rövid, felirattal ellátott méretnél (kb. 20 px alatt) a nyilak kívülről mutatnak befelé, és a felirat ezeken túlra kerül; `arrows: 'out'` / `'in'` kényszeríti. |
 | `ground(p, q, {side:'below'|'above'|'left'})` | talaj/fal vonalkázással |
 | `box(c, w, h, {angle, label, fill})`, `ball(c, r, o)` | test, golyó |
-| `spring(p, q, {coils, amp})`, `pulley(c, r)`, `pin(p)` | rugó, csiga, csukló/felfüggesztés |
+| `spring(p, q, {coils, amp})`, `pulley(c, r, {mount, wrap, rope})`, `pin(p)` | rugó, csiga (`wrap: 'top'|'bottom'|'left'|'right'` vagy `[a0, a1]` fok: a kötél a kerékre fekszik, a kerék fölé rajzolva; `rope: {color, width}`), csukló/felfüggesztés |
 | `incline(p, szög, hossz, {angleLabel})` | lejtő, visszaad: `{a, b, top, dir, normal, at(s)}` |
 | `trail(pts)` | pontsor (pl. stroboszkópfelvétel) |
-| `wire(pts)`, `node(p)`, `resistor(p,q,o)`, `battery(p,q,{flip})`, `capacitor`, `inductor`, `lamp`, `meter(p,q,'A'|'V',o)`, `switch(p,q,{closed})`, `source(p,q)` | áramkör: az alkatrész a p→q szakasz közepére kerül, a többi vezeték |
-| `charge(p, '+'|'-', {label})`, `fieldMark(p,'dot'|'cross')`, `fieldGrid(x0,x1,y0,y1,lépés,'dot'|'cross')` | töltés, mágneses tér jele (pont: felénk, kereszt: tőlünk) |
+| `wire(pts)`, `node(p)`, `resistor(p,q,o)`, `battery(p,q,{flip})`, `capacitor`, `inductor`, `lamp`, `meter(p,q,'A'|'V'|'G',{needle, r})`, `switch(p,q,{closed})`, `source(p,q)`, `fuse(p,q,{blown})`, `earth(p, {dir, size})` | áramkör: az alkatrész a p→q szakasz közepére kerül, a többi vezeték. `color`: az alkatrész rajzjelének színe (`wireColor`: a kivezetéseké). `meter` `needle: fok` (−50…50, 0 = középen): középállású műszer mutatóval (galvanométer); ekkor a betű a körön kívülre, a `label`-lel szemközti oldalra kerül. Zárt kapcsoló: vastagabb kar fekszik a nyitott érintkezőre (nem téveszthető össze a vezetékkel). `fuse`: biztosíték, `blown: true` kiolvadt (piros, megszakadt). `earth`: földelés jele a p pontból lefelé. |
+| `charge(p, '+'|'-', {label, r, opaque})` , `fieldMark(p,'dot'|'cross')`, `fieldGrid(x0,x1,y0,y1,lépés,'dot'|'cross')` | töltés (alapból átlátszatlan háttérkoronggal: a mögötte futó erővonal nem látszik át; `opaque:false` kikapcsolja), mágneses tér jele (pont: felénk, kereszt: tőlünk) |
 | `vectorField((x,y)=>[vx,vy], {step, scale})`, `fieldLine(fn, start, {h, steps, dir, stop})` | vektormező, erővonal |
-| `lens(x, félmagasság, {type:'converging'|'diverging'})`, `mirror(p,q)`, `sphericalMirror(c,R,a0,a1)`, `axis(y)`, `ray(pts, {color})`, `objectArrow(x, h, o)` | optika |
-| `wave(p, q, {lambda, amp, phase})` | szinuszhullám p→q mentén |
-| `group(fn, {opacity})` | csoport |
+| `magnet(p, q, {w, labels, letters, size})` | rúdmágnes: p a déli (D, kék), q az északi (É, piros) vége; `w` vastagság; `letters: ['S','N']` más betűkhöz |
+| `compass(c, szög, {r})` | iránytű: a tű északi (piros) vége a `szög` (fok) irányába mutat |
+| `solenoid(a, b, {r, turns, part, e, color})` | térhatású tekercs (csavarvonal) az a→b tengelyen. Vasmaghoz: `part:'back'`, majd a mag, majd `part:'front'`. Visszaad `{start, end}`: a huzal két vége (a bekötéshez). |
+| `galvanometer(c, r, kitérés, {sym})` | nagy, középállású árammérő mutatóval (kitérés fokban, + jobbra) |
+| `balance(c, {L, tilt, hang, panW, base, stand})` | kétkarú mérleg; c a forgáspont, `tilt` fok (+: bal oldal lent), `base`: az asztal y-ja. Visszaad `{left, right}`: a serpenyők közepe – ide tedd a tárgyakat. |
+| `cylinder(p, {w, h, max, step, major, level, unit})` | mérőhenger (p a talp alja); `level`: folyadékszint skálaértékben, meniszkusszal. Visszaad `{y(v), left, right, …}`. |
+| `cube3d(p, méret \| [w,h,d], {k, angle, fill, hidden, label})` | ferde (kavalier) vetületű téglatest, p az elülső lap bal alsó sarka; takart élek szaggatva. Visszaad `{P(x,y,z), front, top, side}`. |
+| `litDisk(c, r, {phase} \| {sunDir})` | megvilágított égitest: `phase` 0..1 holdfázis a Földről nézve (0 újhold, 0,25 első negyed – jobb fele világos, 0,5 telihold, 0,75 utolsó negyed), vagy `sunDir: [dx,dy]` felülnézet (a Nap felőli fél világos) |
+| `lens(x, félmagasság, {type, shape, bulge, left, right, edge})`, `mirror(p,q)`, `sphericalMirror(c,R,a0,a1)`, `axis(y)`, `ray(pts, {color, opacity})`, `objectArrow(x, h, o)` | optika. `shape: true`: valódi lencsealak körívekből (`bulge`: domborulat; `left`/`right`: a két felület külön, 0 = sík, pl. síkdomború: `{left: 0, right: 0.4}`). |
+| `wave(p, q, {lambda, amp, phase, arrow})` | szinuszhullám p→q mentén (a nyílhegy a hullám tényleges végén ül) |
+| `group(fn, {opacity, rotate, about, clip})`, `clip(alakzat, fn)` | csoport; vágás: csak az alakzaton belül rajzol – alakzat: pontsor (sokszög), `{circle: [c, r]}`, `{rect: [p, w, h]}`. A feliratok (HTML) nem vágódnak. |
 
-`Fig.V` vektorműveletek: `add, sub, mul(v,k), len, norm, perp, dot, lerp(a,b,t), mid, polar(r, fok), rot(p, fok, c), angle(v)`.
+`Fig.V` vektorműveletek: `add, sub, mul(v,k), len, norm, perp, dot, lerp(a,b,t), mid, polar(r, fok), rot(p, fok, c), angle(v)`. Egység ↔ px: `f.u(px)`, `f.uy(px)` (x-, ill. y-irányú lépték; eltérő léptéknél mindkettő kell), `f.px(egység)`.
+
+**Koordinátatengelyek**: `axes({xticks, yticks, grid, xlabel, ylabel, xlabelAt, ylabelAt, origin, xrange, yrange, tickFormat, xtickFormat, ytickFormat, tickSize, originLabel, zeroTick, xtickLabels, ytickLabels, xscale, yscale})`
+- `xticks`/`yticks`: lépés (szám) vagy értékek tömbje. Lépésnél a jelek a lépés többszörösei 0-tól (ha a 0 a tengelyen van), különben az origótól. Az origó előtti rövid szakaszra (a feliratok margója, ha rövidebb a tengely túloldali részének negyedénél) nem kerül jel – negatív tartományt rendes hosszúságú tengellyel vagy tömbbel kérj.
+- `grid`: `true` (a jelekhez igazodik), egy lépés, vagy `[xlépés, ylépés]` – ugyanazzal a horgonyzással.
+- `zeroTick`: `true` | `'x'` | `'y'` – az origóbeli jel és szám is megjelenik (pl. ha az y-tengely 20 °C-nál kezdődik: `origin: [0, 20], zeroTick: 'y'`).
+- `xtickLabels: 'bottom'`: az x-számok a rajzterület alján (`yrange` alja) – rezgés-, hullámgrafikonhoz, ahol a görbe átmegy a tengelyen és takarná a számokat. `false`: nincsenek számok.
+- `xlabelAt: 'end'`: az x-tengely felirata a nyílhegy UTÁN (jobbra); `ylabelAt: 'end'`: az y-felirat a nyílhegy fölött. Alapból az x-felirat a nyílhegy fölött-balra, az y-felirat a nyílhegytől jobbra kerül. Hagyj neki margót!
+- Eltérő tengelyléptékhez add meg a `height` opciót a `Fig.make`-ben (px) – ekkor az y-lépték `height/(y1-y0)`.
+- **Adategységek**: ha az ábra-egység nem egyezik a mért mennyiség egységével, add meg `xscale`/`yscale`-t (1 ábra-egység hány adategység). Ekkor `xticks`, `yticks`, `grid` adategységben értendő, és a jelekhez a valódi érték kerül: `f.axes({ xscale: 10, xticks: 20, yscale: 0.5, yticks: 1 })` → az x-tengely 0, 20, 40 … (ábra-egységben 2, 4 …). Ugyanez kézzel: `xticks: 2, xtickFormat: v => Fig.hu(v * 10)`. (Ezt csinálják a leckék saját `axesU`/`oscAxes` segédfüggvényei – új ábrához már nem kell.)
 
 **Interaktív ábra** – csúszkákkal (használd, ahol a paraméter hatásának megértése a lényeg):
 ```js
@@ -158,26 +187,68 @@ Fig.make('#f-hajitas', { x: [-1, 22], y: [-1, 9], width: 600,
   (f, p) => { /* p.v, p.a */ });
 ```
 Animációhoz egy paraméternél `animate: true` (és `speed`: egység/s) → Lejátszás gomb.
-A paraméter `format: v => …` függvénnyel formázható kijelzés.
+A paraméter `format: (v, p) => …` függvénnyel formázható kijelzés (`p`: az összes paraméter aktuális értéke), pl. `format: v => Fig.huText(v, 1)`.
+- **Gombok**: `buttons: [{ label: 'Alaphelyzet', onClick: (p, f) => { p.v = 10; } }]` – a csúszkák mellé kerülnek; `p` az élő paraméter-objektum (módosítható, utána az ábra és a csúszkák frissülnek; `return false` → nincs újrarajzolás).
+- **Hang**: `Fig.tone(frekvencia, { amp: 0..1, dur: s, type: 'sine' })` – rövid hang (WebAudio), pl. egy „♪ Hang” gombba: `onClick: p => { Fig.tone(p.f, { dur: 0.8 }); return false; }`. Csak felhasználói kattintásra szólal meg.
+- **Közös csúszkák több ábrához**: azonos `share: 'kulcs'` → az ábrák egy paraméterkészleten osztoznak; a csúszkák csak az első ábránál jelennek meg (a `params`-ot ott add meg), bármelyik mozgatása mindegyiket újrarajzolja. Pl. kitérés–idő grafikon és a mozgó test két külön, kisebb ábrán.
 
 Ábra-irányelvek:
 - Minden leckében legalább 3 ábra, L1-ben több. Ahol egy paraméter hatása a lényeg, legyen csúszkás (interaktív) ábra.
 - Ne készíts széles, többpaneles ábrát (mobilon apróvá zsugorodik) – inkább két külön ábra. Szélesség ≤ 600 px.
-- Hagyj elég margót a vászon szélén a feliratoknak: mobilon a feliratok legalább 12 px-esek, ezért arányaiban nagyobbak, mint desktopon. A vízszintesen kilógó felirat levágódik.
-- A feliratok ne takarják egymást és a vonalakat; a check.mjs jelzi a kilógó és átfedő feliratokat.
+- Hagyj elég margót a vászon szélén a feliratoknak: mobilon a feliratok legalább 12 px-esek, ezért arányaiban nagyobbak, mint desktopon. A vízszintesen kilógó felirat levágódik. (A check.mjs teljes oldalas mobilképei 1×-es, az ábránkénti mobilképek 2×-es nagyítással készülnek – ezért látszanak a feliratok az előbbin kisebbnek; a valódi méret ugyanaz.)
+- A feliratok ne takarják egymást és a vonalakat; a check.mjs minden csúszkaállásban jelzi a kilógó, az átfedő és a vonallal áthúzott feliratokat (lásd 5. Ellenőrzés).
 - Grafikonok összehasonlításánál (pl. „meredekebb = gyorsabb”) figyelj: csak azonos tengelybeosztás mellett igaz – mondd ki, vagy rajzold közös tengelyre.
-- Megoldásban (`<details>`) is lehet ábra: a képernyőképek készítésekor a check.mjs minden `<details>`-t kinyit.
+- Mobilon a csúszka neve, ha nem fér ki, külön sorba törik – mégis rövid neveket adj (`'\\text{tömeg}'`, nem egész mondatot).
+- Megoldásban (`<details>`) is lehet ábra: a check.mjs az ellenőrzés és a képek előtt minden `<details>`-t kinyit.
+- Az elemkatalógus (minden elemmel, opcióval, világos/sötét módban kipróbálható): `lessons/_dev/figtest.html`.
+
+### Táblázatok
+- Mobilon a hasáb kb. 320 px széles: egy táblázatban **legfeljebb kb. 4 rövid oszlop** férjen el.
+- Több oszlopnál használd a tömör stílust: `<table class="compact">` (kisebb betű, szűkebb cellák); ha így sem fér el, **transzponáld** (a sok oszlopból legyen sok sor), vagy írd listába.
+- A túl széles táblázat vízszintesen görgethető, de ezt a tanuló könnyen nem veszi észre – a check.mjs figyelmeztet rá.
 
 ## 5. Ellenőrzés
 
 ```
-node tools/build.mjs                       # tanterv → assets/js/curriculum.js
-node tools/check.mjs lessons/L1/<id>.html  # hibák (KaTeX, ábra, JS, linkek, mobil túlcsordulás)
-node tools/check.mjs --figs lessons/L1/<id>.html   # + ábránkénti képek: tmp/shots/<id>/fig-NN-<ábra-id>.{desktop,mobile}[.min|.max].png
-node tools/check.mjs --shot lessons/L1/<id>.html   # + teljes oldal szeletekben: tmp/shots/<id>/page.{desktop,mobile}.N.png
+node tools/build.mjs                         # tanterv → assets/js/curriculum.js
+node tools/prior.mjs L1-mech-08              # mit tud a tanuló a lecke előtt (egyedi id-előtag is elég)
+node tools/check.mjs lessons/L1/<id>.html    # hibák + figyelmeztetések + szószám
+node tools/check.mjs L1-mech-08              # ugyanez lecke-id-vel vagy egyedi id-előtaggal
+node tools/check.mjs --figs <fájl>           # + ábránkénti képek minden vizsgált csúszkaállásban és sötét témában
+node tools/check.mjs --shot <fájl>           # + teljes oldal szeletekben: tmp/shots/<id>/page.{desktop,mobile}.N.png
+node tools/check.mjs --dark <fájl>           # + csak a sötét témájú ábraképek (desktop, alapállás)
+node tools/check.mjs                         # mind a 37+ lecke (párhuzamosan, kb. 1,5 perc)
 ```
-A képeket nézd meg (Read eszközzel). Az ábránkénti képek (`--figs`) a legjobbak az ábrák ellenőrzésére: csúszkás ábráknál a csúszkák alap-, minimum- és maximumállásában is elkészülnek. Nézd: olvashatók-e a feliratok, nem lógnak-e ki elemek, fizikailag helyes-e (erők iránya, hossza arányos-e, grafikon értékei egyeznek-e a szöveggel) – a szélső csúszkaállásokban is. A teljes oldalas képekkel (`--shot`) a tördelést, a dobozokat és a mobilnézetet ellenőrizd.
-Saját ideiglenes fájlokat (segédszkriptek, tesztoldalak) csak a `tmp/<lecke-id>/` mappába tegyél, és a végén töröld őket; a leckefájlon kívül mást ne módosíts.
+
+**Kilépési kód:** `0` = nincs hiba (figyelmeztetés lehet), `1` = legalább egy fájlban hiba van (✗), `2` = maga az ellenőrző nem tudott lefutni (ismeretlen kapcsoló, nem létező vagy nem egyértelmű fájl, Chrome-hiba). A kimenet utolsó sora („Kilépési kód: …”) mindig a valódi kódot mutatja. Ha csővezetékbe teszed (`… | tail`) vagy utána más parancsot is futtatsz (`; ls …`), a `$?` már annak a parancsnak a kódja!
+
+**Mit jelez hibaként (✗)** – ezeket javítani kell: KaTeX-hiba, JS-/konzolhiba (bármelyik vizsgált csúszkaállásban), ábrahiba (`Ábrahiba csúszkaállásban: f-x [k=3]: …` – a rajzoló függvény kivételt dob egy állásban), renderelatlan `$`, hiányzó szerkezeti elem, hibás belső link, vízszintes túlcsordulás mobilon (a kilógó elemet a képlet TeX-szövegével és a bekezdés/táblázat/ábra elejével nevezi meg), túl széles kiemelt képlet, **kilógó ábrafelirat** (a látható vászonhoz képest, mindkét oldalon), **egymást takaró ábrafeliratok**, hibás `data-states`.
+
+**Mit jelez figyelmeztetésként (~)** – nézd meg, általában érdemes javítani:
+- *Ábrafeliratot vonal húzza át* (labelOnLine): egy rajzolt vonal (nyíl, tengely, segédvonal, test körvonala) átmegy a felirat szövegén. A rácsvonalakat, a háttérrel (`bg: true`) írt feliratokat és a halvány (opacity < 0,25) vonalakat nem nézi. Javítás: tedd odébb a feliratot (`anchor`, `offset`), vagy adj neki hátteret (`bg: true`).
+- *N táblázat mobilon csak vízszintes görgetéssel fér el*: sorszámmal és az első sor szövegével (lásd „Táblázatok”).
+- *Csúszkafelirat csonkolódik*: a csúszka neve nem fér el (rövidítsd).
+- *Rövid szövegközi képletet mobilon kettévág a sortörés*, pl. «F=G:» | «2» (táblázatban): a folyó szövegben a core.js a rövid (≤ 180 px) képleteket egyben tartja, így ez főleg szűk táblázatcellában fordul elő – rövidítsd a táblázatot (kevesebb oszlop, `table.compact`), vagy tedd a képletet kiemelt ($$…$$) sorba.
+- *KaTeX: nincs betűmetrika* (pl. a `„` jelhez `\text{…}`-ben): a jel kirajzolódik, de rosszul igazodhat; ábrafeliratban inkább írd a feliratot idézőjel nélkül, vagy használj egyszerű szöveget.
+
+**Tájékoztat:** minden sorban ott a szószám: `(3547 szó, a gyakorló feladatok nélkül 2451)` – a képletek, ábrafeliratok és a core.js által generált szövegek nélkül.
+
+Az ellenőrzés előtt a check.mjs minden `<details>`-t kinyit, így a megoldásokban lévő ábrákat és képleteket is vizsgálja.
+
+### Csúszkás ábrák állásai
+A feliratvizsgálatok (kilógás, átfedés, áthúzó vonal) **minden vizsgált csúszkaállásban** lefutnak, `--figs` nélkül is. Az állások: alapállás, minden csúszka minimumon (`min`), maximumon (`max`), majd paraméterenként végigjárva (a többi alapállásban): ha a paraméternek legfeljebb 8 lépése van (`step`, `min`, `max` alapján), minden értéke, különben a 25/50/75 %-os pont. Ábránként legfeljebb 20 állás (ha több lenne, kiírja). Az animált paraméterekre is vonatkozik. Az üzenet megnevezi az állást: `f-lejto [alpha=30]: …`, `f-x [min; max]: …`, `[minden állásban]`; egyparaméteres ábránál a min/max állás neve is `k=érték`.
+
+Saját állásokat is kérhetsz: a `Fig.make` célelemére (vagy az őt tartalmazó `figure.fig`-re) tegyél `data-states` attribútumot JSON-tömbbel; a meg nem adott paraméterek alapállásban maradnak:
+```html
+<figure class="fig" id="f-lejto" data-states='[{"alpha":5},{"alpha":60,"m":3}]'>…</figure>
+```
+Közös állapotú ábráknál (`share`) a csúszka nélküli társábrát a csúszkás ábra állásaiban is vizsgálja: `f-b (f-a csúszkáival) [q=10]: …`.
+
+### Képek
+A képek a `tmp/shots/<id>/` mappába kerülnek; **a mappát minden futás elején kiüríti**, így nem maradnak régi, átszámozott képek. `--figs` fájlnevei: `fig-NN-<ábra-id>.{desktop,mobile}.png` (alapállás), `….min.png`, `….max.png`, `….<param>=<érték>.png` (végigjárás), `….sN.png` (a `data-states` N-edik eleme), `….desktop.dark.png` (sötét téma). A képeket nézd meg (Read eszközzel): olvashatók-e a feliratok, nem lógnak-e ki elemek, fizikailag helyes-e (erők iránya, hossza, grafikon értékei egyeznek-e a szöveggel) – a szélső csúszkaállásokban és sötét témában is. A teljes oldalas képekkel (`--shot`) a tördelést, a dobozokat és a mobilnézetet ellenőrizd.
+
+### Ideiglenes fájlok
+Saját ideiglenes fájlokat (segédszkriptek, tesztoldalak) csak a `tmp/<lecke-id>/` mappába tegyél, és a végén töröld őket; a leckefájlon kívül mást ne módosíts. A `lessons/L*/` mappán kívüli fájlokra (pl. `tmp/<lecke-id>/proba.html`) az ellenőrző nem alkalmazza a leckeszabályokat (data-lesson = fájlnév, feladat/megoldás, lesson-head, tantervi id), a képeik a `tmp/shots/<fájlnév>/` mappába kerülnek (ha a fájlnév egy létező lecke id-je, akkor `tmp/shots/<fájlnév>.copy/`). A `../../assets/…` útvonalak csak két mappamélységben működnek (`tmp/<mappa>/x.html`). A csúszkaállások vizsgálata miatt másolatra ritkán van szükség.
 
 ## 6. Tartalmi minőség
 

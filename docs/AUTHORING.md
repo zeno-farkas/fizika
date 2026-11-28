@@ -46,7 +46,16 @@ A szinthez illő nyelvezet: L1 (12–14 évesek) rövid mondatok, hétköznapi p
 </html>
 ```
 
-A `fig.js` **nem** defer-rel töltődik (hogy a leckében lévő `<script>Fig.make(…)</script>` hívások azonnal működjenek). A címet, szint/témakör címkéket, összefoglaló mondatot, előismeret-dobozt, tartalomjegyzéket, lapozót a `core.js` generálja a tantervből – ezeket NE írd bele kézzel. `<h1>`-et ne írj.
+A `fig.js` **nem** defer-rel töltődik (hogy a leckében lévő `<script>Fig.make(…)</script>` hívások azonnal működjenek).
+
+A `core.js` a tantervből generálja – ezeket NE írd bele kézzel:
+- a keretet: fejléc (morzsamenü, haladás átvitele, téma), bal oldalt a teljes tananyag oldalsávja (szintenként, témakörönként, kereséssel; mobilon ☰ gombbal nyíló fiók), jobb oldalt a tartalomjegyzék a `<h2>`-kből;
+- a lecke fejlécét: szint- és témakör-címke, „≈ N perc” (a tanterv `minutes` mezőjéből), a cím (`<h1>`-et ne írj), alatta egy bevezető mondat (a tanterv `blurb` mezője, ennek hiányában a `summary`);
+- az előismeret-dobozt, a láblécet („Megtanultam” gomb, „Erre a leckére épül: …” a tanterv alapján, előző/következő lecke). Még nem kész (nem „ready”) leckére a motor nem tesz linket, csak halvány „(készül)” feliratot.
+
+**Saját bevezető (nem kötelező):** ha a tanterv `blurb` mondata helyett mást szeretnél, írj egy `<p class="lead">…</p>`-t közvetlenül az `<article>`-be, az első `<section>` elé. A motor a cím alá helyezi, és ilyenkor a `blurb` nem jelenik meg. Egy-két mondat legyen, a tanuló szemszögéből („Megtanulod …”, „Kiderül …”).
+
+**Az „Összefoglalás” szakasz** tartalmát (a `<h2>Összefoglalás</h2>` utáni részt a szakasz végéig) a motor automatikusan összefoglaló-dobozba (`box summary`) teszi; a `<h2>` megmarad (tartalomjegyzék). Ehhez semmit nem kell írni – csak a `<h2>` szövege legyen pontosan „Összefoglalás”. Ha a szakaszban már van doboz, ábra vagy feladat, a motor nem csomagol.
 
 ## 3. Szerkezet
 
@@ -71,10 +80,17 @@ Terjedelem (tiszta szöveg a feladatokkal és megoldásokkal együtt) kb.: L1 20
 <div class="box experiment" data-title="…"> … </div>  <!-- Kísérlet / Próbáld ki otthon -->
 <div class="box history"> … </div>     <!-- Érdekesség, történet -->
 <div class="box math" data-title="…"> … </div>  <!-- Matematikai kitérő -->
+<div class="box method" data-title="Erők felírása lépésenként"> … </div>  <!-- Módszer: általános megoldási recept -->
+<div class="box proof"> … </div>       <!-- Levezetés (szaggatott szél, a végén ∎) -->
+<div class="box summary"> … </div>     <!-- Összefoglalás (pl. egy szakasz végén; a lecke végi „Összefoglalás” szakasz automatikusan ilyen) -->
+<details class="more"><summary>Kitekintés: …</summary> … </details>  <!-- nem kötelező, becsukott kiegészítés -->
 ```
 A `data-kind="…"` felülírja a doboz fajtájának feliratát (pl. `data-kind="Tétel"`, `data-kind="Biztonsági szabályok"`).
 A `box warn` a tévedésekre való („Gyakori hiba”); életvédelmi, balesetvédelmi figyelmeztetéshez a `box caution` dobozt használd (piros, felirata „Vigyázat!”).
 A kidolgozott példák megoldása lehet nyitva is (sima szöveg), vagy `<details class="solution">`-ban – ha a tanuló előbb maga próbálkozhat.
+- `box method`: általános eljárás, amit a tanuló más feladatokban is alkalmaz (pl. „Dinamikai feladat megoldása lépésenként”). `box proof`: hosszabb levezetés, amit a megértéshez nem kell elsőre végigolvasni; a rövid levezetés maradjon a folyó szövegben.
+- `details.more` („Kitekintés”): a leckén túlmutató, nem kötelező kiegészítés (pl. érdekes általánosítás, előretekintés). Ha nem adsz `<summary>`-t, a felirata „Kitekintés”. A megértés nem múlhat rajta, és ne kerüljön bele olyan anyag, amelyre később építünk.
+- A dobozok nincsenek számozva (a motor nem számoz); ha a szöveg hivatkozik rájuk, a `data-title` nevével hivatkozz.
 
 ### Feladatok
 ```html
@@ -87,9 +103,36 @@ A kidolgozott példák megoldása lehet nyitva is (sima szöveg), vagy `<details
 ```
 - `data-key` (KÖTELEZŐ): a feladat állandó azonosítója a leckén belül, egész szám 1–64 között, leckén belül egyedi. Ehhez kötődik a tanuló „megoldva” állapota (és a haladás átvitele eszközök között), ezért **soha nem számozzuk át**. Új leckében dokumentumsorrendben 1, 2, 3 …; ha később feladat kerül be (akár középre), az a lecke eddigi legnagyobb kulcsa + 1-et kapja; törölt feladat kulcsát nem használjuk újra; átrendezéskor a kulcs a feladattal együtt mozog. (A „N. feladat” látható sorszámot a motor továbbra is a sorrendből számolja – az változhat, a kulcs nem.)
 - `data-difficulty`: 1–5 csillag (a szinten belüli nehézség).
+- `data-title` (nem kötelező): rövid név, a fejlécben „3. feladat – Fékező autó”.
+- `data-tag` (nem kötelező): kis címke a feladat fejlécében, pl. `data-tag="verseny"`, `data-tag="kitekintés"`. L1–L2-ben szabadon használható. Versenyfeladat forrását (pl. „OKTV 2015/16 II. kat. 3.”) csak ellenőrzött adatként írd ide – kitalált forrás tilos; ha nem biztos, `data-tag="klasszikus"`. A feladat szövegét és a megoldást mindig saját szavaiddal írd.
+- **Hivatkozás feladatra:** minden feladat azonosítót kap a kulcsából: `id="f<data-key>"`, pl. `<a href="#f3">a 3. kulcsú feladat</a>`, más leckéből `../L1/L1-mech-02-egyenletes-mozgas.html#f5`. (Ha a feladatnak saját `id`-je van, az marad.) A fejezetcímek `#s1`, `#s2` … azonosítót kapnak (saját `id` híján).
 - `.check`: számeredmény-ellenőrző. `data-answer` ponttal írt szám (SI vagy a megadott egységben), `data-tol` relatív (`2%`) vagy abszolút (`0.1`) tűrés. Több részkérdésnél több `.check` is lehet. Csak akkor használd, ha egyértelmű számeredmény van.
 - `data-label` és `data-unit` KaTeX matek módban jelenik meg, a közös makrókkal (`\unit`, `\liter`, `\dd` …): pl. `data-label="F_\text{f} ="`, `data-unit="\mathrm{m/s^2}"` vagy `data-unit="\liter"`. Részkérdésnél az elején álló `a) `, `b)\ ` stb. előtagot a core.js álló betűvel és szóközzel szedi (`a) F =` és `a)\ F =` egyaránt jó). Szövegrészt `\text{…}`-be tegyél (`data-label="\text{hossz:}\ \ell ="`).
 - A `summary` (Tipp / Megoldás) automatikusan generálódik; adhatsz sajátot is.
+
+**Szöveges válasz** – rövid, egyértelmű szóbeli válaszhoz (egy szó, rövid kifejezés):
+```html
+<div class="check" data-type="text" data-answer="csökken|kisebb lesz" data-label="a)"></div>
+```
+A `data-answer` `|`-lal elválasztott elfogadható válaszokat tartalmaz. Összehasonlításkor a kis- és nagybetű, a szélső és az ismétlődő szóközök és a záró pont nem számít; **az ékezet számít** („nő” ≠ „no”). Adj meg minden természetes alakot (pl. `nő|növekszik|nagyobb lesz`); hosszú mondatra ne használd.
+
+**Feleletválasztós kérdés** (`ul.mc`):
+```html
+<ul class="mc">
+  <li data-why="A súly és a tömeg nem ugyanaz: a súly erő.">kilogramm</li>
+  <li data-correct>newton</li>
+  <li>joule</li>
+</ul>
+```
+- Mindig `.exercise`-en belül; legalább 2 válasz és **pontosan egy** `data-correct`. A sorrendet a szerző adja meg (a motor nem keveri).
+- `data-why` (nem kötelező) egy rossz válaszon: rövid magyarázat, ami a választás után megjelenik (TeX lehet benne: `$F = m\cdot a$`). A helyes választásnál „Helyes! ✓” jelenik meg, a lista lezárul.
+- Billentyűzettel is használható (Tab, Enter/Szóköz).
+
+**Kvalitatív (számolás nélküli) feladat** is kapjon ellenőrzést, ahol természetes: feleletválasztós kérdést (`ul.mc`) vagy rövid szöveges választ (`data-type="text"`). Ellenőrzés nélküli feladat csak akkor legyen, ha a válasz valóban hosszabb indoklás (ilyenkor a megoldás a mérce).
+
+**Visszajelzések** (a motor írja ki, ne írd bele): helyes válasz „Helyes! ✓” (a mező zöld); rossz válasz „Még nem jó – próbáld újra, vagy nézd meg a tippet.” (piros); nem értelmezhető szám „Ezt nem tudom számként értelmezni (pl. 12,5 · 3.2e-4 · 3/4).” (a mező nem lesz piros); üres szöveges válasz „Írd be a választ.”. A számmezőbe tizedesvessző és -pont, normálalak (`3.2e-4`, `3,2×10^-4`) és tört (`3/4`) is írható.
+
+**„✓ megoldva”**: egy feladat akkor számít megoldottnak, ha **minden** részkérdése (az összes `.check` és `ul.mc` benne) helyes választ kapott – nem kell egy ültő helyében, a már egyszer helyes részek megmaradnak az oldalon. A motor ekkor a fejlécben „✓ megoldva” jelzést tesz ki, és a feladat `data-key`-ét eltárolja (`fizika.solved`); a jelzés újratöltés után is látszik, és a haladás átvitelével másik eszközre is átmegy. Ellenőrzés nélküli feladat nem lesz „megoldott” (a „Megoldottam” önjelölő gomb a motorban ki van kapcsolva). A nyitóoldal kártyáján „x/y feladat” jelzi a megoldott feladatok számát.
 
 ### Képletek (KaTeX)
 - Szövegközi: `$...$`, kiemelt: `$$...$$`. Igazításhoz: `$$\begin{aligned} … \end{aligned}$$`.
@@ -101,6 +144,7 @@ A kidolgozott példák megoldása lehet nyitva is (sima szöveg), vagy `<details
 - **Mobilon a hasáb kb. 320 px széles.** Hosszú kiemelt képletet tördelj `aligned` környezettel (több sor, `&=` igazítással), vagy bontsd több `$$…$$` blokkra; a számolások behelyettesítési lépéseit tedd külön sorokba. A check.mjs jelzi a túl széles képleteket.
 - HTML-ben a `<` és `&` karaktert képletben is kerüld: `\lt`, `\gt`, `\le`, `\ge`, és mátrixnál `aligned` helyett `\\` sortörés oké, de `&` helyett írd `&amp;` – a böngésző úgyis visszaalakítja.
 - Dollárjelet szövegként ne használj (pénz: „dollár”).
+- **Sortörés képlet mellett:** a képlet után álló ragot és írásjelet (`$x$-et`, `$5\unit{m}$,`, `$v$.`, `$F$)`), valamint az előtte álló nyitó zárójelet / idézőjelet (`($x$`, `„$3$`) a motor automatikusan a képlethez ragasztja, hogy ne törjön külön sorba; a hosszú képlet ettől még törhet a belsejében (`=`, `+` után). Ehhez semmit nem kell tenned: **ne írj kézzel `nowrap`/`nobr` spant**, és ne tegyél nem törő szóközt a képlet és a rag közé. A rag kötőjellel közvetlenül a `$` után következzen (`$x$-et`, nem `$x$ -et`).
 - Magyar jelölések: út $s$, elmozdulás $\Delta x$ vagy $\vec{s}$, idő $t$, sebesség $v$, gyorsulás $a$, tömeg $m$, erő $F$, nehézségi gyorsulás $g$ (L1–L2-ben kerekítve $g \approx 10\unit{m/s^2}$ is megengedett, de mondd ki), sűrűség $\rho$, nyomás $p$, lendület (impulzus) $I = mv$ (L4-től $\vec p$ is bevezethető, megjegyezve, hogy a nemzetközi irodalom így jelöli), munka $W$, energia $E$, teljesítmény $P$, hőmennyiség $Q$, feszültség $U$, áramerősség $I$, ellenállás $R$, töltés $Q$ vagy $q$, kapacitás $C$, mágneses indukció $B$, frekvencia $f$, körfrekvencia $\omega$, hullámhossz $\lambda$, perdület $\vec N$ vagy $\vec L$ (mondd ki melyiket használod).
 - Rögzített jelölési döntések (minden szinten egységesen):
   - **Hőmérséklet: mindig $T$**, Celsius-fokban vagy kelvinben – mindig mondd ki, melyikben (pl. $T = 20\,{}^\circ\mathrm{C}$, $T = 293\unit{K}$); változása $\Delta T$ (ez °C-ban és K-ben ugyanaz a szám). A kis $t$ **csak az időé**, hőmérsékletre ne használd.
@@ -231,6 +275,12 @@ node tools/check.mjs                         # mind a 37+ lecke (párhuzamosan, 
 - *Csúszkafelirat csonkolódik*: a csúszka neve nem fér el (rövidítsd).
 - *Rövid szövegközi képletet mobilon kettévág a sortörés*, pl. «F=G:» | «2» (táblázatban): a folyó szövegben a core.js a rövid (≤ 180 px) képleteket egyben tartja, így ez főleg szűk táblázatcellában fordul elő – rövidítsd a táblázatot (kevesebb oszlop, `table.compact`), vagy tedd a képletet kiemelt ($$…$$) sorba.
 - *KaTeX: nincs betűmetrika* (pl. a `„` jelhez `\text{…}`-ben): a jel kirajzolódik, de rosszul igazodhat; ábrafeliratban inkább írd a feliratot idézőjel nélkül, vagy használj egyszerű szöveget.
+- *Képlet melletti rag/írásjel másik sorba tört* (orphanGlyph): a motor ragasztása ellenére a rag vagy írásjel a képlettől elszakadt – általában szóköz áll a képlet és a rag vagy írásjel között (pl. `$x$ -et`, `( $x$`). A ragot és az írásjelet írd közvetlenül a `$` mellé.
+- *Link még nem kész (planned) leckére*: a hivatkozott lecke még nem „ready”; az oldalon a link működik ugyan, de a cél vázlat. Ha lehet, kerüld, vagy jelezd („a későbbi … leckében”).
+- *Kevés gyakorló feladat*: a feladatszám a 3. szakasz minimuma alatt van.
+- *Backslash nélküli TeX-parancs gyanúja* (pl. `frac` `\frac` helyett), ill. *JS-stringben egyetlen backslash*: `Fig.` hívásban a `\` duplázandó.
+
+A feladatok jelölését statikusan is ellenőrzi (hiba ✗): `data-key` megléte, egyedisége és értéktartománya; `.check` `data-answer` nélkül, számmezőnél nem ponttal írt számmal (szöveges válaszhoz `data-type="text"` kell) vagy hibás `data-tol`-lal; `.check` vagy `ul.mc` feladaton kívül; `ul.mc` nem pontosan egy helyes és legalább két válasszal; hibás horgony (`#f3`, `#valami`) – a `#f<kulcs>` és `#s<n>` azonosítókat a motor futáskor hozza létre, ezeket érvényesnek veszi, ha van ilyen kulcsú feladat, ill. elég `<h2>`.
 
 **Tájékoztat:** minden sorban ott a szószám: `(3547 szó, a gyakorló feladatok nélkül 2451)` – a képletek, ábrafeliratok és a core.js által generált szövegek nélkül.
 
@@ -250,6 +300,15 @@ A képek a `tmp/shots/<id>/` mappába kerülnek; **a mappát minden futás elej�
 
 ### Ideiglenes fájlok
 Saját ideiglenes fájlokat (segédszkriptek, tesztoldalak) csak a `tmp/<lecke-id>/` mappába tegyél, és a végén töröld őket; a leckefájlon kívül mást ne módosíts. A `lessons/L*/` mappán kívüli fájlokra (pl. `tmp/<lecke-id>/proba.html`) az ellenőrző nem alkalmazza a leckeszabályokat (data-lesson = fájlnév, feladat/megoldás, lesson-head, tantervi id), a képeik a `tmp/shots/<fájlnév>/` mappába kerülnek (ha a fájlnév egy létező lecke id-je, akkor `tmp/shots/<fájlnév>.copy/`). A `../../assets/…` útvonalak csak két mappamélységben működnek (`tmp/<mappa>/x.html`). A csúszkaállások vizsgálata miatt másolatra ritkán van szükség.
+
+## Függelék: a motor (core.js) más modulok számára
+
+Leckeíráshoz nem kell; a keret fejlesztőinek és a `sync.js`-nek szól.
+- **Tárolás** (`localStorage`, JSON értékek): `fizika.done` – a megtanult leckék teljes azonosítóinak tömbje; `fizika.solved` – `{teljes leckeazonosító: [megoldott feladatok data-key értékei, növekvő sorrendben]}`; `fizika.theme` – `"light"`/`"dark"` (ha nincs, a rendszer beállítása); `fizika.filter` – a nyitóoldal keresése, témakörszűrője és csoportosítása (`{topics, q, group: "order"|"topic"}`).
+- **Esemény:** a `document`-en `fizika:progress` (CustomEvent) jön, ha egy feladat megoldottá válik, vagy a „Megtanultam” gombot átkapcsolják.
+- **`window.Fizika`:** `{C, byId, store, ROOT, hrefOf, esc, topicOf, pageLink, getDone, getSolved, addSolved, DONE_KEY, SOLVED_KEY, SOLVE_RULE}`. `getSolved()` → `{id: Set<int>}`; `addSolved(id, key)` újraolvassa a tárolt értéket, hozzáadja a kulcsot, rendezve visszaírja. `pageLink(lecke, osztály, belső HTML)` kész leckére `<a>`-t, készülőre halvány `<span class="planned">`-t ad.
+- **Haladás átvitele:** a fejléc telefon–laptop gombja és a nyitóoldal linkje igény szerint tölti be az `assets/js/sync.js`-t (`FizikaSync.setup({root, lessons, store:{doneKey, solvedKey}, isLesson})`); a `#haladas=…` hashre az importálás indul.
+- **Nyomtatás:** nyomtatáskor minden tipp és megoldás kinyílik (utána visszacsukódik); a kezelőelemek (oldalsáv, tartalomjegyzék, gombok, csúszkák) nem nyomtatódnak.
 
 ## 6. Tartalmi minőség
 

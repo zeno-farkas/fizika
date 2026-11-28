@@ -13,8 +13,10 @@
 <script defer src="../../assets/js/core.js"></script>
 <script>
 // y = m·x + b TeX-alakban (x helyett más betű is lehet), pl. linEq(-1.5, 2) → 'y = {-}1{,}5x + 2'
+// szám TeX-be legfeljebb d tizedessel, a tizedesvessző utáni záró nullák nélkül: huN(10) → '10', huN(2.5) → '2{,}5'
+window.huN = (v, d = 2) => Fig.hu(v, d).replace(/(\{,\}\d*?)0+$/, '$1').replace(/\{,\}$/, '');
 window.linEq = (m, b, xs = 'x', ys = 'y', d = 2) => {
-  const n = v => Fig.hu(Math.abs(v), d).replace(/(\{,\}\d*?)0+$/, '$1').replace(/\{,\}$/, '');
+  const n = v => huN(Math.abs(v), d);
   let s = ys + ' = ';
   if (m !== 0) s += (m < 0 ? '-' : '') + (Math.abs(m) === 1 ? '' : n(m)) + xs;
   if (b !== 0 || m === 0) s += m === 0 ? (b < 0 ? '-' : '') + n(b) : (b < 0 ? ' - ' : ' + ') + n(b);
@@ -77,8 +79,46 @@ Fig.make('#f-taxi', { x: [-1.7, 11.7], y: [-750, 5900], width: 540, height: 330,
 </script>
 <p>Az értelmezési tartomány itt nem az összes szám: negatív úthossz nincs, és a díjszabás is csak egy bizonyos távolságig érvényes (mondjuk a városhatárig). Ezért a grafikont csak $x \ge 0$-ra rajzoljuk. A fizikában az értelmezési tartomány mindig a <strong>modell érvényességét</strong> is kifejezi: egy rugó csak egy határig nyúlik a terheléssel arányosan, egy gyertya csak addig rövidül, amíg el nem fogy.</p>
 <div class="box note">
-<p><strong>Ami nem függvény.</strong> A bögrében hűlő tea hőmérséklete az idő függvénye: minden pillanatban egyetlen hőmérséklete van. Ha viszont a teát közben újramelegítjük, ugyanaz a hőmérséklet két különböző időpontban is előfordul – ezért az <em>idő</em> nem függvénye a hőmérsékletnek. A grafikonon: ha egy függőleges egyenes két pontban metszi a görbét, akkor az nem lehet függvény grafikonja.</p>
+<p><strong>Ami nem függvény.</strong> A bögrében hűlő tea hőmérséklete ($T$, °C-ban) az idő függvénye: minden pillanatban egyetlen hőmérséklete van. Ha viszont a teát közben újramelegítjük, ugyanaz a hőmérséklet több időpontban is előfordul: a 2. ábrán a vízszintes szaggatott egyenes több pontban metszi a görbét. Egy hőmérséklethez tehát nem egyetlen időpont tartozik – ezért az <em>idő</em> nem függvénye a hőmérsékletnek.</p>
+<p>Ha a tengelyeket felcseréljük (vízszintesen a hőmérséklet, függőlegesen az idő, 3. ábra), ugyanez így látszik: egy <strong>függőleges</strong> egyenes (például $T = 60\,{}^\circ\mathrm{C}$-nál) több pontban metszi a görbét. Általában: ha egy függőleges egyenes egynél több pontban metszi a görbét, az nem lehet függvény grafikonja.</p>
 </div>
+
+<figure class="fig" id="f-tea" data-states='[{"T":60},{"T":75},{"T":80}]'><figcaption>2. ábra. A tea hőmérséklete az idő függvényében: 10 percig hűl, 2 percig melegítjük, aztán megint hűl. Ez függvény: minden $t$-hez egyetlen $T$ tartozik. A csúszkával választott hőmérséklethez (<span style="color:var(--fig-orange)">narancssárga</span> vízszintes egyenes) viszont több időpont is tartozhat (<span style="color:var(--fig-red)">piros</span> pontok).</figcaption></figure>
+<script>
+// a tea hőmérséklete (°C) a t idő (min) függvényében, és azok az időpontok, amikor értéke T0
+window.teaT = t => t <= 10 ? 20 + 60 * Math.exp(-t / 15)
+  : t <= 12 ? 20 + 60 * Math.exp(-10 / 15) + (55 - 60 * Math.exp(-10 / 15)) * (t - 10) / 2
+  : 20 + 55 * Math.exp(-(t - 12) / 15);
+window.teaRoots = T0 => {
+  const r = [], g = i => teaT(i / 100) - T0;
+  for (let i = 0; i < 2000; i++) {
+    const a = g(i), b = g(i + 1);
+    let t = null;
+    if (Math.abs(a) < 1e-9) t = i / 100;
+    else if (a * b < 0 && Math.abs(b) >= 1e-9) t = (i + a / (a - b)) / 100;
+    if (t !== null && !(r.length && t - r[r.length - 1] < 0.05)) r.push(t);
+  }
+  return r;
+};
+Fig.make('#f-tea', { x: [-3.6, 25.2], y: [32, 92], width: 480, height: 270, share: 'tea',
+  params: { T: { min: 55, max: 80, value: 65, step: 5, label: 'T', unit: '°C', format: v => String(v) } } }, (f, p) => {
+  f.axes({ origin: [0, 40], zeroTick: 'y', xticks: 5, yticks: 10, grid: [1, 5], xlabel: 't\\,(\\mathrm{min})', xlabelAt: 'end', ylabel: 'T\\,({}^\\circ\\mathrm{C})', xrange: [0, 21.5], yrange: [40, 89] });
+  f.plot(teaT, { domain: [0, 20], color: 'blue', samples: 400 });
+  f.line([0, p.T], [20.5, p.T], { color: 'orange', dash: '6 4', width: 1.6 });
+  for (const t of teaRoots(p.T)) f.point([t, p.T], { color: 'red', r: 5 });
+  f.text([11, teaT(10)], '\\text{melegítés}', { anchor: 's', size: 13, offset: 8, color: 'muted' });
+});
+</script>
+
+<figure class="fig" id="f-tea2"><figcaption>3. ábra. Ugyanaz a görbe felcserélt tengelyekkel: vízszintesen a hőmérséklet, függőlegesen az idő. A <span style="color:var(--fig-orange)">narancssárga</span> függőleges egyenes több pontban metszi a görbét, ezért ez nem függvény grafikonja: az idő nem függvénye a hőmérsékletnek. (A csúszka a 2. ábránál van.)</figcaption></figure>
+<script>
+Fig.make('#f-tea2', { x: [33, 93], y: [-4.5, 24.5], width: 480, height: 270, share: 'tea' }, (f, p) => {
+  f.axes({ origin: [40, 0], zeroTick: 'x', xticks: 10, yticks: 5, grid: [5, 1], xlabel: 'T\\,({}^\\circ\\mathrm{C})', xlabelAt: 'end', ylabel: 't\\,(\\mathrm{min})', xrange: [40, 85.5], yrange: [0, 22.5], originLabel: false });
+  f.param(t => [teaT(t), t], { t: [0, 20], color: 'blue', samples: 400 });
+  f.line([p.T, 0], [p.T, 21.5], { color: 'orange', dash: '6 4', width: 1.6 });
+  for (const t of teaRoots(p.T)) f.point([p.T, t], { color: 'red', r: 5 });
+});
+</script>
 </section>
 
 <!-- ===================================================================== -->
@@ -96,9 +136,9 @@ ahol $m$ és $b$ állandó számok (mértékegységgel). Grafikonja <strong>egye
   <li>$b = 0$: $y = m\cdot x$ – ez az L1-ből ismert <strong>egyenes arányosság</strong>, az origón átmenő egyenes; itt az $m$ éppen az arányossági tényező. Egyenes arányosságnál a <em>hányados</em> állandó, általános lineáris függvénynél csak a <em>különbségek</em>.</li>
   <li>$m = 0$: $y = b$ – az $y$ nem függ $x$-től, a grafikon vízszintes egyenes (például az egyenletesen mozgó test sebessége az idő függvényében).</li>
 </ul>
-<p>A 2. ábrán kipróbálhatod, mit csinál a két állandó. Figyeld meg: a $b$ az egyenest felfelé vagy lefelé tolja el (önmagával párhuzamosan), az $m$ pedig elfordítja.</p>
+<p>A 4. ábrán kipróbálhatod, mit csinál a két állandó. Figyeld meg: a $b$ az egyenest felfelé vagy lefelé tolja el (önmagával párhuzamosan), az $m$ pedig elfordítja.</p>
 
-<figure class="fig" id="f-mb"><figcaption>2. ábra. Az $y = m\cdot x + b$ egyenes. A <span style="color:var(--fig-purple)">lila</span> pont a tengelymetszet: $(0;\,b)$. A <span style="color:var(--fig-green)">zöld</span> és a <span style="color:var(--fig-red)">piros</span> szakasz a meredekségi háromszög: $\Delta x = 2$ egységnyi jobbra lépésnél az egyenes $\Delta y = 2m$-mel emelkedik (ha $m$ negatív, süllyed), így $\Delta y/\Delta x = m$. Mi történik, ha $m = 0$?</figcaption></figure>
+<figure class="fig" id="f-mb" data-states='[{"m":-2,"b":-3},{"m":-1.5,"b":-1},{"m":-1.75,"b":2.5},{"m":1.75,"b":-2.5},{"m":0.25,"b":-3}]'><figcaption>4. ábra. Az $y = m\cdot x + b$ egyenes. A <span style="color:var(--fig-purple)">lila</span> pont a tengelymetszet: $(0;\,b)$. A <span style="color:var(--fig-green)">zöld</span> és a <span style="color:var(--fig-red)">piros</span> szakasz a meredekségi háromszög: $\Delta x = 2$ egységnyi jobbra lépésnél az egyenes $\Delta y = 2m$-mel emelkedik (ha $m$ negatív, süllyed), így $\Delta y/\Delta x = m$ (jobbra fent). Mi történik, ha $m = 0$?</figcaption></figure>
 <script>
 Fig.make('#f-mb', { x: [-6.1, 5.9], y: [-6.1, 6.7], width: 470,
   params: { m: { min: -2, max: 2, value: 0.5, step: 0.25, label: 'm', format: v => Fig.huText(v, 2) },
@@ -116,19 +156,21 @@ Fig.make('#f-mb', { x: [-6.1, 5.9], y: [-6.1, 6.7], width: 470,
   if (m !== 0) {
     // a 2 egység széles meredekségi háromszög helye: férjen el, és a feliratai ne essenek a tengelyekre
     const Y = x => m * x + b, inside = x => Math.abs(Y(x)) <= 4.8 && Math.abs(Y(x + 2)) <= 4.8;
-    const okLab = x => Math.abs(x + 1) >= 0.9 && (m > 0 ? (Y(x) < -0.2 || Y(x) > 1) : (Y(x) > 0.2 || Y(x) < -1));
-    const cand = [1, 2, -3, -4, 0.5, -1];
+    // a zöld felirat ne essen az y tengelyre, a piros (a nyíltól jobbra) se; a háromszög ne lógjon az x tengelyre
+    const okLab = x => Math.abs(x + 1) >= 0.9 && !(x + 2 > -1 && x + 2 < 0.15) && (m > 0 ? (Y(x) < -0.2 || Y(x) > 1) : (Y(x) > 0.2 || Y(x) < -1));
+    const cand = [1, 2, -3, -4, 0.5, -1, 1.5, -3.5, -2, 2.5, -1.5];
     const x0 = cand.find(x => inside(x) && okLab(x)) ?? cand.find(inside), y0 = Y(x0);
     f.line([x0, y0], [x0 + 2, y0], { color: 'green', width: 2.4 });
     f.arrow([x0 + 2, y0], [x0 + 2, y0 + 2 * m], { color: 'red', width: 2.4, head: Math.abs(m) < 0.3 ? 7 : 9 });
     f.text([x0 + 1, y0], '\\Delta x = 2', { anchor: m > 0 ? 's' : 'n', color: 'green', size: 14, offset: 5 });
-    f.text([x0 + 2, y0 + m], '\\Delta y = ' + Fig.hu(2 * m, 1).replace(/\{,\}0$/, ''), { anchor: 'e', color: 'red', size: 14, offset: 6, bg: true });
+    f.text([x0 + 2, y0 + m], '\\Delta y', { anchor: 'e', color: 'red', size: 14, offset: 6, bg: true });
     const xz = -b / m;
     if (Math.abs(xz) <= 5) f.point([xz, 0], { color: 'green', r: 4.5, hollow: true });
   }
   f.point([0, b], { color: 'purple', r: 5 });
   f.text([0, b], 'b', { anchor: m > 0 ? 'nw' : 'ne', color: 'purple', size: 15, offset: 6 });
   f.text([-5, 6.1], linEq(m, b), { anchor: 'e', color: 'blue', size: 16, offset: 0 });
+  if (m !== 0) f.text([5.5, 6.1], '\\Delta y/\\Delta x = ' + huN(2 * m) + '/2 = ' + huN(m), { anchor: 'w', size: 15, offset: 0 });
 });
 </script>
 </section>
@@ -156,10 +198,10 @@ $$\begin{aligned} y_2 - y_1 &= (m x_2 + b) - (m x_1 + b) \\ &= m\cdot (x_2 - x_1
 $$L = 20\unit{cm} - 2\unit{\frac{cm}{h}}\cdot t.$$
 <p>Ez is lineáris függvény: a meredekség $m = -2\unit{cm/h}$, a tengelymetszet $b = 20\unit{cm}$. A negatív előjel azt fejezi ki, hogy a hossz <em>csökken</em>. Az L1-ben a csökkenést még pozitív számmal mondtuk ki („2 cm-t rövidül”); mostantól az előjeles $\Delta L = -2\unit{cm}$ ugyanezt egyetlen számmal jelenti.</p>
 
-<figure class="fig" id="f-gyertya"><figcaption>3. ábra. Az égő gyertya hossza az idő függvényében. Állítsd a csúszkákkal a meredekségi háromszög helyét ($t_1$) és szélességét ($\Delta t$)! A hányados $\Delta L/\Delta t$ mindig ugyanannyi: $-2\unit{cm/h}$. A <span style="color:var(--fig-green)">zöld</span> pontnál fogy el a gyertya.</figcaption></figure>
+<figure class="fig" id="f-gyertya" data-states='[{"t1":2,"dt":0.5},{"t1":6,"dt":0.5},{"t1":0.5,"dt":0.5},{"t1":0.5,"dt":4}]'><figcaption>5. ábra. Az égő gyertya hossza az idő függvényében. Állítsd a csúszkákkal a meredekségi háromszög helyét ($t_1$) és szélességét ($\Delta t$)! A hányados $\Delta L/\Delta t$ mindig ugyanannyi: $-2\unit{cm/h}$. A <span style="color:var(--fig-green)">zöld</span> pontnál fogy el a gyertya.</figcaption></figure>
 <script>
 Fig.make('#f-gyertya', { x: [-1.7, 13.4], y: [-3.2, 25.5], width: 560, height: 340,
-  params: { t1: { min: 0, max: 6, value: 2, step: 0.5, label: 't_1', unit: 'h', format: v => Fig.huText(v, 1) },
+  params: { t1: { min: 0.5, max: 6, value: 2, step: 0.5, label: 't_1', unit: 'h', format: v => Fig.huText(v, 1) },
             dt: { min: 0.5, max: 4, value: 3, step: 0.5, label: '\\Delta t', unit: 'h', format: v => Fig.huText(v, 1) } } }, (f, p) => {
   f.axes({ xticks: 2, yticks: 5, grid: [1, 2.5], xlabel: 't\\,(\\mathrm{h})', xlabelAt: 'end', ylabel: 'L\\,(\\mathrm{cm})', xrange: [-0.4, 11.4], yrange: [-0.8, 23] });
   const L = t => 20 - 2 * t;
@@ -170,7 +212,8 @@ Fig.make('#f-gyertya', { x: [-1.7, 13.4], y: [-3.2, 25.5], width: 560, height: 3
   f.polygon([A, B, C], { color: 'none', fill: 'orange', fillOpacity: 0.12 });
   f.line(A, B, { color: 'green', width: 2.4 });
   f.arrow(B, C, { color: 'red', width: 2.4 });
-  f.text([Math.max((t1 + t2) / 2, 1.1), L(t1)], '\\Delta t = ' + Fig.hu(p.dt) + '\\,\\mathrm{h}', { anchor: 'n', color: 'green', size: 14, offset: 5 });
+  // a felirat a szakasz fölött, de legalább a feliratszélesség felével a bal vége után: a csökkenő egyenes ne menjen át rajta
+  f.text([Math.max(t1 + p.dt / 2, t1 + 1.4), L(t1)], '\\Delta t = ' + Fig.hu(p.dt) + '\\,\\mathrm{h}', { anchor: 'n', color: 'green', size: 14, offset: 5, bg: true });
   f.text([t2, L(t1) - p.dt], '\\Delta L = ' + Fig.hu(-2 * p.dt) + '\\,\\mathrm{cm}', { anchor: 'e', color: 'red', size: 14, offset: 6 });
   f.text([4.6, 23.2], 'm = \\dfrac{\\Delta L}{\\Delta t} = \\dfrac{' + Fig.hu(-2 * p.dt) + '\\,\\mathrm{cm}}{' + Fig.hu(p.dt) + '\\,\\mathrm{h}} = {-}2\\,\\mathrm{\\tfrac{cm}{h}}', { anchor: 'e', size: 15, offset: 0 });
 });
@@ -198,8 +241,30 @@ $$\begin{aligned} 17\unit{cm} &= -2\unit{\tfrac{cm}{h}}\cdot 1{,}5\unit{h} + b \
 </div>
 
 <div class="box warn">
-<p><strong>A „látszó” meredekség csal.</strong> Hogy egy egyenes a papíron mennyire meredeknek látszik, az a tengelyek skálázásától is függ: ha a függőleges tengelyen egy négyzet 1 cm helyett 5 cm-t ér, ugyanaz az egyenes laposabbnak látszik. A meredekséget ezért soha ne szögmérővel vagy „négyzetekben” mérd, hanem mindig a tengelyekről leolvasott értékekből, mértékegységgel: $m = \Delta y/\Delta x$. Két grafikon meredeksége ránézésre csak azonos tengelybeosztásnál hasonlítható össze.</p>
+<p><strong>A „látszó” meredekség csal.</strong> Hogy egy egyenes a papíron mennyire meredeknek látszik, az a tengelyek skálázásától is függ: ha a függőleges tengelyen egy négyzet 1 cm helyett 5 cm-t ér, ugyanaz az egyenes laposabbnak látszik (6. ábra). A meredekséget ezért soha ne szögmérővel vagy „négyzetekben” mérd, hanem mindig a tengelyekről leolvasott értékekből, mértékegységgel: $m = \Delta y/\Delta x$. Két grafikon meredeksége ránézésre csak azonos tengelybeosztásnál hasonlítható össze.</p>
 </div>
+
+<figure class="fig" id="f-skala"><figcaption>6. ábra. A „Fürge” taxi díja ($y = 400x + 700$) háromféle függőleges skálázással. A csúszkával azt állítod be, hány forintot ér egy rácsnégyzet függőlegesen (vízszintesen egy négyzet mindig 1 km). A rajzolt $\alpha$ szög változik, a tengelyekről leolvasott meredekség viszont mindig $400\unit{Ft/km}$.</figcaption></figure>
+<script>
+Fig.make('#f-skala', { x: [-2.2, 10.4], y: [-1.1, 9.9], width: 480,
+  params: { k: { min: 0, max: 2, value: 1, step: 1, label: '\\text{1 négyzet}', format: v => ['500', '1000', '2500'][v] + ' Ft' } } }, (f, p) => {
+  const S = [500, 1000, 2500][p.k], Y = x => (400 * x + 700) / S;   // ábra-egység: rácsnégyzet
+  f.axes({ yscale: S, xticks: 1, yticks: 2 * S, grid: [1, S], xlabel: 'x\\,(\\mathrm{km})', xlabelAt: 'end', ylabel: 'y\\,(\\mathrm{Ft})', xrange: [-0.3, 8.7], yrange: [-0.3, 9.2] });
+  f.plot(Y, { domain: [0, 8.2], color: 'blue' });
+  const A = [3, Y(3)], B = [7, Y(3)], C = [7, Y(7)];
+  f.line(A, B, { color: 'green', width: 2.4 });
+  f.arrow(B, C, { color: 'red', width: 2.4, head: 8 });
+  f.text([5, Y(3)], '\\Delta x = 4\\,\\mathrm{km}', { anchor: 's', color: 'green', size: 14, offset: 5 });
+  f.text([7, (Y(3) + Y(7)) / 2], '\\Delta y = 1600\\,\\mathrm{Ft}', { anchor: 'e', color: 'red', size: 14, offset: 6 });
+  f.line([0, Y(0)], [2.6, Y(0)], { color: 'orange', dash: '4 3', width: 1.4 });
+  const deg = Math.atan(400 / S) * 180 / Math.PI;
+  // kis szögnél az ív belsejében nincs hely: a betű a vízszintes segédvonal végéhez kerül
+  f.angle([0, Y(0)], [1, Y(0)], [1, Y(1)], { r: 1.9, color: 'orange', label: deg > 15 ? '\\alpha' : null });
+  if (deg <= 15) f.text([2.6, Y(0)], '\\alpha', { anchor: 'e', color: 'orange', offset: 5 });
+  f.text([0.3, 7.8], 'm = \\dfrac{\\Delta y}{\\Delta x} = \\dfrac{1600\\,\\mathrm{Ft}}{4\\,\\mathrm{km}} = 400\\,\\mathrm{\\tfrac{Ft}{km}}', { anchor: 'e', size: 15, offset: 0, bg: true });
+  f.text([0.3, 6.4], '\\text{rajzolt szög: } \\alpha \\approx ' + Math.round(deg) + '^\\circ', { anchor: 'e', size: 15, offset: 0, bg: true, color: 'orange' });
+});
+</script>
 </section>
 
 <!-- ===================================================================== -->
@@ -216,11 +281,11 @@ $$x_0 = -\frac{b}{m}.$$
 <p>A gyertyánál $x_0 = -\dfrac{20\unit{cm}}{-2\unit{cm/h}} = 10\unit{h}$: ekkor fogy el.</p>
 
 <h3>A rugó hossza és megnyúlása</h3>
-<p>Az <a href="../L1/L1-mech-04-kolcsonhatas-ero.html">L1-ben</a> egy rugóra nehezékeket akasztottunk: a terheletlen rugó 8 cm hosszú volt, és minden 1 N erő 2 cm-rel nyújtotta tovább. Most a rugót vízszintesen, egy erőmérővel húzzuk (4. ábra). A rugó <strong>hossza</strong> ($L$) az $F$ húzóerő lineáris függvénye:</p>
+<p>Az <a href="../L1/L1-mech-04-kolcsonhatas-ero.html">L1-ben</a> egy rugóra nehezékeket akasztottunk: a terheletlen rugó 8 cm hosszú volt, és minden 1 N erő 2 cm-rel nyújtotta tovább. Most a rugót vízszintesen, egy erőmérővel húzzuk (7. ábra). A rugó <strong>hossza</strong> ($L$) az $F$ húzóerő lineáris függvénye:</p>
 $$L = 8\unit{cm} + 2\unit{\frac{cm}{N}}\cdot F.$$
-<p>A tengelymetszet a <strong>terheletlen hossz</strong>, $L_0 = 8\unit{cm}$; a meredekség $2\unit{cm/N}$: ennyit nyúlik a rugó 1 N hatására. A <strong>megnyúlás</strong> ($\Delta l = L - L_0$) viszont már egyenesen arányos az erővel: $\Delta l = 2\unit{\frac{cm}{N}}\cdot F$. A két grafikon párhuzamos egyenes, csak az egyik az origóból indul, a másik 8 cm-rel feljebb (5. ábra).</p>
+<p>A tengelymetszet a <strong>terheletlen hossz</strong>, $L_0 = 8\unit{cm}$; a meredekség $2\unit{cm/N}$: ennyit nyúlik a rugó 1 N hatására. A <strong>megnyúlás</strong> ($\Delta l = L - L_0$) viszont már egyenesen arányos az erővel: $\Delta l = 2\unit{\frac{cm}{N}}\cdot F$. A két grafikon párhuzamos egyenes, csak az egyik az origóból indul, a másik 8 cm-rel feljebb (8. ábra).</p>
 
-<figure class="fig" id="f-rugo"><figcaption>4. ábra. A falhoz rögzített rugót $F$ erővel húzzuk. A szaggatott vonal a terheletlen rugó végét jelzi ($L_0 = 8\unit{cm}$), a <span style="color:var(--fig-red)">piros</span> méretvonal a megnyúlás. A csúszka az 5. ábrát is vezérli.</figcaption></figure>
+<figure class="fig" id="f-rugo"><figcaption>7. ábra. A falhoz rögzített rugót $F$ erővel húzzuk. A szaggatott vonal a terheletlen rugó végét jelzi ($L_0 = 8\unit{cm}$), a <span style="color:var(--fig-red)">piros</span> méretvonal a megnyúlás. A csúszka az 8. ábrát is vezérli.</figcaption></figure>
 <script>
 Fig.make('#f-rugo', { x: [-1.3, 24.2], y: [-3.9, 2.7], width: 560, share: 'rugo',
   params: { F: { min: 0, max: 5, value: 2, step: 0.5, label: 'F', unit: 'N', format: v => Fig.huText(v, 1) } } }, (f, p) => {
@@ -241,7 +306,7 @@ Fig.make('#f-rugo', { x: [-1.3, 24.2], y: [-3.9, 2.7], width: 560, share: 'rugo'
 });
 </script>
 
-<figure class="fig" id="f-rugograf"><figcaption>5. ábra. A rugó hossza (<span style="color:var(--fig-blue)">kék</span>) és megnyúlása (<span style="color:var(--fig-purple)">lila</span>, szaggatott) a húzóerő függvényében. A két egyenes meredeksége ugyanaz, $2\unit{cm/N}$; a kék egyenes tengelymetszete a terheletlen hossz. A <span style="color:var(--fig-orange)">narancssárga</span> pont a 4. ábra állapota.</figcaption></figure>
+<figure class="fig" id="f-rugograf"><figcaption>8. ábra. A rugó hossza (<span style="color:var(--fig-blue)">kék</span>) és megnyúlása (<span style="color:var(--fig-purple)">lila</span>, szaggatott) a húzóerő függvényében. A két egyenes meredeksége ugyanaz, $2\unit{cm/N}$; a kék egyenes tengelymetszete a terheletlen hossz. A két egyenes függőleges távolsága mindenhol $L_0 = 8\unit{cm}$. A <span style="color:var(--fig-orange)">narancssárga</span> pontok a 7. ábra állapota: a teli pont a hossz, az üres a megnyúlás.</figcaption></figure>
 <script>
 Fig.make('#f-rugograf', { x: [-1.25, 6.6], y: [-2.6, 23.5], width: 470, height: 330, share: 'rugo' }, (f, p) => {
   f.axes({ xticks: 1, yticks: 4, grid: [1, 2], xlabel: 'F\\,(\\mathrm{N})', ylabel: 'L,\\ \\Delta l\\,(\\mathrm{cm})', xrange: [-0.3, 6.2], yrange: [-0.6, 21.5] });
@@ -256,7 +321,10 @@ Fig.make('#f-rugograf', { x: [-1.25, 6.6], y: [-2.6, 23.5], width: 470, height: 
   f.point([0, 8], { color: 'purple', r: 4.5 });
   f.text([0, 8], 'L_0', { anchor: 'se', color: 'purple', size: 14, offset: 5 });
   const P = [p.F, 8 + 2 * p.F];
+  // a két egyenes távolsága mindenhol L₀ = 8 cm
+  f.dim([0.75, 1.5], [0.75, 9.5], 'L_0', { offset: 0, labelAt: 'e', bg: true });
   f.line([p.F, 0], P, { color: 'orange', dash: '4 3', width: 1.5 });
+  f.point([p.F, 2 * p.F], { color: 'orange', r: 5, hollow: true });
   f.point(P, { color: 'orange', r: 5.5 });
 });
 </script>
@@ -271,9 +339,9 @@ Fig.make('#f-rugograf', { x: [-1.25, 6.6], y: [-2.6, 23.5], width: 470, height: 
 <tr><th>$F$ (N)</th><td>0</td><td>0,5</td><td>1,0</td><td>1,5</td><td>2,0</td><td>2,5</td><td>3,0</td></tr>
 <tr><th>$L$ (cm)</th><td>12,2</td><td>13,4</td><td>15,4</td><td>16,6</td><td>18,5</td><td>19,8</td><td>21,7</td></tr>
 </table>
-<p>Az <a href="../L1/L1-mat-02-aranyossag-grafikon.html">L1-ben</a> origón átmenő egyenest kerestünk; most két dolgot is be kell állítanunk, a meredekséget és a tengelymetszetet. A 6. ábrán ezt kézzel is megteheted.</p>
+<p>Az <a href="../L1/L1-mat-02-aranyossag-grafikon.html">L1-ben</a> origón átmenő egyenest kerestünk; most két dolgot is be kell állítanunk, a meredekséget és a tengelymetszetet. A 9. ábrán ezt kézzel is megteheted.</p>
 
-<figure class="fig" id="f-illeszt"><figcaption>6. ábra. Illessz egyenest a mérési pontokra! A csúszkákkal az egyenes meredekségét ($m$) és tengelymetszetét ($b$) változtathatod. A <span style="color:var(--fig-orange)">narancssárga</span> szakaszok a pontok eltérései az egyenestől. Figyeld meg: a függőleges tengely 10 cm-nél kezdődik (ezt mutatja a 10-es szám az origónál).</figcaption></figure>
+<figure class="fig" id="f-illeszt" data-states='[{"m":4.4,"b":14},{"m":3.8},{"m":3.2,"b":12}]'><figcaption>9. ábra. Illessz egyenest a mérési pontokra! A csúszkákkal az egyenes meredekségét ($m$) és tengelymetszetét ($b$) változtathatod. A <span style="color:var(--fig-orange)">narancssárga</span> szakaszok a pontok eltérései az egyenestől. Figyeld meg: a függőleges tengely 10 cm-nél kezdődik (ezt mutatja a 10-es szám az origónál).</figcaption></figure>
 <script>
 Fig.make('#f-illeszt', { x: [-0.62, 3.75], y: [8.6, 24.4], width: 500, height: 340,
   params: { m: { min: 2, max: 4.4, value: 2.6, step: 0.1, label: 'm', unit: 'cm/N', format: v => Fig.huText(v, 1) },
@@ -282,8 +350,12 @@ Fig.make('#f-illeszt', { x: [-0.62, 3.75], y: [8.6, 24.4], width: 500, height: 3
   const D = [[0, 12.2], [0.5, 13.4], [1, 15.4], [1.5, 16.6], [2, 18.5], [2.5, 19.8], [3, 21.7]];
   const g = F => p.m * F + p.b;
   let s = 0;
-  for (const [F, L] of D) { s += Math.abs(L - g(F)); if (Math.abs(L - g(F)) > 0.03) f.line([F, L], [F, g(F)], { color: 'orange', width: 2.4 }); }
-  f.clip({ rect: [[-0.1, 9.75], 3.6, 13.6] }, () => f.plot(g, { domain: [0, 3.4], color: 'blue' }));
+  for (const [F, L] of D) s += Math.abs(L - g(F));
+  // az egyenes és az eltérés-szakaszok csak a rajzterületen belül
+  f.clip({ rect: [[-0.1, 9.75], 3.6, 13.6] }, () => {
+    for (const [F, L] of D) if (Math.abs(L - g(F)) > 0.03) f.line([F, L], [F, g(F)], { color: 'orange', width: 2.4 });
+    f.plot(g, { domain: [0, 3.4], color: 'blue' });
+  });
   for (const q of D) f.point(q, { color: 'red', r: 4 });
   f.text([0.5, 23.4], '\\text{átlagos eltérés: }' + Fig.hu(s / D.length, 2) + '\\,\\mathrm{cm}', { anchor: 'e', size: 14, bg: true, color: 'orange' });
 });
@@ -297,7 +369,7 @@ Fig.make('#f-illeszt', { x: [-0.62, 3.75], y: [8.6, 24.4], width: 500, height: 3
 </ol>
 </div>
 <div class="box example" data-title="A rugó adatai a mérésből">
-<p>Az illesztett egyenes (6. ábra, $m \approx 3{,}2$, $b \approx 12{,}0$ körül) két jól leolvasható pontja: $(0;\ 12{,}0\unit{cm})$ és $(3{,}0\unit{N};\ 21{,}6\unit{cm})$. Mekkora a rugó terheletlen hossza, mennyit nyúlik 1 N hatására, és mekkora erő nyújtja 1 cm-rel?</p>
+<p>Az illesztett egyenes (9. ábra, $m \approx 3{,}2$, $b \approx 12{,}0$ körül) két jól leolvasható pontja: $(0;\ 12{,}0\unit{cm})$ és $(3{,}0\unit{N};\ 21{,}6\unit{cm})$. Mekkora a rugó terheletlen hossza, mennyit nyúlik 1 N hatására, és mekkora erő nyújtja 1 cm-rel?</p>
 <p><strong>Megoldás.</strong> A meredekség:</p>
 $$\begin{aligned} m &= \frac{21{,}6\unit{cm} - 12{,}0\unit{cm}}{3{,}0\unit{N} - 0} \\ &= \frac{9{,}6\unit{cm}}{3{,}0\unit{N}} = 3{,}2\unit{\frac{cm}{N}}. \end{aligned}$$
 <p>A rugó tehát 1 N hatására <strong>3,2 cm-t</strong> nyúlik; terheletlen hossza a tengelymetszet: <strong>12,0 cm</strong>. Az 1 cm-es megnyúláshoz szükséges erő a reciprok: $\dfrac{1\unit{N}}{3{,}2\unit{cm}} \approx 0{,}31\unit{N/cm}$.</p>
@@ -323,11 +395,21 @@ $$\begin{aligned} 400x + 700 &= 300x + 1300 \qquad | - 300x \\ 100x + 700 &= 130
 <p>Az $y$-t bármelyik egyenletből megkapjuk: $y = 400\cdot 6 + 700 = 3100$. <strong>Ellenőrzés</strong> a másikkal: $300\cdot 6 + 1300 = 3100$. ✓</p>
 <p><strong>Válasz:</strong> 6 km-es útnál mindkét taxi 3100 Ft. Ennél rövidebb úton a „Fürge” olcsóbb (kisebb az alapdíja), hosszabb úton a „Kényelmes” (kisebb a kilométerdíja).</p>
 </div>
+<p>Többnyire egyik ismeretlen sincs eleve kifejezve, ezért előbb ki kell fejezni. Érdemes azt választani, amelyik előtt 1 vagy $-1$ áll – így nem keletkezik tört.</p>
+<div class="box example" data-title="Behelyettesítés, előbb kifejezve">
+$$\begin{aligned} x + 2y &= 7 \\ 3x - y &= 7 \end{aligned}$$
+<p><strong>1. lépés.</strong> A második egyenletben $y$ együtthatója $-1$. Kifejezzük $y$-t (mindkét oldalhoz $y$-t adunk, és 7-et kivonunk):</p>
+$$\begin{aligned} 3x - y &= 7 \qquad | + y - 7 \\ 3x - 7 &= y. \end{aligned}$$
+<p><strong>2. lépés.</strong> Ezt beírjuk az első egyenletbe, $y$ helyére – zárójellel, mert a $2$ az egész kifejezést szorozza:</p>
+$$\begin{aligned} x + 2(3x - 7) &= 7 \\ x + 6x - 14 &= 7 \qquad | + 14 \\ 7x &= 21 \qquad | : 7 \\ x &= 3. \end{aligned}$$
+<p><strong>3. lépés.</strong> Visszahelyettesítünk a kifejezett alakba: $y = 3\cdot 3 - 7 = 2$.</p>
+<p><strong>Ellenőrzés</strong> az első egyenlettel: $3 + 2\cdot 2 = 7$. ✓ A megoldás: $x = 3$, $y = 2$.</p>
+</div>
 
 <h3>Grafikus megoldás: két egyenes metszéspontja</h3>
 <p>Mindkét egyenlet egy-egy egyenes. Egy pont pontosan akkor elégíti ki mindkét egyenletet, ha <strong>mindkét egyenesen rajta van</strong> – vagyis a megoldás a két egyenes <strong>metszéspontja</strong>. Ugyanígy oldottuk meg az L1-ben az <a href="../L1/L1-mech-02-egyenletes-mozgas.html">utolérési feladatokat</a> is: ahol a két út–idő grafikon metszi egymást, ott a két jármű egymás mellett van.</p>
 
-<figure class="fig" id="f-ketaxi"><figcaption>7. ábra. A két taxi díja. A „Fürge” (<span style="color:var(--fig-blue)">kék</span>) adatai rögzítettek, a „Kényelmes” (<span style="color:var(--fig-red)">piros</span>) alapdíját és kilométerdíját a csúszkákkal változtathatod. A metszéspont a két díj egyenlőségét mutatja. Mi történik, ha a két kilométerdíj egyforma? És ha az alapdíj is?</figcaption></figure>
+<figure class="fig" id="f-ketaxi"><figcaption>10. ábra. A két taxi díja. A „Fürge” (<span style="color:var(--fig-blue)">kék</span>) adatai rögzítettek, a „Kényelmes” (<span style="color:var(--fig-red)">piros</span>) alapdíját és kilométerdíját a csúszkákkal változtathatod. A metszéspont a két díj egyenlőségét mutatja. Mi történik, ha a két kilométerdíj egyforma? És ha az alapdíj is?</figcaption></figure>
 <script>
 Fig.make('#f-ketaxi', { x: [-2.1, 15.6], y: [-900, 8900], width: 560, height: 360,
   params: { b2: { min: 700, max: 2500, value: 1300, step: 100, label: '\\text{alapdíj}', unit: 'Ft', format: v => String(v) },
@@ -353,7 +435,7 @@ Fig.make('#f-ketaxi', { x: [-2.1, 15.6], y: [-900, 8900], width: 560, height: 36
   f.text([1.2, 8450], msg, { anchor: 'e', size: 14, color: 'green', offset: 0 });
 });
 </script>
-<p>A 7. ábrán három eset fordulhat elő – ugyanez igaz minden kétismeretlenes lineáris egyenletrendszerre:</p>
+<p>A 10. ábrán három eset fordulhat elő – ugyanez igaz minden kétismeretlenes lineáris egyenletrendszerre:</p>
 <ul>
   <li>a két egyenes <strong>metszi egymást</strong> (különböző a meredekségük): <strong>egy</strong> megoldás van;</li>
   <li>az egyenesek <strong>párhuzamosak</strong> (azonos meredekség, különböző tengelymetszet): <strong>nincs</strong> megoldás – az egyik taxi mindig drágább;</li>
@@ -362,7 +444,7 @@ Fig.make('#f-ketaxi', { x: [-2.1, 15.6], y: [-900, 8900], width: 560, height: 36
 <p>Az értelmezési tartományra is figyelni kell: ha a metszéspont negatív úthossznál van, annak nincs gyakorlati jelentése – ilyenkor az egyik taxi minden valódi útra olcsóbb.</p>
 
 <h3>2. módszer: egyenlő együtthatók</h3>
-<p>Ha egyik egyenletből sem könnyű kifejezni egy ismeretlent, gyakran kényelmesebb a két egyenletet <strong>összeadni vagy kivonni</strong> egymásból úgy, hogy az egyik ismeretlen kiessen. Ehhez előbb (ha kell) az egyenleteket megszorozzuk egy-egy számmal, hogy az egyik ismeretlen előtt álló szám – az <strong>együttható</strong> – a két egyenletben ugyanakkora (vagy ellentétes) legyen.</p>
+<p>Ha egyik egyenletből sem könnyű kifejezni egy ismeretlent, gyakran kényelmesebb a két egyenletet <strong>összeadni vagy kivonni</strong> egymásból úgy, hogy az egyik ismeretlen kiessen. Ehhez előbb (ha kell) az egyenleteket megszorozzuk egy-egy számmal, hogy az egyik ismeretlen előtt álló szám – az <strong>együttható</strong> – a két egyenletben ugyanakkora (vagy ellentétes) legyen. Ha az egyik együttható a másiknak többszöröse (mint az alábbi példában a $2y$ és a $-4y$), elég az egyik egyenletet szorozni; ha nem (például $3x$ és $2x$), mindkettőt: az elsőt 2-vel, a másodikat 3-mal, így mindkettőben $6x$ áll (ilyen a „Mindkét egyenletet szorozni kell” gyakorló feladat).</p>
 <p>Miért szabad ezt? Ha $A = B$ és $C = D$, akkor $A + C = B + D$ is igaz: egyenlő mennyiségekhez egyenlőket adunk – a <a href="../L1/L1-mat-03-kepletek-atrendezese.html">mérleg</a> egyensúlyban marad.</p>
 <div class="box example" data-title="Egyenlő együtthatók módszere">
 <p>Oldjuk meg az egyenletrendszert!</p>
@@ -373,10 +455,10 @@ $$\begin{aligned} 6x + 4y &= 32 \\ 5x - 4y &= 1 \end{aligned}$$
 $$11x = 33 \quad\Rightarrow\quad x = 3.$$
 <p><strong>3. lépés.</strong> Visszahelyettesítünk az első egyenletbe: $3\cdot 3 + 2y = 16$, azaz $2y = 7$, $y = 3{,}5$.</p>
 <p><strong>Ellenőrzés</strong> a második egyenlettel: $5\cdot 3 - 4\cdot 3{,}5 = 15 - 14 = 1$. ✓ A megoldás: $x = 3$, $y = 3{,}5$.</p>
-<p><strong>Grafikusan:</strong> mindkét egyenletből kifejezzük $y$-t: $y = 8 - 1{,}5x$ és $y = 1{,}25x - 0{,}25$. A két egyenes a $(3;\ 3{,}5)$ pontban metszi egymást (8. ábra).</p>
+<p><strong>Grafikusan:</strong> mindkét egyenletből kifejezzük $y$-t: $y = 8 - 1{,}5x$ és $y = 1{,}25x - 0{,}25$. A két egyenes a $(3;\ 3{,}5)$ pontban metszi egymást (11. ábra).</p>
 </div>
 
-<figure class="fig" id="f-rendszer"><figcaption>8. ábra. Az egyenletrendszer két egyenese. A metszéspont koordinátái az egyenletrendszer megoldása. Rajzról a metszéspont csak közelítőleg olvasható le – a pontos értéket a számolás adja.</figcaption></figure>
+<figure class="fig" id="f-rendszer"><figcaption>11. ábra. Az egyenletrendszer két egyenese. A metszéspont koordinátái az egyenletrendszer megoldása. Rajzról a metszéspont csak közelítőleg olvasható le – a pontos értéket a számolás adja.</figcaption></figure>
 <script>
 Fig.make('#f-rendszer', { x: [-1.3, 7.0], y: [-1.9, 9.4], width: 460, height: 380 }, f => {
   f.axes({ xticks: 1, yticks: 1, grid: true, xlabel: 'x', ylabel: 'y', xrange: [-0.6, 6.7], yrange: [-1.2, 9] });
@@ -407,13 +489,13 @@ $$250\rho = 200 \quad\Rightarrow\quad \rho = 0{,}8\unit{\frac{g}{cm^3}}.$$
 <h2>A grafikon alatti terület</h2>
 <p>Az <a href="../L1/L1-mech-03-valtozo-mozgas.html">L1-ben</a> láttuk: ha egy autó 10 s-ig egyenletesen, $10\unit{m/s}$-mal halad, akkor a megtett út $s = v\cdot t = 100\unit{m}$, és ez éppen a sebesség–idő grafikon alatti téglalap „területe”. Ennek oka egyszerű: a téglalap egyik oldala a sebesség, a másik az idő, a területe tehát a szorzatuk.</p>
 <div class="box law" data-title="A grafikon alatti terület">
-<p>Ha egy fizikai mennyiség két másik szorzata (például $s = v\cdot t$), akkor az egyik tényezőt a másik függvényében ábrázolva a <strong>grafikon alatti terület</strong> a szorzatot adja meg. A terület mértékegysége a két tengely mértékegységének <strong>szorzata</strong> (például $\mathrm{m/s}\cdot\mathrm{s} = \mathrm{m}$) – nem $\mathrm{cm^2}$, és nem „négyzet”!</p>
+<p>Ha egy fizikai mennyiség két másik szorzata (például $s = v\cdot t$ állandó $v$ mellett), akkor az egyik tényezőt a másik függvényében ábrázolva a <strong>grafikon alatti terület</strong> a szorzatot adja meg. Ha a függőleges tengelyen ábrázolt mennyiség változik, a terület ekkor is a <strong>felhalmozott</strong> mennyiséget (például a megtett utat) adja – de ilyenkor már nincs egyetlen szorzat, a $v\cdot t$ képlet nem használható. A terület mértékegysége a két tengely mértékegységének <strong>szorzata</strong> (például $\mathrm{m/s}\cdot\mathrm{s} = \mathrm{m}$) – nem $\mathrm{cm^2}$, és nem „négyzet”!</p>
 </div>
 <p>Mi a helyzet, ha a sebesség nem állandó, hanem egyenletesen nő? Ekkor a sebesség–idő grafikon ferde egyenes, a grafikon alatti alakzat pedig <strong>trapéz</strong>. Később bebizonyítjuk, hogy a megtett utat ekkor is a terület adja; szemléletesen: a gyorsuló autó minden kis időszakaszban a pillanatnyi sebességével halad, a nagyon keskeny téglalapcsíkok együtt kitöltik a trapézt. A <a href="../L1/L1-mat-04-sikidomok-testek.html">trapéz területe</a> a két párhuzamos oldal átlaga szorozva a magassággal:</p>
 $$s = \frac{v_1 + v_2}{2}\cdot t.$$
-<p>A trapéz egy téglalapra és egy háromszögre is bontható – a 9. ábrán ez a két színes rész. A $\frac{v_1 + v_2}{2}$ éppen az átlagsebesség (de csak azért, mert a sebesség lineárisan változik!).</p>
+<p>A trapéz egy téglalapra és egy háromszögre is bontható – a 12. ábrán ez a két színes rész. A $\frac{v_1 + v_2}{2}$ éppen az átlagsebesség (de csak azért, mert a sebesség lineárisan változik!).</p>
 
-<figure class="fig" id="f-terulet"><figcaption>9. ábra. Egyenletesen gyorsuló autó sebesség–idő grafikonja ($a = 1{,}5\unit{m/s^2}$). A grafikon alatti trapéz területe a megtett út: a <span style="color:var(--fig-blue)">kék</span> téglalap a kezdősebességgel megtett út, a <span style="color:var(--fig-orange)">narancssárga</span> háromszög a gyorsulás miatti többlet. Változtasd a kezdősebességet és az időtartamot!</figcaption></figure>
+<figure class="fig" id="f-terulet" data-states='[{"v0":8,"t":8},{"v0":2,"t":4},{"v0":4,"t":4},{"v0":9,"t":1.5}]'><figcaption>12. ábra. Egyenletesen gyorsuló autó sebesség–idő grafikonja ($a = 1{,}5\unit{m/s^2}$). A grafikon alatti trapéz területe a megtett út: a <span style="color:var(--fig-blue)">kék</span> téglalap a kezdősebességgel megtett út, a <span style="color:var(--fig-orange)">narancssárga</span> háromszög a gyorsulás miatti többlet. Változtasd a kezdősebességet és az időtartamot!</figcaption></figure>
 <script>
 Fig.make('#f-terulet', { x: [-1.3, 10.4], y: [-3.2, 31], width: 520, height: 370,
   params: { v0: { min: 0, max: 10, value: 4, step: 1, label: 'v_1', unit: 'm/s' },
@@ -425,9 +507,9 @@ Fig.make('#f-terulet', { x: [-1.3, 10.4], y: [-3.2, 31], width: 520, height: 370
   f.line([p.t, 0], [p.t, v2], { color: 'muted', width: 1.4, dash: '4 3' });
   f.plot(v, { domain: [0, 8.6], color: 'blue' });
   f.point([p.t, v2], { color: 'red', r: 4.5 });
-  f.text([p.t, v2], 'v_2 = ' + Fig.hu(v2, 2).replace(/\{,\}00$/, '').replace(/0$/, '') + '\\,\\mathrm{m/s}', { anchor: 'e', color: 'red', size: 14, offset: 9, bg: true });
+  f.text([p.t, v2], 'v_2 = ' + huN(v2) + '\\,\\mathrm{m/s}', { anchor: 'e', color: 'red', size: 14, offset: 9, bg: true });
   const s = (p.v0 + v2) / 2 * p.t;
-  f.text([1.2, 28.2], 's = \\dfrac{v_1 + v_2}{2}\\cdot t = ' + Fig.hu(s, 2).replace(/\{,\}00$/, '').replace(/0$/, '') + '\\,\\mathrm{m}', { anchor: 'e', size: 15, bg: true, offset: 0 });
+  f.text([1.2, 28.2], 's = \\dfrac{v_1 + v_2}{2}\\cdot t ' + (Math.abs(s * 100 - Math.round(s * 100)) < 1e-6 ? '= ' : '\\approx ') + huN(s) + '\\,\\mathrm{m}', { anchor: 'e', size: 15, bg: true, offset: 0 });
 });
 </script>
 
@@ -462,9 +544,10 @@ $$\begin{aligned} V &= \frac{0{,}2\unit{l/s} + 0{,}5\unit{l/s}}{2}\cdot 20\unit{
   <li><strong>Felcserélt különbségek.</strong> $m = \frac{y_2 - y_1}{x_2 - x_1}$: a számlálóban és a nevezőben <em>ugyanabban a sorrendben</em> vonjuk ki a pontokat. Az $\frac{y_2 - y_1}{x_1 - x_2}$ ellentétes előjelű, hibás eredményt ad.</li>
   <li><strong>Fordított hányados.</strong> A meredekség $\Delta y/\Delta x$ (függőleges per vízszintes), nem $\Delta x/\Delta y$. A mértékegység leleplezi a hibát: a taxinál Ft/km kell, nem km/Ft.</li>
   <li><strong>Meredekség mérési pontokból.</strong> Két (főleg két szomszédos) mérési pontból számolni pontatlan; az illesztett egyenes két, egymástól távoli pontját használd.</li>
-  <li><strong>Nem nullától induló tengely.</strong> Ha a függőleges tengely például 10 cm-nél kezdődik (6. ábra), a tengelymetszet nem a „tengely aljáról” olvasandó, és a pontok magasságából sem lehet arányt számolni.</li>
+  <li><strong>Nem nullától induló tengely.</strong> Ha a függőleges tengely például 10 cm-nél kezdődik (9. ábra), a tengelymetszet nem a „tengely aljáról” olvasandó, és a pontok magasságából sem lehet arányt számolni.</li>
   <li><strong>Lineáris ≠ egyenesen arányos.</strong> Ha $b \ne 0$, kétszeres $x$-hez <em>nem</em> kétszeres $y$ tartozik (a 4 km-es taxiút nem kétszer annyiba kerül, mint a 2 km-es).</li>
   <li><strong>Egyenletrendszernél csak egy tag szorzása.</strong> Ha egy egyenletet 2-vel szorzunk, <em>minden</em> tagját – a jobb oldalt is – meg kell szorozni.</li>
+  <li><strong>$s = v\cdot t$ gyorsuló mozgásra.</strong> Ez a képlet csak állandó sebességnél igaz. Ha a sebesség változik, a trapéz területével (vagy az átlagsebességgel) kell számolni; a végsebességgel szorozva túl nagy utat kapunk (a gyorsuló autó példájában $20\cdot 6 = 120\unit{m}$ a helyes 84 m helyett).</li>
   <li><strong>A terület mértékegysége.</strong> A $v$–$t$ grafikon alatti terület méter, nem $\mathrm{m^2}$ és nem $\mathrm{cm^2}$.</li>
 </ul>
 </div>
@@ -481,7 +564,7 @@ $$\begin{aligned} V &= \frac{0{,}2\unit{l/s} + 0{,}5\unit{l/s}}{2}\cdot 20\unit{
   <li><strong>Illesztés:</strong> egyetlen egyenes a pontok között; a meredekséget az egyenes két távoli pontjából számoljuk, nem mérési pontokból.</li>
   <li><strong>Egyenletrendszer:</strong> a megoldás az a számpár, amely mindkét egyenletet kielégíti. Behelyettesítés: egyik ismeretlent kifejezzük, beírjuk a másik egyenletbe. Egyenlő együtthatók: szorzás után összeadjuk/kivonjuk az egyenleteket, hogy egy ismeretlen kiessen. Mindig ellenőrizzünk visszahelyettesítéssel!</li>
   <li><strong>Grafikusan</strong> a megoldás a két egyenes metszéspontja; párhuzamos egyenesek: nincs megoldás, egybeeső egyenesek: végtelen sok.</li>
-  <li><strong>Grafikon alatti terület:</strong> ha $z = y\cdot x$, a terület $z$-t adja, mértékegysége a tengelyegységek szorzata. Téglalap: $y\cdot\Delta x$; trapéz (lineáris $y$): $\dfrac{y_1 + y_2}{2}\cdot\Delta x$.</li>
+  <li><strong>Grafikon alatti terület:</strong> ha állandó $y$ mellett $z = y\cdot\Delta x$, akkor a grafikon alatti terület $z$-t adja; változó $y$-nál is a terület a felhalmozott $z$ (például a megtett út). Mértékegysége a tengelyegységek szorzata. Téglalap: $y\cdot\Delta x$; trapéz (lineáris $y$): $\dfrac{y_1 + y_2}{2}\cdot\Delta x$.</li>
 </ul>
 </section>
 
@@ -489,7 +572,7 @@ $$\begin{aligned} V &= \frac{0{,}2\unit{l/s} + 0{,}5\unit{l/s}}{2}\cdot 20\unit{
 <section class="exercises">
 <h2>Gyakorló feladatok</h2>
 
-<div class="exercise" data-difficulty="1" data-title="Taxi">
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Taxi">
 <p>A „Gyors” taxi alapdíja 600 Ft, kilométerdíja 350 Ft/km. a) Írd fel a díjat ($y$, Ft) a megtett út ($x$, km) függvényében! b) Mennyibe kerül egy 8 km-es út? c) Milyen hosszú utat tettünk meg, ha 4100 Ft-ot fizettünk?</p>
 <div class="check" data-answer="3400" data-tol="0.5" data-unit="\mathrm{Ft}" data-label="b)\ y ="></div>
 <div class="check" data-answer="10" data-tol="0.01" data-unit="\mathrm{km}" data-label="c)\ x ="></div>
@@ -501,7 +584,7 @@ $$\begin{aligned} V &= \frac{0{,}2\unit{l/s} + 0{,}5\unit{l/s}}{2}\cdot 20\unit{
 </details>
 </div>
 
-<div class="exercise" data-difficulty="2" data-title="Lineáris vagy arányos?">
+<div class="exercise" data-key="2" data-difficulty="2" data-title="Lineáris vagy arányos?">
 <p>Melyik táblázat ír le lineáris függvényt, és melyik egyenes arányosságot? Ahol lineáris, add meg $m$-et és $b$-t!</p>
 <table class="compact">
 <tr><th>A) $x$</th><td>0</td><td>1</td><td>2</td><td>3</td></tr>
@@ -519,7 +602,7 @@ $$\begin{aligned} V &= \frac{0{,}2\unit{l/s} + 0{,}5\unit{l/s}}{2}\cdot 20\unit{
 </details>
 </div>
 
-<div class="exercise" data-difficulty="2" data-title="Melegedő víz">
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Melegedő víz">
 <p>A vizet egyenletesen melegítjük. 2 perc után a hőmérséklete $T = 31\,{}^\circ\mathrm{C}$, 6 perc után $55\,{}^\circ\mathrm{C}$. a) Hány fokkal melegszik percenként? b) Mekkora volt a kezdeti hőmérséklet? c) Mikor éri el a $85\,{}^\circ\mathrm{C}$-ot?</p>
 <div class="check" data-answer="6" data-tol="0.01" data-unit="{}^\circ\mathrm{C/min}" data-label="a)\ m ="></div>
 <div class="check" data-answer="19" data-tol="0.01" data-unit="{}^\circ\mathrm{C}" data-label="b)\ T_0 ="></div>
@@ -532,9 +615,9 @@ $$\begin{aligned} V &= \frac{0{,}2\unit{l/s} + 0{,}5\unit{l/s}}{2}\cdot 20\unit{
 </details>
 </div>
 
-<div class="exercise" data-difficulty="2" data-title="Kifolyó víz">
-<p>A 10. ábra egy tartályban lévő víz térfogatát mutatja az idő függvényében, miközben a csap nyitva van.</p>
-<figure class="fig" id="f-tartaly"><figcaption>10. ábra. A tartályban lévő víz térfogata az idő függvényében.</figcaption></figure>
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Kifolyó víz">
+<p>A 13. ábra egy tartályban lévő víz térfogatát mutatja az idő függvényében, miközben a csap nyitva van.</p>
+<figure class="fig" id="f-tartaly"><figcaption>13. ábra. A tartályban lévő víz térfogata az idő függvényében.</figcaption></figure>
 <script>
 Fig.make('#f-tartaly', { x: [-1.5, 10.6], y: [-6, 47.5], width: 480, height: 290 }, f => {
   f.axes({ xticks: 1, yticks: 10, grid: [1, 5], xlabel: 't\\,(\\mathrm{min})', ylabel: 'V\\,(\\text{liter})', xrange: [-0.3, 10.2], yrange: [-1.5, 45.5] });
@@ -556,7 +639,7 @@ $$m = \frac{0 - 40\liter}{8\unit{min} - 0} = -5\unit{\frac{l}{min}}.$$
 </details>
 </div>
 
-<div class="exercise" data-difficulty="3" data-title="Rugó két mérésből">
+<div class="exercise" data-key="5" data-difficulty="3" data-title="Rugó két mérésből">
 <p>Egy rugó 2 N erő hatására 14 cm, 5 N hatására 20 cm hosszú. a) Mennyit nyúlik 1 N hatására? b) Mekkora a terheletlen hossza? c) Mekkora erő nyújtja 25 cm hosszúra (ha még érvényes a lineáris összefüggés)?</p>
 <div class="check" data-answer="2" data-tol="0.01" data-unit="\mathrm{cm/N}" data-label="a)\ m ="></div>
 <div class="check" data-answer="10" data-tol="0.01" data-unit="\mathrm{cm}" data-label="b)\ L_0 ="></div>
@@ -571,7 +654,7 @@ $$\begin{aligned} L_0 + 2m &= 14 \\ L_0 + 5m &= 20 \end{aligned}$$
 </details>
 </div>
 
-<div class="exercise" data-difficulty="3" data-title="Egyenletrendszer két módszerrel">
+<div class="exercise" data-key="6" data-difficulty="3" data-title="Egyenletrendszer két módszerrel">
 <p>Oldd meg az egyenletrendszert egyenlő együtthatók módszerével, majd ellenőrizd behelyettesítéssel!</p>
 $$\begin{aligned} 4x + 3y &= 25 \\ 2x - 5y &= -7 \end{aligned}$$
 <div class="check" data-answer="4" data-tol="0.001" data-label="x ="></div>
@@ -580,11 +663,29 @@ $$\begin{aligned} 4x + 3y &= 25 \\ 2x - 5y &= -7 \end{aligned}$$
 <details class="solution">
 <p>A második egyenlet kétszerese: $4x - 10y = -14$. Az első egyenletből ezt kivonva: $(4x + 3y) - (4x - 10y) = 25 - (-14)$, azaz $13y = 39$, $y = 3$.</p>
 <p>Visszahelyettesítve az elsőbe: $4x + 9 = 25$, $x = 4$.</p>
-<p><strong>Behelyettesítéssel</strong> (más úton): a második egyenletből $x = \dfrac{5y - 7}{2}$. Ezt az elsőbe írva: $2(5y - 7) + 3y = 25$, $13y = 39$, $y = 3$, és $x = \dfrac{15 - 7}{2} = 4$. Ellenőrzés: $2\cdot 4 - 5\cdot 3 = -7$. ✓</p>
+<p><strong>Behelyettesítéssel</strong> (más úton): a második egyenletből $x = \dfrac{5y - 7}{2}$. Ezt az elsőbe írva:</p>
+$$\begin{aligned} 4\cdot\frac{5y - 7}{2} + 3y &= 25 \\ 2(5y - 7) + 3y &= 25 \\ 10y - 14 + 3y &= 25 \\ 13y &= 39, \end{aligned}$$
+<p>A második sorban a törtet egyszerűsítettük: a 4-et elosztottuk a nevezőbeli 2-vel ($4 : 2 = 2$), így a tört eltűnt. Ebből $y = 3$, és $x = \dfrac{15 - 7}{2} = 4$. Ellenőrzés: $2\cdot 4 - 5\cdot 3 = -7$. ✓</p>
 </details>
 </div>
 
-<div class="exercise" data-difficulty="3" data-title="Utolérés">
+<div class="exercise" data-key="11" data-difficulty="3" data-title="Mindkét egyenletet szorozni kell">
+<p>Oldd meg az egyenletrendszert egyenlő együtthatók módszerével!</p>
+$$\begin{aligned} 3x + 2y &= 12 \\ 2x + 5y &= 19 \end{aligned}$$
+<div class="check" data-answer="2" data-tol="0.001" data-label="x ="></div>
+<div class="check" data-answer="3" data-tol="0.001" data-label="y ="></div>
+<details class="hint"><p>Az $x$ együtthatói 3 és 2: egyik sem többszöröse a másiknak, de mindkettő megvan a 6-ban. Szorozd az első egyenletet 2-vel, a másodikat 3-mal!</p></details>
+<details class="solution">
+<p>A legkisebb szám, amely 3-mal és 2-vel is osztható, a 6. Ezért az első egyenletet 2-vel, a másodikat 3-mal szorozzuk (minden tagot!), hogy $x$ együtthatója mindkettőben 6 legyen:</p>
+$$\begin{aligned} 6x + 4y &= 24 \\ 6x + 15y &= 57 \end{aligned}$$
+<p>A második egyenletből kivonjuk az elsőt: $(6x + 15y) - (6x + 4y) = 57 - 24$, azaz $11y = 33$, $y = 3$.</p>
+<p>Visszahelyettesítve az első eredeti egyenletbe: $3x + 2\cdot 3 = 12$, $3x = 6$, $x = 2$.</p>
+<p><strong>Ellenőrzés</strong> a második egyenlettel: $2\cdot 2 + 5\cdot 3 = 4 + 15 = 19$. ✓</p>
+<p>(Az $y$-t is kiejthettük volna: az első egyenlet 5-szöröse és a második 2-szerese mindkettőben $10y$-t ad.)</p>
+</details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="3" data-title="Utolérés">
 <p>Egy kerékpáros reggel 8:00-kor indul el $18\unit{km/h}$ sebességgel. Ugyanonnan, ugyanazon az úton 8:30-kor egy autó indul utána $54\unit{km/h}$ sebességgel. Mikor és a kiindulási helytől milyen messze éri utol? Az időt 8:00-tól órában mérd!</p>
 <div class="check" data-answer="45" data-tol="0.5" data-unit="\mathrm{min}" data-label="\text{8:00 után}\ t ="></div>
 <div class="check" data-answer="13.5" data-tol="0.01" data-unit="\mathrm{km}" data-label="s ="></div>
@@ -597,7 +698,7 @@ $$\begin{aligned} s_\text{k} &= 18t, \\ s_\text{a} &= 54\cdot(t - 0{,}5) = 54t -
 </details>
 </div>
 
-<div class="exercise" data-difficulty="4" data-title="Út a sebesség–idő grafikonból">
+<div class="exercise" data-key="8" data-difficulty="4" data-title="Út a sebesség–idő grafikonból">
 <p>Egy autó sebessége az első 8 s-ban egyenletesen nő $10\unit{m/s}$-ról $20\unit{m/s}$-ra, utána még 12 s-ig állandó $20\unit{m/s}$. a) Mekkora utat tesz meg a 20 s alatt? b) Mekkora az átlagsebessége?</p>
 <div class="check" data-answer="360" data-tol="0.5%" data-unit="\mathrm{m}" data-label="a)\ s ="></div>
 <div class="check" data-answer="18" data-tol="0.5%" data-unit="\mathrm{m/s}" data-label="b)\ v_\text{átl} ="></div>
@@ -608,7 +709,7 @@ $$\begin{aligned} s_\text{k} &= 18t, \\ s_\text{a} &= 54\cdot(t - 0{,}5) = 54t -
 </details>
 </div>
 
-<div class="exercise" data-difficulty="4" data-title="Ellenállás pontatlan árammérővel">
+<div class="exercise" data-key="9" data-difficulty="4" data-title="Ellenállás pontatlan árammérővel">
 <p>Egy ellenálláshuzalra különböző feszültségeket kapcsolunk, és megmérjük az áramerősséget. Az árammérő mutatója rosszul van beállítva: áram nélkül is 4 mA-t mutat, és ezt minden méréshez hozzáadja.</p>
 <table class="compact">
 <tr><th>$U$ (V)</th><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td></tr>
@@ -628,7 +729,7 @@ $$R = \frac{1}{m} = \frac{1\unit{V}}{0{,}02\unit{A}} = 50\,\Omega.$$
 </details>
 </div>
 
-<div class="exercise" data-difficulty="5" data-title="Három taxi">
+<div class="exercise" data-key="10" data-difficulty="5" data-title="Három taxi">
 <p>Három taxitársaság díja: A: $500 + 400x$, B: $900 + 300x$, C: $1500 + 250x$ (Ft-ban, $x$ a km-ben mért út). Melyik úthosszakon melyik a legolcsóbb? Add meg a két határt!</p>
 <div class="check" data-answer="4" data-tol="0.01" data-unit="\mathrm{km}" data-label="\text{A és B határa: } x_1 ="></div>
 <div class="check" data-answer="12" data-tol="0.01" data-unit="\mathrm{km}" data-label="\text{B és C határa: } x_2 ="></div>

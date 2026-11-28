@@ -1,0 +1,738 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A fény hullámtermészete: interferencia, elhajlás, polarizáció</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Hullámhossz (nm) → az ábrakönyvtár színneve, ill. a szín magyar neve (durva, szemléltető sávhatárok).
+window.lamCol = l => (l < 440 ? 'purple' : l < 485 ? 'blue' : l < 505 ? 'teal' : l < 565 ? 'green' : l < 590 ? 'yellow' : l < 625 ? 'orange' : 'red');
+window.lamName = l => (l < 440 ? 'ibolya' : l < 485 ? 'kék' : l < 505 ? 'kékeszöld' : l < 565 ? 'zöld' : l < 590 ? 'sárga' : l < 625 ? 'narancs' : 'vörös');
+// Ferde (kavalier) vetület a polarizációs ábrákhoz: a z tengely (a szemlélő felől befelé) jobbra-fölfelé látszik.
+window.P3 = (x, y, z) => [x + 0.5 * z, y + 0.3 * z];
+// Körív csak a [x0, x1] × [y0, y1] téglalapon belüli részei (kézi vágás, hogy a vonalak valóban ne lógjanak ki).
+window.arcIn = (f, c, r, a0, a1, box, o) => {
+  const [x0, x1, y0, y1] = box; let run = [];
+  const flush = () => { if (run.length > 1) f.polyline(run, o); run = []; };
+  for (let a = a0; a <= a1 + 1e-9; a += 1.5) {
+    const p = [c[0] + r * Math.cos(a * Math.PI / 180), c[1] + r * Math.sin(a * Math.PI / 180)];
+    if (p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1) run.push(p); else flush();
+  }
+  flush();
+};
+</script>
+</head>
+<body data-lesson="L2-opt-02-feny-hullamtermeszete">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Hullám vagy részecskék zápora?</h2>
+<p>Nézz rá egy CD-lemez hátoldalára vagy egy szappanbuborékra: szivárványszínekben csillog, pedig sem festék, sem prizma nincs benne. Egy lézermutatót egy hajszálra irányítva a falon nem a hajszál éles árnyéka jelenik meg, hanem pöttyök sora. A polarizált napszemüveggel pedig ha a telefonod kijelzőjére nézel, és közben oldalra billented a fejed, a kijelző elsötétül.</p>
+<p>Mindhárom jelenség ugyanarra utal: <strong>a fény hullám</strong>. Ebben a leckében a <a href="L2-rezg-02-mechanikai-hullamok-hang.html">mechanikai hullámoknál</a> megismert interferenciát és elhajlást vizsgáljuk meg a fénynél, a fény hullámhosszát optikai ráccsal megmérjük, végül a polarizációból kiderül, hogy a fény <em>transzverzális</em> hullám.</p>
+
+<div class="box history" data-title="Newton és Huygens vitája">
+<p><strong>Isaac Newton</strong> (1704, <em>Optika</em>) szerint a fény a fényforrásból kilőtt apró részecskék zápora. Ez jól magyarázta az egyenes vonalú terjedést, az éles árnyékot és a visszaverődést. <strong>Christiaan Huygens</strong> (1678) szerint a fény hullám, és az <a href="L2-rezg-02-mechanikai-hullamok-hang.html">elemi hullámokkal</a> szép magyarázatot adott a törésre. Newton tekintélye miatt száz évig a részecskeelmélet uralkodott.</p>
+<p>A döntést <strong>Thomas Young</strong> angol orvos hozta 1801–1803-ban: két keskeny résen átengedett fény az ernyőn világos és sötét csíkokat adott. A sötét csík helyére <em>mindkét</em> résből érkezik fény – „fény + fény = sötétség”. Részecskék záporával ez nem magyarázható, hullámokkal viszont igen: hegy találkozik völggyel. Később Maxwell elmélete és Hertz kísérletei megmutatták, hogy ez a hullám <a href="L2-elek-08-rezgokor-em-hullamok.html">elektromágneses hullám</a>.</p>
+<p>(A 20. században kiderült, hogy a fénynek részecsketulajdonságai is vannak – erről a fotonnál lesz szó. A terjedését, az interferenciát és az elhajlást azonban a hullámkép írja le.)</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A fény elektromágneses hullám</h2>
+<p>Az <a href="L2-elek-08-rezgokor-em-hullamok.html">elektromágneses hullámokról</a> tanultak szerint a fény egymást keltő, változó elektromos és mágneses mező, amely vákuumban is terjed, $c \approx 3\cdot 10^8\unit{m/s}$ sebességgel. Az elektromos térerősség $\vec E$ és a mágneses indukció $\vec B$ merőleges egymásra és a terjedés irányára: a fény <strong>transzverzális</strong> hullám. A hullámhossz és a frekvencia kapcsolata ugyanaz, mint minden hullámnál:</p>
+$$c = \lambda\cdot f.$$
+
+<div class="box def" data-title="A látható fény">
+<p>A szemünk az elektromágneses spektrumnak csak egy keskeny sávját érzékeli: a <strong>látható fény</strong> hullámhossza vákuumban (és levegőben) kb. <strong>400 nm és 700 nm</strong> között van ($1\unit{nm} = 10^{-9}\unit{m}$). A <strong>színt a hullámhossz (pontosabban a frekvencia) határozza meg</strong>: a legrövidebb hullámhosszú az ibolya, a leghosszabb a vörös. A 400 nm-nél rövidebb hullámhosszú az ultraibolya (UV), a 700 nm-nél hosszabb az infravörös (IR) sugárzás.</p>
+</div>
+
+<figure class="fig" id="f-spektrum"><figcaption>1. ábra. A látható tartomány. A színek határai nem élesek, a színsáv itt csak szemléltetés. Az alsó számsor a hullámhossz nanométerben, a legalsó a frekvencia $10^{14}\unit{Hz}$ egységben ($f = c/\lambda$). A fehér fény mindezen hullámhosszak keveréke – ezt a <a href="../L1/L1-opt-02-fenytores-szinek.html">prizma</a> bontja szét.</figcaption></figure>
+<script>
+Fig.make('#f-spektrum', { x: [3.3, 8.85], y: [-1.15, 1.7], width: 560 }, f => {
+  const bands = [[400, 440, 'purple'], [440, 485, 'blue'], [485, 505, 'teal'], [505, 565, 'green'], [565, 590, 'yellow'], [590, 625, 'orange'], [625, 700, 'red']];
+  for (const [a, b, c] of bands) f.rect([a / 100, 0], (b - a) / 100, 0.6, { fill: c, color: 'none' });
+  f.rect([4, 0], 3, 0.6, { color: 'fg', width: 1.2 });
+  f.text([3.7, 0.3], '\\text{UV}', { color: 'muted' });
+  f.text([7.3, 0.3], '\\text{IR}', { color: 'muted' });
+  const up = [['ibolya', 420], ['zöld', 535], ['narancs', 607]], lo = [['kék', 462], ['sárga', 577], ['vörös', 662]];
+  for (const [n, l] of up) f.text([l / 100, 1.32], '\\text{' + n + '}');
+  for (const [n, l] of lo) f.text([l / 100, 0.88], '\\text{' + n + '}');
+  for (let l = 400; l <= 700; l += 50) {
+    f.line([l / 100, 0], [l / 100, -0.1], { width: 1.2 });
+    f.text([l / 100, -0.1], String(l), { anchor: 's', offset: 5 });
+  }
+  for (const l of [400, 500, 600, 700]) f.text([l / 100, -0.62], Fig.hu(3e17 / l / 1e14, 1), { anchor: 's', offset: 3, color: 'muted' });
+  f.text([7.22, -0.3], '\\lambda\\ (\\mathrm{nm})', { anchor: 'e' });
+  f.text([7.22, -0.8], 'f\\ (10^{14}\\,\\mathrm{Hz})', { anchor: 'e', color: 'muted' });
+});
+</script>
+
+<p>A frekvencia tehát a vörös $4{,}3\cdot 10^{14}\unit{Hz}$-étől az ibolya $7{,}5\cdot 10^{14}\unit{Hz}$-éig terjed: a fény elektromos tere másodpercenként több százbillió rezgést végez. A hullámhossz kb. százszor kisebb egy hajszál vastagságánál – ezért nem vesszük észre a hétköznapokban, hogy a fény hullám.</p>
+
+<p><strong>Mi változik közeghatáron?</strong> A <a href="L2-opt-01-geometriai-optika.html">törésmutató</a> $n = c/v$, vagyis egy $n$ törésmutatójú közegben a fény sebessége $v = c/n$. A frekvenciát a fényforrás szabja meg, és ez a határon nem változik (a határfelület minden rezgést „továbbad”, ahogy a kötélnél). Ezért a közegben a hullámhossz $n$-szer kisebb:</p>
+$$\lambda_\text{közeg} = \frac{v}{f} = \frac{c}{n\cdot f} = \frac{\lambda}{n}.$$
+
+<div class="box example" data-title="A vörös lézer fénye üvegben">
+<p>Egy hélium–neon lézer fényének hullámhossza levegőben $633\unit{nm}$. Mekkora a frekvenciája? Mekkora a sebessége és a hullámhossza $n = 1{,}50$ törésmutatójú üvegben? Milyen színűnek látná az üvegben úszó hal (ha lenne ilyen)?</p>
+<p><strong>Megoldás.</strong></p>
+$$f = \frac{c}{\lambda} = \frac{3\cdot 10^8\unit{m/s}}{633\cdot 10^{-9}\unit{m}} \approx 4{,}74\cdot 10^{14}\unit{Hz}.$$
+<p>Az üvegben $v = c/n = 2\cdot 10^8\unit{m/s}$ és $\lambda_\text{üveg} = 633\unit{nm}/1{,}50 = 422\unit{nm}$. A szín <em>nem</em> változik: a szem a frekvenciát érzékeli (a szemben mindig ugyanabban a közegben halad a fény), a frekvencia pedig az üvegben is $4{,}74\cdot 10^{14}\unit{Hz}$. A fény vörös marad.</p>
+</div>
+
+<div class="box warn"><p><strong>A szín nem a közegbeli hullámhossz.</strong> Ha azt mondjuk, „a vörös fény hullámhossza 650 nm”, az mindig a <em>vákuumbeli</em> (gyakorlatilag a levegőbeli) értékre vonatkozik. Vízben ugyanennek a fénynek a hullámhossza csak $650/1{,}33 \approx 489\unit{nm}$, mégsem lesz kékeszöld.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Koherens fényforrások és a lézer</h2>
+<p>A <a href="L2-rezg-02-mechanikai-hullamok-hang.html">hullámkádban</a> két, azonos ütemben rezgő ujj állandó interferenciamintázatot ad. Miért nem látunk világos és sötét csíkokat a falon, ha két zseblámpával világítjuk meg? Hiszen a fény hullám!</p>
+<p>Az ok a fényforrásokban van. Egy izzószál vagy egy LED fényét rengeteg atom bocsátja ki, egymástól függetlenül, és mindegyik csak rövid ideig, egy rövid <strong>hullámvonulatot</strong>. Az új hullámvonulatok fázisa véletlenszerű. Két lámpa fénye között a fáziskülönbség ezért a másodperc tört része alatt milliárdszor megváltozik: ahol az egyik pillanatban erősítés van, ott a következőben gyengítés. A szem (és bármilyen műszer) ennek csak az átlagát látja: egyenletes megvilágítást.</p>
+
+<div class="box def" data-title="Koherencia">
+<p>Két hullámforrás <strong>koherens</strong>, ha azonos a frekvenciájuk, és a fáziskülönbségük időben állandó. Csak koherens hullámok adnak tartós, megfigyelhető interferenciamintázatot.</p>
+</div>
+
+<p>Két független hagyományos fényforrás tehát nem koherens. A megoldás: <strong>egyetlen fényforrás fényét kell kettéosztani</strong>. Ha ugyanaz a hullámvonulat két úton jut el ugyanoda, akkor a két rész fáziskülönbségét csak az útkülönbség szabja meg – az pedig állandó. Young pontosan ezt tette: a fény először egy résen ment át, a belőle kiinduló hullám pedig két egymáshoz közeli résre jutott.</p>
+<p>A <strong>lézer</strong> (angol rövidítés: <em>light amplification by stimulated emission of radiation</em>, fényerősítés indukált sugárzással) olyan fényforrás, amelyben az atomok összehangoltan, egymás ütemét átvéve sugároznak. A lézerfény</p>
+<ul>
+  <li>gyakorlatilag <strong>egyetlen hullámhosszú</strong> (monokromatikus, „egyszínű”),</li>
+  <li><strong>koherens</strong>: hosszú hullámvonulatai vannak, a nyaláb különböző részei között állandó a fáziskülönbség,</li>
+  <li>keskeny, alig széttartó <strong>nyalábban</strong> halad.</li>
+</ul>
+<p>Ezért a lézerrel otthon is könnyen bemutatható az interferencia és az elhajlás.</p>
+
+<div class="box caution"><p><strong>Lézermutatóval soha ne világíts senki szemébe</strong>, a sajátodba se, és tükröző felületről se verd vissza a szem felé! A keskeny nyaláb a recehártyán egy apró pontba fókuszálódik, és maradandó látáskárosodást okozhat. Kísérlethez csak 1 mW-nál kisebb teljesítményű (2-es osztályú) mutatót használj, és a falon levő foltot nézd.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Young kétréses kísérlete</h2>
+<p>A 2. ábra a kísérlet elrendezését mutatja felülnézetben. Az $S_0$ résből kiinduló hullám egyszerre éri el az $S_1$ és $S_2$ rést, ezért ezek <strong>koherens</strong>, azonos fázisban rezgő hullámforrásként viselkednek. A két résből kiinduló hullámok a <a href="L2-rezg-02-mechanikai-hullamok-hang.html">Huygens-elv</a> szerint minden irányba szétterjednek, átfedik egymást, és interferálnak – pontosan úgy, mint két ujj hullámai a hullámkádban.</p>
+
+<figure class="fig" id="f-young"><figcaption>2. ábra. Young kísérlete felülnézetben (nem méretarányos: a valóságban a hullámhossz több ezerszer kisebb a rések távolságánál). Az ívek a hullámhegyek. A zöld vonalak mentén hegy találkozik heggyel (erősítés), ezek ott metszik az ernyőt, ahol világos csík van. Az ernyő mellett a csíkok $k$ sorszáma. A szaggatott egyenes a rések közepétől az 1-es csíkhoz mutat: a középvonallal $\alpha$ szöget zár be, a csík a középsőtől $x$ távolságra van. (Messze a résektől ez az egyenes és a zöld vonal gyakorlatilag egybeesik.)</figcaption></figure>
+<script>
+Fig.make('#f-young', { x: [-1.2, 12.9], y: [-3.45, 3.5], width: 560 }, f => {
+  const lam = 0.4, S0 = [2.2, 0], S1 = [5, 1], S2 = [5, -1], X = 11, H = 2.8;
+  const wall = x => { f.rect([x - 0.1, 0.07], 0.2, H - 0.07, { fill: 'gray', fillOpacity: 0.6, color: 'gray' }); f.rect([x - 0.1, -H], 0.2, H - 0.07, { fill: 'gray', fillOpacity: 0.6, color: 'gray' }); };
+  // fényforrás és a belőle kiinduló hullám
+  for (let r = 0.65; r < 1.9; r += lam) f.arc([0.2, 0], r, -38, 38, { color: 'orange', width: 1.2, opacity: 0.7 });
+  f.circle([0.2, 0], 0.35, { fill: 'yellow', color: 'orange', width: 1.5 });
+  for (let r = lam; r < 3.4; r += lam) arcIn(f, S0, r, -60, 60, [2.3, 4.85, -H, H], { color: 'orange', width: 1.2, opacity: 0.7 });
+  // a két résből kiinduló hullámok
+  for (const S of [S1, S2]) for (let r = lam; r < 7; r += lam) arcIn(f, S, r, -80, 80, [5.1, X - 0.05, -H, H], { color: 'orange', width: 1, opacity: 0.45 });
+  {
+    // erősítési vonalak: |s1 − s2| = kλ (hiperbolák, fókuszok: S1, S2)
+    f.line([5, 0], [X, 0], { color: 'green', width: 2 });
+    for (let k = 1; k <= 2; k++) {
+      const a = k * lam / 2, b = Math.sqrt(1 - a * a);
+      for (const s of [1, -1]) f.param(u => [5 + b * Math.sinh(u), s * a * Math.cosh(u)], { t: [Math.asinh(0.15 / b), Math.asinh((X - 5) / b)], color: 'green', width: 2 });
+    }
+  }
+  wall(2.2); f.rect([4.9, 1.07], 0.2, H - 1.07, { fill: 'gray', fillOpacity: 0.6, color: 'gray' });
+  f.rect([4.9, -0.93], 0.2, 1.86, { fill: 'gray', fillOpacity: 0.6, color: 'gray' });
+  f.rect([4.9, -H], 0.2, H - 1.07, { fill: 'gray', fillOpacity: 0.6, color: 'gray' });
+  // ernyő a csíkokkal
+  f.rect([X, -H], 0.45, 2 * H, { fill: 'ink', color: 'gray' });
+  const n = 160;
+  for (let i = 0; i < n; i++) {
+    const y = -H + 2 * H * (i + 0.5) / n;
+    const ds = Math.abs(Math.hypot(X - 5, y - 1) - Math.hypot(X - 5, y + 1));
+    const I = Math.cos(Math.PI * ds / lam) ** 2;
+    f.rect([X, -H + 2 * H * i / n], 0.45, 2 * H / n + 0.005, { fill: 'green', fillOpacity: I, color: 'none' });
+  }
+  let y1 = 0;
+  for (let k = -2; k <= 2; k++) {
+    // pontos hely: |r1 − r2| = |k|λ a képernyőn – numerikusan
+    let lo = 0, hi = H; const g = yy => Math.abs(Math.hypot(X - 5, yy - 1) - Math.hypot(X - 5, yy + 1)) - Math.abs(k) * lam;
+    for (let it = 0; it < 40; it++) { const m = (lo + hi) / 2; if (g(m) > 0) hi = m; else lo = m; }
+    const yk = Math.sign(k) * lo;
+    if (Math.abs(yk) < H - 0.1) f.text([X + 0.45, yk], String(Math.abs(k)), { anchor: 'e', size: 13 });
+    if (k === 1) y1 = yk;
+  }
+  // a rések közepe, a középső és az 1-es csík: derékszögű háromszög (α, L, x)
+  f.line([5, 0], [X, y1], { color: 'fg', dash: '5 4', width: 1.4 });
+  f.angle([5, 0], [X, 0], [X, y1], { r: 3.7, width: 1.3 });
+  f.text([9.35, 0.36], '\\alpha', { bg: true, size: 14 });
+  f.line([X + 0.85, y1], [X + 1.25, y1], { color: 'muted', width: 1 });
+  f.line([X + 0.85, 0], [X + 1.25, 0], { color: 'muted', width: 1 });
+  f.dim([X + 1.1, 0], [X + 1.1, y1], 'x', { offset: 0, labelAt: 'e' });
+  f.text([0.2, 0.45], '\\text{fényforrás}', { anchor: 'n' });
+  f.text([2.32, 0.1], 'S_0', { anchor: 'ne', bg: true });
+  f.text([5.12, 1.08], 'S_1', { anchor: 'ne', bg: true });
+  f.text([5.12, -1.08], 'S_2', { anchor: 'se', bg: true });
+  f.dim([4.55, -1], [4.55, 1], 'd', { offset: 0, labelAt: 'w', bg: true });
+  f.dim([5, 3.05], [X, 3.05], 'L', { offset: 0 });
+  f.text([2.2, -H], '\\text{egy rés}', { anchor: 's' });
+  f.text([5, -H], '\\text{két rés}', { anchor: 's' });
+  f.text([X + 0.22, -H], '\\text{ernyő}', { anchor: 's' });
+});
+</script>
+
+<h3>Hol lesz világos csík?</h3>
+<p>Az ernyő általában messze van a résekhez képest ($L$ méteres, $d$ tized milliméteres nagyságrendű), ezért az ernyő egy pontjába a két résből érkező „sugarak” gyakorlatilag <strong>párhuzamosak</strong>: mindkettő ugyanazzal az $\alpha$ szöggel tér el az egyenestől (a rések síkjára merőleges iránytól). A 3. ábra megmutatja, mennyivel hosszabb az egyik út a másiknál.</p>
+
+<figure class="fig" id="f-utkul"><figcaption>3. ábra. Az útkülönbség. A két résből $\alpha$ szögben induló, párhuzamos sugarak közül az alsó a piros szakasszal ($\Delta s$) hosszabb utat tesz meg. Az $S_1$-ből az alsó sugárra bocsátott merőleges egy derékszögű háromszöget vág le, amelynek átfogója $d$, és az $S_1$-nél levő szöge szintén $\alpha$ (merőleges szárú szögek). Változtasd a szöget!</figcaption></figure>
+<script>
+Fig.make('#f-utkul', { x: [-2.6, 9.2], y: [-2.3, 4.7], width: 520,
+  params: { a: { min: 10, max: 35, value: 22, step: 1, label: '\\alpha', unit: '°' } } }, (f, p) => {
+  const V = Fig.V, a = p.a, S1 = [0, 1], S2 = [0, -1], u = V.polar(1, a);
+  const Lr = Math.min(8.6, 3.3 / Math.sin(a * Math.PI / 180));
+  const ds = 2 * Math.sin(a * Math.PI / 180), F = V.add(S2, V.mul(u, ds));
+  f.rect([-0.3, 1.12], 0.3, 3.5, { fill: 'gray', fillOpacity: 0.5, color: 'gray' });
+  f.rect([-0.3, -0.88], 0.3, 1.76, { fill: 'gray', fillOpacity: 0.5, color: 'gray' });
+  f.rect([-0.3, -2.3], 0.3, 1.18, { fill: 'gray', fillOpacity: 0.5, color: 'gray' });
+  f.line(S1, [3.6, 1], { color: 'muted', dash: '5 4', width: 1.2 });
+  f.ray([S1, V.add(S1, V.mul(u, Lr))]);
+  f.ray([S2, V.add(S2, V.mul(u, Lr + ds))]);
+  f.line(S1, F, { color: 'muted', width: 1.4, dash: '4 3' });
+  f.rightAngle(F, S1, V.add(F, u));
+  f.line(S2, F, { color: 'red', width: 4 });
+  f.text(V.mid(S2, F), '\\Delta s', { anchor: [0.75, -0.65], color: 'red', offset: 11 });
+  f.angle(S1, [3, 1], V.add(S1, u), { label: '\\alpha', r: 2.2 });
+  f.angle(S1, S2, F, { r: 0.75 });
+  f.text(V.add(S1, V.polar(1.15, -90 + a / 2)), '\\alpha', { bg: true });
+  f.point(S1, { r: 3.5 }); f.point(S2, { r: 3.5 });
+  f.text([-0.3, 1], 'S_1', { anchor: 'w' });
+  f.text([-0.3, -1], 'S_2', { anchor: 'w' });
+  f.dim([-1.6, -1], [-1.6, 1], 'd', { offset: 0, labelAt: 'w' });
+  f.text([1.6, -1.9], '\\Delta s = d\\cdot\\sin\\alpha = ' + Fig.hu(ds / 2, 3) + '\\,d', { anchor: 'e', color: 'red' });
+});
+</script>
+
+<p>A derékszögű háromszögben a szöggel szemközti befogó az átfogó és a szög <a href="L2-mat-05-derekszogu-trigonometria.html">szinuszának</a> szorzata, így az útkülönbség</p>
+$$\Delta s = d\cdot\sin\alpha.$$
+<p>A hullámkádnál tanult szabály szerint ott lesz erősítés, ahol az útkülönbség a hullámhossz egész számú többszöröse:</p>
+
+<div class="box law" data-title="Kétréses interferencia">
+<p>Két, azonos fázisban rezgő, egymástól $d$ távolságra levő résből érkező fény az $\alpha$ szögű irányban</p>
+$$\begin{aligned} \text{erősít (világos csík): }\ d\cdot\sin\alpha &amp;= k\cdot\lambda, \\ \text{gyengít (sötét csík): }\ d\cdot\sin\alpha &amp;= \left(k + \tfrac12\right)\lambda, \end{aligned}$$
+<p>ahol $k = 0, 1, 2, \dots$ A $k$ a csík <strong>rendje</strong>: a középső ($k = 0$) világos csíkhoz a két út egyenlő hosszú.</p>
+</div>
+
+<p>A csík helyét az ernyőn a középső csíktól mért $x$ távolsággal adjuk meg. A 2. ábrán a rések közepét az 1-es csíkkal összekötő szaggatott egyenes, a középvonal és az ernyő derékszögű háromszöget alkot. Ennek a rések közepénél levő szöge $\alpha$, befogói $L$ (a rések és az ernyő távolsága) és $x$. Ebből $\mathrm{tg}\,\alpha = x/L$, vagyis</p>
+$$x = L\cdot\mathrm{tg}\,\alpha.$$
+<p>Hogy az ernyő egy pontja mennyire világos, azt a fény <strong>intenzitása</strong> (köznapi szóval erőssége) adja meg. A <a href="L2-rezg-02-mechanikai-hullamok-hang.html">hangintenzitáshoz</a> hasonlóan ez az egységnyi felületre másodpercenként érkező energia, és ugyanúgy az amplitúdó négyzetével arányos.</p>
+
+<figure class="fig" id="f-ketres"><figcaption>4. ábra. A kétréses interferencia képe az $L = 1\unit{m}$ távolságban levő ernyőn: fölötte a csíkok, alatta az intenzitás az ernyő mentén. Állítsd a hullámhosszat és a rések $d$ távolságát! A két szomszédos világos csík távolsága ($\Delta x$) nagyobb hullámhossznál nő, nagyobb réstávolságnál csökken. A csíkok kifelé halványodnak – ennek oka a rések véges szélessége (lásd az elhajlásnál).</figcaption></figure>
+<script>
+Fig.make('#f-ketres', { x: [-14.6, 18.2], y: [-1.1, 5.5], width: 560, height: 300,
+  params: { lam: { min: 400, max: 700, value: 600, step: 10, label: '\\lambda', format: v => v + ' nm (' + lamName(v) + ')' },
+            d: { min: 0.1, max: 0.5, value: 0.25, step: 0.05, label: 'd', unit: 'mm', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const L = 1000, b = 0.04, lam = p.lam * 1e-6, c = lamCol(p.lam);   // mm
+  const I = x => {
+    const s = x / Math.hypot(x, L), ph = Math.PI * p.d * s / lam, be = Math.PI * b * s / lam;
+    const env = Math.abs(be) < 1e-9 ? 1 : Math.sin(be) / be;
+    return Math.cos(ph) ** 2 * env * env;
+  };
+  f.axes({ origin: [-14.2, 0], originLabel: false, xticks: [-12, -8, -4, 0, 4, 8, 12], yticks: [], xlabel: 'x\\,(\\mathrm{mm})', xlabelAt: 'end', ylabel: '\\text{intenzitás}', xrange: [-14.2, 14.2], yrange: [0, 2.85] });
+  f.plot(x => 2.4 * I(x), { domain: [-14, 14], color: c, samples: 1400, width: 1.8 });
+  f.rect([-14, 3.2], 28, 1.3, { fill: 'ink', color: 'gray' });
+  const n = 700;
+  for (let i = 0; i < n; i++) { const x = -14 + 28 * (i + 0.5) / n; f.rect([-14 + 28 * i / n, 3.2], 28 / n + 0.01, 1.3, { fill: c, fillOpacity: Math.min(1, I(x) * 1.1), color: 'none' }); }
+  const x1 = L * Math.tan(Math.asin(lam / p.d));
+  f.line([0, 4.55], [0, 4.95], { width: 1.2 }); f.line([x1, 4.55], [x1, 4.95], { width: 1.2 });
+  f.arrow([0, 4.75], [x1, 4.75], { double: true, head: 6, width: 1.3 });
+  f.text([x1 + 0.3, 4.75], '\\Delta x \\approx ' + Fig.hu(x1, 1) + '\\,\\mathrm{mm}', { anchor: 'e' });
+});
+</script>
+
+<p>A csíkok tehát annál távolabb vannak egymástól, minél <strong>nagyobb a hullámhossz</strong> (a vörös fény csíkjai szélesebbek a kékéinél), és minél <strong>kisebb a rések távolsága</strong>. Ha az egyik rést letakarjuk, a csíkok eltűnnek – nincs mivel interferálni.</p>
+
+<div class="box example" data-title="Milyen sűrűk Young csíkjai?">
+<p>Két rés távolsága $d = 0{,}25\unit{mm}$, a fény hullámhossza $600\unit{nm}$, az ernyő $L = 2{,}0\unit{m}$-re van. Milyen szögben és az ernyőn milyen messze van a középsőtől az első világos csík?</p>
+<p><strong>Megoldás.</strong> Az első világos csíkra $k = 1$:</p>
+$$\begin{aligned} \sin\alpha_1 &amp;= \frac{\lambda}{d} = \frac{600\cdot 10^{-9}\unit{m}}{0{,}25\cdot 10^{-3}\unit{m}} = 0{,}0024, \\ \alpha_1 &amp;\approx 0{,}138^\circ. \end{aligned}$$
+$$x_1 = L\cdot\mathrm{tg}\,\alpha_1 = 2{,}0\unit{m}\cdot 0{,}0024 \approx 4{,}8\unit{mm}.$$
+<p>(Ilyen kis szögnél $\mathrm{tg}\,\alpha$ és $\sin\alpha$ gyakorlatilag egyenlő.) A csíkok csak néhány milliméterre vannak egymástól, pedig a rések nagyon közel vannak és az ernyő messze. Ezért nehéz észrevenni a fény hullámtermészetét.</p>
+</div>
+
+<div class="box warn"><p><strong>Az interferencia nem „teremt” fényt, és nem is „semmisít meg”.</strong> A sötét csíkokból hiányzó energia a világos csíkokba kerül: a világos csíkok intenzitása négyszerese az egyetlen résből ugyanoda jutó fényének, a sötétek sötétek – átlagban pedig pont kétszer annyi fény jut az ernyőre, mint egy résből. Az energia megmarad, csak átrendeződik.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az optikai rács</h2>
+<p>Mi történik, ha két rés helyett nagyon sok, egyenlő távolságú párhuzamos rést készítünk? Ez az <strong>optikai rács</strong>: üveglemezre karcolt vagy fóliába préselt, milliméterenként több száz vonal. A szomszédos rések távolsága a <strong>rácsállandó</strong>, $d$. Ha a rácson milliméterenként $N$ vonal van, akkor $d = 1/N$ (milliméterben); például $N = 500\ \tfrac{1}{\mathrm{mm}}$ esetén $d = 0{,}002\unit{mm} = 2\unit{\mu m}$.</p>
+<p>A 3. ábra gondolatmenete bármely két szomszédos résre érvényes: az $\alpha$ irányban a szomszédos résekből érkező hullámok útkülönbsége $d\cdot\sin\alpha$. Ha ez $k\lambda$, akkor <em>minden</em> rés hulláma azonos fázisban érkezik: erős erősítés. Ha egy kicsit eltérünk ettől az iránytól, a sok rés hulláma már mindenféle fázisban érkezik, és gyakorlatilag kioltja egymást. Ezért a rács nem széles, elmosódott csíkokat ad, mint a két rés, hanem <strong>éles, fényes foltokat</strong> (elhajlási maximumokat), köztük sötétséggel (5. ábra).</p>
+
+<figure class="fig" id="f-nres"><figcaption>5. ábra. $N$ egyforma, egymástól $d$ távolságra levő keskeny rés fényének intenzitása a szomszédos résekből érkező hullámok $\Delta s = d\cdot\sin\alpha$ útkülönbségének függvényében (a legnagyobb értéket mindig egységnyire rajzoltuk), fölötte a kép az ernyőn. Növeld a rések számát! A fő maximumok helye ($\Delta s = 0, \lambda, 2\lambda, \dots$) nem változik, de egyre keskenyebbek lesznek, köztük pedig szinte teljes a sötétség.</figcaption></figure>
+<script>
+Fig.make('#f-nres', { x: [-2.95, 3.4], y: [-0.62, 1.95], width: 560, height: 250,
+  params: { i: { min: 0, max: 4, value: 0, step: 1, label: 'N', format: v => String([2, 3, 5, 10, 20][v]) } } }, (f, p) => {
+  const N = [2, 3, 5, 10, 20][p.i];
+  const I = u => { const ph = Math.PI * u, sn = Math.sin(ph); return Math.abs(sn) < 1e-7 ? 1 : (Math.sin(N * ph) / (N * sn)) ** 2; };
+  f.axes({ origin: [-2.7, 0], originLabel: false, xticks: [-2, -1, 0, 1, 2], yticks: [], xlabel: '\\Delta s/\\lambda', xlabelAt: 'end', ylabel: '\\text{intenzitás}', xrange: [-2.7, 2.7], yrange: [0, 1.25] });
+  f.plot(u => I(u), { domain: [-2.5, 2.5], color: 'red', samples: 2500, width: 1.8 });
+  f.rect([-2.5, 1.45], 5, 0.36, { fill: 'ink', color: 'gray' });
+  const m = 500;
+  for (let j = 0; j < m; j++) { const u = -2.5 + 5 * (j + 0.5) / m; f.rect([-2.5 + 5 * j / m, 1.45], 5 / m + 0.004, 0.36, { fill: 'red', fillOpacity: Math.min(1, I(u) * 1.1), color: 'none' }); }
+});
+</script>
+
+<div class="box law" data-title="Az optikai rács egyenlete">
+$$d\cdot\sin\alpha = k\cdot\lambda, \qquad k = 0, 1, 2, \dots$$
+<p>A merőlegesen beeső, $\lambda$ hullámhosszú fény a rács után a $k$-adrendű maximum irányában, a rács síkjának merőlegesétől $\alpha_k$ szögben halad tovább. Mivel $\sin\alpha \lt 1$ kell legyen (a $90^\circ$-os irány a rács síkjában haladna), a legnagyobb rend az a legnagyobb egész $k$, amelyre $k \lt d/\lambda$.</p>
+</div>
+
+<figure class="fig" id="f-racs"><figcaption>6. ábra. Lézerfény az optikai rácson, felülnézetben. A lézer alulról világít a rácsra; az ernyő $L = 1\unit{m}$-re van. Fent az ernyő; a foltok fölött a rendjük ($k$; sok folt esetén csak némelyiket számoztuk). Az oldalra kifutó sugarak nem érik el az ernyőt. Növeld a vonalsűrűséget ($N$): a foltok szétnyílnak, és kevesebb lesz belőlük. A vörös fény jobban elhajlik, mint a kék!</figcaption></figure>
+<script>
+Fig.make('#f-racs', { x: [-1.55, 1.55], y: [-0.62, 1.24], width: 560,
+  params: { lam: { min: 400, max: 700, value: 633, step: 1, label: '\\lambda', format: v => v + ' nm (' + lamName(v) + ')' },
+            N: { min: 100, max: 1000, value: 300, step: 50, label: 'N', format: v => v + '/mm (d = ' + Fig.huText(1000 / v, 2) + ' µm)' } } }, (f, p) => {
+  const d = 1000 / p.N, lam = p.lam / 1000, c = lamCol(p.lam), kmax = Math.ceil(d / lam) - 1;
+  const W = 1.5;
+  f.rect([-W, 1.0], 2 * W, 0.05, { fill: 'gray', fillOpacity: 0.6, color: 'gray' });
+  const gap = Math.tan(Math.asin(lam / d));
+  const m = Math.max(1, Math.ceil(0.2 / gap));
+  for (let k = -kmax; k <= kmax; k++) {
+    const a = Math.asin(k * lam / d), t = Math.tan(a);
+    if (Math.abs(t) <= W - 0.02) {
+      f.line([0, 0], [t, 1], { color: c, width: 1.5, opacity: 0.75 });
+      f.point([t, 1.025], { r: 5, color: c });
+      if (k % m === 0) f.text([t, 1.05], Fig.hu(k), { anchor: 'n', size: 13 });
+    } else {
+      const e = [Math.sign(k) * W, W / Math.abs(t)];
+      f.line([0, 0], e, { color: c, width: 1.5, opacity: 0.75 });
+    }
+  }
+  f.rect([-0.07, -0.55], 0.14, 0.3, { fill: 'gray', color: 'fg', width: 1.2 });
+  f.line([0, -0.25], [0, 0], { color: c, width: 3 });
+  f.line([-0.25, 0], [0.25, 0], { width: 2.2 });
+  for (let x = -0.22; x < 0.23; x += 0.055) f.line([x, -0.025], [x, 0.025], { width: 1 });
+  if (kmax >= 1) {
+    f.angle([0, 0], [gap, 1], [0, 1], { r: 0.3 });
+    const h = (90 - Math.atan(gap) * 90 / Math.PI) * Math.PI / 180;
+    f.text([0.44 * Math.cos(h), 0.44 * Math.sin(h)], '\\alpha_1', { bg: true, size: 14 });
+  }
+  f.text([-0.26, -0.05], '\\text{rács}', { anchor: 'sw', size: 13, bg: true });
+  f.text([0.12, -0.42], '\\text{lézer}', { anchor: 'e', size: 13 });
+  f.text([-1.52, -0.3], '\\sin\\alpha_1 = \\lambda/d = ' + Fig.hu(lam / d, 3), { anchor: 'e' });
+  f.text([-1.52, -0.5], 'x_1 = L\\,\\mathrm{tg}\\,\\alpha_1 = ' + Fig.hu(100 * gap, 1) + '\\,\\mathrm{cm}', { anchor: 'e' });
+  f.text([1.52, -0.4], 'k_\\text{max} = ' + kmax, { anchor: 'w' });
+});
+</script>
+
+<div class="box example" data-title="A lézer hullámhosszának mérése">
+<p>Egy lézermutató fényét merőlegesen egy $300$ vonal/mm-es rácsra irányítjuk. A rácstól $L = 1{,}00\unit{m}$-re levő falon a középső folttól $x_1 = 19{,}3\unit{cm}$-re van az elsőrendű folt. Mekkora a lézer hullámhossza? Hol van a másodrendű folt, és hány folt keletkezik összesen?</p>
+<p><strong>Megoldás.</strong> A rácsállandó $d = \tfrac{1}{300}\unit{mm} = 3{,}33\unit{\mu m}$. Az elsőrendű folt iránya:</p>
+$$\begin{aligned} \mathrm{tg}\,\alpha_1 &amp;= \frac{x_1}{L} = \frac{19{,}3\unit{cm}}{100\unit{cm}} = 0{,}193, \\ \alpha_1 &amp;\approx 10{,}9^\circ, \qquad \sin\alpha_1 \approx 0{,}1895. \end{aligned}$$
+$$\begin{aligned} \lambda &amp;= d\cdot\sin\alpha_1 = 3{,}333\unit{\mu m}\cdot 0{,}1895 \\ &amp;\approx 0{,}632\unit{\mu m} = 632\unit{nm}. \end{aligned}$$
+<p>Ez egy vörös fényű lézer. A másodrendű foltra $\sin\alpha_2 = 2\lambda/d = 0{,}379$, így $\alpha_2 \approx 22{,}3^\circ$ és $x_2 = L\cdot\mathrm{tg}\,\alpha_2 \approx 41{,}0\unit{cm}$. Figyeld meg: $x_2$ nem kétszerese $x_1$-nek, mert nagy szögeknél a tangens nem arányos a szinusszal.</p>
+<p>A legnagyobb rend: $d/\lambda = 3333/632 \approx 5{,}3$, tehát $k_\text{max} = 5$. A foltok száma $2\cdot 5 + 1 = 11$ (a középsővel együtt) – a nagy rendűek azonban olyan nagy szögben haladnak, hogy a falat már nem érik el.</p>
+</div>
+
+<div class="box warn" data-title="Tipikus hibák a rácsnál">
+<ul>
+  <li><strong>$\sin$ és $\mathrm{tg}$ összekeverése.</strong> A rácsegyenletben $\sin\alpha$ szerepel, az ernyőn mért távolságból viszont $\mathrm{tg}\,\alpha = x/L$ jön ki. Csak nagyon kis szögeknél egyenlők; a rácsnál a szögek gyakran nagyok, ezért előbb ki kell számolni a szöget.</li>
+  <li><strong>$d$ és $N$ összekeverése.</strong> A rácsra írt szám (pl. 600/mm) a vonalsűrűség; a rácsállandó ennek reciproka: $d = 1/600\unit{mm} \approx 1{,}67\unit{\mu m}$.</li>
+  <li>A <strong>középső folt</strong> a $k = 0$ rend; az „elsőrendű” a középső melletti.</li>
+</ul>
+</div>
+
+<h3>Fehér fény a rácson: színképek</h3>
+<p>Fehér fénynél minden hullámhossz a saját $\alpha_k$ szögében hajlik el. A középső ($k = 0$) folt fehér marad (ott minden színre nulla az útkülönbség), de minden további rendben <strong>színkép</strong> jelenik meg: a rács a fehér fényt színeire bontja.</p>
+
+<figure class="fig" id="f-feher"><figcaption>7. ábra. Fehér fény színképei egy 600 vonal/mm-es rács mögött ($d \approx 1{,}67\unit{\mu m}$): az egyes rendekben hol (milyen szögben) jelennek meg a 400–700 nm közötti színek. Az elsőrendű színkép magában áll, a másod- és a harmadrendű viszont átfedik egymást (szaggatott keret). A harmadrendű színképből az $556\unit{nm}$-nél hosszabb hullámhosszak (a zöld vége, a sárga, a narancs és a vörös) hiányoznak, mert ezekre $3\lambda/d \gt 1$.</figcaption></figure>
+<script>
+Fig.make('#f-feher', { x: [-17, 101], y: [-9.5, 30], width: 560 }, f => {
+  const d = 1e6 / 600;   // nm
+  const rows = [[1, 22], [2, 12], [3, 2]];
+  for (const [k, y0] of rows) {
+    for (let l = 400; l < 700; l += 2) {
+      const s1 = k * l / d, s2 = Math.min(1, k * (l + 2) / d);
+      if (s1 >= 1) break;
+      const a1 = Math.asin(s1) * 180 / Math.PI, a2 = Math.asin(s2) * 180 / Math.PI;
+      f.rect([a1, y0], a2 - a1 + 0.25, 6, { fill: lamCol(l), color: 'none' });
+    }
+    f.text([-2, y0 + 3], 'k = ' + k, { anchor: 'w' });
+  }
+  const o1 = Math.asin(3 * 400 / d) * 180 / Math.PI, o2 = Math.asin(2 * 700 / d) * 180 / Math.PI;
+  f.rect([o1, 1], o2 - o1, 18, { color: 'fg', dash: '4 3', width: 1.4 });
+  f.text([(o1 + o2) / 2, 19], '\\text{átfedés}', { anchor: 'n', offset: 4 });
+  f.arrow([0, 0], [96, 0], { width: 1.4, head: 8 });
+  f.text([96, 0], '\\alpha', { anchor: 'e' });
+  for (let a = 0; a <= 90; a += 15) {
+    f.line([a, 0], [a, -1.5], { width: 1.2 });
+    f.text([a, -1.5], a + '^\\circ', { anchor: 's', offset: 4 });
+    f.line([a, 0], [a, 28.5], { color: 'grid', width: 1 });
+  }
+});
+</script>
+
+<div class="box warn"><p><strong>Rács és prizma fordított sorrendben bont.</strong> A <a href="../L1/L1-opt-02-fenytores-szinek.html">prizma</a> az ibolyát téríti el a legjobban, a vöröset a legkevésbé (a törésmutató a kék fényre nagyobb). A rácsnál éppen fordítva: $\sin\alpha_k = k\lambda/d$, vagyis a nagyobb hullámhosszú <strong>vörös hajlik el a legjobban</strong>.</p></div>
+
+<p><strong>A CD-lemez színei.</strong> A CD-n az adatok egy spirális sávban vannak, a szomszédos sávmenetek távolsága kb. $1{,}6\unit{\mu m}$. A tükröző felületen a sávok úgy viselkednek, mint egy <em>visszaverő rács</em>, $d = 1{,}6\unit{\mu m}$-es rácsállandóval. Merőleges megvilágításnál az elsőrendű színkép az ibolyára $\sin\alpha = 400/1600 = 0{,}25$, azaz $14{,}5^\circ$-nál, a vörösre $\sin\alpha = 700/1600 \approx 0{,}44$, azaz $25{,}9^\circ$-nál jelenik meg. Ezért látunk a lemezen szivárványt, és ezért változnak a színek, ha billegetjük. A DVD sávjai sűrűbbek ($0{,}74\unit{\mu m}$), színképe szélesebb.</p>
+
+<div class="box experiment" data-title="Spektroszkóp egy CD-ből">
+<p>Egy kidobott CD tükröző felületét nézd úgy, hogy egy távoli izzó, egy LED-lámpa vagy egy fénycső fénye verődjön róla a szemedbe, és billegesd. Az izzó fénye folytonos szivárványt ad; a fénycső és sok LED színképében viszont különálló színes vonalak vagy sávok is látszanak. (A Napba sose nézz – a CD-n tükrözve se!)</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Elhajlás résen és hajszálon</h2>
+<p>A <a href="L2-rezg-02-mechanikai-hullamok-hang.html">hullámkádban</a> láttuk: egy hullám a résen áthaladva behatol a geometriai árnyékba (<strong>elhajlik</strong>), mégpedig annál jobban, minél keskenyebb a rés a hullámhosszhoz képest. A fény hullámhossza nagyon kicsi, ezért az elhajlás csak nagyon keskeny – tized milliméternél keskenyebb – réseknél feltűnő. Ilyenkor az ernyőn egy széles, fényes középső sáv látszik, két oldalán halvány mellékmaximumokkal és sötét helyekkel.</p>
+
+<h3>Hol sötét a kép?</h3>
+<p>Egyetlen $b$ szélességű rés esetén is interferencia történik: a rés <em>minden</em> pontja elemi hullámok forrása, és ezek a hullámok egymással interferálnak. Osszuk gondolatban a rést két egyforma, $b/2$ szélességű félre. A felső fél minden pontjához tartozik egy pont az alsó félben, pontosan $b/2$-vel lejjebb. Egy ilyen pontpár hullámainak útkülönbsége az $\alpha$ irányban (a 3. ábra szerint) $\tfrac{b}{2}\sin\alpha$. Ha ez éppen $\lambda/2$, akkor minden pontpár hulláma kioltja egymást – abban az irányban sötét van (8. ábra):</p>
+
+<figure class="fig" id="f-respar" data-states='[{"a":19.5}]'><figcaption>8. ábra. Az egyetlen rés két félre osztva (kék: felső fél, zöld: alsó fél; itt $b = 3\lambda$). Az $A$ pont párja a $b/2$-vel lejjebb levő $A'$, a $B$ ponté a $B'$, és így tovább a rés minden pontjára. Az $\alpha$ irányban minden pár alsó tagjának hulláma ugyanannyival, $\Delta s = \tfrac{b}{2}\sin\alpha$-val tesz meg hosszabb utat (piros szakasz az $A$–$A'$ párnál). Állítsd be, hogy $\Delta s = \lambda/2$ legyen: ekkor minden pár kioltja egymást, abban az irányban sötét van.</figcaption></figure>
+<script>
+Fig.make('#f-respar', { x: [-2.75, 9.2], y: [-2.75, 3.35], width: 520,
+  params: { a: { min: 8, max: 35, value: 15, step: 0.5, label: '\\alpha', unit: '°', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const V = Fig.V, a = p.a * Math.PI / 180, u = V.polar(1, p.a), hb = 1.5;   // b = 3 egység = 3λ
+  const top = 1.5, Lr = Math.min(8.2, 1.55 / Math.sin(a));
+  f.rect([-0.3, 1.5], 0.3, 1.85, { fill: 'gray', fillOpacity: 0.5, color: 'gray' });
+  f.rect([-0.3, -2.75], 0.3, 1.25, { fill: 'gray', fillOpacity: 0.5, color: 'gray' });
+  f.line([0, 0], [0, 1.5], { color: 'blue', width: 5 });
+  f.line([0, -1.5], [0, 0], { color: 'green', width: 5 });
+  const pts = [[1.5, 'A'], [0.6, 'B']];
+  for (const [y, nm] of pts) {
+    for (const [yy, c, lab] of [[y, 'blue', nm], [y - hb, 'green', nm + "'"]]) {
+      const P = [0, yy], L = Lr + (top - yy) * Math.sin(a);
+      f.ray([P, V.add(P, V.mul(u, L))], { color: c, width: 1.6 });
+      f.point(P, { r: 3.5 });
+      f.text([-0.3, yy], lab, { anchor: 'w' });
+    }
+  }
+  const A = [0, 1.5], A2 = [0, 0], ds = hb * Math.sin(a), F = V.add(A2, V.mul(u, ds));
+  f.line([0, -0.9], [3.8, -0.9], { color: 'muted', dash: '5 4', width: 1.2 });
+  f.angle([0, -0.9], [3, -0.9], V.add([0, -0.9], u), { label: '\\alpha', r: 2.8, labelR: 3.6 });
+  f.line(A, F, { color: 'muted', width: 1.4, dash: '4 3' });
+  f.rightAngle(F, A, V.add(F, u));
+  f.line(A2, F, { color: 'red', width: 4 });
+  f.text(V.mid(A2, F), '\\Delta s', { anchor: [0.75, -0.65], color: 'red', offset: 11 });
+  f.dim([-1.75, 0], [-1.75, 1.5], 'b/2', { offset: 0, labelAt: 'w' });
+  const r = ds;   // λ = b/3 = 1 egység, így Δs egységben = Δs/λ
+  f.text([1.4, -2.2], '\\Delta s = \\tfrac{b}{2}\\sin\\alpha = ' + Fig.hu(r, 2) + '\\,\\lambda' + (Math.abs(r - 0.5) < 0.006 ? '\\ \\to\\ \\text{sötét}' : ''), { anchor: 'e', color: 'red' });
+});
+</script>
+
+<div class="box law" data-title="Elhajlás egy résen">
+<p>A $b$ szélességű résen áthaladó fény képében az első sötét hely (a középső világos sáv széle) abban az $\alpha_1$ irányban van, amelyre</p>
+$$b\cdot\sin\alpha_1 = \lambda.$$
+<p>Minél keskenyebb a rés, annál szélesebb a középső világos sáv.</p>
+</div>
+
+<figure class="fig" id="f-res1"><figcaption>9. ábra. Egyetlen $b$ szélességű rés elhajlási képe $L = 1\unit{m}$-re levő ernyőn: fent a kép (a halvány mellékmaximumokat felerősítve mutatja), lent az intenzitás. Szűkítsd a rést: a középső sáv kiszélesedik! A $2x_1$ a középső sáv szélessége, vagyis a két első sötét hely távolsága.</figcaption></figure>
+<script>
+Fig.make('#f-res1', { x: [-46, 48], y: [-1.1, 5.55], width: 560, height: 300,
+  params: { b: { min: 20, max: 200, value: 60, step: 10, label: 'b', unit: 'µm' },
+            lam: { min: 400, max: 700, value: 650, step: 10, label: '\\lambda', format: v => v + ' nm (' + lamName(v) + ')' } } }, (f, p) => {
+  const L = 1000, b = p.b * 1e-3, lam = p.lam * 1e-6, c = lamCol(p.lam);   // mm
+  const I = x => { const s = x / Math.hypot(x, L), be = Math.PI * b * s / lam; return Math.abs(be) < 1e-9 ? 1 : (Math.sin(be) / be) ** 2; };
+  f.axes({ origin: [-45, 0], originLabel: false, xticks: [-40, -30, -20, -10, 0, 10, 20, 30, 40], yticks: [], xlabel: 'x\\,(\\mathrm{mm})', ylabel: '\\text{intenzitás}', xrange: [-45, 45], yrange: [0, 2.85] });
+  f.plot(x => 2.4 * I(x), { domain: [-44, 44], color: c, samples: 900, width: 1.8 });
+  f.rect([-44, 3.2], 88, 1.3, { fill: 'ink', color: 'gray' });
+  const n = 880;
+  for (let i = 0; i < n; i++) { const x = -44 + 88 * (i + 0.5) / n; f.rect([-44 + 88 * i / n, 3.2], 88 / n + 0.03, 1.3, { fill: c, fillOpacity: Math.min(1, Math.sqrt(I(x))), color: 'none' }); }
+  const x1 = L * Math.tan(Math.asin(lam / b));
+  f.point([-x1, 0], { r: 3.5, color: 'fg' }); f.point([x1, 0], { r: 3.5, color: 'fg' });
+  f.dim([-x1, 4.8], [x1, 4.8], '2x_1 \\approx ' + Fig.hu(2 * x1, 1) + '\\,\\mathrm{mm}', { offset: 0 });
+});
+</script>
+
+<p>Az elhajlás magyarázza, miért halványodnak kifelé a Young-féle csíkok (4. ábra): minden rés maga is elhajlítja a fényt, és a két rés interferenciacsíkjai csak ott erősek, ahová az egyes rések elhajlított fénye eljut.</p>
+
+<h3>A hajszál elhajlási képe</h3>
+<p>Meglepő, de egy vékony akadály – például egy hajszál vagy egy vékony drót – ugyanolyan elhajlási képet ad, mint egy vele azonos szélességű rés (csak a középső folt közepén ott van a lézer erős, el nem hajló nyalábja is). Ez <strong>Babinet elve</strong>: a rés és a „kiegészítő” akadály elhajlított fénye ugyanolyan irányokba indul. Így a hajszál vastagsága lézerrel, vonalzóval megmérhető, mikrométer nélkül.</p>
+
+<div class="box example" data-title="Milyen vastag a hajszál?">
+<p>Egy $650\unit{nm}$-es lézermutató nyalábjába kifeszített hajszálat teszünk. A $2{,}0\unit{m}$-re levő falon a középső világos sáv két szélén levő sötét helyek távolsága $3{,}7\unit{cm}$. Milyen vastag a hajszál?</p>
+<p><strong>Megoldás.</strong> A középső sáv fele $x_1 = 1{,}85\unit{cm}$, így $\mathrm{tg}\,\alpha_1 = 1{,}85/200 = 0{,}00925$. Ilyen kis szögnél $\sin\alpha_1 \approx \mathrm{tg}\,\alpha_1$, ezért</p>
+$$\begin{aligned} b &amp;= \frac{\lambda}{\sin\alpha_1} = \frac{650\cdot 10^{-9}\unit{m}}{0{,}00925} \\ &amp;\approx 7{,}0\cdot 10^{-5}\unit{m} = 70\unit{\mu m}. \end{aligned}$$
+<p>Ez tipikus hajszálvastagság (50–100 µm). A vékonyabb hajszál szélesebb képet ad.</p>
+</div>
+
+<div class="box note"><p><strong>Miért élesek akkor a hétköznapi árnyékok?</strong> Az elhajlás szöge $\sin\alpha_1 = \lambda/b$. Egy $1\unit{cm}$-es tárgynál ez $650\unit{nm}/1\unit{cm} \approx 7\cdot 10^{-5}$: parányi szög. Az árnyék szélén az elhajlás 1 m-es távolságban legfeljebb milliméternyi sávban látszik. (Ezt a $b\sin\alpha_1 = \lambda$ képlettel nem lehet pontosan kiszámolni, mert az csak nagyon távoli ernyőre érvényes.) A hétköznapi, nem pontszerű fényforrások <a href="../L1/L1-opt-01-fenyterjedes-tukrok.html">félárnyéka</a> ennél sokkal szélesebb, ezért az elhajlást nem vesszük észre. Ezért írja le olyan jól a fény terjedését a <a href="L2-opt-01-geometriai-optika.html">geometriai optika</a>, és ezért hihette Newton, hogy a fény részecskékből áll. Az elhajlás szabja meg viszont a távcsövek és a mikroszkópok felbontóképességét is.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Vékony rétegek színei</h2>
+<p>A szappanbuborék, a vizes úton szétterült olajfolt, a bogarak páncélja vagy a pávatoll színeit nem festékanyag okozza, hanem interferencia. Ha a fény egy nagyon vékony, átlátszó rétegre esik, egy része a réteg <strong>felső</strong> felületéről verődik vissza, egy része pedig behatol, és az <strong>alsó</strong> felületről verődik vissza. A két visszavert hullám ugyanabból a beeső hullámból származik – tehát koherens –, és a szemünkben interferál.</p>
+
+<figure class="fig" id="f-reteg"><figcaption>10. ábra. Visszaverődés egy $h$ vastagságú vékony rétegen (a vastagság erősen nagyítva, a sugarakat a jobb láthatóság kedvéért ferdén rajzoltuk). Az 1-es sugár a felső, a 2-es az alsó felületről verődik vissza; a 2-es kb. $2h$-val hosszabb utat tesz meg, ráadásul a rétegben, ahol a hullámhossz $\lambda/n$.</figcaption></figure>
+<script>
+Fig.make('#f-reteg', { x: [-4.8, 5.6], y: [-2.5, 3.25], width: 520 }, f => {
+  const V = Fig.V, a = 30 * Math.PI / 180, bt = Math.asin(Math.sin(a) / 1.33);
+  f.rect([-4.8, -1], 10.4, 1, { fill: 'blue', fillOpacity: 0.15, color: 'none' });
+  f.line([-4.8, 0], [5.6, 0], { color: 'blue', width: 1.6 });
+  f.line([-4.8, -1], [5.6, -1], { color: 'blue', width: 1.6 });
+  const A = [-1.2, 0], B = [-1.2 + Math.tan(bt), -1], C = [-1.2 + 2 * Math.tan(bt), 0];
+  const up = [Math.sin(a), Math.cos(a)], dn = [Math.sin(a), -Math.cos(a)];
+  const P0 = V.sub(A, V.mul(dn, 2.7));
+  f.ray([P0, A]);
+  f.ray([A, V.add(A, V.mul(up, 2.7))], { color: 'orange' });
+  f.ray([A, B, C, V.add(C, V.mul(up, 2.7))], { color: 'red' });
+  f.ray([B, V.add(B, V.mul(dn, 1.6))], { opacity: 0.35 });
+  f.text(V.add(A, V.mul(up, 2.7)), '1', { anchor: 'nw', color: 'orange' });
+  f.text(V.add(C, V.mul(up, 2.7)), '2', { anchor: 'ne', color: 'red' });
+  f.text(P0, '\\text{beeső fény}', { anchor: 'n' });
+  f.dim([-3.7, 0], [-3.7, -1], 'h', { offset: 0, labelAt: 'w' });
+  f.text([3.4, 1.4], '\\text{levegő}');
+  f.text([3.4, -0.5], '\\text{vékony réteg}', { bg: true });
+  f.text([3.4, -1.75], '\\text{levegő}');
+});
+</script>
+
+<p>Az erősítés vagy gyengítés most az útkülönbségtől (kb. $2h$) és a hullámhossztól függ. Egy adott vastagságnál <strong>bizonyos színek erősítik, mások gyengítik egymást</strong>: a visszavert fényből a gyengített színek hiányoznak, ezért a réteg színesnek látszik. Ahol a vastagság más, ott más a szín – ezért látunk a buborékon és az olajfolton színes sávokat, amelyek a réteg vastagságának „szintvonalai”.</p>
+
+<figure class="fig" id="f-retegszin"><figcaption>11. ábra. Egy $h$ vastagságú szappanhártyáról ($n = 1{,}33$) merőlegesen visszavert fény intenzitása a hullámhossz függvényében, fölötte a visszavert színek, jobbra ezek keveréke: a hártya látszó színe. Vékonyítsd a hártyát: $h \to 0$ esetén minden szín kioltódik (fekete hártya)! Vastagabb rétegnél egyre több maximum jut a látható tartományra; 2000–4000 nm-nél már annyi, hogy a színek összekeveredve szinte fehéret adnak.</figcaption></figure>
+<script>
+Fig.make('#f-retegszin', { x: [3.35, 7.95], y: [-0.75, 3.62], width: 560, height: 340,
+  params: { h: { min: 0, max: 4000, value: 300, step: 10, label: 'h', unit: 'nm' } } }, (f, p) => {
+  const n = 1.33, R = l => Math.sin(2 * Math.PI * n * p.h / l) ** 2;
+  f.axes({ origin: [4, 0], xscale: 100, xticks: [400, 450, 500, 550, 600, 650, 700], zeroTick: 'x', originLabel: false, yticks: [], xlabel: '\\lambda\\,(\\mathrm{nm})', xlabelAt: 'end', ylabel: '\\text{intenzitás}', xrange: [3.9, 7.3], yrange: [0, 1.85] });
+  f.plot(x => 1.6 * R(100 * x), { domain: [4, 7], color: 'purple', samples: 800 });
+  f.rect([4, 2.2], 3, 0.42, { fill: 'ink', color: 'gray' });
+  for (let l = 400; l < 700; l += 2) f.rect([l / 100, 2.2], 0.025, 0.42, { fill: lamCol(l), fillOpacity: R(l + 1), color: 'none' });
+  // a hártya látszó színe: a visszavert fény színeinek keveréke (közelítő CIE színillesztő függvényekkel → sRGB)
+  const g = (x, m, s1, s2) => Math.exp(-0.5 * ((x - m) / (x < m ? s1 : s2)) ** 2);
+  const cmf = l => [1.056 * g(l, 599.8, 37.9, 31) + 0.362 * g(l, 442, 16, 26.7) - 0.065 * g(l, 501.1, 20.4, 26.2),
+    0.821 * g(l, 568.8, 46.9, 40.5) + 0.286 * g(l, 530.9, 16.3, 31.1), 1.217 * g(l, 437, 11.8, 36) + 0.681 * g(l, 459, 26, 13.8)];
+  const lin = ([X, Y, Z]) => [3.2406 * X - 1.5372 * Y - 0.4986 * Z, -0.9689 * X + 1.8758 * Y + 0.0415 * Z, 0.0557 * X - 0.204 * Y + 1.057 * Z];
+  const sm = [0, 0, 0], wh = [0, 0, 0];
+  for (let l = 380; l <= 760; l += 1) { const c = cmf(l), r = R(l); for (let i = 0; i < 3; i++) { sm[i] += r * c[i]; wh[i] += c[i]; } }
+  const W = lin(wh); let rgb = lin(sm).map((v, i) => Math.max(0, 1.4 * v / W[i]));
+  const mx = Math.max(...rgb); if (mx > 1) rgb = rgb.map(v => v / mx);
+  const enc = v => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055));
+  f.rect([7.18, 2.2], 0.55, 0.42, { fill: 'rgb(' + rgb.map(enc).join(',') + ')', color: 'gray', width: 1.2 });
+  f.text([7.455, 2.2], '\\text{színe}', { anchor: 's', offset: 4, size: 13 });
+  // melyik szín erősödik, melyik gyengül (a színsávok átlaga szerint)
+  const bands = [[400, 440, 'ibolya'], [440, 485, 'kék'], [485, 505, 'kékeszöld'], [505, 565, 'zöld'], [565, 590, 'sárga'], [590, 625, 'narancs'], [625, 700, 'vörös']];
+  const nmax = [...Array(60).keys()].map(m => 4 * n * p.h / (2 * m + 1)).filter(l => l >= 400 && l <= 700).length;
+  let t1, t2;
+  if (nmax >= 5) { t1 = '\\text{sok keskeny maximum:}'; t2 = '\\text{a színek összekeverednek}'; }
+  else {
+    const strong = [], weak = [];
+    for (const [a, b, nm] of bands) { let m = 0; for (let l = a; l < b; l++) m += R(l + 0.5) / (b - a); if (m > 0.65) strong.push(nm); else if (m < 0.25) weak.push(nm); }
+    t1 = '\\text{erősödik: ' + (strong.join(', ') || '–') + '}'; t2 = '\\text{gyengül: ' + (weak.join(', ') || '–') + '}';
+  }
+  f.text([4, 3.3], t1, { anchor: 'e', size: 14 });
+  f.text([4, 2.88], t2, { anchor: 'e', size: 14 });
+});
+</script>
+
+<p>Egy érdekesség: a felső felületen (levegőből a sűrűbb rétegre) a visszavert hullám ellentétes fázisba fordul, ahogy a kötél <a href="L2-rezg-02-mechanikai-hullamok-hang.html">rögzített végén</a>; az alsó felületen (a rétegből levegőbe) nem. Ezért egy nagyon vékony (a hullámhossznál sokkal vékonyabb) hártyánál a két visszavert hullám kioltja egymást: a lefolyó szappanhártya teteje közvetlenül a kipukkadás előtt <strong>feketének</strong> látszik. Az ablaküveg viszont nem színes: túl vastag, a színek kiátlagolódnak.</p>
+<p>Ugyanezt az elvet használják a szemüvegek és fényképezőgép-objektívek <strong>tükröződésmentesítő bevonatánál</strong>: a vékony bevonat vastagságát úgy választják, hogy a látható fény közepén a visszavert hullámok kioltsák egymást. A bevonatos szemüveg ezért alig tükröz, és enyhén lilás-zöldes árnyalatú.</p>
+
+<div class="box experiment" data-title="Szappanhártya a drótkereten">
+<p>Hajlíts egy drótból kb. 5 cm-es karikát, mártsd mosogatószeres vízbe, és tartsd függőlegesen egy fehér fényű lámpa elé úgy, hogy a visszavert fényt lásd. Vízszintes színes csíkok jelennek meg, amelyek lassan lefelé vándorolnak, ahogy a hártya lefolyik és fent elvékonyodik. A tetején végül egy fekete sáv jelenik meg – nem sokkal utána a hártya kipukkad.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Polarizáció: a fény transzverzális hullám</h2>
+<p>Az interferencia és az elhajlás azt mutatja, hogy a fény hullám – de vajon transzverzális vagy longitudinális? A <a href="L2-rezg-02-mechanikai-hullamok-hang.html">kötélhullámon</a> mutatjuk meg, hogyan lehet ezt eldönteni.</p>
+<p>Vezessük át a kötelet egy deszkán levő keskeny, függőleges résen. Ha a kötél végét fel-le rázzuk, a hullám akadálytalanul átjut. Ha viszont a kötél vízszintesen rezegne, a rés falai megfognák. A második, elforgatott résen csak a kötél rezgésének a résirányú <a href="L2-mat-06-vektorok.html">összetevője</a> jut át.</p>
+
+<figure class="fig" id="f-kotel"><figcaption>12. ábra. Kötélhullám két résen át (ferde, térhatású rajz). Az 1. rés függőleges, ezen a függőleges rezgés átjut. A 2. rés a függőlegessel $\theta$ szöget zár be: rajta csak a rezgés résirányú összetevője jut át, $A\cos\theta$ amplitúdóval. Ha a 2. rés vízszintes ($\theta = 90^\circ$), a hullám nem jut át. Egy longitudinális hullámot (rugón) a rés iránya egyáltalán nem befolyásolna.</figcaption></figure>
+<script>
+Fig.make('#f-kotel', { x: [-0.4, 12.7], y: [-2.6, 2.55], width: 560,
+  params: { th: { min: 0, max: 90, value: 60, step: 15, label: '\\theta', format: v => v + '° (A·cos θ = ' + Fig.huText(Math.cos(v * Math.PI / 180), 2) + '·A)' } } }, (f, p) => {
+  const th = p.th * Math.PI / 180, A = 0.9, k = 2 * Math.PI / 2.0;
+  const board = (xb, ang, behind) => {
+    f.polygon([P3(xb, -1.6, -1.4), P3(xb, -1.6, 1.4), P3(xb, 1.6, 1.4), P3(xb, 1.6, -1.4)], { fill: 'brown', fillOpacity: 0.3, color: 'brown', width: 1.4 });
+    const u = [Math.cos(ang), Math.sin(ang)], w = [-Math.sin(ang), Math.cos(ang)], hl = 1.3, hw = 0.13;
+    const Q = (s, t) => P3(xb, s * hl * u[0] + t * hw * w[0], s * hl * u[1] + t * hw * w[1]);
+    const hole = [Q(-1, -1), Q(1, -1), Q(1, 1), Q(-1, 1)];
+    f.polygon(hole, { fill: 'fill', color: 'none' });
+    f.clip(hole, behind);                         // a résen át látszik a mögötte levő kötél
+    f.polygon(hole, { color: 'brown', width: 1.2 });
+  };
+  // kötélszakasz (a tengely szaggatott darabjával); a rajzolás sorrendje adja a takarást:
+  // a deszka elülső fele eltakarja a rés előtti kötelet, a rés utáni kötél a deszka előtt látszik
+  const seg = (x0, x1, amp, dir) => {
+    f.line(P3(x0, 0, 0), P3(x1, 0, 0), { color: 'muted', dash: '6 4', width: 1 });
+    const pts = [];
+    for (let i = 0; i <= 160; i++) { const x = x0 + (x1 - x0) * i / 160, s = amp * Math.sin(k * x); pts.push(P3(x, s * dir[0], s * dir[1])); }
+    f.polyline(pts, { color: 'blue', width: 2.5 });
+  };
+  const s1 = () => seg(0, 4, A, [1, 0]), s2 = () => seg(4, 8, A, [1, 0]), s3 = () => seg(8, 12.2, A * Math.cos(th), [Math.cos(th), Math.sin(th)]);
+  s1(); board(4, 0, s1);
+  s2(); board(8, th, s2);
+  s3();
+  f.text([6.5, A], 'A', { anchor: 'n', color: 'blue' });
+  f.text([10.6, 1.75], 'A\\cos\\theta', { color: 'blue' });
+  f.text([4, -1.95], '\\text{1. rés}', { anchor: 's' });
+  f.text([8, -1.95], '\\text{2. rés}', { anchor: 's' });
+});
+</script>
+
+<p>A kísérlet a fénnyel is elvégezhető. A <strong>polárszűrő</strong> (polarizátor) egy olyan fólia, amely a fény elektromos terének rezgéséből csak egy bizonyos irányú – az <strong>áteresztési irányába</strong> eső – összetevőt engedi át, a rá merőlegeset elnyeli. (A fóliában hosszú, párhuzamosan rendezett molekulaláncok vannak. Ezek a <em>velük párhuzamos</em> rezgést nyelik el, ezért az áteresztési irány a láncokra <strong>merőleges</strong>. A kötél–rés hasonlat tehát csak az irány szerinti szűrés elvét szemlélteti, a fólia szerkezetét nem: a molekulák nem „rések”.)</p>
+<ul>
+  <li>A Nap vagy egy izzó fénye <strong>természetes (polarizálatlan) fény</strong>: az $\vec E$ rezgési iránya a terjedésre merőleges síkban gyorsan és rendszertelenül változik, minden irány egyformán előfordul.</li>
+  <li>Egy polárszűrő után a fény <strong>polarizált</strong> (pontosabban lineárisan poláros): $\vec E$ csak egyetlen irányban rezeg. A természetes fénynek kb. a fele jut át.</li>
+  <li>Ha mögé egy második polárszűrőt teszünk, és azt forgatjuk, a fény a forgatás szögétől függően halványul, és ha a két áteresztési irány merőleges (<strong>keresztezett szűrők</strong>), egyáltalán nem jut át fény.</li>
+</ul>
+
+<figure class="fig" id="f-polar"><figcaption>13. ábra. Két polárszűrő (ferde, térhatású rajz). A természetes fényben az $\vec E$ minden irányban rezeg; az 1. szűrő után csak függőlegesen. A 2. szűrő áteresztési iránya $\theta$ szöget zár be a függőlegessel: a beérkező $E$ amplitúdónak csak az erre eső $E\cos\theta$ összetevője jut át. Jobbra a fényfolt az ernyőn. A szűrőkre rajzolt szürke kettős nyíl az áteresztési irányt jelzi (nem a molekulákat). Forgasd a 2. szűrőt $90^\circ$-ig!</figcaption></figure>
+<script>
+Fig.make('#f-polar', { x: [-0.6, 13.6], y: [-2.55, 2.45], width: 560,
+  params: { th: { min: 0, max: 90, value: 30, step: 5, label: '\\theta', format: v => v + '° (cos θ = ' + Fig.huText(Math.cos(v * Math.PI / 180), 2) + ')' } } }, (f, p) => {
+  const V = Fig.V, th = p.th * Math.PI / 180, R = 1.45, E = 1.05;
+  const T = (x, s, ang) => P3(x, s * Math.cos(ang), s * Math.sin(ang));     // a terjedésre merőleges síkban, a függőlegestől ang szögben
+  const disk = (x, ang) => {
+    const pts = []; for (let i = 0; i < 72; i++) { const t = i * 5 * Math.PI / 180; pts.push(P3(x, R * Math.cos(t), R * Math.sin(t))); }
+    f.polygon(pts, { fill: 'gray', fillOpacity: 0.22, color: 'gray', width: 1.4 });
+    // az áteresztési irány
+    f.arrow(T(x, -1.25, ang), T(x, 1.25, ang), { color: 'gray', double: true, head: 7, width: 1.8 });
+  };
+  f.line(P3(0, 0, 0), P3(13.2, 0, 0), { color: 'muted', dash: '6 4', width: 1 });
+  for (const a of [0, 45, 90, 135]) f.arrow(T(1, -E, a * Math.PI / 180), T(1, E, a * Math.PI / 180), { color: 'orange', double: true, head: 7, width: 1.8 });
+  disk(3, 0);
+  f.arrow(T(5.3, -E, 0), T(5.3, E, 0), { color: 'orange', double: true, head: 7, width: 2.2 });
+  disk(7.6, th);
+  // θ jelölése a 2. szűrőn
+  if (p.th >= 10) {
+    const arc = []; for (let i = 0; i <= 20; i++) arc.push(T(7.6, 0.75, th * i / 20));
+    f.polyline(arc, { color: 'red', width: 1.6 });
+    f.text(T(7.6, 1.0, th / 2), '\\theta', { color: 'red', bg: true });
+  }
+  f.arrow(T(10, -E, 0), T(10, E, 0), { color: 'orange', double: true, head: 6, width: 1.4, dash: '4 3', opacity: 0.45 });
+  const Ec = E * Math.cos(th);
+  if (Ec > 0.08) f.arrow(T(10, -Ec, th), T(10, Ec, th), { color: 'orange', double: true, head: 7, width: 2.2 });
+  if (p.th > 0 && p.th < 90) f.line(T(10, E, 0), T(10, Ec, th), { color: 'muted', dash: '3 3', width: 1.2 });
+  // fényfolt az ernyőn
+  const spot = []; for (let i = 0; i < 72; i++) { const t = i * 5 * Math.PI / 180; spot.push(P3(12.4, 0.8 * Math.cos(t), 0.8 * Math.sin(t))); }
+  f.polygon(spot, { fill: 'ink', color: 'gray', width: 1.2 });
+  f.polygon(spot, { fill: 'yellow', fillOpacity: Math.cos(th) ** 2, color: 'none' });
+  f.text([1, 1.35], '\\text{természetes}', { anchor: 'n' });
+  f.text([5.3, E], 'E', { anchor: 'n', offset: 8 });
+  f.text([10.4, 1.42], 'E\\cos\\theta', { anchor: 'n' });
+  f.text([3, -1.75], '\\text{1. szűrő}', { anchor: 's' });
+  f.text([7.6, -1.75], '\\text{2. szűrő}', { anchor: 's' });
+  f.text([12.4, -1.75], '\\text{ernyő}', { anchor: 's' });
+});
+</script>
+
+<p>A polarizáció tehát azt mutatja, hogy a fény rezgésének <strong>iránya van a terjedésre merőleges síkban</strong>: a fény <strong>transzverzális hullám</strong>. Egy longitudinális hullámnál (például a hangnál) a rezgés a terjedés irányába esik, és nincs mit „kiszűrni” – a hang nem polarizálható. Ez összhangban van azzal, amit az <a href="L2-elek-08-rezgokor-em-hullamok.html">elektromágneses hullámról</a> tanultunk: $\vec E$ és $\vec B$ merőleges a terjedési irányra.</p>
+
+<div class="box note"><p><strong>Mennyi fény jut át?</strong> A 2. szűrőn átjutó amplitúdó $E\cos\theta$. A fény intenzitása az amplitúdó négyzetével arányos – ahogy a <a href="L2-rezg-01-harmonikus-rezges.html">rezgés energiája</a> is $\tfrac12 D A^2$. Ezért például $\theta = 60^\circ$-nál az amplitúdó a fele ($\cos 60^\circ = 0{,}5$), az intenzitás viszont csak a negyede. $90^\circ$-nál $\cos 90^\circ = 0$: sötétség.</p></div>
+
+<h3>Polarizáció a hétköznapokban</h3>
+<ul>
+  <li><strong>Polarizált napszemüveg.</strong> A vízszintes felületekről (víz, nedves út, szélvédő) visszavert fény részben polarizált: túlnyomórészt vízszintes rezgésű. A polarizált napszemüveg lencséi függőleges áteresztési irányú polárszűrők, így ezt a zavaró csillogást nagyrészt elnyelik. A horgász ezért lát bele a vízbe.</li>
+  <li><strong>LCD-kijelző.</strong> A képernyő minden képpontjában két, egymásra merőleges áteresztési irányú polárszűrő van, köztük folyadékkristály-réteg. Feszültség nélkül a folyadékkristály a fény rezgési irányát $90^\circ$-kal elforgatja, így a fény átjut a második szűrőn: a képpont világos. Feszültség hatására a molekulák átrendeződnek, a forgatás megszűnik, és a keresztezett szűrők elnyelik a fényt: a képpont sötét. A kijelzőből tehát polarizált fény lép ki.</li>
+  <li><strong>3D-mozi.</strong> A két szemnek szánt képet különböző polarizációjú fénnyel vetítik, és a szemüveg két lencséje mindkét szemhez csak a neki szánt képet engedi át.</li>
+</ul>
+
+<div class="box experiment" data-title="Napszemüveg és kijelző">
+<p>Nézd a telefonod vagy a laptopod kijelzőjét egy polarizált napszemüvegen át, és lassan döntsd oldalra a fejed (vagy forgasd a szemüveget a kijelző előtt). Egy bizonyos helyzetben a kijelző szinte teljesen elsötétül: ekkor a szemüveg áteresztési iránya merőleges a kijelzőből kilépő fény rezgési irányára. Két polarizált napszemüveget egymás elé tartva és az egyiket elforgatva ugyanezt látod. (Ha nem sötétül el, a szemüveged nem polarizált.)</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li>A fény <strong>elektromágneses hullám</strong>, $c = \lambda f$. A látható tartomány <strong>400–700 nm</strong> (ibolyától vörösig). A színt a frekvencia határozza meg; közegben $\lambda_\text{közeg} = \lambda/n$, a frekvencia nem változik.</li>
+  <li>Tartós interferenciát csak <strong>koherens</strong> (azonos frekvenciájú, állandó fáziskülönbségű) hullámok adnak. Hagyományos fényforrásnál egy forrás fényét kell kettéosztani; a <strong>lézer</strong> fénye egyszínű, koherens és keskeny nyalábú.</li>
+  <li><strong>Young kísérlete</strong>: két résből érkező fény útkülönbsége $\Delta s = d\sin\alpha$. Világos csík, ha $d\sin\alpha = k\lambda$, sötét, ha $d\sin\alpha = (k + \frac12)\lambda$. Az ernyőn $x = L\,\mathrm{tg}\,\alpha$. A csíkok nagyobb $\lambda$-nál és kisebb $d$-nél ritkábbak.</li>
+  <li><strong>Optikai rács</strong>: $d\sin\alpha = k\lambda$, $d = 1/N$. Éles, fényes foltok; a legnagyobb rend a legnagyobb $k \lt d/\lambda$ egész. Fehér fényből színképet ad, a vörös hajlik el legjobban. A CD sávjai visszaverő rácsként működnek.</li>
+  <li><strong>Elhajlás egy résen</strong>: az első sötét hely $b\sin\alpha_1 = \lambda$; keskenyebb rés → szélesebb kép. A hajszál ugyanolyan képet ad, mint egy azonos szélességű rés (vastagságmérés lézerrel).</li>
+  <li><strong>Vékony rétegek</strong>: a két felületről visszavert hullámok interferálnak; a vastagságtól függően más-más szín erősödik (szappanbuborék, olajfolt, tükröződésmentes bevonat).</li>
+  <li><strong>Polarizáció</strong>: a polárszűrő csak az áteresztési irányú rezgést engedi át; a második szűrő után az amplitúdó $E\cos\theta$, keresztezett szűrőknél sötét. A polarizálhatóság bizonyítja, hogy a fény <strong>transzverzális</strong> hullám.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>Ahol a feladat mást nem mond, $c = 3\cdot 10^8\unit{m/s}$, a fény merőlegesen esik a rácsra vagy a résre.</p>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="A zöld fény frekvenciája">
+  <p>Mekkora az $550\unit{nm}$ hullámhosszú zöld fény frekvenciája? Hány hullámhossz fér el egy milliméteren?</p>
+  <div class="check" data-answer="5.45e14" data-tol="1%" data-unit="\mathrm{Hz}" data-label="f ="></div>
+  <div class="check" data-answer="1818" data-tol="1%" data-unit="" data-label="\text{hullámhossz/mm:}"></div>
+  <details class="hint"><p>$f = c/\lambda$, és $1\unit{nm} = 10^{-9}\unit{m}$. Egy milliméter $10^6\unit{nm}$.</p></details>
+  <details class="solution"><p>$f = \dfrac{3\cdot 10^8\unit{m/s}}{550\cdot 10^{-9}\unit{m}} \approx 5{,}45\cdot 10^{14}\unit{Hz}$. Egy milliméteren $10^6/550 \approx 1818$ hullámhossz fér el.</p></details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="2" data-title="Fény a vízben">
+  <p>Egy fény frekvenciája $5{,}0\cdot 10^{14}\unit{Hz}$. Mekkora a hullámhossza levegőben, és mekkora vízben ($n = 1{,}33$)? Milyen színű ez a fény a levegőben, és milyennek látja a búvár a víz alatt?</p>
+  <div class="check" data-answer="600" data-tol="1%" data-unit="\mathrm{nm}" data-label="a)\ \lambda_\text{levegő} ="></div>
+  <div class="check" data-answer="451" data-tol="1%" data-unit="\mathrm{nm}" data-label="b)\ \lambda_\text{víz} ="></div>
+  <details class="hint"><p>A frekvencia a vízben is ugyanannyi; $\lambda_\text{víz} = \lambda/n$.</p></details>
+  <details class="solution"><p>$\lambda = c/f = 3\cdot 10^8/(5{,}0\cdot 10^{14})\unit{m} = 6{,}0\cdot 10^{-7}\unit{m} = 600\unit{nm}$: narancssárga fény. Vízben $\lambda_\text{víz} = 600/1{,}33 \approx 451\unit{nm}$. A búvár mégis narancssárgának látja: a szín a frekvenciától függ, és a búvár szemében a fény ugyanúgy halad, mint a levegőn levő emberében (a szem belsejében mindig ugyanaz a közeg van).</p></details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Mi változik a csíkokon?">
+  <p>Young kétréses kísérletében a csíkok egy vörös lézerrel készülnek. Hogyan változik a kép, ha <br>a) a vörös lézert zöldre cseréljük; <br>b) a két rést távolabb készítjük egymástól; <br>c) az ernyőt távolabb visszük; <br>d) az egyik rést letakarjuk; <br>e) a lézer helyett két külön, egyforma vörös lézert állítunk a két rés elé?</p>
+  <details class="hint"><p>Gondolj a $d\sin\alpha = k\lambda$ és az $x = L\,\mathrm{tg}\,\alpha$ összefüggésre, és a koherencia feltételére.</p></details>
+  <details class="solution"><p>a) A zöld fény hullámhossza kisebb, így ugyanahhoz a $k$-hoz kisebb $\alpha$ tartozik: a csíkok <strong>sűrűbbek</strong> lesznek (és zöldek).<br>b) Nagyobb $d$ esetén $\sin\alpha = k\lambda/d$ kisebb: a csíkok <strong>sűrűbbek</strong>.<br>c) A szögek nem változnak, de $x = L\,\mathrm{tg}\,\alpha$ nő: a csíkok <strong>ritkábbak</strong> (és halványabbak, mert ugyanaz a fény nagyobb felületre jut).<br>d) Nincs interferencia: csak az egy rés elhajlási képe marad, egy széles világos sáv, csíkok nélkül.<br>e) Két külön lézer fénye nem koherens (a fáziskülönbségük gyorsan, rendszertelenül változik), ezért a csíkok eltűnnek: egyenletes megvilágítás marad.</p></details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Szappanbuborék">
+  <p>Miért színes a szappanbuborék, és miért változnak a színei, miközben a buborék lebeg? Miért nem színes az ablaküveg, pedig az is vékony, átlátszó réteg?</p>
+  <details class="hint"><p>Melyik két hullám interferál? Mitől függ, melyik szín erősödik?</p></details>
+  <details class="solution"><p>A hártya külső és belső felületéről visszavert fény interferál. Hogy melyik szín erősödik és melyik gyengül, az a hártya vastagságától (és a hullámhossztól) függ. A buborék vastagsága helyről helyre más, és a folyadék lefolyik, párolog, ezért a vastagság folyamatosan változik – vele a színek is. Az ablaküveg (milliméteres vastagság) sok ezer hullámhossznyi vastag: a látható tartományban nagyon sok, egymáshoz nagyon közeli hullámhosszon van erősítés és gyengítés, ezek a szem számára összekeverednek, és fehér fényt adnak (lásd a 11. ábrát $h = 3000$–$4000\unit{nm}$ körül). Ráadásul a hagyományos fény hullámvonulatai rövidebbek, mint az üvegben megtett kétszeres út, így a két visszavert hullám nem is koherens.</p></details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="2" data-title="Zöld lézer a rácson">
+  <p>Egy $532\unit{nm}$-es zöld lézer fénye merőlegesen esik egy $500$ vonal/mm-es rácsra. Mekkora szögben látszik az elsőrendű maximum? Hányad rendű a legnagyobb rendű maximum, és összesen hány fényfoltot ad a rács?</p>
+  <div class="check" data-answer="15.4" data-tol="1%" data-unit="^\circ" data-label="a)\ \alpha_1 ="></div>
+  <div class="check" data-answer="3" data-tol="0" data-unit="" data-label="b)\ k_\text{max} ="></div>
+  <div class="check" data-answer="7" data-tol="0" data-unit="" data-label="c)\ \text{foltok száma:}"></div>
+  <details class="hint"><p>$d = 1/500\unit{mm} = 2000\unit{nm}$. A legnagyobb rend az a legnagyobb egész, amelyre $k\lambda/d \lt 1$.</p></details>
+  <details class="solution"><p>$d = 2000\unit{nm}$, $\sin\alpha_1 = 532/2000 = 0{,}266$, $\alpha_1 \approx 15{,}4^\circ$. $d/\lambda = 2000/532 \approx 3{,}76$, tehát $k_\text{max} = 3$ (a harmadrendű $\sin\alpha_3 = 0{,}798$, $\alpha_3 \approx 52{,}9^\circ$; a negyedrendű $\sin\alpha_4 = 1{,}06 \gt 1$ lenne, ilyen irány nincs). A foltok: $k = 0, \pm 1, \pm 2, \pm 3$, összesen $7$.</p></details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="3" data-title="Lézermérés a tanteremben">
+  <p>Egy $100$ vonal/mm-es rácsot lézermutatóval világítunk meg. A rácstól $2{,}00\unit{m}$-re levő falon a két elsőrendű folt (a középső két oldalán) egymástól $25{,}6\unit{cm}$-re van. Mekkora a lézer hullámhossza? Milyen színű a fénye?</p>
+  <div class="check" data-answer="639" data-tol="1%" data-unit="\mathrm{nm}" data-label="\lambda ="></div>
+  <details class="hint"><p>A középső folttól mért távolság a megadott érték fele. Számold ki a szöget a tangensből, aztán használd a rácsegyenletet.</p></details>
+  <details class="solution"><p>$x_1 = 12{,}8\unit{cm}$, $\mathrm{tg}\,\alpha_1 = 12{,}8/200 = 0{,}064$, $\alpha_1 \approx 3{,}66^\circ$, $\sin\alpha_1 \approx 0{,}0639$. A rácsállandó $d = 1/100\unit{mm} = 10\unit{\mu m} = 10\,000\unit{nm}$, így</p>
+  $$\lambda = d\sin\alpha_1 = 10^4\unit{nm}\cdot 0{,}0639 \approx 639\unit{nm}.$$
+  <p>Vörös fény. (Kis szög: itt a $\sin \approx \mathrm{tg}$ közelítés is jó lett volna; a mérési pontosság a centiméteres távolságméréstől függ.)</p></details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="3" data-title="A CD sávtávolsága">
+  <p>Egy $650\unit{nm}$-es lézermutató fényét merőlegesen egy CD-lemezre irányítjuk. Az elsőrendű visszavert foltok iránya $24{,}0^\circ$-ot zár be a lemez merőlegesével. Mekkora a sávok távolsága? Van-e másodrendű folt, és ha igen, milyen szögben?</p>
+  <div class="check" data-answer="1.60" data-tol="1%" data-unit="\mathrm{\mu m}" data-label="a)\ d ="></div>
+  <div class="check" data-answer="54.4" data-tol="1%" data-unit="^\circ" data-label="b)\ \alpha_2 ="></div>
+  <details class="hint"><p>A visszaverő rácsra is $d\sin\alpha = k\lambda$ érvényes.</p></details>
+  <details class="solution"><p>$d = \dfrac{\lambda}{\sin\alpha_1} = \dfrac{650\unit{nm}}{\sin 24{,}0^\circ} = \dfrac{650}{0{,}4067}\unit{nm} \approx 1598\unit{nm} \approx 1{,}60\unit{\mu m}$. Másodrendben $\sin\alpha_2 = 2\cdot 650/1598 \approx 0{,}814$, tehát van ilyen folt: $\alpha_2 \approx 54{,}4^\circ$. Harmadrendű nincs, mert $3\cdot 650/1598 \approx 1{,}22 \gt 1$.</p></details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="3" data-title="A hajszál mérése">
+  <p>Egy hajszálra $650\unit{nm}$-es lézerfényt bocsátunk. A $1{,}50\unit{m}$-re levő ernyőn a középső világos sáv (a két első sötét hely távolsága) $2{,}4\unit{cm}$ széles. Milyen vastag a hajszál? Hogyan változna a kép egy kétszer olyan vastag hajszálnál?</p>
+  <div class="check" data-answer="81" data-tol="2%" data-unit="\mathrm{\mu m}" data-label="b ="></div>
+  <details class="hint"><p>A hajszál ugyanolyan képet ad, mint egy azonos szélességű rés: $b\sin\alpha_1 = \lambda$, ahol $\alpha_1$ az első sötét hely iránya.</p></details>
+  <details class="solution"><p>$x_1 = 1{,}2\unit{cm}$, $\mathrm{tg}\,\alpha_1 = 1{,}2/150 = 0{,}008$; ilyen kis szögnél $\sin\alpha_1 \approx 0{,}008$.</p>
+  $$\begin{aligned} b &amp;= \frac{\lambda}{\sin\alpha_1} = \frac{650\cdot 10^{-9}\unit{m}}{0{,}008} \\ &amp;\approx 8{,}1\cdot 10^{-5}\unit{m} = 81\unit{\mu m}. \end{aligned}$$
+  <p>A kétszer olyan vastag hajszálnál $\sin\alpha_1$ a felére csökken: a középső sáv kb. feleakkora, $1{,}2\unit{cm}$ széles lenne.</p></details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="4" data-title="Átfedő színképek">
+  <p>Mutasd meg, hogy <em>bármilyen</em> rácsnál a fehér fény (400–700 nm) másod- és harmadrendű színképe átfedi egymást, az első- és másodrendű viszont nem! Melyik hullámhosszú fény másodrendű maximuma esik egybe a $400\unit{nm}$-es ibolya harmadrendű maximumával?</p>
+  <div class="check" data-answer="600" data-tol="0.5%" data-unit="\mathrm{nm}" data-label="\lambda ="></div>
+  <details class="hint"><p>Egy rendben a színkép a $\sin\alpha = k\cdot 400\unit{nm}/d$ és a $\sin\alpha = k\cdot 700\unit{nm}/d$ közötti irányokat foglalja el. Hasonlítsd össze a $k\cdot\lambda$ szorzatokat – a $d$ ki fog esni!</p></details>
+  <details class="solution"><p>A $k$-adrendű színkép a $\sin\alpha = k\lambda/d$ összefüggés szerint a $k\cdot 400\unit{nm}$ és $k\cdot 700\unit{nm}$ közötti „$d\sin\alpha$ értékeket” foglalja el:</p>
+  <ul><li>1. rend: 400–700 nm, 2. rend: 800–1400 nm, 3. rend: 1200–2100 nm.</li></ul>
+  <p>Az első rend vége (700) kisebb, mint a második eleje (800): nincs átfedés. A második rend vége (1400) viszont nagyobb, mint a harmadik eleje (1200): átfedés van. Mivel mindhárom tartományt ugyanazzal a $d$-vel kell osztani, ez minden rácsra igaz (a 7. ábra egy példa). Az egybeesés: $3\cdot 400\unit{nm} = 2\cdot\lambda$, ebből $\lambda = 600\unit{nm}$ (narancssárga).</p></details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="4" data-title="A harmadik szűrő csodája">
+  <p>Két keresztezett polárszűrőn (áteresztési irányuk merőleges) nem jut át fény. Most a kettő közé egy harmadik szűrőt teszünk, amelynek áteresztési iránya $45^\circ$-ot zár be mindkettőével. Átjut-e így fény? Az első szűrő utáni fény amplitúdójának hányad része és intenzitásának hányad része jut át mindhárom szűrőn?</p>
+  <div class="check" data-answer="0.5" data-tol="1%" data-unit="" data-label="a)\ \text{amplitúdó:}"></div>
+  <div class="check" data-answer="0.25" data-tol="1%" data-unit="" data-label="b)\ \text{intenzitás:}"></div>
+  <details class="hint"><p>Szűrőről szűrőre haladj: minden szűrő csak az amplitúdó áteresztési irányú összetevőjét engedi át ($E\cos\theta$). Az intenzitás az amplitúdó négyzetével arányos.</p></details>
+  <details class="solution"><p>Az első szűrő után az amplitúdó legyen $E$ (függőleges rezgés). A középső, $45^\circ$-os szűrőn $E\cos 45^\circ \approx 0{,}707\,E$ jut át, és ez már $45^\circ$-os irányban rezeg. A harmadik (vízszintes) szűrő ezzel is $45^\circ$-ot zár be, így rajta $0{,}707\cdot 0{,}707\,E = 0{,}5\,E$ jut át. <strong>Átjut tehát fény</strong>, pedig egy szűrőt <em>betettünk</em>, nem kivettünk! Az amplitúdó a fele, az intenzitás $0{,}5^2 = 0{,}25$-öde, vagyis negyede az első szűrő utáninak. A magyarázat: a középső szűrő „elforgatja” a rezgés irányát, és az új iránynak már van vízszintes összetevője.</p></details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

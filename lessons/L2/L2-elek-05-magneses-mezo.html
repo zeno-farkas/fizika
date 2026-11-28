@@ -1,0 +1,926 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A mágneses mező és a Lorentz-erő</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// számformázás tizedesvesszővel: TeX-be (hu), csúszka-kijelzőbe (huT), normálalak TeX-be (sci)
+function hu(x, d) { return Fig.hu(x, d); }
+function huT(x, d) { return Fig.huText(x, d); }
+function sci(x, d) {
+  if (x === 0) return '0';
+  const n = Math.floor(Math.log10(Math.abs(x))); let a = x / Math.pow(10, n);
+  if (Math.abs(a) >= 9.995) { a /= 10; return sci(a * Math.pow(10, n + 1), d); }
+  return Fig.hu(a, d) + (n ? '\\cdot 10^{' + n + '}' : '');
+}
+// közös rajzolók
+const MZ = {
+  // a lapra merőleges vezető (vagy vektor) jele: s = +1 felénk (pont), -1 tőlünk el (kereszt), 0: nincs áram
+  wire(f, p, s, r, color) {
+    const c = color || 'fg';
+    f.circle(p, r, { color: 'none', fill: 'fill' });
+    f.circle(p, r, { color: c, width: 1.8, fill: c, fillOpacity: 0.12 });
+    if (s > 0) f.point(p, { r: Math.max(2.5, f.px(r) * 0.22), color: c });
+    else if (s < 0) { const k = r * 0.62; f.line([p[0] - k, p[1] - k], [p[0] + k, p[1] + k], { color: c, width: 1.8 }); f.line([p[0] - k, p[1] + k], [p[0] + k, p[1] - k], { color: c, width: 1.8 }); }
+  },
+  // indukcióvonal követése mindkét irányban (zárt vonalnál csak egyszer)
+  loop(f, B, st, o) {
+    let n = 0;
+    const pts = f.fieldLine(B, st, Object.assign({ h: 0.02, steps: 3000, stop: q => (++n > 80 && Math.hypot(q[0] - st[0], q[1] - st[1]) < 0.03) }, o));
+    const last = pts[pts.length - 1];
+    if (Math.hypot(last[0] - st[0], last[1] - st[1]) > 0.05) f.fieldLine(B, st, Object.assign({ h: 0.02, steps: 3000, dir: -1, arrow: false }, o));
+  }
+};
+</script>
+</head>
+<body data-lesson="L2-elek-05-magneses-mezo">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Mekkora erős egy mágnes?</h2>
+<p>A sarki fény a Napból érkező töltött részecskék nyoma, amelyeket a Föld mágneses mezője a sarkok felé terel. A kórházi MR-készülék mágnese tízezerszer erősebb a Földénél. A villanymotorban áramot vezető huzalkeret forog két mágnes között, a régi tévék képcsövében mágneses mező irányította az elektronsugarat. Mindegyik jelenség mögött ugyanaz áll: <strong>a mágneses mező erővel hat a mozgó töltésekre.</strong></p>
+<p>Az <a href="../L1/L1-elek-05-magnesesseg-elektromagnes.html">általános iskolai leckében</a> megismerted a mágneses pólusokat, az indukcióvonalakat, Ørsted kísérletét, az elektromágnest, és láttad, hogy a mágneses mezőben lévő áramvezetőre erő hat. Ott minden <em>minőségi</em> volt: „erősebb”, „gyengébb”, „ellentétes irányba”. <strong>Ebben a leckében mérőszámot adunk a mágneses mezőnek</strong>: bevezetjük a mágneses indukciót ($B$), kiszámítjuk az áramvezetőre és a mozgó töltésre ható erőt, és megmutatjuk, hogy a töltött részecske mágneses mezőben körpályán mozog. Ehhez felhasználjuk az <a href="L2-elek-04-egyenaramu-halozatok.html">áramerősség</a> $I = \Delta Q/\Delta t$ definícióját, a <a href="L2-mat-06-vektorok.html">vektorok felbontását</a>, a <a href="L2-mat-07-radian-egysegkor.html">szinuszfüggvényt</a> és a <a href="L2-mech-09-korozgas-dinamika.html">körmozgás dinamikáját</a>.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A mágneses mező iránya</h2>
+<p>A mágneses mező minden pontjához irányt rendelünk. Ezt a legegyszerűbben egy kis iránytűvel mérjük meg: a tű beáll, és <strong>északi (piros) vége mutatja a mező irányát</strong> abban a pontban. Az indukcióvonalak olyan görbék, amelyeknek érintője minden pontban ebbe az irányba mutat (1. ábra). A mágnesen kívül az északi pólustól a déli felé futnak, és ahol sűrűbbek, ott erősebb a mező.</p>
+
+<figure class="fig" id="f-iranytu"><figcaption>1. ábra. A rúdmágnes indukcióvonalai és egy kis iránytű. Vidd körbe az iránytűt! A tű északi (piros) vége mindenhol az indukcióvonal érintőjének irányába, a vonalon lévő nyíl felé mutat: ez a $\vec B$ vektor iránya az adott pontban.</figcaption></figure>
+<script>
+Fig.make('#f-iranytu', { x: [-5.3, 5.3], y: [-3.2, 3.2], width: 560,
+  params: { phi: { min: 0, max: 345, value: 60, step: 15, label: '\\text{helyzet}', unit: '°' } } }, (f, p) => {
+  const V = Fig.V, qs = [[1.25, 0, 1], [-1.25, 0, -1]];
+  const B = (x, y) => qs.reduce((s, [a, b, Q]) => { const dx = x - a, dy = y - b, r3 = Math.pow(dx * dx + dy * dy, 1.5) + 1e-9; return [s[0] + Q * dx / r3, s[1] + Q * dy / r3]; }, [0, 0]);
+  for (const a of [-125, -100, -75, -50, -25, 0, 25, 50, 75, 100, 125]) {
+    f.fieldLine(B, V.add([1.25, 0], V.polar(0.12, a)), { h: 0.03, color: 'blue', width: 1.2, opacity: 0.6, arrowAt: 0.5,
+      stop: q => Math.hypot(q[0] + 1.25, q[1]) < 0.15 });
+  }
+  // a déli pólusba hátulról (balról) érkező vonalak: visszafelé követve, a nyíl a pólus felé mutat
+  for (const a of [130, 155, 180, 205, 230]) {
+    const pts = f.fieldLine(B, V.add([-1.25, 0], V.polar(0.12, a)), { h: 0.03, color: 'blue', width: 1.2, opacity: 0.6, dir: -1, arrow: false,
+      stop: q => Math.hypot(q[0] - 1.25, q[1]) < 0.15 });
+    const k = Math.floor(pts.length * 0.5);
+    if (pts.length > 10) f.arrow(pts[k + 1], pts[k], { color: 'blue', width: 1.2, opacity: 0.6, head: 8 });
+  }
+  f.rect([-1.6, -0.35], 3.2, 0.7, { color: 'none', fill: 'fill' });
+  f.magnet([-1.6, 0], [1.6, 0], { w: 0.7 });
+  const P = [3.3 * Math.cos(p.phi * Math.PI / 180), 1.95 * Math.sin(p.phi * Math.PI / 180)];
+  const ang = V.angle(B(P[0], P[1])), d = V.polar(1, ang);
+  f.compass(P, ang, { r: 0.36 });
+  f.arrow(V.add(P, V.mul(d, 0.42)), V.add(P, V.mul(d, 1.1)), { color: 'red', width: 2.6 });
+  f.text(V.add(P, V.mul(d, 1.1)), '\\vec B', { anchor: d, color: 'red', bg: true });
+});
+</script>
+
+<p>A mágneses mező <strong>vektormező</strong>: minden pontban van nagysága és iránya. A nagyságát hamarosan az áramra kifejtett erővel mérjük meg. A térbeli irányokat síkrajzon így jelöljük (2. ábra):</p>
+
+<figure class="fig" id="f-jeloles"><figcaption>2. ábra. A lap síkjára merőleges irányok jele. Ha egy nyílvessző felénk repül, a hegyét látjuk (pont a körben, $\odot$); ha tőlünk el, a tollait (kereszt a körben, $\otimes$). Ugyanígy jelöljük a lapra merőleges áramot, mágneses mezőt vagy erőt.</figcaption></figure>
+<script>
+Fig.make('#f-jeloles', { x: [-5.2, 5.2], y: [-1.5, 1.2], width: 520 }, f => {
+  f.line([-2.2, 0], [1.9, 0], { width: 2.4 });
+  f.polygon([[2.3, 0], [1.75, 0.22], [1.75, -0.22]], { fill: 'fg' });
+  for (const s of [1, -1]) { f.line([-2.2, 0], [-2.55, 0.32 * s], { width: 1.6 }); f.line([-1.9, 0], [-2.25, 0.32 * s], { width: 1.6 }); }
+  MZ.wire(f, [3.8, 0], 1, 0.45);
+  MZ.wire(f, [-3.9, 0], -1, 0.45);
+  f.text([3.8, -0.5], '\\text{felénk}', { anchor: 's', size: 15 });
+  f.text([-3.9, -0.5], '\\text{tőlünk el}', { anchor: 's', size: 15 });
+  f.text([3.8, 0.5], '\\text{hegye}', { anchor: 'n', size: 14, color: 'muted' });
+  f.text([-3.9, 0.5], '\\text{tolla}', { anchor: 'n', size: 14, color: 'muted' });
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Erő az áramvezetőre: a mágneses indukció</h2>
+<h3>A mérés</h3>
+<p>Az <a href="../L1/L1-elek-05-magnesesseg-elektromagnes.html">áramvezető hinta</a> kísérletében a patkómágnes két szára közé lógatott rézpálca árammal kilendült. Most mérjük is meg az erőt! A patkómágnest egy digitális mérlegre tesszük, a rögzített, vízszintes vezetőt a két szára közé feszítjük, merőlegesen az indukcióvonalakra. Árammal a vezető erőt fejt ki a mágnesre (Newton III. törvénye szerint ugyanakkorát, mint a mágnes a vezetőre), és a mérleg kijelzése megváltozik. A változásból kiszámítjuk az erőt. Az alábbi táblázat egy ilyen mérés eredménye; $l$ a vezetőnek a mezőben lévő hossza.</p>
+<table class="compact">
+  <thead><tr><th>$I$ (A)</th><th>$l$ (cm)</th><th>$F$ (mN)</th><th>$\dfrac{F}{I\cdot l}$ $\left(\dfrac{\mathrm{N}}{\mathrm{A\cdot m}}\right)$</th></tr></thead>
+  <tbody>
+    <tr><td>1,0</td><td>4,0</td><td>5,1</td><td>0,128</td></tr>
+    <tr><td>2,0</td><td>4,0</td><td>9,9</td><td>0,124</td></tr>
+    <tr><td>3,0</td><td>4,0</td><td>15,2</td><td>0,127</td></tr>
+    <tr><td>2,0</td><td>8,0</td><td>19,8</td><td>0,124</td></tr>
+  </tbody>
+</table>
+<p>Az erő egyenesen arányos az áramerősséggel (az első három sor), és a vezető hosszával is (a 2. és a 4. sor): kétszer olyan hosszú vezetőre kétszer akkora erő hat. Az $F/(I\cdot l)$ hányados a mérési hibán belül állandó, kb. $0{,}125\unit{N/(A\cdot m)}$. Ez a szám nem a vezetőtől, hanem <strong>a mágnestől</strong> függ: erősebb mágnessel nagyobb, gyengébbel kisebb. Ez lesz a mágneses mező erősségének mértéke.</p>
+
+<div class="box def" data-title="A mágneses indukció">
+<p>A mágneses mező egy pontjában a <strong>mágneses indukció</strong> nagysága a mezőre merőleges, rövid áramvezetőre ható erő és az $I\cdot l$ szorzat hányadosa:</p>
+$$B = \frac{F}{I\cdot l}$$
+<p>(ha a vezető merőleges az indukcióvonalakra).</p>
+<p>Iránya az iránytű északi végének iránya. A mágneses indukció tehát vektor: $\vec B$. Mértékegysége a <strong>tesla</strong>:</p>
+$$1\unit{T} = 1\,\frac{\mathrm{N}}{\mathrm{A\cdot m}}.$$
+</div>
+<p>A mérésünkben tehát $B \approx 0{,}125\unit{T}$. Néhány tájékoztató érték:</p>
+<table class="compact">
+  <thead><tr><th>mágneses mező</th><th>$B$ nagyságrendje</th></tr></thead>
+  <tbody>
+    <tr><td>a Föld mágneses mezője Magyarországon</td><td>$5\cdot 10^{-5}\unit{T} = 50\unit{\mu T}$</td></tr>
+    <tr><td>hűtőmágnes a felületén</td><td>$5\unit{mT}$</td></tr>
+    <tr><td>iskolai patkómágnes a szárak között</td><td>$0{,}1\unit{T}$</td></tr>
+    <tr><td>neodímium mágnes a felületén</td><td>$1\unit{T}$</td></tr>
+    <tr><td>MR-készülék</td><td>$1{,}5$–$3\unit{T}$</td></tr>
+  </tbody>
+</table>
+<p>A tesla tehát nagy egység: a hétköznapi mezők milli- és mikrotesla nagyságúak.</p>
+
+<h3>Az áramvezető hinta számolva</h3>
+<p>A hintán a pálcára három erő hat: a nehézségi erő ($m g$, lefelé), a mágneses erő ($F = B I l$, vízszintesen) és a két felfüggesztő szál ereje ($K$, a szálak irányában). Egyensúlyban a három erő eredője nulla. A vízszintes és a függőleges egyenlet: $K\sin\varphi = B I l$ és $K\cos\varphi = m g$. A kettőt elosztva:</p>
+$$\operatorname{tg}\varphi = \frac{B I l}{m g}.$$
+
+<figure class="fig" id="f-hinta"><figcaption>3. ábra. Az áramvezető hinta a pálca irányából nézve ($m = 10\unit{g}$, a mezőben lévő hossz $l = 5\unit{cm}$). Felül a mágnes északi, alul a déli pólusa: a mező lefelé mutat (kék nyilak). Pozitív áram: a pálcában tőlünk el folyik ($\otimes$). Piros: nehézségi erő, zöld: mágneses erő, kék: a szálak ereje. Változtasd az áramot és a mágneses indukciót!</figcaption></figure>
+<script>
+Fig.make('#f-hinta', { x: [-3.7, 3.7], y: [-2.75, 5.4], width: 460,
+  params: { I: { min: -4, max: 4, value: 2, step: 0.5, label: 'I', unit: 'A', format: v => huT(v, 1) },
+            B: { min: 0, max: 0.25, value: 0.2, step: 0.05, label: 'B', unit: 'T', format: v => huT(v, 2) } } }, (f, p) => {
+  const V = Fig.V, m = 0.010, l = 0.05, g = 9.81, piv = [0, 4.9], Ls = 3.8, sc = 1 / 0.04, rw = 0.15;
+  const F = p.B * p.I * l;                       // + : balra (pozitív áram, lefelé mutató mező)
+  const phi = Math.atan2(F, m * g);
+  const rod = V.add(piv, [-Ls * Math.sin(phi), -Ls * Math.cos(phi)]);
+  f.rect([-3.4, -0.5], 0.8, 3.2, { fill: 'gray', fillOpacity: 0.3, width: 1.5 });
+  f.rect([-2.6, 2.0], 5.2, 0.7, { fill: 'red', fillOpacity: 0.4, width: 1.5 });
+  f.rect([-2.6, -0.5], 5.2, 0.7, { fill: 'blue', fillOpacity: 0.4, width: 1.5 });
+  f.text([2.15, 2.35], '\\text{É}', { size: 16 });
+  f.text([2.15, -0.15], '\\text{D}', { size: 16 });
+  if (p.B > 0) [-2.25, 0.75, 1.5, 2.25].forEach(x => f.arrow([x, 1.95], [x, 0.25], { color: 'blue', width: 1.3, head: 8, opacity: 0.55 }));
+  f.line(piv, [0, 0.6], { color: 'muted', width: 1, dash: '4 4' });
+  f.pin(piv);
+  f.line(piv, rod, { width: 1.6 });
+  MZ.wire(f, rod, p.I === 0 ? 0 : -Math.sign(p.I), rw, 'brown');
+  const mg = m * g, K = Math.hypot(F, mg);
+  f.arrow(rod, V.add(rod, [0, -mg * sc]), { color: 'red', width: 2.4 });
+  f.text(V.add(rod, [0, -mg * sc]), 'm\\vec g', { anchor: 'e', color: 'red', bg: true });
+  if (Math.abs(F) > 1e-9) {
+    f.arrow(rod, V.add(rod, [-F * sc, 0]), { color: 'green', width: 2.4 });
+    f.text(V.add(rod, [-F * sc, 0]), '\\vec F', { anchor: 'n', color: 'green', bg: true });
+  }
+  const kd = V.norm(V.sub(piv, rod));
+  f.arrow(rod, V.add(rod, V.mul(kd, K * sc)), { color: 'blue', width: 2.4 });
+  f.text(V.add(rod, V.mul(kd, K * sc)), '\\vec K', { anchor: F >= 0 ? 'e' : 'w', color: 'blue', bg: true, offset: 10 });
+  f.text([0, -2.25], 'F = ' + hu(Math.abs(F), 3) + '\\,\\mathrm{N},\\quad \\varphi = ' + hu(Math.abs(phi) * 180 / Math.PI, 1) + '^\\circ', { size: 16 });
+});
+</script>
+
+<div class="box example" data-title="Mekkorát lendül a hinta?">
+<p>Egy $10\unit{g}$ tömegű rézpálca $5{,}0\unit{cm}$ hosszú szakasza van a $0{,}25\unit{T}$ indukciójú mezőben, merőlegesen az indukcióvonalakra. a) Mekkora erő hat rá $4{,}0\unit{A}$ áramnál? b) Mekkora szöggel lendül ki a hinta, és mekkora erő feszíti együtt a két szálat?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>a) $F = B I l = 0{,}25\unit{T}\cdot 4{,}0\unit{A}\cdot 0{,}050\unit{m} = 0{,}050\unit{N}$.</p>
+<p>b) A nehézségi erő $m g = 0{,}010\cdot 9{,}81\unit{N} = 0{,}098\unit{N}$, így</p>
+$$\operatorname{tg}\varphi = \frac{0{,}050}{0{,}098} = 0{,}51, \qquad \varphi \approx 27^\circ.$$
+<p>A szálak ereje a két másik erő eredőjét egyensúlyozza: $K = \sqrt{F^2 + (mg)^2} = \sqrt{0{,}050^2 + 0{,}098^2}\unit{N} \approx 0{,}11\unit{N}$. (A 3. ábrán $I = 4\unit{A}$, $B = 0{,}25\unit{T}$ állásban ellenőrizheted.)</p>
+</details>
+</div>
+
+<h3>Ha a vezető ferde</h3>
+<p>Ha a vezetőt az indukcióvonalakkal párhuzamosan fordítjuk, az erő megszűnik; közbülső helyzetben kisebb, mint merőleges állásban. Ezt úgy érthetjük meg, hogy a $\vec B$ vektort <a href="L2-mat-06-vektorok.html">felbontjuk</a> a vezetővel párhuzamos ($B_\parallel$) és rá merőleges ($B_\perp$) összetevőre. A párhuzamos összetevő nem hat a vezetőre, csak a merőleges: $B_\perp = B\sin\alpha$, ahol $\alpha$ az áram iránya és $\vec B$ által bezárt szög (4. ábra).</p>
+
+<div class="box law" data-title="Erő a mágneses mezőben lévő áramvezetőre">
+$$F = B\cdot I\cdot l\cdot\sin\alpha$$
+<p>Itt $l$ a vezetőnek a homogén mezőben lévő hossza, $\alpha$ az áram iránya és az indukcióvonalak szöge. Az erő merőleges a vezetőre és $\vec B$-re is. Legnagyobb ($B I l$), ha $\alpha = 90^\circ$; nulla, ha a vezető párhuzamos az indukcióvonalakkal ($\alpha = 0^\circ$ vagy $180^\circ$).</p>
+</div>
+
+<figure class="fig" id="f-szog"><figcaption>4. ábra. Ferde vezető homogén mezőben, felülnézetben ($B = 0{,}5\unit{T}$, $I = 2\unit{A}$, $l = 0{,}2\unit{m}$). A $\vec B$ vektort a vezetővel párhuzamos ($B_\parallel$) és rá merőleges ($B_\perp$) összetevőre bontjuk; csak $B_\perp$ hat. Az erő a lapra merőleges, $0^\circ \lt \alpha \lt 180^\circ$ esetén befelé mutat ($\otimes$); a jel mérete az erő nagyságát érzékelteti. Forgasd a vezetőt!</figcaption></figure>
+<script>
+Fig.make('#f-szog', { x: [-4.4, 4.4], y: [-2.95, 2.9], width: 540,
+  params: { a: { min: 0, max: 180, value: 60, step: 15, label: '\\alpha', unit: '°' } } }, (f, p) => {
+  const V = Fig.V, a = p.a, d = V.polar(1, a), n = V.polar(1, a + 90), O = [0, 0], Bl = 2.1;
+  for (const y of [-2.4, -1.2, 1.2, 2.4]) f.arrow([-4.3, y], [4.3, y], { color: 'blue', width: 1.2, opacity: 0.4, head: 8 });
+  f.line(V.mul(d, -2.6), V.mul(d, 2.6), { color: 'orange', width: 7, opacity: 0.45 });
+  f.arrow(V.mul(d, 1.7), V.mul(d, 2.6), { color: 'orange', width: 3 });
+  f.text(V.mul(d, 2.6), 'I', { anchor: V.add(d, V.mul(n, 0.6)), color: 'orange', bg: true });
+  const s = Math.sin(a * Math.PI / 180), c = Math.cos(a * Math.PI / 180);
+  const Bpar = V.mul(d, Bl * c);
+  if (s > 0.01 && Math.abs(c) > 0.01) {
+    f.arrow(O, Bpar, { color: 'teal', width: 2, dash: '6 4' });
+    f.arrow(Bpar, [Bl, 0], { color: 'purple', width: 2, dash: '6 4' });
+    f.text(V.mul(Bpar, 0.6), 'B_\\parallel', { anchor: n, color: 'teal', bg: true, offset: 9 });
+    f.text(V.lerp(Bpar, [Bl, 0], 0.5), 'B_\\perp', { anchor: c > 0 ? V.mul(d, 1) : V.mul(d, -1), color: 'purple', bg: true, offset: 9 });
+  }
+  f.arrow(O, [Bl, 0], { color: 'blue', width: 2.8 });
+  f.text([Bl, 0], '\\vec B', { anchor: 'se', color: 'blue', bg: true });
+  if (a > 0 && a < 180) f.angle(O, [1, 0], d, { label: '\\alpha', r: 0.6 });
+  const F = 0.5 * 2 * 0.2 * s;
+  const Pm = V.mul(d, c >= 0 ? -1.5 : 1.15);
+  if (s > 0.01) {
+    MZ.wire(f, Pm, -1, 0.14 + 0.28 * s, 'green');
+    f.text(Pm, '\\vec F', { anchor: V.mul(n, -1), color: 'green', bg: true, offset: f.px(0.14 + 0.28 * s) + 6 });
+  }
+  f.text([-4.3, -2.75], 'F = B I l \\sin\\alpha = ' + hu(F, 3) + '\\,\\mathrm{N}', { anchor: 'ne', size: 16, bg: true });
+});
+</script>
+
+<h3>Merre mutat az erő? A háromujj-szabály</h3>
+<div class="box law" data-title="Háromujj-szabály (jobbkéz-szabály az erőre)">
+<p>Tartsd a jobb kezed hüvelyk-, mutató- és középső ujját egymásra merőlegesen. Ha a <strong>hüvelykujj</strong> az áram irányába, a <strong>mutatóujj</strong> a mágneses indukció ($\vec B$, ferde vezetőnél $B_\perp$) irányába mutat, akkor a <strong>középső ujj</strong> mutatja az erő irányát (5. ábra).</p>
+</div>
+
+<figure class="fig" id="f-jobbkez"><figcaption>5. ábra. A háromujj-szabály térbeli rajza. A szürke lap egy vízszintes asztallap, ferdén felülről nézve; rajta fekszik a vezető (narancs), az indukcióvonalak (kék) az asztallappal párhuzamosak, alapállásban tőlünk el mutatnak. Az erő (zöld) merőleges az asztallapra; ha lefelé mutat, az asztallap alatti része szaggatott. A barna, áttetsző alak a jobb kéz vázlata: a tenyér az áram és a mező síkjában fekszik, a középső ujj a tenyér felől kihajlik. Fordítsd meg az áramot vagy a mezőt: az erő megfordul. Ha mindkettőt megfordítod, marad.</figcaption></figure>
+<script>
+Fig.make('#f-jobbkez', { x: [-4.6, 4.6], y: [-2.75, 2.95], width: 540,
+  params: { sI: { min: -1, max: 1, value: 1, step: 2, label: '\\text{áram}', format: v => v > 0 ? 'jobbra' : 'balra' },
+            sB: { min: -1, max: 1, value: 1, step: 2, label: '\\text{mező}', format: v => v > 0 ? 'tőlünk el' : 'felénk' } } }, (f, p) => {
+  const V = Fig.V, D = [0.62, 0.42];
+  const P = (x, z) => [x + D[0] * z, D[1] * z];
+  f.polygon([P(-3.1, -1.5), P(3.1, -1.5), P(3.1, 1.7), P(-3.1, 1.7)], { fill: 'gray', fillOpacity: 0.12, color: 'muted', width: 1 });
+  for (const x of [-2.5, -1.5, 1.5, 2.5]) {
+    const a = P(x, -1.35 * p.sB), b = P(x, 1.55 * p.sB);
+    f.arrow(p.sB > 0 ? a : P(x, 1.55), p.sB > 0 ? b : P(x, -1.35), { color: 'blue', width: 1.2, opacity: 0.5, head: 8 });
+  }
+  f.line(P(-3.1, 0), P(3.1, 0), { color: 'orange', width: 6, opacity: 0.45 });
+  const O = [0, 0], sF = p.sI * p.sB;
+  // sematikus jobb kéz: a tenyér az áram és a mező síkjában, a középső ujj a tenyér felől kihajlik
+  const uI = [p.sI, 0], uB = V.mul(D, p.sB), uF = [0, sF];
+  const at = (a, b, c) => V.add(V.add(V.mul(uI, a), V.mul(uB, b)), V.mul(uF, c));
+  f.group(() => {
+    const sk = { color: 'brown', fill: 'brown', width: 1.2 };
+    f.line(at(-0.45, -1.2, 0), at(-0.45, -2.1, 0), { color: 'brown', width: 26 });          // csukló
+    f.polygon([at(0.12, 0.12, 0), at(-0.95, 0.12, 0), at(-0.95, -1.3, 0), at(0.12, -1.3, 0)], sk); // tenyér
+    f.line(O, at(1.4, 0, 0), { color: 'brown', width: 15 });                                // hüvelykujj
+    f.line(O, at(0, 1.3, 0), { color: 'brown', width: 13 });                                // mutatóujj
+    f.line(O, at(0, 0, 1.3), { color: 'brown', width: 13 });                                // középső ujj
+    f.line(at(-0.4, 0, 0), at(-0.4, -0.05, 0.42), { color: 'brown', width: 12 });          // gyűrűsujj (behajlítva)
+    f.line(at(-0.72, -0.05, 0), at(-0.72, -0.1, 0.34), { color: 'brown', width: 11 });     // kisujj (behajlítva)
+  }, { opacity: 0.26 });
+  f.arrow(O, [2.2 * p.sI, 0], { color: 'orange', width: 3 });
+  f.text([2.2 * p.sI, 0], '\\text{hüvelykujj: } I', { anchor: p.sI > 0 ? 'se' : 'sw', color: 'orange', bg: true, size: 15 });
+  const Bt = V.mul(D, 1.75 * p.sB);
+  f.arrow(O, Bt, { color: 'blue', width: 3 });
+  f.text(Bt, '\\text{mutatóujj: } \\vec B', { anchor: p.sB > 0 ? 'ne' : 'sw', color: 'blue', bg: true, size: 15 });
+  if (sF > 0) f.arrow(O, [0, 2.0], { color: 'green', width: 3 });
+  else {                                   // lefelé: az asztallap alatti (takart) rész szaggatott
+    const yE = P(0, -1.5)[1];
+    f.line(O, [0, yE], { color: 'green', width: 3, dash: '5 4' });
+    f.arrow([0, yE], [0, -2.0], { color: 'green', width: 3 });
+  }
+  f.text([0, 2.0 * sF], '\\text{középső ujj: } \\vec F', { anchor: sF > 0 ? 'nw' : 'sw', color: 'green', bg: true, size: 15 });
+  f.point(O, { r: 3.5 });
+});
+</script>
+
+<div class="box warn" data-title="Gyakori hibák">
+<ul>
+<li><strong>„Az erő a mező irányába mutat.”</strong> Nem: az áramvezetőre ható mágneses erő mindig <em>merőleges</em> az indukcióvonalakra (és a vezetőre is). Ebben különbözik az elektromos mezőtől, ahol a pozitív töltésre ható erő a térerősség irányába mutat.</li>
+<li><strong>Bal kéz.</strong> Rajzolás közben a jobb kezünkben a toll – sokan ilyenkor a bal kezükkel mutatják az ujjszabályt, és ellenkező irányt kapnak. Mindig a jobb kezedet használd!</li>
+<li><strong>A szög.</strong> Az $\alpha$ a vezető (az áram) és az <em>indukcióvonalak</em> szöge – nem a vezető és a pólusfelület (vagy a mágnes szára) szöge, és nem a vezető és a vízszintes szöge. Ha a szöget a mezőre merőleges iránytól mérjük, a $\sin$ helyére $\cos$ kerül.</li>
+<li><strong>Két különböző szabály.</strong> A markolási szabály a <em>mező</em> irányát adja (hüvelyk: áram, behajlított ujjak: $\vec B$), a háromujj-szabály az <em>erőét</em> (hüvelyk: $I$ vagy $\vec v$, mutató: $\vec B$, középső: $\vec F$). Előbb mindig döntsd el, melyik kell!</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az áram mágneses mezője</h2>
+<h3>Egyenes vezető</h3>
+<p>Ørsted kísérlete óta tudjuk, hogy az áram maga is mágneses mezőt kelt. A hosszú, egyenes vezető indukcióvonalai a vezetőt körülvevő körök; irányukat a <a href="../L1/L1-elek-05-magnesesseg-elektromagnes.html">markolási szabály</a> (jobbkéz-szabály a mezőre) adja: ha a jobb kezed hüvelykujja az áram irányába mutat, behajlított ujjaid az indukcióvonalak irányába mutatnak. Mérésekből (és később, az egyetemen, elméletből is) kiderül, hogy az indukció nagysága egyenesen arányos az áramerősséggel, és fordítottan arányos a vezetőtől mért távolsággal:</p>
+<div class="box law" data-title="Hosszú egyenes vezető mágneses mezője">
+$$B = \frac{\mu_0}{2\pi}\cdot\frac{I}{r}, \qquad \mu_0 = 4\pi\cdot 10^{-7}\,\frac{\mathrm{T\cdot m}}{\mathrm{A}}.$$
+<p>Itt $r$ a vezetőtől mért távolság, $\mu_0$ a <strong>vákuum permeabilitása</strong> (mágneses állandó). Kényelmes alak: $B = 2\cdot 10^{-7}\unit{T\cdot m/A}\cdot\dfrac{I}{r}$.</p>
+</div>
+
+<figure class="fig" id="f-egyenes"><figcaption>6. ábra. A lapra merőleges, hosszú egyenes vezető mágneses mezője felülnézetben. Pozitív áram: felénk folyik ($\odot$), az indukcióvonalak az óramutató járásával ellentétesek. A vezetőtől távolodva a körök egyre ritkábbak. A piros nyíl a $\vec B$ vektor az $r$ távolságban lévő pontban; hossza arányos $B$ nagyságával.</figcaption></figure>
+<script>
+Fig.make('#f-egyenes', { x: [-4, 4], y: [-3, 3], width: 460, share: 'egy',
+  params: { I: { min: -20, max: 20, value: 10, step: 2, label: 'I', unit: 'A', format: v => huT(v, 0) },
+            r: { min: 2, max: 10, value: 5, step: 1, label: 'r', unit: 'cm' } } }, (f, p) => {
+  const V = Fig.V, O = [0, 0], s = Math.sign(p.I);
+  for (const R of [0.55, 0.9, 1.45, 2.3, 3.5]) {
+    f.circle(O, R, { color: 'blue', width: 1.2, opacity: 0.55 });
+    if (s) f.arc(O, R, s > 0 ? 80 : 100, s > 0 ? 100 : 80, { color: 'blue', width: 1.2, arrow: true, head: 8 });
+  }
+  MZ.wire(f, O, s, 0.24, 'orange');
+  const rp = 0.3 * p.r, P = V.polar(rp, -35);
+  f.line(O, P, { color: 'muted', width: 1.2, dash: '4 3' });
+  f.text(V.mul(P, 0.5), 'r', { anchor: 'ne', color: 'muted', bg: true });
+  f.point(P, { r: 3.5, color: 'red' });
+  const Bu = 20 * Math.abs(p.I) / p.r;                       // μT
+  if (s) {
+    const t = V.polar(Bu / 100, -35 + 90 * s);
+    f.arrow(P, V.add(P, t), { color: 'red', width: 2.6 });
+    f.text(V.add(P, t), '\\vec B', { anchor: V.norm(t), color: 'red', bg: true });
+  }
+  f.text([-3.9, -2.9], 'B = ' + hu(Bu, 0) + '\\,\\mu\\mathrm{T}', { anchor: 'ne', size: 16, bg: true });
+});
+</script>
+<figure class="fig" id="f-Br"><figcaption>7. ábra. Az egyenes vezető mágneses indukciója a távolság függvényében (a 6. ábra csúszkáival). A grafikon fordított arányosságot mutat: kétszer akkora távolságban fele akkora a mező. A szaggatott vonal a Föld mágneses mezője ($\approx 50\unit{\mu T}$).</figcaption></figure>
+<script>
+Fig.make('#f-Br', { x: [-1.6, 13.4], y: [-40, 300], width: 460, height: 260, share: 'egy' }, (f, p) => {
+  f.axes({ xticks: 2, yticks: 50, xlabel: 'r\\,(\\mathrm{cm})', ylabel: 'B\\,(\\mu\\mathrm{T})', xlabelAt: 'end', xrange: [0, 11], yrange: [0, 285] });
+  f.line([0, 50], [10.6, 50], { color: 'green', width: 1.4, dash: '6 4' });
+  f.text([10.6, 50], '\\text{Föld}', { anchor: 'n', color: 'green', size: 14 });
+  const I = Math.abs(p.I);
+  if (I > 0) {
+    f.plot(r => 20 * I / r, { domain: [Math.max(0.3, 20 * I / 270), 10.6], color: 'blue', width: 2.2 });
+    f.point([p.r, 20 * I / p.r], { color: 'red', r: 5 });
+  }
+});
+</script>
+
+<div class="box example" data-title="Ørsted iránytűje">
+<p>Egy észak–déli irányú vezeték $5{,}0\unit{cm}$-rel egy iránytű fölött halad, és $10\unit{A}$ folyik benne. A Föld mágneses mezőjének vízszintes összetevője itt $20\unit{\mu T}$. a) Mekkora a vezeték mágneses indukciója az iránytűnél? b) Mekkora szöggel tér ki az iránytű?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>a) $B_\text{v} = 2\cdot 10^{-7}\cdot\dfrac{10}{0{,}050}\unit{T} = 4{,}0\cdot 10^{-5}\unit{T} = 40\unit{\mu T}$ – kétszer akkora, mint a Föld mezőjének vízszintes összetevője!</p>
+<p>b) A vezeték mezője az iránytű helyén vízszintes, és merőleges a vezetékre, tehát kelet–nyugati irányú; a Földé észak felé mutat. A tű a két vektor eredőjének irányába áll be, amely az északi iránnyal $\theta$ szöget zár be:</p>
+$$\operatorname{tg}\theta = \frac{40\unit{\mu T}}{20\unit{\mu T}} = 2, \qquad \theta \approx 63^\circ.$$
+<p>A tű tehát nem fordul teljesen keresztbe, csak a két mező eredőjének irányába – ezért kell Ørsted kísérletéhez erős áram.</p>
+</details>
+</div>
+
+<h3>A tekercs mezője</h3>
+<p>Ha a huzalt sűrű menetekben feltekerjük, a menetek mezői a tekercs belsejében összeadódnak (8. ábra). Hosszú tekercs belsejében a mező <strong>homogén</strong>: mindenütt ugyanakkora és a tengellyel párhuzamos. Kívül a mező gyenge, és olyan, mint egy rúdmágnesé.</p>
+<div class="box law" data-title="Hosszú tekercs mágneses mezője">
+$$B = \mu_0\,\frac{N\cdot I}{l}$$
+<p>Itt $N$ a menetszám, $l$ a tekercs hossza; a képlet a tekercs belsejére érvényes, ha a tekercs sokkal hosszabb az átmérőjénél. A mező nem függ a tekercs keresztmetszetétől, csak az egységnyi hosszra jutó $N/l$ menetsűrűségtől. Az irányát a <a href="../L1/L1-elek-05-magnesesseg-elektromagnes.html">markolási szabály tekercsre</a> adja: ha behajlított ujjaid a menetekben folyó áram irányába mutatnak, a hüvelykujjad a tekercs belsejében a $\vec B$ irányába, az északi pólus felé mutat.</p>
+</div>
+
+<figure class="fig" id="f-tekercs"><figcaption>8. ábra. A tekercs hosszában kettévágva. Felül az áram felénk folyik a menetekben ($\odot$), alul tőlünk el ($\otimes$). A vezetők körkörös mezői belül összeadódnak, kívül nagyrészt kioltják egymást: belül erős, homogén a mező, kívül gyenge. A jobb vég az északi (É), a bal a déli (D) pólus.</figcaption></figure>
+<script>
+Fig.make('#f-tekercs', { x: [-5.6, 5.6], y: [-4.75, 4.75], width: 520 }, f => {
+  const W = [];
+  for (let i = 0; i <= 12; i++) { const x = -3 + 0.5 * i; W.push([x, 1, 1], [x, -1, -1]); }
+  const B = (x, y) => W.reduce((s, [a, b, I]) => { const dx = x - a, dy = y - b, r2 = dx * dx + dy * dy + 1e-6; return [s[0] - I * dy / r2, s[1] + I * dx / r2]; }, [0, 0]);
+  const o = { color: 'blue', width: 1.4, h: 0.02, steps: 5000, arrow: false };
+  const head = (pts, t, rev) => { const k = Math.max(1, Math.min(pts.length - 1, Math.floor(pts.length * t))); rev ? f._head(pts[k], pts[k - 1], { color: 'blue', head: 8 }) : f._head(pts[k - 1], pts[k], { color: 'blue', head: 8 }); };
+  // nyíl a visszatérő (külső) ágon: ahol a vonal kívül átmegy az x = 0-n, vagy ha nem, ahol |y| > 3
+  const retHead = (pts, rev) => {
+    let k = pts.findIndex((q, i) => i > 0 && Math.abs(q[1]) > 1.3 && Math.sign(q[0]) !== Math.sign(pts[i - 1][0]));
+    if (k < 0) k = pts.findIndex(q => Math.abs(q[1]) > 3);
+    if (k > 0) head(pts, k / pts.length + 1e-9, rev);
+  };
+  for (const y0 of [0, 0.25, -0.25, 0.5, -0.5]) {
+    const st = [-0.05, y0]; let n = 0;
+    const fw = f.fieldLine(B, st, Object.assign({ stop: q => (++n > 80 && Math.hypot(q[0] - st[0], q[1] - st[1]) < 0.03) }, o));
+    head(fw, 0.03);
+    const last = fw[fw.length - 1];
+    if (Math.hypot(last[0] - st[0], last[1] - st[1]) > 0.05) {          // nem záródott a képen belül
+      const bw = f.fieldLine(B, st, Object.assign({ dir: -1 }, o));
+      if (y0 !== 0) { retHead(fw); retHead(bw, true); }
+    } else retHead(fw);
+  }
+  for (const [x, y, s] of W) MZ.wire(f, [x, y], s, 0.13, 'brown');
+  f.text([3.55, 0.3], '\\text{É}', { anchor: 'ne', bg: true, size: 18 });
+  f.text([-3.55, 0.3], '\\text{D}', { anchor: 'nw', bg: true, size: 18 });
+  f.text([0, 1.25], '\\odot\\ \\text{felénk}', { anchor: 'n', size: 14, bg: true });
+  f.text([0, -1.25], '\\otimes\\ \\text{tőlünk el}', { anchor: 's', size: 14, bg: true });
+});
+</script>
+
+<p>Egy $25\unit{cm}$ hosszú, $500$ menetes tekercsben $2{,}0\unit{A}$ áram például $B = 4\pi\cdot 10^{-7}\cdot 500\cdot 2{,}0/0{,}25\unit{T} \approx 5{,}0\unit{mT}$ indukciót kelt – ez százszor akkora, mint a Föld mezője. A tekercsbe tett vasmag ezt a <a href="../L1/L1-elek-05-magnesesseg-elektromagnes.html">sokszorosára növeli</a> (elektromágnes); a fenti képlet csak vasmag nélkül érvényes.</p>
+
+<h3>Párhuzamos vezetők kölcsönhatása</h3>
+<p>Két párhuzamos, áramot vezető huzal mindegyike a másik mezejében van, ezért erővel hatnak egymásra. Az 1. vezető mezője a $d$ távolságban lévő 2. vezetőnél $B_1 = \dfrac{\mu_0}{2\pi}\cdot\dfrac{I_1}{d}$, és ez merőleges a 2. vezetőre. A 2. vezető $l$ hosszú szakaszára ható erő tehát $F = B_1 I_2 l$:</p>
+<div class="box law" data-title="Párhuzamos áramvezetők között ható erő">
+$$F = \frac{\mu_0}{2\pi}\cdot\frac{I_1 I_2}{d}\cdot l$$
+<p><strong>Az egyirányú áramok vonzzák, az ellentétes irányúak taszítják egymást.</strong> A két vezetőre ható erő Newton III. törvényének megfelelően egyenlő nagyságú és ellentétes irányú.</p>
+</div>
+
+<figure class="fig" id="f-parhuzamos"><figcaption>9. ábra. Két párhuzamos vezető keresztmetszete ($I_1 = 10\unit{A}$, felénk). A kék szaggatott kör az 1. vezető egyik indukcióvonala, amely a 2. vezetőn megy át; ott $\vec B_1$ felfelé mutat. A háromujj-szabály szerint a 2. vezetőre ható erő (zöld) egyirányú áramoknál az 1. felé mutat, ellentéteseknél tőle el. Az 1. vezetőre ugyanekkora, ellentétes erő hat.</figcaption></figure>
+<script>
+Fig.make('#f-parhuzamos', { x: [-4.9, 4.9], y: [-2.8, 2.8], width: 540,
+  params: { I2: { min: -10, max: 10, value: 10, step: 1, label: 'I_2', unit: 'A', format: v => huT(v, 0) },
+            d: { min: 2, max: 6, value: 4, step: 1, label: 'd', unit: 'cm' } } }, (f, p) => {
+  const V = Fig.V, D = 1.2 * p.d, A = [-D / 2, 0], C = [D / 2, 0], r = 0.26;
+  f.clip({ rect: [[-4.9, -2.8], 9.8, 5.6] }, () => f.circle(A, D, { color: 'blue', width: 1.3, dash: '6 4', opacity: 0.7 }));
+  f.arrow(C, V.add(C, [0, 1.3]), { color: 'blue', width: 2.4 });
+  f.text(V.add(C, [0, 1.3]), '\\vec B_1', { anchor: 'e', color: 'blue', bg: true });
+  const Fl = 2e-7 * 10 * p.I2 / (p.d / 100);            // N/m, + : vonzás
+  if (p.I2 !== 0) {
+    const att = Fl > 0, s = att ? -1 : 1;               // s: a 2. vezetőre ható erő iránya (x)
+    const L = 0.84 * Math.abs(Fl) / 1e-3;                 // egységes lépték: 1 mN/m (d = 2 cm, 10 A) befér a résbe
+    f.arrow(V.add(C, [s * r, 0]), V.add(C, [s * (r + L), 0]), { color: 'green', width: 2.6 });
+    f.arrow(V.add(A, [-s * r, 0]), V.add(A, [-s * (r + L), 0]), { color: 'green', width: 2.6 });
+    if (att) {
+      f.text(V.add(C, [-(r + L / 2), 0]), '\\vec F_2', { anchor: 'n', color: 'green', bg: true, offset: 6 });
+      f.text(V.add(A, [r + L / 2, 0]), '\\vec F_1', { anchor: 'n', color: 'green', bg: true, offset: 6 });
+    } else {
+      f.text(V.add(C, [r + L, 0]), '\\vec F_2', { anchor: 'e', color: 'green', bg: true, offset: 7 });
+      f.text(V.add(A, [-(r + L), 0]), '\\vec F_1', { anchor: 'w', color: 'green', bg: true, offset: 7 });
+    }
+  }
+  MZ.wire(f, A, 1, r, 'orange');
+  MZ.wire(f, C, Math.sign(p.I2), r, 'orange');
+  f.text(A, '1', { anchor: 's', offset: 22, size: 15, bg: true });
+  f.text(C, '2', { anchor: 's', offset: 22, size: 15, bg: true });
+  const msg = p.I2 === 0 ? '\\text{nincs erő}' : (Fl > 0 ? '\\text{vonzás}' : '\\text{taszítás}');
+  f.text([0, -2.65], '\\dfrac{F}{l} = ' + hu(Math.abs(Fl) * 1000, 2) + '\\,\\mathrm{\\dfrac{mN}{m}}\\quad ' + msg, { anchor: 'n', size: 15, bg: true });
+});
+</script>
+
+<div class="box example" data-title="Rövidzárlat a hosszabbítóban">
+<p>A hosszabbító kábelben a két ér egymástól $5{,}0\unit{mm}$-re fut, és bennük ellentétes irányban folyik az áram. Mekkora erő hat az erek $1\unit{m}$ hosszú szakaszára a) $10\unit{A}$ áramnál, b) rövidzárlatkor, a biztosíték kioldása előtti pillanatban, $1000\unit{A}$-nél?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>a) $\dfrac{F}{l} = 2\cdot 10^{-7}\cdot\dfrac{10\cdot 10}{0{,}0050}\unit{N/m} = 4{,}0\cdot 10^{-3}\unit{N/m}$ – észrevehetetlenül kicsi taszítás.</p>
+<p>b) Az erő az áramok szorzatával arányos: százszoros áramnál $100^2 = 10\,000$-szeres, $40\unit{N/m}$. Ezért kell az erőművek és alállomások gyűjtősínjeit erősen rögzíteni: zárlatkor a nagy áramok szét is téphetik őket.</p>
+</details>
+</div>
+<div class="box history"><p><strong>Az amper régi definíciója.</strong> 2019-ig az ampert éppen ezzel az erővel definiálták: $1\unit{A}$ az az áram, amely két, egymástól $1\unit{m}$-re lévő, végtelen hosszú, párhuzamos vezetőben folyva méterenként $2\cdot 10^{-7}\unit{N}$ erőt hoz létre. Ezért volt $\mu_0$ értéke pontosan $4\pi\cdot 10^{-7}\unit{T\cdot m/A}$. Ma az ampert az elemi töltés rögzített értékével definiálják, és $\mu_0$ értéke ehhez a számhoz csak nagyon pontosan közeli, mérési eredmény.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Mozgó töltés a mágneses mezőben: a Lorentz-erő</h2>
+<p>A vezetőben a <a href="L2-elek-04-egyenaramu-halozatok.html">töltéshordozók sodródnak</a>. Ha a mágneses mező erőt fejt ki a vezetőre, akkor valójában a benne mozgó töltésekre hat, és azok adják át az erőt a fémnek. Számoljuk ki, mekkora erő jut egyetlen töltésre!</p>
+<figure class="fig" id="f-sodrodas"><figcaption>10. ábra. A mezőre merőleges, $l$ hosszú vezetőszakasz felülnézetben; a mező a lap síkjába befelé mutat ($\otimes$). A benne $\vec v$ sebességgel sodródó $N$ pozitív töltéshordozó mindegyikére $q v B$ nagyságú erő hat (kis zöld nyilak); ezek összege a vezetőre ható $F = B I l$ erő (nagy zöld nyíl). (Fémben elektronok sodródnak az árammal szemben; a negatív töltésre fordított erő ugyanabba az irányba mutat.)</figcaption></figure>
+<script>
+Fig.make('#f-sodrodas', { x: [-4.6, 4.6], y: [-2.5, 3.3], width: 540 }, f => {
+  const V = Fig.V, h = 1.0;
+  f.fieldGrid(-4, 4, -2.2, -2.2, 1, 'cross', { r: 0.12 });
+  f.fieldGrid(-4, -1, 1.7, 2.7, 1, 'cross', { r: 0.12 });
+  f.fieldGrid(1, 4, 1.7, 2.7, 1, 'cross', { r: 0.12 });
+  f.rect([-3.8, -h], 7.6, 2 * h, { color: 'orange', width: 1.5, fill: 'orange', fillOpacity: 0.12 });
+  for (let i = 0; i < 7; i++) {
+    const p = [-3.0 + i, (i % 2 ? 0.1 : -0.1) - 0.3];
+    f.arrow(V.add(p, [0.17, 0]), V.add(p, [0.7, 0]), { color: 'blue', width: 1.8, head: 7 });
+    f.arrow(V.add(p, [0, 0.17]), V.add(p, [0, 0.75]), { color: 'green', width: 1.8, head: 7 });
+    f.charge(p, '+', { r: 0.15 });
+  }
+  f.text([-3.0, -0.4], 'q', { anchor: 'w', color: 'red', size: 14, offset: 12 });
+  f.text([-2.57, -0.4], '\\vec v', { anchor: 's', color: 'blue', size: 14, offset: 4 });
+  f.text([-3.0, 0.35], 'q v B', { anchor: 'n', color: 'green', size: 14 });
+  f.arrow([0, h], [0, 2.7], { color: 'green', width: 3 });
+  f.text([0, 2.7], '\\vec F = B I l', { anchor: 'n', color: 'green', bg: true });
+  f.arrow([-4.4, 0], [-3.85, 0], { color: 'orange', width: 2.4, head: 8 });
+  f.text([-4.4, 0], 'I', { anchor: 'n', color: 'orange' });
+  f.dim([-3.8, -1.4], [3.8, -1.4], 'l', { offset: 0, labelAt: 's', bg: true });
+});
+</script>
+<p>Legyen a mezőre merőleges, $l$ hosszú vezetőszakaszban $N$ darab, egyenként $q$ töltésű részecske, amelyek $v$ sebességgel sodródnak (10. ábra). A szakaszon $t = l/v$ idő alatt haladnak át, ezalatt a keresztmetszeten $N q$ töltés halad át, így az áramerősség</p>
+$$I = \frac{\Delta Q}{\Delta t} = \frac{N q}{l/v} = \frac{N q v}{l}.$$
+<p>A vezetőre ható erő $F = B I l = B\cdot\dfrac{N q v}{l}\cdot l = N\cdot q v B$. Ez $N$ részecske között oszlik meg, egyre $q v B$ jut.</p>
+
+<div class="box law" data-title="A Lorentz-erő">
+<p>A $B$ indukciójú mágneses mezőben $v$ sebességgel mozgó $q$ töltésre ható erő nagysága</p>
+$$F = q\cdot v\cdot B\cdot\sin\alpha,$$
+<p>ahol $\alpha$ a sebesség és $\vec B$ szöge. Az erő merőleges a sebességre és $\vec B$-re is. Iránya <strong>pozitív töltésre</strong> a háromujj-szabályból adódik (hüvelykujj: $\vec v$, mutatóujj: $\vec B$, középső ujj: $\vec F$), <strong>negatív töltésre</strong> (például elektronra) éppen ellentétes. Álló töltésre, és a mezővel párhuzamosan mozgó töltésre nem hat mágneses erő.</p>
+</div>
+<p>A képletben $q$ a töltés nagysága (előjel nélkül); az előjel csak az irányt dönti el. Az erőt Hendrik Antoon Lorentz holland fizikusról nevezték el.</p>
+
+<div class="box warn" data-title="A mágneses erő nem változtatja a sebesség nagyságát, csak az irányát">
+<p>A Lorentz-erő mindig merőleges a sebességre, ezért a <a href="L2-mech-11-munka-energia.html">munkája</a> nulla: $W = F s\cos 90^\circ = 0$. A munkatétel szerint a részecske mozgási energiája, így a <strong>sebességének nagysága sem változik</strong>, csak az iránya. A mágneses mezővel tehát a részecske sebességének nagyságát (mozgási energiáját) nem lehet növelni – ehhez elektromos mező kell. Gyorsulása viszont van: a sebességvektor iránya változik, ez a <a href="L2-mech-08-korozgas-kinematika.html">centripetális gyorsulás</a>. Az elektromos erő ezzel szemben a töltés álló helyzetében is hat, és munkát végezhet.</p>
+</div>
+
+<h3>Az elektronsugár eltérítése</h3>
+<p>Az elektronágyúban (izzó katód és a vele szemben lévő, lyukas anód) az elektronokat $U$ feszültség gyorsítja. Az <a href="L2-elek-02-elektromos-mezo-potencial.html">elektromos mező munkája</a> $e U$, ebből lesz a mozgási energia: $\tfrac12 m v^2 = e U$, tehát $v = \sqrt{2 e U/m}$. Az ágyúból kilépő sugár egy rövid mágneses mezőn halad át, majd az ernyőre csapódik (11. ábra).</p>
+
+<figure class="fig" id="f-sugar"><figcaption>11. ábra. Elektronsugár eltérítése oldalnézetben (léptékhelyesen: a mező $5\unit{cm}$ hosszú, az ernyő $20\unit{cm}$-re van a mező elejétől). Pozitív $B$: a mező a lap síkjába befelé mutat ($\otimes$). A háromujj-szabály pozitív töltésre felfelé mutató erőt adna, az elektron negatív, ezért lefelé térül el. A mezőben a pálya körív, utána egyenes. Változtasd a mezőt és a gyorsítófeszültséget!</figcaption></figure>
+<script>
+Fig.make('#f-sugar', { x: [-4.1, 11.0], y: [-4.75, 4.2], width: 600,
+  params: { B: { min: -1.5, max: 1.5, value: 0.5, step: 0.1, label: 'B', unit: 'mT', format: v => huT(v, 1) },
+            U: { min: 500, max: 3000, value: 2000, step: 100, label: 'U', unit: 'V' } } }, (f, p) => {
+  const V = Fig.V, e = 1.6e-19, me = 9.11e-31, Lf = 2.5, Xs = 10, Y = 3.6;   // 1 egység = 2 cm
+  const v = Math.sqrt(2 * e * p.U / me);
+  f.rect([0, -Y], Lf, 2 * Y, { fill: 'blue', fillOpacity: 0.08, color: 'blue', width: 1, dash: '4 3' });
+  if (p.B !== 0) for (let x = 0.42; x < Lf; x += 0.83) for (let y = -3.2; y <= 3.25; y += 0.8) {
+    if (Math.abs(y) < 0.3) continue;
+    MZ.wire(f, [x, y], p.B > 0 ? -1 : 1, 0.13, 'muted');
+  }
+  f.rect([-3.5, -0.45], 1.8, 0.9, { fill: 'gray', fillOpacity: 0.35, width: 1.4 });
+  f.text([-2.6, -0.45], '\\text{elektronágyú}', { anchor: 's', size: 14 });
+  f.line([Xs, -Y], [Xs, Y], { color: 'green', width: 5 });
+  f.text([Xs, Y], '\\text{ernyő}', { anchor: 'n', size: 14, color: 'green' });
+  let pts = [[-1.7, 0], [0, 0]], msg;
+  const tex = 'v = ' + sci(v, 2) + '\\,\\mathrm{m/s}';
+  if (p.B === 0) { pts.push([Xs, 0]); msg = tex + ',\\ \\text{nincs eltérülés}'; }
+  else {
+    const sd = p.B > 0 ? -1 : 1, rm = me * v / (e * Math.abs(p.B) * 1e-3), r = rm * 50;
+    const th = r > Lf ? Math.asin(Lf / r) : Math.PI;
+    for (let i = 1; i <= 40; i++) { const t = th * i / 40; pts.push([r * Math.sin(t), sd * r * (1 - Math.cos(t))]); }
+    const E = pts[pts.length - 1];
+    let ys = null;
+    if (r > Lf) {
+      ys = E[1] + sd * Math.tan(th) * (Xs - Lf);
+      if (Math.abs(ys) <= Y) pts.push([Xs, ys]);
+      else { const xe = Lf + (Y - Math.abs(E[1])) / Math.tan(th); pts.push([xe, sd * Y]); ys = null; }
+    } else pts.push([-1.5, E[1]]);
+    msg = tex + ',\\ r = ' + hu(rm * 100, 1) + '\\,\\mathrm{cm},\\ ' + (ys != null ? 'y_\\text{ernyő} = ' + hu(ys * 2, 1) + '\\,\\mathrm{cm}' : '\\text{nem éri el az ernyőt}');
+    if (Math.abs(p.B) > 0) {
+      f.arrow([0.15, 0], [0.15, sd * 1.1], { color: 'red', width: 2.4 });
+      f.text([0.15, sd * 1.1], '\\vec F', { anchor: sd > 0 ? 'ne' : 'se', color: 'red', bg: true });
+    }
+  }
+  f.clip({ rect: [[-4.1, -Y], 15.1, 2 * Y] }, () => f.polyline(pts, { color: 'blue', width: 2.4 }));
+  f.arrow([-1.7, 0.55], [-0.6, 0.55], { color: 'blue', width: 2.2 });
+  f.text([-0.6, 0.55], '\\vec v', { anchor: 'n', color: 'blue' });
+  f.text([-4.0, -4.15], msg, { anchor: 'e', size: 15 });
+});
+</script>
+
+<div class="box example" data-title="Elektron a mágneses mezőben">
+<p>Egy elektront $2000\unit{V}$ feszültség gyorsít, majd az indukcióvonalakra merőlegesen belép egy $1{,}0\unit{mT}$ indukciójú mezőbe. a) Mekkora a sebessége? b) Mekkora erő hat rá a mezőben? Hasonlítsd össze a nehézségi erővel! ($e = 1{,}60\cdot 10^{-19}\unit{C}$, $m_\text{e} = 9{,}11\cdot 10^{-31}\unit{kg}$.)</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>a) $\tfrac12 m v^2 = e U$-ból</p>
+$$\begin{aligned} v &amp;= \sqrt{\frac{2 e U}{m}} = \sqrt{\frac{2\cdot 1{,}60\cdot 10^{-19}\cdot 2000}{9{,}11\cdot 10^{-31}}}\unit{m/s} \\ &amp;\approx 2{,}65\cdot 10^{7}\unit{m/s},\end{aligned}$$
+<p>a fénysebesség majdnem tizede.</p>
+<p>b) $F = e v B = 1{,}60\cdot 10^{-19}\cdot 2{,}65\cdot 10^{7}\cdot 1{,}0\cdot 10^{-3}\unit{N} \approx 4{,}2\cdot 10^{-15}\unit{N}$. A nehézségi erő $m g = 9{,}11\cdot 10^{-31}\cdot 9{,}81\unit{N} \approx 8{,}9\cdot 10^{-30}\unit{N}$, kb. $5\cdot 10^{14}$-szer kisebb. Elektronoknál és ionoknál a nehézségi erőt ezért mindig elhanyagoljuk.</p>
+</details>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Körpálya mágneses mezőben</h2>
+<p>Lépjen be egy $q$ töltésű, $m$ tömegű részecske $v$ sebességgel, az indukcióvonalakra merőlegesen egy homogén mágneses mezőbe. A Lorentz-erő nagysága állandó ($q v B$, mert $v$ nem változik), és mindig merőleges a sebességre. Ez pontosan az <a href="L2-mech-08-korozgas-kinematika.html">egyenletes körmozgás</a> feltétele: a Lorentz-erő a centripetális erő. A <a href="L2-mech-09-korozgas-dinamika.html">körmozgás dinamikai feltétele</a>:</p>
+$$q v B = m\,\frac{v^2}{r}.$$
+<div class="box law" data-title="Töltött részecske körpályája">
+$$r = \frac{m v}{q B}, \qquad T = \frac{2\pi r}{v} = \frac{2\pi m}{q B}.$$
+<p>A pálya sugara arányos a részecske sebességével és tömegével, és fordítottan arányos a töltésével és a mágneses indukcióval. A <strong>periódusidő nem függ a sebességtől</strong>: a gyorsabb részecske nagyobb kört ír le, de ugyanannyi idő alatt.</p>
+</div>
+
+<figure class="fig" id="f-korpalya"><figcaption>12. ábra. Pozitív részecske körpályája a lap síkjába befelé mutató ($\otimes$) homogén mágneses mezőben (lépték: a rács $4\unit{cm}$-es). A részecske az alsó pontban jobbra halad ($\vec v$, kék); a Lorentz-erő (piros) a kör középpontja felé mutat. Hasonlítsd össze a protont ($m_\text{p}$, $e$), a deuteront ($2 m_\text{p}$, $e$) és az alfa-részecskét ($4 m_\text{p}$, $2e$)! A nagy körök kilógnak az ábrából.</figcaption></figure>
+<script>
+Fig.make('#f-korpalya', { x: [-5.2, 5.2], y: [-3.4, 3.5], width: 520,
+  params: { k: { min: 0, max: 2, value: 0, step: 1, label: '\\text{részecske}', format: v => ['proton', 'deuteron', 'alfa'][v] },
+            v: { min: 0.5, max: 3, value: 2, step: 0.25, label: 'v', unit: '·10⁶ m/s', format: v => huT(v, 2) },
+            B: { min: 0.1, max: 0.5, value: 0.2, step: 0.05, label: 'B', unit: 'T', format: v => huT(v, 2) } } }, (f, p) => {
+  const V = Fig.V, e = 1.6e-19, mp = 1.67e-27;
+  const m = [mp, 3.34e-27, 6.64e-27][p.k], q = [e, e, 2 * e][p.k];
+  const rm = m * p.v * 1e6 / (q * p.B), r = rm * 25, T = 2 * Math.PI * m / (q * p.B);   // 1 egység = 4 cm
+  const E = [0, -2.9], C = [0, -2.9 + r], Mr = V.add(C, V.polar(r / 2, 210));
+  for (let x = -4.8; x <= 4.85; x += 1) for (let y = -2.35; y <= 2.7; y += 1)
+    if (Math.hypot(x + 0.5 - Mr[0], y - Mr[1]) > 0.45 && Math.hypot(x + 0.5 - C[0], y - C[1]) > 0.2) MZ.wire(f, [x + 0.5, y], -1, 0.1, 'muted');
+  f.clip({ rect: [[-5.2, -3.4], 10.4, 6.9] }, () => {
+    f.circle(C, r, { color: 'orange', width: 2.2 });
+    f.line(C, V.add(C, V.polar(r, 210)), { color: 'muted', width: 1.2, dash: '4 3' });
+  });
+  if (C[1] < 3.3) f.point(C, { r: 3 });
+  if (Mr[0] > -4.9 && Mr[1] < 3.1) f.text(Mr, 'r', { anchor: 'nw', bg: true });
+  f.arrow(E, [1.5, -2.9], { color: 'blue', width: 2.6 });
+  f.text([1.5, -2.9], '\\vec v', { anchor: 'e', color: 'blue', bg: true });
+  const Ft = [0, -2.9 + Math.min(1.1, 0.6 * r)];
+  f.arrow(E, Ft, { color: 'red', width: 2.6 });
+  f.text(Ft, '\\vec F', { anchor: 'e', color: 'red', bg: true });
+  f.charge(E, '+', { r: 0.16 });
+  f.text([-5.1, 3.4], 'r = ' + hu(rm * 100, 1) + '\\,\\mathrm{cm},\\quad T = ' + hu(T * 1e9, 0) + '\\,\\mathrm{ns}', { anchor: 'se', size: 16, bg: true });
+});
+</script>
+
+<div class="box example" data-title="Proton, deuteron és alfa-részecske">
+<p>Egy proton $2{,}0\cdot 10^{6}\unit{m/s}$ sebességgel, merőlegesen lép be egy $0{,}20\unit{T}$ indukciójú mezőbe. a) Mekkora sugarú körön mozog, és mennyi idő alatt tesz meg egy kört? b) Mekkora a sugár, ha ugyanilyen sebességű deuteron (a nehézhidrogén atommagja, egy proton és egy neutron) vagy alfa-részecske (héliumatommag) érkezik? ($m_\text{p} = 1{,}67\cdot 10^{-27}\unit{kg}$; a deuteron tömege $2 m_\text{p}$, töltése $e$; az alfa-részecskéé $4 m_\text{p}$ és $2e$.)</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>a) $r = \dfrac{m v}{q B} = \dfrac{1{,}67\cdot 10^{-27}\cdot 2{,}0\cdot 10^{6}}{1{,}60\cdot 10^{-19}\cdot 0{,}20}\unit{m} \approx 0{,}104\unit{m} = 10{,}4\unit{cm}$, és $T = \dfrac{2\pi m}{q B} = \dfrac{2\pi\cdot 1{,}67\cdot 10^{-27}}{1{,}60\cdot 10^{-19}\cdot 0{,}20}\unit{s} \approx 3{,}3\cdot 10^{-7}\unit{s}$.</p>
+<p>b) A deuteronnál $m/q$ kétszeres, így $r \approx 20{,}9\unit{cm}$. Az alfa-részecskénél $m/q = 4 m_\text{p}/(2e)$ szintén kétszeres: ugyanakkora sebességnél ugyanakkora körön mozog, mint a deuteron! A mágneses mező csak az $m/q$ hányadost „látja”.</p>
+</details>
+</div>
+
+<h3>A tömegspektrográf</h3>
+<div class="box def" data-title="Izotópok, tömegszám, atomi tömegegység">
+<p>Ugyanannak az elemnek az <a href="../L1/L1-elek-01-elektromos-toltes.html">atommagjában</a> mindig ugyanannyi proton van, de a neutronok száma eltérhet. Az ilyen, csak tömegükben különböző atomokat az elem <strong>izotópjainak</strong> nevezzük. A vegyjel bal felső indexe a <strong>tömegszám</strong>, a protonok és neutronok együttes száma: a $^{20}\mathrm{Ne}$-ban 10 proton és 10 neutron, a $^{22}\mathrm{Ne}$-ban 10 proton és 12 neutron van. A jobb felső $^{+}$ jel <strong>egyszeresen pozitív iont</strong> jelöl: az atomnak eggyel kevesebb elektronja van, töltése $+e$ (pl. $^{20}\mathrm{Ne}^{+}$).</p>
+<p>Az atomok tömegét gyakran <strong>atomi tömegegységben</strong> (u) adjuk meg: $1\unit{u} = 1{,}66\cdot 10^{-27}\unit{kg}$, ez nagyjából egy proton vagy egy neutron tömege. Így egy atom tömege u-ban közel a tömegszámával egyenlő (a $^{20}\mathrm{Ne}$-é $19{,}99\unit{u}$).</p>
+</div>
+<p>A körpálya sugara az $m/q$ hányadostól függ – ezen alapul az atomok és molekulák tömegének legpontosabb mérése. A <strong>tömegspektrográfban</strong> a vizsgált anyag atomjait egyszeresen pozitív ionokká alakítják, $U$ feszültséggel felgyorsítják, majd homogén mágneses mezőbe vezetik (13. ábra). Az ionok egy félkört írnak le, és a belépési réstől $2r$ távolságban egy detektorba csapódnak. A gyorsítás után $\tfrac12 m v^2 = q U$, így $v = \sqrt{2 q U/m}$, és</p>
+$$r = \frac{m v}{q B} = \frac{1}{B}\sqrt{\frac{2 m U}{q}}.$$
+<p>Azonos töltésű ionok közül a nehezebbek nagyobb ívben mozognak: a különböző tömegű ionok szétválnak.</p>
+
+<figure class="fig" id="f-spektro"><figcaption>13. ábra. Tömegspektrográf elvi vázlata (léptékhelyesen, a rács $4\unit{cm}$-es). Az egyszeresen pozitív neonionok az ionforrásból indulnak, $U$ feszültség gyorsítja őket, majd a résen át a felénk mutató ($\odot$) mágneses mezőbe lépnek. A $^{20}\mathrm{Ne}$ (piros) és a $^{22}\mathrm{Ne}$ (kék) izotóp ionjai két különböző helyen érik el a detektort.</figcaption></figure>
+<script>
+Fig.make('#f-spektro', { x: [-2.6, 9.6], y: [-3.1, 4.65], width: 560,
+  params: { U: { min: 500, max: 1500, value: 1000, step: 100, label: 'U', unit: 'V' },
+            B: { min: 0.2, max: 0.4, value: 0.2, step: 0.02, label: 'B', unit: 'T', format: v => huT(v, 2) } } }, (f, p) => {
+  const e = 1.6e-19, u = 1.66e-27;                         // 1 egység = 4 cm
+  f.rect([-0.8, 0], 8.6, 4.55, { fill: 'blue', fillOpacity: 0.07, color: 'blue', width: 1, dash: '4 3' });
+  for (let x = -0.3; x < 7.7; x += 1) for (let y = 0.5; y < 4.1; y += 1) MZ.wire(f, [x, y], 1, 0.1, 'muted');
+  f.line([0.25, 0], [7.8, 0], { color: 'gray', width: 6 });
+  f.line([-0.8, 0], [-0.25, 0], { color: 'gray', width: 6 });
+  f.text([7.8, 0], '\\text{detektor}', { anchor: 'e', size: 14, offset: 8 });
+  f.rect([-0.6, -2.95], 1.2, 0.55, { fill: 'gray', fillOpacity: 0.35, width: 1.4 });
+  f.text([0.6, -2.67], '\\text{ionforrás}', { anchor: 'e', size: 14 });
+  f.line([-1.1, -1.95], [-0.15, -1.95], { width: 3 }); f.line([0.15, -1.95], [1.1, -1.95], { width: 3 });
+  f.line([-1.1, -0.85], [-0.15, -0.85], { width: 3 }); f.line([0.15, -0.85], [1.1, -0.85], { width: 3 });
+  f.text([-1.1, -1.95], '+', { anchor: 'w', size: 16 });
+  f.text([-1.1, -0.85], '-', { anchor: 'w', size: 16 });
+  f.text([1.1, -1.4], 'U', { anchor: 'e', size: 16 });
+  f.line([0, -2.4], [0, 0], { color: 'purple', width: 2.2 });
+  const iso = [[19.99, 'red', '^{20}\\mathrm{Ne}', 'sw'], [21.99, 'blue', '^{22}\\mathrm{Ne}', 'se']], out = [];
+  for (const [A, c, nm, an] of iso) {
+    const rm = Math.sqrt(2 * A * u * p.U / e) / p.B, r = rm * 25, pts = [];
+    for (let i = 0; i <= 60; i++) { const t = Math.PI * (1 - i / 60); pts.push([r + r * Math.cos(t), r * Math.sin(t)]); }
+    f.polyline(pts, { color: c, width: 2 });
+    f.point([2 * r, 0], { color: c, r: 4.5 });
+    f.text([2 * r, -0.12], nm, { anchor: an, color: c, size: 14 });
+    out.push(2 * rm * 100);
+  }
+  f.text([-0.7, 4.47], '2r_{20} = ' + hu(out[0], 2) + '\\,\\mathrm{cm},\\ 2r_{22} = ' + hu(out[1], 2) + '\\,\\mathrm{cm}', { anchor: 'se', size: 15, bg: true });
+});
+</script>
+
+<div class="box example" data-title="A neon izotópjai">
+<p>A 13. ábra spektrográfjában $U = 1000\unit{V}$, $B = 0{,}20\unit{T}$. Milyen messze csapódnak be a résen át belépő $^{20}\mathrm{Ne}^{+}$ ($m = 19{,}99\unit{u}$) és $^{22}\mathrm{Ne}^{+}$ ($m = 21{,}99\unit{u}$) ionok? ($1\unit{u} = 1{,}66\cdot 10^{-27}\unit{kg}$, $q = e$.)</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>A $^{20}\mathrm{Ne}$ tömege $m = 19{,}99\cdot 1{,}66\cdot 10^{-27}\unit{kg} = 3{,}32\cdot 10^{-26}\unit{kg}$, így</p>
+$$\begin{aligned} r_{20} &amp;= \frac{1}{0{,}20}\sqrt{\frac{2\cdot 3{,}32\cdot 10^{-26}\cdot 1000}{1{,}60\cdot 10^{-19}}}\unit{m} \\ &amp;\approx 0{,}102\unit{m}. \end{aligned}$$
+<p>A sugár a tömeg négyzetgyökével arányos: $r_{22} = r_{20}\sqrt{21{,}99/19{,}99} \approx 0{,}107\unit{m}$. A becsapódási helyek a réstől $2r$-re vannak: $20{,}4\unit{cm}$ és $21{,}4\unit{cm}$, tehát kb. $1\unit{cm}$-re egymástól. J. J. Thomson 1913-ban éppen a neonnál mutatta ki először, hogy egy elem atomjainak különböző tömegük lehet.</p>
+</details>
+</div>
+
+<div class="box note"><p><strong>Sebességszűrő.</strong> Ha az ionok sebessége nem egyforma, a belépés előtt egy sebességszűrőn vezetik át őket, ahol egymásra merőleges elektromos és mágneses mező van. Az elektromos erő ($qE$) és a Lorentz-erő ($qvB$) ellentétes irányú; a részecske csak akkor halad egyenesen át, ha a kettő egyenlő: $qE = qvB$, azaz $v = E/B$. A többi részecske eltérül, és fennakad a kilépő résen.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az egyenáramú elektromotor</h2>
+<p>Az <a href="../L1/L1-elek-05-magnesesseg-elektromagnes.html">elektromotor elvét</a> már ismered: a mágneses mezőben forgatható keret két szárára ellentétes irányú erő hat, és ezek forgatják a keretet. Most kiszámoljuk a <a href="L2-mech-13-merev-test-egyensuly.html">forgatónyomatékot</a>. Legyen a téglalap alakú keret tengellyel párhuzamos szárainak hossza $l$, a szárak távolsága $d$, és a keretben $I$ áram folyjon. A szárak merőlegesek a mezőre, így mindkettőre $F = B I l$ erő hat, a mezőre merőlegesen, ellentétes irányban.</p>
+<p>Ha a keret síkja $\varphi$ szöget zár be az indukcióvonalakkal, akkor egy-egy erő hatásvonalának távolsága a tengelytől (az erőkar) $k = \tfrac{d}{2}\cos\varphi$ (14. ábra). A két erő ugyanabba az irányba forgat, így a forgatónyomaték $M = 2\cdot B I l\cdot\tfrac{d}{2}\cos\varphi = B I\,(l d)\cos\varphi$. Itt $l d = A$ a keret területe; $N$ menetes tekercsnél minden menetre ugyanekkora nyomaték jut:</p>
+<div class="box law" data-title="A mágneses mezőben lévő áramjárta tekercs forgatónyomatéka">
+$$M = N\cdot B\cdot I\cdot A\cdot\cos\varphi$$
+<p>Itt $A$ a tekercs (egy menetének) területe, $\varphi$ a tekercs síkja és az indukcióvonalak szöge. A nyomaték akkor a legnagyobb ($N B I A$), ha a tekercs síkja párhuzamos a mezővel, és nulla (holtpont), ha merőleges rá.</p>
+</div>
+
+<figure class="fig" id="f-motor"><figcaption>14. ábra. Az elektromotor kerete felülnézetből, a forgástengely irányából ($N = 100$, $B = 0{,}5\unit{T}$, $I = 2\unit{A}$, $A = 20\unit{cm^2}$). A két kör a keret két szára, a zöld nyilak a rájuk ható erők. Az erők iránya mindig ugyanaz (merőleges a mezőre), de az erőkar ($k$) a keret elfordulásával változik. A kommutátor a holtpontnál megfordítja az áramot: a jobb oldali szárban mindig felénk folyik.</figcaption></figure>
+<script>
+Fig.make('#f-motor', { x: [-5, 5], y: [-3.15, 3.2], width: 520, share: 'mot',
+  params: { phi: { min: 0, max: 360, value: 30, step: 1, label: '\\varphi', unit: '°', animate: true, speed: 30, format: v => String(Math.round(v)) } } }, (f, p) => {
+  const V = Fig.V, R = 2, ph = p.phi;
+  f.rect([-4.6, -2.2], 1.1, 4.4, { fill: 'red', fillOpacity: 0.4, width: 1.5 });
+  f.rect([3.5, -2.2], 1.1, 4.4, { fill: 'blue', fillOpacity: 0.4, width: 1.5 });
+  f.text([-4.05, 0], '\\text{É}', { size: 17 });
+  f.text([4.05, 0], '\\text{D}', { size: 17 });
+  [-1.9, -0.95, 0.95, 1.9].forEach(y => f.arrow([-3.4, y], [3.4, y], { color: 'blue', width: 1.1, head: 7, dash: '5 4', opacity: 0.45 }));
+  f.circle([0, 0], R, { color: 'muted', width: 1, dash: '3 4' });
+  const A = V.polar(R, ph), B = V.mul(A, -1);
+  f.line(A, B, { color: 'gray', width: 5, opacity: 0.7 });
+  f.point([0, 0], { r: 4 });
+  const sA = Math.abs(A[0]) < 0.05 ? 0 : (A[0] > 0 ? 1 : -1);
+  for (const [c, s] of [[A, sA], [B, -sA]]) {
+    if (s) {
+      f.line([c[0], -2.9], [c[0], 2.9], { color: 'green', width: 1, dash: '3 4', opacity: 0.6 });
+      f.arrow(V.add(c, [0, s * 0.25]), V.add(c, [0, s * 1.25]), { color: 'green', width: 2.6 });
+      f.text(V.add(c, [0, s * 1.25]), '\\vec F', { anchor: c[0] >= 0 ? 'e' : 'w', color: 'green', bg: true });
+    }
+    MZ.wire(f, c, s, 0.24, 'orange');
+  }
+  if (sA) {
+    const y = A[1] >= 0 ? -2.7 : 2.7;
+    f.dim([0, y], [A[0], y], 'k', { offset: 0, labelAt: y < 0 ? 's' : 'n' });
+  }
+  f.text([-4.95, 3.1], 'M = ' + hu(0.2 * Math.abs(Math.cos(ph * Math.PI / 180)), 3) + '\\,\\mathrm{N\\cdot m}', { anchor: 'se', size: 16, bg: true });
+});
+</script>
+<figure class="fig" id="f-nyomatek"><figcaption>15. ábra. A 14. ábra motorjának forgatónyomatéka az elfordulás függvényében. Kommutátorral (zöld) a nyomaték mindig egy irányba forgat, de lüktet; kommutátor nélkül (szürke szaggatott) fél fordulatonként előjelet váltana. A piros pont a 14. ábra állása.</figcaption></figure>
+<script>
+Fig.make('#f-nyomatek', { x: [-1.7, 14.6], y: [-0.3, 0.33], width: 520, height: 240, share: 'mot' }, (f, p) => {
+  f.axes({ xscale: 30, xticks: 90, yticks: 0.1, ytickFormat: v => Fig.hu(v, 1), xlabel: '\\varphi\\,(^\\circ)', ylabel: 'M\\,(\\mathrm{N\\cdot m})', xlabelAt: 'end', xrange: [0, 12.5], yrange: [-0.26, 0.29], xtickLabels: 'bottom' });
+  const c = x => Math.cos(x * 30 * Math.PI / 180);
+  f.plot(x => 0.2 * c(x), { domain: [0, 12], color: 'gray', dash: '6 4', width: 1.6 });
+  f.plot(x => 0.2 * Math.abs(c(x)), { domain: [0, 12], color: 'green', width: 2.4 });
+  f.point([p.phi / 30, 0.2 * Math.abs(c(p.phi / 30))], { color: 'red', r: 5 });
+});
+</script>
+
+<p>A valódi motorokban sok, egymással szöget bezáró tekercs van, és a kommutátor mindig azt kapcsolja be, amelyik éppen a legnagyobb nyomatékú helyzet közelében jár; így a nyomaték szinte egyenletes. A mágneses mezőt kis motorokban állandó mágnes, nagyobbakban elektromágnes kelti.</p>
+
+<div class="box example" data-title="Egy kis motor nyomatéka">
+<p>Egy $100$ menetes, $4{,}0\unit{cm}\times 5{,}0\unit{cm}$-es tekercs $0{,}50\unit{T}$ indukciójú mezőben forog, és $2{,}0\unit{A}$ áram folyik benne. a) Mekkora a legnagyobb forgatónyomaték? b) Mekkora a nyomaték, amikor a tekercs síka $60^\circ$-ot zár be az indukcióvonalakkal?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>a) $A = 0{,}040\cdot 0{,}050\unit{m^2} = 2{,}0\cdot 10^{-3}\unit{m^2}$, így $M_\text{max} = N B I A = 100\cdot 0{,}50\cdot 2{,}0\cdot 2{,}0\cdot 10^{-3}\unit{N\cdot m} = 0{,}20\unit{N\cdot m}$. Ennyi nyomatékot fejt ki egy $1\unit{N}$-os erő $20\unit{cm}$-es erőkaron.</p>
+<p>b) $M = M_\text{max}\cos 60^\circ = 0{,}10\unit{N\cdot m}$.</p>
+</details>
+</div>
+<div class="box note"><p><strong>A mérőműszerek is így működnek.</strong> A hagyományos mutatós ampermérőben egy kis tekercs forog egy állandó mágnes pólusai között; a nyomatékot egy spirálrugó egyensúlyozza ki. Homogén mezőben a nyomaték a $\cos\varphi$ miatt a kitéréstől is függne. Ezért a pólussarukat kivájják, a tekercs belsejébe pedig egy álló vashengert tesznek: így a mező sugárirányú, és a tekercs síkja minden helyzetben párhuzamos a mezővel ($\cos\varphi = 1$). A nyomaték $M = N B I A$, csak az áramtól függ, így a kitérés is arányos az árammal – a skála egyenletes.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Versenyrész (nem kötelező)</h2>
+<p>Az alábbi példák Mikola- és KöMaL-típusú gondolatmeneteket mutatnak be, csak az eddig tanultakkal.</p>
+
+<div class="box example" data-title="Proton egy mágneses sávon át">
+<p>Egy proton $2{,}0\cdot 10^{6}\unit{m/s}$ sebességgel, merőlegesen lép be egy $d = 10\unit{cm}$ széles sávba, amelyben a sáv síkjával párhuzamos, $B = 0{,}10\unit{T}$ indukciójú homogén mező van (a sebességre is merőlegesen). a) Mekkora szöggel térül el, mire kilép a sávból? b) Legalább mekkora $B$ esetén fordul vissza?</p>
+<details class="solution"><summary>Megoldás</summary>
+<figure class="fig" id="f-sav"><figcaption>16. ábra. A proton pályája a $d = 10\unit{cm}$ széles mágneses sávban (a mező a lap síkjába befelé mutat, lépték: $1$ egység $= 4\unit{cm}$). A kör középpontja ($O$) a belépési határvonalon van. Az eltérülés szöge ($\theta$) ugyanakkora, mint az $O$-nál a két sugár közti szög. Növeld $B$-t: $r \le d$ esetén a proton visszafordul.</figcaption></figure>
+<script>
+Fig.make('#f-sav', { x: [-1.6, 4.6], y: [-1.6, 5.9], width: 440,
+  params: { B: { min: 0.08, max: 0.3, value: 0.1, step: 0.02, label: 'B', unit: 'T', format: v => huT(v, 2) } } }, (f, p) => {
+  const V = Fig.V, D = 2.5, rm = 1.67e-27 * 2e6 / (1.6e-19 * p.B), r = rm * 25;   // 1 egység = 4 cm
+  f.rect([0, -0.75], D, 6.5, { fill: 'blue', fillOpacity: 0.07, color: 'none' });
+  f.line([0, -0.75], [0, 5.75], { color: 'blue', width: 1.2, dash: '5 4' });
+  f.line([D, -0.75], [D, 5.75], { color: 'blue', width: 1.2, dash: '5 4' });
+  for (let x = 0.42; x < D; x += 0.83) for (let y = 0.6; y < 5.6; y += 0.9) MZ.wire(f, [x, y], -1, 0.1, 'muted');
+  f.dim([0, -0.45], [D, -0.45], 'd', { offset: 0, at: 'end' });
+  const O = [0, r], pts = [[-1.4, 0], [0, 0]];
+  let X, dir, msg;
+  if (r > D) {
+    const th = Math.asin(D / r);
+    for (let i = 1; i <= 40; i++) { const t = th * i / 40; pts.push([r * Math.sin(t), r * (1 - Math.cos(t))]); }
+    X = pts[pts.length - 1]; dir = [Math.cos(th), Math.sin(th)];
+    pts.push(V.add(X, V.mul(dir, 8)));
+    msg = 'r = ' + hu(rm * 100, 1) + '\\,\\mathrm{cm},\\ \\theta = ' + hu(th * 180 / Math.PI, 1) + '^\\circ';
+  } else {
+    for (let i = 1; i <= 60; i++) { const t = Math.PI * i / 60; pts.push([r * Math.sin(t), r * (1 - Math.cos(t))]); }
+    pts.push([-1.4, 2 * r]);
+    msg = 'r = ' + hu(rm * 100, 1) + '\\,\\mathrm{cm} \\le d:\\ \\text{visszafordul}';
+  }
+  f.clip({ rect: [[-1.6, -1.6], 6.2, 7.5] }, () => {
+    if (X) {
+      f.line(O, [0, 0], { color: 'muted', width: 1.2, dash: '4 3' });
+      f.line(O, X, { color: 'muted', width: 1.2, dash: '4 3' });
+    }
+    f.polyline(pts, { color: 'red', width: 2.4 });
+  });
+  if (X && O[1] < 5.6) {
+    f.point(O, { r: 3.5 });
+    f.text(O, 'O', { anchor: 'w', bg: true });
+    f.angle(O, [0, 0], X, { label: '\\theta', r: 0.9 });
+  }
+  if (X) {
+    f.line(X, V.add(X, [1.3, 0]), { color: 'muted', width: 1, dash: '3 3' });
+    f.angle(X, V.add(X, [1, 0]), V.add(X, dir), { label: '\\theta', r: 0.8 });
+  }
+  f.arrow([-1.4, 0.45], [-0.4, 0.45], { color: 'blue', width: 2.2 });
+  f.text([-0.4, 0.45], '\\vec v', { anchor: 'n', color: 'blue' });
+  f.charge([0, 0], '+', { r: 0.15 });
+  f.text([-1.5, -1.5], msg, { anchor: 'ne', size: 15, bg: true });
+});
+</script>
+<p>a) A sávban a pálya $r = m v/(q B) = 1{,}67\cdot 10^{-27}\cdot 2{,}0\cdot 10^{6}/(1{,}60\cdot 10^{-19}\cdot 0{,}10)\unit{m} \approx 0{,}209\unit{m}$ sugarú körív. A kör középpontja a belépési határvonalon van (a belépő sebességre merőlegesen). A kilépési pontig húzott sugár $\theta$ szöget zár be a belépéskori sugárral, és a sáv szélessége ennek a sugárnak a határvonalra merőleges vetülete: $d = r\sin\theta$. A sebesség ugyanannyival fordul el, mint a sugár, így az eltérülés szöge</p>
+$$\sin\theta = \frac{d}{r} = \frac{0{,}10}{0{,}209} \approx 0{,}479, \qquad \theta \approx 28{,}6^\circ.$$
+<p>b) Akkor fordul vissza, ha a kör nem éri el a túlsó határt: $r \le d$, azaz $B \ge \dfrac{m v}{q d} = 0{,}209\unit{T}$. Ekkor a proton egy félkört leírva, ellentétes irányú sebességgel lép ki a belépési oldalon.</p>
+</details>
+</div>
+
+<div class="box example" data-title="Áramjárta rúd a lejtőn">
+<p>Két párhuzamos fémsín $30^\circ$-os lejtőt alkot, távolságuk $l = 20\unit{cm}$. Rajtuk egy $m = 50\unit{g}$ tömegű, vízszintes fémrúd súrlódás nélkül csúszhat. Az egész elrendezés függőleges, $B = 0{,}50\unit{T}$ indukciójú mezőben van. Mekkora áramot kell átvezetni a rúdon, hogy nyugalomban maradjon?</p>
+<details class="solution"><summary>Megoldás</summary>
+<figure class="fig" id="f-sinlejto"><figcaption>17. ábra. A rúdra ható erők oldalnézetben (a rúd keresztmetszete; az áram tőlünk el folyik, $\otimes$). A mágneses erő (zöld) merőleges a függőleges $\vec B$-re, tehát vízszintes – nem a lejtővel párhuzamos. A három erő eredője nulla.</figcaption></figure>
+<script>
+Fig.make('#f-sinlejto', { x: [-0.6, 8.2], y: [-0.6, 5.4], width: 480 }, f => {
+  const V = Fig.V, al = 30, I = f.incline([0, 0], al, 8, { angleLabel: '30^\\circ' }), rr = 0.32;
+  for (const x of [5.0, 5.8, 6.6]) f.arrow([x, 4.0], [x, 5.2], { color: 'blue', width: 1.2, opacity: 0.55, head: 8 });
+  f.text([6.6, 4.8], '\\vec B', { anchor: 'e', color: 'blue', offset: 8 });
+  const c = V.add(I.at(0.5), V.mul(I.normal, rr)), sc = 4;
+  const mg = 0.05 * 9.81, F = mg * Math.tan(al * Math.PI / 180), N = mg / Math.cos(al * Math.PI / 180);
+  f.arrow(c, V.add(c, [0, -mg * sc]), { color: 'red', width: 2.6 });
+  f.text(V.add(c, [0, -mg * sc]), 'm\\vec g', { anchor: 'w', color: 'red', bg: true });
+  f.arrow(c, V.add(c, [F * sc, 0]), { color: 'green', width: 2.6 });
+  f.text(V.add(c, [F * sc, 0]), '\\vec F', { anchor: 'e', color: 'green', bg: true });
+  f.arrow(c, V.add(c, V.mul(I.normal, N * sc)), { color: 'blue', width: 2.6 });
+  f.text(V.add(c, V.mul(I.normal, N * sc)), '\\vec F_\\text{ny}', { anchor: 'nw', color: 'blue', bg: true });
+  MZ.wire(f, c, -1, rr, 'orange');
+});
+</script>
+<p>A rúd vízszintes, a mező függőleges, így merőlegesek: a mágneses erő $F = B I l$, és merőleges a rúdra és a függőlegesre is, vagyis <strong>vízszintes</strong> (megfelelő áramiránynál a lejtő felé mutat). A rúdra a nehézségi erő, a sínek merőleges nyomóereje és ez a vízszintes erő hat. A <a href="L2-mech-07-dinamikai-feladatok.html">lejtővel párhuzamos irányban</a> a nehézségi erő lefelé mutató összetevője $m g\sin\alpha$, a vízszintes erő felfelé mutató összetevője $F\cos\alpha$. Egyensúlyban</p>
+$$B I l\cos\alpha = m g\sin\alpha \;\Rightarrow\; I = \frac{m g\operatorname{tg}\alpha}{B l}.$$
+$$I = \frac{0{,}050\cdot 9{,}81\cdot 0{,}577}{0{,}50\cdot 0{,}20}\unit{A} \approx 2{,}8\unit{A}.$$
+<p>(Gyakori hiba $B I l = m g\sin\alpha$-t írni: a mágneses erő nem a lejtővel párhuzamos, hanem vízszintes!)</p>
+</details>
+</div>
+
+<div class="box example" data-title="Csavarvonal: a sarki fény nyomában">
+<p>Egy elektron $1{,}0\cdot 10^{7}\unit{m/s}$ sebességgel mozog, sebessége $60^\circ$-os szöget zár be a Föld $5{,}0\cdot 10^{-5}\unit{T}$ indukciójú mágneses mezőjével. Írd le a mozgását!</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>Bontsuk a sebességet $\vec B$-vel párhuzamos és rá merőleges összetevőre: $v_\parallel = v\cos 60^\circ = 5{,}0\cdot 10^{6}\unit{m/s}$, $v_\perp = v\sin 60^\circ \approx 8{,}66\cdot 10^{6}\unit{m/s}$. A Lorentz-erő csak $v_\perp$-től függ ($F = e v B\sin\alpha = e v_\perp B$), és merőleges $\vec B$-re, így $v_\parallel$ nem változik. A merőleges síkban körmozgás zajlik:</p>
+$$\begin{aligned} r &amp;= \frac{m v_\perp}{e B} = \frac{9{,}11\cdot 10^{-31}\cdot 8{,}66\cdot 10^{6}}{1{,}60\cdot 10^{-19}\cdot 5{,}0\cdot 10^{-5}}\unit{m} \\ &amp;\approx 0{,}99\unit{m},\end{aligned}$$
+<p>$T = \dfrac{2\pi m}{e B} \approx 7{,}2\cdot 10^{-7}\unit{s}$. A két mozgás együtt <strong>csavarvonal</strong> az indukcióvonal körül; egy menet alatt az elektron $h = v_\parallel T \approx 3{,}6\unit{m}$-t halad előre. Így „tekerednek” a Napból jövő töltött részecskék a Föld indukcióvonalai mentén a sarkvidékek felé, ahol a légkörbe csapódva sarki fényt keltenek.</p>
+</details>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li>A mágneses mező irányát az iránytű északi vége mutatja. Nagysága a <strong>mágneses indukció</strong>: $B = F/(I l)$ merőleges vezetőnél; egysége a tesla, $1\unit{T} = 1\unit{N/(A\cdot m)}$.</li>
+  <li>Áramvezetőre ható erő: $F = B I l\sin\alpha$; merőleges a vezetőre és $\vec B$-re is. Irány: <strong>háromujj-szabály</strong> (hüvelyk: $I$, mutató: $\vec B$, középső: $\vec F$).</li>
+  <li>Mozgó töltésre ható <strong>Lorentz-erő</strong>: $F = q v B\sin\alpha$; negatív töltésre ellentétes irányú. Merőleges a sebességre: nem végez munkát, a sebesség nagyságát nem változtatja.</li>
+  <li>Merőlegesen belépő részecske <strong>körpályán</strong> mozog: $r = m v/(q B)$, $T = 2\pi m/(q B)$ (nem függ $v$-től). Ezen alapul a tömegspektrográf.</li>
+  <li>Elektromotor: $M = N B I A\cos\varphi$; a kommutátor a holtpontnál megfordítja az áramot.</li>
+</ul>
+<table class="compact">
+  <thead><tr><th>mágneses mező</th><th>képlet</th></tr></thead>
+  <tbody>
+    <tr><td>hosszú egyenes vezető, $r$ távolságban</td><td>$B = \dfrac{\mu_0}{2\pi}\cdot\dfrac{I}{r}$</td></tr>
+    <tr><td>hosszú tekercs belsejében</td><td>$B = \mu_0\dfrac{N I}{l}$</td></tr>
+    <tr><td>párhuzamos vezetők közti erő</td><td>$F = \dfrac{\mu_0}{2\pi}\cdot\dfrac{I_1 I_2}{d}\, l$</td></tr>
+  </tbody>
+</table>
+<p>$\mu_0 = 4\pi\cdot 10^{-7}\unit{T\cdot m/A}$. Egyirányú áramok vonzzák, ellentétesek taszítják egymást.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>Adatok: $e = 1{,}60\cdot 10^{-19}\unit{C}$, $m_\text{e} = 9{,}11\cdot 10^{-31}\unit{kg}$, $m_\text{p} = 1{,}67\cdot 10^{-27}\unit{kg}$, $1\unit{u} = 1{,}66\cdot 10^{-27}\unit{kg}$, $\mu_0 = 4\pi\cdot 10^{-7}\unit{T\cdot m/A}$, $g = 9{,}81\unit{m/s^2}$.</p>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Vezető a patkómágnesben">
+  <p>Egy $15\unit{cm}$ hosszú vezetőszakasz $0{,}25\unit{T}$ indukciójú homogén mezőben van, és $4{,}0\unit{A}$ folyik benne. Mekkora erő hat rá, ha a) merőleges az indukcióvonalakra, b) $30^\circ$-os szöget zár be velük?</p>
+  <div class="check" data-answer="0.15" data-tol="1%" data-unit="\mathrm{N}" data-label="a)\ F ="></div>
+  <div class="check" data-answer="0.075" data-tol="1%" data-unit="\mathrm{N}" data-label="b)\ F ="></div>
+  <details class="hint"><p>$F = B I l\sin\alpha$, a hosszat méterben!</p></details>
+  <details class="solution"><p>a) $F = 0{,}25\cdot 4{,}0\cdot 0{,}15\unit{N} = 0{,}15\unit{N}$. b) $F = 0{,}15\unit{N}\cdot\sin 30^\circ = 0{,}075\unit{N}$.</p></details>
+</div>
+
+<div class="exercise" data-key="13" data-difficulty="1" data-title="Merre hat az erő?">
+  <p>Egy vízszintes vezetékben kelet felé folyik az áram, a mágneses mező függőlegesen lefelé mutat. a) Merre hat a vezetékre a mágneses erő? b) Merre, ha az áram nyugat felé folyik (a mező marad)?</p>
+  <details class="hint"><p>Háromujj-szabály: hüvelykujj az áram, mutatóujj $\vec B$ irányába. Rajzold le felülnézetben: észak fent, kelet jobbra, a lefelé mutató mező tőled el ($\otimes$).</p></details>
+  <details class="solution"><p>a) Tartsd a jobb kezed hüvelykujját kelet felé, a mutatóujjadat lefelé: a középső ujjad <strong>észak</strong> felé mutat. Az erő tehát vízszintes, északi irányú – merőleges az áramra és a mezőre is. b) Az áram megfordul, így az erő is: <strong>dél</strong> felé mutat.</p></details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="1" data-title="A távvezeték mezője">
+  <p>Egy távvezetékben $100\unit{A}$ áram folyik. Mekkora a mágneses indukció $10\unit{m}$-re alatta? Hány százaléka ez a Föld kb. $50\unit{\mu T}$-s mezőjének?</p>
+  <div class="check" data-answer="2" data-tol="1%" data-unit="\mathrm{\mu T}" data-label="B ="></div>
+  <div class="check" data-answer="4" data-tol="1%" data-unit="\%" data-label="\text{arány:}"></div>
+  <details class="hint"><p>$B = 2\cdot 10^{-7}\unit{T\cdot m/A}\cdot I/r$.</p></details>
+  <details class="solution"><p>$B = 2\cdot 10^{-7}\cdot 100/10\unit{T} = 2{,}0\cdot 10^{-6}\unit{T} = 2{,}0\unit{\mu T}$, a Föld mezőjének $2/50 = 4\%$-a. (A hálózati váltakozó áram másodpercenként 100-szor vált irányt, ezért ez a mező is másodpercenként 100-szor fordul meg.)</p></div>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Tekercs tervezése">
+  <p>Egy $20\unit{cm}$ hosszú, vasmag nélküli tekercs belsejében $0{,}50\unit{A}$ árammal $10\unit{mT}$ indukciót szeretnénk létrehozni. Hány menet kell?</p>
+  <div class="check" data-answer="3183" data-tol="1%" data-label="N ="></div>
+  <details class="hint"><p>Fejezd ki $N$-et a $B = \mu_0 N I/l$ képletből.</p></details>
+  <details class="solution"><p>$N = \dfrac{B l}{\mu_0 I} = \dfrac{0{,}010\cdot 0{,}20}{4\pi\cdot 10^{-7}\cdot 0{,}50} \approx 3180$ menet. Vasmaggal sokkal kevesebb is elég volna.</p></details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Két párhuzamos vezeték">
+  <p>Két hosszú, párhuzamos vezeték $20\unit{cm}$-re van egymástól, mindkettőben $50\unit{A}$ folyik, azonos irányban. Mekkora és milyen irányú erő hat az egyik vezeték $3{,}0\unit{m}$ hosszú szakaszára?</p>
+  <div class="check" data-answer="7.5" data-tol="1%" data-unit="\mathrm{mN}" data-label="F ="></div>
+  <details class="hint"><p>$F = \dfrac{\mu_0}{2\pi}\cdot\dfrac{I_1 I_2}{d}\cdot l$. Azonos irányú áramok…</p></details>
+  <details class="solution"><p>$F = 2\cdot 10^{-7}\cdot\dfrac{50\cdot 50}{0{,}20}\cdot 3{,}0\unit{N} = 7{,}5\cdot 10^{-3}\unit{N} = 7{,}5\unit{mN}$, a másik vezeték felé mutat (vonzás).</p></details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="2" data-title="Proton a mágneses mezőben">
+  <p>Egy proton $3{,}0\cdot 10^{6}\unit{m/s}$ sebességgel, merőlegesen repül be egy $0{,}50\unit{T}$ indukciójú mezőbe. Mekkora erő hat rá, és mekkora sugarú körön mozog?</p>
+  <div class="check" data-answer="2.4e-13" data-tol="1%" data-unit="\mathrm{N}" data-label="F ="></div>
+  <div class="check" data-answer="6.26" data-tol="1%" data-unit="\mathrm{cm}" data-label="r ="></div>
+  <details class="hint"><p>$F = q v B$, $r = m v/(q B)$.</p></details>
+  <details class="solution"><p>$F = 1{,}60\cdot 10^{-19}\cdot 3{,}0\cdot 10^{6}\cdot 0{,}50\unit{N} = 2{,}4\cdot 10^{-13}\unit{N}$. $r = \dfrac{1{,}67\cdot 10^{-27}\cdot 3{,}0\cdot 10^{6}}{1{,}60\cdot 10^{-19}\cdot 0{,}50}\unit{m} \approx 0{,}0626\unit{m} = 6{,}26\unit{cm}$. (Ellenőrzés: $m v^2/r = 1{,}67\cdot 10^{-27}\cdot 9\cdot 10^{12}/0{,}0626\unit{N} \approx 2{,}4\cdot 10^{-13}\unit{N}$ ✓.)</p></details>
+</div>
+
+<div class="exercise" data-key="14" data-difficulty="2" data-title="Merre térül el?">
+  <p>Egy elektron vízszintesen, észak felé repül, a mágneses mező függőlegesen felfelé mutat. a) Merre térül el az elektron? b) Merre térülne el ugyanilyen sebességű proton? c) Egy tekercs bal végéből nézve a menetekben az óramutató járásával ellentétesen folyik az áram. Melyik vége az északi pólus?</p>
+  <details class="hint"><p>a)–b) Háromujj-szabály ($\vec v$, $\vec B$, $\vec F$); negatív töltésnél fordítsd meg az eredményt. c) Ez a markolási szabály (tekercsre) – nem a háromujj-szabály!</p></details>
+  <details class="solution"><p>a) Pozitív töltésre: hüvelykujj észak felé ($\vec v$), mutatóujj felfelé ($\vec B$) – a középső ujj <strong>kelet</strong> felé mutat. Az elektron negatív, ezért rá ellentétes erő hat: <strong>nyugat</strong> felé térül el. b) A proton pozitív: <strong>kelet</strong> felé. (Mindkét erő vízszintes, merőleges a sebességre és a mezőre is.) c) A bal végből nézve az áram az óramutatóval ellentétesen kering. Ha behajlított ujjaid ebbe az irányba mutatnak, a hüvelykujjad feléd, vagyis a tekercsből kifelé, balra mutat: a tekercs belsejében $\vec B$ balra mutat, így a <strong>bal vég az északi pólus</strong>.</p></details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="3" data-title="Áramvezető hinta">
+  <p>Egy $8{,}0\unit{g}$ tömegű pálca $6{,}0\unit{cm}$ hosszú szakasza van egy $0{,}30\unit{T}$ indukciójú, függőleges mezőben. Mekkora áramnál lendül ki a hinta $20^\circ$-kal?</p>
+  <div class="check" data-answer="1.587" data-tol="1%" data-unit="\mathrm{A}" data-label="I ="></div>
+  <details class="hint"><p>A mágneses erő vízszintes: $\operatorname{tg}\varphi = B I l/(m g)$.</p></details>
+  <details class="solution"><p>$I = \dfrac{m g\operatorname{tg}\varphi}{B l} = \dfrac{0{,}0080\cdot 9{,}81\cdot 0{,}364}{0{,}30\cdot 0{,}060}\unit{A} \approx 1{,}59\unit{A}$.</p></details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="3" data-title="Elektron körpályán">
+  <p>Egy elektront nyugalomból $500\unit{V}$ feszültség gyorsít fel, majd merőlegesen belép egy $2{,}0\unit{mT}$ indukciójú homogén mezőbe. a) Mekkora a sebessége? b) Mekkora a körpálya sugara? c) Mennyi idő alatt tesz meg egy kört?</p>
+  <div class="check" data-answer="1.325e7" data-tol="1%" data-unit="\mathrm{m/s}" data-label="a)\ v ="></div>
+  <div class="check" data-answer="3.77" data-tol="1%" data-unit="\mathrm{cm}" data-label="b)\ r ="></div>
+  <div class="check" data-answer="17.9" data-tol="1%" data-unit="\mathrm{ns}" data-label="c)\ T ="></div>
+  <details class="hint"><p>$\tfrac12 m v^2 = e U$; utána $r = m v/(e B)$ és $T = 2\pi m/(e B)$.</p></details>
+  <details class="solution"><p>a) $v = \sqrt{2 e U/m} = \sqrt{2\cdot 1{,}60\cdot 10^{-19}\cdot 500/9{,}11\cdot 10^{-31}}\unit{m/s} \approx 1{,}33\cdot 10^{7}\unit{m/s}$. b) $r = \dfrac{9{,}11\cdot 10^{-31}\cdot 1{,}325\cdot 10^{7}}{1{,}60\cdot 10^{-19}\cdot 2{,}0\cdot 10^{-3}}\unit{m} \approx 0{,}0377\unit{m} = 3{,}77\unit{cm}$. c) $T = \dfrac{2\pi\cdot 9{,}11\cdot 10^{-31}}{1{,}60\cdot 10^{-19}\cdot 2{,}0\cdot 10^{-3}}\unit{s} \approx 1{,}79\cdot 10^{-8}\unit{s} = 17{,}9\unit{ns}$.</p></details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="3" data-title="A klór izotópjai">
+  <p>Egy tömegspektrográfban egyszeresen pozitív klórionokat $2000\unit{V}$ gyorsít, a mágneses indukció $0{,}40\unit{T}$. Milyen messze csapódnak be a résen át belépő $^{35}\mathrm{Cl}^{+}$ ($34{,}97\unit{u}$) és $^{37}\mathrm{Cl}^{+}$ ($36{,}97\unit{u}$) ionok, és mekkora a becsapódási helyek távolsága?</p>
+  <div class="check" data-answer="19.05" data-tol="0.5%" data-unit="\mathrm{cm}" data-label="2r_{35} ="></div>
+  <div class="check" data-answer="19.58" data-tol="0.5%" data-unit="\mathrm{cm}" data-label="2r_{37} ="></div>
+  <div class="check" data-answer="5.4" data-tol="3%" data-unit="\mathrm{mm}" data-label="\Delta ="></div>
+  <details class="hint"><p>$r = \dfrac{1}{B}\sqrt{\dfrac{2 m U}{q}}$; a becsapódás a réstől $2r$-re van.</p></details>
+  <details class="solution"><p>$m_{35} = 34{,}97\cdot 1{,}66\cdot 10^{-27}\unit{kg} = 5{,}805\cdot 10^{-26}\unit{kg}$, $r_{35} = \dfrac{1}{0{,}40}\sqrt{\dfrac{2\cdot 5{,}805\cdot 10^{-26}\cdot 2000}{1{,}60\cdot 10^{-19}}}\unit{m} \approx 0{,}0952\unit{m}$, így $2 r_{35} \approx 19{,}05\unit{cm}$. $r_{37} = r_{35}\sqrt{36{,}97/34{,}97} \approx 0{,}0979\unit{m}$, $2 r_{37} \approx 19{,}58\unit{cm}$. A különbség kb. $5{,}4\unit{mm}$ – jól mérhető.</p></details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="3" data-title="Sebességszűrő">
+  <p>Egy sebességszűrőben a két lemez között $1{,}0\unit{cm}$ a távolság, a feszültség $200\unit{V}$, a mágneses indukció $0{,}050\unit{T}$. a) Mekkora sebességű részecskék haladnak át rajta eltérülés nélkül? b) Az átjutott protonok egy $0{,}050\unit{T}$ indukciójú mezőbe lépnek. Mekkora sugarú körön mozognak?</p>
+  <div class="check" data-answer="4e5" data-tol="1%" data-unit="\mathrm{m/s}" data-label="a)\ v ="></div>
+  <div class="check" data-answer="8.35" data-tol="1%" data-unit="\mathrm{cm}" data-label="b)\ r ="></div>
+  <details class="hint"><p>A lemezek között homogén a mező: $E = U/d$. Eltérülés nélkül $qE = qvB$.</p></details>
+  <details class="solution"><p>a) $E = 200/0{,}010\unit{V/m} = 2{,}0\cdot 10^{4}\unit{V/m}$, $v = E/B = 4{,}0\cdot 10^{5}\unit{m/s}$ – ez a részecske töltésétől és tömegétől független. b) $r = \dfrac{1{,}67\cdot 10^{-27}\cdot 4{,}0\cdot 10^{5}}{1{,}60\cdot 10^{-19}\cdot 0{,}050}\unit{m} \approx 0{,}0835\unit{m} = 8{,}35\unit{cm}$.</p></details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="4" data-title="Motor nyomatéka">
+  <p>Egy $200$ menetes, $3{,}0\unit{cm}\times 4{,}0\unit{cm}$-es tekercs $0{,}40\unit{T}$ indukciójú mezőben forog, $0{,}50\unit{A}$ áram folyik benne. a) Mekkora a legnagyobb forgatónyomaték? b) Mekkora a nyomaték, amikor a tekercs síkja $60^\circ$-ot zár be az indukcióvonalakkal? c) Mekkora az egy szárra ható erő? (A $4{,}0\unit{cm}$-es oldalak párhuzamosak a tengellyel.)</p>
+  <div class="check" data-answer="0.048" data-tol="1%" data-unit="\mathrm{N\cdot m}" data-label="a)\ M_\text{max} ="></div>
+  <div class="check" data-answer="0.024" data-tol="1%" data-unit="\mathrm{N\cdot m}" data-label="b)\ M ="></div>
+  <div class="check" data-answer="1.6" data-tol="1%" data-unit="\mathrm{N}" data-label="c)\ F ="></div>
+  <details class="hint"><p>$M = N B I A\cos\varphi$. A c) részben $N$ menet egyszerre: $F = N B I l$.</p></details>
+  <details class="solution"><p>a) $A = 1{,}2\cdot 10^{-3}\unit{m^2}$, $M_\text{max} = 200\cdot 0{,}40\cdot 0{,}50\cdot 1{,}2\cdot 10^{-3}\unit{N\cdot m} = 0{,}048\unit{N\cdot m}$. b) $M = 0{,}048\cdot\cos 60^\circ = 0{,}024\unit{N\cdot m}$. c) Egy szárban $200$ huzal fut egymás mellett, mindegyik $0{,}040\unit{m}$ hosszú: $F = 200\cdot 0{,}40\cdot 0{,}50\cdot 0{,}040\unit{N} = 1{,}6\unit{N}$. (Ellenőrzés: $M_\text{max} = 2\cdot F\cdot d/2 = 1{,}6\cdot 0{,}030\unit{N\cdot m} = 0{,}048\unit{N\cdot m}$ ✓.)</p></details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="4" data-title="Hol nulla a mező?">
+  <p>Két hosszú, párhuzamos vezető $20\unit{cm}$-re van egymástól. Az egyikben $10\unit{A}$, a másikban $30\unit{A}$ folyik. a) Azonos irányú áramoknál a két vezetőt összekötő szakaszon a $10\unit{A}$-es vezetőtől milyen távolságban nulla a mágneses indukció? b) Mekkora az indukció a szakasz felezőpontjában, ha az áramok ellentétes irányúak?</p>
+  <div class="check" data-answer="5" data-tol="1%" data-unit="\mathrm{cm}" data-label="a)\ x_{10\,\mathrm{A}} ="></div>
+  <div class="check" data-answer="80" data-tol="1%" data-unit="\mathrm{\mu T}" data-label="b)\ B ="></div>
+  <details class="hint"><p>A két vezető mezője a szakasz pontjaiban a szakaszra merőleges. A markolási szabállyal döntsd el, mikor ellentétesek, mikor egyirányúak; a mezők összeadódnak (szuperpozíció).</p></details>
+  <details class="solution"><p>a) Azonos irányú áramoknál a két mező a vezetők között ellentétes irányú; ott nulla az eredő, ahol nagyságuk egyenlő. A $10\unit{A}$-es vezetőtől $x$ távolságban: $\dfrac{10}{x} = \dfrac{30}{0{,}20 - x}$, ebből $x = 0{,}05\unit{m} = 5\unit{cm}$ – a gyengébb áramhoz közelebb. b) Ellentétes áramoknál a mezők a vezetők között egyirányúak, összeadódnak: $B = 2\cdot 10^{-7}\left(\dfrac{10}{0{,}10} + \dfrac{30}{0{,}10}\right)\unit{T} = 8{,}0\cdot 10^{-5}\unit{T} = 80\unit{\mu T}$.</p></details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="5" data-title="Versenyfeladat: elektron és proton ugyanazzal a feszültséggel">
+  <p>Egy elektront és egy protont nyugalomból ugyanazzal az $U$ feszültséggel gyorsítunk fel, majd mindkettő merőlegesen ugyanabba a homogén mágneses mezőbe lép. a) Hányszor nagyobb a proton pályájának sugara az elektronénál? b) Hányszor nagyobb a proton keringési ideje?</p>
+  <div class="check" data-answer="42.8" data-tol="1%" data-label="a)\ r_\text{p}/r_\text{e} ="></div>
+  <div class="check" data-answer="1833" data-tol="1%" data-label="b)\ T_\text{p}/T_\text{e} ="></div>
+  <details class="hint"><p>Ugyanaz a mozgási energia ($eU$), de más a tömeg. Írd fel $r$-et $m$-mel, $U$-val és $B$-vel!</p></details>
+  <details class="solution"><p>a) $r = \dfrac{1}{B}\sqrt{\dfrac{2 m U}{e}}$, a töltés nagysága ugyanaz, így $\dfrac{r_\text{p}}{r_\text{e}} = \sqrt{\dfrac{m_\text{p}}{m_\text{e}}} = \sqrt{\dfrac{1{,}67\cdot 10^{-27}}{9{,}11\cdot 10^{-31}}} = \sqrt{1833} \approx 42{,}8$. b) $T = 2\pi m/(e B)$ a tömeggel egyenesen arányos: $T_\text{p}/T_\text{e} = m_\text{p}/m_\text{e} \approx 1833$. A két részecske ráadásul ellentétes irányban kering, mert a töltésük ellentétes előjelű.</p></details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

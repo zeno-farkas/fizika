@@ -52,6 +52,12 @@ window.ticksBg = (f, xs, ys, avoid = [], fmt = v => Fig.hu(v)) => {
   for (const x of xs) if (!near(x, 0)) f.text([x, 0], fmt(x), { anchor: 's', offset: 8, size: 13, bg: true });
   for (const y of ys) if (!near(0, y)) f.text([0, y], fmt(y), { anchor: 'w', offset: 8, size: 13, bg: true });
 };
+// Tengelyszámok a rács keretén kívül (az x-számok a rács alja alatt, az y-számok a bal széle mellett):
+// a rácsba vágott görbe sosem fut át rajtuk.
+window.ticksEdge = (f, xs, ys, X0, Y0, fmt = v => Fig.hu(v)) => {
+  for (const x of xs) f.text([x, Y0], fmt(x), { anchor: 's', offset: 5, size: 13 });
+  for (const y of ys) f.text([X0, y], fmt(y), { anchor: 'w', offset: 5, size: 13 });
+};
 </script>
 </head>
 <body data-lesson="L2-mat-03-masodfoku-fuggveny">
@@ -67,7 +73,7 @@ $$h = 20\,t - 5\,t^2 \quad (\text{méterben}).$$
 <tr><th>$t$ (s)</th><td>0</td><td>1</td><td>2</td><td>3</td><td>4</td></tr>
 <tr><th>$h$ (m)</th><td>0</td><td>15</td><td>20</td><td>15</td><td>0</td></tr>
 </table>
-<p>A labda felszáll $20\unit{m}$-re, aztán visszaesik. A $15\unit{m}$-es magasságon <strong>kétszer</strong> is áthalad: felfelé menet az 1. másodpercben, lefelé jövet a 3. másodpercben. A grafikon (1. ábra) nem egyenes, mint a <a href="L2-mat-02-linearis-fuggveny-egyenletrendszer.html">lineáris függvényé</a>, hanem egy szimmetrikus ív: <strong>parabola</strong>.</p>
+<p>A labda felszáll $20\unit{m}$-re, aztán visszaesik. A $15\unit{m}$-es magasságon <strong>kétszer</strong> is áthalad: felfelé menet $t = 1\unit{s}$-kor, lefelé jövet $t = 3\unit{s}$-kor. A grafikon (1. ábra) nem egyenes, mint a <a href="L2-mat-02-linearis-fuggveny-egyenletrendszer.html">lineáris függvényé</a>, hanem egy szimmetrikus ív: <strong>parabola</strong>.</p>
 
 <figure class="fig" id="f-labda"><figcaption>1. ábra. A feldobott labda magassága az idő függvényében, $h = 20t - 5t^2$. A pontok a fél másodpercenként kiszámolt értékek. A piros szaggatott vonal a $15\unit{m}$-es magasság: a görbe két helyen metszi.</figcaption></figure>
 <script>
@@ -86,6 +92,7 @@ Fig.make('#f-labda', { x: [-0.75, 4.9], y: [-3.6, 25], width: 520, height: 320 }
   f.text([2, 20], '\\text{legmagasabb pont}', { anchor: 'n', offset: 10, color: 'muted', size: 14 });
 });
 </script>
+<div class="box warn"><p><strong>A parabola nem a labda pályája.</strong> A labda egyetlen függőleges szakaszon mozog fel és le. A parabola a <em>magasság–idő grafikon</em>: vízszintesen az idő halad, nem a labda.</p></div>
 
 <p>Ebből a hétköznapi példából három kérdés adódik, és mindhármat meg fogjuk tudni válaszolni <em>bármilyen</em> hasonló képletre:</p>
 <ul>
@@ -134,7 +141,7 @@ Fig.make('#f-x2', { x: [-4.3, 4.3], y: [-1.3, 10.4], width: 440, height: 380 }, 
 
 <figure class="fig" id="f-eltol"><figcaption>3. ábra. Az $y = a\,(x-u)^2 + v$ függvény. A szürke szaggatott görbe a normálparabola, a piros pont a $C(u;\,v)$ csúcspont, a narancs szaggatott függőleges a szimmetriatengely. Figyeld meg: $a$ a parabola alakját, $u$ és $v$ a helyét szabja meg. Mi történik $a = 0$-nál?</figcaption></figure>
 <script>
-Fig.make('#f-eltol', { x: [-6.3, 6.3], y: [-5.6, 7.9], width: 540, height: 430,
+Fig.make('#f-eltol', { x: [-7.0, 6.3], y: [-6.3, 7.9], width: 540, height: 470,
   params: { a: { min: -2, max: 2, value: 1, step: 0.25, label: 'a', format: v => Fig.huText(v, 2) },
             u: { min: -3, max: 3, value: 2, step: 0.5, label: 'u', format: v => Fig.huText(v, 1) },
             v: { min: -4, max: 4, value: -3, step: 0.5, label: 'v', format: v => Fig.huText(v, 1) } } }, (f, p) => {
@@ -145,7 +152,7 @@ Fig.make('#f-eltol', { x: [-6.3, 6.3], y: [-5.6, 7.9], width: 540, height: 430,
   const fn = x => p.a * (x - p.u) ** 2 + p.v;
   if (p.a !== 0) f.line([p.u, Y0], [p.u, Y1], { color: 'orange', dash: '6 4', width: 1.5 });
   plotIn(f, fn, X0, X1, Y0, Y1, { width: 2.6 });
-  ticksBg(f, [-6, -4, -2, 2, 4, 6], [-4, -2, 2, 4, 6], p.a === 0 ? [] : [[p.u, p.v + (p.a > 0 ? -0.6 : 0.6), 0.8, 0.9]]);
+  ticksEdge(f, [-6, -4, -2, 0, 2, 4, 6], [-4, -2, 0, 2, 4, 6], X0, Y0);
   // a képlet a számokkal
   let s = '';
   if (p.a === 0) s = 'y = ' + huN(p.v, 1) + '\\quad (a = 0\\text{: egyenes})';
@@ -164,7 +171,7 @@ Fig.make('#f-eltol', { x: [-6.3, 6.3], y: [-5.6, 7.9], width: 540, height: 430,
 </script>
 
 <ul>
-  <li><strong>Az $a$ szorzó</strong> ($y = a\,x^2$): ha $a \gt 0$, a parabola felfelé nyílik, ha $a \lt 0$, lefelé (tükröződik az $x$ tengelyre). Ha $\abs{a} \gt 1$, a parabola keskenyebb (meredekebb), ha $\abs{a} \lt 1$, szélesebb (laposabb) a normálparabolánál. Ha $a = 0$, egyáltalán nem parabola, hanem vízszintes egyenes.</li>
+  <li><strong>Az $a$ szorzó</strong> ($y = a\,x^2$): ha $a \gt 0$, a parabola felfelé nyílik, ha $a \lt 0$, lefelé (tükröződik az $x$ tengelyre). Jelölje $\abs{a}$ az $a$ előjel nélküli értékét, az <strong>abszolút értékét</strong> (pl. $\abs{-2} = \abs{2} = 2$). Ha $\abs{a} \gt 1$, a parabola keskenyebb (meredekebb), ha $\abs{a} \lt 1$, szélesebb (laposabb) a normálparabolánál. Ha $a = 0$, egyáltalán nem parabola, hanem vízszintes egyenes.</li>
   <li><strong>A $v$ tag</strong> ($y = x^2 + v$): minden pont $v$-vel feljebb kerül, a parabola függőlegesen <strong>eltolódik</strong>. ($v \lt 0$-nál lefelé.)</li>
   <li><strong>Az $u$ szám</strong> ($y = (x-u)^2$): a parabola $u$-val <strong>jobbra</strong> tolódik. Miért jobbra, ha kivonunk? Mert az új függvény az $x = u$ helyen veszi fel azt az értéket ($0$-t), amelyet a régi az $x = 0$ helyen: mindent $u$-val később „ér el”.</li>
 </ul>
@@ -184,13 +191,16 @@ Ebből közvetlenül leolvasható a <strong>csúcspont</strong> $C(u;\,v)$ és a
 <!-- ===================================================================== -->
 <section>
 <h2>Teljes négyzetté alakítás</h2>
-<p>A labda képlete, $h = -5t^2 + 20t$, általános alakban van. Hogyan találjuk meg belőle a csúcspontot? Át kell írnunk csúcsponti alakba. A kulcs egy jól ismert azonosság, a <strong>kéttagú összeg négyzete</strong>:</p>
-$$(x + d)^2 = x^2 + 2d\,x + d^2 .$$
-<p>Olvassuk visszafelé: ha egy kifejezésben $x^2 + 2d\,x$ áll, akkor ahhoz már csak $d^2$ hiányzik, hogy teljes négyzet legyen. A 4. ábra geometriailag mutatja meg ezt az $x^2 + 6x$ példáján.</p>
+<p>A labda képlete, $h = -5t^2 + 20t$, általános alakban van. Hogyan találjuk meg belőle a csúcspontot? Át kell írnunk csúcsponti alakba. A kulcs a <strong>kéttagú összeg négyzete</strong>, egy azonosság, amelyet zárójelbontással azonnal ellenőrizhetünk:</p>
+$$\begin{aligned}
+(x + d)^2 &= (x + d)(x + d) = x^2 + d\,x + d\,x + d^2\\
+&= x^2 + 2d\,x + d^2 .
+\end{aligned}$$
+<p>Ez negatív $d$-re is igaz, pl. $(x - 2)^2 = x^2 - 4x + 4$. Olvassuk visszafelé: ha egy kifejezésben $x^2 + 2d\,x$ áll, akkor ahhoz már csak $d^2$ hiányzik, hogy teljes négyzet legyen. A 4. ábra ugyanezt területekkel mutatja meg $d = 3$-ra, az $x^2 + 6x$ példáján.</p>
 
 <figure class="fig" id="f-negyzet"><figcaption>4. ábra. Az $x^2 + 6x$ terület: egy $x$ oldalú négyzet és két $3 \times x$-es téglalap (a $6x$-et kettévágtuk). A három darab majdnem egy $(x + 3)$ oldalú négyzetet ad – csak a sarokban hiányzik egy $3 \times 3 = 9$ területű kis négyzet. Ezért $x^2 + 6x = (x+3)^2 - 9$.</figcaption></figure>
 <script>
-Fig.make('#f-negyzet', { x: [-1.9, 8.4], y: [-1.6, 8.0], width: 400 }, f => {
+Fig.make('#f-negyzet', { x: [-1.9, 9.3], y: [-1.6, 8.9], width: 420 }, f => {
   const s = 4, d = 3;
   f.rect([0, 0], s, s, { fill: 'blue', fillOpacity: 0.18, color: 'blue', width: 2 });
   f.rect([s, 0], d, s, { fill: 'green', fillOpacity: 0.18, color: 'green', width: 2 });
@@ -204,6 +214,8 @@ Fig.make('#f-negyzet', { x: [-1.9, 8.4], y: [-1.6, 8.0], width: 400 }, f => {
   f.dim([s, 0], [s + d, 0], '3', { offset: -0.55 });
   f.dim([0, 0], [0, s], 'x', { offset: 0.55 });
   f.dim([0, s], [0, s + d], '3', { offset: 0.55 });
+  f.dim([0, s + d], [s + d, s + d], 'x + 3', { offset: 0.55 });
+  f.dim([s + d, 0], [s + d, s + d], 'x + 3', { offset: -0.55 });
 });
 </script>
 
@@ -241,7 +253,7 @@ a x^2 + b x + c &= a\left(x^2 + \frac{b}{a}x\right) + c\\
 $$u = -\frac{b}{2a}, \qquad v = c - \frac{b^2}{4a}.$$
 A $v$ értéket a legegyszerűbb úgy kiszámolni, hogy $u$-t visszahelyettesítjük a függvénybe.</p>
 </div>
-<p>A labdára: $a = -5$, $b = 20$, tehát $u = -\frac{20}{2\cdot(-5)} = 2$ (másodperc), és $h(2) = 40 - 20 = 20$ (méter). Ez egyezik a táblázattal: a labda a $2.$ másodpercben, $20\unit{m}$ magasan fordul vissza.</p>
+<p>A labdára: $a = -5$, $b = 20$, tehát $u = -\frac{20}{2\cdot(-5)} = 2$ (másodperc), és $h(2) = 40 - 20 = 20$ (méter). Ez egyezik a táblázattal: a labda $t = 2\unit{s}$-kor (a 2. másodperc végén), $20\unit{m}$ magasan fordul vissza.</p>
 </section>
 
 <!-- ===================================================================== -->
@@ -265,7 +277,7 @@ $$x^2 + \frac{b}{a}x + \frac{c}{a} = 0 .$$
 $$\left(x + \frac{b}{2a}\right)^2 - \frac{b^2}{4a^2} + \frac{c}{a} = 0 .$$
 <p>3. Vigyük át a két utolsó tagot a jobb oldalra, és hozzuk közös nevezőre ($\frac{c}{a} = \frac{4ac}{4a^2}$):</p>
 $$\left(x + \frac{b}{2a}\right)^2 = \frac{b^2 - 4ac}{4a^2}.$$
-<p>4. A bal oldalon egy szám négyzete áll, ez nem lehet negatív. Ha a jobb oldal nemnegatív, gyököt vonhatunk – két előjellel, mint az $x^2 = 9$-nél. A nevező gyöke $\sqrt{4a^2} = 2\abs{a}$, de a $\pm$ miatt az abszolút érték elhagyható:</p>
+<p>4. A bal oldalon egy szám négyzete áll, ez nem lehet negatív. Ha a jobb oldal nemnegatív, gyököt vonhatunk – két előjellel, mint az $x^2 = 9$-nél. Törtből a számlálóból és a nevezőből külön vonhatunk gyököt, hiszen $\left(\frac{\sqrt p}{\sqrt q}\right)^2 = \frac{p}{q}$. A nevező gyöke $\sqrt{4a^2} = 2\abs{a}$ (mert $(2\abs{a})^2 = 4a^2$, és a gyök nemnegatív). A $\pm$ miatt azonban az abszolút érték elhagyható: $\pm\frac{1}{2\abs{a}}$ és $\pm\frac{1}{2a}$ ugyanaz a két szám.</p>
 $$x + \frac{b}{2a} = \pm\frac{\sqrt{b^2 - 4ac}}{2a}.$$
 <div class="box law" data-title="A megoldóképlet">
 <p>Az $a x^2 + b x + c = 0$ ($a \ne 0$) egyenlet megoldásai
@@ -289,12 +301,21 @@ $$t_{1,2} = \frac{4 \pm \sqrt{16 - 12}}{2} = \frac{4 \pm 2}{2},$$
 <p>tehát $t_1 = 1\unit{s}$ és $t_2 = 3\unit{s}$ – ahogy az 1. ábrán láttuk. Mindkét megoldás értelmes: az egyik a felfelé, a másik a lefelé haladás pillanata.</p>
 </div>
 
-<div class="box math" data-title="Gyöktényezős alak: gyors ellenőrzés">
-<p>Ha az $a x^2 + b x + c = 0$ egyenletnek két gyöke van, $x_1$ és $x_2$, akkor a függvény szorzat alakban is felírható:
-$$a x^2 + b x + c = a\,(x - x_1)(x - x_2).$$
-Valóban: a jobb oldal pontosan $x = x_1$-nél és $x = x_2$-nél nulla. A zárójeleket felbontva $a x^2 - a(x_1 + x_2)\,x + a\,x_1 x_2$ adódik, és ezt az eredeti alakkal összevetve:
-$$x_1 + x_2 = -\frac{b}{a}, \qquad x_1\cdot x_2 = \frac{c}{a}.$$
-Ezzel a megoldás fejben ellenőrizhető. A $t^2 - 4t + 3 = 0$ egyenletre: $1 + 3 = 4$ ✓ és $1\cdot 3 = 3$ ✓. A $3x^2 + 5x - 2 = 0$ egyenletre: $\frac13 + (-2) = -\frac53$ ✓ és $\frac13\cdot(-2) = -\frac23$ ✓.</p>
+<div class="box math" data-title="A gyökök összege és szorzata; gyöktényezős alak">
+<p>Ha az $a x^2 + b x + c = 0$ egyenletnek van gyöke ($D \ge 0$), a megoldóképletből a két gyök összege és szorzata is kiszámolható:
+$$\begin{aligned}
+x_1 + x_2 &= \frac{(-b + \sqrt D) + (-b - \sqrt D)}{2a}\\
+&= \frac{-2b}{2a} = -\frac{b}{a},\\[4pt]
+x_1\cdot x_2 &= \frac{(-b + \sqrt D)(-b - \sqrt D)}{4a^2}\\
+&= \frac{b^2 - D}{4a^2} = \frac{4ac}{4a^2} = \frac{c}{a}.
+\end{aligned}$$
+(A szorzat zárójelbontásánál a $-b\sqrt D$ és a $+b\sqrt D$ tag kiesik, és $\sqrt D\cdot\sqrt D = D$.) Ebből az is következik, hogy a függvény <strong>gyöktényezős</strong> (szorzat) alakban is felírható:
+$$\begin{aligned}
+&a\,(x - x_1)(x - x_2)\\
+&\quad= a x^2 - a(x_1 + x_2)\,x + a\,x_1 x_2\\
+&\quad= a x^2 + b x + c .
+\end{aligned}$$
+Az összeggel és a szorzattal a megoldás fejben ellenőrizhető. A $t^2 - 4t + 3 = 0$ egyenletre: $1 + 3 = 4$ ✓ és $1\cdot 3 = 3$ ✓. A $3x^2 + 5x - 2 = 0$ egyenletre: $\frac13 + (-2) = -\frac53$ ✓ és $\frac13\cdot(-2) = -\frac23$ ✓.</p>
 </div>
 
 <h3>Másodfokúra visszavezethető egyenletek</h3>
@@ -324,7 +345,7 @@ $$z_{1,2} = \frac{13 \pm \sqrt{169 - 144}}{2} = \frac{13 \pm 5}{2},$$
 
 <figure class="fig" id="f-abc"><figcaption>5. ábra. Az $y = a x^2 + b x + c$ parabola. A felső sor a függvényt és a diszkriminánst, a második a zérushelyeket mutatja. Piros pont: a $C$ csúcspont; zöld pontok: a zérushelyek; lila pont: az $y$ tengellyel vett metszéspont, a $(0;\,c)$. Állítsd be például az $a = 1$, $b = -4$, $c = 4$ értékeket – hány zérushely van?</figcaption></figure>
 <script>
-Fig.make('#f-abc', { x: [-6.4, 6.4], y: [-7.6, 10.6], width: 540, height: 470,
+Fig.make('#f-abc', { x: [-7.1, 6.4], y: [-8.3, 10.6], width: 540, height: 500,
   params: { a: { min: -2, max: 2, value: 1, step: 0.25, label: 'a', format: v => Fig.huText(v, 2) },
             b: { min: -6, max: 6, value: -2, step: 0.5, label: 'b', format: v => Fig.huText(v, 1) },
             c: { min: -5, max: 5, value: -3, step: 0.5, label: 'c', format: v => Fig.huText(v, 1) } } }, (f, p) => {
@@ -337,7 +358,7 @@ Fig.make('#f-abc', { x: [-6.4, 6.4], y: [-7.6, 10.6], width: 540, height: 470,
   if (a !== 0) { u = -b / (2 * a); v = c - b * b / (4 * a); }
   if (a !== 0 && u > X0 && u < X1) f.line([u, Y0], [u, Y1], { color: 'orange', dash: '6 4', width: 1.4 });
   plotIn(f, fn, X0, X1, Y0, 6.9, { width: 2.6 });
-  ticksBg(f, [-6, -4, -2, 2, 4, 6], [-6, -4, -2, 2, 4, 6], a === 0 ? [] : [[u, v + (a > 0 ? -0.8 : 0.8), 0.8, 1.1]]);
+  ticksEdge(f, [-6, -4, -2, 0, 2, 4, 6], [-6, -4, -2, 0, 2, 4, 6], X0, Y0);
   let l1 = 'y = ' + quadTex(a, b, c), l2;
   if (a === 0) {
     l2 = 'a = 0\\text{: ez egyenes, nem parabola}';
@@ -370,7 +391,8 @@ $$x^2 = x + 2 \;\Rightarrow\; x^2 - x - 2 = 0 .$$
 <script>
 Fig.make('#f-metsz', { x: [-3.3, 3.6], y: [-1.4, 7.4], width: 440, height: 380 }, f => {
   f.axes({ xticks: 1, yticks: 1, grid: true, xlabel: 'x', ylabel: 'y', xtickLabels: false, ytickLabels: false, originLabel: false });
-  ticksBg(f, [-3, -2, -1, 1, 2, 3], [2, 4, 6], [[-1, 0, 0.3, 0.3]]);
+  ticksBg(f, [-3, -2, -1, 1, 2, 3], [4, 6], [[-1, 0, 0.3, 0.3]]);
+  f.text([0, 2], '2', { anchor: 'e', offset: 18, size: 13, bg: true });
   f.plot(x => x * x, { domain: [-2.6, 2.6], color: 'blue' });
   f.plot(x => x + 2, { domain: [-3.1, 3.3], color: 'green' });
   for (const x of [-1, 2]) {
@@ -388,7 +410,7 @@ Fig.make('#f-metsz', { x: [-3.3, 3.6], y: [-1.4, 7.4], width: 440, height: 380 }
 <h3>Mit jelent a gyökök száma egy fizikai feladatban?</h3>
 <p>Térjünk vissza a labdához! Mikor van a labda egy tetszőleges $H$ magasságban? A $20t - 5t^2 = H$ egyenletet rendezve $5t^2 - 20t + H = 0$, a diszkrimináns $D = 400 - 20H$. Grafikusan: hol metszi a parabolát a $h = H$ vízszintes egyenes (7. ábra)?</p>
 
-<figure class="fig" id="f-diszkr" data-states='[{"H":20}]'><figcaption>7. ábra. A labda pályagörbéje ($h = 20t - 5t^2$) és a $h = H$ magasság (piros szaggatott). Állítsd a csúszkát $H = 20\unit{m}$-re, majd fölé! A metszéspontok száma éppen a $5t^2 - 20t + H = 0$ egyenlet megoldásainak száma.</figcaption></figure>
+<figure class="fig" id="f-diszkr" data-states='[{"H":20}]'><figcaption>7. ábra. A labda magasság–idő grafikonja ($h = 20t - 5t^2$) és a $h = H$ magasság (piros szaggatott). Állítsd a csúszkát $H = 20\unit{m}$-re, majd fölé! A metszéspontok száma éppen a $5t^2 - 20t + H = 0$ egyenlet megoldásainak száma.</figcaption></figure>
 <script>
 Fig.make('#f-diszkr', { x: [-0.75, 4.9], y: [-3.8, 31.5], width: 520, height: 360,
   params: { H: { min: 0, max: 25, value: 15, step: 0.5, label: 'H', unit: 'm', format: v => Fig.huText(v, 1) } } }, (f, p) => {
@@ -503,12 +525,58 @@ Fig.make('#f-kertA', { x: [-3.6, 23.4], y: [-38, 262], width: 520, height: 320, 
 
 <div class="box example" data-title="Mikor van a két autó a legközelebb egymáshoz?">
 <p>Két egymásra merőleges út kereszteződése felé az egyik autó $10\unit{m/s}$ sebességgel közeledik; most $100\unit{m}$-re van tőle. Ugyanebben a pillanatban a másik autó a kereszteződésből indul el a másik úton, $5\unit{m/s}$ sebességgel. Mikor lesznek a legközelebb egymáshoz, és milyen messze lesznek ekkor?</p>
-<p><strong>Megoldás.</strong> Az első autó $t$ másodperc múlva $100 - 10t$ méterre van a kereszteződéstől, a második $5t$ méterre. A két út merőleges, így a távolságuk a Pitagorasz-tétellel $d = \sqrt{(100 - 10t)^2 + (5t)^2}$. A gyökös kifejezés helyett elég a <strong>négyzetét</strong> vizsgálni: $d$ akkor a legkisebb, amikor $d^2$ a legkisebb.</p>
+<p><strong>Megoldás.</strong> Az első autó $t$ másodperc múlva $100 - 10t$ méterre van a kereszteződéstől, a második $5t$ méterre. A két út merőleges, így a két távolság egy derékszögű háromszög befogói (11. ábra), és az autók távolsága, az átfogó, a Pitagorasz-tétellel $d = \sqrt{(100 - 10t)^2 + (5t)^2}$. A gyökös kifejezés helyett elég a <strong>négyzetét</strong> vizsgálni: $d$ akkor a legkisebb, amikor $d^2$ a legkisebb.</p>
 $$\begin{aligned} d^2 &= 10\,000 - 2000t + 100t^2 + 25t^2 \\ &= 125t^2 - 2000t + 10\,000 .\end{aligned}$$
 <p>Ez felfelé nyíló parabola ($a = 125 \gt 0$), tehát minimuma van, a csúcspontban:</p>
 $$t = -\frac{-2000}{2\cdot 125} = 8\unit{s}.$$
-<p>Ekkor az első autó $100 - 80 = 20\unit{m}$-re, a második $40\unit{m}$-re van a kereszteződéstől, a távolságuk $d = \sqrt{20^2 + 40^2} = \sqrt{2000} \approx 44{,}7\unit{m}$. Érdekes: a legkisebb távolság nem akkor van, amikor az első autó a kereszteződésbe ér ($t = 10\unit{s}$-kor $50\unit{m}$ lenne), hanem korábban.</p>
+<p>Ekkor az első autó $100 - 80 = 20\unit{m}$-re, a második $40\unit{m}$-re van a kereszteződéstől, a távolságuk $d = \sqrt{20^2 + 40^2} = \sqrt{2000} \approx 44{,}7\unit{m}$. Érdekes: a legkisebb távolság nem akkor van, amikor az első autó a kereszteződésbe ér ($t = 10\unit{s}$-kor $50\unit{m}$ lenne), hanem korábban (12. ábra).</p>
 </div>
+
+<figure class="fig" id="f-autok"><figcaption>11. ábra. A kereszteződés felülnézetben. Az 1. autó (kék) balról, $10\unit{m/s}$-mal közeledik, a 2. autó (piros) a kereszteződésből indul felfelé, $5\unit{m/s}$-mal. A két távolság a derékszögű háromszög két befogója, a $d$ távolság (szaggatott) az átfogója. Húzd a $t$ csúszkát!</figcaption></figure>
+<script>
+Fig.make('#f-autok', { x: [-112, 42], y: [-25, 76], width: 520, share: 'autok',
+  params: { t: { min: 0, max: 12, value: 4, step: 0.5, label: 't',
+                 format: v => Fig.huText(v, 1) + ' s;  d = ' + Fig.huText(Math.hypot(100 - 10 * v, 5 * v), 1) + ' m' } } }, (f, p) => {
+  const t = p.t, x1 = -(100 - 10 * t), y2 = 5 * t, d = Math.hypot(x1, y2);
+  // utak
+  f.rect([-110, -5], 150, 10, { fill: 'gray', fillOpacity: 0.16, color: 'none' });
+  f.rect([-5, -23], 10, 98, { fill: 'gray', fillOpacity: 0.16, color: 'none' });
+  // derékszögű háromszög
+  f.line([x1, 0], [0, y2], { color: 'purple', dash: '6 4', width: 2 });
+  if (t > 0.6 && t < 9.4) f.rightAngle([0, 0], [x1, 0], [0, y2], { color: 'muted' });
+  // autók
+  f.box([x1, 0], 9, 5, { fill: 'blue', color: 'blue' });
+  f.vector([x1 + 5, 0], [12, 0], { color: 'blue', head: 8 });
+  f.box([0, y2], 5, 9, { fill: 'red', color: 'red' });
+  f.vector([0, y2 + 5], [0, 7], { color: 'red', head: 8 });
+  f.text([x1, 0], '1', { anchor: x1 < 0 ? 'w' : 'ne', offset: x1 < 0 ? 22 : 18, color: 'blue', size: 15 });
+  f.text([0, y2], '2', { anchor: 'ne', offset: 18, color: 'red', size: 15 });
+  // távolságok
+  const s1 = Math.abs(x1);
+  if (s1 >= 14) f.dim([Math.min(x1, 0), -5], [Math.max(x1, 0), -5], (x1 < 0 ? '100 - 10t = ' : '10t - 100 = ') + huN(s1, 1) + '\\,\\mathrm{m}', { offset: -7 });
+  if (y2 >= 12) {
+    if (x1 < 0) f.dim([5, 0], [5, y2], '5t = ' + huN(y2, 1) + '\\,\\mathrm{m}', { offset: -10, labelAt: 'e' });
+    else f.dim([-5, 0], [-5, y2], '5t = ' + huN(y2, 1) + '\\,\\mathrm{m}', { offset: 10, labelAt: 'w' });
+  }
+  if (d >= 20) f.text(Fig.V.lerp([x1, 0], [0, y2], 0.42), 'd = ' + huN(d, 1) + '\\,\\mathrm{m}', { anchor: 'nw', offset: 6, color: 'purple', size: 15, bg: true });
+});
+</script>
+
+<figure class="fig" id="f-autokD"><figcaption>12. ábra. A távolság négyzete az idő függvényében: $d^2 = 125t^2 - 2000t + 10\,000$, felfelé nyíló parabola. A piros pont a 11. ábrán beállított pillanat. A minimum a $C(8;\,2000)$ csúcsban van, és nem $t = 10\unit{s}$-nál (szürke pont), amikor az 1. autó a kereszteződésbe ér.</figcaption></figure>
+<script>
+Fig.make('#f-autokD', { x: [-1.9, 13.6], y: [-2100, 12400], width: 520, height: 330, share: 'autok' }, (f, p) => {
+  const D2 = t => 125 * t * t - 2000 * t + 10000, t = p.t;
+  f.axes({ xticks: 2, yticks: 2000, grid: [1, 1000], xrange: [-1.4, 13.2], yrange: [-1600, 11400],
+           xlabel: 't\\,(\\mathrm{s})', ylabel: 'd^2\\,(\\mathrm{m^2})', ytickFormat: v => Fig.hu(v).replace(/(\d{2})(\d{3})$/, '$1\\,$2') });
+  f.plot(D2, { domain: [0, 12], color: 'blue' });
+  f.line([8, 0], [8, 2000], { color: 'orange', dash: '6 4', width: 1.3 });
+  f.point([8, 2000], { r: 5, color: 'orange' });
+  f.text([8, 2000], 'C(8;\\,2000)', { anchor: 'se', offset: 8, color: 'orange', size: 15, bg: true });
+  f.point([10, 2500], { r: 4.5, color: 'gray' });
+  f.line([t, 0], [t, D2(t)], { color: 'red', dash: '3 3', width: 1.1 });
+  f.point([t, D2(t)], { r: 6, color: 'red' });
+});
+</script>
 
 <div class="box note"><p><strong>Csak a szimmetria kell.</strong> A szélsőérték-feladatoknál sokszor meg sem kell oldani a megoldóképletet: ha a függvény szorzat alakú, mint $A = x\,(40 - 2x)$, a zérushelyek ($0$ és $20$) azonnal látszanak, és a csúcs ezek számtani közepénél van. Később, a <a href="L2-mech-02-egyenletesen-gyorsulo-mozgas.html">gyorsuló mozgásnál</a> és a <a href="L2-mech-04-hajitasok.html">hajításoknál</a> ugyanígy kapjuk meg a pálya legmagasabb pontját.</p></div>
 </section>
@@ -554,7 +622,7 @@ $$t = -\frac{-2000}{2\cdot 125} = 8\unit{s}.$$
 <h2>Gyakorló feladatok</h2>
 <p>Ahol a feladat mást nem mond, $g \approx 10\unit{m/s^2}$, és a légellenállást elhanyagoljuk.</p>
 
-<div class="exercise" data-difficulty="1" data-title="Az első megoldóképlet">
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Az első megoldóképlet">
   <p>Oldd meg az $x^2 - 5x + 6 = 0$ egyenletet!</p>
   <div class="check" data-answer="2" data-tol="0.01" data-label="x_1 =" ></div>
   <div class="check" data-answer="3" data-tol="0.01" data-label="x_2 =" ></div>
@@ -562,7 +630,7 @@ $$t = -\frac{-2000}{2\cdot 125} = 8\unit{s}.$$
   <details class="solution"><p>$D = 25 - 24 = 1$, így $x_{1,2} = \dfrac{5 \pm 1}{2}$: $x_1 = 2$, $x_2 = 3$. Ellenőrzés: $4 - 10 + 6 = 0$ ✓, $9 - 15 + 6 = 0$ ✓.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="1" data-title="Hiányos egyenletek">
+<div class="exercise" data-key="2" data-difficulty="1" data-title="Hiányos egyenletek">
   <p>a) Oldd meg a $3x^2 - 12 = 0$ egyenletet! Add meg a pozitív megoldást.<br>
   b) Oldd meg a $2x^2 + 7x = 0$ egyenletet! Add meg a nullától különböző megoldást.</p>
   <div class="check" data-answer="2" data-tol="0.01" data-label="a)\ x ="></div>
@@ -572,7 +640,7 @@ $$t = -\frac{-2000}{2\cdot 125} = 8\unit{s}.$$
   <p>b) $x\,(2x + 7) = 0$, tehát $x = 0$ vagy $2x + 7 = 0$, azaz $x = -3{,}5$.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="2" data-title="Csúcspont és zérushelyek">
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Csúcspont és zérushelyek">
   <p>Alakítsd teljes négyzetté az $y = x^2 + 6x + 5$ függvényt! Hol van a csúcspontja, és hol metszi az $x$ tengelyt? Vázold a grafikonját!</p>
   <div class="check" data-answer="-3" data-tol="0.01" data-label="u ="></div>
   <div class="check" data-answer="-4" data-tol="0.01" data-label="v ="></div>
@@ -581,7 +649,7 @@ $$t = -\frac{-2000}{2\cdot 125} = 8\unit{s}.$$
   <p>Zérushelyek: $(x+3)^2 = 4$, $x + 3 = \pm 2$, így $x_1 = -5$, $x_2 = -1$. (Ezek valóban $-3$-tól egyforma messze vannak.) Az $y$ tengelyt a $(0;\,5)$ pontban metszi.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="2" data-title="Hány megoldás?">
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Hány megoldás?">
   <p>Az $x^2 - 6x + c = 0$ egyenletben a $c$ egy szám.<br>
   a) Mekkora $c$ esetén van pontosan egy megoldás?<br>
   b) Hány megoldás van, ha $c = 5$, és hány, ha $c = 13$?</p>
@@ -591,7 +659,7 @@ $$t = -\frac{-2000}{2\cdot 125} = 8\unit{s}.$$
   <p>b) $c = 5$: $D = 16 \gt 0$, két megoldás ($x = 1$ és $x = 5$). $c = 13$: $D = -16 \lt 0$, nincs megoldás. Grafikusan: a $c$ növelése felfelé tolja a parabolát; $c = 9$-nél a csúcs éppen az $x$ tengelyen van, efölött a parabola már nem éri el a tengelyt.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="2" data-title="Új változóval">
+<div class="exercise" data-key="5" data-difficulty="2" data-title="Új változóval">
   <p>a) Oldd meg az $x^4 - 5x^2 - 36 = 0$ egyenletet! Add meg a pozitív megoldást.<br>
   b) Oldd meg az $x - 5\sqrt{x} + 6 = 0$ egyenletet! Add meg a nagyobbik megoldást.</p>
   <div class="check" data-answer="3" data-tol="0.01" data-label="a)\ x ="></div>
@@ -601,7 +669,7 @@ $$t = -\frac{-2000}{2\cdot 125} = 8\unit{s}.$$
   <p>b) $z^2 - 5z + 6 = 0$, ennek gyökei $z = 2$ és $z = 3$ (lásd az 1. feladatot). Mindkettő nemnegatív, tehát $\sqrt{x} = 2$-ből $x = 4$, $\sqrt{x} = 3$-ból $x = 9$. Ellenőrzés: $4 - 5\cdot 2 + 6 = 0$ ✓, $9 - 5\cdot 3 + 6 = 0$ ✓.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="3" data-title="Feldobott labda kézből">
+<div class="exercise" data-key="6" data-difficulty="3" data-title="Feldobott labda kézből">
   <p>Egy labdát $1{,}5\unit{m}$ magasan tartott kézből $12\unit{m/s}$ sebességgel függőlegesen feldobunk. A talajtól mért magassága $h = 1{,}5 + 12t - 5t^2$ (méterben).<br>
   a) Mikor és milyen magasan van a pálya legmagasabb pontja?<br>
   b) Mikor van a labda $6\unit{m}$ magasan?<br>
@@ -623,18 +691,19 @@ $$t = -\frac{-2000}{2\cdot 125} = 8\unit{s}.$$
   <p>A negatív gyök az eldobás előtti pillanat, elvetjük: a labda kb. $2{,}52\unit{s}$ múlva ér földet.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="3" data-title="Parabola mérési pontokon át">
-  <p>Egy lejtőn leguruló golyó helyzetét fényképsorozatról olvassuk le: $t = 0$-kor $x = 2\unit{cm}$, $t = 1\unit{s}$-kor $x = 5\unit{cm}$, $t = 2\unit{s}$-kor $x = 12\unit{cm}$. Feltételezzük, hogy $x = a t^2 + b t + c$ alakú. Határozd meg az együtthatókat, és jósold meg, hol lesz a golyó $t = 3\unit{s}$-kor!</p>
-  <div class="check" data-answer="2" data-tol="0.01" data-label="a =" data-unit="\mathrm{cm/s^2}"></div>
-  <div class="check" data-answer="1" data-tol="0.01" data-label="b =" data-unit="\mathrm{cm/s}"></div>
+<div class="exercise" data-key="7" data-difficulty="3" data-title="Parabola mérési pontokon át">
+  <p>Egy lejtőn leguruló golyó helyzetét fényképsorozatról olvassuk le: $t = 0$-kor $x = 2\unit{cm}$, $t = 1\unit{s}$-kor $x = 5\unit{cm}$, $t = 2\unit{s}$-kor $x = 12\unit{cm}$. Feltételezzük, hogy $x = p\, t^2 + q\, t + r$ alakú. Határozd meg az együtthatókat, és jósold meg, hol lesz a golyó $t = 3\unit{s}$-kor!</p>
+  <div class="check" data-answer="2" data-tol="0.01" data-label="p =" data-unit="\mathrm{cm/s^2}"></div>
+  <div class="check" data-answer="1" data-tol="0.01" data-label="q =" data-unit="\mathrm{cm/s}"></div>
   <div class="check" data-answer="23" data-tol="1%" data-label="x(3\,\mathrm{s}) =" data-unit="\mathrm{cm}"></div>
-  <details class="hint"><p>Helyettesítsd be a három pontot: ebből $c$ azonnal adódik, $a$-ra és $b$-re pedig egy kétismeretlenes lineáris egyenletrendszer marad.</p></details>
-  <details class="solution"><p>$t = 0$: $c = 2$. $\;t = 1$: $a + b + 2 = 5$, azaz $a + b = 3$. $\;t = 2$: $4a + 2b + 2 = 12$, azaz $2a + b = 5$.</p>
-  <p>A két egyenletet kivonva egymásból (egyenlő együtthatók módszere): $a = 2$, és $b = 3 - 2 = 1$. Tehát $x = 2t^2 + t + 2$ (centiméterben, $t$ másodpercben).</p>
-  <p>$t = 3\unit{s}$-kor: $x = 2\cdot 9 + 3 + 2 = 23\unit{cm}$. (Figyeld meg az egymást követő elmozdulásokat: $3$, $7$, $11\unit{cm}$ – mindig $4\unit{cm}$-rel nőnek, ahogy a normálparabolánál az $1, 3, 5$.)</p></details>
+  <details class="hint"><p>Helyettesítsd be a három pontot: ebből $r$ azonnal adódik, $p$-re és $q$-ra pedig egy kétismeretlenes lineáris egyenletrendszer marad.</p></details>
+  <details class="solution"><p>$t = 0$: $r = 2$. $\;t = 1$: $p + q + 2 = 5$, azaz $p + q = 3$. $\;t = 2$: $4p + 2q + 2 = 12$, azaz $2p + q = 5$.</p>
+  <p>A két egyenletet kivonva egymásból (egyenlő együtthatók módszere): $p = 2$, és $q = 3 - 2 = 1$. Tehát $x = 2t^2 + t + 2$ (centiméterben, $t$ másodpercben).</p>
+  <p>$t = 3\unit{s}$-kor: $x = 2\cdot 9 + 3 + 2 = 23\unit{cm}$. (Figyeld meg az egymást követő másodpercekben megtett utakat: $3$, $7$, $11\unit{cm}$ – mindig $4\unit{cm}$-rel nőnek, ahogy a normálparabolánál az $1, 3, 5$.)</p>
+  <p><strong>Vigyázat:</strong> a $p = 2\unit{cm/s^2}$ együttható <em>nem</em> a golyó gyorsulása. A <a href="L2-mech-02-egyenletesen-gyorsulo-mozgas.html">gyorsuló mozgás</a> leckéjében látni fogod, hogy a gyorsulás ennek a kétszerese, $4\unit{cm/s^2}$ – éppen ennyivel nő másodpercenként a megtett út.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="3" data-title="Legnagyobb eredő ellenállás">
+<div class="exercise" data-key="8" data-difficulty="3" data-title="Legnagyobb eredő ellenállás">
   <p>Két ellenállás ellenállásának összege $R_1 + R_2 = 10\unit{\Omega}$. A kettőt <a href="../L1/L1-elek-03-ellenallas-ohm-torveny.html">párhuzamosan kapcsoljuk</a>. Mekkorára válasszuk $R_1$-et, hogy az eredő ellenállás a lehető legnagyobb legyen, és mekkora ez a legnagyobb érték?</p>
   <div class="check" data-answer="5" data-tol="1%" data-unit="\Omega" data-label="R_1 ="></div>
   <div class="check" data-answer="2.5" data-tol="1%" data-unit="\Omega" data-label="R_\text{e,max} ="></div>
@@ -642,7 +711,7 @@ $$t = -\frac{-2000}{2\cdot 125} = 8\unit{s}.$$
   <details class="solution"><p>$R_\text{e} = \dfrac{R_1\,(10 - R_1)}{10} = -0{,}1\,R_1^2 + R_1$ (ohmban). Ez lefelé nyíló parabola, zérushelyei $R_1 = 0$ és $R_1 = 10\unit{\Omega}$, a csúcs félúton: $R_1 = 5\unit{\Omega}$ (vagy a képlettel: $-\frac{1}{2\cdot(-0{,}1)} = 5$). Ekkor $R_2 = 5\unit{\Omega}$, és $R_\text{e} = \dfrac{5\cdot 5}{10} = 2{,}5\unit{\Omega}$.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="3" data-title="Milyen gyorsan mehet az autó?">
+<div class="exercise" data-key="9" data-difficulty="3" data-title="Milyen gyorsan mehet az autó?">
   <p>Egy autó megállási távolsága (a vezető $1\unit{s}$-os reakcióideje alatt megtett út plusz a fékút) jó közelítéssel $s = v + \dfrac{v^2}{16}$, ahol $v$ a sebesség $\mathrm{m/s}$-ban, $s$ méterben. Legfeljebb mekkora sebességgel haladhat az autó, hogy egy hirtelen felbukkanó akadály előtt $40\unit{m}$-en belül meg tudjon állni? Add meg km/h-ban is!</p>
   <div class="check" data-answer="18.53" data-tol="1%" data-unit="\mathrm{m/s}" data-label="v ="></div>
   <div class="check" data-answer="66.7" data-tol="1%" data-unit="\mathrm{km/h}" data-label="v ="></div>
@@ -653,7 +722,7 @@ $$t = -\frac{-2000}{2\cdot 125} = 8\unit{s}.$$
   <p>A negatív sebesség itt értelmetlen (a $v$ a sebesség nagysága), elvetjük. $v \approx 18{,}53\unit{m/s} = 18{,}53\cdot 3{,}6\unit{km/h} \approx 66{,}7\unit{km/h}$. Ennél lassabban haladva a megállási távolság $40\unit{m}$ alatt marad, mert az $s(v)$ függvény $v \gt 0$-ra növekvő.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="4" data-title="Milyen mély a kút?">
+<div class="exercise" data-key="10" data-difficulty="4" data-title="Milyen mély a kút?">
   <p>Egy kútba követ ejtünk, és $3{,}0\unit{s}$ múlva halljuk a csobbanást. A kő $t$ idő alatt $5t^2$ métert esik, a hang $340\unit{m/s}$ sebességgel, egyenletesen halad felfelé. Milyen mély a kút? Mennyi ideig esett a kő?</p>
   <div class="check" data-answer="2.88" data-tol="1%" data-unit="\mathrm{s}" data-label="t_1 ="></div>
   <div class="check" data-answer="41.4" data-tol="1%" data-unit="\mathrm{m}" data-label="h ="></div>
@@ -665,7 +734,7 @@ $$t = -\frac{-2000}{2\cdot 125} = 8\unit{s}.$$
   <p>(A másik gyök negatív, elvetjük.) A mélység $h = 5\cdot 2{,}878^2 \approx 41{,}4\unit{m}$. Ellenőrzés: a hang $41{,}4/340 \approx 0{,}12\unit{s}$ alatt ér fel, és $2{,}88 + 0{,}12 = 3{,}0\unit{s}$ ✓. Figyeld meg: ha a hang terjedési idejét elhanyagolnánk, $5\cdot 3^2 = 45\unit{m}$ jönne ki – kb. $9\,\%$-kal több.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="4" data-title="Két időpont különbsége">
+<div class="exercise" data-key="11" data-difficulty="4" data-title="Két időpont különbsége">
   <p>Egy labdát a talajról $v_0$ sebességgel függőlegesen feldobunk; magassága $h = v_0\,t - 5t^2$. A labda $15\unit{m}$ magasan kétszer halad el egy ablak előtt, és a két időpont között $2{,}0\unit{s}$ telik el. Mekkora volt $v_0$? Milyen magasra jutott a labda?</p>
   <div class="check" data-answer="20" data-tol="1%" data-unit="\mathrm{m/s}" data-label="v_0 ="></div>
   <div class="check" data-answer="20" data-tol="1%" data-unit="\mathrm{m}" data-label="h_\text{max} ="></div>

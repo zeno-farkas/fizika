@@ -17,16 +17,27 @@
 <script>
 // energiafajták színei (mint az L1 energia-leckében): helyzeti, mozgási, rugalmas, belső (hő), mechanikai
 window.EC = { h: 'blue', m: 'green', r: 'teal', q: 'orange', o: 'purple' };
-// függőleges energia-oszlopok: items = [[felirat, érték, szín], …]; a magasság az Eref-hez viszonyított
+// függőleges energia-oszlopok: items = [[felirat, érték, szín], …]; a magasság az Eref-hez viszonyított.
+// Halmozott oszlop: érték helyett [[érték, szín], …], szín helyett null (nincs számfelirat).
+// ref: szaggatott vonal az Eref magasságában, ref.label felirattal a bal végén.
 window.ebars = (f, o) => {
-  const n = o.items.length, step = o.w + o.gap;
-  f.line([o.x - o.gap / 2, o.base], [o.x + n * step - o.gap / 2, o.base], { width: 1.5 });
+  const n = o.items.length, step = o.w + o.gap, xa = o.x - o.gap / 2, xb = o.x + n * step - o.gap / 2;
+  f.line([xa, o.base], [xb, o.base], { width: 1.5 });
   o.items.forEach(([lab, E, c], i) => {
-    const x = o.x + i * step, hgt = o.Eref > 0 ? Math.max(0, E) / o.Eref * o.H : 0;
-    if (hgt > 0.006 * o.H) f.rect([x, o.base], o.w, hgt, { fill: c, fillOpacity: 0.55, color: c, width: 1.4 });
+    const x = o.x + i * step, parts = Array.isArray(E) ? E : [[E, c]];
+    let y = o.base, tot = 0;
+    parts.forEach(([e, cc]) => {
+      const hgt = o.Eref > 0 ? Math.max(0, e) / o.Eref * o.H : 0;
+      if (hgt > 0.006 * o.H) f.rect([x, y], o.w, hgt, { fill: cc, fillOpacity: 0.55, color: cc, width: 1.4 });
+      y += hgt; tot += Math.max(0, e);
+    });
     f.text([x + o.w / 2, o.base], lab, { anchor: 's', size: 14, offset: 6 });
-    f.text([x + o.w / 2, o.base + hgt], Fig.hu(Math.max(0, E), o.d) + (o.unit || '\\,\\mathrm{J}'), { anchor: 'n', size: 13, offset: 4, color: c });
+    if (c) f.text([x + o.w / 2, y], Fig.hu(tot, o.d) + (o.unit || '\\,\\mathrm{J}'), { anchor: 'n', size: 13, offset: 4, color: c, bg: !!o.ref });
   });
+  if (o.ref) {
+    f.line([xa, o.base + o.H], [xb, o.base + o.H], { color: 'muted', width: 1.2, dash: '5 4' });
+    f.text([xa, o.base + o.H], o.ref.label, { anchor: 'w', size: 13, color: 'muted', offset: 4 });
+  }
 };
 </script>
 
@@ -54,7 +65,7 @@ $$\begin{aligned} \Delta E_\text{m} &= W_g + W_\text{r} = -\Delta E_\text{h} - \
 
 <div class="box def" data-title="Konzervatív erő, mechanikai energia">
 <p>Egy erő <strong>konzervatív</strong>, ha munkája csak a test kezdő és végső helyzetétől függ, a pálya alakjától nem. (Ezzel egyenértékű: zárt pályán, a kiindulási pontba visszatérve a munkája nulla.) Ilyen a nehézségi erő és a rugóerő. Csak konzervatív erőhöz tartozik helyzeti jellegű energia.</p>
-<p>A súrlódási erő <strong>nem konzervatív</strong>: mindig a mozgással szemben hat, munkája mindig negatív, és annál nagyobb, minél hosszabb a megtett út.</p>
+<p>A súrlódási erő <strong>nem konzervatív</strong>: álló felületen csúszó testnél mindig a csúszással szemben hat, munkája negatív, és annál nagyobb az abszolút értéke, minél hosszabb a csúszás útja.</p>
 <p>A <strong>mechanikai energia</strong> a mozgási, a helyzeti és a rugalmas energia összege: $E_\text{mech} = E_\text{m} + E_\text{h} + E_\text{r}$.</p>
 </div>
 
@@ -67,7 +78,7 @@ $$\begin{aligned} &\tfrac12 m v_1^2 + m g h_1 + \tfrac12 D x_1^2 \\ = \; &\tfrac
 <h3>Az inga</h3>
 <p>Az ingánál két erő hat a golyóra: a nehézségi erő és a $K$ kötélerő. A golyó körpályán mozog, a sebessége mindig érintő irányú, a kötélerő pedig mindig a felfüggesztési pont felé mutat – a kettő merőleges (1. ábra). A kötélerő tehát nem végez munkát, csak a nehézségi erő: a mechanikai energia megmarad.</p>
 
-<figure class="fig" id="f-inga"><figcaption>1. ábra. Inga: $0{,}5\unit{kg}$-os golyó $1\unit{m}$ hosszú fonálon, $\alpha_0$ szögű kitérésből elengedve (lassított lejátszás). A $\vec K$ kötélerő (piros) mindig merőleges a $\vec v$ sebességre (kék), ezért nem végez munkát. Az oszlopok a <span style="color:var(--fig-blue)">helyzeti</span>, a <span style="color:var(--fig-green)">mozgási</span> és a <span style="color:var(--fig-purple)">mechanikai</span> energiát mutatják (nullszint: a legalsó pont). Változtasd a kitérést: alul a sebesség csak a kezdő magasságtól függ.</figcaption></figure>
+<figure class="fig" id="f-inga"><figcaption>1. ábra. Inga: $0{,}5\unit{kg}$-os golyó $1\unit{m}$ hosszú fonálon, $\alpha_0$ szögű kitérésből elengedve (lassított lejátszás). A $\vec K$ kötélerő (piros) mindig merőleges a $\vec v$ sebességre (kék), ezért nem végez munkát; munkát csak az $m\vec g$ nehézségi erő végez. (A két erőnyíl közös léptékű: a kötélerő a legalsó pontban a legnagyobb.) Az oszlopok a <span style="color:var(--fig-blue)">helyzeti</span>, a <span style="color:var(--fig-green)">mozgási</span> és a <span style="color:var(--fig-purple)">mechanikai</span> energiát mutatják (nullszint: a legalsó pont). Változtasd a kitérést: alul a sebesség csak a kezdő magasságtól függ.</figcaption></figure>
 <script>
 Fig.make('#f-inga', { x: [-2.7, 7.0], y: [-0.75, 3.45], width: 580,
   params: { a: { min: 10, max: 60, value: 40, step: 5, label: '\\alpha_0', unit: '°' },
@@ -89,7 +100,11 @@ Fig.make('#f-inga', { x: [-2.7, 7.0], y: [-0.75, 3.45], width: 580,
   const sg = Math.sin(w) > 0 ? -1 : 1;
   const tdir = [Math.cos(th) * sg, Math.sin(th) * sg];
   const kd = V.norm(V.sub(P, b));
-  f.arrow(b, V.add(b, V.mul(kd, 0.95)), { color: 'red', width: 2.2, label: '\\vec K', at: 'end', labelAt: th >= 0 ? [Math.cos(th), Math.sin(th)] : [-Math.cos(th), -Math.sin(th)] });
+  // erők közös léptékben: m g ↔ 0,55 egység; K = m g (3 cos θ − 2 cos α₀) (alul a legnagyobb)
+  const sc = 0.55 / (m * g), Kf = m * g * (3 * Math.cos(th) - 2 * Math.cos(a0));
+  f.arrow(b, V.add(b, V.mul(kd, sc * Kf)), { color: 'red', width: 2.2, label: '\\vec K', at: 'end', labelAt: th >= 0 ? [Math.cos(th), Math.sin(th)] : [-Math.cos(th), -Math.sin(th)] });
+  f.arrow(b, V.add(b, [0, -0.55]), { color: 'fg', width: 2.2 });
+  f.text(V.add(b, [0, -0.3]), 'm\\vec g', { anchor: th >= 0 ? 'e' : 'w', offset: 6, bg: true });
   if (v > 0.6) {
     const q = V.add(b, V.mul(tdir, 0.38 * v));
     f.arrow(b, q, { color: 'blue', width: 2.4 });
@@ -119,9 +134,77 @@ $$\begin{aligned} m g h_0 &= \tfrac12 m v^2 \\ v &= \sqrt{2 g h_0} = \sqrt{2\cdo
 $$v_2^2 = v_1^2 + 2 g\,\Delta h .$$
 <p>Ez ugyanaz, mint az <a href="L2-mech-02-egyenletesen-gyorsulo-mozgas.html">időmentes összefüggés</a> szabadesésre – csak most tetszőleges pályára is érvényes.</p>
 
+<figure class="fig" id="f-hullam"><figcaption>2. ábra. Súrlódásmentes hullámvasút: az $m = 500\unit{kg}$-os kocsi $v_1 = 3\unit{m/s}$ sebességgel indul a $30\unit{m}$ magas pontról (valós idejű lejátszás). Az oszlopok a <span style="color:var(--fig-blue)">helyzeti</span>, a <span style="color:var(--fig-green)">mozgási</span> és a <span style="color:var(--fig-purple)">mechanikai</span> energiát mutatják (nullszint: a talaj). Ahol a pálya mélyebben van, ott a kocsi gyorsabb; a $12\unit{m}$-es és a $20\unit{m}$-es dombon átjut, mert mindkettő az indulási szint alatt van.</figcaption></figure>
+<script>
+(() => {
+  const K = [[0, 30], [22, 0], [42, 12], [56, 3], [74, 20], [92, 5], [104, 5]], g = 9.81, v1 = 3, m = 500, h0 = 30;
+  const y = x => {                                       // a pálya: koszinuszos átmenetek a csúcsok és völgyek között
+    if (x <= 0) return h0; if (x >= 104) return 5;
+    let i = 0; while (K[i + 1][0] < x) i++;
+    const [a, ya] = K[i], [b, yb] = K[i + 1], u = (x - a) / (b - a);
+    return ya + (yb - ya) * (1 - Math.cos(Math.PI * u)) / 2;
+  };
+  const vAt = x => Math.sqrt(v1 * v1 + 2 * g * (h0 - y(x)));
+  const X = [0], T = [0], dx = 0.1;                      // idő–hely táblázat: dt = ds / v
+  for (let x = 0; x < 110; x += dx) T.push(T[T.length - 1] + Math.hypot(dx, y(x + dx) - y(x)) / vAt(x + dx / 2)), X.push(x + dx);
+  const xAt = t => { let i = 1; while (i < T.length - 1 && T[i] < t) i++; return X[i - 1] + (X[i] - X[i - 1]) * (t - T[i - 1]) / (T[i] - T[i - 1]); };
+  Fig.make('#f-hullam', { x: [-10, 112], y: [-44, 37], width: 580,
+    params: { t: { min: 0, max: 8.2, value: 2.6, step: 0.05, label: 't', unit: 's', animate: true, speed: 1, format: v => Fig.huText(v, 1) } } }, (f, p) => {
+    const V = Fig.V, x = Math.min(xAt(p.t), 110), yy = y(x), v = vAt(x);
+    const pts = [[-10, h0]]; for (let s = 0; s <= 112; s += 1) pts.push([s, y(s)]);
+    f.polygon([[-10, 0], ...pts, [112, 0]], { fill: 'teal', fillOpacity: 0.1, color: 'none' });
+    f.polyline(pts, { width: 2.4, color: 'teal' });
+    f.ground([-10, 0], [112, 0]);
+    f.line([-10, h0], [112, h0], { color: 'muted', width: 1, dash: '5 4' });
+    f.text([112, h0], '\\text{indulási szint}', { anchor: 'nw', size: 12, color: 'muted', offset: 4 });
+    for (const [xd, hd] of [[-5, 30], [42, 12], [74, 20]]) f.dim([xd, 0], [xd, hd], hd + '\\unit{m}', { offset: 0, labelAt: 'c' });
+    const sl = (y(x + 0.2) - y(x - 0.2)) / 0.4, n = V.norm([-sl, 1]);
+    f.box(V.add([x, yy], V.mul(n, 1.5)), 6, 3, { angle: Math.atan(sl) * 180 / Math.PI, fill: 'red', fillOpacity: 0.55 });
+    f.text([-9, 35], 'h = ' + Fig.hu(yy, 1) + '\\unit{m},\\quad v = ' + Fig.hu(v, 1) + '\\unit{m/s}', { anchor: 'e', size: 14 });
+    const E = m * (g * h0 + v1 * v1 / 2) / 1000, Eh = m * g * yy / 1000;
+    ebars(f, { x: 28, base: -35, w: 14, gap: 10, H: 26, Eref: E, d: 0, unit: '\\,\\mathrm{kJ}',
+      items: [['E_\\text{h}', Eh, EC.h], ['E_\\text{m}', E - Eh, EC.m], ['E_\\text{mech}', E, EC.o]] });
+  });
+})();
+</script>
+
+<div class="box example" data-title="A hullámvasút sebessége">
+<p>A 2. ábra hullámvasútjának kocsiját a lánc $v_1 = 3\unit{m/s}$ sebességgel viszi át a $30\unit{m}$ magas indulási ponton. A súrlódást és a légellenállást elhanyagoljuk. (a) Mekkora a kocsi sebessége a $12\unit{m}$ magas domb tetején? (b) És a pálya legmélyebb, talajszinti pontján? (c) Legfeljebb milyen magas dombon juthatna még át?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>Nullszint a talaj. A kocsi tömege kiesik, mindhárom kérdésre a $v_2^2 = v_1^2 + 2 g\,\Delta h$ összefüggés felel.</p>
+<p>(a) A domb teteje $\Delta h = 30\unit{m} - 12\unit{m} = 18\unit{m}$-rel van lejjebb az indulásnál:</p>
+$$\begin{aligned} v_2 &= \sqrt{3^2 + 2\cdot 9{,}81\cdot 18}\unit{m/s} \\ &= \sqrt{362{,}2}\unit{m/s} \approx 19{,}0\unit{m/s}. \end{aligned}$$
+<p>(b) Itt $\Delta h = 30\unit{m}$: $v_2 = \sqrt{9 + 588{,}6}\unit{m/s} \approx 24{,}4\unit{m/s}$ (kb. $88\unit{km/h}$).</p>
+<p>(c) A legmagasabb domb tetejére a kocsi éppen megállva ér fel ($v_2 = 0$). Ekkor $\Delta h$ negatív, a domb magasabb az indulásnál:</p>
+$$\begin{aligned} 0 &= v_1^2 + 2 g\,\Delta h \\ \Delta h &= -\frac{v_1^2}{2g} = -\frac{9}{19{,}62}\unit{m} \approx -0{,}46\unit{m}. \end{aligned}$$
+<p>A domb legfeljebb $30{,}46\unit{m}$ magas lehet – a kezdősebesség miatt egy kicsit magasabb is az indulási pontnál. A valódi hullámvasúton a súrlódás és a légellenállás miatt minden következő domb észrevehetően alacsonyabb.</p>
+</details>
+</div>
+
 <div class="box example" data-title="Hajítás a toronyból – bármilyen irányban">
-<p>Egy $20\unit{m}$ magas toronyból $10\unit{m/s}$ sebességgel elhajítunk egy követ. Mekkora sebességgel ér földet, ha (a) vízszintesen, (b) $45^\circ$-ban felfelé, (c) függőlegesen lefelé dobjuk?</p>
-<p><strong>Megoldás.</strong> A <a href="L2-mech-04-hajitasok.html">hajításoknál</a> ehhez komponensekre kellett bontanunk a mozgást. Energiával egy sor: $v_2 = \sqrt{10^2 + 2\cdot 9{,}81\cdot 20}\unit{m/s} \approx 22{,}2\unit{m/s}$ – <strong>mindhárom esetben</strong>. A sebesség nagysága egyforma, az iránya és a repülési idő viszont különböző; ezekről az energia nem mond semmit.</p>
+<p>Egy $20\unit{m}$ magas toronyból $10\unit{m/s}$ sebességgel elhajítunk egy követ. Mekkora sebességgel ér földet, ha (a) vízszintesen, (b) $60^\circ$-ban felfelé, (c) függőlegesen lefelé dobjuk?</p>
+<p><strong>Megoldás.</strong> A <a href="L2-mech-04-hajitasok.html">hajításoknál</a> ehhez komponensekre kellett bontanunk a mozgást. Energiával egy sor: $v_2 = \sqrt{10^2 + 2\cdot 9{,}81\cdot 20}\unit{m/s} \approx 22{,}2\unit{m/s}$ – <strong>mindhárom esetben</strong>. A sebesség nagysága egyforma, az iránya és a repülési idő viszont különböző; ezekről az energia nem mond semmit (3. ábra).</p>
+<figure class="fig" id="f-torony"><figcaption>3. ábra. A három hajítás pályája ($h = 20\unit{m}$, $v_0 = 10\unit{m/s}$): (a) vízszintesen, (b) $60^\circ$-ban felfelé, (c) függőlegesen lefelé. A pályák és a repülési idők különböznek, a földet érési sebesség nagysága mindháromszor ugyanannyi – a vastag nyilak egyforma hosszúak, csak az irányuk más.</figcaption></figure>
+<script>
+Fig.make('#f-torony', { x: [-7.6, 28], y: [-2.6, 26.4], width: 480 }, f => {
+  const V = Fig.V, g = 9.81, H = 20, v0 = 10, P = [0.5, H], k = 0.25;
+  f.rect([-4, 0], 4, H, { fill: 'gray', fillOpacity: 0.18, color: 'muted', width: 1.2 });
+  f.ground([-7.6, 0], [28, 0]);
+  f.dim([-5.3, 0], [-5.3, H], 'h', { offset: 0, labelAt: 'w' });
+  const cases = [[0, 'blue', 'a', 0.6, 'ne', 'e'], [60, 'green', 'b', 0.883, 'n', 'w'], [-90, 'red', 'c', 0.6, 'e', 'e']];
+  for (const [deg, c, lab, tl, al, av] of cases) {
+    const a = deg * Math.PI / 180, vx = Math.abs(deg) === 90 ? 0 : v0 * Math.cos(a), vy = v0 * Math.sin(a);
+    const T = (vy + Math.sqrt(vy * vy + 2 * g * H)) / g, pos = t => [P[0] + vx * t, P[1] + vy * t - g * t * t / 2];
+    f.param(pos, { t: [0, T], color: c, width: 1.6, dash: '5 4' });
+    f.arrow(P, V.add(P, [k * vx, k * vy]), { color: c, width: 2 });
+    f.text(pos(tl), '\\text{(' + lab + ')}', { anchor: al, size: 13, color: c, offset: 6 });
+    const L = pos(T), v = [vx, vy - g * T];
+    f.arrow(V.sub(L, V.mul(v, k)), L, { color: c, width: 3 });
+    f.text(V.sub(L, V.mul(v, k / 2)), '22{,}2\\unit{m/s}', { anchor: av, size: 13, color: c, offset: 8 });
+  }
+  f.text([-3.6, H], 'v_0 = 10\\unit{m/s}', { anchor: 'n', size: 13, offset: 6 });
+});
+</script>
 </div>
 
 <div class="box warn" data-title="Mire figyelj energiaszámolásnál?">
@@ -138,34 +221,38 @@ $$v_2^2 = v_1^2 + 2 g\,\Delta h .$$
 <h2>Rugóval kilőtt golyó</h2>
 <p>A rugós játékpisztoly vagy a flipper indítórugója rugalmas energiát alakít mozgási energiává. Függőleges kilövésnél a golyó felemelkedik: a rugalmas energia végül helyzeti energiává alakul.</p>
 
-<figure class="fig" id="f-rugo"><figcaption>2. ábra. Függőleges rugós kilövő ($D = 50\unit{N/m}$, a golyó tömege $m = 50\unit{g}$). A rugót $x$-szel összenyomjuk, majd elengedjük. A nullszint a golyó kiinduló helyzete, $h$ az e fölötti magasság, $H$ a legnagyobb emelkedés. Az oszlopok: <span style="color:var(--fig-teal)">rugalmas</span>, <span style="color:var(--fig-blue)">helyzeti</span>, <span style="color:var(--fig-green)">mozgási</span> és <span style="color:var(--fig-purple)">mechanikai</span> energia. Kétszer akkora összenyomás négyszer akkora energiát és emelkedést ad.</figcaption></figure>
+<figure class="fig" id="f-rugo"><figcaption>4. ábra. Függőleges rugós kilövő ($D = 50\unit{N/m}$, a golyó tömege $m = 50\unit{g}$). A rugót $x$-szel összenyomjuk, majd elengedjük. A nullszint a golyó kiinduló helyzete, $h$ az e fölötti magasság, $H$ a legnagyobb emelkedés; a szaggatott vonal az ellazult rugó végének szintje. Az oszlopok: <span style="color:var(--fig-teal)">rugalmas</span>, <span style="color:var(--fig-blue)">helyzeti</span>, <span style="color:var(--fig-green)">mozgási</span> és <span style="color:var(--fig-purple)">mechanikai</span> energia, rögzített léptékben. Kétszer akkora összenyomás négyszer akkora energiát és emelkedést ad.</figcaption></figure>
 <script>
-Fig.make('#f-rugo', { x: [-1.05, 3.55], y: [-0.6, 2.36], width: 540,
-  params: { x: { min: 8, max: 20, value: 12, step: 2, label: 'x', unit: 'cm', format: v => Fig.huText(v, 0) },
-            s: { min: 0, max: 1, value: 0.08, step: 0.01, label: 'h', unit: 'm', animate: true, speed: 0.35,
+Fig.make('#f-rugo', { x: [-1.0, 3.3], y: [-0.72, 1.5], width: 540,
+  params: { x: { min: 8, max: 16, value: 12, step: 2, label: 'x', unit: 'cm', format: v => Fig.huText(v, 0) },
+            s: { min: 0, max: 1, value: 0.25, step: 0.01, label: 'h', unit: 'm', animate: true, speed: 0.35,
                  format: (v, p) => Fig.huText(v * 25 * (p.x / 100) ** 2 / (0.05 * 9.81), 2) } } }, (f, p) => {
   const D = 50, m = 0.05, g = 9.81, x = p.x / 100, r = 0.075, L0 = 0.42;
   const E = 0.5 * D * x * x, H = E / (m * g), yb = -x + p.s * H;     // yb: a golyó alja (0: ellazult rugó vége)
-  f.ground([-0.6, -L0], [0.6, -L0]);
+  f.ground([-0.45, -L0], [0.45, -L0]);
   f.rect([-0.13, -L0], 0.26, L0 + 0.08, { fill: 'gray', fillOpacity: 0.12, color: 'muted', width: 1.2 });
   const top = Math.min(0, yb);
   f.spring([0, -L0], [0, top], { coils: 8, amp: 0.07 });
   f.line([-0.1, top], [0.1, top], { width: 3 });
   f.ball([0, yb + r], r, { fill: 'red', fillOpacity: 0.6 });
-  // kezdő- és csúcsmagasság
-  f.line([-0.6, -x], [-0.15, -x], { color: 'muted', width: 1, dash: '4 3' });
-  f.line([-0.6, -x + H], [0.1, -x + H], { color: 'blue', width: 1, dash: '4 3' });
-  f.dim([-0.5, -x], [-0.5, -x + H], 'H', { offset: 0, labelAt: 'w' });
+  // szintek: kiinduló helyzet, ellazult rugó, csúcs
+  f.line([-0.85, -x], [-0.15, -x], { color: 'muted', width: 1, dash: '4 3' });
+  f.line([0.15, 0], [0.95, 0], { color: 'muted', width: 1, dash: '4 3' });
+  f.text([0.95, 0], '\\text{ellazult}', { anchor: 'nw', size: 12, color: 'muted', offset: 3 });
+  f.line([-0.85, -x + H], [-0.15, -x + H], { color: 'blue', width: 1, dash: '4 3' });
+  f.dim([-0.75, -x], [-0.75, -x + H], 'H', { offset: 0, labelAt: 'w' });
+  f.dim([0.27, -x], [0.27, 0], 'x', { offset: 0, labelAt: 'e', bg: true });
+  if (yb + x > 0.02) f.dim([-0.36, -x], [-0.36, yb], 'h', { offset: 0, labelAt: 'w', bg: true });
   const Er = yb < 0 ? 0.5 * D * yb * yb : 0, Eh = m * g * (yb + x), Em = Math.max(0, E - Er - Eh);
   const v = Math.sqrt(2 * Em / m);
-  if (v > 0.15) f.arrow([0.25, yb + r], [0.25, yb + r + 0.1 * v], { color: 'blue', width: 2.2, label: 'v', at: 'end', labelAt: 'e' });
-  ebars(f, { x: 1.0, base: 0, w: 0.42, gap: 0.27, H: 1.65, Eref: E, d: 2,
+  if (v > 0.15) f.arrow([0, yb + 2 * r + 0.02], [0, yb + 2 * r + 0.02 + 0.1 * v], { color: 'blue', width: 2.2, label: 'v', at: 'end', labelAt: 'e' });
+  ebars(f, { x: 1.25, base: -L0, w: 0.34, gap: 0.2, H: 1.6, Eref: 0.5 * D * 0.16 ** 2, d: 2,
     items: [['E_\\text{r}', Er, EC.r], ['E_\\text{h}', Eh, EC.h], ['E_\\text{m}', Em, EC.m], ['E_\\text{mech}', E, EC.o]] });
 });
 </script>
 
 <div class="box example" data-title="Milyen magasra repül a golyó?">
-<p>A 2. ábra kilövőjében a rugót $x = 12\unit{cm}$-rel nyomjuk össze. (a) Milyen magasra emelkedik a golyó a kiinduló helyzete fölé? (b) Mekkora sebességgel hagyja el a rugót (amikor a rugó éppen ellazul)?</p>
+<p>A 4. ábra kilövőjében a rugót $x = 12\unit{cm}$-rel nyomjuk össze. (a) Milyen magasra emelkedik a golyó a kiinduló helyzete fölé? (b) Mekkora sebességgel hagyja el a rugót (amikor a rugó éppen ellazul)?</p>
 <p><strong>Megoldás.</strong> A rugalmas energia $E_\text{r} = \tfrac12\cdot 50\unit{N/m}\cdot(0{,}12\unit{m})^2 = 0{,}36\unit{J}$. Nullszint a kiinduló helyzet.</p>
 <p>(a) A legfelső ponton a golyó áll, és a rugó ellazult: az egész rugalmas energia helyzetivé alakult.</p>
 $$\begin{aligned} m g H &= \tfrac12 D x^2 \\ H &= \frac{0{,}36\unit{J}}{0{,}05\unit{kg}\cdot 9{,}81\unit{m/s^2}} \approx 0{,}734\unit{m}. \end{aligned}$$
@@ -185,42 +272,53 @@ $$\Delta E_\text{mech} = W_\text{s}, \qquad W_\text{s} = -F_\text{s}\cdot s .$$
 <p>A mechanikai energia annyival csökken, amennyi a súrlódási erő munkájának abszolút értéke ($s$ a csúszás <em>útja</em>, nem az elmozdulás). Ennyi lesz a fejlődő hő: $Q = F_\text{s}\cdot s$.</p>
 <p>Általában: ha a konzervatív erőkön kívül más erők is munkát végeznek (súrlódás, közegellenállás, a motor vagy a kezünk ereje), akkor $\Delta E_\text{mech} = W_\text{egyéb}$.</p>
 </div>
-<p>A teljes energia ilyenkor is megmarad – csak a mechanikai energia nem: $E_\text{mech} + Q$ állandó (3. és 4. ábra).</p>
+<p>A teljes energia ilyenkor is megmarad – csak a mechanikai energia nem: $E_\text{mech} + Q$ állandó (5. és 6. ábra).</p>
 
-<figure class="fig" id="f-szanko"><figcaption>3. ábra. A szánkó ($m = 30\unit{kg}$) az $5\unit{m}$ magas, jeges (súrlódásmentes) lejtőről indul, majd egy érdes vízszintes talajon csúszik tovább, ahol a csúszási súrlódási együttható $\mu$. Hol áll meg? Változtasd $\mu$-t, és indítsd el a lejátszást!</figcaption></figure>
+<figure class="fig" id="f-szanko"><figcaption>5. ábra. A szánkó ($m = 30\unit{kg}$) az $5\unit{m}$ magas, jeges (súrlódásmentes) lejtőről indul, majd egy érdes vízszintes talajon csúszik tovább, ahol a csúszási súrlódási együttható $\mu$. Hol áll meg? Változtasd $\mu$-t, és indítsd el a lejátszást (valós idő)! A lejtőn a szánkó gyorsul, az érdes talajon egyenletesen lassul.</figcaption></figure>
 <script>
 (() => {
-  const h = 5, Ls = 6.5, m = 30, g = 9.81;
-  const yS = x => x <= -Ls ? h : x >= 0 ? 0 : h * (1 + Math.cos(Math.PI * (x + Ls) / Ls)) / 2;
-  window.szanko = p => {                                  // a szánkó helyzete és energiái
-    const sStop = h / p.mu, k = 0.35;
-    const x = p.s < k ? -Ls + Ls * p.s / k : sStop * (p.s - k) / (1 - k);
+  const h = 5, Ls = 8, m = 30, g = 9.81, v0 = Math.sqrt(2 * g * h);
+  const yS = x => x <= -Ls ? h : x >= 0 ? 0 : h * (-x / Ls) ** 2;       // parabolaív, alul vízszintesbe simul
+  // a lejtő idő–hely táblázata (dt = ds / v, u = w² helyettesítéssel, mert indulásnál v = 0)
+  const TX = [[0, -Ls]], N = 400;
+  for (let i = 0; i < N; i++) {
+    const u0 = (i / N) ** 2, u1 = ((i + 1) / N) ** 2, um = ((i + 0.5) / N) ** 2;
+    const x0 = -Ls + Ls * u0, x1 = -Ls + Ls * u1, ds = Math.hypot(x1 - x0, yS(x1) - yS(x0));
+    TX.push([TX[i][0] + ds / Math.sqrt(2 * g * (h - yS(-Ls + Ls * um))), x1]);
+  }
+  const t1 = TX[N][0];
+  window.szanko = p => {                                  // a szánkó helyzete és energiái a t időpontban
+    const sStop = h / p.mu, a = p.mu * g, tStop = v0 / a;
+    let x;
+    if (p.t < t1) { let i = 1; while (TX[i][0] < p.t) i++; const [ta, xa] = TX[i - 1], [tb, xb] = TX[i]; x = xa + (xb - xa) * (p.t - ta) / (tb - ta); }
+    else { const tau = Math.min(p.t - t1, tStop); x = v0 * tau - a * tau * tau / 2; }
     const E = m * g * h, Eh = m * g * yS(x), Q = x > 0 ? p.mu * m * g * x : 0;
     return { x, y: yS(x), sStop, E, Eh, Q, Em: Math.max(0, E - Eh - Q) };
   };
-  Fig.make('#f-szanko', { x: [-8.4, 21.4], y: [-2.6, 6.6], width: 580, share: 'szanko',
+  Fig.make('#f-szanko', { x: [-9.8, 21.4], y: [-2.6, 6.6], width: 580, share: 'szanko',
     params: { mu: { min: 0.25, max: 0.6, value: 0.35, step: 0.05, label: '\\mu', format: v => Fig.huText(v, 2) },
-              s: { min: 0, max: 1, value: 0.5, step: 0.01, label: '\\text{helyzet}', animate: true, speed: 0.25, loop: false, format: v => Fig.huText(v * 100, 0) + ' %' } } }, (f, p) => {
+              t: { min: 0, max: 5.8, value: 2.4, step: 0.05, label: 't', unit: 's', animate: true, speed: 1, loop: false, format: v => Fig.huText(v, 1) } } }, (f, p) => {
     const V = Fig.V, S = szanko(p);
     const pts = []; for (let x = -Ls; x <= 0.001; x += 0.25) pts.push([x, yS(x)]);
-    f.polygon([[-8.4, -0.0], [-8.4, h], ...pts, [0, 0]], { fill: 'teal', fillOpacity: 0.12, color: 'none' });
-    f.polyline([[-8.4, h], ...pts], { width: 2.2, color: 'teal' });
+    f.polygon([[-9.8, 0], [-9.8, h], ...pts, [0, 0]], { fill: 'teal', fillOpacity: 0.12, color: 'none' });
+    f.polyline([[-9.8, h], ...pts], { width: 2.2, color: 'teal' });
     f.ground([0, 0], [21.4, 0]);
-    f.text([-2.6, 3.0], '\\text{jég}', { anchor: 'c', size: 14, color: 'teal' });
+    f.text([-3.0, 2.6], '\\text{jég}', { anchor: 'c', size: 14, color: 'teal' });
     const sl = (yS(S.x + 0.05) - yS(S.x - 0.05)) / 0.1, n = V.norm([-sl, 1]);
     f.box(V.add([S.x, S.y], V.mul(n, 0.5)), 1.8, 0.9, { angle: Math.atan(sl) * 180 / Math.PI, fill: 'red', fillOpacity: 0.5 });
     f.line([S.sStop, -0.15], [S.sStop, 1.4], { color: 'orange', width: 1.4, dash: '4 3' });
     f.dim([0, -1.5], [S.sStop, -1.5], 's = ' + Fig.hu(S.sStop, 1) + '\\unit{m}', { offset: 0, labelAt: 's' });
-    f.dim([-8.0, 0], [-8.0, h], 'h', { offset: 0, labelAt: 'e' });
+    f.dim([-9.4, 0], [-9.4, h], 'h', { offset: 0, labelAt: 'e' });
   });
 })();
 </script>
-<figure class="fig" id="f-szanko-e"><figcaption>4. ábra. A 3. ábra szánkójának energiái (a 3. ábra csúszkáival). A jégen a mechanikai energia állandó, az érdes talajon egyenletesen csökken, és ugyanennyivel nő a $Q$ hő: $E_\text{mech} + Q = m g h \approx 1472\unit{J}$ végig.</figcaption></figure>
+<figure class="fig" id="f-szanko-e"><figcaption>6. ábra. Az 5. ábra szánkójának energiái (az 5. ábra csúszkáival). A jégen a mechanikai energia állandó, az érdes talajon a megtett <em>úttal</em> arányosan csökken (időben nem egyenletesen, mert a szánkó lassul), és ugyanennyivel nő a $Q$ hő. Az utolsó, halmozott oszlop mindig a szaggatott vonalig ér: $E_\text{mech} + Q = m g h \approx 1472\unit{J}$ végig.</figcaption></figure>
 <script>
-Fig.make('#f-szanko-e', { x: [-0.4, 10.4], y: [-1.0, 6.0], width: 380, share: 'szanko' }, (f, p) => {
+Fig.make('#f-szanko-e', { x: [-1.9, 12.3], y: [-1.0, 6.0], width: 540, share: 'szanko' }, (f, p) => {
     const S = szanko(p);
-    ebars(f, { x: 0.5, base: 0, w: 1.6, gap: 1.0, H: 5.0, Eref: S.E, d: 0,
-      items: [['E_\\text{h}', S.Eh, EC.h], ['E_\\text{m}', S.Em, EC.m], ['E_\\text{mech}', S.Eh + S.Em, EC.o], ['Q', S.Q, EC.q]] });
+    ebars(f, { x: 0.5, base: 0, w: 1.5, gap: 0.9, H: 5.0, Eref: S.E, d: 0, ref: { label: 'mgh' },
+      items: [['E_\\text{h}', S.Eh, EC.h], ['E_\\text{m}', S.Em, EC.m], ['E_\\text{mech}', S.Eh + S.Em, EC.o], ['Q', S.Q, EC.q],
+              ['E_\\text{mech}{+}Q', [[S.Eh + S.Em, EC.o], [S.Q, EC.q]], null]] });
   });
 </script>
 
@@ -257,24 +355,67 @@ $$\begin{aligned} \tfrac12 m v^2 &= \mu m g\, s \\ s &= \frac{v^2}{2\mu g} = \fr
 <p>A lendület <strong>mindhárom esetben</strong> megmarad.</p>
 </div>
 
+<p>Mi történik egy rugalmas ütközés belsejében? A 7. ábrán egy golyó egy kocsira szerelt rugónak ütközik. Amíg a golyó gyorsabb a kocsinál, a rugó egyre jobban összenyomódik, és a mozgási energia egy része rugalmas energiává alakul. A legnagyobb összenyomásnál a két test sebessége egyenlő; ezután a rugó szétlöki őket, és a rugalmas energia teljesen visszaalakul mozgásivá. (A számolást a versenyrészben elvégezzük.)</p>
+
+<figure class="fig" id="f-rugos" data-states='[{"t":39}]'><figcaption>7. ábra. Rugalmas ütközés lassítva: az $m = 1\unit{kg}$-os golyó $v_0 = 4\unit{m/s}$-mal nekiütközik az álló, $M = 3\unit{kg}$-os kocsi rugójának ($D = 1200\unit{N/m}$). Az oszlopok a <span style="color:var(--fig-blue)">golyó</span> és a <span style="color:var(--fig-red)">kocsi</span> mozgási energiáját, a rugó <span style="color:var(--fig-teal)">rugalmas</span> energiáját és ezek <span style="color:var(--fig-purple)">összegét</span> mutatják. Az összeg végig $8\unit{J}$; az ütközés kb. $79\unit{ms}$-ig tart.</figcaption></figure>
+<script>
+Fig.make('#f-rugos', { x: [-1.0, 10.6], y: [-0.9, 7.0], width: 560,
+  params: { t: { min: -40, max: 120, value: 20, step: 1, label: 't', unit: 'ms', animate: true, speed: 40, format: v => Fig.huText(v, 0) } } }, (f, p) => {
+  const m = 1, M = 3, D = 1200, v0 = 4, w = Math.sqrt(D * (m + M) / (m * M)), T = Math.PI / w, uc = m * v0 / (m + M);
+  const t = p.t / 1000, a = M / (m + M), b = m / (m + M);
+  let xb, xc, u1, u2, x = 0;                            // elmozdulások m-ben, x: a rugó összenyomódása
+  if (t < 0) { xb = v0 * t; xc = 0; u1 = v0; u2 = 0; }
+  else if (t <= T) { x = v0 / w * Math.sin(w * t); const vr = v0 * Math.cos(w * t);
+    xb = uc * t + a * x; xc = uc * t - b * x; u1 = uc + a * vr; u2 = uc - b * vr; }
+  else { u1 = uc - a * v0; u2 = uc + b * v0; xb = uc * T + u1 * (t - T); xc = uc * T + u2 * (t - T); }
+  const r = 0.5, yg = 3.6, yc = yg + r, cl = 4.5 + 10 * xc, bx = 1.5 + 10 * xb;   // 1 ábraegység = 10 cm
+  f.ground([-1.0, yg], [10.6, yg]);
+  f.box([cl + 1.5, yg + 0.85], 3, 1.1, { fill: 'red', fillOpacity: 0.35, label: 'M' });
+  for (const dx of [0.6, 2.4]) f.circle([cl + dx, yg + 0.15], 0.15, { fill: 'fill' });
+  f.spring([cl, yc], [cl - 2.5 + 10 * x, yc], { coils: 7, amp: 0.22 });
+  f.line([cl - 2.5 + 10 * x, yc - 0.3], [cl - 2.5 + 10 * x, yc + 0.3], { width: 2.5 });
+  f.ball([bx, yc], r, { fill: 'blue', fillOpacity: 0.4 });
+  f.text([bx, yc], 'm', { size: 13 });
+  const ya = 5.75, k = 0.45;
+  for (const [x0, u, c, n] of [[bx, u1, 'blue', 'u_1'], [cl + 1.5, u2, 'red', 'u_2']]) {
+    if (Math.abs(u) > 0.05) f.arrow([x0, ya], [x0 + k * u, ya], { color: c, width: 2.2 });
+    f.text([x0 + k * u / 2, ya], n + ' = ' + Fig.hu(u, 1) + '\\unit{m/s}', { anchor: 'n', size: 13, color: c, offset: 6 });
+  }
+  if (Math.abs(u1 - u2) < 0.3) f.text([4.8, 3.05], '\\text{legnagyobb összenyomás: közös sebesség}', { anchor: 'c', size: 13, color: 'purple' });
+  else if (x > 0.001) f.text([4.8, 3.05], '\\text{összenyomódás: }' + Fig.hu(100 * x, 1) + '\\unit{cm}', { anchor: 'c', size: 13, color: 'teal' });
+  const E1 = 0.5 * m * u1 * u1, E2 = 0.5 * M * u2 * u2, Er = 0.5 * D * x * x;
+  ebars(f, { x: 1.2, base: 0, w: 1.2, gap: 0.95, H: 2.0, Eref: 8, d: 1,
+    items: [['E_{\\text{m}1}', E1, 'blue'], ['E_{\\text{m}2}', E2, 'red'], ['E_\\text{r}', Er, EC.r], ['E_\\text{mech}', E1 + E2 + Er, EC.o]] });
+});
+</script>
+
 <h3>A rugalmas ütközés megoldása</h3>
 <p>Ismert a két tömeg és a két kezdősebesség; keressük $u_1$-et és $u_2$-t. Két ismeretlenhez két egyenlet kell – éppen kettő van:</p>
 $$\begin{aligned} m_1 v_1 + m_2 v_2 &= m_1 u_1 + m_2 u_2 \\ \tfrac12 m_1 v_1^2 + \tfrac12 m_2 v_2^2 &= \tfrac12 m_1 u_1^2 + \tfrac12 m_2 u_2^2 \end{aligned}$$
 <p>A második egyenlet másodfokú – de egy ügyes átrendezéssel elsőfokúvá tehető. Gyűjtsük mindkét egyenletben az 1-es test mennyiségeit a bal, a 2-es testéit a jobb oldalra (a második egyenletet előbb 2-vel szorozzuk):</p>
 $$\begin{aligned} m_1 (v_1 - u_1) &= m_2 (u_2 - v_2) \\ m_1 (v_1^2 - u_1^2) &= m_2 (u_2^2 - v_2^2) \end{aligned}$$
-<div class="box math" data-title="Nevezetes azonosság">
-<p>$a^2 - b^2 = (a - b)(a + b)$ – zárójelbontással ellenőrizhető: $(a-b)(a+b) = a^2 + ab - ba - b^2$.</p>
+<div class="box math" data-title="Két algebrai fogás">
+<p><strong>Nevezetes azonosság:</strong> $a^2 - b^2 = (a - b)(a + b)$ – zárójelbontással ellenőrizhető: $(a-b)(a+b) = a^2 + ab - ba - b^2$.</p>
+<p><strong>Egyenletek elosztása egymással:</strong> ha $A = B$ és $C = D$, és $A \ne 0$, akkor $\dfrac{C}{A} = \dfrac{D}{B}$. Egyenlő mennyiségeket osztunk egyenlő, nem nulla mennyiségekkel – ez ugyanaz, mintha a $C = D$ egyenlet bal oldalát $A$-val, jobb oldalát a vele egyenlő $B$-vel osztanánk.</p>
 </div>
-<p>Így a második egyenlet $m_1 (v_1 - u_1)(v_1 + u_1) = m_2 (u_2 - v_2)(u_2 + v_2)$. Ezt elosztva az elsővel (ha volt ütközés, $v_1 \ne u_1$, tehát nem osztunk nullával):</p>
+<p>Így a második egyenlet $m_1 (v_1 - u_1)(v_1 + u_1) = m_2 (u_2 - v_2)(u_2 + v_2)$. Ezt elosztjuk az első egyenlettel: a bal oldalt $m_1 (v_1 - u_1)$-gyel, a jobb oldalt a vele egyenlő $m_2 (u_2 - v_2)$-vel (ha volt ütközés, $v_1 \ne u_1$, tehát nem osztunk nullával):</p>
 $$v_1 + u_1 = u_2 + v_2, \quad\text{azaz}\quad u_2 - u_1 = v_1 - v_2 .$$
 <div class="box law" data-title="Egyenes rugalmas ütközés">
 <p>A testek ugyanakkora sebességgel távolodnak egymástól az ütközés után, amekkorával előtte közeledtek: a <strong>relatív sebesség megfordul</strong>, $u_2 - u_1 = -(v_2 - v_1)$.</p>
-<p>Ezt a lendületmegmaradással együtt (kétismeretlenes <a href="L2-mat-02-linearis-fuggveny-egyenletrendszer.html">lineáris egyenletrendszer</a>; $u_2 = u_1 + v_1 - v_2$ behelyettesítésével) megoldva:</p>
+<p>Ezt a lendületmegmaradással együtt (kétismeretlenes <a href="L2-mat-02-linearis-fuggveny-egyenletrendszer.html">lineáris egyenletrendszer</a>, behelyettesítő módszer) megoldva:</p>
 $$\begin{aligned} u_1 &= \frac{(m_1 - m_2)\,v_1 + 2 m_2 v_2}{m_1 + m_2}, \\ u_2 &= \frac{(m_2 - m_1)\,v_2 + 2 m_1 v_1}{m_1 + m_2}. \end{aligned}$$
 </div>
-<p>A képleteket nem kell megjegyezni: a feladatokban elég a lendületmegmaradást és a „relatív sebesség megfordul” egyenletet felírni – ez két <em>elsőfokú</em> egyenlet.</p>
+<details class="solution"><summary>A képletek levezetése</summary>
+<p>A relatív sebességes egyenletből $u_2 = u_1 + v_1 - v_2$. Ezt a lendületmegmaradásba írjuk:</p>
+$$\begin{aligned} m_1 v_1 + m_2 v_2 &= m_1 u_1 + m_2\,(u_1 + v_1 - v_2) \\ &= (m_1 + m_2)\,u_1 + m_2 v_1 - m_2 v_2 \end{aligned}$$
+<p>Az $u_1$-et nem tartalmazó tagokat a bal oldalra visszük:</p>
+$$(m_1 - m_2)\,v_1 + 2 m_2 v_2 = (m_1 + m_2)\,u_1 .$$
+<p>Mindkét oldalt $(m_1 + m_2)$-vel osztva kapjuk $u_1$-et. Végül $u_2 = u_1 + v_1 - v_2$; a $v_1 - v_2$ tagot $(m_1 + m_2)$-vel bővítve és közös nevezőre hozva</p>
+$$\begin{aligned} u_2 &= \frac{(m_1 - m_2)\,v_1 + 2 m_2 v_2}{m_1 + m_2} + (v_1 - v_2) \\ &= \frac{2 m_1 v_1 + (m_2 - m_1)\,v_2}{m_1 + m_2}. \end{aligned}$$
+</details>
+<p>A képleteket nem kell megjegyezni: a feladatokban elég a lendületmegmaradást és a „relatív sebesség megfordul” egyenletet felírni – ez két <em>elsőfokú</em> egyenlet, amelyet a fenti módon (vagy az egyenlő együtthatók módszerével) mindig meg lehet oldani.</p>
 
-<figure class="fig" id="f-utk"><figcaption>5. ábra. Egyenes ütközés: az $m_1$ tömegű golyó $v_1 = 3\unit{m/s}$ sebességgel nekiütközik az álló $m_2$-nek. Felül az ütközés előtti, alul az utáni állapot, a lendület és a mozgási energia összegével (a sebességek $\mathrm{m/s}$-ban). Állítsd be az $m_1 = m_2$ esetet; nézd meg, mi történik, ha $m_1 \ll m_2$, illetve $m_1 \gg m_2$; és válts rugalmatlan ütközésre!</figcaption></figure>
+<figure class="fig" id="f-utk"><figcaption>8. ábra. Egyenes ütközés: az $m_1$ tömegű golyó $v_1 = 3\unit{m/s}$ sebességgel nekiütközik az álló $m_2$-nek. Felül az ütközés előtti, alul az utáni állapot, a lendület és a mozgási energia összegével (a sebességek $\mathrm{m/s}$-ban). Állítsd be az $m_1 = m_2$ esetet; nézd meg, mi történik, ha $m_1 \ll m_2$, illetve $m_1 \gg m_2$; és válts rugalmatlan ütközésre!</figcaption></figure>
 <script>
 window.utk = p => {                                   // ütközés: v1 = 3 m/s, v2 = 0
   const v1 = 3, m1 = p.m1, m2 = p.m2;
@@ -315,7 +456,7 @@ Fig.make('#f-utk', { x: [-0.6, 12.6], y: [-1.55, 6.3], width: 580, share: 'utk',
 });
 </script>
 
-<figure class="fig" id="f-utk-xt"><figcaption>6. ábra. Az 5. ábra ütközésének hely–idő grafikonja (a golyókat pontnak tekintve; az ütközés $t = 1\unit{s}$-kor, $x = 3\unit{m}$-nél van). A grafikonok meredeksége a sebesség. A két szaggatott szakasz a golyók távolsága $0{,}5\unit{s}$-mal az ütközés előtt, illetve után: rugalmas ütközésnél egyenlők, mert a közeledési és a távolodási sebesség egyenlő. Rugalmatlan ütközésnél az ütközés után a két grafikon egybeesik.</figcaption></figure>
+<figure class="fig" id="f-utk-xt"><figcaption>9. ábra. A 8. ábra ütközésének hely–idő grafikonja (a golyókat pontnak tekintve; az ütközés $t = 1\unit{s}$-kor, $x = 3\unit{m}$-nél van). A grafikonok meredeksége a sebesség. A két szaggatott szakasz a golyók távolsága $0{,}5\unit{s}$-mal az ütközés előtt, illetve után: rugalmas ütközésnél egyenlők, mert a közeledési és a távolodási sebesség egyenlő. Rugalmatlan ütközésnél az ütközés után a két grafikon egybeesik.</figcaption></figure>
 <script>
 Fig.make('#f-utk-xt', { x: [-0.36, 2.5], y: [-1.1, 10.3], width: 520, height: 330, share: 'utk' }, (f, p) => {
   const U = utk(p);
@@ -333,7 +474,7 @@ Fig.make('#f-utk-xt', { x: [-0.36, 2.5], y: [-1.1, 10.3], width: 520, height: 33
 </script>
 
 <h3>Nevezetes esetek (a második test kezdetben áll)</h3>
-<p>Ha $v_2 = 0$: $\;u_1 = \dfrac{m_1 - m_2}{m_1 + m_2}\,v_1$, $\;u_2 = \dfrac{2 m_1}{m_1 + m_2}\,v_1$. Próbáld ki az 5. ábrán!</p>
+<p>Ha $v_2 = 0$: $\;u_1 = \dfrac{m_1 - m_2}{m_1 + m_2}\,v_1$, $\;u_2 = \dfrac{2 m_1}{m_1 + m_2}\,v_1$. Próbáld ki a 8. ábrán!</p>
 <ul>
   <li><strong>Egyenlő tömegek</strong> ($m_1 = m_2$): $u_1 = 0$, $u_2 = v_1$ – a golyó megáll, a másik átveszi a sebességét. Általában is (ha $v_2 \ne 0$) egyenlő tömegeknél $u_1 = v_2$, $u_2 = v_1$: a két test <strong>sebességet cserél</strong>.</li>
   <li><strong>Könnyű golyó nehéz testnek</strong> ($m_1 \ll m_2$, pl. labda a falnak): $u_1 \approx -v_1$, $u_2 \approx 0$ – a golyó ugyanakkora sebességgel visszapattan.</li>
@@ -362,7 +503,7 @@ $$\begin{aligned} E_\text{m,2} &= \tfrac12 (m_1 + m_2)\,u^2 = \tfrac12 \frac{m_1
 
 <div class="box example" data-title="Összekapcsolódó kocsik">
 <p>Egy $2\unit{kg}$-os kocsi $3\unit{m/s}$-mal nekigurul egy álló, $1\unit{kg}$-os kocsinak, és összekapcsolódnak. Mennyi mozgási energia vész el?</p>
-<p><strong>Megoldás.</strong> $u = \dfrac{2\cdot 3}{2 + 1}\unit{m/s} = 2\unit{m/s}$. Előtte $E_\text{m,1} = \tfrac12\cdot 2\cdot 3^2 = 9\unit{J}$, utána $E_\text{m,2} = \tfrac12\cdot 3\cdot 2^2 = 6\unit{J}$. A veszteség $3\unit{J}$, ami valóban az $\frac{m_2}{m_1+m_2} = \frac13$ része. (Állítsd be az 5. ábrán: $m_1 = 2\unit{kg}$, $m_2 = 1\unit{kg}$, rugalmatlan.)</p>
+<p><strong>Megoldás.</strong> $u = \dfrac{2\cdot 3}{2 + 1}\unit{m/s} = 2\unit{m/s}$. Előtte $E_\text{m,1} = \tfrac12\cdot 2\cdot 3^2 = 9\unit{J}$, utána $E_\text{m,2} = \tfrac12\cdot 3\cdot 2^2 = 6\unit{J}$. A veszteség $3\unit{J}$, ami valóban az $\frac{m_2}{m_1+m_2} = \frac13$ része. (Állítsd be a 8. ábrán: $m_1 = 2\unit{kg}$, $m_2 = 1\unit{kg}$, rugalmatlan.)</p>
 </div>
 
 <div class="box warn" data-title="Ütközéseknél">
@@ -379,9 +520,9 @@ $$\begin{aligned} E_\text{m,2} &= \tfrac12 (m_1 + m_2)\,u^2 = \tfrac12 \frac{m_1
 <h2>Newton-bölcső és ballisztikus inga</h2>
 
 <h3>A Newton-bölcső</h3>
-<p>Öt egyforma acélgolyó lóg egymás mellett. Ha az egyik szélsőt kitérítjük és elengedjük, a túlsó szélső lendül ki ugyanolyan magasra, a többi szinte mozdulatlan marad. Két golyót elengedve kettő lendül ki, hármat elengedve három (7. ábra).</p>
+<p>Öt egyforma acélgolyó lóg egymás mellett. Ha az egyik szélsőt kitérítjük és elengedjük, a túlsó szélső lendül ki ugyanolyan magasra, a többi szinte mozdulatlan marad. Két golyót elengedve kettő lendül ki, hármat elengedve három (10. ábra).</p>
 
-<figure class="fig" id="f-bolcso"><figcaption>7. ábra. Newton-bölcső (lassítva). Az $n$ kitérített golyó helyett mindig $n$ golyó lendül ki a túloldalon, ugyanolyan magasra. Változtasd $n$-et!</figcaption></figure>
+<figure class="fig" id="f-bolcso"><figcaption>10. ábra. Newton-bölcső (lassítva). Az $n$ kitérített golyó helyett mindig $n$ golyó lendül ki a túloldalon, ugyanolyan magasra. Változtasd $n$-et!</figcaption></figure>
 <script>
 Fig.make('#f-bolcso', { x: [-4.1, 4.1], y: [-0.35, 4.55], width: 460,
   params: { n: { min: 1, max: 3, value: 1, step: 1, label: 'n', format: v => String(v) },
@@ -396,9 +537,9 @@ Fig.make('#f-bolcso', { x: [-4.1, 4.1], y: [-0.35, 4.55], width: 460,
   else thL = th0 * Math.sin(Math.PI * (ph - 1.5));
   for (let i = 0; i < N; i++) {
     const px = (i - 2) * 2 * r, P = [px, top];
-    let th = 0;
-    if (i < p.n) th = -thL;
-    if (i >= N - p.n) th = thR;
+    // n = 3-nál a középső golyó mindkét csoportban benne van: a két járulék összeadódik
+    // (thL és thR soha nem egyszerre nemnulla)
+    const th = (i < p.n ? -thL : 0) + (i >= N - p.n ? thR : 0);
     const b = V.add(P, [L * Math.sin(th), -L * Math.cos(th)]);
     f.line(P, b, { width: 1.2 });
     f.ball(b, r, { fill: 'gray', fillOpacity: 0.55 });
@@ -410,13 +551,13 @@ Fig.make('#f-bolcso', { x: [-4.1, 4.1], y: [-0.35, 4.55], width: 460,
 <p>Miért nem repül ki két golyó helyett <em>egy</em>, kétszeres sebességgel? A lendület ezzel rendben volna: $2\cdot m v = m\cdot 2v$. A mozgási energia viszont nem: előtte $2\cdot\tfrac12 m v^2 = m v^2$, utána $\tfrac12 m (2v)^2 = 2 m v^2$ – a kétszerese, ami lehetetlen. A két megmaradási tételnek egyszerre kell teljesülnie.</p>
 
 <h3>A ballisztikus inga</h3>
-<p>A puskagolyó sebességét régen így mérték: a golyót egy fonalakon lógó, nagy tömegű fahasábba lőtték, amelyben megakadt. A hasáb kilendült, és a kilendülés $h$ magasságából kiszámolható volt a golyó sebessége (8. ábra). A folyamat <strong>két szakaszból</strong> áll, és mindegyikben más tétel érvényes:</p>
+<p>A puskagolyó sebességét régen így mérték: a golyót egy fonalakon lógó, nagy tömegű fahasábba lőtték, amelyben megakadt. A hasáb kilendült, és a kilendülés $h$ magasságából kiszámolható volt a golyó sebessége (11. ábra). A folyamat <strong>két szakaszból</strong> áll, és mindegyikben más tétel érvényes:</p>
 <ol>
   <li><strong>Ütközés</strong> (nagyon rövid idő): a golyó a hasábban megakad – tökéletesen rugalmatlan ütközés. A lendület megmarad (a hasáb ez alatt még alig mozdul el, a fonalak függőlegesek), a mozgási energia nem: $m v = (m + M)\,V$.</li>
   <li><strong>Kilendülés</strong>: a hasáb a golyóval együtt $h$ magasra emelkedik. Most csak a nehézségi erő végez munkát (a kötélerő merőleges a mozgásra), tehát a mechanikai energia megmarad: $\tfrac12 (m + M)\,V^2 = (m + M)\,g h$. A lendület itt nem marad meg – a nehézségi erő és a kötélerő eredője lassítja a hasábot.</li>
 </ol>
 
-<figure class="fig" id="f-ballinga"><figcaption>8. ábra. Ballisztikus inga. Az $m$ tömegű golyó $v$ sebességgel belefúródik az $M$ tömegű hasábba; a közös $V$ sebességgel induló hasáb $h$ magasra lendül ki. A két fonál párhuzamos marad, így a hasáb nem fordul el.</figcaption></figure>
+<figure class="fig" id="f-ballinga"><figcaption>11. ábra. Ballisztikus inga. Az $m$ tömegű golyó $v$ sebességgel belefúródik az $M$ tömegű hasábba; a közös $V$ sebességgel induló hasáb $h$ magasra lendül ki. A két fonál párhuzamos marad, így a hasáb nem fordul el.</figcaption></figure>
 <script>
 Fig.make('#f-ballinga', { x: [-4.6, 4.6], y: [-0.35, 4.75], width: 520 }, f => {
   const V = Fig.V, top = 4.3, L = 2.9, ph = 35 * Math.PI / 180, w = 1.5, hh = 0.9;
@@ -456,7 +597,7 @@ $$v = \frac{2{,}01\unit{kg}}{0{,}01\unit{kg}}\cdot 1{,}534\unit{m/s} \approx 308
 </div>
 
 <div class="box warn" data-title="Egyetlen energiaegyenlet?">
-<p>Csábító a „golyó mozgási energiája = a hasáb helyzeti energiája” egyenlet: $\tfrac12 m v^2 = (m + M) g h$. Ez <strong>hibás</strong>, mert a rugalmatlan ütközésben az energia $99{,}5\,\%$-a elveszett. A mi adatainkkal $v \approx 31\unit{m/s}$ jönne ki – tízszer kevesebb a valóságosnál.</p>
+<p>Csábító a „golyó mozgási energiája = a hasáb helyzeti energiája” egyenlet: $\tfrac12 m v^2 = (m + M) g h$. Ez <strong>hibás</strong>, mert a rugalmatlan ütközésben az energia $99{,}5\,\%$-a elveszett. A mi adatainkkal $v \approx 22\unit{m/s}$ jönne ki – mintegy tizennégyszer kevesebb a valóságosnál. (A két eredmény aránya $\sqrt{(m+M)/m} = \sqrt{201} \approx 14$.)</p>
 </div>
 </section>
 
@@ -487,18 +628,18 @@ $$v = \frac{2{,}01\unit{kg}}{0{,}01\unit{kg}}\cdot 1{,}534\unit{m/s} \approx 308
 <p>Mikola- és KöMaL-típusú feladatok, amelyekhez nem kell új ismeret – csak a két megmaradási tétel ügyes kombinálása.</p>
 
 <div class="box example" data-title="Golyó és rugós kocsi">
-<p>Súrlódásmentes, vízszintes sínen áll egy $M = 3\unit{kg}$-os kocsi, elejére egy $D = 1200\unit{N/m}$ rugóállandójú, elhanyagolható tömegű rugót szereltek. Egy $m = 1\unit{kg}$-os golyó $v_0 = 4\unit{m/s}$-mal nekigurul a rugónak. Mennyire nyomódik össze legfeljebb a rugó? Mekkora sebességgel mozognak a testek, miután a golyó elvált a rugótól?</p>
+<p>Súrlódásmentes, vízszintes sínen áll egy $M = 3\unit{kg}$-os kocsi, elejére egy $D = 1200\unit{N/m}$ rugóállandójú, elhanyagolható tömegű rugót szereltek. Egy $m = 1\unit{kg}$-os golyó $v_0 = 4\unit{m/s}$-mal nekigurul a rugónak. Mennyire nyomódik össze legfeljebb a rugó? Mekkora sebességgel mozognak a testek, miután a golyó elvált a rugótól? (A folyamatot a 7. ábra mutatja.)</p>
 <details class="solution"><summary>Megoldás</summary>
 <p><strong>Kulcsgondolat:</strong> amíg a golyó gyorsabb a kocsinál, a rugó egyre jobban összenyomódik; amikor a kocsi gyorsabb, a rugó már ellazul. A legnagyobb összenyomásnál tehát a két test sebessége <strong>egyenlő</strong> – pillanatnyilag úgy mozognak, mint egy rugalmatlan ütközés után.</p>
 <p>Lendület: $1\cdot 4 = (1 + 3)\,u$, $u = 1\unit{m/s}$. A mechanikai energia (a rugóé is) megmarad, mert a rugóerő konzervatív:</p>
 $$\begin{aligned} \tfrac12 m v_0^2 &= \tfrac12 (m + M)\,u^2 + \tfrac12 D x^2 \\ 8\unit{J} &= 2\unit{J} + \tfrac12\cdot 1200\unit{N/m}\cdot x^2 \\ x &= \sqrt{0{,}01\unit{m^2}} = 0{,}10\unit{m}. \end{aligned}$$
-<p>A szétváláskor a rugó ismét ellazult, a teljes folyamat tehát egy <strong>rugalmas ütközés</strong>: $u_1 = \frac{1 - 3}{1 + 3}\cdot 4 = -2\unit{m/s}$, $u_2 = \frac{2\cdot 1}{4}\cdot 4 = 2\unit{m/s}$. A golyó $2\unit{m/s}$-mal visszagurul, a kocsi $2\unit{m/s}$-mal elindul. A rugalmatlan ütközés „hiányzó” energiája itt a rugóban volt – és visszaalakult.</p>
+<p>A szétváláskor a rugó ismét ellazult, a teljes folyamat tehát egy <strong>rugalmas ütközés</strong>: $u_1 = \frac{1 - 3}{1 + 3}\cdot 4 = -2\unit{m/s}$, $u_2 = \frac{2\cdot 1}{4}\cdot 4 = 2\unit{m/s}$. (Vagy a két elsőfokú egyenletből: $u_1 + 3u_2 = 4$ és $u_2 - u_1 = 4$.) A golyó $2\unit{m/s}$-mal visszagurul, a kocsi $2\unit{m/s}$-mal elindul. A rugalmatlan ütközés „hiányzó” energiája itt a rugóban volt – és visszaalakult.</p>
 </details>
 </div>
 
 <div class="box example" data-title="Teniszlabda a kosárlabdán">
 <p>Egy kosárlabdát és a tetejére helyezett teniszlabdát együtt elejtünk $h$ magasról. Milyen magasra pattan fel a teniszlabda? A kosárlabda tömege sokkal nagyobb, minden ütközés rugalmas, a labdák méretét hagyjuk figyelmen kívül.</p>
-<figure class="fig" id="f-tenisz"><figcaption>9. ábra. Bal oldalt: a kosárlabda éppen visszapattant a padlóról, a teniszlabda még lefelé esik. Jobb oldalt: a két labda ütközése után.</figcaption></figure>
+<figure class="fig" id="f-tenisz"><figcaption>12. ábra. Bal oldalt: a kosárlabda éppen visszapattant a padlóról, a teniszlabda még lefelé esik. Jobb oldalt: a két labda ütközése után.</figcaption></figure>
 <script>
 Fig.make('#f-tenisz', { x: [-0.6, 8.6], y: [-0.5, 4.5], width: 440 }, f => {
   f.ground([-0.6, 0], [8.6, 0]);
@@ -518,7 +659,7 @@ Fig.make('#f-tenisz', { x: [-0.6, 8.6], y: [-0.5, 4.5], width: 440 }, f => {
 <details class="solution"><summary>Megoldás</summary>
 <p>A labdák $v = \sqrt{2 g h}$ sebességgel érnek le. A kosárlabda rugalmasan visszapattan a padlóról: felfelé $v$-vel indul, miközben a teniszlabda még lefelé halad $v$-vel. Pozitív irány: felfelé. Teniszlabda: $m_1 = m$, $v_1 = -v$; kosárlabda: $m_2 = M$, $v_2 = v$. A rugalmas ütközés képletéből $M \gg m$ esetén ($m$ elhanyagolható $M$ mellett):</p>
 $$\begin{aligned} u_1 &= \frac{(m - M)(-v) + 2 M v}{m + M} \\ &\approx \frac{M v + 2 M v}{M} = 3v . \end{aligned}$$
-<p>(Ugyanez szemléletesen: a nehéz kosárlabda „falként” viselkedik. Hozzá képest a teniszlabda $2v$-vel közeledik, ezért hozzá képest $2v$-vel pattan vissza; a kosárlabda maga $v$-vel halad felfelé, így a teniszlabda sebessége $3v$.) A háromszoros sebességgel induló teniszlabda <strong>kilencszeres</strong> magasságra jut: $h' = \dfrac{(3v)^2}{2g} = 9h$. A valóságban a veszteségek miatt kevesebb, de az ugrás így is látványos.</p>
+<p>(Ugyanez a „relatív sebesség megfordul” szabállyal, képlet nélkül: a nehéz kosárlabda sebessége alig változik, $u_2 \approx v$, így $u_1 = u_2 - (v_1 - v_2) \approx v - (-v - v) = 3v$.) A háromszoros sebességgel induló teniszlabda <strong>kilencszeres</strong> magasságra jut: $h' = \dfrac{(3v)^2}{2g} = 9h$. A valóságban a veszteségek miatt kevesebb, de az ugrás így is látványos.</p>
 </details>
 </div>
 </section>
@@ -543,7 +684,7 @@ $$\begin{aligned} u_1 &= \frac{(m - M)(-v) + 2 M v}{m + M} \\ &\approx \frac{M v
 <h2>Gyakorló feladatok</h2>
 <p>Ahol a feladat mást nem mond, $g = 9{,}81\unit{m/s^2}$, a légellenállás elhanyagolható, az ütközések egyenesek.</p>
 
-<div class="exercise" data-difficulty="1" data-title="Feldobott kő">
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Feldobott kő">
   <p>Egy követ $12\unit{m/s}$ sebességgel függőlegesen feldobunk. Milyen magasra emelkedik? Mekkora a sebessége $5\unit{m}$ magasan?</p>
   <div class="check" data-answer="7.34" data-tol="1%" data-unit="\mathrm{m}" data-label="a)\ H ="></div>
   <div class="check" data-answer="6.77" data-tol="1%" data-unit="\mathrm{m/s}" data-label="b)\ v ="></div>
@@ -552,21 +693,21 @@ $$\begin{aligned} u_1 &= \frac{(m - M)(-v) + 2 M v}{m + M} \\ &\approx \frac{M v
   <p>$5\unit{m}$ magasan: $v^2 = v_0^2 - 2 g h = 144 - 98{,}1 = 45{,}9\unit{m^2/s^2}$, $v \approx 6{,}77\unit{m/s}$ (felfelé és lefelé haladva is).</p></details>
 </div>
 
-<div class="exercise" data-difficulty="1" data-title="Hinta">
+<div class="exercise" data-key="2" data-difficulty="1" data-title="Hinta">
   <p>Egy $1{,}5\unit{m}$ hosszú fonálinga golyóját $30^\circ$-kal kitérítjük és elengedjük. Mekkora a sebessége a legalsó ponton?</p>
   <div class="check" data-answer="1.986" data-tol="1%" data-unit="\mathrm{m/s}" data-label="v ="></div>
   <details class="hint"><p>A kezdő magasság a legalsó ponthoz képest $h = l\,(1 - \cos\alpha)$.</p></details>
   <details class="solution"><p>$h = 1{,}5\cdot(1 - \cos 30^\circ) = 1{,}5\cdot 0{,}134 \approx 0{,}201\unit{m}$, $\;v = \sqrt{2 g h} = \sqrt{2\cdot 9{,}81\cdot 0{,}201}\unit{m/s} \approx 1{,}99\unit{m/s}$.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="2" data-title="Rugós játékpuska">
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Rugós játékpuska">
   <p>Egy vízszintes rugós játékpuska rugójának rugóállandója $250\unit{N/m}$. A rugót $4\unit{cm}$-rel összenyomjuk, és egy $10\unit{g}$-os lövedéket helyezünk elé. Mekkora sebességgel hagyja el a lövedék a puskát (a súrlódás elhanyagolható)?</p>
   <div class="check" data-answer="6.32" data-tol="1%" data-unit="\mathrm{m/s}" data-label="v ="></div>
   <details class="hint"><p>Vízszintes kilövésnél a helyzeti energia nem változik: $\tfrac12 D x^2 = \tfrac12 m v^2$.</p></details>
   <details class="solution"><p>$\tfrac12 D x^2 = \tfrac12 m v^2$, ebből $v = x\sqrt{\dfrac{D}{m}} = 0{,}04\unit{m}\cdot\sqrt{\dfrac{250\unit{N/m}}{0{,}01\unit{kg}}} = 0{,}04\cdot 158{,}1\unit{m/s} \approx 6{,}32\unit{m/s}$.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="2" data-title="Szánkózás">
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Szánkózás">
   <p>Egy gyerek a szánkóval együtt $40\unit{kg}$. A $6\unit{m}$ magas domb tetejéről nyugalomból indulva $8\unit{m/s}$ sebességgel ér le. (a) Mennyi hő fejlődött a lejtőn? (b) Milyen messzire csúszik a vízszintes havon, ha ott $\mu = 0{,}1$?</p>
   <div class="check" data-answer="1074" data-tol="1%" data-unit="\mathrm{J}" data-label="a)\ Q ="></div>
   <div class="check" data-answer="32.6" data-tol="1%" data-unit="\mathrm{m}" data-label="b)\ s ="></div>
@@ -575,7 +716,7 @@ $$\begin{aligned} u_1 &= \frac{(m - M)(-v) + 2 M v}{m + M} \\ &\approx \frac{M v
   <p>(b) $\tfrac12 m v^2 = \mu m g\, s$, $s = \dfrac{v^2}{2\mu g} = \dfrac{64}{2\cdot 0{,}1\cdot 9{,}81}\unit{m} \approx 32{,}6\unit{m}$.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="2" data-title="Rugalmas ütközés álló golyóval">
+<div class="exercise" data-key="5" data-difficulty="2" data-title="Rugalmas ütközés álló golyóval">
   <p>Egy $0{,}2\unit{kg}$-os golyó $3\unit{m/s}$-mal rugalmasan nekiütközik egy álló, $0{,}3\unit{kg}$-os golyónak. Mekkora a két golyó sebessége az ütközés után (előjelesen, a kezdeti mozgás iránya pozitív)? Ellenőrizd az energiát!</p>
   <div class="check" data-answer="-0.6" data-tol="0.02" data-unit="\mathrm{m/s}" data-label="u_1 ="></div>
   <div class="check" data-answer="2.4" data-tol="1%" data-unit="\mathrm{m/s}" data-label="u_2 ="></div>
@@ -584,7 +725,7 @@ $$\begin{aligned} u_1 &= \frac{(m - M)(-v) + 2 M v}{m + M} \\ &\approx \frac{M v
   <p>Energia: előtte $\tfrac12\cdot 0{,}2\cdot 9 = 0{,}9\unit{J}$, utána $\tfrac12\cdot 0{,}2\cdot 0{,}36 + \tfrac12\cdot 0{,}3\cdot 5{,}76 = 0{,}036 + 0{,}864 = 0{,}9\unit{J}$. ✓</p></details>
 </div>
 
-<div class="exercise" data-difficulty="3" data-title="Ráfutásos baleset">
+<div class="exercise" data-key="6" data-difficulty="3" data-title="Ráfutásos baleset">
   <p>Egy $1200\unit{kg}$-os autó $54\unit{km/h}$ sebességgel hátulról nekiütközik egy álló, $800\unit{kg}$-os autónak, és a két jármű összeakad. Mekkora a közös sebességük közvetlenül az ütközés után? Mennyi mozgási energia alakult át (gyűrődés, hő, hang), és ez a kezdeti mozgási energia hány százaléka?</p>
   <div class="check" data-answer="9" data-tol="1%" data-unit="\mathrm{m/s}" data-label="u ="></div>
   <div class="check" data-answer="54000" data-tol="1%" data-unit="\mathrm{J}" data-label="\Delta E ="></div>
@@ -594,7 +735,7 @@ $$\begin{aligned} u_1 &= \frac{(m - M)(-v) + 2 M v}{m + M} \\ &\approx \frac{M v
   <p>Előtte $\tfrac12\cdot 1200\cdot 15^2 = 135\,000\unit{J}$, utána $\tfrac12\cdot 2000\cdot 9^2 = 81\,000\unit{J}$. A veszteség $54\,000\unit{J} = 54\unit{kJ}$, a kezdeti energia $\dfrac{800}{2000} = 40\,\%$-a.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="3" data-title="Ballisztikus inga szögméréssel">
+<div class="exercise" data-key="7" data-difficulty="3" data-title="Ballisztikus inga szögméréssel">
   <p>Egy $5\unit{g}$-os lövedék egy $1{,}0\unit{m}$ hosszú fonálon függő, $1{,}0\unit{kg}$-os homokzsákba fúródik. A zsák $10^\circ$-os szögben lendül ki. Mekkora volt a lövedék sebessége?</p>
   <div class="check" data-answer="109.7" data-tol="1.5%" data-unit="\mathrm{m/s}" data-label="v ="></div>
   <details class="hint"><p>Két szakasz! Előbb a kilendülésből a közös $V$ sebesség ($h = l\,(1 - \cos\alpha)$), aztán a lendületmegmaradásból $v$.</p></details>
@@ -602,15 +743,15 @@ $$\begin{aligned} u_1 &= \frac{(m - M)(-v) + 2 M v}{m + M} \\ &\approx \frac{M v
   <p>$m v = (m + M)\,V$: $\;v = \dfrac{1{,}005}{0{,}005}\cdot 0{,}546\unit{m/s} \approx 110\unit{m/s}$.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="3" data-title="Mennyi energiát ad át?">
+<div class="exercise" data-key="8" data-difficulty="3" data-title="Mennyi energiát ad át?">
   <p>Egy acélgolyó egyenesen, rugalmasan nekiütközik egy álló, háromszor akkora tömegű acélgolyónak. Mozgási energiájának hány százalékát adja át a nagy golyónak?</p>
   <div class="check" data-answer="75" data-tol="0.5" data-unit="\%" data-label="\text{arány:}"></div>
-  <details class="hint"><p>Legyen $m_1 = m$, $m_2 = 3m$, $v_2 = 0$, és használd a nevezetes eset képleteit. Az eredmény nem függ $m$-től és $v_1$-től.</p></details>
+  <details class="hint"><p>Legyen $m_1 = m$, $m_2 = 3m$, $v_2 = 0$. Használd a nevezetes eset képleteit, vagy írd fel a két elsőfokú egyenletet: $m v_1 = m u_1 + 3m\,u_2$ és $u_2 - u_1 = v_1$. Az eredmény nem függ $m$-től és $v_1$-től.</p></details>
   <details class="solution"><p>$u_2 = \dfrac{2m}{4m}\,v_1 = \dfrac{v_1}{2}$, $u_1 = \dfrac{m - 3m}{4m}\,v_1 = -\dfrac{v_1}{2}$.</p>
   <p>A nagy golyó energiája $\tfrac12\cdot 3m\cdot\dfrac{v_1^2}{4} = \dfrac34\cdot\tfrac12 m v_1^2$: a kezdeti energia $75\,\%$-a. A kis golyónál marad $\tfrac12 m\,\dfrac{v_1^2}{4}$, a $25\,\%$; együtt $100\,\%$. ✓</p></details>
 </div>
 
-<div class="exercise" data-difficulty="4" data-title="Versenyfeladat: a hurok">
+<div class="exercise" data-key="9" data-difficulty="4" data-title="Versenyfeladat: a hurok">
   <p>Egy kiskocsi súrlódásmentes pályán gurul le, amely alul egy $R = 4\unit{m}$ sugarú függőleges hurokba fut. Legalább milyen magasról (a hurok legalsó pontjához mérve) kell nyugalomból indulnia, hogy a hurok tetején se váljon el a pályától? (Ehhez a <a href="L2-mech-09-korozgas-dinamika.html">körmozgás dinamikája</a> kell.)</p>
   <div class="check" data-answer="10" data-tol="1%" data-unit="\mathrm{m}" data-label="h ="></div>
   <details class="hint"><p>A hurok tetején a centripetális erő legalább a nehézségi erő: $m v^2/R \ge m g$. A tetőpont $2R$ magasan van.</p></details>
@@ -618,15 +759,15 @@ $$\begin{aligned} u_1 &= \frac{(m - M)(-v) + 2 M v}{m + M} \\ &\approx \frac{M v
   <p>Energiamegmaradás az indulás és a tetőpont között: $m g h = m g\cdot 2R + \tfrac12 m v^2 = m g\cdot 2R + \tfrac12 m g R$, ebből $h = 2{,}5\,R = 10\unit{m}$.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="4" data-title="Versenyfeladat: kosárlabda háromszoros tömeggel">
+<div class="exercise" data-key="10" data-difficulty="4" data-title="Versenyfeladat: kosárlabda háromszoros tömeggel">
   <p>Ismételjük meg a versenyrész teniszlabdás kísérletét úgy, hogy a lent lévő labda tömege csak háromszorosa a fenti labdáénak ($M = 3m$). Milyen magasra pattan fel a felső labda, és mi történik az alsóval?</p>
   <div class="check" data-answer="4" data-tol="0.02" data-label="h'/h ="></div>
-  <details class="hint"><p>Ugyanaz a helyzet, mint ott: felfelé pozitív, $v_1 = -v$ (felső labda), $v_2 = +v$ (alsó labda). Most a pontos képletekbe helyettesíts!</p></details>
-  <details class="solution"><p>$u_1 = \dfrac{(m - 3m)(-v) + 2\cdot 3m\cdot v}{4m} = \dfrac{2v + 6v}{4} = 2v$, $\;u_2 = \dfrac{(3m - m)\,v + 2m\,(-v)}{4m} = 0$.</p>
+  <details class="hint"><p>Ugyanaz a helyzet, mint ott: felfelé pozitív, $v_1 = -v$ (felső labda), $v_2 = +v$ (alsó labda). Most nem lehet közelíteni: írd fel a lendületmegmaradást és a „relatív sebesség megfordul” egyenletet (vagy helyettesíts a pontos képletekbe).</p></details>
+  <details class="solution"><p>Lendület (osztva $m$-mel): $-v + 3v = u_1 + 3u_2$, azaz $u_1 + 3u_2 = 2v$. Relatív sebesség: $u_2 - u_1 = v_1 - v_2 = -2v$. Összeadva: $4u_2 = 0$, tehát $u_2 = 0$ és $u_1 = 2v$. (A képletekkel ugyanez: $u_1 = \dfrac{(m - 3m)(-v) + 2\cdot 3m\cdot v}{4m} = 2v$.)</p>
   <p>Az alsó labda megáll (az egész energia a felsőé lesz), a felső $2v$-vel indul, és $h' = (2v)^2/(2g) = 4h$ magasra emelkedik. Ellenőrzés: előtte $\tfrac12 m v^2 + \tfrac12\cdot 3m v^2 = 2mv^2$, utána $\tfrac12 m (2v)^2 = 2mv^2$. ✓</p></details>
 </div>
 
-<div class="exercise" data-difficulty="5" data-title="Versenyfeladat: hol áll meg a szánkó?">
+<div class="exercise" data-key="11" data-difficulty="5" data-title="Versenyfeladat: hol áll meg a szánkó?">
   <p>Egy szánkó $h = 5\unit{m}$ magas, egyenletes lejtésű domboldalon indul nyugalomból, amelynek vízszintes vetülete $d = 20\unit{m}$. A csúszási súrlódási együttható a lejtőn és a vízszintes havon is $\mu = 0{,}1$. A domb aljától milyen messze áll meg? Mutasd meg, hogy a megállás helye a lejtő meredekségétől nem függ, csak attól, hogy a kiindulási pont vízszintesen milyen messze van!</p>
   <div class="check" data-answer="30" data-tol="1%" data-unit="\mathrm{m}" data-label="s ="></div>
   <details class="hint"><p>A lejtőn a nyomóerő $m g\cos\alpha$, a lejtő hossza $L = d/\cos\alpha$. Mennyi a súrlódás munkája a lejtőn?</p></details>

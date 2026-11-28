@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Csillagok, galaxisok, Univerzum</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Fizikai színek (témától függetlenek: egy vörös csillag sötét módban is vörös).
+// Hullámhossz (nm) → a szem által látott szín, közelítő RGB.
+window.specRGB = l => {
+  let r = 0, g = 0, b = 0;
+  if (l >= 380 && l < 440) { r = (440 - l) / 60; b = 1; }
+  else if (l < 490) { g = (l - 440) / 50; b = 1; }
+  else if (l < 510) { g = 1; b = (510 - l) / 20; }
+  else if (l < 580) { r = (l - 510) / 70; g = 1; }
+  else if (l < 645) { r = 1; g = (645 - l) / 65; }
+  else if (l <= 780) { r = 1; }
+  let k = 0;
+  if (l >= 380 && l < 420) k = 0.3 + 0.7 * (l - 380) / 40;
+  else if (l >= 420 && l <= 700) k = 1;
+  else if (l > 700 && l <= 780) k = 0.3 + 0.7 * (780 - l) / 80;
+  const c = v => Math.round(255 * Math.pow(v * k, 0.8));
+  return `rgb(${c(r)},${c(g)},${c(b)})`;
+};
+// Izzó felület színe a hőmérséklet (K) függvényében, közelítő RGB.
+window.bbRGB = T => {
+  const t = T / 100, cl = v => Math.round(Math.max(0, Math.min(255, v)));
+  const r = t <= 66 ? 255 : 329.7 * Math.pow(t - 60, -0.1332);
+  const g = t <= 66 ? 99.47 * Math.log(t) - 161.12 : 288.12 * Math.pow(t - 60, -0.0755);
+  const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.52 * Math.log(t - 10) - 305.04;
+  return `rgb(${cl(r)},${cl(g)},${cl(b)})`;
+};
+// Folytonos színképsáv x0..x1 nm között (az ábra x-egysége nm), y0 alsó szél, h magasság.
+window.drawSpectrum = (f, x0, x1, y0, h) => {
+  for (let l = x0; l < x1; l += 2) f.rect([l, y0], Math.min(2.6, x1 - l), h, { fill: specRGB(l + 1), color: 'none' });
+};
+</script>
+</head>
+<body data-lesson="L2-csill-02-csillagok-univerzum">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Mit tudhatunk meg a csillagokról a fényükből?</h2>
+<p>A csillagokhoz soha nem jutunk el: a legközelebbi is több tízezer évnyi utazásra van a leggyorsabb űrszondáinkkal. Mégis tudjuk, milyen messze vannak, mekkora a teljesítményük, milyen forró a felszínük, miből állnak, és hogyan „élnek” és „halnak meg”. Mindezt a hozzánk érkező fényből olvassuk ki – a már tanult fizikával: geometriával, a <a href="L2-mat-04-geometria-hasonlosag-testek.html">négyzetes gyengüléssel</a>, a <a href="L2-csill-01-gravitacio-kepler.html">gravitációs törvénnyel</a>, a <a href="L2-modern-02-atommag-radioaktivitas.html">magfúzióval</a> és a <a href="L2-opt-02-feny-hullamtermeszete.html">fény hullámtermészetével</a>.</p>
+<p>A lecke végére tudni fogod, hogyan mérik a csillagok távolságát, honnan kapja a Nap az energiáját, mit árul el egy csillag színe és színképe, milyen életutat jár be egy csillag, mi a Tejútrendszer, és miből tudjuk, hogy az Univerzum tágul.</p>
+<div class="box note"><p><strong>Adatok.</strong> Fénysebesség $c = 3{,}00\cdot 10^{8}\unit{m/s}$; csillagászati egység $1\unit{CSE} = 1{,}496\cdot 10^{11}\unit{m}$; egy év $3{,}156\cdot 10^{7}\unit{s}$; a Nap tömege $M_\text{Nap} = 1{,}99\cdot 10^{30}\unit{kg}$, sugara $R_\text{Nap} = 6{,}96\cdot 10^{8}\unit{m}$; a napsugárzás intenzitása a Föld légköre fölött $I_0 = 1361\unit{W/m^2}$; $\gamma = 6{,}67\cdot 10^{-11}\unit{N\,m^2/kg^2}$.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Távolságok a csillagvilágban</h2>
+<p>Az <a href="../L1/L1-csill-01-fold-hold-naprendszer.html">L1-ben</a> két csillagászati hosszegységgel már találkoztál. Most pontosítjuk őket.</p>
+<ul>
+  <li>A <strong>csillagászati egység</strong> (CSE) a Föld és a Nap átlagos távolsága: $1\unit{CSE} = 1{,}496\cdot 10^{11}\unit{m}$. A Naprendszeren belül kényelmes.</li>
+  <li>A <strong>fényév</strong> az a távolság, amelyet a fény légüres térben egy év alatt megtesz:
+  $$\begin{aligned} 1\ \text{fényév} &amp;= c\cdot 1\,\text{év}\\ &amp;= 3{,}00\cdot 10^{8}\unit{\tfrac{m}{s}}\cdot 3{,}156\cdot 10^{7}\unit{s}\\ &amp;\approx 9{,}46\cdot 10^{15}\unit{m}. \end{aligned}$$
+  Ez kb. $63\,000\unit{CSE}$. A fényév távolság, nem időtartam!</li>
+</ul>
+
+<h3>A parallaxis: háromszögelés a Föld pályájával</h3>
+<p>Tartsd a hüvelykujjadat kinyújtott karral magad elé, és nézd felváltva a bal, majd a jobb szemeddel! Az ujjad a távoli háttér előtt ide-oda ugrik. Ez a <a href="L2-meres-01-meresi-hibak.html">parallaxis</a>: egy közeli tárgy irányát két különböző helyről nézve kicsit eltérőnek látjuk. Minél messzebb van a tárgy, annál kisebb az ugrás.</p>
+<p>A csillagászok „két szeme” a Föld két helyzete a pályáján, fél év különbséggel: a két megfigyelési hely távolsága $2\unit{CSE}$. Egy közeli csillag januárban és júliusban kissé más helyen látszik a nagyon távoli háttércsillagokhoz képest (1. ábra). A <strong>parallaxisszög</strong> ($p$) az a szög, amely alatt a csillagról a Föld pályasugara (1 CSE) látszik.</p>
+
+<figure class="fig" id="f-parallaxis"><figcaption>1. ábra. A parallaxis felülnézetben (erősen torzítva: a valóságban a csillag sok százezerszer messzebb van, és $p$ egy ívmásodpercnél is kisebb). A Földről januárban (kék) és júliusban (zöld) a közeli csillagot más-más háttércsillag előtt látjuk. Távolítsd a csillagot, és figyeld, hogyan csökken $p$ és a látszó elmozdulás a háttéren!</figcaption></figure>
+<script>
+Fig.make('#f-parallaxis', { x: [-3.0, 12.3], y: [-3.4, 3.25], width: 580,
+  params: { d: { min: 3, max: 9, value: 5, step: 0.5, label: 'd', unit: 'CSE', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const d = p.d, XB = 10.9, y1 = 1 - XB / d, y2 = -1 + XB / d;
+  // háttércsillagok
+  f.rect([XB, -3.25], 1.1, 6.4, { fill: 'gray', fillOpacity: 0.12, color: 'none' });
+  const bg = [[11.3, 2.7], [11.6, 1.9], [11.2, 1.1], [11.7, 0.5], [11.4, -0.4], [11.7, -1.2], [11.25, -1.9], [11.6, -2.8]];
+  for (const q of bg) f.point(q, { r: 2.2, color: 'muted' });
+  f.text([12.1, 0], '\\text{távoli háttércsillagok}', { rotate: 90, anchor: 'c', size: 13, color: 'muted' });
+  // Föld pályája, Nap
+  f.circle([0, 0], 1, { color: 'muted', dash: '4 3', width: 1.2 });
+  f.circle([0, 0], 0.24, { fill: 'yellow', color: 'orange', width: 1.5 });
+  f.text([-0.24, 0], '\\text{Nap}', { anchor: 'w', offset: 4, size: 12, bg: true });
+  // látóvonalak
+  f.line([0, 1], [XB, y1], { color: 'blue', width: 1.5 });
+  f.line([0, -1], [XB, y2], { color: 'green', width: 1.5 });
+  f.line([0.24, 0], [d, 0], { color: 'muted', dash: '3 3', width: 1.1 });
+  f.dim([0, 0], [0, 1], '1\\,\\text{CSE}', { offset: 1.3, labelAt: 'w' });
+  f.dim([0, -1.75], [d, -1.75], 'd', { offset: 0, labelAt: 's' });
+  // a Föld két helyzete
+  f.point([0, 1], { r: 5, color: 'blue' });
+  f.point([0, -1], { r: 5, color: 'green' });
+  f.text([0, 1], '\\text{január}', { anchor: 'n', offset: 8, size: 13, color: 'blue' });
+  f.text([0, -1], '\\text{július}', { anchor: 's', offset: 8, size: 13, color: 'green' });
+  // a csillag és látszó helyei
+  f.point([d, 0], { r: 6, color: 'orange' });
+  f.text([d, 0], '\\text{csillag}', { anchor: 'n', offset: 10, size: 13 });
+  f.point([XB + 0.15, y1], { r: 5, color: 'blue' });
+  f.point([XB + 0.15, y2], { r: 5, color: 'green' });
+  const pa = Math.atan(1 / d) * 180 / Math.PI;
+  f.angle([d, 0], [0, 0], [0, 1], { r: 1.25, color: 'red' });
+  f.text(Fig.V.add([d, 0], Fig.V.polar(1.75, 180 - pa / 2)), 'p', { anchor: 'c', color: 'red', bg: true });
+  f.text([-2.9, -3.3], 'p \\approx ' + Fig.hu(pa, 1) + '^\\circ', { anchor: 'ne', offset: 0, color: 'red' });
+});
+</script>
+
+<p>A csillag, a Nap és a januári Föld derékszögű háromszöget alkot (a derékszög a Napnál van). A <a href="L2-mat-05-derekszogu-trigonometria.html">szögfüggvényekkel</a>:</p>
+$$\operatorname{tg} p = \frac{1\unit{CSE}}{d}\quad\Rightarrow\quad d = \frac{1\unit{CSE}}{\operatorname{tg} p}.$$
+<p>A csillagok parallaxisa parányi, egy ívmásodpercnél ($1'' = \frac{1}{3600}$ fok) is kisebb. Ilyen kicsi szögnél $\operatorname{tg} p \approx p$, ha $p$-t <a href="L2-mat-07-radian-egysegkor.html">radiánban</a> mérjük: $d \approx 1\unit{CSE}/p$. A távolság tehát fordítottan arányos a parallaxisszöggel. Ez adja a csillagászok kedvenc egységét:</p>
+<div class="box def" data-title="Parszek">
+<p>Egy <strong>parszek</strong> (pc) annak a csillagnak a távolsága, amelynek parallaxisa egy ívmásodperc. Mivel $1'' = \dfrac{\pi}{180\cdot 3600}\unit{rad} \approx 4{,}848\cdot 10^{-6}\unit{rad}$,</p>
+$$\begin{aligned} 1\unit{pc} &amp;= \frac{1\unit{CSE}}{4{,}848\cdot 10^{-6}} \approx 206\,000\unit{CSE}\\ &amp;\approx 3{,}09\cdot 10^{16}\unit{m} \approx 3{,}26\ \text{fényév}. \end{aligned}$$
+<p>Ha $p$-t ívmásodpercben mérjük, a távolság parszekben: $\;d = \dfrac{1}{p}$.</p>
+</div>
+
+<div class="box example" data-title="A legközelebbi csillag">
+<p>A Proxima Centauri parallaxisa $p = 0{,}768''$. Milyen messze van parszekben, fényévben és méterben?</p>
+<p><strong>Megoldás.</strong> $d = \dfrac{1}{0{,}768}\unit{pc} \approx 1{,}30\unit{pc}$, azaz $1{,}30\cdot 3{,}26 \approx 4{,}2$ fényév, illetve $1{,}30\cdot 3{,}09\cdot 10^{16}\unit{m} \approx 4{,}0\cdot 10^{16}\unit{m}$. Ilyen kicsi szöget látunk egy kétforintos érmén ($19\unit{mm}$) $5\unit{km}$ távolságból.</p>
+</div>
+<div class="box history"><p>Az első csillagparallaxist Friedrich Bessel mérte meg 1838-ban (a 61 Cygni csillagra, $0{,}3''$). Ma a Gaia űrtávcső közel kétmilliárd csillag parallaxisát mérte meg, a legjobbakét néhány százezred ívmásodperc pontossággal. Ennél messzebbre a parallaxis már nem elég – ott más módszer kell (lásd a fényességet).</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A Nap: egy közeli csillag</h2>
+<p>A Nap egy átlagos csillag, csak éppen 270 000-szer közelebb van hozzánk, mint a következő. Forró, izzó gázgömb (plazma): főként hidrogénből (tömegének kb. 73%-a) és héliumból (kb. 25%) áll.</p>
+
+<figure class="fig" id="f-nap"><figcaption>2. ábra. A Nap szerkezete (metszet, nem méretarányos rétegvastagságokkal). A magban termelődő energiát a sugárzási zónában a fotonok viszik kifelé – számtalanszor elnyelődve és újra kibocsátódva, cikcakkban (piros vonal) –, a konvektív zónában a feláramló forró gáz szállítja (körkörös nyilak). A fotoszféra az a felszín, amelynek fényét látjuk.</figcaption></figure>
+<script>
+Fig.make('#f-nap', { x: [-3.35, 7.25], y: [-3.25, 3.25], width: 560 }, f => {
+  const V = Fig.V, R = 2.8;
+  f.circle([0, 0], R * 1.1, { fill: 'yellow', fillOpacity: 0.16, color: 'none' });
+  f.circle([0, 0], R, { fill: 'orange', fillOpacity: 0.55, color: 'orange', width: 2 });
+  f.circle([0, 0], 0.7 * R, { fill: 'yellow', fillOpacity: 0.45, color: 'orange', width: 1, dash: '4 3' });
+  f.circle([0, 0], 0.25 * R, { fill: 'yellow', color: 'red', width: 1.5 });
+  // konvekciós cellák
+  for (const a of [110, 145, 180, 215, 250]) f.arc(V.polar(0.85 * R, a), 0.3, 20, 320, { color: 'brown', width: 1.4, arrow: true });
+  // fotonok cikcakk útja
+  const zz = [[-0.5, -0.4], [-0.85, -0.1], [-0.75, -0.6], [-1.15, -0.45], [-1.0, -0.95], [-1.4, -0.8], [-1.3, -1.25], [-1.55, -1.05]];
+  f.polyline(zz, { color: 'red', width: 1.3 });
+  // címkék a jobb oldalon
+  const L = [
+    [V.polar(R * 1.05, 42), 2.35, '\\text{korona}', '1\\text{–}2\\ \\text{millió K}'],
+    [V.polar(R, 22), 1.15, '\\text{fotoszféra}', '5800\\ \\text{K, ezt látjuk}'],
+    [V.polar(0.86 * R, 4), -0.05, '\\text{konvektív zóna}', '\\text{áramló gáz}'],
+    [V.polar(0.5 * R, -22), -1.25, '\\text{sugárzási zóna}', '\\text{vándorló fotonok}'],
+    [V.polar(0.12 * R, -50), -2.45, '\\text{mag: fúzió}', '15\\ \\text{millió K}'],
+  ];
+  for (const [q, y, t1, t2] of L) {
+    f.line(q, [3.55, y], { color: 'muted', width: 1 });
+    f.point(q, { r: 2.5, color: 'fg' });
+    f.text([3.6, y], t1, { anchor: 'e', offset: 3, size: 14 });
+    f.text([3.6, y - 0.42], t2, { anchor: 'e', offset: 3, size: 12, color: 'muted' });
+  }
+});
+</script>
+
+<h3>A Nap energiamérlege</h3>
+<p>A légkörünk fölött minden négyzetméterre $I_0 = 1361\unit{W}$ napsugárzás jut. A Nap minden irányba egyformán sugároz, ezért teljes teljesítménye egy $1\unit{CSE}$ sugarú képzeletbeli gömbön oszlik el (<a href="L2-mat-04-geometria-hasonlosag-testek.html">gömbfelület</a> $4\pi r^2$):</p>
+$$\begin{aligned} P_\text{Nap} &amp;= I_0\cdot 4\pi r^2\\ &amp;= 1361\unit{\tfrac{W}{m^2}}\cdot 4\pi\cdot(1{,}496\cdot 10^{11}\unit{m})^2\\ &amp;\approx 3{,}83\cdot 10^{26}\unit{W}. \end{aligned}$$
+<p>Ezt a Nap már 4,6 milliárd éve egyenletesen szolgáltatja. Mi lehet az energiaforrása?</p>
+
+<div class="box example" data-title="Égő szén-Nap?">
+<p>Ha a Nap teljes tömege kőszén volna (fűtőérték $30\unit{MJ/kg}$), és az oxigén is rendelkezésre állna, meddig világíthatna a mai teljesítménnyel?</p>
+<p><strong>Megoldás.</strong> A felszabaduló energia $E = 3\cdot 10^{7}\unit{J/kg}\cdot 1{,}99\cdot 10^{30}\unit{kg} \approx 6\cdot 10^{37}\unit{J}$, ami</p>
+$$\begin{aligned} t &amp;= \frac{E}{P_\text{Nap}} = \frac{6\cdot 10^{37}\unit{J}}{3{,}83\cdot 10^{26}\unit{W}}\\ &amp;\approx 1{,}6\cdot 10^{11}\unit{s} \approx 5000\ \text{év} \end{aligned}$$
+<p>alatt fogyna el. Ez a Nap 4,6 milliárd éves korának töredéke: a Nap energiája nem égésből származik.</p>
+</div>
+
+<h3>A Nap energiaforrása: magfúzió</h3>
+<p>A Nap magjában <a href="L2-modern-02-atommag-radioaktivitas.html">magfúzió</a> zajlik: négy hidrogénmag (proton) több lépésben egy hélium-4 atommaggá egyesül (közben két proton neutronná alakul). A héliummag tömege kb. 0,7%-kal kisebb a négy proton tömegénél; ez a <strong>tömeghiány</strong> $E = m\cdot c^2$ szerint energiaként szabadul fel. Egy kilogramm hidrogénből így kb. $0{,}007\cdot c^2 \approx 6\cdot 10^{14}\unit{J}$ energia lesz – húszmilliószor több, mint egy kilogramm szén elégetésekor.</p>
+<p>Miért csak a mag legbelsejében megy végbe a fúzió? A protonok pozitívak, <a href="L2-elek-01-coulomb-torveny.html">taszítják egymást</a>; csak akkor kerülhetnek olyan közel, hogy az erős kölcsönhatás összekösse őket, ha nagyon gyorsan mozognak. Ehhez kb. 15 millió kelvin kell, és óriási sűrűség, hogy elég gyakran ütközzenek. Ezt a gravitáció biztosítja: a Nap saját súlya alatt összenyomja a belsejét. A csillag azért nem húzódik össze, mert a forró gáz nyomása kifelé tart egyensúlyt a befelé húzó gravitációval – amíg a fúzió pótolja a kisugárzott energiát.</p>
+
+<div class="box example" data-title="Meddig világít a Nap?">
+<p>Ahogy az <a href="L2-modern-02-atommag-radioaktivitas.html">atommagról szóló leckében</a> kiszámoltuk, a Nap tömege a kisugárzott energia miatt másodpercenként $\Delta m/\Delta t = P_\text{Nap}/c^2 \approx 4{,}3\cdot 10^{9}\unit{kg/s}$ értékkel csökken. Ez önmagában elhanyagolható; a Nap élettartamát a magban lévő hidrogén szabja meg. A Nap tömegének kb. 10%-a (a magban lévő hidrogén) alakulhat héliummá. Meddig világíthat a Nap a mai teljesítménnyel?</p>
+<p><strong>Megoldás.</strong> A héliummá alakuló hidrogén tömegének 0,7%-a válik energiává:</p>
+$$\begin{aligned} E &amp;= 0{,}10\cdot 0{,}007\cdot M_\text{Nap}\cdot c^2 \\ &amp;= 0{,}0007\cdot 1{,}99\cdot 10^{30}\unit{kg}\cdot 9{,}0\cdot 10^{16}\unit{m^2/s^2} \\ &amp;\approx 1{,}25\cdot 10^{44}\unit{J},\\ t &amp;= \frac{E}{P_\text{Nap}} \approx 3{,}3\cdot 10^{17}\unit{s} \approx 1{,}0\cdot 10^{10}\ \text{év}. \end{aligned}$$
+<p>A Nap élettartama tehát kb. 10 milliárd év; most nagyjából élete felénél tart.</p>
+</div>
+<div class="box note"><p>A magban keletkező energia nem siet: a sugárzási zónában egy foton csak néhány milliméter után elnyelődik, majd véletlen irányban újra kibocsátódik. Így az energia több tízezer, akár százezer év alatt jut ki a felszínig – onnan a Földig már csak $8{,}3$ percig tart az út.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Fényesség és távolság</h2>
+<p>Egy csillag <strong>teljesítménye</strong> ($P$, wattban) az, amennyi energiát másodpercenként kisugároz. Mi a Földön ennek csak a hozzánk jutó részét mérjük: az <strong>intenzitást</strong> ($I$, $\mathrm{W/m^2}$), vagyis a csillag <strong>látszó fényességét</strong>. A sugárzás a $d$ sugarú gömbfelületen oszlik el. Kétszer messzebb ugyanaz a fénynyaláb kétszer szélesebb és kétszer magasabb, tehát négyszer akkora felületre jut; háromszor messzebb kilencszer akkorára (3. ábra). Ezért (ha útközben nem nyelődik el)</p>
+<figure class="fig" id="f-negyzetes"><figcaption>3. ábra. Pontszerű fényforrásból induló fénynyaláb. Az $r$ távolságban egy négyzetet világít meg, $2r$-nél ugyanaz a teljesítmény 4-szer, $3r$-nél 9-szer nagyobb területre jut. Egy négyzetre (és így minden négyzetméterre) ezért $\tfrac14$, illetve $\tfrac19$ annyi jut: $I \propto 1/r^2$.</figcaption></figure>
+<script>
+Fig.make('#f-negyzetes', { x: [-0.9, 10.1], y: [-2.75, 2.75], width: 560 }, f => {
+  const D = 2.6, s = 0.9;                       // a lapok távolsága és a négyzet oldala (r-nél)
+  const P = (X, Y, Z) => [X + 0.7 * Z, Y + 0.3 * Z];
+  const S = [0, 0];
+  // a nyaláb négy széle (a forrástól a legtávolabbi lap sarkaiig)
+  const h3 = 1.5 * s;
+  for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) f.line(S, P(3 * D, a * h3, b * h3), { color: 'orange', width: 1.1, opacity: 0.8 });
+  for (let k = 1; k <= 3; k++) {
+    const X = k * D, h = k * s / 2;
+    f.polygon([P(X, -h, -h), P(X, h, -h), P(X, h, h), P(X, -h, h)], { fill: 'yellow', fillOpacity: 0.35, color: 'orange', width: 1.4 });
+    for (let j = 1; j < k; j++) {
+      const t = -h + j * s;
+      f.line(P(X, t, -h), P(X, t, h), { color: 'orange', width: 0.9 });
+      f.line(P(X, -h, t), P(X, h, t), { color: 'orange', width: 0.9 });
+    }
+    f.text(P(X, h, h), k === 1 ? 'I' : 'I/' + k * k, { anchor: 'n', offset: 4, size: 14 });
+    f.line([X, -2.05], [X, -2.2], { width: 1 });
+    f.text([X, -2.2], k === 1 ? 'r' : k + 'r', { anchor: 's', offset: 2, size: 13 });
+  }
+  f.line([0, -2.05], [3 * D + 0.6, -2.05], { color: 'muted', width: 1 });
+  f.line([0, -1.9], [0, -2.2], { width: 1 });
+  f.point(S, { r: 5, color: 'orange' });
+  f.text(S, '\\text{forrás}', { anchor: 'n', offset: 8, size: 13 });
+});
+</script>
+<div class="box law" data-title="A fényesség négyzetes csökkenése">
+$$I = \frac{P}{4\pi d^2}.$$
+<p>Ugyanaz a csillag kétszer messzebbről negyedannyira, tízszer messzebbről századannyira fényesnek látszik.</p>
+</div>
+<p>Két különböző csillag látszó fényességét a teljesítményük és a távolságuk együtt határozza meg (4. ábra).</p>
+
+<figure class="fig" id="f-fenyesseg"><figcaption>4. ábra. Két csillag látszó fényessége. A felső részen a Földtől mért távolságukat látod (a „B” korongja annál nagyobb, minél nagyobb a teljesítménye), az alsó sávok a hozzánk érkező intenzitást mutatják – a fényesebbik sávja mindig teljes hosszú. Keress olyan beállítást, amelyben a két csillag egyformán fényesnek látszik! Találsz többet is?</figcaption></figure>
+<script>
+Fig.make('#f-fenyesseg', { x: [-0.7, 10.2], y: [-3.0, 4.25], width: 560,
+  params: { P: { min: 1, max: 20, value: 4, step: 1, label: 'P_\\text{B}/P_\\text{A}' },
+            d: { min: 1, max: 4, value: 3, step: 0.5, label: 'd_\\text{B}/d_\\text{A}', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const V = Fig.V, E = [1.3, 2.0], A = V.add(E, V.polar(2, 30)), B = V.add(E, V.polar(2 * p.d, -12));
+  const IA = 1, IB = p.P / (p.d * p.d), Im = Math.max(IA, IB);
+  f.line(E, A, { color: 'muted', dash: '3 3', width: 1 });
+  f.line(E, B, { color: 'muted', dash: '3 3', width: 1 });
+  f.circle(E, 0.2, { fill: 'teal', color: 'teal' });
+  f.text(E, '\\text{Föld}', { anchor: 'w', offset: 15, size: 13 });
+  f.circle(A, 0.14, { fill: 'yellow', color: 'orange', width: 1.5 });
+  f.circle(B, 0.14 * Math.sqrt(p.P), { fill: 'yellow', color: 'orange', width: 1.5 });
+  f.text(A, '\\text{A}', { anchor: 'e', offset: 12 });
+  f.text(B, '\\text{B}', { anchor: 'n', offset: 4 + f.px(0.14 * Math.sqrt(p.P)) });
+  f.dim(E, A, 'd_\\text{A}', { offset: 0.45 });
+  f.dim(E, B, 'd_\\text{B}', { offset: -0.5 });
+  // intenzitássávok
+  const x0 = 1.3, Lmax = 8.4;
+  f.rect([x0, -1.75], Lmax * IA / Im, 0.42, { fill: 'orange', fillOpacity: 0.8, color: 'orange' });
+  f.rect([x0, -2.6], Lmax * IB / Im, 0.42, { fill: 'orange', fillOpacity: 0.8, color: 'orange' });
+  f.text([x0, -1.54], 'I_\\text{A}', { anchor: 'w', offset: 8 });
+  f.text([x0, -2.39], 'I_\\text{B}', { anchor: 'w', offset: 8 });
+  let s = Fig.hu(IB, Number.isInteger(IB * 100) ? (Number.isInteger(IB) ? 0 : 2) : 3);
+  const verdict = Math.abs(IB - 1) < 1e-9 ? '\\text{egyformán fényesek}' : IB > 1 ? '\\text{B a fényesebb}' : '\\text{A a fényesebb}';
+  f.text([9.7, -0.95], 'I_\\text{B} : I_\\text{A} = ' + s + '\\;\\;' + verdict, { anchor: 'w', offset: 0, size: 14 });
+});
+</script>
+
+<div class="box example" data-title="A Szíriusz és a Nap">
+<p>Az éjszakai égbolt legfényesebb csillaga, a Szíriusz teljesítménye a Napénak 25-szöröse, távolsága 8,6 fényév. Mekkora a tőle érkező intenzitás? Hányszor halványabbnak látjuk a Napnál?</p>
+<p><strong>Megoldás.</strong> $d = 8{,}6\cdot 9{,}46\cdot 10^{15}\unit{m} \approx 8{,}14\cdot 10^{16}\unit{m}$, így</p>
+$$\begin{aligned} I &amp;= \frac{25\cdot 3{,}83\cdot 10^{26}\unit{W}}{4\pi\cdot (8{,}14\cdot 10^{16}\unit{m})^2}\\ &amp;\approx 1{,}15\cdot 10^{-7}\unit{W/m^2}. \end{aligned}$$
+<p>Ez $1361/(1{,}15\cdot 10^{-7}) \approx 1{,}2\cdot 10^{10}$-szer, vagyis tizenkétmilliárdszor kevesebb, mint a Napé – pedig a Szíriusz 25-ször „erősebb” csillag.</p>
+</div>
+
+<p>A képlet fordítva is használható. Ha egy csillagról más módon (például a színképéből vagy a fényváltozásából) tudjuk, mekkora a teljesítménye, akkor a mért $I$-ből kiszámolható a távolsága: $d = \sqrt{\dfrac{P}{4\pi I}}$. Az ilyen ismert teljesítményű csillagokat <strong>standard gyertyáknak</strong> nevezik; a parallaxis határán túl ezekkel mérik a távolságot, akár más galaxisokig.</p>
+<div class="box warn" data-title="Fényesebb = közelebb?">
+<p><strong>„Amelyik csillag fényesebbnek látszik, az van közelebb.”</strong> Nem feltétlenül: a látszó fényesség a teljesítménytől <em>és</em> a távolságtól is függ. Az égbolt számos fényes csillaga (például a Deneb) több ezer fényévre van, csak óriási a teljesítménye; a hozzánk legközelebbi Proxima Centauri pedig szabad szemmel nem is látszik.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A csillagok színe és színképe</h2>
+<h3>Szín és hőmérséklet</h3>
+<p>Ha egy vasdarabot egyre jobban hevítünk, előbb sötétvörösen, majd narancssárgán, végül fehéren izzik. Minden forró test sugároz, és ahogy nő a hőmérséklete, a sugárzás egyre erősebb, a legerősebben sugárzott hullámhossz pedig a rövidebb hullámhosszak felé tolódik (5. ábra). A csillagok felszíne is így viselkedik: <strong>a színük a felszíni hőmérsékletüket árulja el</strong>.</p>
+
+<figure class="fig" id="f-hoszin"><figcaption>5. ábra. Egy izzó felület egy négyzetméterének sugárzása a hullámhossz szerint. A színes sáv a látható tartomány ($400$–$700\unit{nm}$); a szaggatott görbe a Nap ($5800\unit{K}$). A „skála” csúszka közös állásában a két görbe közös skálán van (a nagyobbik csúcsa 1), és a felirat mutatja, hányszor magasabb a csúcs a Napénál: a forróbb felület minden hullámhosszon sokkal többet sugároz. A „saját csúcs” állásban mindkét görbét a saját legnagyobb értékéhez viszonyítjuk, így az alakjuk és a csúcs helye jobban összevethető. A korong a csillag látszó színe. Változtasd a hőmérsékletet!</figcaption></figure>
+<script>
+Fig.make('#f-hoszin', { x: [-1.5, 23.4], y: [-0.27, 1.45], width: 560, height: 330,
+  params: { T: { min: 3000, max: 12000, value: 5800, step: 100, label: 'T', unit: 'K', format: v => Fig.huText(v, 0) },
+            sk: { min: 0, max: 1, value: 1, step: 1, label: '\\text{skála}', format: v => v ? 'közös' : 'saját csúcs' } } }, (f, p) => {
+  const c2 = 1.4388e7, B = (l, T) => 1 / (Math.pow(l, 5) * (Math.exp(c2 / (l * T)) - 1));
+  const lm = T => 2.8978e6 / T;
+  // közös skálán: a csúcsok aránya B(λmax(T),T) / B(λmax(5800),5800); a nagyobbik görbe csúcsa 1
+  const ratio = B(lm(p.T), p.T) / B(lm(5800), 5800);
+  const sc = T => !p.sk ? 1 : (T === 5800 ? 1 : ratio) / Math.max(1, ratio);
+  const nB = (x, T) => sc(T) * B(100 * x, T) / B(lm(T), T);
+  for (let l = 400; l < 700; l += 4) f.rect([l / 100, 0], 0.045, 1.18, { fill: specRGB(l + 2), fillOpacity: 0.3, color: 'none' });
+  f.axes({ xscale: 100, xticks: 500, xrange: [0, 20.6], yrange: [0, 1.3], xlabel: '\\lambda\\,(\\mathrm{nm})', ylabel: '\\text{sugárzás}', xlabelAt: 'end', ylabelAt: 'end' });
+  f.text([1.95, 1.25], '\\text{UV}', { anchor: 'c', size: 12, color: 'muted' });
+  f.text([5.5, 1.25], '\\text{látható}', { anchor: 'c', size: 12, color: 'muted' });
+  f.text([12, 1.25], '\\text{infravörös}', { anchor: 'c', size: 12, color: 'muted' });
+  f.plot(x => nB(x, 5800), { domain: [0.6, 20.3], color: 'muted', dash: '5 4', width: 1.4 });
+  f.plot(x => nB(x, p.T), { domain: [0.6, 20.3], color: 'red', width: 2.6 });
+  const xm = lm(p.T) / 100;
+  f.line([xm, 0], [xm, 1], { color: 'red', dash: '3 3', width: 1.1 });
+  f.text([xm, 1], '\\lambda_\\text{max}', { anchor: 'ne', offset: 4, color: 'red' });
+  f.circle([17.6, 0.88], 24, { px: true, fill: bbRGB(p.T), color: 'gray', width: 1 });
+  f.text([17.6, 0.88], '\\text{a csillag színe}', { anchor: 'n', offset: 30, size: 12 });
+  f.text([17.6, 0.88], '\\lambda_\\text{max}\\approx ' + Math.round(lm(p.T) / 10) * 10 + '\\,\\text{nm}', { anchor: 's', offset: 30, size: 13, color: 'red' });
+  const rs = ratio >= 10 ? Fig.hu(ratio, 0) : ratio >= 0.1 ? Fig.hu(ratio, 2) : Fig.hu(ratio, 3);
+  if (p.sk) f.text([17.6, 0.88], '\\text{csúcs} = ' + rs + '\\times\\text{Nap}', { anchor: 's', offset: 52, size: 12, color: 'red' });
+});
+</script>
+
+<ul>
+  <li><strong>Vörös</strong> csillagok: kb. $3000$–$3500\unit{K}$ (pl. a Betelgeuze az Orionban). A sugárzásuk zöme infravörös.</li>
+  <li><strong>Sárgásfehér</strong>: kb. $6000\unit{K}$, mint a Nap. A legtöbbet a látható tartomány közepén, kb. $500\unit{nm}$ körül sugározza.</li>
+  <li><strong>Fehér, kékesfehér</strong>: $10\,000$–$30\,000\unit{K}$ (pl. a Szíriusz, a Rigel). A legerősebb sugárzásuk az ultraibolyában van.</li>
+</ul>
+<div class="box note"><p>Mérések szerint a legerősebben sugárzott hullámhossz fordítottan arányos a kelvinben mért hőmérséklettel: $\lambda_\text{max}\cdot T \approx 2{,}9\cdot 10^{-3}\unit{m\,K}$ (Wien-féle eltolódási törvény). Kétszer forróbb csillag fele akkora hullámhosszon sugároz a legerősebben. (Az, hogy a Nap fehérnek tűnik, és mégis „sárga csillag”, a szemünk színérzékelésén múlik: a sugárzása a teljes látható tartományt lefedi.)</p></div>
+<div class="box warn" data-title="A vörös a meleg?">
+<p><strong>„A vörös csillag a forró, a kék a hideg”</strong> – a csapokon látott piros–kék jelölés miatt sokan így gondolják. Izzó testeknél éppen fordítva van: a vörös izzás a leghidegebb (a vas kb. $600\,{}^\circ\mathrm{C}$-on kezd sötétvörösen izzani), a kékesfehér a legforróbb.</p>
+</div>
+
+<h3>Színképvonalak: miből állnak a csillagok?</h3>
+<p>Ha a napfényt prizmával vagy <a href="L2-opt-02-feny-hullamtermeszete.html">optikai ráccsal</a> felbontjuk, a folytonos színképben vékony sötét vonalakat találunk (6. ábra). A forró belső rétegekből jövő fény egy részét a hűvösebb külső gáz atomjai elnyelik – mindegyik atomfajta csak a rá jellemző hullámhosszakat (<a href="L2-modern-01-foton-atommodellek.html">abszorpciós színkép</a>). Laboratóriumban ugyanezek az atomok, ha izzítjuk őket, pontosan ugyanezeken a hullámhosszakon világítanak. A vonalak tehát a csillag „ujjlenyomatai”: elárulják, milyen elemek vannak a légkörében.</p>
+
+<figure class="fig" id="f-szinkep"><figcaption>6. ábra. Fent: a Nap színképe néhány erős elnyelési vonallal (a bal szélen a kalcium két vonala). Lent: izzó hidrogéngáz vonalas színképe a laboratóriumban. A hidrogén fényes vonalai pontosan ott vannak, ahol a Nap színképében a sötét $\mathrm{H}$-vonalak: a Nap légkörében hidrogén van.</figcaption></figure>
+<script>
+Fig.make('#f-szinkep', { x: [366, 745], y: [0, 11], width: 560, height: 240 }, f => {
+  const H = [[656.3, '\\mathrm{H}_\\alpha'], [486.1, '\\mathrm{H}_\\beta'], [434.0, '\\mathrm{H}_\\gamma'], [410.2, '\\mathrm{H}_\\delta']];
+  const other = [[589.3, '\\mathrm{Na}'], [517.3, '\\mathrm{Mg}']];
+  drawSpectrum(f, 380, 730, 5.6, 2.4);
+  for (const l of [393.4, 396.8, 527.0, 438.4, 495.8, 430.8]) f.rect([l - 0.5, 5.6], 1.0, 2.4, { fill: 'ink', color: 'none', fillOpacity: 0.85 });
+  for (const [l, t] of H.concat(other)) {
+    f.rect([l - 0.9, 5.6], 1.8, 2.4, { fill: 'ink', color: 'none' });
+    f.text([l, 8.0], t, { anchor: 'n', offset: 4, size: 13 });
+  }
+  f.text([380, 10.9], '\\text{a Nap színképe}', { anchor: 'se', offset: 0, size: 13, color: 'muted' });
+  f.rect([380, 1.6], 350, 2.4, { fill: 'ink', color: 'none' });
+  for (const [l, t] of H) f.rect([l - 1.2, 1.6], 2.4, 2.4, { fill: specRGB(l), color: 'none' });
+  f.text([380, 4.0], '\\text{izzó hidrogén (laboratórium)}', { anchor: 'ne', offset: 4, size: 13, color: 'muted' });
+  for (const l of [400, 500, 600, 700]) { f.line([l, 1.6], [l, 1.25], { width: 1 }); f.text([l, 1.25], l + '\\,\\mathrm{nm}', { anchor: 's', offset: 3, size: 12 }); }
+});
+</script>
+<div class="box history"><p>A héliumot előbb fedezték fel a Napon, mint a Földön: 1868-ban egy napfogyatkozás idején ismeretlen sárga vonalat találtak a Nap színképében, és az új elemet a Napról (görögül <em>héliosz</em>) nevezték el. A Földön csak 1895-ben mutatták ki.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A csillagok életútja</h2>
+<p><strong>Születés.</strong> A csillagok a csillagközi gáz- és porfelhőkben (ködökben) születnek. Egy elég sűrű csomó a saját gravitációja miatt összehúzódik; a gáz befelé „esik”, a helyzeti energiája belső energiává alakul, ezért a közepe egyre forróbb (<strong>protocsillag</strong>). Amikor a mag eléri a kb. 10 millió kelvint, beindul a hidrogén fúziója, és a kifelé nyomó forró gáz megállítja az összehúzódást.</p>
+<p><strong>Felnőttkor.</strong> Életének kb. 90%-át minden csillag ebben a stabil, hidrogént héliummá alakító állapotban tölti: ez a <strong>fősorozati</strong> szakasz. A sorsát elsősorban a <strong>tömege</strong> dönti el. A nagyobb tömegű csillag magja forróbb, ezért a fúzió sokkal hevesebb: sokkal gyorsabban fogyasztja a hidrogénjét, élete jóval rövidebb.</p>
+
+<div class="box example" data-title="Kinek hosszabb az élete?">
+<p>Egy 10 naptömegű csillag kb. 5000-szer akkora teljesítménnyel sugároz, mint a Nap. Egy 0,5 naptömegű vörös törpéé a Napénak csak kb. 3%-a. Becsüljük meg az élettartamukat, ha mindkettő tömegének ugyanakkora hányadát alakíthatja héliummá, mint a Nap (amely 10 milliárd évig él)!</p>
+<p><strong>Megoldás.</strong> Az élettartam arányos a „tüzelőanyaggal” (a tömeggel), és fordítottan arányos a fogyasztással (a teljesítménnyel):</p>
+$$\begin{aligned} t_{10} &amp;\approx 10^{10}\ \text{év}\cdot\frac{10}{5000} = 2\cdot 10^{7}\ \text{év},\\ t_{0,5} &amp;\approx 10^{10}\ \text{év}\cdot\frac{0{,}5}{0{,}03} \approx 1{,}7\cdot 10^{11}\ \text{év}. \end{aligned}$$
+<p>A nagy tömegű csillag 20 millió év alatt kiég; a vörös törpe viszont tovább élhet, mint amennyi idős most a Világegyetem (13,8 milliárd év) – egyetlen vörös törpe sem ért még élete végére.</p>
+</div>
+
+<figure class="fig" id="f-eletut"><figcaption>7. ábra. A csillagok életútja a kezdeti tömegtől függően ($M_\text{Nap}$: a Nap tömege; a határok közelítők). A korongok méretei csak jelzésszerűek. A nagy tömegű csillagok szupernóva-robbanása a csillagban keletkezett nehéz elemeket visszajuttatja a csillagközi gázba (szaggatott nyíl): ebből születnek az újabb csillagok és bolygók.</figcaption></figure>
+<script>
+Fig.make('#f-eletut', { x: [0, 10], y: [-0.55, 12.3], width: 520 }, f => {
+  const V = Fig.V, xl = 2.5, xr = 7.3, S = 13;
+  const lab = (p, t, dy, o = {}) => f.text([p[0], p[1] - dy], t, Object.assign({ anchor: 's', offset: 4, size: S }, o));
+  const arr = (a, b) => f.arrow(a, b, { color: 'muted', width: 1.6, head: 8 });
+  // köd
+  for (const [dx, dy, rx, ry, a] of [[-0.5, 0.1, 0.9, 0.45, 15], [0.4, -0.05, 0.8, 0.4, -20], [0, 0.25, 0.6, 0.3, 5]])
+    f.ellipse([5 + dx, 11.3 + dy], rx, ry, { angle: a, fill: 'purple', fillOpacity: 0.18, color: 'none' });
+  f.text([3.75, 11.35], '\\text{gáz- és porfelhő}', { anchor: 'w', offset: 6, size: S });
+  arr([5, 10.65], [5, 9.95]);
+  // protocsillag
+  f.circle([5, 9.55], 0.42, { fill: 'orange', fillOpacity: 0.25, color: 'none' });
+  f.circle([5, 9.55], 0.22, { fill: 'orange', color: 'red', width: 1 });
+  f.text([5.5, 9.55], '\\text{protocsillag}', { anchor: 'e', offset: 4, size: S });
+  arr([4.6, 9.2], [xl + 0.35, 8.25]);
+  arr([5.4, 9.2], [xr - 0.45, 8.3]);
+  f.text(V.mid([4.6, 9.2], [xl + 0.35, 8.25]), '\\lt 8\\,M_\\text{Nap}', { anchor: 'nw', offset: 8, size: S, color: 'blue' });
+  f.text(V.mid([5.4, 9.2], [xr - 0.45, 8.3]), '\\gt 8\\,M_\\text{Nap}', { anchor: 'ne', offset: 8, size: S, color: 'blue' });
+  // fősorozat
+  f.circle([xl, 7.7], 0.3, { fill: bbRGB(5800), color: 'orange', width: 1.2 });
+  lab([xl, 7.7], '\\text{fősorozati csillag}', 0.35);
+  f.text([xl, 6.9], '\\text{pl. a Nap, 10 milliárd év}', { anchor: 's', offset: 4, size: 12, color: 'muted' });
+  f.circle([xr, 7.7], 0.48, { fill: bbRGB(20000), color: 'blue', width: 1.2 });
+  lab([xr, 7.7], '\\text{forró, kék csillag}', 0.5);
+  f.text([xr, 6.7], '\\text{néhány tízmillió év}', { anchor: 's', offset: 4, size: 12, color: 'muted' });
+  arr([xl, 6.25], [xl, 5.95]);
+  arr([xr, 6.05], [xr, 5.95]);
+  // óriások
+  f.circle([xl, 5.1], 0.8, { fill: bbRGB(3300), color: 'red', width: 1.2 });
+  lab([xl, 5.1], '\\text{vörös óriás}', 0.82);
+  f.circle([xr, 5.0], 0.95, { fill: bbRGB(3300), color: 'red', width: 1.2 });
+  lab([xr, 5.0], '\\text{vörös szuperóriás}', 0.97);
+  arr([xl, 3.65], [xl, 3.35]);
+  arr([xr, 3.5], [xr, 3.35]);
+  // planetáris köd és szupernóva
+  f.circle([xl, 2.7], 0.6, { fill: 'teal', fillOpacity: 0.15, color: 'teal', width: 3, opacity: 0.6 });
+  f.circle([xl, 2.7], 4, { px: true, fill: 'paper', color: 'gray', width: 1 });
+  lab([xl, 2.7], '\\text{planetáris köd}', 0.62);
+  const burst = [];
+  for (let i = 0; i < 24; i++) burst.push(V.add([xr, 2.75], V.polar(i % 2 ? 0.32 : 0.72, i * 15)));
+  f.polygon(burst, { fill: 'yellow', color: 'orange', width: 1.4 });
+  lab([xr, 2.75], '\\text{szupernóva}', 0.74);
+  arr([xl, 1.6], [xl, 1.0]);
+  arr([xr - 0.3, 1.6], [6.0, 1.0]);
+  arr([xr + 0.3, 1.6], [8.6, 1.0]);
+  // maradványok
+  f.circle([xl, 0.7], 4, { px: true, fill: 'paper', color: 'gray', width: 1 });
+  lab([xl, 0.7], '\\text{fehér törpe}', 0.1);
+  f.circle([5.8, 0.7], 3, { px: true, fill: 'blue', color: 'blue' });
+  lab([5.8, 0.7], '\\text{neutroncsillag}', 0.1);
+  f.ellipse([8.8, 0.7], 0.42, 0.12, { fill: 'orange', fillOpacity: 0.6, color: 'none' });
+  f.circle([8.8, 0.7], 0.16, { fill: 'ink', color: 'ink' });
+  lab([8.8, 0.7], '\\text{fekete lyuk}', 0.16);
+  // újrahasznosítás
+  f.polyline([[xr + 0.75, 2.75], [9.75, 2.75], [9.75, 11.3]], { color: 'muted', dash: '5 4', width: 1.4 });
+  f.arrow([9.75, 11.3], [6.05, 11.3], { color: 'muted', dash: '5 4', width: 1.4, head: 8 });
+  f.text([9.75, 7.2], '\\text{nehéz elemek}', { rotate: 90, anchor: 'c', size: 12, color: 'muted', bg: true });
+});
+</script>
+
+<h3>Kis és közepes tömegű csillagok (például a Nap)</h3>
+<p>Amikor a mag hidrogénje elfogy, a mag összehúzódik és felforrósodik, a külső rétegek viszont felfúvódnak és lehűlnek: a csillag <strong>vörös óriássá</strong> válik. A Nap kb. 5 milliárd év múlva a mostani sugarának több mint százszorosára fúvódik fel, és elnyeli a Merkúrt és a Vénuszt. A magban ekkor már a hélium is fuzionál (szénné, oxigénné). Végül a csillag ledobja a külső rétegeit – ez a ragyogó gázhéj a <strong>planetáris köd</strong> –, a megmaradt forró, kicsi mag pedig <strong>fehér törpe</strong>: Föld méretű, de kb. fél naptömegű égitest, amelyben már nincs fúzió, csak lassan kihűl.</p>
+<div class="box example" data-title="Milyen sűrű egy fehér törpe?">
+<p>Egy fehér törpe tömege $0{,}6\,M_\text{Nap}$, sugara akkora, mint a Földé ($6{,}37\cdot 10^{6}\unit{m}$). Mekkora az átlagsűrűsége?</p>
+<p><strong>Megoldás.</strong></p>
+$$\begin{aligned} \rho &amp;= \frac{M}{\frac43\pi R^3} = \frac{0{,}6\cdot 1{,}99\cdot 10^{30}\unit{kg}}{\frac43\pi\cdot(6{,}37\cdot 10^{6}\unit{m})^3}\\ &amp;\approx 1{,}1\cdot 10^{9}\unit{kg/m^3}. \end{aligned}$$
+<p>Egy köbcentiméternyi anyaga kb. 1,1 tonna – egymilliószor sűrűbb a víznél.</p>
+</div>
+
+<h3>Nagy tömegű csillagok</h3>
+<p>A 8 naptömegnél nagyobb csillagok <strong>vörös szuperóriássá</strong> fúvódnak, és a magjukban egyre nehezebb elemek fuzionálnak – egészen a vasig. A vasnál nehezebb magok egyesítése már nem termel, hanem fogyaszt energiát (az <a href="L2-modern-02-atommag-radioaktivitas.html">egy nukleonra jutó kötési energia</a> a vas környékén a legnagyobb). Ekkor a mag már nem tud ellenállni a gravitációnak: a másodperc törtrésze alatt összeomlik, a külső rétegek pedig egy óriási robbanásban, <strong>szupernóvában</strong> szóródnak szét. A szupernóva néhány hétig fényesebb lehet, mint egy egész galaxis.</p>
+<ul>
+  <li>Ha az összeomlott mag kb. 1,4–3 naptömegű, <strong>neutroncsillag</strong> lesz belőle: szinte csak neutronokból áll, sugara mindössze 10–15 km, sűrűsége az atommagéval összemérhető. Gyorsan forog; ha a sugárnyalábja a Föld felé söpör, szabályos impulzusokat észlelünk (<strong>pulzár</strong>).</li>
+  <li>Ha a mag még ennél is nagyobb tömegű, semmi nem állítja meg az összeomlást: <strong>fekete lyuk</strong> keletkezik. A gravitációja egy határfelületen (az eseményhorizonton) belül olyan erős, hogy onnan még a fény sem juthat ki. Egy naptömegnyi fekete lyuk eseményhorizontjának sugara csak kb. 3 km volna.</li>
+</ul>
+<div class="box note"><p><strong>Csillagporból vagyunk.</strong> Az ősrobbanás után csak hidrogén és hélium volt. A testünkben lévő szenet, oxigént, a vérünk vasát csillagok belsejében álló fúzió hozta létre, és szupernóvák szórták szét. A Naprendszer egy ilyen „dúsított” felhőből született 4,6 milliárd éve.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A Tejútrendszer és a galaxisok</h2>
+<p>Sötét, holdtalan éjszakán halvány fénysáv húzódik át az égen: a <strong>Tejút</strong>. Galilei távcsöve megmutatta, hogy számtalan halvány csillagból áll. Ma tudjuk, hogy a Nap egy lapos, korong alakú csillagrendszer, a <strong>Tejútrendszer</strong> (galaxisunk) egyik csillaga, a korong síkjában. Ha a korong síkjában nézünk körbe, sok csillagot látunk: ez a fénysáv; ha a síkjára merőlegesen, keveset (8. ábra).</p>
+
+<figure class="fig" id="f-tejut"><figcaption>8. ábra. A Tejútrendszer vázlata felülnézetben és oldalnézetben. Középen sűrű, megnyúlt központi csillagsűrűsödés, a közepén egy kb. 4 millió naptömegű fekete lyukkal; körülötte spirálkarok. A Nap kb. 26 000 fényévre van a középponttól, a korongban. A korong vastagsága csak kb. 1000 fényév (az oldalnézet ezzel méretarányos). A piros nyilak két látóirányt mutatnak a Napból: a korong síkjában nagyon sok, rá merőlegesen kevés csillag van előttünk.</figcaption></figure>
+<script>
+Fig.make('#f-tejut', { x: [-6.1, 6.1], y: [-8.2, 6.05], width: 500 }, f => {
+  const V = Fig.V;
+  let s = 7; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  f.circle([0, 0], 5, { fill: 'blue', fillOpacity: 0.07, color: 'none' });
+  for (let k = 0; k < 4; k++) {
+    for (let th = 0; th < 4.3; th += 0.05) {
+      const r = 1.25 * Math.exp(0.33 * th), a = th * 180 / Math.PI + 90 * k + 20;
+      for (let j = 0; j < (k % 2 ? 1 : 3); j++) {
+        const q = V.add(V.polar(r, a), [(rnd() - 0.5) * 0.45, (rnd() - 0.5) * 0.45]);
+        if (V.len(q) < 5) f.circle(q, 1.6, { px: true, fill: 'blue', color: 'none', fillOpacity: 0.55 });
+      }
+    }
+  }
+  f.ellipse([0, 0], 1.1, 0.45, { angle: 20, fill: 'yellow', fillOpacity: 0.55, color: 'orange', width: 1 });
+  f.point([0, 0], { r: 3, color: 'ink' });
+  const sun = V.polar(2.6, -118);
+  f.dim([0, 0], sun, '', { offset: 0 });
+  f.text(V.mid([0, 0], sun), '26\\,000\\ \\text{fényév}', { anchor: 'e', offset: 10, size: 13, bg: true });
+  f.point(sun, { r: 5, color: 'orange' });
+  f.text(sun, '\\text{Nap}', { anchor: 'w', offset: 9, bg: true });
+  f.dim([-5, 5.55], [5, 5.55], '100\\,000\\ \\text{fényév}', { offset: 0, bg: true });
+  f.text([-6.0, 4.85], '\\text{felülnézet}', { anchor: 'e', offset: 0, size: 13, color: 'muted' });
+  // oldalnézet
+  const yc = -7.1;
+  f.ellipse([0, yc], 5, 0.05, { fill: 'blue', fillOpacity: 0.5, color: 'blue', width: 1 });
+  f.ellipse([0, yc], 1.2, 0.55, { fill: 'yellow', fillOpacity: 0.6, color: 'orange', width: 1 });
+  // látóirányok a Napból
+  f.arrow([2.6, yc], [5.75, yc], { color: 'red', width: 1.6, head: 8 });
+  f.text([3.95, yc], '\\text{sok csillag: fénysáv}', { anchor: 's', offset: 8, size: 12, color: 'red' });
+  f.arrow([2.6, yc], [2.6, yc + 1.3], { color: 'red', width: 1.6, head: 8 });
+  f.text([2.6, yc + 1.3], '\\text{kevés csillag}', { anchor: 'e', offset: 6, size: 12, color: 'red' });
+  f.point([2.6, yc], { r: 5, color: 'orange' });
+  f.text([2.6, yc], '\\text{Nap}', { anchor: 'sw', offset: 6 });
+  f.text([-6.0, yc + 0.95], '\\text{oldalnézet}', { anchor: 'e', offset: 0, size: 13, color: 'muted' });
+});
+</script>
+
+<p>A Tejútrendszerben kb. 100–400 milliárd csillag van. A csillagok – a Nappal együtt – a középpont körül keringenek, a bolygókhoz hasonlóan a gravitáció tartja őket pályán.</p>
+<div class="box example" data-title="A Nap keringése a Tejútrendszerben">
+<p>A Nap kb. $230\unit{km/s}$ sebességgel kering a galaxis középpontja körül, $26\,000$ fényév sugarú (közelítőleg) körpályán. a) Mennyi a keringési ideje? b) Mekkora tömeg van a pályáján belül?</p>
+<p><strong>Megoldás.</strong> a) $r = 26\,000\cdot 9{,}46\cdot 10^{15}\unit{m} \approx 2{,}46\cdot 10^{20}\unit{m}$, így</p>
+$$\begin{aligned} T &amp;= \frac{2\pi r}{v} = \frac{2\pi\cdot 2{,}46\cdot 10^{20}\unit{m}}{2{,}3\cdot 10^{5}\unit{m/s}}\\ &amp;\approx 6{,}7\cdot 10^{15}\unit{s} \approx 2{,}1\cdot 10^{8}\ \text{év}. \end{aligned}$$
+<p>Egy „galaktikus év” tehát kb. 210 millió év; a Nap születése óta kb. 20-szor kerülte meg a galaxist. b) A <a href="L2-csill-01-gravitacio-kepler.html">körpályán keringő testre</a> $\gamma\dfrac{M m}{r^2} = m\dfrac{v^2}{r}$ (a pályán belüli tömeg úgy vonz, mintha a középpontban volna – ez itt csak közelítés):</p>
+$$\begin{aligned} M &amp;= \frac{v^2 r}{\gamma} = \frac{(2{,}3\cdot 10^{5})^2\cdot 2{,}46\cdot 10^{20}}{6{,}67\cdot 10^{-11}}\unit{kg}\\ &amp;\approx 2\cdot 10^{41}\unit{kg} \approx 10^{11}\,M_\text{Nap}. \end{aligned}$$
+</div>
+<div class="box history"><p>Ha a galaxisok külső részén keringő csillagok és gázfelhők sebességét is megmérik, azok sokkal gyorsabbnak bizonyulnak, mint amit a látható csillagok és gáz tömege megmagyarázna. A hiányzó tömeget <strong>sötét anyagnak</strong> nevezik: gravitációja van, de nem világít. Hogy mi lehet, máig nem tudjuk.</p></div>
+<p>A Tejútrendszeren kívül megszámlálhatatlanul sok <strong>galaxis</strong> van: a megfigyelhető Világegyetemben legalább több százmilliárd. Alakjuk szerint vannak <strong>spirális</strong> (mint a miénk), <strong>elliptikus</strong> (gömbszerű vagy tojásdad, kevés gázzal) és <strong>szabálytalan</strong> galaxisok. A hozzánk legközelebbi nagy galaxis, az Androméda-köd 2,5 millió fényévre van; szabad szemmel is látható halvány foltként. Amit látunk belőle, az a 2,5 millió éve elindult fény: <strong>minél messzebbre nézünk, annál régebbi múltat látunk.</strong></p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A táguló Univerzum</h2>
+<p>Az 1920-as években Edwin Hubble és mások távoli galaxisok színképét vizsgálták. Ugyanazokat a vonalakat találták bennük, mint a laboratóriumban – de <strong>a hosszabb hullámhosszak felé eltolva</strong>, a színkép vörös vége felé. Ez a <strong>vöröseltolódás</strong>. Hubble azt is észrevette, hogy minél messzebb van egy galaxis, annál nagyobb az eltolódás. A magyarázat: <strong>az Univerzum tágul</strong> – a galaxisok közötti távolságok folyamatosan nőnek.</p>
+
+<h3>A mazsolás kalács</h3>
+<p>Képzelj el egy kelő mazsolás kalácsot! A tészta mindenütt egyenletesen dagad, és minden mazsola minden másiktól távolodik. Bármelyik mazsoláról nézve ugyanazt látnánk: a többiek távolodnak, a kétszer messzebbiek kétszer gyorsabban (9. ábra). Nincs kitüntetett középpont. A galaxisok a mazsolák, a tészta maga a tér.</p>
+
+<figure class="fig" id="f-kalacs"><figcaption>9. ábra. A mazsolás kalács modell. A halvány pontok a galaxisok helyei a kezdetben, a nyilak a nézőpont galaxisához képesti elmozdulásuk. A galaxisok maguk nem nőnek, csak a köztük lévő távolságok. Indítsd el, és hasonlítsd össze az A és a kétszer messzebbi B elmozdulását! Utána tedd át a nézőpontot az A galaxisra: onnan nézve is minden galaxis sugárirányban, a távolságával arányosan távolodik.</figcaption></figure>
+<script>
+Fig.make('#f-kalacs', { x: [-7.5, 7.5], y: [-5.6, 3.95], width: 560,
+  params: { a: { min: 1, max: 2, value: 1.5, step: 0.05, label: '\\text{méretarány}', animate: true, speed: 0.25, format: v => Fig.huText(v, 2) },
+            n: { min: 0, max: 1, value: 0, step: 1, label: '\\text{nézőpont}', format: v => v ? 'A' : 'Mi' } } }, (f, p) => {
+  const V = Fig.V, a = p.a;
+  // 0: Mi, 1: A, 2: B, a többi: más galaxisok
+  const G = [[0, 0], [1.2, 0], [-2.4, 0], [0.5, 1.15], [-0.9, 0.85], [1.9, 1.25], [-1.8, -1.05], [0.75, -1.2], [2.4, -0.7], [-0.55, -1.45], [-2.25, 1.35], [1.5, -1.6], [-1.2, 1.6]];
+  const O = G[p.n ? 1 : 0], rel = g => V.sub(g, O);
+  const col = ['fg', 'red', 'blue'], name = ['\\text{Mi}', '\\text{A}', '\\text{B}'];
+  f.clip({ rect: [[-7.5, -3.75], 15, 7.7] }, () =>
+    f.ellipse(V.mul(rel([0, 0]), a), 2.9 * a, 1.85 * a, { fill: 'orange', fillOpacity: 0.12, color: 'orange', width: 1.2 }));
+  G.forEach((g, i) => {
+    const q0 = rel(g), q = V.mul(q0, a), main = i < 3, c = main ? col[i] : 'purple';
+    const rx = i === 0 ? 0.18 : 0.16, ry = i === 0 ? 0.08 : 0.07;
+    f.ellipse(q0, rx, ry, { angle: 30 * i, fill: c, color: 'none', opacity: 0.3 });
+    if (a > 1.04 && V.len(q0) > 0) f.arrow(q0, q, { color: main ? c : 'muted', width: main ? 2.2 : 1.2, head: main ? 8 : 6 });
+    f.ellipse(q, rx, ry, { angle: 30 * i, fill: c, color: 'none' });
+  });
+  for (let i = 0; i < 3; i++) f.text(V.mul(rel(G[i]), a), name[i], { anchor: 'n', offset: 8, color: col[i] });
+  // a nézőponttól mért távolságok: a két másik kiemelt galaxis
+  const others = p.n ? [0, 2] : [1, 2];
+  const h = x => Fig.hu(x, 2);
+  others.forEach((i, j) => {
+    const d0 = V.len(rel(G[i]));
+    f.text([0, -4.4 - 0.7 * j], 'd_{' + name[i] + '}:\\ ' + h(d0) + ' \\to ' + h(d0 * a) + '\\quad (+' + h(d0 * (a - 1)) + ')', { anchor: 'c', color: col[i] });
+  });
+});
+</script>
+
+<p>Ugyanannyi idő alatt a kétszer messzebbi galaxis kétszer akkora utat tesz meg, tehát kétszer olyan gyorsan távolodik. A távolodási sebesség arányos a távolsággal; ez a <strong>Hubble-törvény</strong>:</p>
+$$v = H_0\cdot d,\qquad H_0 \approx 70\unit{\frac{km/s}{Mpc}}.$$
+<p>(1 Mpc = 1 megaparszek = $10^6\unit{pc}$.) Vagyis egy 1 Mpc-re lévő galaxis kb. $70\unit{km/s}$, egy 100 Mpc-re lévő kb. $7000\unit{km/s}$ sebességgel távolodik tőlünk.</p>
+
+<h3>A megnyúló hullámhossz</h3>
+<p>Mi köze ennek a színképvonalakhoz? A galaxis fénye millió vagy milliárd évekig utazik hozzánk, és közben a tér tágul. A fényhullám a térrel együtt nyúlik: ha az út alatt a távolságok $k$-szorosukra nőttek, a hullámhossz is $k$-szoros lesz (10. ábra). Minél messzebb van a galaxis, annál tovább utazott a fénye, annál többet tágult közben a tér – annál nagyobb a vöröseltolódás.</p>
+<p><strong>Hogyan mérik a Hubble-törvény két mennyiségét?</strong> A távolságot standard gyertyákkal (ismert teljesítményű csillagokkal, lásd fent), a sebességet a vöröseltolódásból. Egy közeli galaxis fénye $t = d/c$ ideig utazik hozzánk; ezalatt a távolságunk $v\cdot t = v\cdot d/c$ értékkel nő, vagyis $d$-nek $v/c$-ed részével. Ugyanennyi a hullámhossz relatív megnyúlása is:</p>
+$$k - 1 = \frac{\lambda_\text{mért} - \lambda_\text{labor}}{\lambda_\text{labor}} \approx \frac{v}{c}$$
+<p>Ez akkor jó közelítés, ha $k$ közel van 1-hez (a sebesség a fénysebességnek csak kis része).</p>
+<p>Például $k = 1{,}07$ esetén $v \approx 0{,}07\cdot c = 21\,000\unit{km/s}$; a $7000\unit{km/s}$-mal távolodó galaxis vonalai kb. $2{,}3\%$-kal nyúlnak meg.</p>
+
+<figure class="fig" id="f-voros"><figcaption>10. ábra. Fent a hullám a kibocsátáskor és megérkezéskor; lent a hidrogén elnyelési vonalai a laboratóriumban és egy távoli galaxis színképében. Ha az Univerzum a fény útja alatt $k$-szorosára tágult, minden hullámhossz $k$-szorosára nyúlik: a vonalak a vörös felé tolódnak, nagy $k$-nál ki is lépnek a látható tartományból az infravörösbe.</figcaption></figure>
+<script>
+Fig.make('#f-voros', { x: [365, 925], y: [-1.1, 13.0], width: 560, height: 345,
+  params: { k: { min: 1, max: 1.4, value: 1.1, step: 0.02, label: 'k', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const k = p.k, H = [[656.3, '\\mathrm{H}_\\alpha'], [486.1, '\\mathrm{H}_\\beta'], [434.0, '\\mathrm{H}_\\gamma'], [410.2, '\\mathrm{H}_\\delta']];
+  // hullámok
+  const wave = (y, lam, col) => { const pts = []; for (let x = 380; x <= 900; x += 2) pts.push([x, y + 0.55 * Math.sin(2 * Math.PI * (x - 380) / lam)]); f.polyline(pts, { color: col, width: 2 }); };
+  wave(11.4, 60, 'blue');
+  wave(9.0, 60 * k, 'red');
+  f.text([380, 12.1], '\\text{kibocsátáskor}', { anchor: 'ne', offset: 2, size: 12, color: 'blue' });
+  f.text([380, 9.7], '\\text{megérkezéskor}', { anchor: 'ne', offset: 2, size: 12, color: 'red' });
+  // laboratóriumi színkép
+  drawSpectrum(f, 380, 750, 5.3, 1.7);
+  f.rect([750, 5.3], 150, 1.7, { fill: 'gray', fillOpacity: 0.35, color: 'none' });
+  for (const [l, t] of H) { f.rect([l - 1.3, 5.3], 2.6, 1.7, { fill: 'ink', color: 'none' }); f.text([l, 7.0], t, { anchor: 'n', offset: 3, size: 12 }); }
+  f.text([825, 6.15], '\\text{infravörös}', { anchor: 'c', size: 12 });
+  f.text([900, 7.0], '\\text{laboratórium}', { anchor: 'nw', offset: 3, size: 12, color: 'muted' });
+  // galaxis színképe
+  drawSpectrum(f, 380, 750, 1.3, 1.7);
+  f.rect([750, 1.3], 150, 1.7, { fill: 'gray', fillOpacity: 0.35, color: 'none' });
+  f.text([900, 1.3], '\\text{távoli galaxis}', { anchor: 'sw', offset: 3, size: 12, color: 'muted' });
+  for (const [l] of H) {
+    const L = l * k;
+    if (L < 898) {
+      f.rect([L - 1.3, 1.3], 2.6, 1.7, { fill: 'ink', color: 'none' });
+      f.arrow([l, 5.2], [L, 3.1], { color: 'fg', width: 1, dash: '3 3', head: 6 });
+    }
+  }
+  f.text([380, -0.4], '\\lambda_\\text{mért} = ' + Fig.hu(k, 2) + '\\cdot\\lambda_\\text{labor}', { anchor: 'e', offset: 0, size: 14 });
+});
+</script>
+
+<div class="box warn" data-title="Robbanás a térben?">
+<ul>
+  <li><strong>„A galaxisok egy középpontból repülnek szét, és mi vagyunk a közepén.”</strong> Nem: a kalácsmodell szerint <em>bármelyik</em> galaxisból nézve ugyanígy távolodik a többi. Az Univerzumnak nincs középpontja.</li>
+  <li><strong>„Minden tágul, a Föld és mi is.”</strong> Nem: a gravitációsan összetartott rendszerek (a Naprendszer, a Tejútrendszer, sőt a közeli galaxisok csoportja) nem tágulnak; az Androméda-köd például közeledik hozzánk. A tágulás a galaxishalmazok közötti nagy távolságokon érvényesül.</li>
+</ul>
+</div>
+
+<h3>Az ősrobbanás</h3>
+<p>Ha a távolságok ma nőnek, a múltban kisebbek voltak: régen az Univerzum sűrűbb és – mint az összenyomott gáz – forróbb volt. Visszafelé gondolkodva egy rendkívül sűrű, forró kezdeti állapothoz jutunk: ez az <strong>ősrobbanás</strong> (Big Bang). Nem egy pontban, a térben történt robbanás volt, hanem az egész tér tágulásának kezdete. A mai mérések szerint 13,8 milliárd éve történt.</p>
+<div class="box example" data-title="Milyen idős az Univerzum? – becslés">
+<p>Egy galaxis $100\unit{Mpc}$-re van, és $7000\unit{km/s}$ sebességgel távolodik. Ha a sebessége mindig ugyanennyi lett volna, mennyi ideje lett volna a Tejútrendszer mellett?</p>
+<p><strong>Megoldás.</strong> $d = 100\cdot 10^{6}\cdot 3{,}086\cdot 10^{16}\unit{m} \approx 3{,}09\cdot 10^{24}\unit{m}$, így</p>
+$$\begin{aligned} t &amp;= \frac{d}{v} = \frac{3{,}09\cdot 10^{24}\unit{m}}{7{,}0\cdot 10^{6}\unit{m/s}}\\ &amp;\approx 4{,}4\cdot 10^{17}\unit{s} \approx 1{,}4\cdot 10^{10}\ \text{év}. \end{aligned}$$
+<p>Mivel $v = H_0 d$, az eredmény bármelyik galaxisra ugyanaz: $t = d/v = 1/H_0$. Ez a durva becslés meglepően közel van a pontos 13,8 milliárd évhez.</p>
+</div>
+<p>Az ősrobbanás legfontosabb bizonyítékai: a galaxisok távolodása; a <strong>kozmikus mikrohullámú háttérsugárzás</strong> – az ősrobbanás után kb. 380 000 évvel kibocsátott fény, amelynek hullámhossza a tágulás miatt kb. ezerszeresére nyúlt, és ma minden irányból egyformán érkező, $2{,}7\unit{K}$-es testnek megfelelő mikrohullámú sugárzásként mérjük –; valamint az, hogy a legöregebb csillagokban is kb. 25% hélium van, pontosan annyi, amennyi az első percekben keletkezhetett.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Távcsövek és űrtávcsövek</h2>
+<p>A csillagászat szinte minden ismerete távcsövekkel gyűjtött fényből származik. A távcső két fő feladata: <strong>sok fényt gyűjteni</strong> (hogy a halvány égitesteket is lássuk), és <strong>finom részleteket megmutatni</strong>.</p>
+<h3>A lencsés távcső</h3>
+<p>A Kepler-féle lencsés távcsőben két <a href="../L1/L1-opt-03-lencsek-szem.html">gyűjtőlencse</a> van (11. ábra). A nagy, hosszú fókusztávolságú <strong>objektív</strong> a távoli égitestről érkező, egymással párhuzamos sugarakat a fókuszsíkjában egy pontba gyűjti: ott valódi kép keletkezik. Ezt a kis fókusztávolságú <strong>okulárral</strong> mint <a href="../L1/L1-opt-03-lencsek-szem.html">nagyítóval</a> nézzük; a két lencse fókuszpontja egybeesik.</p>
+
+<figure class="fig" id="f-tavcso"><figcaption>11. ábra. Kepler-féle lencsés távcső. Egy távoli csillagból $\alpha$ szögben érkező párhuzamos sugarak az objektív fókuszsíkjában, a tengelytől $h$ távolságra egy pontban (a képpontban) találkoznak, majd az okulárból ismét párhuzamosan, de nagyobb, $\beta$ szögben lépnek ki. A piros szaggatott vonal a képpontból az okulár középpontján át húzott egyenes: a kilépő sugarak vele párhuzamosak. (A szögeket erősen nagyítottuk.) Változtasd az okulár fókusztávolságát!</figcaption></figure>
+<script>
+Fig.make('#f-tavcso', { x: [-3.3, 12.8], y: [-2.7, 2.6], width: 580,
+  params: { f2: { min: 1, max: 3, value: 2, step: 0.5, label: 'f_2', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const V = Fig.V, f1 = 6, f2 = p.f2, xo = f1 + f2, ta = Math.tan(7 * Math.PI / 180), h = f1 * ta, tb = h / f2;
+  f.axis(0);
+  f.lens(0, 1.6, { type: 'converging' });
+  f.lens(xo, 1.75, { type: 'converging' });
+  f.text([0, 1.6], '\\text{objektív}', { anchor: 'n', offset: 6, size: 13 });
+  f.text([xo, 1.75], '\\text{okulár}', { anchor: 'n', offset: 6, size: 13 });
+  f.point([f1, 0], { r: 3 });
+  f.text([f1, 0], '\\mathrm{F}', { anchor: 'n', offset: 7 });
+  for (const y0 of [1, 0, -1]) {
+    const s = (-h - y0) / f1, ye = -h + s * f2;
+    const end = V.add([xo, ye], V.mul(V.norm([1, tb]), 2.6));
+    f.ray([[-3.2, y0 + 3.2 * ta], [0, y0], [f1, -h], [xo, ye], end], { color: 'orange', opacity: y0 === 0 ? 1 : 0.8 });
+  }
+  // a beesési és a kilépési szög
+  f.angle([0, 0], [-2, 0], [-3.2, 3.2 * ta], { r: 2.0, color: 'red' });
+  f.text(V.polar(2.5, 163), '\\alpha', { anchor: 'c', color: 'red' });
+  // a képpontból az okulár középpontján át húzott egyenes
+  f.line([f1, -h], V.add([xo, 0], V.mul(V.norm([1, tb]), 2.4)), { color: 'red', dash: '4 3', width: 1.1 });
+  f.point([f1, -h], { r: 3.5, color: 'red' });
+  f.text([f1, -h], '\\text{kép}', { anchor: 's', offset: 6, size: 12, color: 'red', bg: true });
+  f.dim([f1, 0], [f1, -h], 'h', { offset: 0, labelAt: 'w', bg: true });
+  const bd = Math.atan(tb) * 180 / Math.PI;
+  const rb = Math.min(1.3, 0.7 * f2);
+  f.angle([xo, 0], [xo + 2, 0], V.add([xo, 0], [1, tb]), { r: rb, color: 'red' });
+  f.text(V.add([xo, 0], V.polar(rb + 0.45, bd + 14)), '\\beta', { anchor: 'c', color: 'red' });
+  f.dim([0, -2.15], [f1, -2.15], 'f_1 = 6', { offset: 0, labelAt: 's' });
+  f.dim([f1, -2.15], [xo, -2.15], 'f_2', { offset: 0, labelAt: 's' });
+  const N = f1 / f2, dg = v => Number.isInteger(v) ? 0 : 1;
+  f.text([12.7, -2.25], 'N = \\dfrac{f_1}{f_2} = \\dfrac{6}{' + Fig.hu(f2, dg(f2)) + '} = ' + Fig.hu(N, dg(N)), { anchor: 'w', offset: 0, color: 'red' });
+});
+</script>
+
+<p>Az objektív középpontján átmenő sugár nem törik meg, ezért a kép $h$ távolságra van a tengelytől: $\operatorname{tg}\alpha = h/f_1$. A kép az okulár fókuszsíkjában is rajta van. Az okulár középpontján átmenő sugár sem törik meg; mivel pedig a sugarak az okulár fókuszsíkjának egy pontjából indulnak, a lencse után egymással – és így ezzel a középponti sugárral is – párhuzamosan haladnak (a <a href="../L1/L1-opt-03-lencsek-szem.html">nevezetes sugármenetek</a> megfordítása). A kilépő sugarak iránya tehát a képpontból az okulár középpontjába mutató egyenesé (piros szaggatott vonal): $\operatorname{tg}\beta = h/f_2$. Kis szögeknél ($\operatorname{tg}\alpha\approx\alpha$) a távcső <strong>szögnagyítása</strong>:</p>
+$$N = \frac{\beta}{\alpha} \approx \frac{h/f_2}{h/f_1} = \frac{f_1}{f_2}.$$
+<p>Például egy $f_1 = 1200\unit{mm}$-es objektív és egy $f_2 = 25\unit{mm}$-es okulár $48$-szoros nagyítást ad: a Hold fél fokos korongja 24°-osnak látszik.</p>
+
+<h3>Miért kell nagy távcső?</h3>
+<ul>
+  <li><strong>Fénygyűjtés.</strong> Az összegyűjtött fény az objektív területével, tehát az átmérő négyzetével arányos. Egy $8{,}2\unit{m}$-es tükör a sötéthez szokott, $7\unit{mm}$-es pupillánál $(8200/7)^2 \approx 1{,}4$ milliószor több fényt gyűjt.</li>
+  <li><strong>Felbontás.</strong> A fény a távcső nyílásán <a href="L2-opt-02-feny-hullamtermeszete.html">elhajlik</a>, ezért egy csillag képe nem pont, hanem apró folt. A még szétválasztható két pont szögtávolsága nagyságrendileg $\lambda/D$ radián: a nagyobb átmérőjű távcső finomabb részleteket mutat.</li>
+  <li><strong>A nagyítás önmagában nem elég:</strong> egy kicsi, halvány, elmosódott képet hiába nagyítunk fel – csak a nagy, halvány foltot látjuk.</li>
+</ul>
+<p>A nagy távcsövek ma mind <strong>tükrös távcsövek</strong>: az objektív helyett homorú tükör gyűjti a fényt. Tükröt sokkal nagyobbat lehet készíteni és alátámasztani, mint lencsét, és a tükörnél nincs színhiba – a lencse a különböző színeket a <a href="../L1/L1-opt-02-fenytores-szinek.html">prizmához hasonlóan</a> kissé eltérően töri, ezért a kép széle színes lehet. Magyarországon a Mátrában, Piszkéstetőn működik csillagvizsgáló.</p>
+
+<h3>Űrtávcsövek</h3>
+<p>A Föld légköre két okból zavar. A légköri áramlások vibrálása miatt a csillagok „pislákolnak”, a kép elmosódik. Ezenkívül a légkör az <a href="L2-elek-08-rezgokor-em-hullamok.html">elektromágneses színkép</a> nagy részét elnyeli: a látható fényt és a rádióhullámokat átengedi, de a röntgen- és az ultraibolya sugárzást és az infravörös nagy részét nem. Ezért visznek távcsöveket a világűrbe:</p>
+<ul>
+  <li>a <strong>Hubble-űrtávcső</strong> (1990, $2{,}4\unit{m}$-es tükör) a látható és az ultraibolya tartományban;</li>
+  <li>a <strong>James Webb-űrtávcső</strong> (2021, $6{,}5\unit{m}$) az infravörösben – ide tolódik a legtávolabbi, legkorábbi galaxisok vöröseltolódott fénye; </li>
+  <li>röntgentávcsövek (pl. Chandra) a forró gázt és a fekete lyukak környezetét vizsgálják.</li>
+</ul>
+<p>A rádiótávcsövek a földön is működnek: hatalmas fémtányérjaik a hideg gázfelhők, pulzárok és a háttérsugárzás rádióhullámait gyűjtik.</p>
+<div class="box caution"><p><strong>Soha ne nézz a Napba távcsővel, binokulárral vagy fényképezőgép keresőjén át</strong> – még egy pillanatra sem, és napnyugtakor sem! A fénygyűjtés miatt a szem azonnal, véglegesen megvakulhat. A Napot csak szakszerű, az objektív elé szerelt napszűrővel vagy kivetítéssel szabad megfigyelni.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Távolságegységek:</strong> $1\unit{CSE} = 1{,}496\cdot 10^{11}\unit{m}$; $1$ fényév $= 9{,}46\cdot 10^{15}\unit{m}$; $1\unit{pc} = 3{,}26$ fényév. <strong>Parallaxis:</strong> $d\,(\text{pc}) = 1/p\,('')$.</li>
+  <li><strong>A Nap</strong> izzó gázgömb; magjában hidrogén fuzionál héliummá, a tömeghiány ($0{,}7\%$) energiává alakul. Teljesítménye $3{,}83\cdot 10^{26}\unit{W}$, élettartama kb. 10 milliárd év.</li>
+  <li><strong>Négyzetes gyengülés:</strong> $I = \dfrac{P}{4\pi d^2}$. A látszó fényesség a teljesítménytől és a távolságtól is függ.</li>
+  <li><strong>Szín:</strong> a forróbb csillag kékebb; a vörös csillagok a leghidegebbek. <strong>Színképvonalak:</strong> az összetételt árulják el.</li>
+  <li><strong>Életút:</strong> köd → protocsillag → fősorozat → vörös óriás → planetáris köd + fehér törpe (kis tömeg), illetve szuperóriás → szupernóva → neutroncsillag vagy fekete lyuk (nagy tömeg). A nagyobb tömegű csillag rövidebb ideig él.</li>
+  <li><strong>Tejútrendszer:</strong> kb. 100 000 fényév átmérőjű spirálgalaxis; a Nap 26 000 fényévre van a középponttól. Galaxisból legalább több százmilliárd van.</li>
+  <li><strong>Táguló Univerzum:</strong> a távoli galaxisok fényének hullámhossza megnyúlik (vöröseltolódás); $v = H_0 d$; az ősrobbanás 13,8 milliárd éve volt.</li>
+  <li><strong>Távcső:</strong> $N = f_1/f_2$; a fénygyűjtés $\propto D^2$; az űrtávcsövek a légkör zavarása és elnyelése fölött dolgoznak.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Mekkora egy fényév?">
+  <p>Hány kilométer egy fényév? Hány csillagászati egység?</p>
+  <div class="check" data-answer="9.46e12" data-tol="1%" data-unit="\mathrm{km}" data-label="a)\ 1\ \text{fényév} ="></div>
+  <div class="check" data-answer="63250" data-tol="1%" data-unit="\mathrm{CSE}" data-label="b)\ 1\ \text{fényév} ="></div>
+  <details class="hint"><p>A fény egy év alatt megtett útja: $c\cdot t$; utána oszd el $1{,}496\cdot 10^{11}\unit{m}$-rel.</p></details>
+  <details class="solution"><p>a) $3{,}00\cdot 10^{8}\unit{m/s}\cdot 3{,}156\cdot 10^{7}\unit{s} \approx 9{,}46\cdot 10^{15}\unit{m} = 9{,}46\cdot 10^{12}\unit{km}$. b) $\dfrac{9{,}46\cdot 10^{15}}{1{,}496\cdot 10^{11}} \approx 63\,250$, vagyis kb. $63\,000\unit{CSE}$.</p></details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="1" data-title="Űrszondával a Proximáig">
+  <p>A Voyager–1 űrszonda kb. $17\unit{km/s}$ sebességgel távolodik a Naptól. Mennyi idő alatt érne el a $4{,}24$ fényévre lévő Proxima Centaurihoz (ha arra tartana)?</p>
+  <div class="check" data-answer="74800" data-tol="2%" data-unit="\text{év}" data-label="t ="></div>
+  <details class="hint"><p>$t = s/v$; a távolságot méterben, a sebességet m/s-ban add meg.</p></details>
+  <details class="solution"><p>$s = 4{,}24\cdot 9{,}46\cdot 10^{15}\unit{m} \approx 4{,}01\cdot 10^{16}\unit{m}$; $t = \dfrac{4{,}01\cdot 10^{16}\unit{m}}{1{,}7\cdot 10^{4}\unit{m/s}} \approx 2{,}36\cdot 10^{12}\unit{s} \approx 74\,800$ év. A fénynek ugyanez $4{,}24$ év.</p></details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-title="A Szíriusz parallaxisa">
+  <p>A Szíriusz parallaxisa $0{,}379''$. Milyen messze van parszekben és fényévben?</p>
+  <div class="check" data-answer="2.64" data-tol="1%" data-unit="\mathrm{pc}" data-label="d ="></div>
+  <div class="check" data-answer="8.6" data-tol="1.5%" data-unit="\text{fényév}" data-label="d ="></div>
+  <details class="hint"><p>$d\,(\mathrm{pc}) = 1/p\,('')$, és $1\unit{pc} = 3{,}26$ fényév.</p></details>
+  <details class="solution"><p>$d = \dfrac{1}{0{,}379}\unit{pc} \approx 2{,}64\unit{pc}$, ami $2{,}64\cdot 3{,}26 \approx 8{,}6$ fényév. (Ez az adat szerepelt a Szíriuszról szóló kidolgozott példában.)</p></details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Napfény a Neptunusznál">
+  <p>A Neptunusz $30\unit{CSE}$-re kering a Naptól. a) Mekkora ott a napsugárzás intenzitása? b) Mennyi idő alatt ér oda a napfény?</p>
+  <div class="check" data-answer="1.51" data-tol="1.5%" data-unit="\mathrm{W/m^2}" data-label="a)\ I ="></div>
+  <div class="check" data-answer="4.16" data-tol="1.5%" data-unit="\mathrm{h}" data-label="b)\ t ="></div>
+  <details class="hint"><p>30-szoros távolságban az intenzitás $30^2$-ed része a földinek. A fény $1\unit{CSE}$-t $1{,}496\cdot 10^{11}/3{,}00\cdot 10^{8} \approx 499\unit{s}$ alatt tesz meg.</p></details>
+  <details class="solution"><p>a) $I = \dfrac{1361\unit{W/m^2}}{30^2} = \dfrac{1361}{900}\unit{W/m^2} \approx 1{,}51\unit{W/m^2}$. b) $t = 30\cdot 499\unit{s} \approx 14\,970\unit{s} \approx 4{,}16\unit{h}$. Ott a Nap már csak egy nagyon fényes csillag – mégis több százszor fényesebb a földi teliholdnál.</p></details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="2" data-title="Színek az Orionban">
+  <p>Az Orion csillagképben a Betelgeuze vörösesnarancs, a Rigel kékesfehér. A Nap sárgásfehér, a Szíriusz fehér. a) Állítsd a négy csillagot felszíni hőmérséklet szerint sorba! b) A Betelgeuze teljesítménye mégis a Napénak kb. százezerszerese. Hogyan lehetséges ez, ha a felszíne hidegebb?</p>
+  <details class="hint"><p>Gondolj a 5. ábrára. Egységnyi felület sugárzása a hőmérséklettel nő – de mekkora a felület?</p></details>
+  <details class="solution"><p>a) Hidegtől a forróig: Betelgeuze (kb. $3500\unit{K}$) &lt; Nap (kb. $5800\unit{K}$) &lt; Szíriusz (kb. $9900\unit{K}$) &lt; Rigel (kb. $12\,000\unit{K}$). b) A Betelgeuze vörös szuperóriás: sugara a Napénak kb. 800-szorosa, felszíne ezért több mint félmilliószor akkora. Hiába sugároz egy négyzetmétere kevesebbet, mint a Napé, az óriási felület miatt a teljes teljesítménye sokkal nagyobb.</p></details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="3" data-title="Napszerű csillag távolsága">
+  <p>Egy, a színképe alapján a Nappal megegyező teljesítményű csillagtól $1{,}0\cdot 10^{-9}\unit{W/m^2}$ intenzitás érkezik. Milyen messze van fényévben?</p>
+  <div class="check" data-answer="18.5" data-tol="2%" data-unit="\text{fényév}" data-label="d ="></div>
+  <details class="hint"><p>$d = \sqrt{\dfrac{P}{4\pi I}}$, $P = 3{,}83\cdot 10^{26}\unit{W}$.</p></details>
+  <details class="solution">
+  $$\begin{aligned} d &amp;= \sqrt{\frac{3{,}83\cdot 10^{26}\unit{W}}{4\pi\cdot 1{,}0\cdot 10^{-9}\unit{W/m^2}}}\\ &amp;= \sqrt{3{,}05\cdot 10^{34}}\unit{m}\\ &amp;\approx 1{,}75\cdot 10^{17}\unit{m}, \end{aligned}$$
+  <p>ami $\dfrac{1{,}75\cdot 10^{17}}{9{,}46\cdot 10^{15}} \approx 18{,}5$ fényév. (Másképp: a Napnál $1361/10^{-9} = 1{,}36\cdot 10^{12}$-szer gyengébb, tehát $\sqrt{1{,}36\cdot 10^{12}} \approx 1{,}17\cdot 10^{6}$-szor messzebb van: $1{,}17\cdot 10^{6}\unit{CSE}$.)</p></details>
+</div>
+
+<div class="exercise" data-key="13" data-difficulty="3" data-title="Napfény a Nap felszínén">
+  <p>a) Mekkora a sugárzás intenzitása közvetlenül a Nap felszínén (a fotoszféránál)? b) Hányszorosa ez a Föld légköre fölött mért $I_0 = 1361\unit{W/m^2}$-nek?</p>
+  <div class="check" data-answer="6.29e7" data-tol="2%" data-unit="\mathrm{W/m^2}" data-label="a)\ I ="></div>
+  <div class="check" data-answer="46200" data-tol="2%" data-label="b)\ \text{arány:}"></div>
+  <details class="hint"><p>A Nap teljes teljesítménye ($3{,}83\cdot 10^{26}\unit{W}$) a felszínén egy $R_\text{Nap}$ sugarú gömbön oszlik el. A b) részhez elég a két sugár arányának négyzete.</p></details>
+  <details class="solution">
+  $$\begin{aligned} \text{a)}\ I &amp;= \frac{P_\text{Nap}}{4\pi R_\text{Nap}^2} = \frac{3{,}83\cdot 10^{26}\unit{W}}{4\pi\cdot(6{,}96\cdot 10^{8}\unit{m})^2}\\ &amp;\approx 6{,}29\cdot 10^{7}\unit{W/m^2}. \end{aligned}$$
+  <p>A Nap felszínének minden négyzetmétere kb. 63 MW-tal sugároz – ennyi egy kisebb erőmű teljesítménye. b) $\dfrac{6{,}29\cdot 10^{7}}{1361} \approx 46\,200$. Másképp: a Föld $\dfrac{1{,}496\cdot 10^{11}\unit{m}}{6{,}96\cdot 10^{8}\unit{m}} \approx 215$-ször messzebb van a Nap középpontjától, mint a Nap felszíne, és $215^2 \approx 46\,200$.</p></details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="3" data-title="Egy kávéskanál neutroncsillag">
+  <p>Egy neutroncsillag tömege $1{,}4\,M_\text{Nap}$, sugara $12\unit{km}$. a) Mekkora az átlagsűrűsége? b) Mekkora volna egy $5\unit{cm^3}$-es kávéskanálnyi anyagának tömege?</p>
+  <div class="check" data-answer="3.85e17" data-tol="2%" data-unit="\mathrm{kg/m^3}" data-label="a)\ \rho ="></div>
+  <div class="check" data-answer="1.92e12" data-tol="2%" data-unit="\mathrm{kg}" data-label="b)\ m ="></div>
+  <details class="hint"><p>$\rho = M/V$, $V = \frac43\pi R^3$; $5\unit{cm^3} = 5\cdot 10^{-6}\unit{m^3}$.</p></details>
+  <details class="solution"><p>a) $M = 1{,}4\cdot 1{,}99\cdot 10^{30}\unit{kg} \approx 2{,}79\cdot 10^{30}\unit{kg}$, $V = \frac43\pi\cdot(1{,}2\cdot 10^{4}\unit{m})^3 \approx 7{,}24\cdot 10^{12}\unit{m^3}$, így $\rho \approx 3{,}85\cdot 10^{17}\unit{kg/m^3}$ – ennyi az atommagok sűrűsége is. b) $m = 3{,}85\cdot 10^{17}\cdot 5\cdot 10^{-6}\unit{kg} \approx 1{,}9\cdot 10^{12}\unit{kg}$, kb. kétmilliárd tonna.</p></details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="3" data-title="Iskolai távcső">
+  <p>Egy lencsés távcső objektívjének átmérője $10\unit{cm}$, fókusztávolsága $900\unit{mm}$; az okulár fókusztávolsága $10\unit{mm}$. a) Mekkora a nagyítás? b) Hányszor több fényt gyűjt, mint a $6\unit{mm}$-es pupillájú szem? c) Milyen hosszú a távcső (a két lencse távolsága)?</p>
+  <div class="check" data-answer="90" data-tol="1%" data-label="a)\ N ="></div>
+  <div class="check" data-answer="278" data-tol="1%" data-label="b)\ \text{arány:}"></div>
+  <div class="check" data-answer="910" data-tol="1%" data-unit="\mathrm{mm}" data-label="c)\ L ="></div>
+  <details class="hint"><p>$N = f_1/f_2$; a gyűjtött fény a nyílás területével, azaz az átmérő négyzetével arányos; a két fókuszpont egybeesik.</p></details>
+  <details class="solution"><p>a) $N = 900/10 = 90$. b) $\left(\dfrac{100\unit{mm}}{6\unit{mm}}\right)^2 \approx 278$. c) $L = f_1 + f_2 = 910\unit{mm}$.</p></details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="3" data-title="Eltolódott hidrogénvonalak">
+  <p>Egy távoli galaxis színképében a hidrogén $656{,}3\unit{nm}$-es vonalát $722{,}0\unit{nm}$-nél találjuk. a) Hányszorosára nyúlt a hullámhossz? b) Hol találjuk ugyanebben a színképben a hidrogén $486{,}1\unit{nm}$-es vonalát? c) Mekkorák voltak a galaxisok közötti távolságok a fény elindulásakor a maihoz képest?</p>
+  <div class="check" data-answer="1.100" data-tol="0.3%" data-label="a)\ k ="></div>
+  <div class="check" data-answer="534.8" data-tol="0.3%" data-unit="\mathrm{nm}" data-label="b)\ \lambda ="></div>
+  <details class="hint"><p>Minden hullámhossz ugyanannyiszorosára nyúlik, és ugyanannyiszorosára nőttek a távolságok is.</p></details>
+  <details class="solution"><p>a) $k = 722{,}0/656{,}3 \approx 1{,}100$. b) $\lambda = 1{,}100\cdot 486{,}1\unit{nm} \approx 534{,}8\unit{nm}$ (a kékeszöld vonal zöld lett). c) A távolságok azóta $1{,}1$-szeresükre nőttek, tehát akkor a mainak $1/1{,}1 \approx 0{,}91$-szeresei, kb. 91%-a voltak.</p></details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="4" data-title="Hubble-törvény">
+  <p>Egy galaxis $300\unit{Mpc}$-re van tőlünk. a) A Hubble-törvény szerint ($H_0 = 70\unit{km/s}$ megaparszekenként) mekkora sebességgel távolodik? b) A fénysebesség hányad része ez? c) Hány éve indult el tőle a most hozzánk érkező fény (a tágulástól most eltekintve)?</p>
+  <div class="check" data-answer="21000" data-tol="1%" data-unit="\mathrm{km/s}" data-label="a)\ v ="></div>
+  <div class="check" data-answer="0.07" data-tol="2%" data-label="b)\ v/c ="></div>
+  <div class="check" data-answer="9.78e8" data-tol="2%" data-unit="\text{év}" data-label="c)\ t ="></div>
+  <details class="hint"><p>$v = H_0 d$, ahol $d$-t megaparszekben írod be. c)-ben $1\unit{pc} = 3{,}26$ fényév.</p></details>
+  <details class="solution"><p>a) $v = 70\cdot 300\unit{km/s} = 21\,000\unit{km/s}$. b) $v/c = 21\,000/300\,000 = 0{,}07$, a fénysebesség 7%-a. Ez a $k - 1 \approx v/c$ összefüggés szerint kb. 7%-os hullámhossz-megnyúlásnak felel meg ($k \approx 1{,}07$): ilyen eltolódást mérnek a színképében. c) $d = 300\cdot 10^{6}\cdot 3{,}26$ fényév $\approx 9{,}78\cdot 10^{8}$ fényév, tehát a fény kb. 980 millió éve indult el – jóval azelőtt, hogy a szárazföldeken megjelent volna az élet.</p></details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="4" data-title="Hány proton egyesül másodpercenként?">
+  <p>A Napban másodpercenként $4{,}26\cdot 10^{9}\unit{kg}$ tömeg alakul energiává; ez a héliummá egyesülő hidrogén tömegének $0{,}7\%$-a. a) Hány kilogramm hidrogén alakul át másodpercenként? b) Hány proton ez? (A proton tömege $1{,}67\cdot 10^{-27}\unit{kg}$.)</p>
+  <div class="check" data-answer="6.09e11" data-tol="2%" data-unit="\mathrm{kg}" data-label="a)\ m ="></div>
+  <div class="check" data-answer="3.64e38" data-tol="2%" data-label="b)\ N ="></div>
+  <details class="hint"><p>A $4{,}26\cdot 10^{9}\unit{kg}$ a keresett tömeg $0{,}007$-szerese.</p></details>
+  <details class="solution"><p>a) $m = \dfrac{4{,}26\cdot 10^{9}\unit{kg}}{0{,}007} \approx 6{,}09\cdot 10^{11}\unit{kg}$, azaz kb. 600 millió tonna hidrogén másodpercenként. b) $N = \dfrac{6{,}09\cdot 10^{11}}{1{,}67\cdot 10^{-27}} \approx 3{,}6\cdot 10^{38}$ proton. Négyesével egyesülve ez kb. $9\cdot 10^{37}$ héliummag másodpercenként. A Nap mégis elég nagy ahhoz, hogy ez az ütem 10 milliárd évig kitartson.</p></details>
+</div>
+</section>
+</article>
+</body>
+</html>

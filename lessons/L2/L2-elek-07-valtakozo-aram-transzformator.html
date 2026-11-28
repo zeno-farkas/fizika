@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Váltakozó áram és transzformátor</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// számformázás tizedesvesszővel: TeX-be (hu), csúszka-kijelzőbe (huT)
+function hu(x, d) { return Fig.hu(x, d); }
+function huT(x, d) { return Fig.huText(x, d); }
+const DEG = Math.PI / 180;
+// a lapra merőleges vezető jele: s = +1 felénk (pont), -1 tőlünk el (kereszt), 0: nincs áram
+function wireMark(f, p, s, r, color) {
+  const c = color || 'fg';
+  f.circle(p, r, { color: 'none', fill: 'fill' });
+  f.circle(p, r, { color: c, width: 1.8, fill: c, fillOpacity: 0.12 });
+  if (s > 0) f.point(p, { r: Math.max(2.5, f.px(r) * 0.22), color: c });
+  else if (s < 0) {
+    const k = r * 0.62;
+    f.line([p[0] - k, p[1] - k], [p[0] + k, p[1] + k], { color: c, width: 1.8 });
+    f.line([p[0] - k, p[1] + k], [p[0] + k, p[1] - k], { color: c, width: 1.8 });
+  }
+}
+// szögtengely-feliratok π többszöröseivel (adat: fok)
+function piLabel(v) {
+  const k = Math.round(v / 180);
+  return k === 0 ? '0' : k === 1 ? '\\pi' : k + '\\pi';
+}
+</script>
+</head>
+<body data-lesson="L2-elek-07-valtakozo-aram-transzformator">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Mit jelent a konnektor 230 voltja?</h2>
+<p>A konnektorban váltakozó feszültség van, amely másodpercenként ötvenszer végez teljes ingadozást. Ezt már az <a href="../L1/L1-elek-06-indukcio-generator.html">általános iskolai leckéből</a> tudod. Ott láttad azt is, hogy a generátor forgó mágnes vagy forgó tekercs, a transzformátor pedig a menetszámok arányában változtatja a feszültséget. Arról is volt szó, hogy az energiát nagy feszültségen érdemes szállítani. Néhány kérdés azonban nyitva maradt:</p>
+<ul>
+  <li>Milyen alakú a generátor feszültségének grafikonja, és mitől függ a legnagyobb értéke?</li>
+  <li>Ha a feszültség folyton változik, sőt minden pillanatban más, akkor mit jelent a „$230\unit{V}$”?</li>
+  <li><em>Miért</em> igaz a transzformátorra az $U_1/U_2 = N_1/N_2$ összefüggés, és mi szabja meg a primer áramot?</li>
+  <li>Hány százalék vész el egy távvezetéken, és miért éppen $400\unit{kV}$-ot használunk?</li>
+  <li>Hogyan viselkedik a tekercs és a kondenzátor, ha váltakozó feszültségre kapcsoljuk?</li>
+</ul>
+<p>Most ezekre számolással válaszolunk. Felhasználjuk az <a href="L2-elek-06-elektromagneses-indukcio.html">elektromágneses indukció</a> törvényeit ($U = B l v$, $\Phi = B A\cos\alpha$, $U = -N\,\Delta\Phi/\Delta t$), az <a href="L2-mat-07-radian-egysegkor.html">egységkört és a szinuszfüggvényt</a>, a <a href="L2-mech-08-korozgas-kinematika.html">körmozgás</a> $v = \omega r$ összefüggését, valamint a <a href="L2-elek-04-egyenaramu-halozatok.html">Joule-hőt</a> ($P = I^2 R = U^2/R$).</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A generátor szinuszos feszültsége</h2>
+<h3>Forgó keret homogén mágneses mezőben</h3>
+<p>A legegyszerűbb generátor egy téglalap alakú, $N$ menetes huzalkeret, amely egyenletesen forog egy homogén, $B$ indukciójú mágneses mezőben. Ugyanilyen keretet már láttál az <a href="L2-elek-05-magneses-mezo.html">egyenáramú motorban</a>. A forgástengely párhuzamos a keret két hosszabb, $l$ hosszú szárával, és merőleges az indukcióvonalakra. A két szár egymástól $d$ távolságra van, a keret területe tehát $A = l\cdot d$. A forgás szögsebessége $\omega$.</p>
+<p>A keret helyzetét az $\alpha$ szöggel adjuk meg, amelyet a keret síkjára merőleges $\vec n$ irány (a <strong>normális</strong>) a $\vec B$ vektorral bezár. Ha a $t = 0$ pillanatban $\alpha = 0$ (a keret síkja merőleges a mezőre), akkor egyenletes forgásnál</p>
+$$\alpha = \omega t.$$
+
+<figure class="fig" id="f-keret" data-states='[{"a":100},{"a":250},{"a":300},{"a":160},{"a":20},{"a":40},{"a":200},{"a":330}]'><figcaption>1. ábra. A generátor kerete a forgástengely irányából nézve. A két kör a keret két szára, a szürke vonal a keret élről nézve, $\vec n$ (lila) a keret normálisa. A szárak $v = \omega\cdot\frac d2$ sebességgel körpályán mozognak (kék). A sebességnek csak a $\vec B$-re merőleges összetevője, $v_\perp = v\sin\alpha$ (zöld) kelt feszültséget. A körben lévő pont, illetve kereszt az indukált áram irányát jelzi a szárakban (felénk, illetve tőlünk el). Indítsd el a forgást!</figcaption></figure>
+<script>
+Fig.make('#f-keret', { x: [-5, 5], y: [-3.3, 3.4], width: 520,
+  params: { a: { min: 0, max: 720, value: 50, step: 1, label: '\\alpha = \\omega t', unit: '°', animate: true, speed: 45, format: v => String(Math.round(v)) } } }, (f, p) => {
+  const V = Fig.V, R = 1.9, a = p.a * DEG, ca = Math.cos(a), sa = Math.sin(a);
+  f.rect([-4.75, -2.5], 1.0, 5.0, { fill: 'red', fillOpacity: 0.4, width: 1.5 });
+  f.rect([3.75, -2.5], 1.0, 5.0, { fill: 'blue', fillOpacity: 0.4, width: 1.5 });
+  f.text([-4.25, 0], '\\text{É}', { size: 17 });
+  f.text([4.25, 0], '\\text{D}', { size: 17 });
+  [-2.25, 2.25].forEach(y => f.arrow([-3.55, y], [3.55, y], { color: 'blue', width: 1.2, head: 8, dash: '6 4', opacity: 0.55 }));
+  f.text([-3.3, 2.25], '\\vec B', { anchor: 'ne', color: 'blue', offset: 4 });
+  f.circle([0, 0], R, { color: 'muted', width: 1, dash: '3 4' });
+  const P1 = [-R * sa, R * ca], P2 = [R * sa, -R * ca];
+  f.line(P1, P2, { color: 'gray', width: 5, opacity: 0.7 });
+  // normális és szög
+  const n = [ca, sa];
+  let an = Math.atan2(sa, ca) / DEG;
+  if (Math.abs(an) > 3) { f.line([0, 0], [1.45, 0], { color: 'muted', width: 1, dash: '4 3' }); f.arc([0, 0], 0.55, 0, an, { color: 'purple', width: 1.6 }); }
+  const la = Math.abs(an) > 140 ? an * 0.25 : an / 2;
+  f.arrow([0, 0], V.mul(n, 1.25), { color: 'purple', width: 2.4 });
+  f.text(V.mul(n, 1.25), '\\vec n', { anchor: n, color: 'purple', offset: 4 });
+  if (Math.abs(an) > 25) f.text(V.polar(0.62, la), '\\alpha', { anchor: V.polar(1, la), color: 'purple', offset: 3, size: 14 });
+  f.point([0, 0], { r: 3.5 });
+  // sebességek
+  const v = 1.25, d1 = [-ca, -sa];
+  f.arrow(P1, V.add(P1, V.mul(d1, v)), { color: 'blue', width: 2.2 });
+  f.arrow(P2, V.add(P2, V.mul(d1, -v)), { color: 'blue', width: 2.2 });
+  const tip = V.add(P1, V.mul(d1, v));
+  const hs = d1[0] < 0 ? 'w' : 'e', ho = d1[0] < 0 ? 'e' : 'w';   // a v oldala, ill. a túloldal
+  if (Math.abs(sa) > 0.12) {
+    f.text(tip, '\\vec v', { anchor: hs, color: 'blue', offset: 4, bg: true });
+    const pp = V.add(P1, [0, -sa * v]);
+    f.line(pp, tip, { color: 'blue', width: 1, dash: '3 3' });
+    f.arrow(P1, pp, { color: 'green', width: 2.4 });
+    // v_⊥ felirata a v-vel ellentétes oldalon; ha ott a keret közel fut (I. és III. síknegyed, rövid nyíl),
+    // akkor a nyíl vége mögé, a szaggatott vonal alá/fölé
+    if (sa * ca > 0 && Math.abs(sa) < 0.75) f.text(pp, 'v_\\perp', { anchor: (sa > 0 ? 's' : 'n') + hs, color: 'green', offset: 3 });
+    else f.text(V.add(P1, [0, -sa * v * 0.68]), 'v_\\perp', { anchor: ho, color: 'green', offset: 5 });
+  } else f.text(tip, '\\vec v', { anchor: d1, color: 'blue', offset: 3 });
+  const s = Math.abs(sa) < 0.03 ? 0 : (sa > 0 ? 1 : -1);
+  wireMark(f, P1, s, 0.24, 'orange');
+  wireMark(f, P2, -s, 0.24, 'orange');
+  const su = Math.round(sa * 100) / 100;
+  f.text([0, -3.25], 'U = U_0\\sin\\alpha = ' + (su === 0 ? '0' : hu(su, 2) + '\\,U_0'), { anchor: 'n', size: 15, bg: true });
+});
+</script>
+
+<p>Melyik szár mekkora feszültséget ad? A mozgó szárban lévő töltésekre <a href="L2-elek-05-magneses-mezo.html">Lorentz-erő</a> hat, amelynek nagysága $q v B\sin\beta$, ahol $\beta$ a sebesség és $\vec B$ szöge. A $v\sin\beta$ szorzat a sebességnek a mezőre merőleges összetevője. Ezért a <a href="L2-elek-06-elektromagneses-indukcio.html">mozgási indukció</a> képletében is csak ez az összetevő szerepel: $U = B\cdot l\cdot v_\perp$. A mezővel párhuzamos mozgás nem kelt feszültséget.</p>
+<p>A szárak $\frac d2$ sugarú körön mozognak, sebességük $v = \omega\cdot\frac d2$. A sebesség érintő irányú, tehát merőleges a szár helyzetét megadó sugárra. A sugár viszont merőleges a normálisra. Így a sebesség párhuzamos $\vec n$-nel, és ugyanúgy $\alpha$ szöget zár be $\vec B$-vel. Az 1. ábrán látszik, hogy $v_\perp = v\sin\alpha$. Egy szárban tehát $B l v\sin\alpha$ feszültség indukálódik. A két szár ellentétes irányba mozog, ezért az egyikben felénk, a másikban tőlünk el hajtja a töltéseket: a keret mentén körbejárva a két feszültség összeadódik. A rövidebb oldalakon nem keletkezik feszültség, mert ott a Lorentz-erő merőleges a huzalra. Egy menetben tehát</p>
+$$\begin{aligned} U_1 &amp;= 2\cdot B l\cdot\omega\frac d2\cdot\sin\alpha\\ &amp;= B\,(l d)\,\omega\sin\alpha = B A\omega\sin\omega t. \end{aligned}$$
+<p>$N$ menetben ugyanez $N$-szer, sorba kapcsolva:</p>
+
+<div class="box law" data-title="A generátor feszültsége">
+$$U(t) = U_0\cdot\sin\omega t,\qquad U_0 = N\cdot B\cdot A\cdot\omega.$$
+<p>A feszültség a szinuszfüggvény szerint változik, ez a <strong>szinuszos váltakozó feszültség</strong>. A legnagyobb értéke, a <strong>csúcsfeszültség</strong> (amplitúdó) $U_0$. Ez arányos a menetszámmal, a mágneses indukcióval, a keret területével és a forgás szögsebességével.</p>
+</div>
+
+<h3>Ugyanez a fluxussal: a forgó pont vetülete</h3>
+<p>Az eredményt a <a href="L2-elek-06-elektromagneses-indukcio.html">Faraday-törvényből</a> is megkaphatjuk. A keret fluxusa</p>
+$$\Phi(t) = B A\cos\alpha = \Phi_0\cos\omega t,\qquad \Phi_0 = B A.$$
+<p>A feszültséghez azt kell tudnunk, milyen gyorsan változik $\Phi$, vagyis mennyi a $\Delta\Phi/\Delta t$ hányados nagyon rövid $\Delta t$ időre. A deriválást még nem ismerjük, de egy geometriai fogás segít. Képzeljünk el egy pontot, amely $\Phi_0$ sugarú körön $\omega$ szögsebességgel forog. Ennek a vízszintes koordinátája (vízszintes vetülete) éppen $\Phi_0\cos\omega t$. A vetület változási sebessége a pont sebességének vízszintes összetevője (2. ábra).</p>
+
+<figure class="fig" id="f-vetulet"><figcaption>2. ábra. Az $R$ sugarú körön $\omega$ szögsebességgel forgó pont sebessége $v = \omega R$, érintő irányú (kék). A pont vízszintes vetülete ($x = R\cos\alpha$, a vízszintes tengelyen) ugyanúgy mozog, mint a pont vízszintesen. A vetület sebessége ezért a sebesség vízszintes összetevője (narancs): $v_x = -\omega R\sin\alpha$. Ha $\sin\alpha \gt 0$, a vetület balra mozog: $x$ csökken.</figcaption></figure>
+<script>
+Fig.make('#f-vetulet', { x: [-3.4, 3.4], y: [-3.05, 3.0], width: 440,
+  params: { b: { min: 0, max: 360, value: 50, step: 5, label: '\\alpha', unit: '°' } } }, (f, p) => {
+  const V = Fig.V, R = 2, a = p.b * DEG, ca = Math.cos(a), sa = Math.sin(a), v = 1.45;
+  f.arrow([-3.2, 0], [3.25, 0], { width: 1.3, head: 8, color: 'muted' });
+  f.line([0, -2.5], [0, 2.5], { width: 1, color: 'muted' });
+  f.circle([0, 0], R, { width: 1.6 });
+  const Q = [R * ca, R * sa], Qx = [R * ca, 0];
+  f.line([0, 0], Q, { width: 1.6 });
+  if (p.b > 4 && p.b < 356) f.arc([0, 0], 0.5, 0, p.b, { color: 'purple', width: 1.6 });
+  const lb = Math.abs(p.b / 2 - 90) < 20 ? p.b * 0.3 : p.b / 2;
+  if (p.b >= 25 && p.b <= 335) f.text(V.polar(0.55, lb), '\\alpha', { anchor: V.polar(1, lb), color: 'purple', offset: 3, size: 14 });
+  f.text(V.mul(Q, 0.55), 'R', { anchor: V.perp([ca, sa]).map(x => -x), offset: 4, size: 14 });
+  if (Math.abs(sa) > 0.05) f.line(Q, Qx, { dash: '4 3', width: 1.1 });
+  const vt = [-sa * v, ca * v];
+  if (Math.abs(sa) > 0.1) {
+    f.line(V.add(Q, [vt[0], 0]), V.add(Q, vt), { color: 'blue', width: 1, dash: '3 3' });
+    f.arrow(Q, V.add(Q, [vt[0], 0]), { color: 'orange', width: 2.2 });
+    f.arrow(Qx, V.add(Qx, [vt[0], 0]), { color: 'orange', width: 2.6 });
+    f.text(V.add(Qx, [vt[0] / 2, 0]), 'v_x', { anchor: sa > 0 ? 's' : 'n', color: 'orange', offset: 6, size: 14, bg: true });
+  }
+  f.arrow(Q, V.add(Q, vt), { color: 'blue', width: 2.4 });
+  f.text(V.add(Q, vt), '\\vec v', { anchor: V.norm(vt), color: 'blue', offset: 3 });
+  const sx = Math.round(-sa * 100) / 100;
+  f.text([-3.35, -2.95], 'v_x = -\\omega R\\sin\\alpha = ' + (sx === 0 ? '0' : hu(sx, 2) + '\\,\\omega R'), { anchor: 'ne', size: 14, color: 'orange', bg: true });
+  f.point(Q, { r: 4.5 });
+  f.point(Qx, { r: 4, color: 'orange' });
+  f.text([3.25, 0], 'x', { anchor: 'ne', offset: 3 });
+});
+</script>
+
+<p>A vetület tehát $\omega R\sin\alpha$ sebességgel <em>csökken</em> (ha $\sin\alpha \gt 0$). Képletben, rövid $\Delta t$ időre:</p>
+$$\frac{\Delta(R\cos\omega t)}{\Delta t} = -\omega R\sin\omega t.$$
+<p>A fluxusra alkalmazva ($R = \Phi_0$): $\Delta\Phi/\Delta t = -\omega\Phi_0\sin\omega t$, és a Faraday-törvény szerint</p>
+$$U = -N\frac{\Delta\Phi}{\Delta t} = N\omega\Phi_0\sin\omega t = N B A\omega\sin\omega t.$$
+<p>Ugyanazt kaptuk, mint a szárak mozgásából. A 3. ábrán együtt látod a fluxust és a feszültséget. Az egységkörön forgó pont vízszintes koordinátája $\Phi/\Phi_0 = \cos\alpha$, a függőleges koordinátája $U/U_0 = \sin\alpha$.</p>
+
+<figure class="fig" id="f-gorbek"><figcaption>3. ábra. A keret fluxusa (kék) és a feszültsége (piros) a fázisszög ($\alpha = \omega t$) függvényében, a csúcsértékükhöz viszonyítva, egy teljes periódusra. Balra az egységkörön forgó pont: vízszintes koordinátája $\Phi/\Phi_0$, függőleges koordinátája $U/U_0$. Ahol a fluxus a legnagyobb, ott nulla a feszültség, és fordítva: a feszültség ott a legnagyobb, ahol a fluxus a leggyorsabban változik. Indítsd el a forgást!</figcaption></figure>
+<script>
+Fig.make('#f-gorbek', { x: [-4.55, 7.45], y: [-2.4, 2.55], width: 560,
+  params: { a: { min: 0, max: 360, value: 50, step: 1, label: '\\alpha = \\omega t', unit: '°', animate: true, speed: 45, format: v => String(Math.round(v)) } } }, (f, p) => {
+  const R = 1.8, C = [-2.4, 0], k = 60, a = p.a * DEG, ca = Math.cos(a), sa = Math.sin(a);
+  f.line([C[0] - 2.05, 0], [C[0] + 2.05, 0], { color: 'muted', width: 1 });
+  f.line([C[0], -2.05], [C[0], 2.05], { color: 'muted', width: 1 });
+  f.circle(C, R, { width: 1.5 });
+  const Q = [C[0] + R * ca, R * sa];
+  f.line(C, Q, { width: 1.4 });
+  f.line(C, [Q[0], 0], { color: 'blue', width: 3.2 });
+  f.line([Q[0], 0], Q, { color: 'red', width: 3.2 });
+  const G = [p.a / k, R * sa];
+  f.line(Q, G, { dash: '4 3', width: 1.1 });
+  f.point(Q, { r: 4.5 });
+  f.axes({ xscale: k, xticks: 90, xtickFormat: v => v === 0 ? '0' : v % 180 ? (v === 90 ? '\\tfrac{\\pi}{2}' : '\\tfrac{3\\pi}{2}') : piLabel(v),
+    grid: [90, 10], yticks: false, xtickLabels: 'bottom', xrange: [0, 6.65], yrange: [-1.95, 2.2], xlabel: '\\omega t', xlabelAt: 'end', tickSize: 12 });
+  f.text([0, R], '1', { anchor: 'w', size: 12, offset: 6, bg: true });
+  f.text([0, -R], '{-}1', { anchor: 'w', size: 12, offset: 6, bg: true });
+  f.plot(u => R * Math.cos(u * k * DEG), { domain: [0, 6], color: 'blue', width: 2.2 });
+  f.plot(u => R * Math.sin(u * k * DEG), { domain: [0, 6], color: 'red', width: 2.2 });
+  f.text([360 / k, R], '\\Phi/\\Phi_0', { anchor: 'n', color: 'blue', offset: 5, size: 14, bg: true });
+  f.text([90 / k, R], 'U/U_0', { anchor: 'n', color: 'red', offset: 5, size: 14, bg: true });
+  f.point([p.a / k, R * ca], { r: 4, color: 'blue' });
+  f.point(G, { r: 4.5, color: 'red' });
+});
+</script>
+
+<div class="box warn" data-title="„Ha a legnagyobb a fluxus, akkor a legnagyobb a feszültség”">
+<p>Nem. A feszültséget a fluxus <em>változásának gyorsasága</em> szabja meg, nem a fluxus értéke. Amikor a keret síkja merőleges a mezőre ($\alpha = 0$), a fluxus a legnagyobb, de a szárak éppen a mező irányában mozognak, így a feszültség nulla. Amikor a keret síkja párhuzamos a mezővel ($\alpha = 90^\circ$), a fluxus nulla, de ekkor változik a leggyorsabban: a feszültség ekkor a legnagyobb. Ugyanígy a feldobott kő sebessége a pálya tetején nulla, pedig a magassága ott a legnagyobb.</p>
+</div>
+
+<h3>Periódusidő, frekvencia, a hálózati 50 Hz</h3>
+<div class="box def" data-title="A váltakozó feszültség jellemzői">
+<ul>
+  <li><strong>Periódusidő</strong> $T$: egy teljes ingadozás ideje. A generátorban ennyi idő alatt fordul körbe egyszer a keret.</li>
+  <li><strong>Frekvencia</strong> $f = \dfrac1T$: a másodpercenkénti teljes ingadozások száma. Mértékegysége a hertz, $1\unit{Hz} = 1\unit{1/s}$.</li>
+  <li><strong>Körfrekvencia</strong> $\omega = \dfrac{2\pi}{T} = 2\pi f$. A generátorban ez a keret szögsebessége.</li>
+</ul>
+<p>Az európai villamosenergia-hálózat frekvenciája $f = 50\unit{Hz}$, tehát $T = 20\unit{ms}$ és $\omega = 100\pi\unit{1/s} \approx 314\unit{1/s}$. Egy periódus alatt a feszültség kétszer nulla, és kétszer vált előjelet, így az áram másodpercenként $100$-szor fordul meg.</p>
+</div>
+<p>Egy kétpólusú erőművi generátor forgórésze ezért percenként $3000$-et fordul ($50$-et másodpercenként). A lassan forgó vízturbinák generátorának forgórészén sok pólus váltakozik körben. Ha $p$ északi és $p$ déli pólus van rajta, akkor egy fordulat alatt $p$ teljes ingadozás jön létre, így a forgórésznek csak $\frac{50}{p}$-et kell fordulnia másodpercenként.</p>
+
+<div class="box example" data-title="Egy kis generátor">
+<p>Egy $100$ menetes, $20\unit{cm}\times 10\unit{cm}$-es keret $0{,}50\unit{T}$ indukciójú mezőben percenként $3000$-et fordul. Mekkora a csúcsfeszültség és a frekvencia? Mekkora a feszültség, amikor a keret síkja $30^\circ$-os szöget zár be az indukcióvonalakkal?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>A fordulatszám $3000/60 = 50$ fordulat másodpercenként, tehát $f = 50\unit{Hz}$. A körfrekvencia $\omega = 2\pi f \approx 314{,}2\unit{1/s}$, a terület $A = 0{,}20\cdot 0{,}10\unit{m^2} = 0{,}020\unit{m^2}$. A csúcsfeszültség</p>
+$$\begin{aligned} U_0 &amp;= N B A\omega\\ &amp;= 100\cdot 0{,}50\unit{T}\cdot 0{,}020\unit{m^2}\cdot 314{,}2\unit{1/s}\\ &amp;\approx 314\unit{V}. \end{aligned}$$
+<p>Vigyázat: az $\alpha$ szöget a normális és $\vec B$ között mérjük! Ha a keret <em>síkja</em> $30^\circ$-ot zár be a mezővel, akkor a normálisa $90^\circ - 30^\circ = 60^\circ$-ot. Így $U = U_0\sin 60^\circ \approx 314\unit{V}\cdot 0{,}866 \approx 272\unit{V}$.</p>
+</details>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Effektív érték: melyik egyenáram fűtene ugyanannyit?</h2>
+<p>Kapcsoljunk egy $R$ ellenállású fűtőszálat az $U(t) = U_0\sin\omega t$ feszültségre. Ohm törvénye minden pillanatban érvényes, így az áram $I(t) = \frac{U(t)}{R} = I_0\sin\omega t$, ahol $I_0 = U_0/R$. A pillanatnyi teljesítmény</p>
+$$P(t) = \frac{U(t)^2}{R} = \frac{U_0^2}{R}\sin^2\omega t.$$
+<p>Ez sosem negatív: a fűtőszál mindkét áramiránynál melegszik. Viszont folyton változik $0$ és $U_0^2/R$ között, és a $\sin^2$ miatt egy periódus alatt kétszer éri el a legnagyobb értékét. A hálózati izzó ezért másodpercenként $100$-szor „lüktet”. Az izzószál ehhez túl lassan hűl le, ezért nem vesszük észre. A fűtés szempontjából csak az <strong>átlagos teljesítmény</strong> számít.</p>
+<p>Egy változó mennyiség egy periódusra vett (időbeli) átlagát felülvonással jelöljük: $\overline P$. Ez az az állandó teljesítmény, amely ugyanannyi idő alatt ugyanannyi energiát adna: a $P(t)$ grafikon alatti terület egy periódusra ugyanakkora, mint az $\overline P$ magasságú téglalapé. Ugyanígy értelmeztük a <a href="L2-hotan-03-kinetikus-gazelmelet.html">kinetikus gázelméletben</a> a molekulák falra ható átlagerejét. Az átlagos teljesítményhez a $\sin^2\omega t$ átlagát kell kiszámolni.</p>
+
+<div class="box math" data-title="A sin² átlaga egy periódusra ½">
+<p>Az <a href="L2-mat-07-radian-egysegkor.html">egységkörön láttuk</a>, hogy minden szögre $\sin^2\alpha + \cos^2\alpha = 1$. A <a href="L2-mat-07-radian-egysegkor.html">grafikonok</a> eltolásából $\cos\alpha = \sin\left(\alpha + \frac{\pi}{2}\right)$, ezért $\cos^2\alpha = \sin^2\left(\alpha + \frac{\pi}{2}\right)$: a $\cos^2$ görbe a $\sin^2$ görbe $\frac{\pi}{2}$-vel eltolva (4. ábra). Egy teljes perióduson ugyanazokat az értékeket veszik fel, más sorrendben, ezért az átlaguk is egyenlő. A két átlag összege viszont az $1$ állandó átlaga, vagyis $1$. Így mindkettő átlaga $\frac12$:</p>
+$$\overline{\sin^2\omega t} = \overline{\cos^2\omega t} = \frac12.$$
+</div>
+
+<figure class="fig" id="f-sin2"><figcaption>4. ábra. A $\sin^2\alpha$ (piros) és a $\cos^2\alpha$ (kék, szaggatott) grafikonja. A függőleges oszlop egy kiválasztott szögnél mutatja a két értéket: összegük mindig $1$. A két görbe egymás eltoltja, ezért az átlaguk egyenlő, mindkettőé $\frac12$ (zöld vonal). A piros görbe $\frac12$ fölötti „púpjai” éppen kitöltenék a $\frac12$ alatti „völgyeit”.</figcaption></figure>
+<script>
+Fig.make('#f-sin2', { x: [-0.85, 10.75], y: [-0.85, 3.85], width: 560,
+  params: { b: { min: 0, max: 360, value: 60, step: 5, label: '\\alpha', unit: '°', animate: true, speed: 30 } } }, (f, p) => {
+  const k = 37.5, Y = 3, s2 = u => Y * Math.pow(Math.sin(u * k * DEG), 2), c2 = u => Y * Math.pow(Math.cos(u * k * DEG), 2);
+  f.axes({ xscale: k, xticks: 90, xtickFormat: v => v === 0 ? '0' : v % 180 ? (v === 90 ? '\\tfrac{\\pi}{2}' : '\\tfrac{3\\pi}{2}') : piLabel(v),
+    yscale: 1 / Y, yticks: 0.5, ytickFormat: v => v === 0.5 ? '\\tfrac12' : Fig.hu(v), xrange: [0, 10.1], yrange: [-0.3, 3.55],
+    xlabel: '\\alpha', xlabelAt: 'end', tickSize: 12 });
+  f.line([0, Y / 2], [9.6, Y / 2], { color: 'green', width: 1.8, dash: '6 4' });
+  f.plot(c2, { domain: [0, 9.6], color: 'blue', width: 2, dash: '6 4' });
+  f.plot(s2, { domain: [0, 9.6], color: 'red', width: 2.4 });
+  const u = p.b / k, sv = s2(u);
+  if (sv > 0.02) f.line([u, 0], [u, sv], { color: 'red', width: 7, opacity: 0.55 });
+  if (Y - sv > 0.02) f.line([u, sv], [u, Y], { color: 'blue', width: 7, opacity: 0.45 });
+  f.point([u, sv], { r: 4, color: 'red' });
+  f.text([90 / k, Y], '\\sin^2\\alpha', { anchor: 'n', color: 'red', offset: 5, size: 14, bg: true });
+  f.text([180 / k, Y], '\\cos^2\\alpha', { anchor: 'n', color: 'blue', offset: 5, size: 14, bg: true });
+  f.text([9.6, Y / 2], '\\text{átlag}', { anchor: 'e', color: 'green', offset: 4, size: 13, bg: true });
+});
+</script>
+
+<p>Az átlagos teljesítmény tehát $\overline P = \dfrac{U_0^2}{2R}$. Melyik egyenfeszültség adna ugyanezen az ellenálláson ugyanekkora teljesítményt? Az az $U_\text{eff}$, amelyre</p>
+$$\frac{U_\text{eff}^2}{R} = \frac{U_0^2}{2R}\quad\Longrightarrow\quad U_\text{eff} = \frac{U_0}{\sqrt2}.$$
+
+<div class="box def" data-title="Effektív feszültség és áramerősség">
+<p>Egy váltakozó feszültség <strong>effektív értéke</strong> annak az egyenfeszültségnek az értéke, amely ugyanazon az ellenálláson ugyanakkora átlagos teljesítményt (ugyanannyi hőt) adna. Hasonlóan definiáljuk az áramerősség effektív értékét. Szinuszos feszültségre és áramra</p>
+$$U_\text{eff} = \frac{U_0}{\sqrt2} \approx 0{,}707\,U_0,\qquad I_\text{eff} = \frac{I_0}{\sqrt2}.$$
+<p>Ellenálláson a teljesítmény átlaga $\overline P = U_\text{eff}\cdot I_\text{eff} = I_\text{eff}^2 R = U_\text{eff}^2/R$. Ugyanazokkal a képletekkel számolunk, mint egyenáramnál, csak az effektív értékeket írjuk be.</p>
+</div>
+
+<p>A váltakozó áramú mennyiségek megadott értéke mindig az effektív érték, hacsak külön nem mondjuk másképp. A műszerek is ezt mutatják. A hálózati $230\unit{V}$ tehát effektív feszültség: a csúcsérték $U_0 = \sqrt2\cdot 230\unit{V} \approx 325\unit{V}$ (5. ábra).</p>
+
+<figure class="fig" id="f-halozat"><figcaption>5. ábra. A hálózati feszültség két periódusa. A csúcsérték $\pm 325\unit{V}$, a periódusidő $20\unit{ms}$. A zöld szaggatott vonal a $230\unit{V}$-os effektív érték: ekkora egyenfeszültség fűtené ugyanannyira a vízforralót. A feszültség átlaga nulla, de a teljesítményé nem (6. ábra).</figcaption></figure>
+<script>
+Fig.make('#f-halozat', { x: [-1.45, 9.85], y: [-3.15, 3.65], width: 560 }, f => {
+  const xs = 5, ys = 125, U0 = 230 * Math.SQRT2;
+  f.axes({ xscale: xs, xticks: 5, yscale: ys, yticks: 100, xtickLabels: 'bottom', xrange: [0, 8.6], yrange: [-2.95, 3.1],
+    xlabel: 't\\,(\\mathrm{ms})', xlabelAt: 'nw', ylabel: 'U\\,(\\mathrm{V})', ylabelAt: 'end', tickSize: 12, ytickFormat: v => Fig.hu(v) });
+  const y0 = U0 / ys;
+  f.line([0, y0], [8.2, y0], { color: 'muted', width: 1, dash: '3 3' });
+  f.line([0, -y0], [8.2, -y0], { color: 'muted', width: 1, dash: '3 3' });
+  f.line([0, 230 / ys], [8.2, 230 / ys], { color: 'green', width: 2, dash: '7 4' });
+  f.plot(u => y0 * Math.sin(2 * Math.PI * 50 * u * xs / 1000), { domain: [0, 8], color: 'red', width: 2.4 });
+  f.text([8.2, y0], 'U_0', { anchor: 'e', size: 14, offset: 4 });
+  f.text([8.2, 230 / ys], 'U_\\text{eff}', { anchor: 'e', size: 14, color: 'green', offset: 4 });
+  f.dim([5 / xs, 2.95], [25 / xs, 2.95], 'T = 20\\,\\mathrm{ms}', { offset: 0, labelAt: 'n' });
+});
+</script>
+
+<figure class="fig" id="f-teljesitmeny"><figcaption>6. ábra. Egy $2000\unit{W}$-os vízforraló (lásd a következő példát) pillanatnyi teljesítménye ugyanazon az időtengelyen, mint az 5. ábrán. A teljesítmény $0$ és $4000\unit{W}$ között ingadozik, és kétszer olyan gyakran, mint a feszültség. Az átlaga a $2000\unit{W}$ (zöld): a vonal fölötti púpok (vonalkázva) éppen kitöltik a vonal alatti völgyeket (halványpiros), így a grafikon alatti terület ugyanakkora, mint az átlag magasságú téglalapé.</figcaption></figure>
+<script>
+Fig.make('#f-teljesitmeny', { x: [-1.45, 9.85], y: [-0.8, 5.1], width: 560 }, f => {
+  const xs = 5, ys = 1000, Pm = 4, Pa = 2;
+  const P = u => Pm * Math.pow(Math.sin(2 * Math.PI * 50 * u * xs / 1000), 2);
+  const pts = [];
+  for (let i = 0; i <= 400; i++) pts.push([8 * i / 400, P(8 * i / 400)]);
+  const area = pts.concat([[8, Pa], [0, Pa]]);
+  f.clip({ rect: [[0, Pa], 8, Pm] }, () => f.polygon(area, { color: 'none', fill: 'hatch', hatchColor: 'red', hatchStep: 6 }));
+  f.clip({ rect: [[0, 0], 8, Pa] }, () => f.polygon(area, { color: 'none', fill: 'red', fillOpacity: 0.18 }));
+  f.axes({ xscale: xs, xticks: [5, 10, 15, 20, 25, 30, 35, 40], yscale: ys, yticks: 1000, xrange: [0, 9.35], yrange: [0, 4.6],
+    xlabel: 't\\,(\\mathrm{ms})', xlabelAt: 'nw', ylabel: 'P\\,(\\mathrm{W})', ylabelAt: 'end', tickSize: 12, ytickFormat: v => Fig.hu(v) });
+  f.line([0, Pm], [8.2, Pm], { color: 'muted', width: 1, dash: '3 3' });
+  f.line([0, Pa], [8.2, Pa], { color: 'green', width: 2, dash: '7 4' });
+  f.plot(P, { domain: [0, 8], color: 'red', width: 2.4, samples: 400 });
+  f.text([8.2, Pm], 'P_\\text{max}', { anchor: 'e', size: 14, offset: 4 });
+  f.text([8.2, Pa], '\\overline P', { anchor: 'e', size: 14, color: 'green', offset: 4 });
+});
+</script>
+
+<div class="box example" data-title="A vízforraló">
+<p>Egy $230\unit{V}$-os, $2000\unit{W}$-os vízforralót a hálózatra kapcsolunk. Mekkora a fűtőszál ellenállása, az áram effektív értéke és csúcsértéke, valamint a legnagyobb pillanatnyi teljesítmény?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>A $2000\unit{W}$ az átlagos teljesítmény, a $230\unit{V}$ az effektív feszültség, ezért úgy számolunk, mint egyenáramnál:</p>
+$$\begin{aligned} R &amp;= \frac{U_\text{eff}^2}{\overline P} = \frac{(230\unit{V})^2}{2000\unit{W}} \approx 26{,}5\unit{\Omega},\\ I_\text{eff} &amp;= \frac{\overline P}{U_\text{eff}} = \frac{2000\unit{W}}{230\unit{V}} \approx 8{,}70\unit{A},\\ I_0 &amp;= \sqrt2\cdot I_\text{eff} \approx 12{,}3\unit{A}. \end{aligned}$$
+<p>A pillanatnyi teljesítmény legnagyobb értéke $U_0 I_0 = \sqrt2 U_\text{eff}\cdot\sqrt2 I_\text{eff} = 2\overline P = 4000\unit{W}$. A teljesítmény tehát $0$ és $4000\unit{W}$ között ingadozik, átlagosan $2000\unit{W}$.</p>
+</details>
+</div>
+
+<div class="box warn" data-title="Effektív érték, csúcsérték, átlag">
+<ul>
+  <li><strong>„A konnektorban legfeljebb 230 V van.”</strong> Nem, a csúcsfeszültség $325\unit{V}$. A szigetelést és a kondenzátorokat erre kell méretezni.</li>
+  <li><strong>„Az effektív érték a feszültség átlaga.”</strong> Nem: a szinuszos feszültség átlaga egy periódusra nulla, hiszen ugyanannyi ideig pozitív, mint negatív. Az effektív értéket a <em>négyzet</em> átlagából kapjuk, mert a teljesítmény a feszültség négyzetével arányos.</li>
+  <li><strong>$U_\text{eff} = U_0/\sqrt2$ csak szinuszos feszültségre igaz.</strong> Más alakú jelre más az arány (lásd a versenyrészt).</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A transzformátor</h2>
+<h3>Feszültségáttétel</h3>
+<p>A transzformátor két tekercsből áll, amelyek egy közös, zárt vasmagon vannak. A primer tekercs menetszáma $N_1$, ez a váltakozó $U_1$ feszültségre kapcsolódik. A szekunder tekercs menetszáma $N_2$, erre kötjük a fogyasztót. Miért arányos a két feszültség a menetszámokkal?</p>
+<ol>
+  <li>A vasmag az indukcióvonalakat szinte teljesen magában vezeti. A primer és a szekunder tekercs minden menetén ugyanaz a $\Phi$ fluxus halad át, tehát minden menetben ugyanakkora, $\Delta\Phi/\Delta t$ feszültség indukálódik.</li>
+  <li>A szekunder tekercs $N_2$ menetében ez összeadódik: $U_2 = N_2\cdot\dfrac{\Delta\Phi}{\Delta t}$ (nagyságát tekintve).</li>
+  <li>A primer tekercs menetei is ebben a változó mezőben vannak, tehát bennük is indukálódik feszültség, összesen $N_1\cdot\dfrac{\Delta\Phi}{\Delta t}$. Az ideális tekercs ellenállása elhanyagolható. A <a href="L2-elek-04-egyenaramu-halozatok.html">huroktörvény</a> szerint ezért minden pillanatban az indukált feszültség tart egyensúlyt a rákapcsolt feszültséggel: $U_1 = N_1\cdot\dfrac{\Delta\Phi}{\Delta t}$. A hálózat tehát olyan ütemben „hajtja” a fluxust, hogy ez teljesüljön.</li>
+</ol>
+<p>A két egyenlőséget elosztva a $\Delta\Phi/\Delta t$ kiesik. Ez minden pillanatban igaz, tehát a csúcs- és az effektív értékekre is.</p>
+
+<div class="box law" data-title="Az ideális transzformátor">
+$$\frac{U_1}{U_2} = \frac{N_1}{N_2},\qquad P_1 = P_2,\qquad \frac{I_1}{I_2} = \frac{N_2}{N_1}.$$
+<p>Az $\frac{N_1}{N_2}$ hányados az <strong>áttétel</strong>. Veszteség nélkül a primer oldalon felvett teljesítmény teljes egészében a szekunder oldalra jut: $U_1 I_1 = U_2 I_2$. Ahányszorosára nő a feszültség, annyiad részére csökken az áram.</p>
+</div>
+
+<h3>Mi szabja meg a primer áramot?</h3>
+<p>Amíg a szekunder kör nyitott, a primer tekercs csak egy nagy önindukciós tekercs a hálózaton. Ilyenkor nagyon kicsi áram folyik benne, éppen annyi, amennyi a vasmag fluxusát létrehozza. (Hogy a tekercs miért enged át ilyen kevés váltakozó áramot, azt a lecke végén látjuk.) Ha a szekunder körbe fogyasztót kapcsolunk, abban $I_2$ áram indul. A <a href="L2-elek-06-elektromagneses-indukcio.html">Lenz-törvény</a> szerint ennek mágneses hatása csökkentené a vasmag fluxusának változását. A fluxus változását azonban az $U_1 = N_1\,\Delta\Phi/\Delta t$ feltétel rögzíti. Ezért a primer tekercs annyi többletáramot vesz fel a hálózatból, amennyi a szekunder áram hatását éppen kiegyenlíti. Egy tekercs mágneses mezője a menetszám és az áram szorzatával arányos ($B = \mu_0 N I/l$, lásd a <a href="L2-elek-05-magneses-mezo.html">mágneses mezőről</a> szóló leckét). A primer többletáram tehát akkor egyenlíti ki a szekunder áram hatását, ha $N_1 I_1 = N_2 I_2$. Ez ugyanaz, mint a $P_1 = P_2$ feltétel. <strong>A primer áramot tehát a fogyasztó szabja meg</strong>: kisebb ellenállású (nagyobb teljesítményű) fogyasztónál nagyobb.</p>
+
+<figure class="fig" id="f-trafo"><figcaption>7. ábra. Ideális transzformátor. A vasmag a $\Phi$ fluxust (lila szaggatott vonal) mindkét tekercsen átvezeti. A primer tekercs $N_1 = 1000$ menetes és $U_1 = 230\unit{V}$ effektív feszültségre kapcsolódik. A szekunder körben egy $R$ ellenállású fogyasztó van. (A rajzolt menetek száma a valódinak kb. századrésze.) Figyeld meg: $U_2$ csak a menetszámtól függ, az áramok és a teljesítmény a fogyasztótól is. Az $I_1/I_2$ arány mindig $N_2/N_1$.</figcaption></figure>
+<script>
+Fig.make('#f-trafo', { x: [-7.3, 7.3], y: [-3.75, 4.0], width: 580,
+  params: { N2: { min: 50, max: 2000, value: 100, step: 50, label: 'N_2' },
+            R: { min: 5, max: 100, value: 10, step: 5, label: 'R', unit: 'Ω' } } }, (f, p) => {
+  const N1 = 1000, N2 = p.N2, U2 = 230 * N2 / N1, I2 = U2 / p.R, I1 = I2 * N2 / N1, P = U2 * I2;
+  const k1 = Math.max(1, Math.round(N1 / 100)), k2 = Math.max(1, Math.round(N2 / 100)), r = 0.6;
+  const h1 = Math.min(3.4, 0.34 * k1), h2 = Math.min(3.4, Math.max(0.5, 0.34 * k2));
+  f.wire([[-2.65 - r, h1 / 2], [-4.4, h1 / 2], [-4.4, 1.9], [-5.6, 1.9], [-5.6, 1.6]]);
+  f.wire([[-2.65 - r, -h1 / 2], [-4.4, -h1 / 2], [-4.4, -1.9], [-5.6, -1.9], [-5.6, -1.6]]);
+  f.source([-5.6, 1.6], [-5.6, -1.6]);
+  f.wire([[2.65 + r, h2 / 2], [4.4, h2 / 2], [4.4, 1.9], [5.6, 1.9], [5.6, 1.6]]);
+  f.wire([[2.65 + r, -h2 / 2], [4.4, -h2 / 2], [4.4, -1.9], [5.6, -1.9], [5.6, -1.6]]);
+  f.resistor([5.6, 1.6], [5.6, -1.6]);
+  f.text([5.6, 0], 'R', { anchor: 'e', offset: 14 });
+  f.solenoid([-2.65, h1 / 2], [-2.65, -h1 / 2], { r, turns: k1, part: 'back', e: 0.1 });
+  f.solenoid([2.65, -h2 / 2], [2.65, h2 / 2], { r, turns: k2, part: 'back', e: 0.07 });
+  for (const q of [[-3, -2.3, 0.7, 4.6], [2.3, -2.3, 0.7, 4.6], [-2.3, 1.6, 4.6, 0.7], [-2.3, -2.3, 4.6, 0.7]])
+    f.rect([q[0], q[1]], q[2], q[3], { fill: 'gray', fillOpacity: 0.45, width: 0, color: 'none' });
+  f.rect([-3, -2.3], 6, 4.6, { width: 1.4 }); f.rect([-2.3, -1.6], 4.6, 3.2, { width: 1.4 });
+  // a fluxus útja: zárt hurok a vasmag középvonalán
+  f.rect([-2.65, -1.95], 5.3, 3.9, { color: 'purple', width: 1.8, dash: '6 4' });
+  f.arrow([-0.55, 1.95], [0.65, 1.95], { color: 'purple', width: 2.2, head: 10 });
+  f.arrow([0.55, -1.95], [-0.65, -1.95], { color: 'purple', width: 2.2, head: 10 });
+  f.text([0, 1.6], '\\Phi', { anchor: 's', color: 'purple', offset: 5, size: 15 });
+  f.solenoid([-2.65, h1 / 2], [-2.65, -h1 / 2], { r, turns: k1, part: 'front', e: 0.1 });
+  f.solenoid([2.65, -h2 / 2], [2.65, h2 / 2], { r, turns: k2, part: 'front', e: 0.07 });
+  f.text([0, 2.3], '\\text{vasmag}', { anchor: 'n', offset: 4, size: 13, color: 'muted' });
+  const val = x => x >= 100 ? hu(x, 0) : x >= 10 ? hu(x, 1) : x >= 1 ? hu(x, 2) : hu(x, 3);
+  f.text([-4.9, 3.55], 'U_1 = 230\\,\\mathrm{V}', { size: 15 });
+  f.text([-4.9, 2.75], 'I_1 = ' + val(I1) + '\\,\\mathrm{A}', { size: 15, color: 'blue' });
+  f.text([4.9, 3.55], 'U_2 = ' + val(U2) + '\\,\\mathrm{V}', { size: 15, color: 'red' });
+  f.text([4.9, 2.75], 'I_2 = ' + val(I2) + '\\,\\mathrm{A}', { size: 15, color: 'blue' });
+  f.text([-4.9, -2.9], 'N_1 = 1000', { size: 14 });
+  f.text([4.9, -2.9], 'N_2 = ' + N2, { size: 14 });
+  f.text([0, -3.2], 'P_1 = P_2 = ' + (P >= 1000 ? hu(P / 1000, 2) + '\\,\\mathrm{kW}' : val(P) + '\\,\\mathrm{W}'), { size: 15, color: 'green' });
+});
+</script>
+
+<div class="box example" data-title="Halogénlámpa transzformátora">
+<p>Egy $12\unit{V}$-os, $60\unit{W}$-os halogénlámpát transzformátorral működtetünk a $230\unit{V}$-os hálózatról. A primer tekercs $920$ menetes. Hány menetes a szekunder tekercs? Mekkora áram folyik a két tekercsben (ideális transzformátort feltételezve)?</p>
+<details class="solution"><summary>Megoldás</summary>
+$$N_2 = N_1\cdot\frac{U_2}{U_1} = 920\cdot\frac{12\unit{V}}{230\unit{V}} = 48.$$
+<p>A szekunder áram a lámpa adataiból: $I_2 = \dfrac{P}{U_2} = \dfrac{60\unit{W}}{12\unit{V}} = 5{,}0\unit{A}$. A primer oldalon ugyanennyi teljesítmény $230\unit{V}$-on:</p>
+$$I_1 = \frac{60\unit{W}}{230\unit{V}} \approx 0{,}261\unit{A}.$$
+<p>Ellenőrzés az áramáttétellel: $I_1 = I_2\cdot\dfrac{N_2}{N_1} = 5{,}0\unit{A}\cdot\dfrac{48}{920} \approx 0{,}261\unit{A}$. ✓ A szekunder tekercset vastagabb huzalból kell tekercselni, mert hússzor nagyobb áram folyik benne.</p>
+</details>
+</div>
+
+<h3>A valódi transzformátor</h3>
+<p>A jó transzformátorok hatásfoka $95$–$99\%$, a nagy erőművi transzformátoroké még ennél is jobb. A veszteségnek két fő forrása van:</p>
+<ul>
+  <li><strong>A tekercsek Joule-hője</strong> ($I^2 R$): ezért készül a nagy áramú tekercs vastag huzalból.</li>
+  <li><strong>A vasmag veszteségei</strong>: a változó mágneses mező a vasmagban is feszültséget indukál, ez <a href="L2-elek-06-elektromagneses-indukcio.html">örvényáramokat</a> hajt, amelyek melegítik a vasat. Ezért a vasmagot vékony, egymástól szigetelt lemezekből rakják össze. A lemezek az örvényáramok útját elvágják.</li>
+</ul>
+<p>Ha a hatásfok $\eta$, akkor $P_2 = \eta\cdot P_1$. A feszültségáttétel ilyenkor is jó közelítéssel a menetszámok aránya.</p>
+
+<div class="box warn" data-title="Transzformátor egyenfeszültségre?">
+<p>A transzformátor csak váltakozó feszültséggel működik: állandó áram állandó fluxust kelt, és nincs indukció. De nemcsak hogy nem működik, hanem tönkre is megy! Egyenfeszültségnél nincs önindukció, ami az áramot korlátozná, így a primer áramot csak a tekercs kis ellenállása szabja meg. Például $230\unit{V}$ egyenfeszültség egy $5\unit{\Omega}$-os tekercsen $46\unit{A}$ áramot hajtana át, és a tekercs leégne.</p>
+</div>
+
+<div class="box history" data-title="Bláthy, Déri, Zipernowsky">
+<p>A zárt vasmagú transzformátort 1885-ben a budapesti Ganz-gyár három mérnöke, <strong>Bláthy Ottó Titusz, Déri Miksa és Zipernowsky Károly</strong> fejlesztette ki. A korábbi kísérleti „szekunder generátorok” nyitott vasmagúak voltak, és sorba kapcsolták őket. A zárt vasmag sokkal kisebb veszteséggel vezeti át a mágneses mezőt. A magyar mérnökök a transzformátorokat <em>párhuzamosan</em> kapcsolták a hálózatra, így minden fogyasztó ugyanakkora, állandó feszültséget kapott, akárhány készülék működött. A „transzformátor” név is tőlük ered. Rendszerüket még abban az évben bemutatták a budapesti Országos Kiállításon. Ez tette lehetővé a mai, nagyfeszültségű energiaátvitelt.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Távvezeték: miért 400 kV?</h2>
+<p>Egy erőmű $P$ teljesítményt küld $U$ feszültségen egy távvezetéken, amelynek (oda- és visszavezetéssel együtt) $R$ az ellenállása. (Egyszerűsítünk: a valódi hálózat háromfázisú, de ez az arányokon nem változtat.) Az átvitt teljesítmény $P = U\cdot I$, ahol $U$ a szállítás feszültsége, és effektív értékekkel számolunk. (Ez akkor igaz, ha a fogyasztók ohmos jellegűek, mint egy fűtőszál; ezt feltesszük.) A vezetékben folyó áram tehát $I = P/U$. A vezetéken hővé alakuló teljesítmény, a <strong>veszteség</strong>:</p>
+$$P_\text{v} = I^2 R = \frac{P^2 R}{U^2},\qquad \frac{P_\text{v}}{P} = \frac{P R}{U^2}.$$
+<p>A veszteség aránya a feszültség <em>négyzetével</em> fordítottan arányos. Kétszer nagyobb feszültségen negyedannyi, tízszer nagyobbon századannyi energia vész el. A 8. ábrán kipróbálhatod.</p>
+
+<figure class="fig" id="f-veszteseg" data-states='[{"U":120,"P":1000},{"U":220,"P":1000}]'><figcaption>8. ábra. A távvezeték veszteségének aránya a szállítási feszültség függvényében egy $R = 10\unit{\Omega}$ ellenállású vezetéken. A tengelyen a hazai távvezetékek szabványos feszültségei vannak megjelölve. Kis feszültségen a görbe meredeken nő: $\frac{1}{U^2}$-tel arányos (a $35\%$ fölötti rész kilóg az ábrából, ilyenkor nyíl jelzi a pontot). Ha a teljesítményt is növeled, a veszteség aránya is nő.</figcaption></figure>
+<script>
+Fig.make('#f-veszteseg', { x: [-1.35, 10.4], y: [-1.0, 7.75], width: 560,
+  params: { U: { min: 120, max: 800, value: 400, step: 10, label: 'U', unit: 'kV' },
+            P: { min: 100, max: 1000, value: 500, step: 50, label: 'P', unit: 'MW' } } }, (f, p) => {
+  const Rv = 10, xs = 100, ys = 5, top = 35, frac = U => p.P * 1e6 * Rv / Math.pow(U * 1e3, 2) * 100;
+  f.axes({ xscale: xs, xticks: [120, 220, 400, 750], yscale: ys, yticks: 5, ytickFormat: v => v % 10 ? '' : Fig.hu(v), grid: [1000, 5], xrange: [0, 9.8], yrange: [0, top / ys],
+    xlabel: 'U\\,(\\mathrm{kV})', xlabelAt: 'nw', ylabel: 'P_\\text{v}/P\\,(\\%)', ylabelAt: 'end', tickSize: 12 });
+  // a görbe a felső szélen lép ki (35 %)
+  const Umin = Math.sqrt(p.P * 1e6 * Rv / (top / 100)) / 1e3;
+  f.plot(u => frac(u * xs) / ys, { domain: [Math.max(Umin / xs, 0.05), 8.2], color: 'red', width: 2.4, samples: 300 });
+  const fr = frac(p.U), x = p.U / xs;
+  if (fr <= top) {
+    const y = fr / ys;
+    f.line([x, 0], [x, y], { color: 'blue', width: 1.2, dash: '4 3' });
+    f.point([x, y], { r: 5, color: 'blue' });
+  } else {
+    // a pont a grafikon fölé kerülne: nyíl jelzi
+    f.line([x, 0], [x, top / ys - 0.5], { color: 'blue', width: 1.2, dash: '4 3' });
+    f.arrow([x, top / ys - 0.5], [x, top / ys], { color: 'blue', width: 2.2, head: 10 });
+  }
+  const I = p.P * 1e6 / (p.U * 1e3), Pv = I * I * Rv / 1e6;
+  f.text([8.4, 7.3], 'I = ' + hu(I, 0) + '\\,\\mathrm{A}', { anchor: 'sw', size: 14, bg: true });
+  f.text([8.4, 6.65], 'P_\\text{v} = ' + (Pv >= 100 ? hu(Pv, 0) : hu(Pv, 1)) + '\\,\\mathrm{MW}', { anchor: 'sw', size: 14, bg: true, color: 'red' });
+  f.text([8.4, 6.0], 'P_\\text{v}/P = ' + (fr >= 10 ? hu(fr, 0) : hu(fr, 1)) + '\\,\\%', { anchor: 'sw', size: 14, bg: true, color: 'blue' });
+});
+</script>
+
+<div class="box example" data-title="Egy erőmű és a távvezeték">
+<p>Egy erőmű $500\unit{MW}$ teljesítményt küld egy $R = 10\unit{\Omega}$ ellenállású távvezetéken. Mekkora a veszteség és annak aránya, ha a feszültség a) $400\unit{kV}$, b) $120\unit{kV}$? c) Miért nem lehet a generátor $20\unit{kV}$-os feszültségén szállítani?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>a) $I = \dfrac{P}{U} = \dfrac{500\cdot 10^6\unit{W}}{400\cdot 10^3\unit{V}} = 1250\unit{A}$. A veszteség</p>
+$$\begin{aligned} P_\text{v} &amp;= I^2 R = (1250\unit{A})^2\cdot 10\unit{\Omega}\\ &amp;\approx 15{,}6\unit{MW}, \end{aligned}$$
+<p>ez a $P$-nek $3{,}1\%$-a. A vezetéken eső feszültség $I R = 12{,}5\unit{kV}$, a $400\unit{kV}$-nak szintén $3{,}1\%$-a.</p>
+<p>b) $I = \dfrac{500\cdot 10^6}{120\cdot 10^3}\unit{A} \approx 4167\unit{A}$, $P_\text{v} = I^2 R \approx 174\unit{MW}$: a teljesítmény több mint harmada ($34{,}7\%$) elveszne.</p>
+<p>c) $20\unit{kV}$-on $I = 25\,000\unit{A}$ kellene, és a vezetéken eső feszültség $I R = 250\unit{kV}$ lenne. Ez sokkal több, mint maga a $20\unit{kV}$, tehát ekkora áramot ez a feszültség át sem tudna hajtani. A képlet szerinti „veszteség” is $P_\text{v}/P = 1250\%$ lenne. Ennyi teljesítményt ezen a vezetéken ilyen kis feszültségen egyszerűen nem lehet átvinni.</p>
+</details>
+</div>
+
+<div class="box warn" data-title="„Nagyobb feszültségen nagyobb a veszteség, hiszen P = U²/R”">
+<p>A $P_\text{v} = U^2/R$ képletben az $U$ a <em>vezetéken eső</em> feszültség ($U_\text{v} = I R$), nem a szállítás feszültsége! A $400\unit{kV}$ a vezeték és a föld (illetve két vezeték) között mérhető, ez jut a vezeték végén a transzformátorra. A vezeték két <em>vége</em> között csak az $I R$ esik. Az előző példában $(400\unit{kV})^2/10\unit{\Omega} = 16\,000\unit{MW}$ jönne ki: többszöröse az átküldött teljesítménynek, ami nyilván képtelenség. Biztosan helyes a $P_\text{v} = I^2 R$, mert a vezetéken végig ugyanaz az $I = P/U$ áram folyik, mint a vezeték végén lévő transzformátor primer tekercsében.</p>
+</div>
+
+<p>Miért nem szállítunk még nagyobb feszültségen? Mert a nagyon nagy feszültség a levegőn is átüthet, és a vezeték körül a levegő sistergő, energiát fogyasztó koronakisülésbe kezd. A vezetékeket egyre messzebb kell tartani egymástól és a talajtól, ezért magasabb oszlopok és hosszabb szigetelőláncok kellenek. A hazai alaphálózat ezért $400\unit{kV}$-os és $220\unit{kV}$-os. Az Albertirsáról Ukrajna felé tartó távvezeték $750\unit{kV}$-os, mert ott nagy teljesítményt kell nagy távolságra vinni. Az erőművek generátorai néhány tíz kilovoltot adnak, ezt transzformátorok emelik fel. A fogyasztók közelében több lépésben csökkentik: $120\unit{kV}$, majd $10$–$35\unit{kV}$, végül az utcai transzformátorban $230\unit{V}$ (9. ábra).</p>
+
+<figure class="fig" id="f-lanc"><figcaption>9. ábra. Az energia útja az erőműtől a konnektorig. A két egymásba érő kör a transzformátor jele (fel: feltranszformálás, le: letranszformálás). A feszültségek a hazai hálózat szokásos értékei, az áramerősségek egy $500\unit{MW}$-os erőműre vonatkoznak (lásd az előző példát). A távvezetéken a nagy feszültség miatt kicsi az áram, ezért kicsi a veszteség.</figcaption></figure>
+<script>
+Fig.make('#f-lanc', { x: [-0.3, 13.7], y: [0.25, 5.75], width: 560 }, f => {
+  const y1 = 4.6, y2 = 1.6, rt = 0.38;
+  const trafo = (c, lab) => {
+    f.circle([c[0] - 0.27, c[1]], rt, { width: 1.8, fill: 'fill' });
+    f.circle([c[0] + 0.27, c[1]], rt, { width: 1.8 });
+    f.text([c[0], c[1] + rt], '\\text{' + lab + '}', { anchor: 'n', offset: 3, size: 12, color: 'muted' });
+  };
+  const seg = (a, b, up, down, col) => {
+    f.line(a, b, { width: col ? 3 : 2, color: col || 'fg' });
+    const m = Fig.V.mid(a, b);
+    if (up) f.text(m, up, { anchor: 'n', offset: 4, size: 14, color: col || 'fg' });
+    if (down) f.text(m, down, { anchor: 's', offset: 4, size: 13, color: 'blue' });
+  };
+  // erőmű
+  f.circle([0.9, y1], 0.6, { width: 2 });
+  f.text([0.9, y1], '\\mathrm{G}', { size: 16 });
+  f.text([0.9, y1 - 0.6], '\\text{erőmű}', { anchor: 's', offset: 3, size: 13 });
+  seg([1.5, y1], [3.65, y1], '20\\,\\mathrm{kV}', '25\\,000\\,\\mathrm{A}');
+  trafo([4.3, y1], 'fel');
+  seg([4.95, y1], [10.25, y1], '\\text{távvezeték: } 400\\,\\mathrm{kV}', '1250\\,\\mathrm{A}', 'red');
+  trafo([10.9, y1], 'le');
+  f.polyline([[11.55, y1], [12.8, y1], [12.8, y2], [11.55, y2]], { width: 2 });
+  f.text([12.8, (y1 + y2) / 2], '120\\,\\mathrm{kV}', { anchor: 'w', offset: 5, size: 14 });
+  trafo([10.9, y2], 'le');
+  seg([10.25, y2], [6.35, y2], '10\\text{–}35\\,\\mathrm{kV}');
+  trafo([5.7, y2], 'le');
+  f.text([5.7, y2 - rt], '\\text{utcai}', { anchor: 's', offset: 3, size: 12, color: 'muted' });
+  seg([5.05, y2], [1.7, y2], '230\\,\\mathrm{V}');
+  // ház
+  f.rect([0.5, y2 - 0.5], 1.2, 0.95, { width: 1.8, fill: 'orange', fillOpacity: 0.15 });
+  f.polygon([[0.32, y2 + 0.45], [1.1, y2 + 1.1], [1.88, y2 + 0.45]], { width: 1.8, fill: 'red', fillOpacity: 0.2 });
+  f.text([1.1, y2 - 0.5], '\\text{otthon}', { anchor: 's', offset: 3, size: 13 });
+});
+</script>
+
+<div class="box caution">
+<p>A távvezetékek feszültsége nemcsak érintésre, hanem megközelítéskor is életveszélyes: a nagyfeszültség méterekről is átüthet. Ne mássz villanyoszlopra, ne eregess sárkányt vagy drónt vezeték közelében! A leszakadt vezetéktől maradj legalább $20$ méterre, és értesítsd az áramszolgáltatót.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Tekercs és kondenzátor váltakozó áramú körben</h2>
+<p>Eddig csak ellenállásokat kapcsoltunk váltakozó feszültségre. A tekercs és a kondenzátor egészen másként viselkedik egyenáramnál és váltakozó áramnál. Ezt egy izzóval mutathatjuk meg.</p>
+
+<div class="box experiment" data-title="Izzó tekerccsel és kondenzátorral">
+<p>Kapcsoljunk egy $12\unit{V}$-os izzót sorosan egy sok menetes tekerccsel, majd egy kondenzátorral. Az áramforrás egyszer $12\unit{V}$ egyenfeszültség, egyszer $12\unit{V}$ effektív értékű váltakozó feszültség (egy változtatható frekvenciájú jelgenerátorról, erősítővel).</p>
+<ul>
+  <li><strong>Tekercs, egyenfeszültség:</strong> az izzó majdnem teljes fénnyel világít; a tekercs ellenállása kicsi.</li>
+  <li><strong>Tekercs, váltakozó feszültség:</strong> az izzó halványabb. Ha vasmagot tolunk a tekercsbe, még halványabb lesz, akár ki is alszik. Nagyobb frekvencián is halványabb.</li>
+  <li><strong>Kondenzátor, egyenfeszültség:</strong> az izzó a bekapcsoláskor legfeljebb egy pillanatra felvillan, aztán sötét marad.</li>
+  <li><strong>Kondenzátor, váltakozó feszültség:</strong> az izzó világít! Nagyobb kapacitású kondenzátorral és nagyobb frekvencián fényesebben.</li>
+</ul>
+</div>
+
+<figure class="fig" id="f-izzo"><figcaption>10. ábra. Az izzó soros kapcsolásban egy tekerccsel (vasmag nélkül vagy vasmaggal) vagy egy kondenzátorral. A sárga folt mérete az izzó teljesítményét jelzi ahhoz képest, amikor az izzó egyedül kapna $12\unit{V}$-ot. (A számok egy elképzelt, de valószerű kísérletből valók: izzó $40\unit{\Omega}$, tekercs $2\unit{\Omega}$, kondenzátor $50\unit{\mu F}$.) Váltakozó feszültségen a frekvenciát is változtathatod.</figcaption></figure>
+<script>
+Fig.make('#f-izzo', { x: [-4.5, 4.5], y: [-2.75, 3.15], width: 480,
+  params: { src: { min: 0, max: 1, value: 1, step: 1, label: '\\text{forrás}', format: v => v ? 'váltakozó' : 'egyen' },
+            el: { min: 0, max: 2, value: 1, step: 1, label: '\\text{elem}', format: v => ['tekercs', 'tekercs + vasmag', 'kondenzátor'][v] },
+            fr: { min: 10, max: 200, value: 50, step: 10, label: 'f', unit: 'Hz' } } }, (f, p) => {
+  const Rl = 40, w = 2 * Math.PI * p.fr;
+  let rel;   // az izzó teljesítménye az egyedül 12 V-ra kapcsolt izzóéhoz képest
+  if (p.el < 2) {
+    const L = p.el ? 1.0 : 0.1, X = p.src ? w * L : 0;
+    rel = Rl * Rl / (Math.pow(Rl + 2, 2) + X * X);
+  } else {
+    rel = p.src ? Rl * Rl / (Rl * Rl + Math.pow(1 / (w * 50e-6), 2)) : 0;
+  }
+  const L0 = [-3.2, -1.9], T0 = [-3.2, 1.9], T1 = [3.2, 1.9], B1 = [3.2, -1.9];
+  if (p.src) f.source([-3.2, -1.9], [-3.2, 1.9]);
+  else f.battery([-3.2, 1.9], [-3.2, -1.9]);
+  f.text([-3.2, 0], p.src ? '12\\,\\mathrm{V}\\;\\sim' : '12\\,\\mathrm{V}', { anchor: 'e', offset: 22, size: 14 });
+  f.wire([T0, [-1.3, 1.9]]);
+  if (p.el < 2) {
+    f.inductor([-1.3, 1.9], [1.3, 1.9], { len: 2.2, loops: 5 });
+    if (p.el) { f.line([-1.1, 2.36], [1.1, 2.36], { width: 2.2 }); f.line([-1.1, 2.53], [1.1, 2.53], { width: 2.2 }); }
+    f.text([0, 1.9], p.el ? '\\text{vasmaggal}' : '\\text{tekercs}', { anchor: 's', offset: 12, size: 13 });
+  } else {
+    f.capacitor([-1.3, 1.9], [1.3, 1.9]);
+    f.text([0, 1.9], 'C', { anchor: 'n', offset: 16, size: 14 });
+  }
+  f.wire([[1.3, 1.9], T1]);
+  if (rel > 0.003) f.circle([3.2, 0], 0.25 + 1.0 * Math.sqrt(rel), { color: 'none', fill: 'yellow', fillOpacity: 0.3 + 0.3 * rel });
+  f.lamp([3.2, 1.9], [3.2, -1.9]);
+  f.wire([B1, L0]);
+  f.text([0, -1.9], '\\text{izzó: } ' + hu(100 * rel, 0) + '\\,\\%', { anchor: 's', offset: 12, size: 15, bg: true });
+  f.text([3.2, 0], '\\text{izzó}', { anchor: 'w', offset: 18, size: 13 });
+});
+</script>
+
+<p>Hogyan magyarázhatjuk ezt?</p>
+<ul>
+  <li><strong>A tekercs</strong> az <a href="L2-elek-06-elektromagneses-indukcio.html">önindukció</a> miatt akadályozza az áram <em>változását</em>. Egyenáramnál az áram nem változik, ezért a tekercs csak a huzal kis ellenállásával hat. Váltakozó áramnál viszont az áram folyton változik. A tekercsben indukálódó feszültség ilyenkor szembeszegül a forrás feszültségével, és az izzóra kevesebb jut. A vasmag sokszorosára növeli a fluxust, és ezzel az önindukciót. Nagyobb frekvencián az áram gyorsabban változik, ezért a tekercs is jobban „fékez”.</li>
+  <li><strong>A kondenzátor</strong> lemezei között szigetelő van, azon töltés nem halad át. Egyenfeszültségnél a kondenzátor <a href="L2-elek-03-kondenzator.html">feltöltődik</a> ($Q = C U$), és az áram megszűnik. Váltakozó feszültségnél azonban a kondenzátort a forrás folyton feltölti, kisüti, majd ellenkező előjellel újra feltölti. A töltés a vezetékekben és az izzón keresztül ide-oda áramlik, és ez az áram világítja meg az izzót. Nagyobb kapacitásnál minden feltöltéskor több töltés áramlik. Nagyobb frekvencián ugyanez a töltés rövidebb idő alatt mozog, így nagyobb az áram.</li>
+</ul>
+
+<div class="box note">
+<p><strong>Energiát nem fogyasztanak.</strong> Az ideális tekercs és kondenzátor nem melegszik. Negyed periódusig energiát vesz fel a forrástól, és a tekercs a mágneses, a kondenzátor az elektromos mezőjében tárolja. A következő negyed periódusban ezt visszaadja. Átlagosan tehát nem fogyaszt energiát, mégis korlátozza az áramot. Ilyen körben az áram és a feszültség nem egyszerre éri el a csúcsát, és az átlagos teljesítmény kisebb, mint $U_\text{eff}\cdot I_\text{eff}$. Ezt a <a href="../L3/L3-elek-08-valtakozo-aram.html">váltakozó áramú körökről szóló leckében</a> számoljuk ki. A hangszórók frekvenciaváltójában éppen ezt használják ki: a tekercs a mély hangokat engedi át, a kondenzátor a magasakat.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Versenyrész (nem kötelező)</h2>
+<p>A következő feladatok a Mikola-verseny és a KöMaL könnyebb fizikafeladatainak stílusában készültek, és csak az eddig tanultakat használják.</p>
+
+<div class="box example" data-title="A hajszárító két fokozata">
+<p>Sok hajszárító „fél” fokozatán egy elektronikus alkatrész csak a pozitív félperiódusokban engedi át az áramot, a negatív félperiódusokban a kör szakadásként viselkedik. Teljes fokozaton a hajszárító $1800\unit{W}$-os a $230\unit{V}$-os hálózaton. Mekkora a teljesítménye fél fokozaton, és mekkora a fűtőszálon lévő feszültség effektív értéke? (A fűtőszál ellenállását tekintsük állandónak.)</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>A pozitív félperiódusban a pillanatnyi teljesítmény ugyanaz, mint teljes fokozaton, a negatívban nulla. Az átlag tehát a fele: $\overline P = 900\unit{W}$.</p>
+<p>Az effektív érték definíció szerint az az egyenfeszültség, amely ugyanezt az átlagos teljesítményt adja: $U_\text{eff}^2/R = \frac12\cdot (230\unit{V})^2/R$, így</p>
+$$U_\text{eff} = \frac{230\unit{V}}{\sqrt2} \approx 163\unit{V} = \frac{U_0}{2}.$$
+<p>Ez a jel nem szinuszos, ezért az effektív értéke nem $U_0/\sqrt2$, hanem $U_0/2$ (itt $U_0 = 325\unit{V}$). Ha a „felére csökkent” teljesítmény miatt a feszültség effektív értékét is a felére tippelnénk, tévednénk. A teljesítmény a feszültség négyzetével arányos, ezért feleakkora teljesítményhez $\sqrt2$-ed rész feszültség tartozik.</p>
+</details>
+</div>
+
+<div class="box example" data-title="Falu a távvezeték végén">
+<p>Egy falu $400\unit{kW}$ teljesítményt használ. Az energiát egy $10\unit{kV}$-os vezeték szállítja, amelynek ellenállása $4{,}0\unit{\Omega}$. A falu szélén egy ideális transzformátor csökkenti a feszültséget $10\unit{kV}$-ról $400\unit{V}$-ra. Mekkora az áram a vezetékben és a transzformátor szekunder oldalán? Mekkora feszültséget kell az erőmű felőli végen biztosítani, és mekkora a szállítás hatásfoka?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>A transzformátor primer oldalán $10\unit{kV}$ és $400\unit{kW}$ van, így a vezeték árama $I_1 = \dfrac{400\cdot 10^3\unit{W}}{10\cdot 10^3\unit{V}} = 40\unit{A}$. A szekunder áram az áttétellel: $I_2 = I_1\cdot\dfrac{10\,000}{400} = 1000\unit{A}$ (ellenőrzés: $400\unit{V}\cdot 1000\unit{A} = 400\unit{kW}$ ✓).</p>
+<p>A vezetéken eső feszültség $I_1 R = 40\unit{A}\cdot 4{,}0\unit{\Omega} = 160\unit{V}$. Az erőmű felőli végen tehát $10\,160\unit{V}$ kell. A veszteség és a hatásfok:</p>
+$$\begin{aligned} P_\text{v} &amp;= I_1^2 R = 1600\unit{A^2}\cdot 4{,}0\unit{\Omega} = 6{,}4\unit{kW},\\ \eta &amp;= \frac{400\unit{kW}}{406{,}4\unit{kW}} \approx 98{,}4\%. \end{aligned}$$
+<p>Ha ugyanezt $400\unit{V}$-on szállítanák, $1000\unit{A}$ folyna a vezetékben, $I R = 4000\unit{V}$ esne rajta, és ez több a $400\unit{V}$-nál. Transzformátor nélkül tehát nem is lehetne a falut ellátni.</p>
+</details>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Generátor:</strong> a homogén mezőben $\omega$ szögsebességgel forgó $N$ menetes keret fluxusa $\Phi = BA\cos\omega t$, feszültsége $U(t) = U_0\sin\omega t$, ahol $U_0 = NBA\omega$. A feszültség akkor a legnagyobb, amikor a fluxus nulla (és a leggyorsabban változik).</li>
+  <li><strong>A forgó pont vetülete:</strong> az $R$ sugarú körön $\omega$ szögsebességgel forgó pont vízszintes vetülete ($R\cos\omega t$) $-\omega R\sin\omega t$ sebességgel változik.</li>
+  <li><strong>Jellemzők:</strong> $T$ periódusidő, $f = 1/T$ frekvencia, $\omega = 2\pi f$. A hálózat $50\unit{Hz}$-es: $T = 20\unit{ms}$, $\omega \approx 314\unit{1/s}$.</li>
+  <li><strong>Effektív érték:</strong> az az egyenfeszültség (egyenáram), amely ugyanazon az ellenálláson ugyanannyi hőt fejleszt. Szinuszos jelre $U_\text{eff} = U_0/\sqrt2$, $I_\text{eff} = I_0/\sqrt2$, mert $\overline{\sin^2} = \frac12$. A hálózati $230\unit{V}$ effektív érték, a csúcs $325\unit{V}$.</li>
+  <li><strong>Ideális transzformátor:</strong> $\dfrac{U_1}{U_2} = \dfrac{N_1}{N_2}$, $P_1 = P_2$, $\dfrac{I_1}{I_2} = \dfrac{N_2}{N_1}$. A primer áramot a fogyasztó szabja meg. Egyenfeszültségen nem működik.</li>
+  <li><strong>Távvezeték:</strong> $P_\text{v} = I^2 R = \dfrac{P^2R}{U^2}$, a veszteség aránya $\dfrac{PR}{U^2}$. Tízszer nagyobb feszültség századannyi veszteséget jelent.</li>
+  <li><strong>Tekercs és kondenzátor:</strong> a tekercs a váltakozó áramot korlátozza (jobban vasmaggal és nagyobb frekvencián), az egyenáramot alig. A kondenzátor az egyenáramot nem vezeti, a váltakozó áramot igen (jobban nagyobb kapacitással és frekvencián). Átlagosan egyik sem fogyaszt energiát.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="A hálózati feszültség">
+  <p>A hálózati feszültség effektív értéke $230\unit{V}$, frekvenciája $50\unit{Hz}$. a) Mekkora a csúcsfeszültség? b) Mekkora a periódusidő? c) Másodpercenként hányszor nulla a feszültség?</p>
+  <div class="check" data-answer="325.3" data-tol="0.5%" data-unit="\mathrm{V}" data-label="a)\ U_0 ="></div>
+  <div class="check" data-answer="20" data-tol="0.5%" data-unit="\mathrm{ms}" data-label="b)\ T ="></div>
+  <div class="check" data-answer="100" data-tol="0.5" data-label="c)\ \text{szám:}"></div>
+  <details class="hint"><p>$U_0 = \sqrt2\,U_\text{eff}$. Egy periódus alatt a szinusz kétszer nulla.</p></details>
+  <details class="solution"><p>a) $U_0 = \sqrt2\cdot 230\unit{V} \approx 325{,}3\unit{V}$. b) $T = 1/f = 0{,}02\unit{s} = 20\unit{ms}$. c) Periódusonként kétszer, tehát másodpercenként $2\cdot 50 = 100$-szor.</p></details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="1" data-title="Az amerikai hálózat">
+  <p>Az Egyesült Államokban a hálózati feszültség $120\unit{V}$ effektív értékű és $60\unit{Hz}$-es. Mekkora a csúcsfeszültség, a periódusidő és a körfrekvencia?</p>
+  <div class="check" data-answer="169.7" data-tol="0.5%" data-unit="\mathrm{V}" data-label="U_0 ="></div>
+  <div class="check" data-answer="16.67" data-tol="0.5%" data-unit="\mathrm{ms}" data-label="T ="></div>
+  <div class="check" data-answer="377" data-tol="0.5%" data-unit="\mathrm{1/s}" data-label="\omega ="></div>
+  <details class="hint"><p>$\omega = 2\pi f$.</p></details>
+  <details class="solution"><p>$U_0 = \sqrt2\cdot 120\unit{V} \approx 169{,}7\unit{V}$; $T = \frac{1}{60}\unit{s} \approx 16{,}67\unit{ms}$; $\omega = 2\pi\cdot 60\unit{1/s} \approx 377\unit{1/s}$.</p></details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-title="A vasaló">
+  <p>Egy $230\unit{V}$-os, $2200\unit{W}$-os vasaló működik a hálózaton. Mekkora az áram effektív értéke és csúcsértéke? Mekkora a fűtőszál ellenállása?</p>
+  <div class="check" data-answer="9.565" data-tol="1%" data-unit="\mathrm{A}" data-label="I_\text{eff} ="></div>
+  <div class="check" data-answer="13.53" data-tol="1%" data-unit="\mathrm{A}" data-label="I_0 ="></div>
+  <div class="check" data-answer="24.05" data-tol="1%" data-unit="\Omega" data-label="R ="></div>
+  <details class="hint"><p>A megadott értékek effektív értékek: $\overline P = U_\text{eff} I_\text{eff}$.</p></details>
+  <details class="solution"><p>$I_\text{eff} = \dfrac{2200\unit{W}}{230\unit{V}} \approx 9{,}57\unit{A}$, $I_0 = \sqrt2\cdot 9{,}565\unit{A} \approx 13{,}5\unit{A}$, $R = \dfrac{U_\text{eff}}{I_\text{eff}} = \dfrac{(230\unit{V})^2}{2200\unit{W}} \approx 24{,}0\unit{\Omega}$.</p></details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Generátor tervezése">
+  <p>Egy generátor $250$ menetes, $50\unit{cm^2}$ területű tekercse $0{,}40\unit{T}$ indukciójú mezőben percenként $1500$-at fordul. a) Mekkora a csúcsfeszültség és az effektív feszültség? b) Hogyan változik a csúcsfeszültség és a frekvencia, ha kétszer gyorsabban forgatjuk?</p>
+  <div class="check" data-answer="78.54" data-tol="1%" data-unit="\mathrm{V}" data-label="a)\ U_0 ="></div>
+  <div class="check" data-answer="55.54" data-tol="1%" data-unit="\mathrm{V}" data-label="a)\ U_\text{eff} ="></div>
+  <details class="hint"><p>$1500$ fordulat percenként $25$ fordulat másodpercenként; $\omega = 2\pi\cdot 25\unit{1/s}$. $A = 50\unit{cm^2} = 5{,}0\cdot 10^{-3}\unit{m^2}$.</p></details>
+  <details class="solution"><p>a) $\omega = 2\pi\cdot 25\unit{1/s} \approx 157{,}1\unit{1/s}$, $U_0 = N B A\omega = 250\cdot 0{,}40\cdot 5{,}0\cdot 10^{-3}\cdot 157{,}1\unit{V} \approx 78{,}5\unit{V}$, $U_\text{eff} = U_0/\sqrt2 \approx 55{,}5\unit{V}$. b) $U_0 \propto \omega$, ezért a csúcsfeszültség is kétszeres lesz ($157\unit{V}$), és a frekvencia is $25\unit{Hz}$-ről $50\unit{Hz}$-re nő. A generátor feszültsége és frekvenciája tehát nem állítható be egymástól függetlenül a fordulatszámmal. Ezért kell az erőművi generátorokat pontosan állandó fordulatszámon tartani.</p></details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="2" data-title="Hegesztőtranszformátor">
+  <p>Egy hegesztőtranszformátor primer tekercse $400$, szekunder tekercse $20$ menetes, és a $230\unit{V}$-os hálózatra kapcsoljuk. Hegesztéskor a szekunder áram $160\unit{A}$. Mekkora a szekunder feszültség és a primer áram (ideális transzformátor)?</p>
+  <div class="check" data-answer="11.5" data-tol="1%" data-unit="\mathrm{V}" data-label="U_2 ="></div>
+  <div class="check" data-answer="8" data-tol="1%" data-unit="\mathrm{A}" data-label="I_1 ="></div>
+  <details class="hint"><p>A feszültség a menetszámmal egyenesen, az áram fordítottan arányos.</p></details>
+  <details class="solution"><p>$U_2 = 230\unit{V}\cdot\frac{20}{400} = 11{,}5\unit{V}$, $I_1 = 160\unit{A}\cdot\frac{20}{400} = 8{,}0\unit{A}$. Ellenőrzés: $230\cdot 8{,}0 = 11{,}5\cdot 160 = 1840\unit{W}$ ✓. A kis feszültség és a nagy áram éppen a hegesztéshez kell: a nagy áram Joule-hője olvasztja meg a fémet.</p></details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="2" data-title="Csengőtranszformátor">
+  <p>Egy csengőtranszformátor a $230\unit{V}$-ot $8{,}0\unit{V}$-ra csökkenti, a szekunder tekercse $56$ menetes. Hány menetes a primer tekercs?</p>
+  <div class="check" data-answer="1610" data-tol="0.5%" data-label="N_1 ="></div>
+  <details class="hint"><p>$N_1 = N_2\cdot U_1/U_2$.</p></details>
+  <details class="solution"><p>$N_1 = 56\cdot\dfrac{230\unit{V}}{8{,}0\unit{V}} = 1610$ menet.</p></details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="3" data-title="Valódi transzformátor">
+  <p>Egy $230\unit{V}$-ról működő transzformátor szekunder oldalán $24\unit{V}$ feszültségen $480\unit{W}$ teljesítményt veszünk ki. A transzformátor hatásfoka $96\%$. Mekkora a szekunder áram, a felvett teljesítmény és a primer áram? Mennyi hő fejlődik benne percenként?</p>
+  <div class="check" data-answer="20" data-tol="1%" data-unit="\mathrm{A}" data-label="I_2 ="></div>
+  <div class="check" data-answer="500" data-tol="1%" data-unit="\mathrm{W}" data-label="P_1 ="></div>
+  <div class="check" data-answer="2.174" data-tol="1%" data-unit="\mathrm{A}" data-label="I_1 ="></div>
+  <div class="check" data-answer="1200" data-tol="1%" data-unit="\mathrm{J}" data-label="Q ="></div>
+  <details class="hint"><p>$P_2 = \eta P_1$, és a primer oldalon $P_1 = U_1 I_1$.</p></details>
+  <details class="solution"><p>$I_2 = \dfrac{480\unit{W}}{24\unit{V}} = 20\unit{A}$, $P_1 = \dfrac{480\unit{W}}{0{,}96} = 500\unit{W}$, $I_1 = \dfrac{500\unit{W}}{230\unit{V}} \approx 2{,}17\unit{A}$. A veszteség $500 - 480 = 20\unit{W}$, percenként $Q = 20\unit{W}\cdot 60\unit{s} = 1200\unit{J}$ hő. Ideális transzformátornál $I_1$ csak $480/230 \approx 2{,}09\unit{A}$ volna.</p></details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="3" data-title="Melyik feszültségen?">
+  <p>$100\unit{kW}$ teljesítményt kell átvinni egy $2{,}0\unit{\Omega}$ ellenállású vezetéken. Mekkora a veszteség, ha a szállítás feszültsége a) $1{,}0\unit{kV}$, b) $10\unit{kV}$?</p>
+  <div class="check" data-answer="20" data-tol="1%" data-unit="\mathrm{kW}" data-label="a)\ P_\text{v} ="></div>
+  <div class="check" data-answer="200" data-tol="1%" data-unit="\mathrm{W}" data-label="b)\ P_\text{v} ="></div>
+  <details class="hint"><p>Először az áramot számold ki: $I = P/U$. Utána $P_\text{v} = I^2 R$.</p></details>
+  <details class="solution"><p>a) $I = \dfrac{100\,000\unit{W}}{1000\unit{V}} = 100\unit{A}$, $P_\text{v} = (100\unit{A})^2\cdot 2{,}0\unit{\Omega} = 20\unit{kW}$, ez a teljesítmény $20\%$-a. b) $I = 10\unit{A}$, $P_\text{v} = 100\cdot 2{,}0\unit{W} = 200\unit{W}$, csak $0{,}2\%$. Tízszeres feszültség, századrész veszteség.</p></details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="3" data-title="Mikor éri el először?">
+  <p>A hálózati feszültség ($230\unit{V}$, $50\unit{Hz}$) egy nulla-átmenet után pozitív irányba nő. Mennyi idő múlva éri el először a $230\unit{V}$ pillanatnyi értéket? És a csúcsértéket?</p>
+  <div class="check" data-answer="2.5" data-tol="1%" data-unit="\mathrm{ms}" data-label="t_1 ="></div>
+  <div class="check" data-answer="5" data-tol="1%" data-unit="\mathrm{ms}" data-label="t_2 ="></div>
+  <details class="hint"><p>$325\unit{V}\cdot\sin\omega t = 230\unit{V}$, vagyis $\sin\omega t = 1/\sqrt2$. Melyik a legkisebb ilyen pozitív szög radiánban?</p></details>
+  <details class="solution"><p>$\sin\omega t = \dfrac{230}{230\sqrt2} = \dfrac{1}{\sqrt2}$, a legkisebb pozitív megoldás $\omega t = \dfrac{\pi}{4}$. Így $t_1 = \dfrac{\pi/4}{100\pi\unit{1/s}} = 0{,}0025\unit{s} = 2{,}5\unit{ms}$, a periódus nyolcada. A csúcsot $\omega t = \pi/2$-nél, $t_2 = 5\unit{ms}$-kor (negyed periódusnál) éri el.</p></details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="3" data-title="Izzók a kísérletben">
+  <p>Egy izzó sorosan egy kondenzátorral, egy másik ugyanilyen izzó sorosan egy tekerccsel ugyanarra a váltakozó feszültségű forrásra van kapcsolva, és a két izzó egyformán világít. Mi történik a két izzóval, ha a) növeljük a frekvenciát, b) vasmagot tolunk a tekercsbe, c) a forrást ugyanekkora egyenfeszültségű forrásra cseréljük?</p>
+  <details class="hint"><p>A tekercs annál jobban korlátozza az áramot, minél gyorsabban változik az áram. A kondenzátoron annál nagyobb áram folyik, minél gyakrabban töltődik át.</p></details>
+  <details class="solution"><p>a) A kondenzátoros izzó fényesebb, a tekercses halványabb lesz. b) A tekercses izzó elhalványul (a vasmag sokszorosára növeli az önindukciót), a kondenzátoros nem változik. c) A kondenzátoros izzó (a bekapcsolási felvillanás után) kialszik, mert a feltöltött kondenzátoron nem folyik áram. A tekercses izzó fényesebb lesz, mert egyenáramnál csak a tekercs kis ellenállása korlátozza az áramot.</p></details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="4" data-title="Mekkora feszültség kell?">
+  <p>Egy erőműből $300\unit{MW}$ teljesítményt kell elszállítani egy $12\unit{\Omega}$ ellenállású vezetéken úgy, hogy a veszteség legfeljebb $2\%$ legyen. Legalább mekkora feszültség kell? Melyik szabványos feszültséget választanád: $120$, $220$, $400$ vagy $750\unit{kV}$?</p>
+  <div class="check" data-answer="424.3" data-tol="1%" data-unit="\mathrm{kV}" data-label="U_\text{min} ="></div>
+  <details class="hint"><p>$\dfrac{P_\text{v}}{P} = \dfrac{P R}{U^2} \le 0{,}02$; fejezd ki $U$-t.</p></details>
+  <details class="solution"><p>$U^2 \ge \dfrac{P R}{0{,}02} = \dfrac{300\cdot 10^6\cdot 12}{0{,}02}\unit{V^2} = 1{,}8\cdot 10^{11}\unit{V^2}$, így $U \ge \sqrt{1{,}8\cdot 10^{11}}\unit{V} \approx 4{,}24\cdot 10^5\unit{V} = 424\unit{kV}$. A $400\unit{kV}$ éppen nem elég: ott a veszteség $\dfrac{300\cdot 10^6\cdot 12}{(4\cdot 10^5)^2} = 2{,}25\%$. A $750\unit{kV}$ kell, vagy egy második, párhuzamos vezeték (ami az ellenállást felezi).</p></details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="4" data-title="Lassabban forgó dinamó">
+  <p>Egy kerékpárdinamó feszültsége a <a href="#f-keret">generátorhoz</a> hasonlóan arányos a forgás szögsebességével. $18\unit{km/h}$-nál a lámpára $6{,}0\unit{V}$ effektív feszültség jut, és a lámpa $2{,}4\unit{W}$-os. Mekkora a lámpa teljesítménye és a feszültség frekvenciája $9\unit{km/h}$-nál, ha $18\unit{km/h}$-nál a frekvencia $40\unit{Hz}$? (A lámpa ellenállását tekintsük állandónak.)</p>
+  <div class="check" data-answer="0.6" data-tol="1%" data-unit="\mathrm{W}" data-label="P ="></div>
+  <div class="check" data-answer="20" data-tol="1%" data-unit="\mathrm{Hz}" data-label="f ="></div>
+  <details class="hint"><p>A sebesség felére csökken: a szögsebesség, a feszültség és a frekvencia is felére. A teljesítmény $U^2/R$.</p></details>
+  <details class="solution"><p>Fele akkora sebességnél a dinamó kereke fele akkora szögsebességgel forog. A feszültség és a frekvencia is a felére csökken: $U_\text{eff} = 3{,}0\unit{V}$, $f = 20\unit{Hz}$. A teljesítmény a feszültség négyzetével arányos, tehát negyedére csökken: $P = 2{,}4\unit{W}/4 = 0{,}6\unit{W}$. (Ellenőrzés: $R = 6^2/2{,}4 = 15\unit{\Omega}$, $3^2/15 = 0{,}6\unit{W}$ ✓.) Lassan tekerve ezért pislákol és halvány a lámpa.</p></details>
+</div>
+
+<div class="exercise" data-key="13" data-difficulty="5" data-title="Versenyfeladat: négyszögjel">
+  <p>Egy elektronikus áramforrás (inverter) „négyszögjelet” ad: a feszültség $10\unit{ms}$-ig $+U_0$, majd $10\unit{ms}$-ig $-U_0$, és így tovább. a) Mekkora az effektív értéke? b) Mekkora legyen $U_0$, hogy egy fűtőszál ugyanannyit melegedjen, mint a $230\unit{V}$-os szinuszos hálózaton? c) Hányszorosa ennek a hálózati csúcsfeszültség?</p>
+  <div class="check" data-answer="230" data-tol="0.5%" data-unit="\mathrm{V}" data-label="b)\ U_0 ="></div>
+  <div class="check" data-answer="1.414" data-tol="0.5%" data-label="c)\ \text{arány:}"></div>
+  <details class="hint"><p>A pillanatnyi teljesítmény $U^2/R$, és $(+U_0)^2 = (-U_0)^2$.</p></details>
+  <details class="solution"><p>a) A teljesítmény minden pillanatban $U_0^2/R$, mert a négyzetben az előjel nem számít. Ez állandó, tehát az átlaga is ennyi, és $U_\text{eff} = U_0$. b) $U_0 = 230\unit{V}$. c) A szinuszos hálózat csúcsa $325\unit{V}$, ez $\sqrt2 \approx 1{,}41$-szerese a négyszögjel csúcsának. Ugyanakkora fűtéshez a szinuszos jelnek nagyobb csúcs kell, mert ideje nagy részében a csúcsánál kisebb.</p></details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

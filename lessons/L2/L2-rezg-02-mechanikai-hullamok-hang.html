@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mechanikai hullámok és a hang</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Hang felhangokkal (WebAudio): amps[i] az (i+1)-edik harmonikus amplitúdója; kb. 1 s, halkan.
+window.playMix = (amps, f0 = 220) => {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ac = window._mixAC = window._mixAC || new AC();
+    if (ac.state === 'suspended') ac.resume();
+    const real = new Float32Array(amps.length + 1), imag = new Float32Array(amps.length + 1);
+    amps.forEach((a, i) => { imag[i + 1] = a; });
+    const osc = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime;
+    osc.setPeriodicWave(ac.createPeriodicWave(real, imag));
+    osc.frequency.value = f0;
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(0.18, t0 + 0.03);
+    g.gain.setValueAtTime(0.18, t0 + 0.9);
+    g.gain.linearRampToValueAtTime(0, t0 + 1);
+    osc.connect(g).connect(ac.destination);
+    osc.start(t0); osc.stop(t0 + 1.05);
+  } catch (e) { console.warn('hang: ' + e.message); }
+};
+</script>
+</head>
+<body data-lesson="L2-rezg-02-mechanikai-hullamok-hang">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Ami továbbhalad, és ami helyben marad</h2>
+<p>Dobj egy követ a tóba: körkörös hullámok futnak szét. A víz felszínén úszó falevél azonban nem utazik el velük, csak fel-le billeg. A stadionban a „mexikói hullám” körbefut a lelátón, pedig minden néző a saját helyén áll fel és ül le. A <a href="../L1/L1-rezg-01-rezges-hang.html">hangról</a> pedig már tudod, hogy a levegő részecskéi a saját helyük körül rezegnek, és csak a sűrűsödések és ritkulások haladnak tova.</p>
+<p>Ebben a leckében a hullámokat a <a href="L2-rezg-01-harmonikus-rezges.html">harmonikus rezgés</a> nyelvén írjuk le. Megtanuljuk, mi a hullámhossz, és miért $c = \lambda\cdot f$; megnézzük, mi történik, ha két hullám találkozik vagy egy hullám akadályba ütközik; végül megértjük, miért csak bizonyos hangokat ad egy gitárhúr vagy egy síp, és mit jelent a decibel.</p>
+
+<div class="box def" data-title="Mechanikai hullám">
+<p>A <strong>mechanikai hullám</strong> egy rezgésállapot (zavar) terjedése egy rugalmas közegben: a közeg egy pontjának rezgése a szomszédos pontokat is rezgésbe hozza, azok a következőket, és így tovább. <strong>A hullámmal energia terjed, anyag nem:</strong> a közeg részecskéi csak az egyensúlyi helyzetük körül rezegnek.</p>
+</div>
+<p>Hogy a hullám energiát visz, azt a tengerparti hullámtörés vagy az ablakot megrezegtető hangrobbanás mutatja. Mivel a hullámhoz közeg kell, légüres térben mechanikai hullám nem terjed – ezt a <a href="../L1/L1-rezg-01-rezges-hang.html">búra alatti csengővel</a> már láttuk.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Kétféle hullám: transzverzális és longitudinális</h2>
+<p>Feszíts ki egy hosszú kötelet, és a végét rázd fel-le: a kötélen hullám fut végig, a kötél pontjai pedig <em>a terjedési irányra merőlegesen</em> mozognak. Egy hosszú, laza rugón („slinky”) másképp is kelthetünk hullámot: ha a végét a rugó tengelye mentén előre-hátra mozgatjuk, sűrűsödések és ritkulások futnak végig rajta, a menetek pedig <em>a terjedés irányában</em> rezegnek.</p>
+
+<figure class="fig" id="f-kotel"><figcaption>1. ábra. Transzverzális hullám a kötélen. A bal végét a kéz harmonikus rezgésben mozgatja fel-le ($T = 2\unit{s}$). Indítsd el az animációt! A zavar egyenletes sebességgel halad jobbra, a piros pont viszont csak fel-le mozog a saját helye körül (a nyíl és a két piros szaggatott vonal a mozgásának két szélső helyzetét mutatja).</figcaption></figure>
+<script>
+Fig.make('#f-kotel', { x: [-0.9, 12.5], y: [-1.45, 1.75], width: 600, share: 'ketfele',
+  params: { t: { min: 0, max: 6, value: 2.5, step: 0.01, label: 't', unit: 's', animate: true, speed: 0.5, format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const T = 2, lam = 6, c = lam / T, A = 0.85;
+  const y = x => (x <= c * p.t ? A * Math.sin(2 * Math.PI * (p.t / T - x / lam)) : 0);
+  f.line([0, 0], [12.2, 0], { color: 'grid', width: 1, dash: '4 4' });
+  const pts = [];
+  for (let i = 0; i <= 244; i++) { const x = i * 0.05; pts.push([x, y(x)]); }
+  f.polyline(pts, { color: 'brown', width: 2.4 });
+  for (let x = 0.5; x <= 12.01; x += 0.5) if (Math.abs(x - 6) > 0.01) f.point([x, y(x)], { r: 3, color: 'brown' });
+  f.line([5.75, A], [6.85, A], { color: 'red', width: 1, dash: '3 3', opacity: 0.6 });
+  f.line([5.75, -A], [6.85, -A], { color: 'red', width: 1, dash: '3 3', opacity: 0.6 });
+  f.arrow([6.6, -A], [6.6, A], { double: true, color: 'red', width: 1.4, head: 7, opacity: 0.8 });
+  f.point([6, y(6)], { r: 5.5, color: 'red' });
+  f.rect([-0.55, y(0) - 0.25], 0.5, 0.5, { fill: 'orange', fillOpacity: 0.5, width: 1.4 });
+  f.arrow([8.6, 1.4], [11.6, 1.4], { color: 'blue', width: 2, label: 'c', at: 'end', labelAt: 'e' });
+  f.text([-0.6, 1.4], '\\text{kötél}', { anchor: 'e', color: 'muted' });
+});
+</script>
+
+<figure class="fig" id="f-rugo"><figcaption>2. ábra. Longitudinális hullám a rugón (a függőleges vonalak a menetek), ugyanazzal az időcsúszkával. A bal oldali lemez a rugó tengelye mentén rezeg. A sűrűsödések és ritkulások jobbra haladnak, a piros menet csak előre-hátra mozog a saját helye körül.</figcaption></figure>
+<script>
+Fig.make('#f-rugo', { x: [-0.9, 12.5], y: [-1.75, 1.75], width: 600, height: 200, share: 'ketfele' }, (f, p) => {
+  const T = 2, lam = 6, c = lam / T, a = 0.6, front = c * p.t;
+  const xi = x0 => (x0 <= front ? a * Math.sin(2 * Math.PI * (p.t / T - x0 / lam)) : 0);
+  f.line([xi(0), -0.85], [xi(0), 0.85], { width: 5, color: 'orange' });
+  for (let x0 = 0.5; x0 <= 12.01; x0 += 0.5) {
+    const red = Math.abs(x0 - 6) < 0.01;
+    f.ellipse([x0 + xi(x0), 0], 0.08, 0.8, { color: red ? 'red' : 'teal', width: red ? 3 : 1.8 });
+  }
+  f.arrow([6 - a, -1.3], [6 + a, -1.3], { double: true, color: 'red', width: 1.2, head: 7, opacity: 0.7 });
+  // sűrűsödés középpontja: t/T − x/λ = k (egész), ritkulásé: k + 1/2
+  for (let k = -3; k <= 3; k++) {
+    const xs = lam * (p.t / T - k), xr = lam * (p.t / T - k - 0.5);
+    if (xs > 0.9 && xs < Math.min(front, 12) - 0.6) f.text([xs, 0.85], '\\text{sűrűsödés}', { anchor: 'n', size: 14 });
+    if (xr > 0.9 && xr < Math.min(front, 12) - 0.6 && Math.abs(xr - 6) > 1.4) f.text([xr, -0.85], '\\text{ritkulás}', { anchor: 's', size: 14 });
+  }
+});
+</script>
+
+<div class="box def" data-title="Transzverzális és longitudinális hullám">
+<p><strong>Transzverzális</strong> (keresztirányú) a hullám, ha a közeg részecskéi a terjedés irányára <strong>merőlegesen</strong> rezegnek (kötél, húr). <strong>Longitudinális</strong> (hosszanti) a hullám, ha a részecskék a terjedés <strong>irányában</strong> rezegnek; ekkor sűrűsödések és ritkulások haladnak (rugó, hang).</p>
+</div>
+<p>Hol melyik fajta terjedhet? Transzverzális hullámhoz a közegnek ellen kell állnia az elcsúsztatásnak, ez csak <strong>szilárd</strong> testekre igaz. Folyadékban és gázban a rétegek szabadon elcsúszhatnak egymáson, ezért a belsejükben csak <strong>longitudinális</strong> hullám terjed: <strong>a hang levegőben és vízben longitudinális hullám</strong>. Szilárd testben mindkettő létezik; a földrengés hosszanti hulláma gyorsabb, ezért a szeizmográf előbb a hosszanti, később a keresztirányú hullámot jelzi.</p>
+<div class="box note"><p>A vízfelszín hulláma egyik tisztán sem: a vízrészecskék kis köríveken mozognak, egyszerre fel-le és előre-hátra. A hullámkádban mégis jól tanulmányozhatók a hullámok közös tulajdonságai.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Hullámhossz és terjedési sebesség</h2>
+<p>Ha a forrás (például a kötél végét mozgató kéz) $f$ frekvenciájú harmonikus rezgést végez, egy egyenes kötél mentén a közeg minden pontja ugyanilyen frekvenciájú és – veszteség nélkül – ugyanakkora amplitúdójú harmonikus rezgést végez. (Térben szétterjedő hullámnál, például egy hangszóró hangjánál, az amplitúdó a távolsággal csökken – lásd a decibelnél.) A pontok csak abban különböznek, hogy <strong>később kezdik</strong>: a forrástól $x$ távolságra a rezgés $x/c$ idővel késik, ahol $c$ a hullám terjedési sebessége. Ezért a pontok rezgése <strong>fázisban eltolódik</strong> egymáshoz képest.</p>
+<p>Jelölés: a hullám terjedési sebességét $c$-vel jelöljük, hogy ne keverjük a rezgő részecske pillanatnyi sebességével ($v$). Ugyanaz az egyenletes mozgás, mint régen: a hullám $t$ idő alatt $s = c\cdot t$ utat tesz meg.</p>
+
+<div class="box def" data-title="Hullámhossz">
+<p>A <strong>hullámhossz</strong> ($\lambda$, „lambda”) a hullám két legközelebbi, <strong>azonos fázisban rezgő</strong> pontjának távolsága – például két szomszédos hullámhegyé (vagy két szomszédos sűrűsödésé). Mértékegysége a méter.</p>
+</div>
+<p>Kövessünk egy hullámhegyet! Amíg a forrás egy teljes rezgést végez ($T$ idő), a forrásnál új hegy keletkezik, az előző hegy pedig éppen egy hullámhossznyit, $\lambda$-t halad előre. Tehát:</p>
+
+<div class="box law" data-title="A hullám alapösszefüggése">
+$$c = \frac{\lambda}{T} = \lambda\cdot f$$
+<p>A terjedési sebesség a <strong>közegtől</strong> függ (levegőben a hang kb. $340\unit{m/s}$, vízben kb. $1500\unit{m/s}$), a frekvenciát a <strong>forrás</strong> szabja meg. A hullámhossz ebből adódik: $\lambda = c/f$.</p>
+</div>
+
+<figure class="fig" id="f-lambda"><figcaption>3. ábra. A kötél pillanatfelvétele ($c = 2\unit{m/s}$, a kitérés nincs méretarányosan rajzolva). A két kék pont ($x = 2\unit{m}$ és $x = 2\unit{m} + \lambda$) azonos fázisban rezeg: távolságuk éppen $\lambda$. Indítsd el az animációt: amíg a kék pont egy teljes rezgést végez ($T$ idő), a piros hegy az egyik kék ponttól a másikig, vagyis éppen $\lambda$ utat halad. Növeld a frekvenciát: a hegyek sűrűbbek lesznek, de ugyanolyan gyorsan haladnak!</figcaption></figure>
+<script>
+Fig.make('#f-lambda', { x: [-0.9, 14.1], y: [-1.6, 2.3], width: 560,
+  params: { f: { min: 0.25, max: 1, value: 0.5, step: 0.05, label: 'f', format: v => Fig.huText(v, 2) + ' Hz → λ = ' + Fig.huText(2 / v, 1) + ' m' },
+            t: { min: 0, max: 6, value: 2.5, step: 0.01, label: 't', unit: 's', animate: true, speed: 0.5, format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const c = 2, lam = c / p.f, A = 1, x0 = 2, x1 = x0 + lam;
+  const y = x => A * Math.sin(2 * Math.PI * p.f * (p.t - x / c));
+  f.axes({ xticks: 1, xlabel: 'x\\,(\\mathrm{m})', xlabelAt: 'end', ylabel: 'y', yticks: [], xtickLabels: 'bottom', xrange: [0, 12.6], yrange: [-1.35, 1.7] });
+  for (const x of [x0, x1]) f.line([x, -A], [x, 1.3], { color: 'blue', width: 1, dash: '3 3', opacity: 0.6 });
+  f.plot(y, { domain: [0, 12], color: 'brown', width: 2.4 });
+  f.dim([x0, 1.3], [x1, 1.3], '\\lambda', { offset: 0 });
+  // a követett hegy mindig a két kék pont között van (T idő alatt x0-tól x1-ig ér)
+  const xh = x0 + (((c * (p.t - 1 / (4 * p.f)) - x0) % lam) + lam) % lam;
+  f.point([xh, A], { r: 5.5, color: 'red' });
+  for (const x of [x0, x1]) f.point([x, y(x)], { r: 4.5, color: 'blue' });
+});
+</script>
+
+<div class="box warn" data-title="Gyakori hibák">
+<ul>
+  <li>„Nagyobb frekvencián gyorsabban terjed a hullám.” Nem: ugyanabban a közegben minden frekvenciájú hang kb. $340\unit{m/s}$-mal halad (különben egy zenekar hangjai különböző időben érkeznének). Nagyobb frekvenciánál a <em>hullámhossz</em> kisebb.</li>
+  <li>„A közeg részecskéi $c$ sebességgel haladnak.” Nem: a részecskék helyben rezegnek; $c$ a <em>rezgésállapot</em> terjedési sebessége.</li>
+  <li>Új közegbe lépve a hullám <strong>frekvenciája nem változik</strong> (a határ két oldalán a részecskék együtt rezegnek), csak a sebessége, és vele a hullámhossza.</li>
+</ul>
+</div>
+
+<div class="box example" data-title="A hangvilla hangja levegőben és vízben">
+<p>A $440\unit{Hz}$-es hangvilla hangja mekkora hullámhosszú levegőben ($340\unit{m/s}$) és vízben ($1500\unit{m/s}$)?</p>
+<p><strong>Megoldás.</strong> $\lambda = c/f$, a frekvencia mindkét közegben $440\unit{Hz}$:
+$$\lambda_\text{levegő} = \frac{340\unit{m/s}}{440\unit{Hz}} \approx 0{,}77\unit{m},$$
+$$\lambda_\text{víz} = \frac{1500\unit{m/s}}{440\unit{Hz}} \approx 3{,}4\unit{m}.$$
+A hallható hangok hullámhossza tehát centiméterestől méteresig terjed – a tárgyak méretével összemérhető. Ez lesz a kulcs az elhajlásnál.</p>
+</div>
+
+<div class="box example" data-title="A bója">
+<p>A kikötőben egy bója percenként 12-szer emelkedik fel és süllyed le, két szomszédos hullámhegy távolsága $8\unit{m}$. Mekkora a hullámok sebessége?</p>
+<p><strong>Megoldás.</strong> $f = \dfrac{12}{60\unit{s}} = 0{,}2\unit{Hz}$ (azaz $T = 5\unit{s}$), így $c = \lambda f = 8\unit{m}\cdot 0{,}2\unit{Hz} = 1{,}6\unit{m/s}$.</p>
+</div>
+
+<p><strong>Fázis és távolság.</strong> Két pont, amelyek egymástól egész számú hullámhossznyira vannak ($\lambda$, $2\lambda$, …), <strong>azonos fázisban</strong> rezeg: egyszerre van fent, egyszerre lent. A fél hullámhossz páratlan számú többszörösére ($\lambda/2$, $3\lambda/2$, …) levő pontok <strong>ellentétes fázisban</strong> rezegnek: amikor az egyik fent van, a másik lent. Ezt használjuk az interferenciánál.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Két hullám találkozása: szuperpozíció</h2>
+<p>Mi történik, ha két hullám egymással szembe fut a kötélen? A kísérlet szerint a két hullám <strong>áthalad egymáson</strong>, és utána mindkettő úgy halad tovább, mintha a másik ott sem lett volna. A találkozás pillanatában a kötél alakja a két hullám „összege”.</p>
+
+<div class="box law" data-title="A szuperpozíció elve">
+<p>Ha egy pontban egyszerre több hullám van jelen, a pont kitérése az egyes hullámok által külön-külön okozott kitérések <strong>(előjeles) összege</strong>. A hullámok egymást nem zavarják: a találkozás után változatlanul haladnak tovább.</p>
+</div>
+<p>A szuperpozíció („egymásra helyezés”) itt ugyanaz a gondolat, mint a <a href="L2-mech-04-hajitasok.html">hajításoknál</a>: bonyolult jelenséget független, egyszerű részek összegeként írunk le. (Az elv akkor érvényes, ha a kitérések kicsik; a nagyon erős hullámoknál már nem pontos.)</p>
+
+<figure class="fig" id="f-szuper"><figcaption>4. ábra. Két impulzus találkozása a kötélen. A szaggatott vonalak a két impulzust külön-külön mutatják, a lila vonal a kötél tényleges alakja (a kettő összege). Állítsd a második impulzust ellentétes oldalra ($h_2 \lt 0$), és indítsd el az animációt! Egyforma, ellentétes impulzusoknál a találkozás pillanatában ($t = 0{,}5$) a kötél egy pillanatra egyenes – mégis továbbmegy mindkét impulzus.</figcaption></figure>
+<script>
+Fig.make('#f-szuper', { x: [-0.4, 12.4], y: [-1.35, 2.95], width: 560,
+  params: { h: { min: -1, max: 1, value: 1, step: 0.5, label: 'h_2', format: v => Fig.huText(v, 1) },
+            t: { min: 0, max: 1, value: 0.3, step: 0.01, label: 't', animate: true, speed: 0.2, format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const w = 0.9, x1 = 1.5 + 9 * p.t, x2 = 10.5 - 9 * p.t;
+  const g1 = x => Math.exp(-(((x - x1) / w) ** 2)), g2 = x => p.h * Math.exp(-(((x - x2) / w) ** 2));
+  f.line([0, 0], [12, 0], { color: 'grid', width: 1 });
+  f.plot(g1, { domain: [0, 12], color: 'blue', width: 1.6, dash: '6 4', samples: 300 });
+  if (p.h !== 0) f.plot(g2, { domain: [0, 12], color: 'red', width: 1.6, dash: '6 4', samples: 300 });
+  f.plot(x => g1(x) + g2(x), { domain: [0, 12], color: 'purple', width: 3, samples: 300 });
+  // terjedési irány: a két nyíl külön magasságban, hogy találkozáskor se fedjék egymást
+  f.arrow([x1 - 0.7, 2.3], [x1 + 0.7, 2.3], { color: 'blue', width: 2, head: 8 });
+  if (p.h !== 0) f.arrow([x2 + 0.7, 2.7], [x2 - 0.7, 2.7], { color: 'red', width: 2, head: 8 });
+});
+</script>
+
+<div class="box def" data-title="Interferencia">
+<p>Az azonos frekvenciájú hullámok találkozásakor kialakuló, időben állandó erősítés–gyengítés mintázat az <strong>interferencia</strong>. Ahol a két hullám <strong>azonos fázisban</strong> érkezik (hegy a heggyel), ott <strong>erősítik</strong> egymást; ahol <strong>ellentétes fázisban</strong> (hegy a völggyel), ott <strong>gyengítik</strong>, egyforma amplitúdónál ki is oltják egymást.</p>
+</div>
+<p>Két, azonos fázisban rezgő forrás (két hangszóró, két ujj a hullámkád vizében) esetén az dönt, mennyi a <strong>útkülönbség</strong>: $\Delta s = \abs{s_1 - s_2}$, ahol $s_1$ és $s_2$ a pont távolsága a két forrástól. A fenti „fázis és távolság” szabály szerint:</p>
+<div class="box law" data-title="Erősítés és gyengítés két forrásnál">
+$$\begin{aligned} \text{erősítés: }\ \Delta s &amp;= k\cdot\lambda, \\ \text{gyengítés: }\ \Delta s &amp;= \left(k + \tfrac12\right)\lambda, \end{aligned}$$
+<p>ahol $k = 0, 1, 2, \dots$</p>
+</div>
+
+<figure class="fig" id="f-interf"><figcaption>5. ábra. Két azonos fázisban rezgő pontforrás a hullámkádban, felülnézetben. Folytonos körívek: hullámhegyek, szaggatott körívek: hullámvölgyek. A zöld vonalak mentén hegy találkozik heggyel (erősítés), a piros szaggatott vonalak mentén hegy völggyel (gyengítés, ott a víz alig mozog). A vonalak felső végén az útkülönbség, $\Delta s = \abs{s_1 - s_2}$ olvasható (balra az erősítés, jobbra a gyengítés vonalainál; a két oldal tükörképe egymásnak). Változtasd a hullámhosszat: kisebb $\lambda$-nál több vonal fér el!</figcaption></figure>
+<script>
+Fig.make('#f-interf', { x: [-6.2, 6.2], y: [-0.9, 7.55], width: 520,
+  params: { lam: { min: 0.6, max: 1.5, value: 1, step: 0.1, label: '\\lambda', unit: 'cm', format: v => Fig.huText(v, 1) },
+            t: { min: 0, max: 1, value: 0, step: 0.01, label: 't/T', animate: true, speed: 0.4, format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const d = 3, c0 = d / 2, lam = p.lam, S1 = [-c0, 0], S2 = [c0, 0], H = 6.9;
+  // a vonalak felső végére az útkülönbség: a bal oldalon az erősítés (kλ), a jobb oldalon a gyengítés ((k + 1/2)λ) vonalai
+  const tops = [];
+  const lamTex = (num, den) => (den === 1 ? (num === 0 ? '0' : (num === 1 ? '' : num) + '\\lambda') : (num === 1 ? '' : num) + '\\lambda/2');
+  f.rect([-6.2, 0], 12.4, H, { fill: 'blue', fillOpacity: 0.06, width: 0 });
+  f.clip({ rect: [[-6.2, 0], 12.4, H] }, () => {
+    for (const S of [S1, S2]) for (let r = p.t * lam; r < 10; r += lam) {
+      if (r > 0.03) f.arc(S, r, 0, 180, { color: 'blue', width: 1.3, opacity: 0.6 });
+      f.arc(S, r + lam / 2, 0, 180, { color: 'blue', width: 1, dash: '3 4', opacity: 0.2 });
+    }
+    // gyengítés: |s1 − s2| = (k + 1/2)λ – hiperbolák
+    for (let k = 0; (k + 0.5) * lam < d - 1e-6; k++) {
+      const a = (k + 0.5) * lam / 2, b = Math.sqrt(c0 * c0 - a * a);
+      for (const s of [1, -1]) f.param(u => [s * a * Math.cosh(u), b * Math.sinh(u)], { t: [0, Math.asinh(7.5 / b)], color: 'red', width: 2.2, dash: '7 4' });
+      tops.push([a * Math.cosh(Math.asinh(H / b)), lamTex(2 * k + 1, 2), 'red']);
+    }
+    // erősítés: |s1 − s2| = kλ
+    f.line([0, 0], [0, H], { color: 'green', width: 2.2 });
+    tops.push([0, '0', 'green']);
+    for (let k = 1; k * lam < d - 1e-6; k++) {
+      const a = k * lam / 2, b = Math.sqrt(c0 * c0 - a * a);
+      for (const s of [1, -1]) f.param(u => [s * a * Math.cosh(u), b * Math.sinh(u)], { t: [0, Math.asinh(7.5 / b)], color: 'green', width: 2.2 });
+      tops.push([-a * Math.cosh(Math.asinh(H / b)), lamTex(k, 1), 'green']);
+    }
+  });
+  f.line([-6.2, H], [6.2, H], { color: 'blue', width: 1, opacity: 0.3 });
+  for (const [x, tex, col] of tops) if (Math.abs(x) < 5.7) f.text([x, H], tex, { anchor: 'n', size: 12, color: col, bg: true });
+  f.line([-6.2, 0], [6.2, 0], { width: 2 });
+  f.point(S1, { r: 5, label: 'S_1', at: 's' });
+  f.point(S2, { r: 5, label: 'S_2', at: 's' });
+  f.text([-6.0, 0.45], '\\text{erősítés}', { anchor: 'e', color: 'green', bg: true });
+  f.text([6.0, 0.45], '\\text{gyengítés}', { anchor: 'w', color: 'red', bg: true });
+});
+</script>
+
+<div class="box example" data-title="Két hangszóró">
+<p>Két hangszóró azonos fázisban $680\unit{Hz}$-es hangot ad. Egy hallgató az egyiktől $3{,}00\unit{m}$-re, a másiktól $3{,}25\unit{m}$-re áll. Erősítést vagy gyengítést hall? ($c = 340\unit{m/s}$.)</p>
+<p><strong>Megoldás.</strong> $\lambda = c/f = 340/680\unit{m} = 0{,}50\unit{m}$. Az útkülönbség $\Delta s = 0{,}25\unit{m} = \lambda/2$: a hegyek a völgyekkel találkoznak, <strong>gyengítés</strong>. Ha olyan helyre lép, ahol $\Delta s = 0{,}50\unit{m} = \lambda$ (vagy $\Delta s = 0$, például a két hangszórótól egyenlő távolságra), erősítést hall. (A szobában a falakról visszavert hang miatt a kioltás nem tökéletes.)</p>
+</div>
+<div class="box history"><p><strong>Zajszűrő fülhallgató.</strong> A fülhallgató mikrofonja felveszi a külső zajt, az elektronika pedig ellentétes fázisú hangot ad hozzá. A kettő szuperpozíciója a fülben gyengítés: a zaj (főleg a mély, egyenletes zúgás) nagy része eltűnik.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Visszaverődés a kötél végén</h2>
+<p>Amikor a hullám a közeg határához ér, (legalább részben) <strong>visszaverődik</strong>. A <a href="../L1/L1-rezg-01-rezges-hang.html">visszhang</a> a hang visszaverődése a falról. A kötélen kétféle végen nézhetjük meg:</p>
+<ul>
+  <li><strong>Rögzített vég</strong> (falhoz kötve): a beérkező hegy felfelé húzza a falat, a fal pedig – <a href="L2-mech-06-erotorvenyek-newton-3.html">Newton III. törvénye</a> szerint – lefelé húzza a kötelet. A hegy <strong>völgyként</strong> verődik vissza (ellentétes fázisba fordul).</li>
+  <li><strong>Szabad vég</strong> (könnyű gyűrű egy függőleges rúdon): a véget semmi nem tartja vissza, a gyűrű „túllendül”, és a hegy <strong>hegyként</strong> verődik vissza (fázisugrás nélkül).</li>
+</ul>
+
+<figure class="fig" id="f-reflex"><figcaption>6. ábra. Impulzus visszaverődése a kötél végéről. A kék szaggatott vonal a beérkező, a piros szaggatott a visszavert impulzus, a lila a kötél tényleges alakja (szuperpozíció). Rögzített végen (csúszka balra) a visszavert impulzus a másik oldalra fordul, és a vég mindig nyugalomban van; szabad végen (csúszka jobbra) azonos oldalon marad, a vég kitérése ott a legnagyobb.</figcaption></figure>
+<script>
+Fig.make('#f-reflex', { x: [-0.5, 11.4], y: [-1.8, 2.5], width: 560,
+  params: { e: { min: 0, max: 1, value: 0, step: 1, label: '\\text{vég}', format: v => (v ? 'szabad' : 'rögzített') },
+            t: { min: 0, max: 1, value: 0.35, step: 0.01, label: 't', animate: true, speed: 0.15, format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const L = 10, w = 0.8, h = 1.1, xc = 2 + 16 * p.t, s = p.e ? 1 : -1;
+  const g = x => h * Math.exp(-(((x - xc) / w) ** 2));
+  const r = x => s * g(2 * L - x);
+  f.line([0, 0], [L, 0], { color: 'grid', width: 1 });
+  f.plot(g, { domain: [0, L], color: 'blue', width: 1.5, dash: '6 4', samples: 300 });
+  f.plot(r, { domain: [0, L], color: 'red', width: 1.5, dash: '6 4', samples: 300 });
+  f.plot(x => g(x) + r(x), { domain: [0, L], color: 'purple', width: 3, samples: 300 });
+  const yE = g(L) + r(L);
+  if (p.e) {
+    f.line([L + 0.12, -1.6], [L + 0.12, 2.3], { width: 3, color: 'gray' });
+    f.ellipse([L + 0.12, yE], 0.16, 0.24, { width: 2.2, color: 'fg' });
+  } else {
+    f.ground([L, -1.6], [L, 2.3]);
+    f.point([L, 0], { r: 4 });
+  }
+  // terjedési irány
+  if (xc < L - 0.6) f.arrow([xc - 0.6, 1.9], [xc + 0.6, 1.9], { color: 'blue', width: 2, head: 8 });
+  const xr = 2 * L - xc;
+  if (xc > L + 0.6) f.arrow([xr + 0.6, 1.9], [xr - 0.6, 1.9], { color: 'red', width: 2, head: 8 });
+});
+</script>
+<p>A visszaverődésnél a hullám sebessége, frekvenciája és hullámhossza nem változik. A kötél és a hang esetében is gyakori, hogy a hullám egyik része visszaverődik, másik része továbbhalad az új közegben (például egy vékony és egy vastag kötél találkozásánál).</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Huygens-elv: elhajlás és törés</h2>
+<p>A hullámkádban jól látszik a <strong>hullámfront</strong>: az egyszerre azonos fázisban (például éppen hullámhegyben) levő pontok vonala. Pontforrásnál a frontok körök, egy hosszú, egyenes léccel keltett hullámnál egyenesek (<em>síkhullám</em>). A terjedés irányát a frontokra merőleges <strong>hullámsugarak</strong> mutatják.</p>
+
+<div class="box law" data-title="Huygens-elv">
+<p>A hullámfront minden pontja maga is <strong>elemi hullámok</strong> (pontforrásból induló kör-, illetve gömbhullámok) kiindulópontja. A $\Delta t$ idővel későbbi hullámfront ezeknek az elemi hullámoknak a <strong>közös érintője</strong> (burkolója).</p>
+</div>
+<p>Christiaan Huygens 1678-ban ezzel a szerkesztéssel magyarázta a fény terjedését. Akadálytalan síkhullámra semmi újat nem ad (az érintő ugyanolyan egyenes front, $c\Delta t$-vel odébb), de akadálynál és közeghatárnál nagyon hasznos.</p>
+
+<h3>Elhajlás résen és akadály mögött</h3>
+<p>Ha a síkhullám egy falon levő résen halad át, a rés pontjaiból kiinduló elemi hullámok a rés szélein túl, a „geometriai árnyékba” is behatolnak. Ez az <strong>elhajlás</strong>. A tapasztalat szerint:</p>
+<ul>
+  <li>ha a rés <strong>szélessége ($b$) a hullámhossznál kisebb vagy azzal összemérhető</strong>, a rés mögött szinte tökéletes körhullám terjed: a rés úgy viselkedik, mint egy pontforrás;</li>
+  <li>ha a rés <strong>sokkal szélesebb</strong> a hullámhossznál, a hullám nagyrészt egyenesen halad tovább, és csak a széleken hajlik be kicsit.</li>
+</ul>
+
+<figure class="fig" id="f-res"><figcaption>7. ábra. Síkhullám elhajlása egy $b$ szélességű résen (alulról érkezik). A narancs körívek a rés pontjaiból induló elemi hullámok, közös érintőjük a következő front. A szürke szaggatott vonalak a geometriai árnyék határai. Állítsd a rés szélességét a hullámhossz többszörösére: keskeny résnél a hullám minden irányba szétterül, széles résnél alig hajlik be az árnyékba.</figcaption></figure>
+<script>
+Fig.make('#f-res', { x: [-6.4, 6.4], y: [-2.9, 5.9], width: 520,
+  params: { b: { min: 0.5, max: 6, value: 1, step: 0.5, label: 'b/\\lambda', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const V = Fig.V, lam = 1, b = p.b * lam, h = b / 2;
+  for (let k = 0; k < 3; k++) f.line([-6.2, -0.45 - k * lam], [6.2, -0.45 - k * lam], { color: 'blue', width: 2 });
+  f.arrow([-5.4, -2.7], [-5.4, -1.75], { color: 'blue', width: 1.8, head: 8 });
+  f.dim([5.3, -2.45], [5.3, -1.45], '\\lambda', { offset: 0, labelAt: 'w' });
+  f.rect([-6.4, -0.15], 6.4 - h, 0.3, { fill: 'gray', fillOpacity: 0.6, width: 1.2 });
+  f.rect([h, -0.15], 6.4 - h, 0.3, { fill: 'gray', fillOpacity: 0.6, width: 1.2 });
+  f.line([-h, 0.15], [-h, 5.8], { color: 'gray', width: 1.2, dash: '4 4' });
+  f.line([h, 0.15], [h, 5.8], { color: 'gray', width: 1.2, dash: '4 4' });
+  const th = Math.asin(Math.min(1, lam / b)) * 180 / Math.PI;   // a szétterülés jellemző szöge
+  const opa = phi => (phi <= th ? 1 : Math.max(0.06, 1 - (phi - th) / 25));
+  for (let k = 0; k < 5; k++) {
+    const r = 0.55 + k * lam;
+    f.line([-h, r], [h, r], { color: 'blue', width: 2 });
+    for (let a = 90; a > 0; a -= 3) {
+      const o = opa(90 - a + 1.5);
+      f.line(V.add([h, 0], V.polar(r, a)), V.add([h, 0], V.polar(r, a - 3)), { color: 'blue', width: 2, opacity: o });
+      f.line(V.add([-h, 0], V.polar(r, 180 - a)), V.add([-h, 0], V.polar(r, 183 - a)), { color: 'blue', width: 2, opacity: o });
+    }
+  }
+  // elemi hullámok a rés pontjaiból (az első front szerkesztése)
+  const n = Math.max(2, Math.round(b / 0.5) + 1);
+  for (let i = 0; i < n; i++) {
+    const x = -h + b * i / (n - 1);
+    f.arc([x, 0], 0.55, 0, 180, { color: 'orange', width: 1.2, opacity: 0.85 });
+    f.point([x, 0], { r: 2.5, color: 'orange' });
+  }
+});
+</script>
+
+<p>Ugyanez történik egy <strong>akadály</strong> mögött: a hullám „befordul” mögé, ha az akadály nem sokkal nagyobb a hullámhossznál. Ezért hallod a sarok mögül a beszédet (a hang hullámhossza méteres nagyságrendű, mint az ajtók és oszlopok), de nem látod a beszélőt: a látható fény hullámhossza kb. félezred milliméter, ezért a hétköznapi tárgyak mögött éles árnyékot ad. A mély hangok (nagy $\lambda$) jobban elhajlanak, mint a magasak: a nyitott ajtón át vagy a sarok mögül egy zenéből a basszus jól hallatszik, a magas hangok tompábbak. (A falon át pedig azért jut át főleg a basszus, mert a fal a magas hangokat jobban elnyeli és visszaveri – ez már nem elhajlás.)</p>
+
+<h3>A törés magyarázata</h3>
+<p>A hullámkádban a sekély vízben lassabban terjed a hullám, mint a mélyben. Ha egy síkhullám ferdén érkezik a határhoz, a front egyik vége már a lassú közegben halad, a másik még a gyorsban – ezért a front elfordul: a hullám <strong>megtörik</strong>, ahogy a <a href="../L1/L1-opt-02-fenytores-szinek.html">fénynél</a> már láttuk.</p>
+
+<figure class="fig" id="f-tores"><figcaption>8. ábra. A törés Huygens-féle szerkesztése. Az $AB$ front $B$ pontja $\Delta t$ idő alatt $c_1\Delta t$ utat tesz meg $B'$-ig; ezalatt az $A$-ból induló elemi hullám a 2. közegben $c_2\Delta t$ sugarú. Az új front a $B'$-ből erre a körre húzott érintő ($A'B'$). A narancs körívek a közbülső pontok később induló elemi hullámai. Változtasd a sebességek arányát!</figcaption></figure>
+<script>
+Fig.make('#f-tores', { x: [-2.2, 7.4], y: [-3.4, 3.4], width: 520,
+  params: { q: { min: 0.5, max: 1.3, value: 0.7, step: 0.1, label: 'c_2/c_1', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const V = Fig.V, al = 45 * Math.PI / 180, L = 3.6, sa = Math.sin(al), ca = Math.cos(al);
+  const sb = p.q * sa, cb = Math.sqrt(1 - sb * sb);
+  const A = [0, 0], Bp = [L, 0], d1 = [sa, -ca], d2 = [sb, -cb];
+  const B = V.sub(Bp, V.mul(d1, L * sa)), r2 = p.q * L * sa, Ap = V.add(A, V.mul(d2, r2));
+  f.rect([-2.2, -3.4], 9.6, 3.4, { fill: 'blue', fillOpacity: 0.1, width: 0 });
+  f.line([-2.2, 0], [7.4, 0], { width: 2 });
+  f.text([-2.0, 3.0], '1.\\ \\text{közeg},\\ c_1', { anchor: 'e', color: 'muted' });
+  f.text([-2.0, -3.0], '2.\\ \\text{közeg},\\ c_2', { anchor: 'e', color: 'muted', bg: true });
+  // sugarak
+  f.ray([V.sub(A, V.mul(d1, 2.6)), A, V.add(A, V.mul(d2, r2 + 1.0))], { color: 'orange' });
+  f.ray([V.sub(B, V.mul(d1, 0.9)), B, Bp, V.add(Bp, V.mul(d2, 1.5))], { color: 'orange' });
+  // elemi hullámok
+  for (let k = 0; k < 4; k++) {
+    const P = V.lerp(A, Bp, k / 4), r = r2 * (1 - k / 4);
+    f.arc(P, r, 180, 360, { color: 'orange', width: 1.1, opacity: k ? 0.6 : 0.9 });
+  }
+  f.line(A, Bp, { color: 'purple', width: 5, opacity: 0.35 });   // a közös átfogó (AB')
+  f.line(A, B, { color: 'blue', width: 2.8 });
+  f.line(Ap, Bp, { color: 'blue', width: 2.8 });
+  f.rightAngle(B, A, Bp, { color: 'fg' });
+  f.rightAngle(Ap, A, Bp, { color: 'fg' });
+  f.text(V.mid(B, Bp), 'c_1\\Delta t', { anchor: 'sw', size: 14, bg: true });
+  f.text(V.mid(A, Ap), 'c_2\\Delta t', { anchor: 'w', size: 14, bg: true });
+  f.line([Bp[0], 1.8], [Bp[0], -2.4], { color: 'muted', width: 1, dash: '5 4' });
+  f.angle(Bp, V.add(Bp, [0, 1]), V.sub(Bp, d1), { label: '\\alpha', r: 0.9 });
+  f.angle(Bp, V.add(Bp, [0, -1]), V.add(Bp, d2), { label: '\\beta', r: 0.9 });
+  f.point(A, { label: 'A', at: 'n' });
+  f.point(B, { label: 'B', at: 'ne' });
+  f.point(Bp, { label: "B'", at: 'ne' });
+  f.point(Ap);
+  f.text(Ap, "A'", { anchor: 'w', offset: 7, bg: true });
+});
+</script>
+<p>A szerkesztésből a törés törvénye is kiolvasható. Az $AB'$ szakasz a két derékszögű háromszög ($ABB'$ és $AA'B'$) közös átfogója. A beesési szög ($\alpha$, a sugár és a határra merőleges egyenes szöge) megegyezik a front és a határ szögével, így $\sin\alpha = \dfrac{c_1\Delta t}{AB'}$, és ugyanígy $\sin\beta = \dfrac{c_2\Delta t}{AB'}$. Elosztva:</p>
+$$\frac{\sin\alpha}{\sin\beta} = \frac{c_1}{c_2}.$$
+<p>A lassabb közegben a sugár a merőlegeshez <strong>közelebb</strong> törik ($\beta \lt \alpha$). A frekvencia nem változik, ezért a hullámhossz is a sebességgel arányosan változik: $\lambda_2/\lambda_1 = c_2/c_1$. A fénytörésről a <a href="L2-opt-01-geometriai-optika.html">geometriai optikában</a> lesz szó részletesen.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Állóhullám a húron</h2>
+<p>Rögzítsük egy kötél mindkét végét, és az egyiket rezgessük. A hullám a végekről visszaverődik, így a kötélen két ellentétes irányban haladó, azonos frekvenciájú és amplitúdójú hullám szuperpozíciója alakul ki. Bizonyos frekvenciákon érdekes kép jön létre: a kötél „hurkokban” rezeg, a mintázat nem halad sehová. Ez az <strong>állóhullám</strong>.</p>
+
+<figure class="fig" id="f-allo"><figcaption>9. ábra. Állóhullám egy $L$ hosszú, két végén rögzített húron. Az $n$ csúszkával a hurkok száma állítható; az animáció egy rezgést mutat. A csomópontok (piros) mindig nyugalomban vannak, a duzzadóhelyeken (zöld nyilak) a legnagyobb a rezgés amplitúdója. Az „összetevők” bekapcsolásával láthatod a két, ellentétes irányban haladó hullámot (kék és narancs szaggatott), amelyek összege az állóhullám.</figcaption></figure>
+<script>
+Fig.make('#f-allo', { x: [-0.8, 10.8], y: [-2.35, 2.35], width: 560,
+  params: { n: { min: 1, max: 5, value: 3, step: 1, label: 'n', format: v => v + (v === 1 ? '  (λ = 2L)' : '  (λ = 2L/' + v + ')') },
+            t: { min: 0, max: 1, value: 0.08, step: 0.01, label: 't/T', animate: true, speed: 0.4, format: v => Fig.huText(v, 2) },
+            k: { min: 0, max: 1, value: 0, step: 1, label: '\\text{összetevők}', format: v => (v ? 'látszanak' : 'rejtve') } } }, (f, p) => {
+  const L = 10, a = 0.65, kk = p.n * Math.PI / L, w = 2 * Math.PI * p.t;
+  f.ground([0, 1.5], [0, -1.5]);
+  f.ground([L, -1.5], [L, 1.5]);
+  f.line([0, 0], [L, 0], { color: 'grid', width: 1 });
+  f.plot(x => 2 * a * Math.sin(kk * x), { domain: [0, L], color: 'muted', width: 1, dash: '3 4' });
+  f.plot(x => -2 * a * Math.sin(kk * x), { domain: [0, L], color: 'muted', width: 1, dash: '3 4' });
+  if (p.k) {
+    f.plot(x => a * Math.sin(kk * x - w), { domain: [0, L], color: 'blue', width: 1.5, dash: '6 4', samples: 300 });
+    f.plot(x => a * Math.sin(kk * x + w), { domain: [0, L], color: 'orange', width: 1.5, dash: '6 4', samples: 300 });
+  }
+  for (let j = 0; j < p.n; j++) {
+    const xa = (j + 0.5) * L / p.n;
+    f.arrow([xa, -2 * a], [xa, 2 * a], { double: true, color: 'green', width: 1.2, head: 6, opacity: 0.75 });
+  }
+  f.plot(x => 2 * a * Math.sin(kk * x) * Math.cos(w), { domain: [0, L], color: 'brown', width: 3, samples: 300 });
+  for (let j = 0; j <= p.n; j++) f.point([j * L / p.n, 0], { r: 4.5, color: 'red' });
+  f.dim([0, -1.75], [L / p.n, -1.75], '\\lambda/2', { offset: 0, labelAt: 's' });
+  f.point([0.35, 2.05], { r: 4.5, color: 'red' });
+  f.text([0.55, 2.05], '\\text{csomópont}', { anchor: 'e', size: 13 });
+  f.arrow([5.4, 1.8], [5.4, 2.3], { double: true, color: 'green', width: 1.2, head: 5 });
+  f.text([5.6, 2.05], '\\text{duzzadóhely}', { anchor: 'e', size: 13 });
+});
+</script>
+
+<div class="box def" data-title="Állóhullám">
+<p>Az <strong>állóhullám</strong> két, ellentétes irányban haladó, azonos frekvenciájú és amplitúdójú hullám szuperpozíciója. A <strong>csomópontok</strong> mindig nyugalomban vannak, a <strong>duzzadóhelyeken</strong> a rezgés amplitúdója a legnagyobb. Két szomszédos csomópont (és két szomszédos duzzadóhely) távolsága $\lambda/2$. Egy hurkon belül a pontok azonos fázisban, a szomszédos hurkok ellentétes fázisban rezegnek.</p>
+</div>
+<p>A haladó hullámmal szemben az állóhullám nem visz energiát egyik irányba sem: az energia a hurkokban „ide-oda áramlik” a mozgási és a rugalmas energia között, mint egy <a href="L2-rezg-01-harmonikus-rezges.html">rezgőnél</a>.</p>
+
+<h3>A lehetséges hullámhosszak</h3>
+<p>A két rögzített vég csomópont. Ezért a húr hosszába <strong>egész számú fél hullámhossz</strong> fér:</p>
+<div class="box law" data-title="A két végén rögzített húr sajátrezgései">
+$$L = n\cdot\frac{\lambda_n}{2} \quad\Longrightarrow\quad \lambda_n = \frac{2L}{n},$$
+$$f_n = \frac{c}{\lambda_n} = n\cdot\frac{c}{2L} = n\cdot f_1,$$
+<p>ahol $n = 1, 2, 3, \dots$</p>
+<p>Az $f_1 = \dfrac{c}{2L}$ az <strong>alaphang</strong>, az $f_2 = 2f_1$, $f_3 = 3f_1$, … a <strong>felhangok</strong> (felharmonikusok).</p>
+</div>
+<p>Megpengetve a húr egyszerre több sajátrezgésben rezeg: a hangmagasságot az alaphang adja, a felhangok a hang „színét” határozzák meg. Hogy mekkora a húron a hullám sebessége, az a húrtól függ. Kísérletek (és egy itt nem részletezett levezetés) szerint
+$$c = \sqrt{\frac{F}{\mu}},$$
+ahol $F$ a húrt feszítő erő, $\mu = m/L$ a húr egységnyi hosszának tömege ($\mathrm{kg/m}$). Feszesebb húron gyorsabb, nehezebb (vastagabb) húron lassabb a hullám. A gitáros ezért <strong>hangoláskor</strong> a feszítést állítja ($f_1 \sim \sqrt F$), <strong>lefogáskor</strong> a rezgő hosszt rövidíti ($f_1 \sim 1/L$); a mély húrok vastagabbak (nagyobb $\mu$).</p>
+
+<div class="box example" data-title="Gitárhúr">
+<p>A gitár A-húrjának rezgő hossza $65\unit{cm}$, alaphangja $110\unit{Hz}$. a) Mekkora a hullám sebessége a húron? b) Melyek az első felhangok? c) Milyen hosszúra kell lefogni a húrt, hogy $165\unit{Hz}$-es alaphangot adjon?</p>
+<p><strong>Megoldás.</strong> a) $\lambda_1 = 2L = 1{,}30\unit{m}$, így $c = \lambda_1 f_1 = 1{,}30\unit{m}\cdot 110\unit{Hz} = 143\unit{m/s}$.<br>
+b) $f_2 = 220\unit{Hz}$, $f_3 = 330\unit{Hz}$, $f_4 = 440\unit{Hz}$, …<br>
+c) A sebesség nem változik (ugyanaz a húr, ugyanaz a feszítés): $L' = \dfrac{c}{2f'} = \dfrac{143\unit{m/s}}{2\cdot 165\unit{Hz}} \approx 0{,}433\unit{m}$, vagyis a hossz $2/3$ része. A húr felénél lefogva ($12.$ bund) az alaphang kétszeresére, $220\unit{Hz}$-re nő: ez az <em>oktáv</em>.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Sípok, hangszerek, hangszín</h2>
+<p>A furulyában, az orgonasípban, a fuvolában a csőben levő <strong>levegőoszlop</strong> rezeg: benne longitudinális állóhullám alakul ki. A peremeken (ahol a cső vége van):</p>
+<ul>
+  <li>a <strong>zárt végen</strong> a levegő nem tud elmozdulni: ott <strong>csomópont</strong> van;</li>
+  <li>a <strong>nyitott végen</strong> a levegő szabadon ki-be mozog: ott <strong>duzzadóhely</strong> van (ez a kötél szabad végének felel meg).</li>
+</ul>
+
+<figure class="fig" id="f-sip"><figcaption>10. ábra. A levegőrészecskék rezgési amplitúdója (kék sáv) a nyitott (fent) és a zárt (lent, bal vége zárt) síp hossza mentén. A rezgés hosszanti, a sáv szélessége csak azt mutatja, mekkora amplitúdóval rezeg a levegő az adott helyen. Piros pont: csomópont. A $k$ csúszkával a $k$-adik sajátrezgést választhatod. A zárt sípban csak az alaphang páratlan többszörösei szólhatnak!</figcaption></figure>
+<script>
+Fig.make('#f-sip', { x: [-0.8, 10.8], y: [-1.75, 4.05], width: 560,
+  params: { k: { min: 1, max: 4, value: 1, step: 1, label: 'k', format: v => String(v) } } }, (f, p) => {
+  const L = 10, R = 0.7, a = 0.55, k = p.k, m = 2 * k - 1;
+  const lamOpen = ['2L', 'L', '2L/3', 'L/2'][k - 1];
+  const lamClosed = ['4L', '4L/3', '4L/5', '4L/7'][k - 1];
+  const pipe = (yc, closed, fn, nodes, title, info) => {
+    f.rect([0, yc - R], L, 2 * R, { fill: 'yellow', fillOpacity: 0.12, width: 0 });
+    const top = [], bot = [];
+    for (let i = 0; i <= 200; i++) { const x = L * i / 200, v = a * Math.abs(fn(x)); top.push([x, yc + v]); bot.push([x, yc - v]); }
+    f.polygon(top.concat(bot.slice().reverse()), { fill: 'blue', fillOpacity: 0.22, width: 0 });
+    f.polyline(top, { color: 'blue', width: 1.6 });
+    f.polyline(bot, { color: 'blue', width: 1.6 });
+    f.line([0, yc + R], [L, yc + R], { width: 2.6 });
+    f.line([0, yc - R], [L, yc - R], { width: 2.6 });
+    if (closed) f.line([0, yc - R], [0, yc + R], { width: 6 });
+    for (const x of nodes) f.point([x, yc], { r: 4.5, color: 'red' });
+    f.text([0, yc + R + 0.38], title, { anchor: 'e', size: 14 });
+    f.text([L, yc + R + 0.38], info, { anchor: 'w', size: 14 });
+  };
+  const nOpen = []; for (let j = 0; j < k; j++) nOpen.push((j + 0.5) * L / k);
+  pipe(2.45, false, x => Math.cos(k * Math.PI * x / L), nOpen, '\\text{nyitott síp}',
+       '\\lambda = ' + lamOpen + ',\\ \\ f = ' + (k > 1 ? k + '\\cdot ' : '') + 'c/(2L)');
+  const nCl = []; for (let j = 0; j < k; j++) nCl.push(2 * j * L / m);
+  pipe(-0.85, true, x => Math.sin(m * Math.PI * x / (2 * L)), nCl, '\\text{zárt síp}',
+       '\\lambda = ' + lamClosed + ',\\ \\ f = ' + (m > 1 ? m + '\\cdot ' : '') + 'c/(4L)');
+});
+</script>
+
+<div class="box law" data-title="Sípok sajátfrekvenciái">
+<p><strong>Nyitott síp</strong> (mindkét vége nyitott, mindkét végén duzzadóhely): $L = n\cdot\dfrac{\lambda}{2}$, így
+$$f_n = n\cdot\frac{c}{2L} \qquad (n = 1, 2, 3, \dots),$$
+ugyanúgy, mint a húrnál: minden egész számú felhang megszólalhat.</p>
+<p><strong>Zárt síp</strong> (egyik vége zárt: ott csomópont, a nyitott végen duzzadóhely): a hosszba páratlan számú negyed hullámhossz fér, $L = (2k-1)\cdot\dfrac{\lambda}{4}$, így
+$$f = (2k - 1)\cdot\frac{c}{4L} \qquad (k = 1, 2, 3, \dots),$$
+vagyis csak az alaphang <strong>páratlan</strong> többszörösei. Az alaphang fele akkora, mint az ugyanolyan hosszú nyitott sípé.</p>
+</div>
+
+<div class="box example" data-title="Fél méteres sípok">
+<p>Mekkora az alaphangja és az első két felhangja egy $50\unit{cm}$ hosszú nyitott és egy ugyanilyen zárt sípnak? ($c = 340\unit{m/s}$.)</p>
+<p><strong>Megoldás.</strong> Nyitott: $f_1 = \dfrac{340}{2\cdot 0{,}5}\unit{Hz} = 340\unit{Hz}$, a felhangok $680\unit{Hz}$ és $1020\unit{Hz}$. Zárt: $f_1 = \dfrac{340}{4\cdot 0{,}5}\unit{Hz} = 170\unit{Hz}$, a felhangok $3\cdot 170 = 510\unit{Hz}$ és $5\cdot 170 = 850\unit{Hz}$. A zárt síp egy oktávval mélyebben szól.</p>
+</div>
+
+<h3>Hangszín</h3>
+<p>Ugyanaz a $440\unit{Hz}$-es A-hang (a hangolási alaphang) hegedűn, fuvolán és klarinéton is felismerhetően más. A hangmagasságot mindegyiknél az alaphang adja, a különbséget a <strong>felhangok aránya</strong> okozza: ez a <strong>hangszín</strong>. A rezgés ilyenkor nem tiszta szinusz, hanem az alaphang és a felhangok szinuszos rezgéseinek összege (szuperpozíciója). A klarinét közelítőleg zárt síp, ezért hangjában a páratlan felhangok az erősek – innen a jellegzetes, „üreges” hangszíne.</p>
+
+<figure class="fig" id="f-hangszin"><figcaption>11. ábra. Az alaphang (kék) és két felhang (zöld: $2f_1$, narancs: $3f_1$) összege (lila) két periódusidőn át. Az $a_2$, $a_3$ csúszka a felhang amplitúdóját adja meg az alaphangéhoz képest. A periódusidő nem változik, csak a görbe alakja. A ♪ gombokkal meghallgathatod a $220\unit{Hz}$-es hangot (előtte halkítsd le a hangszórót!).</figcaption></figure>
+<script>
+Fig.make('#f-hangszin', { x: [-0.8, 12.9], y: [-3.35, 2.95], width: 560,
+  params: { a2: { min: 0, max: 1, value: 0.5, step: 0.25, label: 'a_2', format: v => Fig.huText(v, 2) },
+            a3: { min: 0, max: 1, value: 0.25, step: 0.25, label: 'a_3', format: v => Fig.huText(v, 2) } },
+  buttons: [{ label: '♪ Összeg', onClick: p => { playMix([1, p.a2, p.a3]); return false; } },
+            { label: '♪ Csak alaphang', onClick: () => { playMix([1]); return false; } }] }, (f, p) => {
+  const T = 6, w = 2 * Math.PI / T;
+  f.axes({ xticks: [T, 2 * T], xtickFormat: v => (v === T ? 'T' : '2T'), xlabel: 't', xlabelAt: 'end', ylabel: 'y', yticks: [], xtickLabels: 'bottom', xrange: [0, 12.5], yrange: [-2.7, 2.7] });
+  f.plot(t => Math.sin(w * t), { domain: [0, 12], color: 'blue', width: 1.3, dash: '5 4' });
+  if (p.a2) f.plot(t => p.a2 * Math.sin(2 * w * t), { domain: [0, 12], color: 'green', width: 1.3, dash: '5 4' });
+  if (p.a3) f.plot(t => p.a3 * Math.sin(3 * w * t), { domain: [0, 12], color: 'orange', width: 1.3, dash: '5 4' });
+  f.plot(t => Math.sin(w * t) + p.a2 * Math.sin(2 * w * t) + p.a3 * Math.sin(3 * w * t), { domain: [0, 12], color: 'purple', width: 2.8, samples: 400 });
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Hangerősség és decibel</h2>
+<p>A hullám energiát szállít. A hang erősségét a <strong>hangintenzitás</strong> ($I$; itt nem a lendület!) méri: az egységnyi, a terjedésre merőleges felületen másodpercenként áthaladó energia, vagyis a felületen áthaladó teljesítmény osztva a felület nagyságával. Mértékegysége $\mathrm{W/m^2}$. Mivel a rezgés energiája az amplitúdó négyzetével arányos ($\tfrac12 DA^2$, ahol $A$ az amplitúdó), az intenzitás is: azonos frekvencián kétszeres amplitúdó négyszeres intenzitás. Pontszerű forrástól távolodva az energia egyre nagyobb gömbfelületen oszlik el, ezért az intenzitás a <a href="L2-mat-04-geometria-hasonlosag-testek.html">négyzetes gyengülés</a> szerint csökken: $I = \dfrac{P}{4\pi r^2}$.</p>
+<p>Az emberi fül hihetetlenül nagy tartományt fog át: a még éppen hallható hang (<strong>hallásküszöb</strong>, $1000\unit{Hz}$-en) intenzitása kb. $10^{-12}\unit{W/m^2}$, a fájdalmas hangé kb. $1\unit{W/m^2}$ – ezermilliárdszor ($10^{12}$-szer) nagyobb. Ráadásul a hangosság <em>érzete</em> nem az intenzitással arányos: tízszeres intenzitást csak kb. kétszer hangosabbnak hallunk. Ezért a hangot <a href="L2-mat-01-normalalak-becsles.html">tízes hatványokkal</a> mérjük:</p>
+
+<div class="box def" data-title="Hangerősségszint, decibel (dB)">
+<p>A hallásküszöb $0\unit{dB}$. Ha az intenzitás a hallásküszöbnek $10^n$-szerese, a hangerősségszint $10\cdot n$ decibel. Tehát <strong>tízszeres intenzitás $+10\unit{dB}$</strong>, százszoros $+20\unit{dB}$, ezerszeres $+30\unit{dB}$.</p>
+<p>Hasznos szabály: a <strong>kétszeres intenzitás kb. $+3\unit{dB}$</strong>. Miért? Háromszori duplázás $2\cdot 2\cdot 2 = 8 \approx 10$-szeres intenzitás, ez kb. $+10\unit{dB}$. A három egyforma lépés tehát egyenként kb. $10/3 \approx 3\unit{dB}$. (A pontos definíció a logaritmussal adható meg, ez egy későbbi szinten jön.)</p>
+</div>
+
+<figure class="fig" id="f-db"><figcaption>12. ábra. Jellemző hangerősségszintek (kb. értékek). Bal oldalon a hozzájuk tartozó intenzitás. Minden $10\unit{dB}$-es lépés tízszeres intenzitást jelent: a $0\unit{dB}$ $10^{-12}\unit{W/m^2}$, a $120\unit{dB}$ már $1\unit{W/m^2}$, a hallásküszöb $10^{12}$-szerese. Hosszabb ideig tartó $85\unit{dB}$ fölötti zaj (narancs és piros sáv) már károsíthatja a hallást.</figcaption></figure>
+<script>
+Fig.make('#f-db', { x: [-4.6, 8.6], y: [-0.55, 8.1], width: 560 }, f => {
+  const Y = db => db / 20;
+  const cols = [[0, 60, 'green'], [60, 85, 'yellow'], [85, 110, 'orange'], [110, 140, 'red']];
+  for (const [a, b, c] of cols) f.rect([0, Y(a)], 0.55, Y(b) - Y(a), { fill: c, fillOpacity: 0.55, width: 0 });
+  f.rect([0, 0], 0.55, Y(140), { width: 1.4 });
+  for (let db = 0; db <= 140; db += 20) {
+    f.line([-0.15, Y(db)], [0, Y(db)], { width: 1.4 });
+    f.text([-0.2, Y(db)], db + '\\,\\mathrm{dB}', { anchor: 'w', size: 13 });
+    f.text([-2.3, Y(db)], '10^{' + Fig.hu(db / 10 - 12) + '}', { anchor: 'w', size: 13, color: 'blue' });
+  }
+  f.text([-1.0, Y(140) + 0.45], '\\text{szint}', { anchor: 'c', size: 13, color: 'muted' });
+  f.text([-3.3, Y(140) + 0.45], 'I\\,(\\mathrm{W/m^2})', { anchor: 'c', size: 13, color: 'blue' });
+  const ex = [[0, 'hallásküszöb'], [20, 'levélsusogás'], [40, 'csendes szoba'], [60, 'beszélgetés'],
+              [80, 'forgalmas utca'], [100, 'fülhallgató, teljes hangerő'], [120, 'fájdalomküszöb'], [140, 'sugárhajtómű 30 m-ről']];
+  for (const [db, s] of ex) {
+    f.line([0.55, Y(db)], [0.85, Y(db)], { color: 'muted', width: 1.2 });
+    f.text([0.9, Y(db)], '\\text{' + s + '}', { anchor: 'e', size: 13 });
+  }
+});
+</script>
+
+<div class="box example" data-title="Decibelek összeadása">
+<p>a) Egy porszívó $70\unit{dB}$-es. Mekkora a szint, ha két ugyanilyen porszívó működik? b) Egy pontszerű hangforrástól $10\unit{m}$-re $80\unit{dB}$-t mérünk. Mennyit $20\unit{m}$-re?</p>
+<p><strong>Megoldás.</strong> a) Az intenzitások összeadódnak: kétszeres intenzitás, kb. $73\unit{dB}$ (nem $140\unit{dB}$!). b) Kétszeres távolságban az intenzitás negyede, ami kétszeri felezés: $80 - 3 - 3 = 74\unit{dB}$.</p>
+</div>
+
+<div class="box caution"><p><strong>Vigyázz a halláskárosodásra!</strong> Napi több órás, $85\unit{dB}$ fölötti zaj tartós halláskárosodást okozhat, $120\unit{dB}$ körül már rövid idő is ártalmas. Minden $+3\unit{dB}$ kétszeres terhelés, ezért a fülhallgató hangerejét mérsékeld, koncerten használj füldugót.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Mechanikai hullám:</strong> rezgésállapot terjedése rugalmas közegben; energia terjed, anyag nem. <strong>Transzverzális:</strong> a rezgés merőleges a terjedésre (húr); <strong>longitudinális:</strong> a terjedés irányában (hang). Folyadékban, gázban csak longitudinális hullám terjed.</li>
+  <li><strong>Hullámhossz</strong> $\lambda$: két szomszédos, azonos fázisú pont távolsága. $c = \lambda/T = \lambda f$; $c$ a közegtől, $f$ a forrástól függ; közeghatáron $f$ nem változik.</li>
+  <li><strong>Szuperpozíció:</strong> a kitérések összeadódnak, a hullámok áthaladnak egymáson. <strong>Interferencia</strong> két forrásnál: erősítés, ha $\Delta s = k\lambda$, gyengítés, ha $\Delta s = (k + \tfrac12)\lambda$.</li>
+  <li><strong>Visszaverődés:</strong> rögzített végen ellentétes fázisba fordul (hegyből völgy), szabad végen nem.</li>
+  <li><strong>Huygens-elv:</strong> a front minden pontja elemi hullámok forrása, az új front ezek burkolója. <strong>Elhajlás:</strong> jelentős, ha a rés vagy akadály mérete $\lesssim \lambda$. <strong>Törés:</strong> $\sin\alpha/\sin\beta = c_1/c_2$.</li>
+  <li><strong>Állóhullám:</strong> két szembehaladó hullám összege; csomópontok és duzzadóhelyek, távolságuk $\lambda/2$.</li>
+  <li><strong>Hangszín:</strong> a felhangok aránya. <strong>Decibel:</strong> $+10\unit{dB}$ = tízszeres, $+3\unit{dB}$ ≈ kétszeres intenzitás; $0\unit{dB}$ a hallásküszöb.</li>
+</ul>
+<table>
+  <thead><tr><th>rezgő rendszer</th><th>végek</th><th>sajátfrekvenciák</th></tr></thead>
+  <tbody>
+    <tr><td>húr</td><td>2 rögzített</td><td>$f_n = n\cdot\frac{c}{2L}$</td></tr>
+    <tr><td>nyitott síp</td><td>2 nyitott</td><td>$f_n = n\cdot\frac{c}{2L}$</td></tr>
+    <tr><td>zárt síp</td><td>1 zárt, 1 nyitott</td><td>$f = (2k-1)\cdot\frac{c}{4L}$</td></tr>
+  </tbody>
+</table>
+<p>A húron a hullám sebessége $c = \sqrt{F/\mu}$; levegőben a hang sebessége kb. $340\unit{m/s}$.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Hullámok a tavon">
+  <p>Egy tavon úszó parafadugó percenként 30-szor emelkedik fel és süllyed le. A szomszédos hullámhegyek távolsága $1{,}2\unit{m}$. Mekkora a hullámok frekvenciája és terjedési sebessége? Halad-e a dugó a hullámokkal?</p>
+  <div class="check" data-answer="0.5" data-tol="1%" data-unit="\mathrm{Hz}" data-label="f ="></div>
+  <div class="check" data-answer="0.6" data-tol="1%" data-unit="\mathrm{m/s}" data-label="c ="></div>
+  <details class="hint"><p>$f$ = rezgések száma / idő; $c = \lambda f$.</p></details>
+  <details class="solution"><p>$f = 30/60\unit{s} = 0{,}5\unit{Hz}$, $c = 1{,}2\unit{m}\cdot 0{,}5\unit{Hz} = 0{,}6\unit{m/s}$. A dugó nem halad a hullámokkal (eltekintve a széltől), csak a helye körül mozog: a hullám energiát visz, anyagot nem.</p></details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="1" data-title="A hallás határai">
+  <p>Az ember kb. $20\unit{Hz}$ és $20\,000\unit{Hz}$ között hall. Mekkora a leghosszabb és a legrövidebb hallható hanghullám hossza levegőben ($c = 340\unit{m/s}$)?</p>
+  <div class="check" data-answer="17" data-tol="1%" data-unit="\mathrm{m}" data-label="\lambda_\text{max} ="></div>
+  <div class="check" data-answer="1.7" data-tol="1%" data-unit="\mathrm{cm}" data-label="\lambda_\text{min} ="></div>
+  <details class="hint"><p>$\lambda = c/f$; a nagyobb frekvenciához tartozik a kisebb hullámhossz.</p></details>
+  <details class="solution"><p>$\lambda_\text{max} = 340/20\unit{m} = 17\unit{m}$, $\lambda_\text{min} = 340/20\,000\unit{m} = 0{,}017\unit{m} = 1{,}7\unit{cm}$.</p></details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Melyik fajta?">
+  <p>Transzverzális vagy longitudinális hullám? a) a mexikói hullám a stadionban; b) a hang a vízben; c) a megpengetett gitárhúr hulláma; d) a földrengés elsőként érkező hulláma; e) a rugó tengelye mentén meglökött slinky hulláma.</p>
+  <details class="hint"><p>Hogyan mozognak a közeg részecskéi a terjedési irányhoz képest? Folyadékban milyen hullám terjedhet?</p></details>
+  <details class="solution"><p>a) transzverzális (a nézők fel-le mozognak, a hullám körbe halad); b) longitudinális (folyadék belsejében csak ilyen lehet); c) transzverzális; d) longitudinális (a hosszanti hullám a gyorsabb); e) longitudinális.</p></details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Ultrahangos vizsgálat">
+  <p>Az orvosi ultrahangos készülék $2{,}0\unit{MHz}$ frekvenciájú hangot használ, amely a lágy szövetekben $1540\unit{m/s}$-mal terjed. Mekkora a hullámhossz? Miért nem jó erre a célra egy $20\unit{kHz}$-es hang?</p>
+  <div class="check" data-answer="0.77" data-tol="1%" data-unit="\mathrm{mm}" data-label="\lambda ="></div>
+  <details class="hint"><p>$1\unit{MHz} = 10^6\unit{Hz}$. Gondolj az elhajlásra: a hullám „kikerüli” a hullámhosszánál nem sokkal nagyobb tárgyakat.</p></details>
+  <details class="solution"><p>$\lambda = \dfrac{1540\unit{m/s}}{2{,}0\cdot 10^6\unit{Hz}} = 7{,}7\cdot 10^{-4}\unit{m} = 0{,}77\unit{mm}$. $20\unit{kHz}$-en a hullámhossz $7{,}7\unit{cm}$ lenne: az ennél kisebb részletek körül a hullám elhajlik, nem verődik vissza élesen, így a kép elmosódna. A kis hullámhossz finom részleteket mutat.</p></details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="2" data-title="Szembe futó impulzusok">
+  <p>Egy kötélen két impulzus fut egymással szembe: az egyik $3\unit{cm}$ magas hegy, a másik $2\unit{cm}$ mély völgy, és egyforma szélesek. Mekkora a kötél legnagyobb kitérése abban a pillanatban, amikor a csúcsuk éppen egy helyre esik? Milyenek lesznek az impulzusok a találkozás után?</p>
+  <div class="check" data-answer="1" data-tol="0.01" data-unit="\mathrm{cm}" data-label="y ="></div>
+  <details class="hint"><p>Szuperpozíció: a kitérések előjelesen összeadódnak.</p></details>
+  <details class="solution"><p>$y = 3\unit{cm} + (-2\unit{cm}) = 1\unit{cm}$ (felfelé). A találkozás után mindkét impulzus változatlan alakkal, ugyanabba az irányba halad tovább: a $3\unit{cm}$-es hegy és a $2\unit{cm}$-es völgy.</p></details>
+</div>
+
+<div class="exercise" data-key="13" data-difficulty="2" data-title="Visszaverődés a kötél végén">
+  <p>Egy $2\unit{cm}$ magas hegy fut egy kötél vége felé. a) Mekkora a kötél végének kitérése abban a pillanatban, amikor az impulzus csúcsa éppen a végnél van, ha a vég rögzített? b) És ha a vég szabad? c) Milyen alakú a visszavert impulzus a két esetben?</p>
+  <div class="check" data-answer="0" data-tol="0.01" data-unit="\mathrm{cm}" data-label="a)\ y ="></div>
+  <div class="check" data-answer="4" data-tol="0.01" data-unit="\mathrm{cm}" data-label="b)\ y ="></div>
+  <details class="hint"><p>Nézd meg a 6. ábrát! A vég kitérése a beérkező és a visszavert impulzus kitérésének (előjeles) összege.</p></details>
+  <details class="solution"><p>a) Rögzített végen a visszavert impulzus völgy: amikor a csúcs a végnél van, ott a beérkező $+2\unit{cm}$ és a visszavert $-2\unit{cm}$ összeadódik, $y = 0$ – a rögzített vég valóban nem mozdul.<br>
+  b) Szabad végen a visszavert impulzus hegy: $y = 2\unit{cm} + 2\unit{cm} = 4\unit{cm}$, a vég kitérése kétszer akkora, mint az impulzus magassága.<br>
+  c) Rögzített végről $2\unit{cm}$ mély völgy, szabad végről $2\unit{cm}$ magas hegy indul vissza, mindkettő ugyanazzal a sebességgel és szélességgel.</p></details>
+</div>
+
+<div class="exercise" data-key="14" data-difficulty="2" data-title="Hangszín">
+  <p>Ugyanazt a $440\unit{Hz}$-es A-hangot fuvolán és klarinéton is megszólaltatják. a) Mi ugyanaz, és mi más a két hangban? b) A 11. ábrán az $a_2$ csúszkát $0$-ról $1$-re állítod. Változik-e a periódusidő és a hangmagasság? c) A klarinét közelítőleg zárt síp. Mekkora a hangjának legkisebb frekvenciájú erős felhangja?</p>
+  <div class="check" data-answer="1320" data-tol="1%" data-unit="\mathrm{Hz}" data-label="c)\ f ="></div>
+  <details class="hint"><p>A hangmagasságot az alaphang adja. A zárt sípban csak az alaphang páratlan többszörösei szólnak.</p></details>
+  <details class="solution"><p>a) Ugyanaz az alaphang ($440\unit{Hz}$), ezért a periódusidő és a hangmagasság. Más a felhangok aránya, ezért a rezgés görbéjének alakja: ez a hangszín.<br>
+  b) Nem: a $2f_1$ frekvenciájú felhang egy $T$ idő alatt pontosan két teljes rezgést végez, így az összeg $T$ idő múlva ismétlődik. Csak a görbe alakja, vagyis a hangszín változik.<br>
+  c) A $2f_1 = 880\unit{Hz}$-es felhang (nagyrészt) hiányzik, a legkisebb erős felhang $3f_1 = 3\cdot 440\unit{Hz} = 1320\unit{Hz}$.</p></details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="3" data-title="Kioltás két hangszóróval">
+  <p>Két hangszóró azonos fázisban, azonos frekvenciával szól. Egy hallgató az egyiktől $4{,}00\unit{m}$-re, a másiktól $4{,}85\unit{m}$-re áll. Mekkora az a legkisebb frekvencia, amelynél a hallgató helyén gyengítés van? Mekkora a következő ilyen frekvencia? ($c = 340\unit{m/s}$.)</p>
+  <div class="check" data-answer="200" data-tol="1%" data-unit="\mathrm{Hz}" data-label="f_\text{min} ="></div>
+  <div class="check" data-answer="600" data-tol="1%" data-unit="\mathrm{Hz}" data-label="f' ="></div>
+  <details class="hint"><p>Gyengítés: $\Delta s = (k + \tfrac12)\lambda$. A legkisebb frekvenciához a legnagyobb hullámhossz tartozik, azaz $k = 0$.</p></details>
+  <details class="solution"><p>$\Delta s = 0{,}85\unit{m}$. $k = 0$: $\lambda = 2\Delta s = 1{,}70\unit{m}$, $f = 340/1{,}70\unit{Hz} = 200\unit{Hz}$. $k = 1$: $\Delta s = \tfrac32\lambda$, $\lambda = 0{,}567\unit{m}$, $f = 600\unit{Hz}$. (Általában $f = (2k+1)\cdot 200\unit{Hz}$.)</p></details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="3" data-title="Állóhullám a kötélen">
+  <p>Egy $3{,}0\unit{m}$ hosszú, két végén rögzített kötélen $6{,}0\unit{Hz}$-es rezgetéskor 3 hurokból álló állóhullám alakul ki. a) Mekkora a hullámhossz és a hullám sebessége? b) Milyen frekvenciánál lesz 4 hurok? c) Mekkora az alapfrekvencia?</p>
+  <div class="check" data-answer="2" data-tol="1%" data-unit="\mathrm{m}" data-label="a)\ \lambda ="></div>
+  <div class="check" data-answer="12" data-tol="1%" data-unit="\mathrm{m/s}" data-label="a)\ c ="></div>
+  <div class="check" data-answer="8" data-tol="1%" data-unit="\mathrm{Hz}" data-label="b)\ f_4 ="></div>
+  <div class="check" data-answer="2" data-tol="1%" data-unit="\mathrm{Hz}" data-label="c)\ f_1 ="></div>
+  <details class="hint"><p>Egy hurok fél hullámhossz. A sebesség a kötél tulajdonsága, nem változik.</p></details>
+  <details class="solution"><p>a) $3\cdot\lambda/2 = 3{,}0\unit{m}$, $\lambda = 2{,}0\unit{m}$; $c = \lambda f = 12\unit{m/s}$. b) $f_4 = 4\cdot\dfrac{c}{2L} = 4\cdot\dfrac{12}{6}\unit{Hz} = 8\unit{Hz}$. c) $f_1 = \dfrac{c}{2L} = 2\unit{Hz}$ (valóban $6\unit{Hz} = 3 f_1$).</p></details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="3" data-title="A gitárhúr hangolása">
+  <p>Egy gitárhúr rezgő hossza $65\unit{cm}$, egységnyi hosszának tömege $\mu = 7{,}0\unit{g/m}$. a) Mekkora a hullám sebessége a húron, ha az alaphang $110\unit{Hz}$? b) Mekkora erővel kell ehhez megfeszíteni? c) A húr hangolás előtt $106\unit{Hz}$-en szól. Hány százalékkal kell növelni a feszítőerőt?</p>
+  <div class="check" data-answer="143" data-tol="1%" data-unit="\mathrm{m/s}" data-label="a)\ c ="></div>
+  <div class="check" data-answer="143" data-tol="1%" data-unit="\mathrm{N}" data-label="b)\ F ="></div>
+  <div class="check" data-answer="7.7" data-tol="3%" data-unit="\%" data-label="c)\ \text{növelés:}"></div>
+  <details class="hint"><p>$c = 2Lf_1$; a $c = \sqrt{F/\mu}$ képletből $F = \mu c^2$. Mivel $f_1 \sim c \sim \sqrt F$, az erő a frekvencia négyzetével arányos.</p></details>
+  <details class="solution"><p>a) $c = 2\cdot 0{,}65\unit{m}\cdot 110\unit{Hz} = 143\unit{m/s}$.<br>
+  b) $F = \mu c^2 = 0{,}0070\unit{kg/m}\cdot (143\unit{m/s})^2 \approx 143\unit{N}$.<br>
+  c) $\dfrac{F'}{F} = \left(\dfrac{110}{106}\right)^2 \approx 1{,}077$, tehát kb. $7{,}7\%$-kal kell növelni a feszítést. (A frekvencia csak kb. $3{,}8\%$-kal nő, az erőnek ennél többel kell.)</p></details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="3" data-title="Orgonasípok">
+  <p>Az orgona C-hangja $262\unit{Hz}$. Milyen hosszú nyitott, illetve zárt síp adja ezt alaphangként? Mekkora a két síp első felhangja? ($c = 340\unit{m/s}$.)</p>
+  <div class="check" data-answer="64.9" data-tol="1%" data-unit="\mathrm{cm}" data-label="L_\text{nyitott} ="></div>
+  <div class="check" data-answer="32.4" data-tol="1%" data-unit="\mathrm{cm}" data-label="L_\text{zárt} ="></div>
+  <div class="check" data-answer="524" data-tol="1%" data-unit="\mathrm{Hz}" data-label="f_\text{nyitott}' ="></div>
+  <div class="check" data-answer="786" data-tol="1%" data-unit="\mathrm{Hz}" data-label="f_\text{zárt}' ="></div>
+  <details class="hint"><p>Nyitott: $L = \lambda/2$; zárt: $L = \lambda/4$. A zárt sípnál a következő megengedett frekvencia az alaphang háromszorosa.</p></details>
+  <details class="solution"><p>$\lambda = 340/262\unit{m} = 1{,}298\unit{m}$. Nyitott: $L = \lambda/2 \approx 64{,}9\unit{cm}$, első felhangja $2\cdot 262 = 524\unit{Hz}$. Zárt: $L = \lambda/4 \approx 32{,}4\unit{cm}$, első felhangja $3\cdot 262 = 786\unit{Hz}$. A zárt síp feleakkora hosszal ugyanazt az alaphangot adja.</p></details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="4" data-title="A hangsebesség mérése rezonanciacsővel">
+  <p>Egy függőleges cső alja vízbe merül, így a benne levő levegőoszlop hossza a víz szintjével állítható (alul zárt síp). A cső szája fölött $512\unit{Hz}$-es hangvillát rezgetünk. Hangos rezonanciát hallunk, amikor a levegőoszlop $15{,}7\unit{cm}$, majd amikor $48{,}7\unit{cm}$ hosszú. Mekkora a hangsebesség?</p>
+  <div class="check" data-answer="338" data-tol="1%" data-unit="\mathrm{m/s}" data-label="c ="></div>
+  <details class="hint"><p>Zárt sípnál a rezonanciák hosszai $\lambda/4$, $3\lambda/4$, … A két egymást követő hossz különbsége $\lambda/2$.</p></details>
+  <details class="solution"><p>$\lambda/2 = 48{,}7\unit{cm} - 15{,}7\unit{cm} = 33{,}0\unit{cm}$, tehát $\lambda = 0{,}660\unit{m}$, és $c = \lambda f = 0{,}660\unit{m}\cdot 512\unit{Hz} \approx 338\unit{m/s}$. Miért nem az első hosszból számolunk ($\lambda = 4\cdot 15{,}7\unit{cm}$)? Mert a duzzadóhely a cső szája fölött kicsit kívül van: itt $\lambda/4 = 16{,}5\unit{cm}$, vagyis $0{,}8\unit{cm}$-rel több a levegőoszlopnál. Ez a hiba mindkét hosszban ugyanannyi, ezért a különbségből kiesik.</p></details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="4" data-title="Decibelek">
+  <p>a) Egy autó az út szélén álló járókelőnél $70\unit{dB}$-es zajt kelt. Hány ugyanilyen autó együtt kelt $80\unit{dB}$-t? b) Hányszor nagyobb a $100\unit{dB}$-es hang intenzitása a $70\unit{dB}$-esnél? c) Egy pontforrástól $5\unit{m}$-re $86\unit{dB}$-t mérünk. Körülbelül mennyit $20\unit{m}$-re?</p>
+  <div class="check" data-answer="10" data-tol="0.01" data-label="a)\ N ="></div>
+  <div class="check" data-answer="1000" data-tol="1%" data-label="b)\ \text{arány:}"></div>
+  <div class="check" data-answer="74" data-tol="1" data-unit="\mathrm{dB}" data-label="c)\ L ="></div>
+  <details class="hint"><p>$+10\unit{dB}$ = tízszeres intenzitás; kétszeres intenzitás ≈ $+3\unit{dB}$. Négyszeres távolságban az intenzitás $1/16$ része.</p></details>
+  <details class="solution"><p>a) $+10\unit{dB}$ tízszeres intenzitás: $10$ autó. b) $+30\unit{dB}$: $10\cdot 10\cdot 10 = 1000$-szeres. c) $4$-szeres távolság: $16$-od rész intenzitás, ez négy felezés: $86 - 4\cdot 3 = 74\unit{dB}$.</p></details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="5" data-title="Törés a hullámkádban">
+  <p>A hullámkád mély részén a hullám sebessége $30\unit{cm/s}$, a sekély részén $20\unit{cm/s}$. A forrás frekvenciája $5{,}0\unit{Hz}$. a) Mekkora a hullámhossz a két részen? b) A mély részről érkező síkhullám sugara $50^\circ$-os szöget zár be a határra merőleges egyenessel. Mekkora szöget zár be vele a megtört sugár?</p>
+  <div class="check" data-answer="6" data-tol="1%" data-unit="\mathrm{cm}" data-label="a)\ \lambda_1 ="></div>
+  <div class="check" data-answer="4" data-tol="1%" data-unit="\mathrm{cm}" data-label="a)\ \lambda_2 ="></div>
+  <div class="check" data-answer="30.7" data-tol="1%" data-unit="^\circ" data-label="b)\ \beta ="></div>
+  <details class="hint"><p>A frekvencia a határon nem változik. A Huygens-szerkesztésből $\sin\alpha/\sin\beta = c_1/c_2$.</p></details>
+  <details class="solution"><p>a) $\lambda_1 = 30/5{,}0\unit{cm} = 6{,}0\unit{cm}$, $\lambda_2 = 20/5{,}0\unit{cm} = 4{,}0\unit{cm}$.<br>
+  b) $\sin\beta = \dfrac{c_2}{c_1}\sin\alpha = \dfrac{20}{30}\cdot\sin 50^\circ = 0{,}667\cdot 0{,}766 = 0{,}511$, így $\beta \approx 30{,}7^\circ$. A lassabb részen a sugár a merőlegeshez közelebb törik.</p></details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

@@ -27,6 +27,38 @@ function fieldOf(qs) {
     return [s[0] + Q * dx / r3, s[1] + Q * dy / r3];
   }, [0, 0]);
 }
+// erővonal követése rajzolás nélkül (mint f.fieldLine, de csak a pontsort adja vissza)
+function traceLine(f, fn, p, o = {}) {
+  const h = o.h || 0.02, N = o.steps || 2000, dir = o.dir || 1, V = Fig.V, pts = [p];
+  for (let i = 0; i < N; i++) {
+    const v1 = V.norm(fn(p[0], p[1])), m = V.add(p, V.mul(v1, dir * h / 2));
+    p = V.add(p, V.mul(V.norm(fn(m[0], m[1])), dir * h)); pts.push(p);
+    if (p[0] < f.x0 - 1 || p[0] > f.x1 + 1 || p[1] < f.y0 - 1 || p[1] > f.y1 + 1) break;
+    if (o.stop && o.stop(p)) break;
+  }
+  return pts;
+}
+// ponttöltések erővonalai: a pozitívakból előre; a negatívokba érkezők közül (visszafelé követve)
+// azokat, amelyek nem pozitív töltésből jönnek – ha az össztöltés nem pozitív (dipólus, csak negatív)
+function chargeLines(f, qs, N, o = {}) {
+  const E = fieldOf(qs), w = o.width || 1.5;
+  const near = sg => pt => qs.some(([a, b, Q]) => Q * sg > 0 && Math.hypot(pt[0] - a, pt[1] - b) < 0.2);
+  const back = qs.reduce((s, c) => s + c[2], 0) <= 0;
+  qs.forEach(([a, b, Q]) => {
+    const n = N * Math.abs(Q);
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) * 2 * Math.PI / n, s = [a + 0.22 * Math.cos(t), b + 0.22 * Math.sin(t)];
+      if (Q > 0) f.fieldLine(E, s, { h: 0.03, stop: near(-1), arrowAt: 0.35, width: w });
+      else if (back) {
+        const pts = traceLine(f, E, s, { h: 0.03, dir: -1, stop: near(1) });
+        if (near(1)(pts[pts.length - 1])) continue;     // ezt a vonalat a pozitív töltésből már megrajzoltuk
+        f.polyline(pts, { color: 'blue', width: w });
+        const k = Math.floor(pts.length * 0.3);
+        f.arrow(pts[k + 4], pts[k], { color: 'blue', width: w, head: 8 });
+      }
+    }
+  });
+}
 </script>
 </head>
 <body data-lesson="L2-elek-02-elektromos-mezo-potencial">
@@ -66,20 +98,20 @@ $$\vec E = \frac{\vec F}{q}.$$
 
 <figure class="fig" id="f-proba"><figcaption>1. ábra. A $Q = 40\unit{nC}$ forrástöltés mezőjébe, tőle $r$ távolságra $q$ próbatöltést teszünk. Állítsd a próbatöltést – negatívra és nullára is – és a távolságot! A $q$-ra ható erő (piros) változik a $q$-val, de az $\vec E = \vec F/q$ térerősség (lila) ugyanaz marad: csak a helytől függ. A térerősség akkor is megvan, ha a pontban nincs töltés.</figcaption></figure>
 <script>
-Fig.make('#f-proba', { x: [-0.3, 10.3], y: [-2.0, 1.8], width: 560,
+Fig.make('#f-proba', { x: [-0.3, 8.7], y: [-2.0, 1.8], width: 520,
   params: { q: { min: -3, max: 3, value: 2, step: 1, label: 'q', unit: 'nC', format: v => Fig.huText(v, 0) },
-            r: { min: 20, max: 60, value: 30, step: 10, label: 'r', unit: 'cm' } } }, (f, p) => {
-  const x = 0.5 + p.r / 10, rm = p.r / 100, E = 360 / (rm * rm), F = Math.abs(p.q) * 1e-9 * E;
-  f.line([0.75, 0], [10.2, 0], { color: 'muted', width: 1, dash: '4 4', opacity: 0.5 });
+            r: { min: 20, max: 40, value: 30, step: 5, label: 'r', unit: 'cm' } } }, (f, p) => {
+  const x = 0.5 + 0.16 * p.r, rm = p.r / 100, E = 360 / (rm * rm), F = Math.abs(p.q) * 1e-9 * E;
+  f.line([0.75, 0], [8.6, 0], { color: 'muted', width: 1, dash: '4 4', opacity: 0.5 });
   f.charge([0.5, 0], '+', { label: 'Q', at: 'w' });
   f.dim([0.5, -0.75], [x, -0.75], 'r = ' + p.r + '\\unit{cm}', { offset: 0, labelAt: 's' });
-  // a térerősség a P pontban (fölötte rajzolva)
+  // a térerősség a P pontban (fölötte rajzolva); lépték: 3000 N/C = 1 egység
   f.line([x, 0.3], [x, 0.95], { color: 'purple', width: 1, dash: '3 3' });
-  f.arrow([x, 0.95], [x + E / 4500, 0.95], { color: 'purple', width: 3 });
-  f.text([x + E / 9000, 0.95], '\\vec E', { anchor: 'n', color: 'purple', offset: 6 });
+  f.arrow([x, 0.95], [x + E / 3000, 0.95], { color: 'purple', width: 3 });
+  f.text([x + E / 6000, 0.95], '\\vec E', { anchor: 'n', color: 'purple', offset: 6 });
   if (p.q !== 0) {
-    const L = 1.3 * F / 2.7e-5, s = Math.sign(p.q);
-    f.arrow([x + s * 0.18, 0], [x + s * (0.18 + L), 0], { color: 'red', width: 3 });
+    const L = 2.6 * F / 2.7e-5, s = Math.sign(p.q);   // lépték: 2,7·10⁻⁵ N = 2,6 egység
+    f.arrow([x + s * 0.18, 0], [x + s * (0.18 + L), 0], { color: 'red', width: 3, head: L < 0.5 ? 8 : 12 });
     f.text([x + s * (0.18 + L), 0], '\\vec F', { anchor: 'n', color: 'red', offset: 8 });
     f.charge([x, 0], s > 0 ? '+' : '-', { r: f.u(8) });
     f.text([x, 0], 'q', { anchor: 's', offset: 12 });
@@ -188,26 +220,14 @@ Fig.make('#f-szuper', { x: [-4.4, 5.6], y: [-1.0, 6.9], width: 440 }, f => {
 <li>A töltésből induló vonalak száma a töltéssel arányos: a $+2Q$-ból kétszer annyi vonal indul, mint a $+Q$-ból.</li>
 </ul>
 
-<figure class="fig" id="f-erovonal"><figcaption>4. ábra. Erővonalképek. Válts az esetek között: egyetlen pozitív, egyetlen negatív ponttöltés, dipólus (egyenlő nagyságú, ellentétes töltéspár), két egyenlő pozitív töltés, végül $+2Q$ és $-Q$. A két pozitív töltés között van egy pont, ahol a két mező kioltja egymást ($E = 0$). Az utolsó esetben a $+2Q$ vonalainak csak a fele jut el a $-Q$-ig, a többi a végtelenbe tart.</figcaption></figure>
+<figure class="fig" id="f-erovonal"><figcaption>4. ábra. Erővonalképek. Válts az esetek között: egyetlen pozitív, egyetlen negatív ponttöltés, dipólus (egyenlő nagyságú, ellentétes töltéspár), két egyenlő pozitív töltés, végül $+2Q$ és $-Q$. A két pozitív töltés között van egy pont, ahol a két mező kioltja egymást ($E = 0$). Dipólusnál a keretből kifutó vonalak a kereten kívül visszakanyarodnak a $-Q$-hoz: a $-Q$-ba is 10 vonal érkezik. Az utolsó esetben a $+2Q$ 20 vonalából csak 10 jut el a $-Q$-ig, a többi a végtelenbe tart.</figcaption></figure>
 <script>
 Fig.make('#f-erovonal', { x: [-5, 5], y: [-3, 3], width: 560,
   params: { n: { min: 1, max: 5, value: 3, step: 1, label: '\\text{eset}',
     format: v => ['egy pozitív', 'egy negatív', 'dipólus', 'két pozitív', '+2Q és −Q'][v - 1] } } }, (f, p) => {
   const cases = [[[0, 0, 1]], [[0, 0, -1]], [[-1.5, 0, 1], [1.5, 0, -1]], [[-1.5, 0, 1], [1.5, 0, 1]], [[-1.5, 0, 2], [1.5, 0, -1]]];
-  const qs = cases[p.n - 1], E = fieldOf(qs), N = 10;
-  const nearNeg = pt => qs.some(([a, b, Q]) => Q < 0 && Math.hypot(pt[0] - a, pt[1] - b) < 0.2);
-  qs.forEach(([a, b, Q]) => {
-    const n = N * Math.abs(Q);
-    for (let i = 0; i < n; i++) {
-      const t = (i + 0.5) * 2 * Math.PI / n, s = [a + 0.22 * Math.cos(t), b + 0.22 * Math.sin(t)];
-      if (Q > 0) f.fieldLine(E, s, { h: 0.03, stop: nearNeg, arrowAt: 0.35 });
-      else if (qs.every(c => c[2] < 0)) {       // csak negatív töltés: visszafelé követjük, a nyilat megfordítjuk
-        const pts = f.fieldLine(E, s, { h: 0.03, dir: -1, arrow: false });
-        const k = Math.floor(pts.length * 0.3);
-        f.arrow(pts[k + 4], pts[k], { color: 'blue', width: 1.5, head: 8 });
-      }
-    }
-  });
+  const qs = cases[p.n - 1];
+  chargeLines(f, qs, 10);
   if (p.n === 4) { f.point([0, 0], { r: 3.5, color: 'fg' }); f.text([0, 0], 'E = 0', { anchor: 'n', offset: 8, bg: true, size: 14 }); }
   qs.forEach(([a, b, Q]) => {
     f.charge([a, b], Q > 0 ? '+' : '-');
@@ -225,19 +245,24 @@ Fig.make('#f-erovonal', { x: [-5, 5], y: [-3, 3], width: 560,
 </div>
 <p>Hogy a két lemez között miért egyforma a térerősség a lemezekhez közel és a középen is, azt a <a href="L2-elek-03-kondenzator.html">kondenzátorról szóló leckében</a> látjuk majd; most a mérési tapasztalatot fogadjuk el. A homogén mező a nehézségi mező párja: a Föld felszínének közelében, kis területen a $\vec g$ is mindenütt ugyanaz.</p>
 
-<figure class="fig" id="f-lemez"><figcaption>5. ábra. Két párhuzamos, ellentétes töltésű lemez erővonalai (számítógéppel számolt kép). Középen a mező homogén; a lemezek szélénél az erővonalak kihajlanak, ott a mező már nem homogén.</figcaption></figure>
+<figure class="fig" id="f-lemez"><figcaption>5. ábra. Két párhuzamos, ellentétes töltésű lemez erővonalai (számítógéppel számolt kép). A lemezek között a mező homogén: az erővonalak párhuzamos, egyenlő közű egyenesek. Csak a lemezek szélénél hajlanak ki, ott a mező már nem homogén.</figcaption></figure>
 <script>
-Fig.make('#f-lemez', { x: [-4.6, 4.6], y: [-3.0, 3.0], width: 480 }, f => {
-  // a lemezeket sok párhuzamos „töltött szál” modellezi (síkban: E ~ 1/r)
-  const src = [];
-  for (let i = 0; i <= 40; i++) { const y = -2 + 4 * i / 40; src.push([-1.2, y, 1], [1.2, y, -1]); }
-  const E = (x, y) => src.reduce((s, [a, b, Q]) => { const dx = x - a, dy = y - b, r2 = dx * dx + dy * dy + 1e-6; return [s[0] + Q * dx / r2, s[1] + Q * dy / r2]; }, [0, 0]);
-  const atNeg = pt => pt[0] > 1.15 && pt[0] < 1.45 && Math.abs(pt[1]) < 2.08;
-  for (let i = 0; i < 9; i++) f.fieldLine(E, [-1.08, -1.8 + 0.45 * i], { h: 0.02, stop: atNeg, arrowAt: 0.5 });
-  [[-1.45, 1.6], [-1.45, -1.6], [-1.3, 2.12], [-1.3, -2.12]].forEach(s => f.fieldLine(E, s, { h: 0.02, stop: atNeg, arrowAt: 0.3, width: 1.2 }));
-  f.rect([-1.42, -2], 0.3, 4, { fill: 'red', fillOpacity: 0.25, color: 'red', width: 1.5 });
-  f.rect([1.12, -2], 0.3, 4, { fill: 'blue', fillOpacity: 0.25, color: 'blue', width: 1.5 });
-  for (let i = 0; i < 5; i++) { f.text([-1.27, -1.6 + 0.8 * i], '+', { color: 'red', size: 14 }); f.text([1.27, -1.6 + 0.8 * i], '-', { color: 'blue', size: 14 }); }
+Fig.make('#f-lemez', { x: [-3.9, 3.9], y: [-1.45, 1.45], width: 540 }, f => {
+  // a két lemez egyenletesen töltött szakasz (síkbeli modell): E_y ~ θ₂ − θ₁, E_x ~ ln(r₁/r₂)
+  const H = 2.5, a = 0.8;
+  const seg = (x, y, ya, sg) => { const dy = (y - ya) || 1e-9;
+    return [sg * 0.5 * Math.log(((x + H) ** 2 + dy * dy) / ((x - H) ** 2 + dy * dy)), sg * (Math.atan((x + H) / dy) - Math.atan((x - H) / dy))]; };
+  const E = (x, y) => { const p = seg(x, y, a, 1), n = seg(x, y, -a, -1); return [p[0] + n[0], p[1] + n[1]]; };
+  const atNeg = pt => pt[1] < -0.64 && pt[1] > -0.97 && Math.abs(pt[0]) < H + 0.05;
+  for (let i = 0; i < 9; i++) f.fieldLine(E, [-2 + 0.5 * i, 0.62], { h: 0.02, stop: atNeg, arrowAt: 0.5 });
+  [-1, 1].forEach(sx => {
+    f.fieldLine(E, [sx * 2.42, 0.62], { h: 0.02, stop: atNeg, arrowAt: 0.5, width: 1.2 });
+    f.fieldLine(E, [sx * 2.6, 0.8], { h: 0.02, stop: atNeg, arrowAt: 0.45, width: 1.2 });
+    f.fieldLine(E, [sx * 2.4, 0.96], { h: 0.02, stop: atNeg, arrowAt: 0.4, width: 1.2 });
+  });
+  f.rect([-H, a - 0.15], 2 * H, 0.3, { fill: 'red', fillOpacity: 0.25, color: 'red', width: 1.5 });
+  f.rect([-H, -a - 0.15], 2 * H, 0.3, { fill: 'blue', fillOpacity: 0.25, color: 'blue', width: 1.5 });
+  for (let i = 0; i < 6; i++) { f.text([-2.1 + 0.84 * i, a], '+', { color: 'red', size: 14 }); f.text([-2.1 + 0.84 * i, -a], '-', { color: 'blue', size: 14 }); }
 });
 </script>
 
@@ -389,27 +414,28 @@ $$\begin{aligned} \varphi_A &amp;= 300\unit{V} - 50\unit{V} = 250\unit{V},\\ \va
 Fig.make('#f-terkep', { x: [-6.0, 3.4], y: [-3.6, 3.6], width: 470 }, f => {
   for (let i = 1; i <= 5; i++) f.circle([-0.3 * i, 0], 0.65 * i, { color: 'brown', width: 1.6 });
   for (let i = 1; i <= 5; i++) f.text([-0.95 * i, 0], (600 - 100 * i) + '\\unit{m}', { color: 'brown', size: 12, bg: true });
-  f.point([-0.1, 0], { r: 3.5, color: 'brown' });
-  f.text([-0.1, 0], '\\text{csúcs}', { anchor: 's', color: 'brown', size: 13, offset: 5, bg: true });
-  // lefolyás: a körök sugárirányában (közelítőleg merőleges a szintvonalakra)
-  f.arrow([0.05, 0.15], [1.95, 0.85], { color: 'blue', width: 2.2 });
-  f.arrow([-0.3, 0.2], [-3.0, 2.4], { color: 'blue', width: 2.2 });
+  f.point([0, 0], { r: 3.5, color: 'brown' });
+  f.text([0, 0], '\\text{csúcs}', { anchor: 's', color: 'brown', size: 13, offset: 5, bg: true });
+  // lefolyás: a (x + 0,3s)² + y² = (0,65s)² szintvonal-család merőleges pályái; s a ponton átmenő szintvonal „sorszáma”
+  const lev = (x, y) => (0.6 * x + Math.sqrt(0.36 * x * x + 1.33 * (x * x + y * y))) / 0.665;
+  const down = (x, y) => [x + 0.3 * lev(x, y), y];          // a lejtő iránya: merőleges a szintvonalra
+  [[0.05, 0.15], [-0.15, 0.1]].forEach(s0 => {
+    const pts = traceLine(f, down, s0, { h: 0.02, stop: q => lev(q[0], q[1]) > 5.25 }), n = pts.length;
+    f.polyline(pts.slice(0, n - 3), { color: 'blue', width: 2.2 });
+    f.arrow(pts[n - 6], pts[n - 1], { color: 'blue', width: 2.2 });
+  });
   f.text([2.1, -0.6], '\\text{meredek}', { anchor: 'e', size: 13 });
   f.text([-4.9, -2.3], '\\text{lankás}', { anchor: 'c', size: 13 });
 });
 </script>
 
 <p>Egy ponttöltés ekvipotenciális felületei a töltés körüli <strong>koncentrikus gömbök</strong> – a szimmetria miatt, és mert merőlegesek a sugárirányú erővonalakra. Egyenlő potenciállépcsőkhöz tartozó gömbök a töltés felé sűrűsödnek, mert ott erősebb a mező: kis távolságon is nagy a feszültség. A dipólus ekvipotenciális vonalait a 10. ábra mutatja: olyan, mint egy domb (a pozitív töltés) és egy gödör (a negatív töltés) térképe.</p>
-<figure class="fig" id="f-dipol"><figcaption>10. ábra. Dipólus erővonalai (kék) és ekvipotenciális vonalai (zöld szaggatott). A két jelrendszer mindenütt merőlegesen metszi egymást. A felezőmerőleges is ekvipotenciális: rajta az erővonalak merőlegesen haladnak át, ezért mentén a mező nem végez munkát – ha a nagyon távoli pontok potenciálját vesszük nullának, a felezőmerőleges potenciálja $0$, a pozitív töltés körül pozitív, a negatív körül negatív.</figcaption></figure>
+<figure class="fig" id="f-dipol"><figcaption>10. ábra. Dipólus erővonalai (kék) és ekvipotenciális vonalai (zöld szaggatott). A szomszédos zöld vonalak között egyenlő a potenciálkülönbség: ahol sűrűbbek (a töltések közelében), ott erősebb a mező. A két jelrendszer mindenütt merőlegesen metszi egymást. A felezőmerőleges is ekvipotenciális: rajta az erővonalak merőlegesen haladnak át, ezért mentén a mező nem végez munkát – ha a nagyon távoli pontok potenciálját vesszük nullának, a felezőmerőleges potenciálja $0$, a pozitív töltés körül pozitív, a negatív körül negatív.</figcaption></figure>
 <script>
 Fig.make('#f-dipol', { x: [-5, 5], y: [-3, 3], width: 560 }, f => {
   const qs = [[-1.5, 0, 1], [1.5, 0, -1]], E = fieldOf(qs), V = Fig.V;
   const Eperp = (x, y) => { const e = E(x, y); return [-e[1], e[0]]; };
-  const nearNeg = p => Math.hypot(p[0] - 1.5, p[1]) < 0.2;
-  for (let i = 0; i < 12; i++) {
-    const t = (i + 0.5) * Math.PI / 6;
-    f.fieldLine(E, [-1.5 + 0.22 * Math.cos(t), 0.22 * Math.sin(t)], { h: 0.03, stop: nearNeg, width: 1.3 });
-  }
+  chargeLines(f, qs, 12, { width: 1.3 });
   const equi = s => {
     let n = 0;
     const pts = f.fieldLine(Eperp, s, { h: 0.02, arrow: false, color: 'green', width: 1.4, dash: '5 4', steps: 3000,
@@ -417,7 +443,13 @@ Fig.make('#f-dipol', { x: [-5, 5], y: [-3, 3], width: 560 }, f => {
     const last = pts[pts.length - 1];
     if (Math.hypot(last[0] - s[0], last[1] - s[1]) > 0.05) f.fieldLine(Eperp, s, { h: 0.02, dir: -1, arrow: false, color: 'green', width: 1.4, dash: '5 4', steps: 3000 });
   };
-  [0.32, 0.65, 1.0, 1.3].forEach(o => { equi([-1.5 + o, 0]); equi([1.5 - o, 0]); });
+  // egyenlő potenciállépcsők (Δφ = 0,25 egység): a tengelyen φ(x) = 1/|x+1,5| − 1/|x−1,5|, a kezdőpont felezéssel
+  const phi = x => 1 / Math.abs(x + 1.5) - 1 / Math.abs(x - 1.5);
+  [0.25, 0.5, 0.75, 1.0, 1.25].forEach(v => {
+    let lo = -1.45, hi = 0;                                  // a (−1,45; 0) szakaszon φ csökken
+    for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (phi(m) > v) lo = m; else hi = m; }
+    equi([lo, 0]); equi([-lo, 0]);
+  });
   f.line([0, -3], [0, 3], { color: 'green', width: 1.4, dash: '5 4' });
   f.text([0, 2.55], '\\varphi = 0', { anchor: 'e', color: 'green', size: 14, offset: 6, bg: true });
   f.text([-4.7, 2.55], '\\varphi \\gt 0', { anchor: 'e', color: 'red', size: 14, bg: true });
@@ -503,18 +535,17 @@ $$1\unit{eV} = 1{,}6\cdot 10^{-19}\unit{C}\cdot 1\unit{V} = 1{,}6\cdot 10^{-19}\
 <p>Az alábbi két példa Mikola- és KöMaL-típusú gondolatmenetet mutat be, csak az eddig tanultakra építve. A homogén mezőben mozgó töltés pontosan úgy viselkedik, mint a nehézségi mezőben hajított test – csak a „$g$” helyén $qE/m$ áll.</p>
 
 <div class="box example" data-title="Elektron eltérítése: hajítás a lemezek között">
-<p>Egy elektront $U_\text{a} = 1000\unit{V}$ gyorsít fel, majd vízszintesen belép két, $L = 4\unit{cm}$ hosszú, egymástól $d = 1\unit{cm}$-re lévő vízszintes lemez közé, középen. A lemezek közötti eltérítőfeszültség $U_\text{e} = 50\unit{V}$. a) Mennyivel tér el az elektron függőlegesen, mire kiér a lemezek közül? b) Mutassuk meg, hogy az eltérülés független az elektron töltésétől és tömegétől! c) Hol éri el az elektron a lemezek végétől $D = 10\unit{cm}$-re lévő ernyőt?</p>
+<p>Egy elektront $U_\text{a} = 1000\unit{V}$ gyorsít fel, majd vízszintesen belép két, $L = 4\unit{cm}$ hosszú, egymástól $d = 1\unit{cm}$-re lévő vízszintes lemez közé, középen. A lemezek közötti eltérítőfeszültség $U_\text{e} = 50\unit{V}$. a) Mennyivel tér el az elektron függőlegesen, mire kiér a lemezek közül? b) Mutassuk meg, hogy az eltérülés nagysága nem függ a részecske töltésének nagyságától és tömegétől, ha ugyanakkora feszültség gyorsítja! c) Hol éri el az elektron a lemezek végétől $D = 10\unit{cm}$-re lévő ernyőt?</p>
 <details class="solution"><summary>Megoldás</summary>
 <p>A lemezek között a mező homogén, $E = U_\text{e}/d = 5000\unit{V/m}$, függőleges. Az elektronra $eE$ állandó erő hat, gyorsulása $a = eE/m_\text{e}$, függőleges. Vízszintesen nincs erő: a sebesség $v_0$ marad. Ez <a href="L2-mech-04-hajitasok.html">vízszintes hajítás</a>, csak $g$ helyett $a$-val.</p>
 <p>A belépő sebesség a gyorsításból: $\frac12 m_\text{e} v_0^2 = eU_\text{a}$. A lemezek között töltött idő $t = L/v_0$, az eltérülés</p>
 $$\begin{aligned} y &amp;= \frac12 a t^2 = \frac12\cdot\frac{eE}{m_\text{e}}\cdot\frac{L^2}{v_0^2}\\ &amp;= \frac{eE L^2}{2\,m_\text{e} v_0^2} = \frac{E L^2}{4\,U_\text{a}}, \end{aligned}$$
-<p>ahol az utolsó lépésben $m_\text{e}v_0^2 = 2eU_\text{a}$-t írtunk be. b) Az $e$ és az $m_\text{e}$ kiesett! Egy ugyanígy gyorsított proton vagy ion pontosan ugyanazon a pályán menne (csak lassabban). a) Számokkal:</p>
+<p>ahol az utolsó lépésben $m_\text{e}v_0^2 = 2eU_\text{a}$-t írtunk be. b) Az $e$ és az $m_\text{e}$ kiesett: az eltérülés nagysága nem függ a részecske töltésétől és tömegétől. Bármely más negatív részecske (pl. negatív ion) ugyanazon a feszültségen gyorsítva pontosan ugyanazon a pályán menne, csak lassabban. Egy pozitív részecske (pl. proton) gyorsításához a gyorsítófeszültség polaritását meg kell fordítani; a lemezek között ugyanakkora eltérülést kapna, de a másik lemez felé. a) Számokkal:</p>
 $$\begin{aligned} y &amp;= \frac{5000\unit{V/m}\cdot(0{,}04\unit{m})^2}{4\cdot 1000\unit{V}}\\ &amp;= 0{,}002\unit{m} = 2\unit{mm}. \end{aligned}$$
-<p>Ez kisebb a lemezköz felénél ($5\unit{mm}$), tehát az elektron nem csapódik a lemezbe. c) A lemezek után az elektron egyenesen repül. Hajításnál a pálya érintője a vízszintes út felénél metszi a kezdeti egyenest (a sebesség iránya $v_y/v_0 = at/v_0 = 2y/L$). Az ernyőn mért eltérülés tehát</p>
+<p>Ez kisebb a lemezköz felénél ($5\unit{mm}$), tehát az elektron nem csapódik a lemezbe. c) A lemezek után az elektron egyenesen repül. Hajításnál a pálya érintője a vízszintes út felénél metszi a kezdeti egyenest (a sebesség iránya $v_y/v_0 = at/v_0 = 2y/L$; lásd a 12. ábra szürke szaggatott vonalát, amely az $L/2$ pontból indul). Az ernyőn mért eltérülés tehát</p>
 $$\begin{aligned} Y &amp;= y + \frac{2y}{L}\cdot D = 2\unit{mm}\cdot\left(1 + \frac{2\cdot 10}{4}\right)\\ &amp;= 12\unit{mm}. \end{aligned}$$
 <p>Az oszcilloszkóp így működik: az ernyőn a fényfolt eltérülése arányos az eltérítőfeszültséggel.</p>
-</details>
-<figure class="fig" id="f-elterites"><figcaption>12. ábra. Az elektron pályája az eltérítőlemezek között (parabola) és utánuk (egyenes); a függőleges irány kétszeresre nagyítva. Az eltérülés a lemezek végén $y$, az ernyőn $Y$ (zöld pont); mindkettő egyenesen arányos az eltérítőfeszültséggel.</figcaption></figure>
+<figure class="fig" id="f-elterites"><figcaption>12. ábra. Az elektron pályája az eltérítőlemezek között (parabola) és utánuk (egyenes); a függőleges irány kétszeresre nagyítva. Az eltérülés a lemezek végén $y$, az ernyőn $Y$ (zöld pont); mindkettő egyenesen arányos az eltérítőfeszültséggel. A lemezek utáni egyenes pályaszakasz visszafelé meghosszabbítva (szürke szaggatott) a lemezhossz felénél, az $L/2$ pontban metszi a tengelyt.</figcaption></figure>
 <script>
 Fig.make('#f-elterites', { x: [-2.2, 16.6], y: [-1.5, 3.1], width: 560, height: 280,
   params: { Ue: { min: 0, max: 100, value: 50, step: 10, label: 'U_\\text{e}', unit: 'V' } } }, (f, p) => {
@@ -532,13 +563,21 @@ Fig.make('#f-elterites', { x: [-2.2, 16.6], y: [-1.5, 3.1], width: 560, height: 
   f.polyline(pts, { color: 'blue', width: 2.2 });
   f.arrow([-1.9, 0], [-0.7, 0], { color: 'blue', width: 2.4 });
   f.text([-1.3, 0], 'v_0', { anchor: 'n', color: 'blue', offset: 6 });
+  if (yL > 0) f.line([L / 2, 0], [L, yL], { color: 'gray', width: 1.8, dash: '4 3' });
+  f.point([L / 2, 0], { r: 3.5, color: 'gray' });
+  f.text([L / 2, 0], 'L/2', { anchor: 's', size: 13, offset: 5, color: 'gray' });
+  f.arrow([0.8, 0.42], [0.8, 0.02], { color: 'purple', width: 2, head: 8 });
+  f.text([0.8, 0.22], '\\vec E', { anchor: 'e', color: 'purple', size: 14, offset: 4 });
   f.point([L + D, Y], { r: 4.5, color: 'green' });
+  if (yL > 0.15) f.dim([L + 0.25, 0], [L + 0.25, yL], 'y', { offset: 0, at: 'start' });
+  if (Y > 0.15) f.dim([L + D - 0.5, 0], [L + D - 0.5, Y], 'Y', { offset: 0, labelAt: 'w' });
   f.dim([0, -0.95], [L, -0.95], 'L', { offset: 0, labelAt: 's' });
   f.dim([L, -0.95], [L + D, -0.95], 'D', { offset: 0, labelAt: 's' });
-  f.text([-2.0, 2.75], 'y = ' + Fig.hu(10 * yL, 0) + '\\unit{mm}', { anchor: 'e', color: 'blue', size: 15 });
+  f.text([-2.0, 2.75], 'y = ' + Fig.hu(10 * yL, 1) + '\\unit{mm}', { anchor: 'e', color: 'blue', size: 15 });
   f.text([4.5, 2.75], 'Y = ' + Fig.hu(10 * Y, 0) + '\\unit{mm}', { anchor: 'e', color: 'green', size: 15 });
 });
 </script>
+</details>
 </div>
 
 <div class="box example" data-title="Millikan lebegő olajcseppje">
@@ -546,12 +585,28 @@ Fig.make('#f-elterites', { x: [-2.2, 16.6], y: [-1.5, 3.1], width: 560, height: 
 <details class="solution"><summary>Megoldás</summary>
 <p>A csepp tömege a <a href="../L1/L1-mat-04-sikidomok-testek.html">gömb térfogatából</a>:</p>
 $$\begin{aligned} m &amp;= \rho\cdot\tfrac43\pi r^3 = 900\cdot\tfrac43\pi\,(10^{-6})^3\unit{kg}\\ &amp;\approx 3{,}77\cdot 10^{-15}\unit{kg}. \end{aligned}$$
-<p>A lebegés feltétele, hogy az elektromos erő egyensúlyt tartson a nehézségi erővel: $\abs{q}\,E = mg$, ahol $E = U/d = 385\unit{V}/0{,}005\unit{m} = 77\,000\unit{V/m}$. Az elektromos erőnek felfelé kell mutatnia, a mező viszont lefelé mutat (a pozitív felső lemeztől a negatív alsó felé), tehát a csepp <strong>negatív</strong>:</p>
+<p>A lebegés feltétele, hogy az elektromos erő egyensúlyt tartson a nehézségi erővel: $\abs{q}\,E = mg$, ahol $E = U/d = 385\unit{V}/0{,}005\unit{m} = 77\,000\unit{V/m}$. Az elektromos erőnek felfelé kell mutatnia, a mező viszont lefelé mutat (a pozitív felső lemeztől a negatív alsó felé), tehát a csepp <strong>negatív</strong> (13. ábra):</p>
+<figure class="fig" id="f-millikan"><figcaption>13. ábra. A lebegő olajcsepp. A mező lefelé mutat (a pozitív felső lemeztől a negatív alsó felé). A negatív cseppre ható elektromos erő ($q\vec E$) ezért felfelé mutat, és ugyanakkora, mint a lefelé mutató nehézségi erő ($m\vec g$).</figcaption></figure>
+<script>
+Fig.make('#f-millikan', { x: [-3.2, 3.6], y: [-1.75, 1.75], width: 380 }, f => {
+  f.rect([-2.6, 1.1], 5.2, 0.32, { fill: 'red', fillOpacity: 0.25, color: 'red', width: 1.5 });
+  f.rect([-2.6, -1.42], 5.2, 0.32, { fill: 'blue', fillOpacity: 0.25, color: 'blue', width: 1.5 });
+  for (let i = 0; i < 6; i++) { f.text([-2.15 + 0.86 * i, 1.26], '+', { color: 'red', size: 13 }); f.text([-2.15 + 0.86 * i, -1.26], '-', { color: 'blue', size: 13 }); }
+  [-2.1, 2.1].forEach(x => f.arrow([x, 1.0], [x, -1.0], { color: 'purple', width: 1.2, opacity: 0.5, head: 7 }));
+  f.text([-2.1, 0], '\\vec E', { anchor: 'e', color: 'purple', size: 14, offset: 4 });
+  f.arrow([0, 0.12], [0, 0.95], { color: 'green', width: 2.6 });
+  f.arrow([0, -0.12], [0, -0.95], { color: 'red', width: 2.6 });
+  f.text([0, 0.62], 'q\\vec E', { anchor: 'e', color: 'green', offset: 6 });
+  f.text([0, -0.62], 'm\\vec g', { anchor: 'e', color: 'red', offset: 6 });
+  f.charge([0, 0], '-', { r: f.u(7) });
+  f.dim([2.95, -1.15], [2.95, 1.15], 'd', { offset: 0, labelAt: 'e' });
+});
+</script>
 $$\begin{aligned} \abs{q} &amp;= \frac{mg}{E} = \frac{3{,}77\cdot 10^{-15}\cdot 9{,}81}{77\,000}\unit{C}\\ &amp;\approx 4{,}8\cdot 10^{-19}\unit{C} = 3\,e. \end{aligned}$$
 <p>A cseppen 3 fölös elektron van.</p>
 </details>
 </div>
-<div class="box history"><p>Robert Millikan amerikai fizikus 1909 és 1913 között több száz olajcsepp töltését mérte meg ilyen módon (a csepp sugarát a szabad esésének sebességéből határozta meg). Minden töltés ugyanannak a legkisebb értéknek, az elemi töltésnek az egész számú többszöröse volt – ez az elektromos töltés <strong>kvantáltságának</strong> kísérleti bizonyítéka. Munkájáért 1923-ban Nobel-díjat kapott.</p></div>
+<div class="box history"><p>Robert Millikan amerikai fizikus 1909 és 1913 között több száz olajcsepp töltését mérte meg ilyen módon (a csepp sugarát abból az állandó sebességből határozta meg, amellyel mező nélkül, a levegő közegellenállása miatt egyenletesen esett). Minden töltés ugyanannak a legkisebb értéknek, az elemi töltésnek az egész számú többszöröse volt – ez az elektromos töltés <strong>kvantáltságának</strong> kísérleti bizonyítéka. Munkájáért 1923-ban Nobel-díjat kapott.</p></div>
 </section>
 
 <!-- ===================================================================== -->
@@ -581,14 +636,14 @@ $$\begin{aligned} \abs{q} &amp;= \frac{mg}{E} = \frac{3{,}77\cdot 10^{-15}\cdot 
 <section class="exercises">
 <h2>Gyakorló feladatok</h2>
 
-<div class="exercise" data-difficulty="1" data-title="Negatív próbatest">
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Negatív próbatest">
   <p>Egy pontban a $-4\unit{nC}$ töltésű testre $1{,}2\cdot 10^{-4}\unit{N}$ erő hat kelet felé. Mekkora és milyen irányú ott a térerősség?</p>
   <div class="check" data-answer="30000" data-tol="0.5%" data-unit="\mathrm{N/C}" data-label="E ="></div>
   <details class="hint"><p>A nagyság $F/\abs{q}$. Az irány a <em>pozitív</em> töltésre ható erőé.</p></details>
   <details class="solution"><p>$E = F/\abs{q} = 1{,}2\cdot 10^{-4}\unit{N}/(4\cdot 10^{-9}\unit{C}) = 3\cdot 10^4\unit{N/C}$. Mivel a töltés negatív, a rá ható erő ellentétes a térerősséggel: a térerősség <strong>nyugat</strong> felé mutat.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="1" data-title="Kétszer messzebb">
+<div class="exercise" data-key="2" data-difficulty="1" data-title="Kétszer messzebb">
   <p>Mekkora a térerősség egy $8\unit{nC}$-os ponttöltéstől a) $20\unit{cm}$-re, b) $40\unit{cm}$-re?</p>
   <div class="check" data-answer="1800" data-tol="0.5%" data-unit="\mathrm{N/C}" data-label="a)\ E ="></div>
   <div class="check" data-answer="450" data-tol="0.5%" data-unit="\mathrm{N/C}" data-label="b)\ E ="></div>
@@ -596,14 +651,14 @@ $$\begin{aligned} \abs{q} &amp;= \frac{mg}{E} = \frac{3{,}77\cdot 10^{-15}\cdot 
   <details class="solution"><p>a) $E = 9\cdot 10^9\cdot 8\cdot 10^{-9}/0{,}2^2\unit{N/C} = 72/0{,}04\unit{N/C} = 1800\unit{N/C}$. b) Kétszeres távolságban negyedakkora: $450\unit{N/C}$.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="2" data-title="Hol gyengül el?">
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Hol gyengül el?">
   <p>Milyen távol van egy $2\unit{nC}$-os ponttöltéstől az a gömbfelület, amelyen a térerősség $100\unit{N/C}$?</p>
   <div class="check" data-answer="0.4243" data-tol="0.5%" data-unit="\mathrm{m}" data-label="r ="></div>
   <details class="hint"><p>Fejezd ki $r$-et az $E = kQ/r^2$ képletből: $r^2 = kQ/E$.</p></details>
   <details class="solution"><p>$r = \sqrt{kQ/E} = \sqrt{9\cdot 10^9\cdot 2\cdot 10^{-9}/100}\unit{m} = \sqrt{0{,}18}\unit{m} \approx 0{,}424\unit{m}$, azaz kb. $42\unit{cm}$.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="2" data-title="Lemezek egy akkumulátoron">
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Lemezek egy akkumulátoron">
   <p>Két párhuzamos fémlemezt, amelyek $4\unit{mm}$-re vannak egymástól, $12\unit{V}$-os akkumulátorra kötünk. a) Mekkora köztük a térerősség? b) Mekkora erő hat egy elektronra a lemezek között? c) Mennyi munkát végez a mező, miközben az elektron a negatív lemeztől a pozitívig jut? Add meg joule-ban és elektronvoltban is!</p>
   <div class="check" data-answer="3000" data-tol="0.5%" data-unit="\mathrm{V/m}" data-label="a)\ E ="></div>
   <div class="check" data-answer="4.8e-16" data-tol="0.5%" data-unit="\mathrm{N}" data-label="b)\ F ="></div>
@@ -612,7 +667,7 @@ $$\begin{aligned} \abs{q} &amp;= \frac{mg}{E} = \frac{3{,}77\cdot 10^{-15}\cdot 
   <details class="solution"><p>a) $E = 12\unit{V}/0{,}004\unit{m} = 3000\unit{V/m}$. b) $F = eE = 1{,}6\cdot 10^{-19}\cdot 3000\unit{N} = 4{,}8\cdot 10^{-16}\unit{N}$. c) Az elektron a nagyobb potenciál felé halad, a munka pozitív: $W = eU = 1{,}6\cdot 10^{-19}\cdot 12\unit{J} = 1{,}92\cdot 10^{-18}\unit{J} = 12\unit{eV}$. (Ugyanezt adja $F\cdot d = 4{,}8\cdot 10^{-16}\cdot 0{,}004\unit{J}$ is.)</p></details>
 </div>
 
-<div class="exercise" data-difficulty="2" data-title="Potenciálokból munka">
+<div class="exercise" data-key="5" data-difficulty="2" data-title="Potenciálokból munka">
   <p>Az $A$ pont potenciálja $40\unit{V}$, a $B$ ponté $-10\unit{V}$. Mennyi munkát végez a mező, miközben $A$-ból $B$-be jut a) egy $3\unit{\mu C}$-os töltés; b) egy elektron?</p>
   <div class="check" data-answer="1.5e-4" data-tol="0.5%" data-unit="\mathrm{J}" data-label="a)\ W ="></div>
   <div class="check" data-answer="-8e-18" data-tol="0.5%" data-unit="\mathrm{J}" data-label="b)\ W ="></div>
@@ -620,14 +675,14 @@ $$\begin{aligned} \abs{q} &amp;= \frac{mg}{E} = \frac{3{,}77\cdot 10^{-15}\cdot 
   <details class="solution"><p>$U_{AB} = 40\unit{V} - (-10\unit{V}) = 50\unit{V}$. a) $W = 3\cdot 10^{-6}\cdot 50\unit{J} = 1{,}5\cdot 10^{-4}\unit{J}$. b) $W = -1{,}6\cdot 10^{-19}\cdot 50\unit{J} = -8\cdot 10^{-18}\unit{J} = -50\unit{eV}$. Az elektront a mező a kisebb potenciál felé haladva fékezi.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="2" data-title="Elektron 500 V-on">
+<div class="exercise" data-key="6" data-difficulty="2" data-title="Elektron 500 V-on">
   <p>Mekkora sebességre gyorsul fel egy nyugalomból induló elektron $500\unit{V}$ feszültségen? Mekkora a mozgási energiája elektronvoltban?</p>
   <div class="check" data-answer="1.325e7" data-tol="0.5%" data-unit="\mathrm{m/s}" data-label="v ="></div>
   <details class="hint"><p>$eU = \frac12 m_\text{e} v^2$.</p></details>
   <details class="solution"><p>$E_\text{m} = 500\unit{eV} = 8\cdot 10^{-17}\unit{J}$, így $v = \sqrt{2\cdot 8\cdot 10^{-17}/(9{,}11\cdot 10^{-31})}\unit{m/s} \approx 1{,}33\cdot 10^7\unit{m/s}$.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="3" data-title="Proton és α-részecske">
+<div class="exercise" data-key="7" data-difficulty="3" data-title="Proton és α-részecske">
   <p>Egy proton és egy α-részecske (töltése $2e$, tömege kb. $4m_\text{p}$) nyugalomból indulva ugyanazon a $2000\unit{V}$-os feszültségen gyorsul fel. a) Mekkora az energiájuk keV-ban? b) Mekkora a proton sebessége? c) Hányszorosa az α-részecske sebessége a protonénak?</p>
   <div class="check" data-answer="6.19e5" data-tol="0.5%" data-unit="\mathrm{m/s}" data-label="b)\ v_\text{p} ="></div>
   <div class="check" data-answer="0.7071" data-tol="0.5%" data-label="c)\ v_\alpha/v_\text{p} ="></div>
@@ -635,21 +690,39 @@ $$\begin{aligned} \abs{q} &amp;= \frac{mg}{E} = \frac{3{,}77\cdot 10^{-15}\cdot 
   <details class="solution"><p>a) A proton $2\unit{keV}$, az α-részecske $2\cdot 2 = 4\unit{keV}$ energiát nyer. b) $v_\text{p} = \sqrt{2\cdot 1{,}6\cdot 10^{-19}\cdot 2000/(1{,}67\cdot 10^{-27})}\unit{m/s} \approx 6{,}19\cdot 10^5\unit{m/s}$. c) $\dfrac{v_\alpha}{v_\text{p}} = \sqrt{\dfrac{2e/(4m_\text{p})}{e/m_\text{p}}} = \sqrt{\dfrac12} \approx 0{,}707$. Kétszer annyi energiája van, mégis lassabb, mert négyszer nehezebb.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="3" data-title="Hol nulla a térerősség?">
+<div class="exercise" data-key="8" data-difficulty="3" data-title="Hol nulla a térerősség?">
   <p>Egy $4\unit{nC}$-os és egy $1\unit{nC}$-os pozitív ponttöltés egymástól $30\unit{cm}$-re van. A két töltést összekötő szakasz melyik pontjában nulla a térerősség?</p>
   <div class="check" data-answer="20" data-tol="0.5%" data-unit="\mathrm{cm}" data-label="\text{a nagyobb töltéstől:}\ x ="></div>
   <details class="hint"><p>A két töltés között a két térerősség ellentétes irányú. Ott nulla az eredő, ahol a nagyságuk egyenlő. Vonj gyököt az egyenlet mindkét oldalából!</p></details>
   <details class="solution"><p>Legyen $x$ a távolság a $4\unit{nC}$-os töltéstől. $k\cdot 4/x^2 = k\cdot 1/(30 - x)^2$ (nC-ban és cm-ben számolva). Gyököt vonva: $2/x = 1/(30 - x)$, azaz $60 - 2x = x$, $x = 20\unit{cm}$. A pont a kisebb töltéshez van közelebb – ott kell lennie, hogy a gyengébb töltés tere kiegyenlítse az erősebbét. (Ez a 4. ábra „két pozitív” esetének $E = 0$ pontja, csak itt nem egyenlőek a töltések.)</p></details>
 </div>
 
-<div class="exercise" data-difficulty="3" data-title="Kitérő golyó">
+<div class="exercise" data-key="9" data-difficulty="3" data-title="Kitérő golyó">
   <p>Egy $0{,}5\unit{g}$ tömegű, $20\unit{nC}$ töltésű kis golyó szigetelő fonálon függ, vízszintes, $1{,}5\cdot 10^5\unit{N/C}$ térerősségű homogén mezőben. Mekkora szöggel tér ki a fonál a függőlegestől egyensúlyban?</p>
   <div class="check" data-answer="31.45" data-tol="0.5%" data-unit="^\circ" data-label="\alpha ="></div>
-  <details class="hint"><p>Három erő hat: a nehézségi erő, a vízszintes elektromos erő és a fonálerő. A fonál az első kettő eredőjének irányába áll be.</p></details>
+  <details class="hint"><p>Három erő hat: a nehézségi erő, a vízszintes elektromos erő és a fonálerő ($K$). A fonál az első kettő eredőjének irányába áll be (14. ábra).</p>
+  <figure class="fig" id="f-golyo"><figcaption>14. ábra. A kitérő golyóra ható erők. A fonálerő ($\vec K$) a fonál mentén mutat; egyensúlyban ugyanakkora, mint az $m\vec g$ és a $q\vec E$ eredője, csak ellentétes irányú.</figcaption></figure>
+  <script>
+  Fig.make('#f-golyo', { x: [-1.9, 4.3], y: [-5.3, 0.7], width: 320 }, f => {
+    const V = Fig.V, a = 31.45 * Math.PI / 180, O = [0, 0], P = [3 * Math.sin(a), -3 * Math.cos(a)];
+    f.ground([-0.9, 0], [1.6, 0], { side: 'above' });
+    for (let y = -0.9; y >= -4.6; y -= 1.2) f.arrow([-1.7, y], [-0.7, y], { color: 'purple', width: 1.2, opacity: 0.5, head: 7 });
+    f.text([-1.2, -0.9], '\\vec E', { anchor: 'n', color: 'purple', size: 14, offset: 4 });
+    f.line(O, [0, -3.4], { color: 'muted', width: 1, dash: '4 4' });
+    f.line(O, P, { width: 1.6 });
+    f.angle(O, [0, -1], P, { label: '\\alpha', r: 0.9 });
+    const k = 0.4;                                              // 1 mN = 0,4 egység
+    f.arrow(P, V.add(P, [0, -4.905 * k]), { color: 'red', width: 2.6, label: 'm\\vec g', labelAt: 'e' });
+    f.arrow(P, V.add(P, [3 * k, 0]), { color: 'green', width: 2.6, label: 'q\\vec E', labelAt: 's' });
+    f.arrow(P, V.add(P, V.mul(V.norm(V.sub(O, P)), 5.75 * k)), { color: 'blue', width: 2.6, label: '\\vec K', labelAt: 'e' });
+    f.charge(P, '+', { r: f.u(8) });
+  });
+  </script>
+  </details>
   <details class="solution"><p>Az elektromos erő $qE = 2\cdot 10^{-8}\cdot 1{,}5\cdot 10^5\unit{N} = 3\cdot 10^{-3}\unit{N}$, a nehézségi erő $mg = 5\cdot 10^{-4}\cdot 9{,}81\unit{N} = 4{,}905\cdot 10^{-3}\unit{N}$. Egyensúlyban a fonálerő vízszintes komponense $qE$-vel, függőleges komponense $mg$-vel tart egyensúlyt, így $\tg\alpha = qE/(mg) = 0{,}612$, $\alpha \approx 31{,}5^\circ$.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="4" data-title="Fékező mező">
+<div class="exercise" data-key="10" data-difficulty="4" data-title="Fékező mező">
   <p>Egy elektron $3\cdot 10^6\unit{m/s}$ sebességgel az erővonalak irányában repül be egy $500\unit{V/m}$ térerősségű homogén mezőbe. a) Milyen messzire jut, amíg megáll? b) Mennyi volt a mozgási energiája elektronvoltban? c) Mekkora feszültséget futott be a megállásig?</p>
   <div class="check" data-answer="0.0512" data-tol="0.5%" data-unit="\mathrm{m}" data-label="a)\ s ="></div>
   <div class="check" data-answer="25.6" data-tol="0.5%" data-unit="\mathrm{eV}" data-label="b)\ E_\text{m} ="></div>
@@ -657,14 +730,30 @@ $$\begin{aligned} \abs{q} &amp;= \frac{mg}{E} = \frac{3{,}77\cdot 10^{-15}\cdot 
   <details class="solution"><p>a) $s = \dfrac{m_\text{e}v_0^2}{2eE} = \dfrac{9{,}11\cdot 10^{-31}\cdot 9\cdot 10^{12}}{2\cdot 1{,}6\cdot 10^{-19}\cdot 500}\unit{m} \approx 0{,}0512\unit{m} = 5{,}1\unit{cm}$. b) $E_\text{m} = \frac12 m_\text{e}v_0^2 = 4{,}10\cdot 10^{-18}\unit{J}$, elektronvoltban $4{,}10\cdot 10^{-18}/1{,}6\cdot 10^{-19} \approx 25{,}6\unit{eV}$. c) Egy elektronnak $25{,}6\unit{eV}$ energiát $25{,}6\unit{V}$ feszültség vesz el: ennyi a megállási pont és a belépési pont közötti feszültség. Ellenőrzés: $U = E\cdot s = 500\cdot 0{,}0512\unit{V} = 25{,}6\unit{V}$. ✓</p></details>
 </div>
 
-<div class="exercise" data-difficulty="4" data-title="Térerősség három potenciálból">
+<div class="exercise" data-key="11" data-difficulty="4" data-title="Térerősség három potenciálból">
   <p>Egy homogén mező síkjában az $A(0;\,0)$ pont potenciálja $0\unit{V}$, a $B(4\unit{cm};\,0)$ ponté $-8\unit{V}$, a $C(0;\,3\unit{cm})$ ponté $-6\unit{V}$. Mekkora és milyen irányú a térerősség?</p>
   <div class="check" data-answer="282.8" data-tol="0.5%" data-unit="\mathrm{V/m}" data-label="E ="></div>
   <details class="hint"><p>Homogén mezőben az $x$ irányú elmozdulásnál csak a térerősség $x$-komponense végez munkát: $U_{AB} = E_x\cdot\overline{AB}$. Ugyanígy az $y$ irányban.</p></details>
-  <details class="solution"><p>$A$-tól $B$-ig ($x$ irányban $4\unit{cm}$) a potenciál $8\unit{V}$-ot csökken: $E_x = U_{AB}/0{,}04\unit{m} = 8/0{,}04\unit{V/m} = 200\unit{V/m}$, pozitív $x$ irányú. $A$-tól $C$-ig ($y$ irányban $3\unit{cm}$): $E_y = 6/0{,}03\unit{V/m} = 200\unit{V/m}$. A térerősség nagysága $E = \sqrt{200^2 + 200^2}\unit{V/m} \approx 283\unit{V/m}$, iránya az $x$ tengellyel $45^\circ$-ot zár be ($\tg\alpha = E_y/E_x = 1$), az első síknegyed felé mutat. Ellenőrzés: a $\varphi = -8\unit{V}$ ekvipotenciális vonal $B$-n át erre merőlegesen, $-45^\circ$-os irányban halad, és a $(0;\,4\unit{cm})$ pontban metszi az $y$ tengelyt; onnan $C$-ig $1\unit{cm}$-t lefelé haladva valóban $200\unit{V/m}\cdot 0{,}01\unit{m} = 2\unit{V}$-tal nő a potenciál, $-6\unit{V}$-ra.</p></details>
+  <details class="solution"><p>$A$-tól $B$-ig ($x$ irányban $4\unit{cm}$) a potenciál $8\unit{V}$-ot csökken: $E_x = U_{AB}/0{,}04\unit{m} = 8/0{,}04\unit{V/m} = 200\unit{V/m}$, pozitív $x$ irányú. $A$-tól $C$-ig ($y$ irányban $3\unit{cm}$): $E_y = 6/0{,}03\unit{V/m} = 200\unit{V/m}$. A térerősség nagysága $E = \sqrt{200^2 + 200^2}\unit{V/m} \approx 283\unit{V/m}$, iránya az $x$ tengellyel $45^\circ$-ot zár be ($\tg\alpha = E_y/E_x = 1$), az első síknegyed felé mutat. Ellenőrzés: a $\varphi = -8\unit{V}$ ekvipotenciális vonal $B$-n át erre merőlegesen, $-45^\circ$-os irányban halad, és a $(0;\,4\unit{cm})$ pontban metszi az $y$ tengelyt; onnan $C$-ig $1\unit{cm}$-t lefelé haladva valóban $200\unit{V/m}\cdot 0{,}01\unit{m} = 2\unit{V}$-tal nő a potenciál, $-6\unit{V}$-ra (15. ábra).</p>
+  <figure class="fig" id="f-harompont"><figcaption>15. ábra. Az ekvipotenciális vonalak (zöld szaggatott) $2\unit{V}$-onként: $-45^\circ$-os, egyenlő közű egyenesek. A $\vec E$ térerősség rájuk merőleges, $45^\circ$-os irányú, és a csökkenő potenciál felé mutat.</figcaption></figure>
+  <script>
+  Fig.make('#f-harompont', { x: [-1.9, 7.0], y: [-1.3, 5.6], width: 400 }, f => {
+    f.axes({ xticks: 1, yticks: 1, xrange: [-0.6, 5.6], yrange: [-0.6, 5.0], xlabel: 'x\\,(\\mathrm{cm})', xlabelAt: 'end', ylabel: 'y\\,(\\mathrm{cm})', ylabelAt: 'end' });
+    for (let k = 0; k <= 4; k++) {                    // φ = −2k V: az x + y = k (cm) egyenes
+      const x0 = Math.max(-0.6, k - 4.6), x1 = Math.min(5.0, k + 0.6);
+      f.line([x0, k - x0], [x1, k - x1], { color: 'green', width: 1.5, dash: '6 4' });
+      f.text([x0, k - x0], Fig.hu(-2 * k, 0) + '\\unit{V}', { anchor: 'w', color: 'green', size: 12, offset: 3 });
+    }
+    f.arrow([0.9, 0.9], [2.3, 2.3], { color: 'purple', width: 2.8, label: '\\vec E', labelAt: 'se' });
+    f.point([0, 0], { label: 'A', at: 'ne' });
+    f.point([4, 0], { label: 'B', at: 'ne' });
+    f.point([0, 3], { label: 'C', at: 'ne' });
+  });
+  </script>
+  </details>
 </div>
 
-<div class="exercise" data-difficulty="5" data-title="Versenyfeladat: folt az ernyőn">
+<div class="exercise" data-key="12" data-difficulty="5" data-title="Versenyfeladat: folt az ernyőn">
   <p>Egy oszcilloszkópban az elektronokat $U_\text{a} = 2000\unit{V}$ gyorsítja fel. Az eltérítőlemezek $L = 5\unit{cm}$ hosszúak, $d = 1{,}5\unit{cm}$ távolságra vannak egymástól, köztük $U_\text{e} = 120\unit{V}$ a feszültség. Az ernyő a lemezek végétől $D = 15\unit{cm}$-re van. Mennyivel tér el a fényfolt az eltérítés nélküli helyzetétől?</p>
   <div class="check" data-answer="17.5" data-tol="1%" data-unit="\mathrm{mm}" data-label="Y ="></div>
   <details class="hint"><p>Használd a versenyrész első példájának eredményét: a lemezek között $y = E L^2/(4U_\text{a})$, utána a pálya egyenes, és meredeksége $2y/L$.</p></details>

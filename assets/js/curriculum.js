@@ -1266,8 +1266,9 @@ window.CURRICULUM = {
     "Fermi-becslés: hány zongorahangoló van Budapesten?",
     "Gyakorló feladatok: átírás, műveletek, becslések, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L2-meres-01-meresi-hibak",
@@ -1300,8 +1301,9 @@ window.CURRICULUM = {
     "Hány értékes jegyet adjunk meg a végeredményben?",
     "Gyakorlás: hibaterjedési feladatok, mérési jegyzőkönyv értékelése, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 9
   },
   {
    "id": "L2-mat-02-linearis-fuggveny-egyenletrendszer",
@@ -1337,8 +1339,9 @@ window.CURRICULUM = {
     "A grafikon alatti terület mint szorzat: téglalap és trapéz",
     "Gyakorlás: illesztés, metszéspont-feladatok, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L2-mech-01-egyenes-vonalu-mozgas",
@@ -1372,8 +1375,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L2-mat-03-masodfoku-fuggveny",
@@ -1407,8 +1411,9 @@ window.CURRICULUM = {
     "Szélsőérték-feladat parabola csúcsával",
     "Gyakorló feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L2-mech-02-egyenletesen-gyorsulo-mozgas",
@@ -1442,8 +1447,9 @@ window.CURRICULUM = {
     "Gyakorlás: utolérés gyorsuló autóval, másodfokú egyenlettel, megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L2-mech-03-szabadeses",
@@ -1478,8 +1484,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L2-mat-04-geometria-hasonlosag-testek",
@@ -1514,8 +1521,9 @@ window.CURRICULUM = {
     "A 4·π·r² gömbfelület: kétszer messzebb negyedannyi fény jut egy négyzetméterre; a térszög",
     "Gyakorló feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 13
   },
   {
    "id": "L2-mat-05-derekszogu-trigonometria",
@@ -1552,8 +1560,9 @@ window.CURRICULUM = {
     "A kétszeres szög szinusza: egyenlő szárú háromszög területe kétféleképpen (SVG)",
     "Gyakorlás megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 13
   },
   {
    "id": "L2-mat-06-vektorok",
@@ -1586,8 +1595,9 @@ window.CURRICULUM = {
     "Fizikai alkalmazás előkészítése: erő a lejtőn két komponensre (ábra)",
     "Gyakorló feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L2-mech-04-hajitasok",
@@ -1659,8 +1669,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 14
   },
   {
    "id": "L2-mech-06-erotorvenyek-newton-3",
@@ -1693,8 +1704,9 @@ window.CURRICULUM = {
     "Szabadtest-ábra lépésről lépésre; gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L2-mech-07-dinamikai-feladatok",
@@ -1728,8 +1740,9 @@ window.CURRICULUM = {
     "Gyakorló feladatsor 8 feladattal, megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 9
   },
   {
    "id": "L2-mat-07-radian-egysegkor",
@@ -1761,8 +1774,9 @@ window.CURRICULUM = {
     "Periodicitás, eltolás, amplitúdó: A·sin(ωt + φ) (csúszkás interaktív ábra)",
     "Gyakorlás megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L2-mech-08-korozgas-kinematika",
@@ -1798,8 +1812,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 10
   },
   {
    "id": "L2-mech-09-korozgas-dinamika",
@@ -1833,8 +1848,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L2-csill-01-gravitacio-kepler",
@@ -1869,8 +1885,9 @@ window.CURRICULUM = {
     "Körpályák: műhold sebessége és periódusa, geostacionárius pálya",
     "Súlytalanság az űrállomáson; gyakorló feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L2-mech-10-lendulet",
@@ -1904,8 +1921,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok, ferde ütközés vektorrajzzal, megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L2-mech-11-munka-energia",
@@ -1941,8 +1959,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 13
   },
   {
    "id": "L2-mech-12-energiamegmaradas-utkozesek",
@@ -1976,8 +1995,9 @@ window.CURRICULUM = {
     "Döntési táblázat: mikor melyik tétel? Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L2-mech-13-merev-test-egyensuly",
@@ -2013,8 +2033,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L2-mech-14-hidrosztatika",
@@ -2051,8 +2072,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 13
   },
   {
    "id": "L2-hotan-01-homerseklet-hotagulas-kalorimetria",
@@ -2087,8 +2109,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 15
   },
   {
    "id": "L2-hotan-02-gaztorvenyek",
@@ -2124,8 +2147,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok: búvárpalack, léggömb a magasban, megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L2-hotan-03-kinetikus-gazelmelet",
@@ -2161,8 +2185,9 @@ window.CURRICULUM = {
     "Belső energia és szabadsági fokok; gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 13
   },
   {
    "id": "L2-hotan-04-elso-fotetel",
@@ -2198,8 +2223,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L2-hotan-05-hoerogepek-masodik-fotetel",
@@ -2231,8 +2257,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L2-elek-01-coulomb-torveny",
@@ -2269,8 +2296,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L2-elek-02-elektromos-mezo-potencial",
@@ -2305,8 +2333,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L2-elek-03-kondenzator",
@@ -2339,8 +2368,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok: vakuflash kondenzátorának energiája, megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L2-elek-04-egyenaramu-halozatok",
@@ -2377,8 +2407,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 15
   },
   {
    "id": "L2-elek-05-magneses-mezo",
@@ -2414,8 +2445,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 14
   },
   {
    "id": "L2-elek-06-elektromagneses-indukcio",
@@ -2449,8 +2481,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L2-elek-07-valtakozo-aram-transzformator",
@@ -2484,8 +2517,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 13
   },
   {
    "id": "L2-rezg-01-harmonikus-rezges",
@@ -2520,8 +2554,9 @@ window.CURRICULUM = {
     "Kényszerrezgés és rezonancia: hinta, Tacoma-híd, rezonáló pohár (interaktív JS)",
     "Gyakorló feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L2-rezg-02-mechanikai-hullamok-hang",
@@ -2557,8 +2592,9 @@ window.CURRICULUM = {
     "Nyitott és zárt síp, hangszerek, hangszín",
     "Gyakorló feladatok: gitárhúr hangolása, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 14
   },
   {
    "id": "L2-elek-08-rezgokor-em-hullamok",
@@ -2595,8 +2631,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok: rádióadó hullámhossza, mikrohullámú sütő, megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L2-opt-01-geometriai-optika",
@@ -2632,8 +2669,9 @@ window.CURRICULUM = {
     "A leképezési törvény alkalmazása, nagyító és szemüveg dioptriája",
     "Gyakorló feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L2-opt-02-feny-hullamtermeszete",
@@ -2668,8 +2706,9 @@ window.CURRICULUM = {
     "Polarizáció: két polárszűrő, napszemüveg, LCD-kijelző",
     "Gyakorló feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 10
   },
   {
    "id": "L2-modern-01-foton-atommodellek",
@@ -2705,8 +2744,9 @@ window.CURRICULUM = {
     "Bohr-modell energiaszint-diagrammal (SVG)",
     "Gyakorló feladatok: foton energiája eV-ban, átmenet hullámhossza, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L2-modern-02-atommag-radioaktivitas",
@@ -2743,8 +2783,9 @@ window.CURRICULUM = {
     "Láncreakció (Szilárd Leó), a paksi atomerőmű vázlata; fúzió",
     "Sugárvédelem és dózis, természetes háttérsugárzás; gyakorló feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L2-csill-02-csillagok-univerzum",
@@ -2783,8 +2824,9 @@ window.CURRICULUM = {
     "Galaxisok és a táguló Univerzum (mazsolás kalács modell, megnyúló hullámhossz)",
     "Távcsövek és űrtávcsövek; gyakorló kérdések és számolások megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L3-mat-01-vektorszorzatok",

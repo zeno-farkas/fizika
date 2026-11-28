@@ -82,13 +82,18 @@ Fig.make('#f-inga', { x: [13.5, 15.05], y: [-1.4, 11.6], width: 560, height: 400
 
 <p>A különbség döntő: a véletlen hibák az <strong>átlagolásnál</strong> nagyrészt kiegyenlítik egymást, a rendszeres hiba viszont <strong>minden mérésben</strong> ott van, így az átlagban is. A 2. ábrán ezt kipróbálhatod.</p>
 
-<figure class="fig" id="f-ketfele"><figcaption>2. ábra. Tizenkét mérés ugyanarra a mennyiségre. A piros vonal a valódi érték ($14{,}20\unit{s}$), a kék pontok a mérések, a zöld szaggatott vonal az átlaguk. A „véletlen” csúszka a szórást, a „rendszeres” csúszka a minden mérést egyformán eltoló hibát állítja. Figyeld meg: a szórás nem mozdítja el az átlagot, a rendszeres hiba viszont pontosan ugyanannyival tolja el az átlagot, mint az egyes méréseket.</figcaption></figure>
+<figure class="fig" id="f-ketfele"><figcaption>2. ábra. Tizenkét mérés ugyanarra a mennyiségre. A piros vonal a valódi érték ($14{,}20\unit{s}$), a kék pontok a mérések, a zöld szaggatott vonal az átlaguk. A „véletlen” csúszka a szórást, a „rendszeres” csúszka a minden mérést egyformán eltoló hibát állítja. Figyeld meg: a véletlen hiba az egyes méréseket szétszórja, az átlagot viszont alig mozdítja el. (Az első sorozatban a szemléltetés kedvéért egyáltalán nem; az „Új mérés” gombbal új, véletlenszerű sorozatot sorsolhatsz – az átlag kicsit ingadozik, de sokkal kevésbé, mint a pontok.) A rendszeres hiba viszont pontosan ugyanannyival tolja el az átlagot, mint az egyes méréseket.</figcaption></figure>
 <script>
+let zKet = [0.3, -1.1, 0.8, -0.2, 1.5, -0.7, 0.1, -1.4, 0.6, 1.0, -0.5, -0.4];   // az első sorozat átlaga pontosan 0
 Fig.make('#f-ketfele', { x: [12.75, 15.85], y: [-0.5, 1.82], width: 560,
+  buttons: [{ label: 'Új mérés', onClick: () => {
+    // új véletlen sorozat: három egyenletes szám összege, nagyjából haranggörbe alakú szórás
+    zKet = zKet.map(() => Math.max(-1.5, Math.min(1.5, 1.6 * (Math.random() + Math.random() + Math.random() - 1.5))));
+  } }],
   params: { r: { min: 0, max: 0.4, value: 0.2, step: 0.05, label: '\\text{véletlen}', unit: 's', format: v => Fig.huText(v, 2) },
             s: { min: -0.6, max: 0.6, value: 0, step: 0.05, label: '\\text{rendszeres}', unit: 's', format: v => Fig.huText(v, 2) } } }, (f, p) => {
-  const z = [0.3, -1.1, 0.8, -0.2, 1.5, -0.7, 0.1, -1.4, 0.6, 1.0, -0.5, -0.4];   // átlaguk pontosan 0
-  const T0 = 14.2, avg = T0 + p.s;
+  const z = zKet;
+  const T0 = 14.2, avg = T0 + p.s + p.r * z.reduce((a, v) => a + v, 0) / z.length;
   for (let k = 0; k <= 12; k++) {
     const x = 13.0 + 0.2 * k;
     f.line([x, 0], [x, 1.45], { color: 'grid', width: 1 });
@@ -102,9 +107,9 @@ Fig.make('#f-ketfele', { x: [12.75, 15.85], y: [-0.5, 1.82], width: 560,
   z.forEach((v, i) => f.point([T0 + p.s + p.r * v, 0.15 + 0.1 * i], { r: 4.5, color: 'blue' }));
   f.line([avg, 0], [avg, 1.45], { color: 'green', width: 2, dash: '7 4' });
   if (Math.abs(p.s) > 0.01) {
-    f.arrow([T0, 1.5], [avg, 1.5], { color: 'orange', width: 2, head: 8 });
+    f.arrow([T0, 1.5], [T0 + p.s, 1.5], { color: 'orange', width: 2, head: 8 });   // a rendszeres eltolás
   }
-  f.text([12.8, -0.36], '\\text{átlag: } ' + Fig.hu(avg, 2) + '\\unit{s}\\quad \\text{átlag} - \\text{valódi} = ' + Fig.hu(p.s, 2) + '\\unit{s}', { anchor: 'e', size: 14, color: 'green' });
+  f.text([12.8, -0.36], '\\text{átlag: } ' + Fig.hu(avg, 2) + '\\unit{s}\\quad \\text{átlag} - \\text{valódi} = ' + Fig.hu(avg - T0, 2) + '\\unit{s}', { anchor: 'e', size: 14, color: 'green' });
 });
 </script>
 
@@ -119,69 +124,87 @@ Fig.make('#f-ketfele', { x: [12.75, 15.85], y: [-0.5, 1.82], width: 560,
 <h3>Elcsúszott nullpont</h3>
 <p>A leggyakoribb rendszeres hiba az, hogy a műszer nem nulláról indul. A digitális mérleg üresen is mutat valamit, ha nem nulláztuk. Az árammérő mutatója kicsit a nulla mellett áll. A vonalzó vége kopott, vagy a 0 jel beljebb van a szélénél.</p>
 
-<figure class="fig" id="f-nullpont"><figcaption>3. ábra. A vonalzó 0 jele $4\unit{mm}$-rel beljebb van, mint a vonalzó vége. Ha a vonalzó <em>végét</em> illesztjük a test széléhez, a test másik végénél $7{,}2\unit{cm}$-t olvasunk le, pedig a test $7{,}6\unit{cm}$ hosszú. Ezzel a vonalzóval így minden mérés $4\unit{mm}$-rel kisebb lesz a valódinál: ez rendszeres hiba.</figcaption></figure>
+<figure class="fig" id="f-nullpont"><figcaption>3. ábra. A vonalzó 0 jele $4\unit{mm}$-rel beljebb van, mint a vonalzó vége. Ha a vonalzó <em>végét</em> illesztjük a test széléhez, a test másik végénél $7{,}2\unit{cm}$-t olvasunk le, pedig a test $7{,}6\unit{cm}$ hosszú. Ezzel a vonalzóval így minden mérés $4\unit{mm}$-rel kisebb lesz a valódinál: ez rendszeres hiba. A bal felső betét a vonalzó végét háromszoros nagyításban mutatja.</figcaption></figure>
 <script>
-Fig.make('#f-nullpont', { x: [-0.6, 10.0], y: [-1.75, 2.55], width: 560 }, f => {
+Fig.make('#f-nullpont', { x: [-0.4, 9.6], y: [-1.75, 4.05], width: 560 }, f => {
   const z = 0.4, L = 7.6;
   // test
   f.rect([0, -0.7], L, 0.7, { fill: 'red', fillOpacity: 0.22, width: 1.6 });
-  f.text([L / 2, -0.35], '\\text{test}', { anchor: 'c', size: 14 });
+  f.text([L / 2, -0.35], '\\text{test}', { anchor: 'c', size: 16 });
   // vonalzó
   f.rect([0, 0], 9.3, 1.1, { fill: 'yellow', fillOpacity: 0.28, width: 1.5 });
   for (let k = 0; k <= 88; k++) {
     const x = z + k / 10, Lt = k % 10 === 0 ? 0.48 : (k % 5 === 0 ? 0.34 : 0.22);
     f.line([x, 1.1], [x, 1.1 - Lt], { width: k % 10 === 0 ? 1.6 : 1 });
   }
-  for (let c = 0; c <= 8; c++) f.text([z + c, 0.58], String(c), { anchor: 's', size: 14, offset: 2 });
+  for (let c = 0; c <= 8; c++) f.text([z + c, 0.58], String(c), { anchor: 's', size: 15, offset: 2 });
   // a test vége és a leolvasás
   f.line([L, -0.7], [L, 1.1], { color: 'blue', width: 2.2 });
-  f.text([L, 1.1], '\\text{leolvasva: } 7{,}2\\unit{cm}', { anchor: 'n', size: 14, color: 'blue', offset: 4 });
-  // a 0 jel eltolódása
-  f.line([0, 1.1], [0, 1.95], { color: 'muted', width: 1, dash: '3 3' });
-  f.line([z, 1.1], [z, 1.95], { color: 'muted', width: 1, dash: '3 3' });
-  f.dim([0, 1.85], [z, 1.85], '4\\unit{mm}', { offset: 0, color: 'orange', labelColor: 'orange', at: 'end' });
+  f.text([L, 1.1], '\\text{leolvasva: } 7{,}2\\unit{cm}', { anchor: 'n', size: 16, color: 'blue', offset: 4 });
   // valódi hossz
   f.dim([0, -1.2], [L, -1.2], '\\text{valódi hossz: } 7{,}6\\unit{cm}', { offset: 0, color: 'red', labelColor: 'red', labelAt: 'c' });
+  // nagyított betét: a vonalzó bal vége háromszorosan (a [-0,2; 1,2] × [0,62; 1,25] tartomány)
+  const M = 3, X = x => -0.3 + M * (x + 0.2), Y = y => 2.0 + M * (y - 0.62);
+  f.rect([-0.2, 0.62], 1.4, 0.63, { color: 'muted', width: 1, dash: '3 3' });
+  f.line([-0.2, 1.25], [X(-0.2), Y(0.62)], { color: 'muted', width: 1, dash: '3 3' });
+  f.line([1.2, 1.25], [X(1.2), Y(0.62)], { color: 'muted', width: 1, dash: '3 3' });
+  f.rect([X(-0.2), Y(0.62)], X(1.2) - X(-0.2), Y(1.25) - Y(0.62), { color: 'muted', width: 1, fill: 'fill' });
+  f.rect([X(0), Y(0.62)], X(1.2) - X(0), Y(1.1) - Y(0.62), { fill: 'yellow', fillOpacity: 0.28, color: 'none' });
+  f.line([X(0), Y(0.62)], [X(0), Y(1.1)], { width: 1.8 });
+  f.line([X(0), Y(1.1)], [X(1.2), Y(1.1)], { width: 1.8 });
+  for (let k = 0; k <= 8; k++) {
+    const x = z + k / 10, Lt = k % 10 === 0 ? 0.48 : (k % 5 === 0 ? 0.34 : 0.22);
+    f.line([X(x), Y(1.1)], [X(x), Y(1.1) - 2 * Lt], { width: k % 10 === 0 ? 2.2 : 1.4 });   // a vonalkák hossza csak kétszeres
+  }
+  f.text([X(z), Y(1.1) - 2 * 0.48], '0', { anchor: 's', size: 17, offset: 3 });
+  f.line([X(0), Y(1.1)], [X(0), 3.85], { color: 'muted', width: 1, dash: '3 3' });
+  f.line([X(z), Y(1.1)], [X(z), 3.85], { color: 'muted', width: 1, dash: '3 3' });
+  f.dim([X(0), 3.72], [X(z), 3.72], '4\\unit{mm}', { offset: 0, color: 'orange', labelColor: 'orange', at: 'end' });
+  f.text([X(1.2), Y(0.62)], '3{\\times}\\text{ nagyítva}', { anchor: 'nw', size: 13, color: 'muted', offset: 3 });
 });
 </script>
 
 <p>Ha tudjuk, mekkora a nullpont eltolódása, utólag <strong>korrigálhatunk</strong>: a $7{,}2\unit{cm}$-hez hozzáadjuk a $0{,}4\unit{cm}$-t. Még jobb, ha eleve a 0 jeltől mérünk, a mérleget nullázzuk (tárázzuk), a mutatós műszert a mérés előtt nullára állítjuk.</p>
 
 <h3>Parallaxis: ferdén nézve máshol látjuk</h3>
-<p>Ha a skála és a leolvasandó jel (a test széle, a mutató, a folyadékszint) nem ugyanabban a síkban van, akkor a leolvasott érték attól függ, honnan nézünk. Ezt a jelenséget <strong>parallaxisnak</strong> nevezzük. A mérőhengernél már találkoztál vele: felülről nézve többet, alulról nézve kevesebbet olvasunk le. A 4. ábrán egy vastag vonalzót látsz oldalnézetből: a skála a vonalzó tetején van, a test széle pedig lent, az asztalon.</p>
+<p>Ha a skála és a leolvasandó jel (a test széle, a mutató, a folyadékszint) nem ugyanabban a síkban van, akkor a leolvasott érték attól függ, honnan nézünk. Ezt a jelenséget <strong>parallaxisnak</strong> nevezzük. A mérőhengernél már találkoztál vele: felülről nézve többet, alulról nézve kevesebbet olvasunk le. A 4. ábrán egy vastag vonalzót látsz oldalnézetből: a skála a vonalzó tetején van, a vékony test pedig mögötte, lent az asztalon fekszik.</p>
 
-<figure class="fig" id="f-parallax"><figcaption>4. ábra. Parallaxis oldalnézetből (a vonalzó vastagságát erősen nagyítottuk). A test széle a $5{,}0\unit{cm}$-es jel alatt van. A szemből a test széléhez húzott látóvonal (szaggatott) ott metszi a skálát, ahol a leolvasást „látjuk”. Mozgasd a szemet! Csak akkor kapjuk a helyes értéket, ha a szem pontosan a test széle fölött van, vagyis merőlegesen nézünk a skálára.</figcaption></figure>
+<figure class="fig" id="f-parallax"><figcaption>4. ábra. Parallaxis oldalnézetből (a vonalzó vastagságát erősen nagyítottuk). A test a vonalzó mögött, az asztalon fekszik (a takart részét szaggatott körvonal jelzi); a skála a vonalzó tetején van. A test széle a $5{,}0\unit{cm}$-es jel alatt van. A szemből a test széléhez húzott látóvonal (szaggatott) ott metszi a skálát, ahol a leolvasást „látjuk”. Mozgasd a szemet! Csak akkor kapjuk a helyes értéket, ha a szem pontosan a test széle fölött van, vagyis merőlegesen nézünk a skálára.</figcaption></figure>
 <script>
-Fig.make('#f-parallax', { x: [0.2, 9.0], y: [-0.4, 5.3], width: 560,
+Fig.make('#f-parallax', { x: [0.2, 9.0], y: [-0.35, 3.45], width: 560,
   params: { e: { min: 2, max: 8, value: 6.5, step: 0.25, label: '\\text{a szem helye}', unit: 'cm', format: v => Fig.huText(v, 2) } } }, (f, p) => {
-  const H = 4, h = 0.8, x0 = 5;
-  const yt = 0.14;                              // a test teteje (a szélének felső pontja)
+  const H = 3, h = 0.8, x0 = 5;
+  const yt = 0.14;                              // a test (vékony lap) teteje
   const xr = p.e + (x0 - p.e) * (H - h) / (H - yt);   // ahol a látóvonal a skála síkját metszi
   f.ground([0.2, 0], [9.0, 0]);
-  f.rect([0.35, 0], x0 - 0.35, 0.14, { fill: 'red', fillOpacity: 0.5, color: 'red', width: 1.2 });
-  f.text([0.75, 0.14], '\\text{test}', { anchor: 'n', size: 13, color: 'red', offset: 4 });
-  // vonalzó
-  f.rect([1.2, 0.14], 7.6, h - 0.14, { fill: 'yellow', fillOpacity: 0.28, width: 1.5 });
+  // vonalzó az asztalon
+  f.rect([1.2, 0], 7.6, h, { fill: 'yellow', fillOpacity: 0.28, width: 1.5 });
   for (let k = 0; k <= 74; k++) {
     const x = 1.3 + k / 10, m = Math.round(x * 10);
     const Lt = m % 10 === 0 ? 0.28 : (m % 5 === 0 ? 0.2 : 0.12);
     f.line([x, h], [x, h - Lt], { width: m % 10 === 0 ? 1.5 : 0.9 });
   }
-  for (let c = 2; c <= 8; c++) f.text([c, h], String(c), { anchor: 'n', size: 13, offset: 3, bg: true });
+  for (let c = 2; c <= 8; c++) f.text([c, h], String(c), { anchor: 'n', size: 15, offset: 3, bg: true });
+  // test: vékony lap a vonalzó mögött, az asztalon (a takart rész szaggatott körvonallal)
+  f.rect([0.35, 0], 1.2 - 0.35, yt, { fill: 'red', fillOpacity: 0.5, color: 'red', width: 1.2 });
+  f.rect([1.2, 0], x0 - 1.2, yt, { fill: 'red', fillOpacity: 0.25, color: 'red', width: 1.2, dash: '4 3' });
+  f.text([0.75, yt], '\\text{test}', { anchor: 'n', size: 15, color: 'red', offset: 4 });
   // merőleges (helyes) irány
-  f.line([x0, 0.14], [x0, h], { color: 'green', width: 1.3, dash: '2 4' });
-  f.line([x0, h + 0.5], [x0, H - 0.35], { color: 'green', width: 1.3, dash: '2 4' });
+  f.line([x0, yt], [x0, H - 0.3], { color: 'green', width: 1.3, dash: '2 4' });
   // látóvonal
-  f.line([p.e, H - 0.25], [x0, 0.14], { color: 'blue', width: 1.6, dash: '6 4' });
-  f.point([x0, 0.14], { r: 3.5, color: 'red' });
+  f.line([p.e, H - 0.2], [x0, yt], { color: 'blue', width: 1.6, dash: '6 4' });
+  f.point([x0, yt], { r: 3.5, color: 'red' });
   f.point([xr, h], { r: 4, color: 'blue' });
   // szem
   const ye = H;
   f.polygon([[p.e - 0.45, ye], [p.e - 0.18, ye + 0.2], [p.e + 0.18, ye + 0.2], [p.e + 0.45, ye], [p.e + 0.18, ye - 0.2], [p.e - 0.18, ye - 0.2]], { fill: 'fill', width: 1.5 });
   f.circle([p.e, ye - 0.06], 0.12, { fill: 'blue', color: 'blue', width: 1 });
+  // a leolvasott érték a kék pont fölött, a látóvonalnak a szemmel ellentétes oldalán
   const err = xr - x0;
   const col = Math.abs(err) < 0.005 ? 'green' : 'blue';
-  f.text([0.25, 4.9], '\\text{leolvasva: }' + Fig.hu(xr, 2) + '\\unit{cm}\\quad\\text{eltérés: }' + (err > 0.005 ? '+' : '') + Fig.hu(err, 2) + '\\unit{cm}', { anchor: 'e', size: 14, color: col });
+  const side = p.e >= x0 ? 'w' : 'e';
+  f.text([xr, h + 1.15], '\\text{leolvasva: }' + Fig.hu(xr, 2) + '\\unit{cm}', { anchor: side, size: 16, color: col, offset: 7, bg: true });
+  f.text([xr, h + 0.72], '\\text{eltérés: }' + (err > 0.005 ? '{+}' : '') + Fig.hu(err, 2) + '\\unit{cm}', { anchor: side, size: 16, color: col, offset: 7, bg: true });
 });
 </script>
 
@@ -416,20 +439,20 @@ Fig.make('#f-surusegsav', { x: [-0.3, 10.0], y: [-3.55, 1.45], width: 560,
   const dV = [0.5, 1, 2][p.k];
   const rho = 54.2 / 20, rel = 0.1 / 54.2 + dV / 20, d = rho * rel;
   const met = [['Mg', 1.74], ['Al', 2.70], ['Zn', 7.14], ['Fe', 7.87]];
-  // felső, teljes tengely: 0..9 g/cm3 -> x = 0.4 + 1.0 * rho
-  const X = r => 0.4 + r;
-  f.rect([X(rho - d), -0.18], 2 * d, 0.36, { fill: 'blue', fillOpacity: 0.3, color: 'blue', width: 1 });
+  // felső, teljes tengely: 0..9 g/cm3 -> x = 0.4 + 0.9 * rho
+  const X = r => 0.4 + 0.9 * r;
+  f.rect([X(rho - d), -0.18], X(rho + d) - X(rho - d), 0.36, { fill: 'blue', fillOpacity: 0.3, color: 'blue', width: 1 });
   f.arrow([X(0) - 0.2, 0], [X(9) + 0.4, 0], { width: 1.4, head: 9 });
   for (let r = 0; r <= 9; r++) {
     f.line([X(r), -0.1], [X(r), 0.1], { width: 1.2 });
-    f.text([X(r), -0.1], String(r), { anchor: 's', size: 14, offset: 3 });
+    f.text([X(r), -0.1], String(r), { anchor: 's', size: 14, offset: 3, bg: true });
   }
   met.forEach(([n, r], i) => {
     f.line([X(r), 0], [X(r), 0.5], { color: 'red', width: 1.6 });
     f.text([X(r), 0.5], '\\text{' + n + '}', { anchor: i === 2 ? 'nw' : (i === 3 ? 'ne' : 'n'), size: 15, color: 'red', offset: 2 });
   });
   f.point([X(rho), 0], { r: 4, color: 'blue' });
-  f.text([X(9) + 0.45, 0], '\\rho\\,(\\mathrm{g/cm^3})', { anchor: 'n', size: 14, offset: 4 });
+  f.text([X(9) + 0.4, 0], '\\rho\\,(\\mathrm{g/cm^3})', { anchor: 'n', size: 14, offset: 4 });
   // alsó, nagyított tengely: 2,2..3,2 -> x = 0.4 + 9 * (rho - 2.2)
   const Z = r => 0.4 + 9 * (r - 2.2), yz = -2.3;
   f.line([X(2.2), -0.55], [Z(2.2), yz + 0.45], { color: 'muted', width: 1, dash: '3 3' });
@@ -439,7 +462,7 @@ Fig.make('#f-surusegsav', { x: [-0.3, 10.0], y: [-3.55, 1.45], width: 560,
   for (let j = 0; j <= 10; j++) {
     const r = 2.2 + 0.1 * j;
     f.line([Z(r), yz - (j % 5 ? 0.07 : 0.12)], [Z(r), yz + (j % 5 ? 0.07 : 0.12)], { width: 1.1 });
-    if (j % 2 === 0) f.text([Z(r), yz - 0.12], Fig.hu(r, 1), { anchor: 's', size: 14, offset: 3 });
+    if (j % 2 === 0) f.text([Z(r), yz - 0.12], Fig.hu(r, 1), { anchor: 's', size: 14, offset: 3, bg: true });
   }
   f.line([Z(2.70), yz], [Z(2.70), yz + 0.75], { color: 'red', width: 1.6 });
   f.text([Z(2.70), yz + 0.75], '\\text{Al: } 2{,}70', { anchor: 'n', size: 15, color: 'red', offset: 2 });

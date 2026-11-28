@@ -1,0 +1,1025 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Az atommag, a kötési energia és a radioaktivitás</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+function hu(x, d) { return Fig.hu(x, d); }
+function huT(x, d) { return Fig.huText(x, d); }
+// a könnyű magok adatai: 'Z,N' → [bomlásmód, felezési idő]; s = stabil, b- / b+ = béta, a = alfa
+const NUK = {
+  '0,1': ['b-', '10 perc'],
+  '1,0': ['s'], '1,1': ['s'], '1,2': ['b-', '12,3 év'],
+  '2,1': ['s'], '2,2': ['s'], '2,4': ['b-', '0,81 s'], '2,6': ['b-', '0,12 s'],
+  '3,3': ['s'], '3,4': ['s'], '3,5': ['b-', '0,84 s'], '3,6': ['b-', '0,18 s'], '3,8': ['b-', '8,8 ms'],
+  '4,3': ['b+', '53 nap'], '4,4': ['a', '10^{-16} s'], '4,5': ['s'], '4,6': ['b-', '1,4 millió év'], '4,7': ['b-', '14 s'], '4,8': ['b-', '22 ms'], '4,10': ['b-', '4,4 ms'],
+  '5,3': ['b+', '0,77 s'], '5,5': ['s'], '5,6': ['s'], '5,7': ['b-', '20 ms'], '5,8': ['b-', '17 ms'], '5,9': ['b-', '13 ms'], '5,10': ['b-', '10 ms'],
+  '6,3': ['b+', '0,13 s'], '6,4': ['b+', '19 s'], '6,5': ['b+', '20 perc'], '6,6': ['s'], '6,7': ['s'], '6,8': ['b-', '5730 év'], '6,9': ['b-', '2,4 s'], '6,10': ['b-', '0,75 s'],
+  '7,5': ['b+', '11 ms'], '7,6': ['b+', '10 perc'], '7,7': ['s'], '7,8': ['s'], '7,9': ['b-', '7,1 s'], '7,10': ['b-', '4,2 s'],
+  '8,5': ['b+', '8,6 ms'], '8,6': ['b+', '71 s'], '8,7': ['b+', '2,0 perc'], '8,8': ['s'], '8,9': ['s'], '8,10': ['s']
+};
+const ELEM = ['n', 'H', 'He', 'Li', 'Be', 'B', 'C', 'N', 'O'];
+const ELNEV = ['neutron', 'hidrogén', 'hélium', 'lítium', 'berillium', 'bór', 'szén', 'nitrogén', 'oxigén'];
+const MODCOL = { 's': 'fg', 'b-': 'blue', 'b+': 'red', 'a': 'orange' };
+// a legstabilabb rendszám adott tömegszámnál (cseppmodell, vázlathoz)
+function Zstab(A) { return A / (2 + 0.0155 * Math.pow(A, 2 / 3)); }
+// egy nukleonra jutó kötési energia (MeV) a cseppmodellből, A ≥ 20-ra jól közelít
+function BperA(A) { const Z = Zstab(A); return (15.75 * A - 17.8 * Math.pow(A, 2 / 3) - 0.711 * Z * (Z - 1) / Math.cbrt(A) - 23.7 * (A - 2 * Z) * (A - 2 * Z) / A) / A; }
+// ismételhető véletlenszám-generátor (mulberry32)
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+// kockadobásos „bomlás”: minden kocka minden körben dob, a hatos „elbomlik”
+const KOCKA = { seed: 7, N0s: [50, 200, 1000], cache: {},
+  sim(N0) {
+    const key = N0 + '|' + this.seed;
+    if (this.cache[key]) return this.cache[key];
+    const r = rng(this.seed * 7919 + N0), die = [];
+    for (let i = 0; i < N0; i++) { let k = 1; while (k <= 20 && Math.floor(r() * 6) !== 5) k++; die.push(k); }
+    const N = []; for (let k = 0; k <= 20; k++) N.push(die.filter(d => d > k).length);
+    return (this.cache[key] = { die, N });
+  } };
+const RELGY = { seed: 39 };
+</script>
+</head>
+<body data-lesson="L2-modern-02-atommag-radioaktivitas">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Mi van az atom közepén?</h2>
+<p>1896-ban Henri Becquerel uránsót tett egy fénytől gondosan becsomagolt fényképezőlemezre, és a lemez megfeketedett. Az urán magától, minden külső hatás nélkül láthatatlan sugárzást bocsátott ki. Ma tudjuk, hogy ez a sugárzás az <strong>atommagból</strong> jön, és ugyanaz a magfizika működteti a paksi atomerőművet, a Napot, a kórházi PET-vizsgálatot és a régészeti kormeghatározást.</p>
+<p>A <a href="L2-modern-01-foton-atommodellek.html">Rutherford-kísérletből</a> tudod, hogy az atom tömegének szinte egésze egy parányi, pozitív töltésű magban van, amelyet az elektronok vesznek körül. Ebben a leckében a mag belsejébe nézünk:</p>
+<ul>
+  <li>miből áll a mag, és mi tartja össze;</li>
+  <li>miért kisebb a mag tömege, mint az alkotórészeié, és honnan jön a hasadás és a fúzió energiája;</li>
+  <li>milyen sugárzást bocsátanak ki az instabil magok, és milyen törvény szerint bomlanak;</li>
+  <li>hogyan működik az atomerőmű, és hogyan védekezünk a sugárzás ellen.</li>
+</ul>
+<p>Az atommag méreteit és energiáit <a href="L2-mat-01-normalalak-becsles.html">normálalakban</a> írjuk, az energiát gyakran <a href="L2-elek-02-elektromos-mezo-potencial.html">elektronvoltban</a>: $1\unit{MeV} = 10^6\unit{eV} = 1{,}602\cdot 10^{-13}\unit{J}$.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az atommag összetétele</h2>
+<p>Az atommagot kétféle részecske, <strong>nukleon</strong> építi fel: a pozitív <strong>proton</strong> és a töltés nélküli <strong>neutron</strong>. Tömegük közel egyenlő, az elektronénál kb. 1840-szer nagyobb.</p>
+<table class="compact">
+  <thead><tr><th>részecske</th><th>töltés</th><th>tömeg</th></tr></thead>
+  <tbody>
+    <tr><td>proton (p)</td><td>$+e$</td><td>$1{,}6726\cdot 10^{-27}\unit{kg} = 1{,}007276\unit{u}$</td></tr>
+    <tr><td>neutron (n)</td><td>$0$</td><td>$1{,}6749\cdot 10^{-27}\unit{kg} = 1{,}008665\unit{u}$</td></tr>
+    <tr><td>elektron (e)</td><td>$-e$</td><td>$9{,}11\cdot 10^{-31}\unit{kg} = 0{,}000549\unit{u}$</td></tr>
+  </tbody>
+</table>
+<p>Itt $\mathrm{u}$ az <strong>atomi tömegegység</strong>: $1\unit{u} = 1{,}6605\cdot 10^{-27}\unit{kg}$, a $^{12}\mathrm{C}$ atom tömegének tizenketted része.</p>
+
+<div class="box def" data-title="Rendszám, tömegszám, izotóp">
+<p>A <strong>rendszám</strong> ($Z$) a magban lévő protonok száma; ez határozza meg, melyik elemről van szó (a semleges atomban ennyi elektron is van). A <strong>neutronszám</strong> $N$, a <strong>tömegszám</strong> a nukleonok száma:</p>
+$$A = Z + N.$$
+<p>Egy adott $Z$ és $N$ értékű magfajtát <strong>nuklidnak</strong> nevezünk, és így jelöljük: $^{A}_{Z}\mathrm{X}$, például $^{12}_{\;6}\mathrm{C}$, $^{235}_{\;92}\mathrm{U}$. Az azonos rendszámú, de eltérő neutronszámú nuklidok ugyanannak az elemnek az <strong>izotópjai</strong>: kémiailag egyformán viselkednek, a tömegük és a magjuk stabilitása viszont különbözik.</p>
+</div>
+<p>A szén izotópjai például a $^{12}_{\;6}\mathrm{C}$ (6 proton, 6 neutron, stabil), a $^{13}_{\;6}\mathrm{C}$ (stabil) és a $^{14}_{\;6}\mathrm{C}$ (8 neutron, radioaktív). A hidrogénnek három izotópja van, ezeknek külön nevük is van: a közönséges hidrogén ($^1_1\mathrm{H}$), a deutérium ($^2_1\mathrm{H}$ vagy D) és a trícium ($^3_1\mathrm{H}$ vagy T). A rendszám gyakran el is hagyható, hiszen a vegyjel megadja: $^{14}\mathrm{C}$, szén-14.</p>
+
+<figure class="fig" id="f-epito" data-states='[{"Z":4,"N":4},{"Z":4,"N":3},{"Z":1,"N":2},{"Z":8,"N":5}]'><figcaption>1. ábra. Építs atommagot! Piros: proton, szürke: neutron. A rendszám megadja az elemet, a tömegszám a nukleonok száma. Nem minden kombináció létezik, és a létezők közül is csak kevés stabil – a többi radioaktív (felezési idejét is kiírjuk). A választott mag a 2. ábrán zöld keretet kap.</figcaption></figure>
+<script>
+Fig.make('#f-epito', { x: [-4.4, 4.4], y: [-2.5, 2.3], width: 520, share: 'nuk',
+  params: { Z: { min: 1, max: 8, value: 6, step: 1, label: 'Z' },
+            N: { min: 0, max: 10, value: 8, step: 1, label: 'N' } } }, (f, p) => {
+  const Z = p.Z, N = p.N, A = Z + N, rb = 0.27, d = 2 * rb, C = [-2.2, 0];
+  const pts = [];
+  for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) pts.push([(i + j / 2) * d, j * Math.sqrt(3) / 2 * d]);
+  pts.sort((a, b) => Math.hypot(a[0] - 0.013, a[1] - 0.021) - Math.hypot(b[0] - 0.013, b[1] - 0.021));
+  const use = pts.slice(0, A);
+  const cx = use.reduce((s, q) => s + q[0], 0) / A, cy = use.reduce((s, q) => s + q[1], 0) / A;
+  use.forEach((q, i) => {
+    const prot = Math.floor((i + 1) * Z / A) > Math.floor(i * Z / A);
+    f.ball([C[0] + q[0] - cx, C[1] + q[1] - cy], rb, { fill: prot ? 'red' : 'gray', fillOpacity: prot ? 0.75 : 0.45, width: 1.2 });
+  });
+  f.ball([-3.9, -2.05], 0.15, { fill: 'red', fillOpacity: 0.75, width: 1.2 });
+  f.text([-3.7, -2.05], '\\text{proton}', { anchor: 'e', size: 14 });
+  f.ball([-1.9, -2.05], 0.15, { fill: 'gray', fillOpacity: 0.45, width: 1.2 });
+  f.text([-1.7, -2.05], '\\text{neutron}', { anchor: 'e', size: 14 });
+  const sym = ELEM[Z], d0 = NUK[Z + ',' + N];
+  f.text([2.1, 1.35], '{}^{' + A + '}_{' + (Z < 10 ? '\\;' : '') + Z + '}\\mathrm{' + sym + '}', { size: 36 });
+  f.text([2.1, 0.35], '\\text{' + ELNEV[Z] + '-' + A + '}', { size: 17 });
+  f.text([2.1, -0.25], 'Z = ' + Z + ',\\; N = ' + N + ',\\; A = ' + A, { size: 15 });
+  let l1, l2 = '', c = 'fg';
+  if (!d0) { l1 = '\\text{ilyen mag nem létezik:}'; l2 = '\\text{azonnal szétesik}'; c = 'muted'; }
+  else if (d0[0] === 's') { l1 = '\\text{stabil}'; c = 'green'; }
+  else {
+    const nm = { 'b-': '\\beta^-\\text{-bomló}', 'b+': (Z === 4 && N === 3) ? '\\text{elektronbefogással bomlik}' : '\\beta^+\\text{-bomló}', 'a': '\\text{két }\\alpha\\text{-ra esik szét}' }[d0[0]];
+    l1 = nm; l2 = 'T_{1/2} = ' + (d0[1].includes('^') ? d0[1].replace(' s', '\\,\\mathrm{s}') : '\\text{' + d0[1] + '}'); c = MODCOL[d0[0]];
+  }
+  f.text([2.1, -0.95], l1, { size: 15, color: c });
+  if (l2) f.text([2.1, -1.5], l2, { size: 15, color: c });
+});
+</script>
+
+<p>A 2. ábra a könnyű magok <strong>nuklidtérképének</strong> egy szelete: vízszintesen a neutronszám, függőlegesen a rendszám nő, minden négyzet egy létező nuklid. Figyeld meg: a stabil magok (teli négyzetek) egy keskeny sávban vannak, közel az $N = Z$ átlóhoz. A sávtól jobbra (neutrontöbblet) a magok $\beta^-$-bomlók, balra (protontöbblet) $\beta^+$-bomlók; hogy ez miért van így, azt a bomlásoknál látjuk.</p>
+
+<figure class="fig" id="f-terkep"><figcaption>2. ábra. A nuklidtérkép kezdete. Minden négyzetben a tömegszám áll. Teli négyzet: stabil, kék: $\beta^-$-bomló, piros: $\beta^+$-bomló (vagy elektronbefogó), narancs: két alfa-részecskére eső $^8\mathrm{Be}$. Az üres helyeken nincs kötött mag. A zöld keret az 1. ábrán választott mag; ha az bomlik, a nyíl a leánymagra mutat.</figcaption></figure>
+<script>
+Fig.make('#f-terkep', { x: [-2.4, 11.0], y: [-2.7, 9.0], width: 560, share: 'nuk' }, (f, p) => {
+  for (let Z = 0; Z <= 8; Z++) {
+    f.text([-0.85, Z], '\\mathrm{' + ELEM[Z] + '}', { size: 15 });
+    f.text([-1.8, Z], String(Z), { size: 13, color: 'muted' });
+    for (let N = 0; N <= 10; N++) {
+      const d = NUK[Z + ',' + N];
+      if (!d) continue;
+      const s = d[0] === 's';
+      f.rect([N - 0.46, Z - 0.46], 0.92, 0.92, { fill: MODCOL[d[0]], fillOpacity: s ? 0.85 : 0.3, color: MODCOL[d[0]], width: 1.2 });
+      f.text([N, Z], String(Z + N), { size: 13, color: s ? 'fill' : 'fg' });
+    }
+  }
+  for (let N = 0; N <= 10; N += 2) f.text([N, -0.85], String(N), { size: 13, color: 'muted' });
+  f.text([-1.8, 8.7], 'Z', { size: 15, color: 'muted' });
+  f.text([10.6, -0.85], 'N', { size: 15, color: 'muted' });
+  const sel = NUK[p.Z + ',' + p.N];
+  f.rect([p.N - 0.56, p.Z - 0.56], 1.12, 1.12, { color: 'green', width: 3, dash: sel ? null : '5 4' });
+  // bomlási nyíl a leánymagra: β⁻ (N−1, Z+1), β⁺ (N+1, Z−1), ⁸Be → ⁴He
+  if (sel && sel[0] === 'a') {
+    f.curve([[3.7, 3.72], [2.75, 3.47], [2.12, 3.0], [2.02, 2.62]], { color: 'green', width: 3 });
+    f.arrow([2.02, 2.62], [2.0, 2.4], { color: 'green', width: 3, head: 10 });
+  } else if (sel && sel[0] !== 's') {
+    const V = Fig.V, from = [p.N, p.Z], to = sel[0] === 'b-' ? [p.N - 1, p.Z + 1] : [p.N + 1, p.Z - 1], d = V.norm(V.sub(to, from));
+    f.arrow(V.add(from, V.mul(d, 0.32)), V.sub(to, V.mul(d, 0.3)), { color: 'green', width: 3, head: 10 });
+  }
+  const lg = [['s', '\\text{stabil}'], ['b-', '\\beta^-'], ['b+', '\\beta^+'], ['a', '\\alpha']];
+  lg.forEach(([m, t], i) => {
+    const x = 0.2 + 2.7 * i;
+    f.rect([x - 0.3, -2.25], 0.6, 0.6, { fill: MODCOL[m], fillOpacity: m === 's' ? 0.85 : 0.3, color: MODCOL[m], width: 1.2 });
+    f.text([x + 0.4, -1.95], t, { anchor: 'e', size: 14 });
+  });
+});
+</script>
+
+<h3>Mekkora az atommag?</h3>
+<p>Szórási kísérletekből tudjuk, hogy a mag gömbnek tekinthető, sugara</p>
+$$r \approx 1{,}2\cdot 10^{-15}\unit{m}\cdot\sqrt[3]{A}.$$
+<p>A $10^{-15}\unit{m}$ neve femtométer ($\mathrm{fm}$). Az atom sugara $10^{-10}\unit{m}$ nagyságrendű, tehát a mag kb. százezerszer kisebb az atomnál: ha az atom egy stadion lenne, a mag egy borsószem volna a közepén.</p>
+
+<div class="box example" data-title="A magban lévő anyag sűrűsége">
+<p>Mekkora egy atommag sűrűsége? Függ-e a mag fajtájától?</p>
+<p>Egy $A$ tömegszámú mag tömege kb. $A\cdot 1{,}67\cdot 10^{-27}\unit{kg}$, térfogata a <a href="../L1/L1-mat-04-sikidomok-testek.html">gömb térfogatképletével</a></p>
+$$V = \frac{4}{3}\pi r^3 = \frac{4}{3}\pi\,(1{,}2\cdot 10^{-15}\unit{m})^3\cdot A,$$
+<p>mert $(\sqrt[3]{A})^3 = A$. A sűrűségben az $A$ kiesik:</p>
+$$\begin{aligned}\rho = \frac{m}{V} &= \frac{1{,}67\cdot 10^{-27}\unit{kg}}{\frac43\pi\,(1{,}2\cdot 10^{-15}\unit{m})^3}\\ &\approx 2{,}3\cdot 10^{17}\unit{kg/m^3}.\end{aligned}$$
+<p>Minden mag sűrűsége ugyanakkora, és ez elképesztő érték: egy gyufásdoboznyi ($10\unit{cm^3}$) maganyag tömege $2{,}3\cdot 10^{12}\unit{kg}$, kétmilliárd tonna lenne. Ilyen sűrű anyagból állnak a neutroncsillagok.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Mi tartja össze a magot?</h2>
+<p>A magban a protonok nagyon közel vannak egymáshoz, és a <a href="L2-elek-01-coulomb-torveny.html">Coulomb-törvény</a> szerint taszítják egymást. Két proton között, $2\unit{fm}$ távolságban</p>
+$$F = k\frac{e^2}{r^2} = 9\cdot 10^9\unit{\frac{N\,m^2}{C^2}}\cdot\frac{(1{,}6\cdot 10^{-19}\unit{C})^2}{(2\cdot 10^{-15}\unit{m})^2} \approx 58\unit{N}$$
+<p>a taszítóerő – ennyi a nehézségi erő egy 6 kg-os testre, és ez két parányi részecskére hat! A gravitációs vonzás ennél $10^{36}$-szor gyengébb, tehát nem az tartja össze a magot.</p>
+
+<div class="box law" data-title="Az erős kölcsönhatás">
+<p>A nukleonok között egy újfajta, vonzó kölcsönhatás is működik: az <strong>erős kölcsönhatás</strong> (magerő). Tulajdonságai:</p>
+<ul>
+  <li><strong>nagyon erős:</strong> néhány fm távolságon sokkal erősebb, mint a protonok elektromos taszítása;</li>
+  <li><strong>rövid hatótávolságú:</strong> kb. $2$–$3\unit{fm}$-en túl gyakorlatilag nincs; egy nukleon csak a közvetlen szomszédait vonzza;</li>
+  <li><strong>töltésfüggetlen:</strong> proton–proton, proton–neutron és neutron–neutron között egyformán hat.</li>
+</ul>
+</div>
+<p>Ez magyarázza a nuklidtérkép szerkezetét. Az elektromos taszítás nagy hatótávolságú: egy protont a mag <em>összes</em> többi protonja taszít. A magerő viszont csak a szomszédoktól jön. A neutronok vonzanak, de nem taszítanak – „ragasztóként” működnek. Könnyű magokban kb. ugyanannyi a neutron, mint a proton, de minél több a proton, annál több plusz neutron kell a stabilitáshoz: az ólom-208-ban már 82 proton mellett 126 neutron van (3. ábra). A 83-nál nagyobb rendszámú magok közül egy sem stabil.</p>
+
+<figure class="fig" id="f-volgy"><figcaption>3. ábra. A stabil magok sávja a teljes nuklidtérképen (vázlat). A nehéz magokban egyre több a neutron, mint a proton: a sáv elhajlik az $N = Z$ egyenestől (szaggatott). A sáv mellett jobbra lent (kék) a neutrontöbbletes, balra fent (piros) a protontöbbletes magok vannak; a sáv végén (narancs) a nagyon nehéz magok alfa-bomlók. A két zöld téglalap a 2. és a 8. ábra szelete.</figcaption></figure>
+<script>
+Fig.make('#f-volgy', { x: [-16, 168], y: [-14, 108], width: 520 }, f => {
+  f.axes({ xticks: 20, yticks: 20, xlabel: 'N', ylabel: 'Z', xrange: [0, 162], yrange: [0, 104] });
+  // a sáv közepe: az a neutronszám, amelynél Zstab(A) = Z
+  const Nc = Z => { let a = 1, b = 400; for (let i = 0; i < 50; i++) { const m = (a + b) / 2; if (Zstab(m) < Z) a = m; else b = m; } return a - Z; };
+  const w = Z => 1 + 0.06 * Z, sw = 7;
+  const band = (z0, z1, o1, o2, o) => {
+    const L = [], R = [];
+    for (let Z = z0; Z <= z1 + 1e-9; Z += 0.5) { L.push([Math.max(0, Nc(Z) + o1(Z)), Z]); R.push([Math.max(0, Nc(Z) + o2(Z)), Z]); }
+    f.polygon(L.concat(R.reverse()), Object.assign({ color: 'none' }, o));
+  };
+  band(1, 92, Z => -w(Z) - sw, Z => -w(Z), { fill: 'red', fillOpacity: 0.28 });
+  band(1, 92, w, Z => w(Z) + sw, { fill: 'blue', fillOpacity: 0.28 });
+  band(1, 82, Z => -w(Z), w, { fill: 'fg', fillOpacity: 0.8 });
+  band(82, 92, Z => -w(Z), w, { fill: 'orange', fillOpacity: 0.85 });
+  f.line([0, 0], [100, 100], { color: 'muted', dash: '6 4', width: 1.4 });
+  f.text([82, 100], 'N = Z', { anchor: 'w', size: 14, color: 'muted' });
+  f.rect([-1, -1], 12, 10, { color: 'green', width: 2 });
+  f.text([14, 4], '\\text{2. ábra}', { anchor: 'e', size: 13, color: 'green' });
+  f.rect([123, 81], 24, 12, { color: 'green', width: 2 });
+  f.text([135, 80], '\\text{8. ábra}', { anchor: 's', size: 13, color: 'green', bg: true });
+  f.text([100, 24], '\\beta^-\\text{-bomlók}', { anchor: 'e', size: 15, color: 'blue' });
+  f.text([100, 15], '\\text{(neutrontöbblet)}', { anchor: 'e', size: 13, color: 'blue' });
+  f.arrow([99, 25], [56, 35], { color: 'blue', width: 1.6, head: 8 });
+  f.text([6, 84], '\\beta^+\\text{-bomlók}', { anchor: 'e', size: 15, color: 'red' });
+  f.text([6, 75], '\\text{(protontöbblet)}', { anchor: 'e', size: 13, color: 'red' });
+  f.arrow([40, 82], [79, 64], { color: 'red', width: 1.6, head: 8 });
+  f.text([128, 58], '\\text{stabil}', { anchor: 'e', size: 14 });
+  f.arrow([128, 62], [106, 69.5], { color: 'fg', width: 1.6, head: 8 });
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Tömeghiány és kötési energia</h2>
+<p>Mérjük meg a hélium-4 mag tömegét! Két proton és két neutron alkotja, ezek együttes tömege</p>
+$$2\cdot 1{,}007276\unit{u} + 2\cdot 1{,}008665\unit{u} = 4{,}031882\unit{u}.$$
+<p>A mag mért tömege viszont csak $4{,}001506\unit{u}$. A mag <strong>könnyebb</strong>, mint a részei külön-külön! A különbség a <strong>tömeghiány</strong>:</p>
+$$\Delta m = 4{,}031882\unit{u} - 4{,}001506\unit{u} = 0{,}030376\unit{u}.$$
+
+<div class="box law" data-title="A tömeg és az energia egyenértékűsége">
+<p>Einstein relativitáselmélete szerint (1905) a tömeg és az energia egyenértékű: ha egy rendszer $\Delta E$ energiát ad le, a tömege</p>
+$$\Delta m = \frac{\Delta E}{c^2}$$
+<p>-tel csökken, ahol $c = 3{,}00\cdot 10^8\unit{m/s}$ a fénysebesség. Röviden: $E = m c^2$.</p>
+</div>
+<p>Mivel $c^2$ óriási szám, a hétköznapi energiaváltozásokhoz mérhetetlenül kicsi tömegváltozás tartozik: $1\unit{kg}$ víz $1\,{}^\circ\mathrm{C}$-os melegítésekor a tömeg $4200\unit{J}/c^2 \approx 5\cdot 10^{-14}\unit{kg}$-mal nő. A magban viszont a tömeghiány már az ezreléknyi nagyságrendet is eléri.</p>
+
+<div class="box def" data-title="Kötési energia">
+<p>Egy atommag <strong>kötési energiája</strong> ($E_\text{köt}$) az az energia, amely ahhoz kell, hogy a magot különálló nukleonjaira szedjük szét. Ugyanennyi energia szabadul fel, amikor a nukleonokból a mag összeáll – ezért könnyebb a mag:</p>
+$$E_\text{köt} = \Delta m\cdot c^2.$$
+</div>
+<p>A számoláshoz hasznos átváltás: $1\unit{u}$ tömegnek megfelelő energia</p>
+$$\begin{aligned} E &= 1{,}6605\cdot 10^{-27}\unit{kg}\cdot(2{,}998\cdot 10^8\unit{m/s})^2\\ &= 1{,}492\cdot 10^{-10}\unit{J} = 931{,}5\unit{MeV}.\end{aligned}$$
+
+<div class="box example" data-title="A hélium-4 kötési energiája">
+<p>Mekkora a $^4\mathrm{He}$ mag kötési energiája, és mennyi jut egy nukleonra?</p>
+<p>$E_\text{köt} = 0{,}030376\cdot 931{,}5\unit{MeV} = 28{,}3\unit{MeV}$, joule-ban $28{,}3\cdot 1{,}602\cdot 10^{-13}\unit{J} = 4{,}53\cdot 10^{-12}\unit{J}$. Egy nukleonra $28{,}3/4 = 7{,}07\unit{MeV}$ jut.</p>
+<p>Összehasonlításul: a hidrogénatom elektronjának leszakításához $13{,}6\unit{eV}$ kell. A mag kötése kb. milliószor erősebb, mint az elektronoké – ezért ad egy magfolyamat milliószor több energiát, mint egy kémiai reakció.</p>
+</div>
+
+<h3>Az egy nukleonra jutó kötési energia görbéje</h3>
+<p>Egy mag annál szorosabban kötött, minél nagyobb az <strong>egy nukleonra jutó kötési energia</strong>, $E_\text{köt}/A$. A 4. ábra ezt mutatja a tömegszám függvényében.</p>
+
+<figure class="fig" id="f-kotes"><figcaption>4. ábra. Az egy nukleonra jutó kötési energia a tömegszám függvényében (pontok: mért értékek). A legszorosabban a vas és a nikkel körüli magok kötöttek. Könnyű magok egyesülésekor (fúzió, zöld) és nehéz magok kettéhasadásakor (piros: a kidolgozott példa hasadása) is a görbén felfelé lépünk: a termékek szorosabban kötöttek, a különbség energiaként szabadul fel. A bal szélet az 5. ábra nagyítja ki.</figcaption></figure>
+<script>
+Fig.make('#f-kotes', { x: [-34, 262], y: [-1.3, 11.2], width: 560, height: 360 }, f => {
+  f.axes({ xticks: 50, yticks: 1, grid: true, xlabel: 'A', ylabel: 'E_\\text{köt}/A\\;(\\mathrm{MeV})', ylabelAt: 'end', xrange: [0, 255], yrange: [0, 10] });
+  const light = [[2, 1.112], [3, 2.827], [4, 7.074], [6, 5.332], [7, 5.606], [9, 6.463], [11, 6.928], [12, 7.680], [14, 7.476], [16, 7.976], [20, 8.032]];
+  const heavy = []; for (let A = 20; A <= 250; A += 2) heavy.push([A, BperA(A)]);
+  f.polyline(light, { color: 'blue', width: 1.8 });
+  f.curve(heavy, { color: 'blue', width: 1.8 });
+  const data = light.concat([[3, 2.573], [24, 8.261], [28, 8.448], [40, 8.551], [56, 8.790], [62, 8.795], [84, 8.717], [120, 8.505], [184, 8.005], [208, 7.868], [235, 7.591], [238, 7.570]]);
+  for (const q of data) f.point(q, { r: 3.2, color: 'fg' });
+  const U = [235, 7.591], Ba = [141, 8.33], Kr = [92, 8.51];
+  f.point(Ba, { r: 3.6, color: 'red' }); f.point(Kr, { r: 3.6, color: 'red' });
+  f.text([2, 1.112], '{}^2\\mathrm{H}', { anchor: 'e', size: 14, bg: true });
+  f.line([5.5, 7.05], [27, 6.9], { color: 'muted', width: 1 });
+  f.text([27, 6.9], '{}^4\\mathrm{He}', { anchor: 'e', size: 14, bg: true });
+  f.text([56, 8.79], '{}^{56}\\mathrm{Fe}', { anchor: 'n', size: 14, bg: true });
+  f.text([235, 7.591], '{}^{235}\\mathrm{U}', { anchor: 'n', size: 14, bg: true });
+  f.arrow([3.2, 1.75], [4.4, 6.5], { color: 'green', width: 2.6 });
+  f.text([6, 3.6], '\\text{fúzió}', { anchor: 'e', size: 15, color: 'green' });
+  f.arrow([U[0] - f.u(5), U[1] + f.uy(1)], [Ba[0] + f.u(5), Ba[1] - f.uy(0.5)], { color: 'red', width: 2.2, head: 9 });
+  f.arrow([U[0] - f.u(5), U[1] - f.uy(1)], [Kr[0] + f.u(5), Kr[1] - f.uy(0.6)], { color: 'red', width: 2.2, head: 9 });
+  f.text(Ba, '{}^{141}\\mathrm{Ba}', { anchor: 'n', size: 13, color: 'red', bg: true, offset: 6 });
+  f.text(Kr, '{}^{92}\\mathrm{Kr}', { anchor: 's', size: 13, color: 'red', bg: true, offset: 6 });
+  f.text([188, 7.55], '\\text{hasadás}', { anchor: 's', size: 15, color: 'red', bg: true });
+});
+</script>
+
+<p>A görbe alakja a magerő tulajdonságaiból érthető:</p>
+<ul>
+  <li><strong>Könnyű magoknál</strong> a nukleonok nagy része a felszínen van, kevés szomszéddal, ezért gyengébben kötött. (A $^4\mathrm{He}$ kiugróan szoros, „zárt” szerkezet.)</li>
+  <li><strong>Közepes magoknál</strong> ($A \approx 50$–$60$) a legnagyobb, kb. $8{,}8\unit{MeV}$ az egy nukleonra jutó kötési energia: ezek a legstabilabb magok.</li>
+  <li><strong>Nehéz magoknál</strong> a sok proton egymást taszítja, ez lazítja a kötést: az uránban már csak $7{,}6\unit{MeV}$ jut egy nukleonra.</li>
+</ul>
+
+<div class="box note" data-title="Honnan jön a magenergia?">
+<p>Energia mindig akkor szabadul fel, ha a termékek <strong>szorosabban kötöttek</strong>, mint a kiinduló magok, vagyis a 4. ábra görbéjén felfelé lépünk. Ez kétféleképpen lehetséges:</p>
+<ul>
+  <li><strong>Maghasadás:</strong> egy nehéz mag (pl. urán) két közepes magra esik szét. Nukleononként kb. $0{,}8$–$0{,}9\unit{MeV}$ szabadul fel, a 236 nukleonra összesen kb. $200\unit{MeV}$.</li>
+  <li><strong>Magfúzió:</strong> két könnyű mag (pl. hidrogénizotópok) egyesül. Itt a görbe nagyon meredek, ezért nukleononként még több energia szabadul fel (5. ábra).</li>
+</ul>
+<p>A vas környékén mindkét út véget ér: a vasat sem hasítani, sem egyesíteni nem érdemes.</p>
+</div>
+
+<figure class="fig" id="f-konnyu"><figcaption>5. ábra. A 4. ábra bal széle kinagyítva. Válassz egy fúziós reakciót! A felszabaduló energia a termékek és a kiinduló magok teljes ($A\cdot E_\text{köt}/A$) kötési energiájának különbsége; a szabad neutroné 0.</figcaption></figure>
+<script>
+Fig.make('#f-konnyu', { x: [-3.6, 21.4], y: [-1.2, 10.3], width: 560, height: 340,
+  params: { r: { min: 0, max: 2, value: 0, step: 1, label: '\\text{reakció}', format: v => ['D + T', 'D + D', '3 He-4 → C-12'][v] } } }, (f, p) => {
+  f.axes({ xticks: 2, yticks: 1, grid: true, xlabel: 'A', ylabel: 'E_\\text{köt}/A\\;(\\mathrm{MeV})', ylabelAt: 'end', xlabelAt: 'end', xrange: [0, 20.4], yrange: [0, 9.4] });
+  const P = { H2: [2, 1.112], H3: [3, 2.827], He3: [3, 2.573], He4: [4, 7.074], Li6: [6, 5.332], Li7: [7, 5.606], Be9: [9, 6.463], B11: [11, 6.928], C12: [12, 7.680], N14: [14, 7.476], O16: [16, 7.976], Ne20: [20, 8.032] };
+  f.polyline(['H2', 'H3', 'He4', 'Li6', 'Li7', 'Be9', 'B11', 'C12', 'N14', 'O16', 'Ne20'].map(k => P[k]), { color: 'blue', width: 1.4, opacity: 0.6 });
+  const lab = { H2: ['{}^2\\mathrm{H}', 'w'], H3: ['{}^3\\mathrm{H}', 'e'], He3: ['{}^3\\mathrm{He}', 'se'], He4: ['{}^4\\mathrm{He}', 'nw'], Li6: ['{}^6\\mathrm{Li}', 's'], Li7: ['{}^7\\mathrm{Li}', 'se'],
+    Be9: ['{}^9\\mathrm{Be}', 'se'], B11: ['{}^{11}\\mathrm{B}', 'se'], C12: ['{}^{12}\\mathrm{C}', 'n'], N14: ['{}^{14}\\mathrm{N}', 's'], O16: ['{}^{16}\\mathrm{O}', 'n'], Ne20: ['{}^{20}\\mathrm{Ne}', 'nw'] };
+  const R = [
+    { from: ['H2', 'H3'], to: 'He4', eq: '{}^2\\mathrm{H} + {}^3\\mathrm{H} \\to {}^4\\mathrm{He} + \\mathrm{n}', b: '2\\cdot 1{,}11 + 3\\cdot 2{,}83', a: '4\\cdot 7{,}07', eb: 2 * 1.112 + 3 * 2.827, ea: 4 * 7.074 },
+    { from: ['H2'], to: 'He3', eq: '{}^2\\mathrm{H} + {}^2\\mathrm{H} \\to {}^3\\mathrm{He} + \\mathrm{n}', b: '2\\cdot 2\\cdot 1{,}11', a: '3\\cdot 2{,}57', eb: 4 * 1.112, ea: 3 * 2.573 },
+    { from: ['He4'], to: 'C12', eq: '3\\,{}^4\\mathrm{He} \\to {}^{12}\\mathrm{C}', b: '3\\cdot 4\\cdot 7{,}07', a: '12\\cdot 7{,}68', eb: 12 * 7.074, ea: 12 * 7.680 }][p.r];
+  const used = new Set(R.from.concat([R.to]));
+  for (const k in P) {
+    const on = used.has(k);
+    f.point(P[k], { r: on ? 4.5 : 3.2, color: on ? 'green' : 'fg' });
+    f.text(P[k], lab[k][0], { anchor: lab[k][1], size: 13, color: on ? 'green' : 'fg' });
+  }
+  // a nyíl két végét px-ben rövidítjük (eltérő x- és y-lépték)
+  const tr = (a, b, ta, tb) => { const dx = (b[0] - a[0]) / f.u(1), dy = (b[1] - a[1]) / f.uy(1), L = Math.hypot(dx, dy);
+    return [[a[0] + f.u(ta * dx / L), a[1] + f.uy(ta * dy / L)], [b[0] - f.u(tb * dx / L), b[1] - f.uy(tb * dy / L)]]; };
+  for (const k of R.from) { const [a, b] = tr(P[k], P[R.to], 7, 8); f.arrow(a, b, { color: 'green', width: 2.4, head: 9 }); }
+  const x0 = 20.2;
+  f.text([x0, 3.4], R.eq, { anchor: 'w', size: 15 });
+  f.text([x0, 2.45], '\\text{előtte: } ' + R.b + ' = ' + hu(R.eb, 1) + '\\text{ MeV}', { anchor: 'w', size: 14 });
+  f.text([x0, 1.6], '\\text{utána: } ' + R.a + ' = ' + hu(R.ea, 1) + '\\text{ MeV}', { anchor: 'w', size: 14 });
+  f.text([x0, 0.75], '\\text{felszabadul: } ' + hu(R.ea - R.eb, 1) + '\\text{ MeV}', { anchor: 'w', size: 15, color: 'green' });
+});
+</script>
+
+<div class="box example" data-title="Mennyi energia szabadul fel egy hasadáskor?">
+<p>A $^{235}\mathrm{U}$ egy neutron befogása után például báriumra és kriptonra hasad, és 3 neutron szabadul fel:</p>
+$$^{1}_{0}\mathrm{n} + {}^{235}_{\;92}\mathrm{U} \to {}^{141}_{\;56}\mathrm{Ba} + {}^{92}_{36}\mathrm{Kr} + 3\,{}^{1}_{0}\mathrm{n}.$$
+<p>Az egy nukleonra jutó kötési energia: urán $7{,}59\unit{MeV}$, bárium $8{,}33\unit{MeV}$, kripton $8{,}51\unit{MeV}$ (a szabad neutronoké 0). Mennyi energia szabadul fel?</p>
+<p>A felszabaduló energia a kötési energiák különbsége. A hasadás előtt a kötési energia $235\cdot 7{,}59\unit{MeV} = 1783{,}7\unit{MeV}$, utána $141\cdot 8{,}33 + 92\cdot 8{,}51 = 1957{,}4$ (MeV), így $E = 1957{,}4\unit{MeV} - 1783{,}7\unit{MeV} \approx 174\unit{MeV}$.</p>
+<p>A hasadási termékek később még további bomlásokban energiát adnak le, így egy hasadás összesen kb. $200\unit{MeV}$ energiát ad. Egy szénatom elégetésekor kb. $4\unit{eV}$ szabadul fel – ötvenmilliószor kevesebb.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A radioaktív sugárzások</h2>
+<p>A legtöbb nuklid nem stabil: előbb-utóbb magától átalakul, és közben sugárzást bocsát ki. Ez a <strong>radioaktivitás</strong> (radioaktív bomlás). A Curie házaspár az uránon kívül két új radioaktív elemet is felfedezett (polónium, rádium), Rutherford pedig megmutatta, hogy háromféle sugárzás létezik. Elnevezésük a görög ábécé első három betűje:</p>
+<ul>
+  <li><strong>alfa-sugárzás ($\alpha$):</strong> hélium-4 atommagok ($^4_2\mathrm{He}$, 2 proton + 2 neutron), töltésük $+2e$, sebességük a fénysebesség kb. 5%-a;</li>
+  <li><strong>béta-sugárzás ($\beta^-$):</strong> a magból kirepülő gyors elektronok, töltésük $-e$ (ritkább változata a pozitív töltésű <strong>pozitron</strong>, $\beta^+$);</li>
+  <li><strong>gamma-sugárzás ($\gamma$):</strong> nagy energiájú <a href="L2-modern-01-foton-atommodellek.html">fotonok</a>, a röntgensugárzásnál is rövidebb hullámhosszú elektromágneses hullám; töltése nincs.</li>
+</ul>
+<p>A háromféle sugárzás a töltése alapján mágneses mezővel szétválasztható (6. ábra). A <a href="L2-elek-05-magneses-mezo.html">Lorentz-erő</a> a pozitív és a negatív részecskét ellentétes irányba téríti el, a semleges gamma-fotont nem.</p>
+
+<figure class="fig" id="f-mezo"><figcaption>6. ábra. Radioaktív anyag sugárzása mágneses mezőben (a mező a lap síkjába befelé mutat, ⊗). Az ólomtömb csatornájából felfelé induló $\alpha$-részecskék kissé balra, a sokkal könnyebb $\beta^-$-elektronok erősen jobbra térülnek el, a $\gamma$-sugárzás egyenesen halad. (Az ábra nem léptékhelyes.)</figcaption></figure>
+<script>
+Fig.make('#f-mezo', { x: [-4.3, 4.3], y: [-1.0, 5.7], width: 440 }, f => {
+  f.fieldGrid(-3.6, 3.6, 1.6, 4.8, 0.8, 'cross');
+  f.rect([-0.75, -0.75], 1.5, 1.35, { fill: 'hatch', color: 'fg', hatchColor: 'gray', width: 1.6 });
+  f.rect([-0.1, -0.2], 0.2, 0.8, { fill: 'fill', color: 'fill', width: 0.1 });
+  f.point([0, -0.15], { r: 4, color: 'red' });
+  f.text([0.8, -0.4], '\\text{ólomtömb}', { anchor: 'e', size: 13, color: 'muted' });
+  const y0 = 0.6, top = 5.0;
+  f.arrow([0, y0], [0, top], { color: 'purple', width: 2.4 });
+  f.text([0, top], '\\gamma', { anchor: 'n', color: 'purple', size: 18, bg: true });
+  const Ra = 12, ta = Math.asin((top - y0) / Ra), pa = [];
+  for (let i = 0; i <= 30; i++) { const t = ta * i / 30; pa.push([-Ra + Ra * Math.cos(t), y0 + Ra * Math.sin(t)]); }
+  f.polyline(pa.slice(0, -1), { color: 'red', width: 2.4 });
+  f.arrow(pa[pa.length - 3], pa[pa.length - 1], { color: 'red', width: 2.4 });
+  f.text(pa[pa.length - 1], '\\alpha', { anchor: 'nw', color: 'red', size: 18, bg: true });
+  const Rb = 2.4, tb = 108 * Math.PI / 180, pb = [];
+  for (let i = 0; i <= 40; i++) { const t = tb * i / 40; pb.push([Rb - Rb * Math.cos(t), y0 + Rb * Math.sin(t)]); }
+  f.polyline(pb.slice(0, -1), { color: 'blue', width: 2.4 });
+  f.arrow(pb[pb.length - 3], pb[pb.length - 1], { color: 'blue', width: 2.4 });
+  f.text(pb[pb.length - 1], '\\beta^-', { anchor: 'e', color: 'blue', size: 18, bg: true });
+  f.text([-3.6, 5.25], '\\vec B\\ \\otimes', { anchor: 'e', size: 16, bg: true });
+});
+</script>
+
+<h3>Áthatolóképesség és ionizáció</h3>
+<p>A sugárzás az útjába kerülő atomokból elektronokat lök ki, vagyis <strong>ionizál</strong>. Ehhez egy-egy atomnál csak néhány eV kell, a sugárzás részecskéinek energiája viszont MeV nagyságrendű, így egyetlen részecske több tízezer atomot is ionizálhat, mire megáll. Az élő sejtekben ez károsítja a molekulákat, köztük a DNS-t: ezért veszélyes a sugárzás.</p>
+
+<figure class="fig" id="f-atha"><figcaption>7. ábra. A háromféle sugárzás áthatolóképessége. Az alfa-sugárzást már egy papírlap (vagy pár cm levegő) elnyeli, a béta-sugárzást néhány mm alumínium. A gamma-sugárzást az ólom sem nyeli el teljesen, csak gyengíti: kb. 1 cm ólom a felére csökkenti.</figcaption></figure>
+<script>
+Fig.make('#f-atha', { x: [-0.2, 12.3], y: [-1.6, 4.8], width: 560 }, f => {
+  f.rect([0.7, 0.1], 0.9, 3.8, { fill: 'hatch', color: 'fg', hatchColor: 'gray', width: 1.4 });
+  f.text([1.15, 4.0], '\\text{forrás}', { anchor: 'n', size: 13, color: 'muted' });
+  const yA = 3.2, yB = 2.0, yG = 0.8;
+  f.rect([3.6, -0.15], 0.1, 4.0, { fill: 'paper', color: 'fg', width: 1.2 });
+  f.rect([6.3, -0.15], 0.35, 4.0, { fill: 'gray', fillOpacity: 0.35, color: 'fg', width: 1.2 });
+  f.rect([9.0, -0.15], 1.1, 4.0, { fill: 'gray', fillOpacity: 0.8, color: 'fg', width: 1.2 });
+  f.arrow([1.6, yA], [3.55, yA], { color: 'red', width: 2.6 });
+  f.text([0.3, yA], '\\alpha', { size: 18, color: 'red' });
+  f.arrow([1.6, yB], [6.25, yB], { color: 'blue', width: 2.6 });
+  f.text([0.3, yB], '\\beta', { size: 18, color: 'blue' });
+  f.wave([1.6, yG], [9.0, yG], { lambda: 0.5, amp: 0.15, color: 'purple', width: 2.2 });
+  f.wave([10.1, yG], [12.1, yG], { lambda: 0.5, amp: 0.15, color: 'purple', width: 1.4, opacity: 0.5, arrow: true });
+  f.text([0.3, yG], '\\gamma', { size: 18, color: 'purple' });
+  f.text([3.65, -0.3], '\\text{papír}', { anchor: 's', size: 14 });
+  f.text([6.48, -0.3], '\\text{alumínium}', { anchor: 's', size: 14 });
+  f.text([6.48, -0.95], '\\text{(néhány mm)}', { anchor: 's', size: 12, color: 'muted' });
+  f.text([9.55, -0.3], '\\text{ólom}', { anchor: 's', size: 14 });
+  f.text([9.55, -0.95], '\\text{(néhány cm)}', { anchor: 's', size: 12, color: 'muted' });
+});
+</script>
+
+<p>Minél erősebben ionizál egy sugárzás, annál kisebb az áthatolóképessége. Az alfa-részecske nagy töltésű és lassú, ezért sűrűn ionizál, és gyorsan elveszti az energiáját: levegőben is csak néhány cm-t tesz meg, a bőr elhalt külső rétegén sem jut át. Kívülről tehát ártalmatlan, <strong>belélegezve vagy lenyelve</strong> viszont a legveszélyesebb, mert ott minden energiáját egy kis szövetrészben adja le. A gamma-foton ritkán ionizál, ezért mélyen behatol, és vastag ólom- vagy betonfal kell az elnyeléséhez.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Bomlási egyenletek</h2>
+<p>A bomlásokat a kémiai egyenletekhez hasonló egyenletekkel írjuk le. A bal oldalon az eredeti (anya-) mag, a jobb oldalon a keletkező (leány-) mag és a kirepülő részecske áll. Az elektront $^{\;\,0}_{-1}\mathrm{e}$, a pozitront $^{\;\,0}_{+1}\mathrm{e}$ jelöli: tömegszámuk 0, „rendszámuk” a töltésük.</p>
+
+<div class="box law" data-title="Megmaradó mennyiségek a magátalakulásokban">
+<ul>
+  <li>a <strong>tömegszám</strong> (a nukleonok száma): a felső indexek összege a két oldalon egyenlő;</li>
+  <li>az <strong>elektromos töltés</strong>: az alsó indexek összege a két oldalon egyenlő;</li>
+  <li>az <strong>energia</strong> és a <strong>lendület</strong> (a nyugalmi energiát, $m c^2$-et is beszámítva).</li>
+</ul>
+</div>
+
+<h3>Alfa-bomlás</h3>
+<p>A mag egy hélium-4 magot lök ki: rendszáma 2-vel, tömegszáma 4-gyel csökken.</p>
+$$^{A}_{Z}\mathrm{X} \to {}^{A-4}_{Z-2}\mathrm{Y} + {}^{4}_{2}\mathrm{He},$$
+<p>például</p>
+$$^{226}_{\;88}\mathrm{Ra} \to {}^{222}_{\;86}\mathrm{Rn} + {}^{4}_{2}\mathrm{He}.$$
+<p>Ellenőrzés: $226 = 222 + 4$ és $88 = 86 + 2$. A rádiumból radon lesz – egy elem átalakult egy másikká! Az alfa-bomlás a nagyon nehéz magokra jellemző: így szabadulnak meg a túl sok protontól.</p>
+
+<h3>Béta-mínusz-bomlás</h3>
+<p>Neutrontöbbletes magban egy neutron protonná alakul, és közben egy elektron és egy alig kölcsönható, semleges részecske, egy <strong>antineutrínó</strong> ($\bar\nu$) keletkezik és repül ki:</p>
+$$^{1}_{0}\mathrm{n} \to {}^{1}_{1}\mathrm{p} + {}^{\;\,0}_{-1}\mathrm{e} + \bar\nu.$$
+<p>A rendszám 1-gyel nő, a tömegszám nem változik:</p>
+$$^{A}_{Z}\mathrm{X} \to {}^{\;\;A}_{Z+1}\mathrm{Y} + {}^{\;\,0}_{-1}\mathrm{e} + \bar\nu,$$
+<p>például</p>
+$$^{14}_{\;6}\mathrm{C} \to {}^{14}_{\;7}\mathrm{N} + {}^{\;\,0}_{-1}\mathrm{e} + \bar\nu.$$
+<p>A kirepülő elektron tehát nem a magban „lakott”, hanem a bomláskor keletkezett.</p>
+
+<h3>Béta-plusz-bomlás</h3>
+<p>Protontöbbletes magban egy proton neutronná alakul, és egy pozitron és egy <strong>neutrínó</strong> ($\nu$) repül ki; a rendszám 1-gyel csökken:</p>
+$$^{11}_{\;6}\mathrm{C} \to {}^{11}_{\;5}\mathrm{B} + {}^{\;\,0}_{+1}\mathrm{e} + \nu.$$
+<p>Ilyen bomló izotópokat használ a kórházi PET-vizsgálat. Néhány protontöbbletes mag (pl. a $^7\mathrm{Be}$) ehelyett a saját belső elektronjainak egyikét fogja be: $\mathrm{p} + \mathrm{e}^- \to \mathrm{n} + \nu$. Ez az <strong>elektronbefogás</strong>; a rendszám ugyanúgy 1-gyel csökken.</p>
+<p>Így válik érthetővé a 2. ábra: a stabil sáv két oldalán lévő magok béta-bomlással mindig a sáv felé lépnek. (Próbáld ki az 1. és a 2. ábrán!)</p>
+
+<h3>Gamma-sugárzás</h3>
+<p>A bomlás után a leánymag gyakran <strong>gerjesztett</strong> állapotban marad (jele $^*$). Ahogy az atom elektronjai a <a href="L2-modern-01-foton-atommodellek.html">Bohr-modellben</a>, a mag is alacsonyabb energiaszintre ugrik, és a különbséget egy foton viszi el – csak itt az energia MeV nagyságrendű. Sem $Z$, sem $A$ nem változik:</p>
+$$^{60}_{27}\mathrm{Co} \to {}^{60}_{28}\mathrm{Ni}^* + {}^{\;\,0}_{-1}\mathrm{e} + \bar\nu,\qquad {}^{60}_{28}\mathrm{Ni}^* \to {}^{60}_{28}\mathrm{Ni} + 2\gamma.$$
+<p>A kobalt-60 két gamma-fotonja ($1{,}17$ és $1{,}33\unit{MeV}$) sugárterápiára és élelmiszerek csírátlanítására is használható.</p>
+
+<div class="box warn">
+<p><strong>„A bomlásban a tömeg megmarad.”</strong> Nem! A <em>tömegszám</em> (a nukleonok száma) marad meg, a <em>tömeg</em> nem: a termékek együttes tömege kisebb, mint az anyamagé. A hiányzó tömegnek megfelelő energia ($\Delta m\, c^2$) a kirepülő részecskék mozgási energiája lesz. Csak az a bomlás mehet végbe magától, amelyben a tömeg csökken.</p>
+<p><strong>„A béta-sugárzás az atom elektronhéjából jön.”</strong> Nem: a magban, egy neutron átalakulásakor keletkezik. Az elektronhéjból jövő sugárzás például a látható fény vagy a röntgensugárzás.</p>
+</div>
+
+<h3>Bomlási sorok</h3>
+<p>A leánymag gyakran maga is radioaktív, ezért egy nehéz mag bomlások hosszú során át jut el egy stabil magig. Az urán-238 a 8. ábra szerint 14 lépésben lesz ólom-206-tá. Útközben keletkezik a rádium-226 és a radongáz is – ez a radon szivárog ki a talajból a pincékbe.</p>
+
+<figure class="fig" id="f-sor" data-states='[{"k":5},{"k":7},{"k":9},{"k":11},{"k":13}]'><figcaption>8. ábra. Az urán-238 bomlási sora a nuklidtérképen. Az alfa-bomlás (piros) 2-vel csökkenti a rendszámot és a neutronszámot is, a béta-mínusz-bomlás (kék) eggyel növeli a rendszámot és eggyel csökkenti a neutronszámot. Lépkedj végig a soron!</figcaption></figure>
+<script>
+Fig.make('#f-sor', { x: [120.4, 148.6], y: [79.3, 94.0], width: 560, height: 400,
+  params: { k: { min: 0, max: 14, value: 14, step: 1, label: '\\text{lépés}' } } }, (f, p) => {
+  const S = { 82: 'Pb', 83: 'Bi', 84: 'Po', 85: 'At', 86: 'Rn', 87: 'Fr', 88: 'Ra', 89: 'Ac', 90: 'Th', 91: 'Pa', 92: 'U' };
+  const chain = [[92, 238, 'a', '4{,}5\\text{ milliárd év}'], [90, 234, 'b', '24\\text{ nap}'], [91, 234, 'b', '1{,}2\\text{ perc}'], [92, 234, 'a', '245\\,000\\text{ év}'],
+    [90, 230, 'a', '75\\,000\\text{ év}'], [88, 226, 'a', '1600\\text{ év}'], [86, 222, 'a', '3{,}8\\text{ nap}'], [84, 218, 'a', '3{,}1\\text{ perc}'],
+    [82, 214, 'b', '27\\text{ perc}'], [83, 214, 'b', '20\\text{ perc}'], [84, 214, 'a', '0{,}16\\text{ ms}'], [82, 210, 'b', '22\\text{ év}'],
+    [83, 210, 'b', '5{,}0\\text{ nap}'], [84, 210, 'a', '138\\text{ nap}'], [82, 206, 's', '']];
+  for (let Z = 82; Z <= 92; Z++) { f.line([123.5, Z - 0.5], [147.5, Z - 0.5], { color: 'grid', width: 1 }); f.text([122.4, Z], '\\mathrm{' + S[Z] + '}', { size: 13 }); }
+  f.line([123.5, 92.5], [147.5, 92.5], { color: 'grid', width: 1 });
+  for (let N = 124; N <= 147; N++) f.line([N - 0.5, 81.5], [N - 0.5, 92.5], { color: 'grid', width: 1 });
+  for (let N = 124; N <= 146; N += 4) f.text([N, 80.9], String(N), { size: 12, color: 'muted' });
+  f.text([147.6, 80.9], 'N', { size: 14, color: 'muted' });
+  f.text([122.4, 93.3], 'Z', { size: 14, color: 'muted' });
+  const P = i => [chain[i][1] - chain[i][0], chain[i][0]];
+  let na = 0, nb = 0;
+  for (let i = 0; i < p.k; i++) {
+    const a = P(i), b = P(i + 1), d = Fig.V.norm(Fig.V.sub(b, a));
+    const isA = chain[i][2] === 'a'; if (isA) na++; else nb++;
+    f.arrow(Fig.V.add(a, Fig.V.mul(d, 0.25)), Fig.V.sub(b, Fig.V.mul(d, 0.25)), { color: isA ? 'red' : 'blue', width: 2.2, head: 9 });
+  }
+  for (let i = 0; i <= p.k; i++) f.point(P(i), { r: i === p.k ? 6 : 3.5, color: i === p.k ? 'green' : 'fg' });
+  const c = chain[p.k];
+  // a felirat ne takarja az utolsó lépés nyilát: alfa-lépés után (a nyíl jobbról fölülről jön) balra vagy jobbra lent áll
+  const prevA = p.k > 0 && chain[p.k - 1][2] === 'a', at = p.k === 0 ? 'w' : !prevA ? 'ne' : P(p.k)[0] >= 128 ? 'w' : 'se';
+  f.text(P(p.k), '{}^{' + c[1] + '}\\mathrm{' + S[c[0]] + '}', { anchor: at, size: 15, color: 'green', bg: true, offset: 9 });
+  const md = { a: '\\alpha\\text{-bomló}', b: '\\beta^-\\text{-bomló}', s: '\\text{stabil}' }[c[2]];
+  f.text([147.4, 84.4], '{}^{' + c[1] + '}_{' + c[0] + '}\\mathrm{' + S[c[0]] + '}:\\ ' + md, { anchor: 'w', size: 15 });
+  if (c[3]) f.text([147.4, 83.3], 'T_{1/2} = ' + c[3], { anchor: 'w', size: 14 });
+  f.text([147.4, 82.2], '\\text{eddig } ' + na + '\\,\\alpha \\text{ és } ' + nb + '\\,\\beta^-', { anchor: 'w', size: 14, color: 'muted' });
+  // jelmagyarázat: alfa (N − 2, Z − 2) balra le, béta-mínusz (N − 1, Z + 1) balra fel
+  f.arrow([126.6, 91.6], [124.8, 89.8], { color: 'red', width: 2.2, head: 9 });
+  f.text([125.9, 90.5], '\\alpha', { anchor: 'e', size: 15, color: 'red' });
+  f.arrow([125.6, 87.0], [124.6, 88.0], { color: 'blue', width: 2.2, head: 9 });
+  f.text([125.6, 87.0], '\\beta^-', { anchor: 'e', size: 15, color: 'blue' });
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A felezési idő</h2>
+<h3>Valószínűség és relatív gyakoriság</h3>
+<p>Mikor bomlik el egy adott radioaktív mag? Erre nincs válasz: a bomlás <strong>véletlenszerű</strong>. Egy rádiummag bomolhat el a következő másodpercben, és megmaradhat tízezer évig is. Sok mag együttes viselkedése viszont pontosan előre jelezhető. Ehhez a valószínűség fogalma kell.</p>
+<div class="box def" data-title="Relatív gyakoriság, valószínűség">
+<p>Ha egy kísérletet $n$-szer megismétlünk, és egy esemény $k$-szor következik be, akkor a $k/n$ hányados az esemény <strong>relatív gyakorisága</strong>. Sok ismétlés után a relatív gyakoriság egy szám körül ingadozik, és egyre kevésbé tér el tőle. Ez a szám az esemény <strong>valószínűsége</strong> (0 és 1 közötti szám, vagy százalékban 0 és 100% közötti).</p>
+</div>
+<p>Egy szabályos dobókockával a hatos dobás valószínűsége $1/6 \approx 0{,}167$, mert a hat lap egyformán esélyes. Ez <em>nem</em> jelenti azt, hogy hat dobásból pontosan egy hatos lesz – csak azt, hogy sok dobásnál a hatosok aránya $1/6$ közelébe kerül (9. ábra).</p>
+
+<figure class="fig" id="f-relgy"><figcaption>9. ábra. Számítógéppel szimulált kockadobás-sorozat: a hatosok relatív gyakorisága a dobások számának függvényében. Eleinte nagyokat ugrál, sok dobás után az $1/6$ körül állandósul. A vízszintes tengely az $n$ csúszkához igazodik. Az „Új sorozat” gombbal másik véletlen sorozatot kapsz.</figcaption></figure>
+<script>
+Fig.make('#f-relgy', { x: [-95, 650], y: [-0.17, 1.24], width: 560, height: 350,
+  params: { n: { min: 10, max: 600, value: 600, step: 10, label: 'n' } },
+  buttons: [{ label: 'Új sorozat', onClick: () => { RELGY.seed++; } }] }, (f, p) => {
+  // a vízszintes tengely a dobások számához igazodik: 600 ábraegység = nmax dobás
+  const nmax = Math.max(50, p.n), sx = nmax / 600, step = [5, 10, 20, 50, 100].find(st => nmax / st <= 6);
+  f.axes({ xscale: sx, xticks: step, yticks: 0.1, grid: true, xlabel: 'n', ylabel: 'k/n', xlabelAt: 'end', xrange: [0, 625], yrange: [0, 1.14], ytickFormat: v => hu(v, 1) });
+  const r = rng(RELGY.seed * 104729 + 11);
+  let k = 0; const pts = [];
+  for (let i = 1; i <= p.n; i++) { if (Math.floor(r() * 6) === 5) k++; pts.push([i / sx, k / i]); }
+  f.line([0, 1 / 6], [600, 1 / 6], { color: 'orange', width: 1.8, dash: '6 4' });
+  f.text([600, 1 / 6], '1/6', { anchor: 'e', size: 14, color: 'orange', bg: true });
+  f.polyline(pts, { color: 'blue', width: 1.8 });
+  f.point(pts[pts.length - 1], { r: 4, color: 'blue' });
+  f.text([610, 1.14], 'n = ' + p.n + ',\\ k = ' + k + ',\\ k/n = ' + hu(k / p.n, 3), { anchor: 'w', size: 15, bg: true });
+});
+</script>
+
+<h3>Kocka-atommagok</h3>
+<p>Modellezzük a radioaktív bomlást kockákkal! Minden kocka egy atommag. Minden körben az összes megmaradt kockával dobunk, és amelyik hatost mutat, az „elbomlik”: kivesszük. Egy kocka „nem tudja”, hány kört élt már túl – minden körben ugyanakkora, $1/6$ valószínűséggel bomlik. Pontosan így viselkednek a radioaktív magok: <strong>nem öregszenek</strong>, egy mag bomlásának valószínűsége nem függ attól, mióta létezik.</p>
+<p>Ha $N$ kocka van, egy körben várhatóan $N/6$ bomlik el, és $\frac56 N$ marad meg. Minden kör után tehát a megmaradók száma kb. az előző $5/6$-a: $N_0$, $\frac56 N_0$, $\left(\frac56\right)^2 N_0$, … Három kör után $\left(\frac56\right)^3 \approx 0{,}58$, négy után $\left(\frac56\right)^4 \approx 0{,}48$ marad, tehát a kockák fele 3 és 4 dobás között bomlik el, közelebb a 4-hez (a pontos értéket a 3. szinten, logaritmussal számoljuk ki). A maradék fele újabb, kb. ugyanennyi dobás alatt bomlik el, és így tovább. Próbáld ki a 10. és a 11. ábrán!</p>
+
+<figure class="fig" id="f-kocka"><figcaption>10. ábra. Kockadobásos szimuláció. Oszlopok: a megmaradt kockák száma az egyes dobások után; narancs pontok: a várható érték, $N_0\cdot(5/6)^k$. Kevés kockánál a véletlen ingadozás jól látszik, sok kockánál az oszlopok szinte pontosan a várható értéket adják. Az „Új kísérlet” gomb újra dob.</figcaption></figure>
+<script>
+Fig.make('#f-kocka', { x: [-3.2, 21.3], y: [-0.9, 6.4], width: 560, height: 300, share: 'kocka',
+  params: { i: { min: 0, max: 2, value: 1, step: 1, label: 'N_0', format: v => String(KOCKA.N0s[v]) },
+            k: { min: 0, max: 20, value: 8, step: 1, label: '\\text{dobás}' } },
+  buttons: [{ label: 'Új kísérlet', onClick: () => { KOCKA.seed++; } }] }, (f, p) => {
+  const N0 = KOCKA.N0s[p.i], S = KOCKA.sim(N0), ys = N0 / 5;
+  f.axes({ xticks: 2, yticks: ys, yscale: ys, xlabel: '\\text{dobás}', ylabel: 'N', xrange: [-0.7, 20.6], yrange: [0, 5.6] });
+  f.line([-0.7, 2.5], [20.6, 2.5], { color: 'muted', width: 1.2, dash: '5 4' });
+  f.text([-0.7, 2.5], 'N_0/2', { anchor: 'w', size: 13, color: 'muted' });
+  for (let k = 0; k <= p.k; k++) f.rect([k - 0.35, 0], 0.7, S.N[k] / ys, { fill: 'blue', fillOpacity: k === p.k ? 0.75 : 0.35, color: 'blue', width: 1 });
+  const th = []; for (let k = 0; k <= 20; k++) th.push([k, N0 * Math.pow(5 / 6, k) / ys]);
+  f.polyline(th, { color: 'orange', width: 1.4, dash: '4 3' });
+  for (const q of th) f.point(q, { r: 2.6, color: 'orange' });
+  const dN = p.k > 0 ? S.N[p.k - 1] - S.N[p.k] : 0;
+  f.text([20.6, 6.0], p.k + '\\text{ dobás után } N = ' + S.N[p.k], { anchor: 'w', size: 15, bg: true });
+  if (p.k > 0) f.text([20.6, 5.3], S.N[p.k - 1] ? '\\text{most elbomlott } ' + dN + '\\text{ (az előző } ' + S.N[p.k - 1] + '\\text{ kocka } ' + hu(100 * dN / S.N[p.k - 1], 0) + '\\%\\text{-a)}' : '\\text{már nincs kocka}', { anchor: 'w', size: 14, color: 'muted', bg: true });
+});
+</script>
+
+<figure class="fig" id="f-kockak"><figcaption>11. ábra. Ugyanez a kísérlet a kockákkal: kék a megmaradt kocka, piros az éppen most elbomlott, halványszürke a korábban elbomlott. Melyik kocka bomlik el, azt nem lehet előre tudni – hogy körönként kb. a hatoduk, azt igen.</figcaption></figure>
+<script>
+Fig.make('#f-kockak', { x: [-0.2, 10.2], y: [-0.2, 5.2], width: 420, share: 'kocka' }, (f, p) => {
+  const N0 = KOCKA.N0s[p.i], S = KOCKA.sim(N0);
+  const cols = { 50: 10, 200: 20, 1000: 50 }[N0], s = 10 / cols, rows = N0 / cols, y0 = 5 - rows * s;
+  for (let j = 0; j < N0; j++) {
+    const cx = (j % cols) * s, cy = y0 + (rows - 1 - Math.floor(j / cols)) * s, d = S.die[j];
+    const alive = d > p.k, now = d === p.k;
+    f.rect([cx + 0.1 * s, cy + 0.1 * s], 0.8 * s, 0.8 * s, { fill: alive ? 'blue' : now ? 'red' : 'gray', fillOpacity: alive ? 0.7 : now ? 0.9 : 0.15, color: 'none' });
+  }
+});
+</script>
+
+<p>A radioaktív magoknál a „dobások” helyett folyamatosan telik az idő, de a lényeg ugyanaz: minden magnak minden pillanatban ugyanakkora esélye van az elbomlásra. Ezért egy adott idő alatt mindig a magok ugyanakkora <em>hányada</em> bomlik el.</p>
+
+<div class="box def" data-title="Felezési idő">
+<p>A <strong>felezési idő</strong> ($T_{1/2}$) az az idő, amely alatt egy adott mag $1/2$ valószínűséggel bomlik el; nagyon sok magból álló mintában ennyi idő alatt bomlik el a magok fele. A felezési idő minden nuklidra jellemző állandó, nem függ a hőmérséklettől, a nyomástól, a kémiai kötéstől, sem attól, mennyi anyagunk van.</p>
+</div>
+<p>Ha kezdetben $N_0$ mag van, akkor egy felezési idő múlva $N_0/2$, kettő múlva $N_0/4$, három múlva $N_0/8$ marad. $n$ felezési idő ($t = n\cdot T_{1/2}$) után a megmaradt magok száma $N_0/2^n$. A <a href="L2-mat-01-normalalak-becsles.html">negatív kitevőjű hatvánnyal</a> ($2^{-n} = 1/2^n$) írva:</p>
+<div class="box law" data-title="A bomlástörvény">
+$$N = N_0\cdot 2^{-t/T_{1/2}}$$
+<p>ahol $N$ a $t$ idő múlva még el nem bomlott magok száma. Mi csak egész számú felezésekre ($t/T_{1/2} = 1, 2, 3, \dots$) számolunk vele; a görbe közbenső pontjai is ezt a szabályt követik (ezt a 3. szinten tanuljuk).</p>
+</div>
+
+<figure class="fig" id="f-felezes"><figcaption>12. ábra. A még el nem bomlott magok aránya az idő függvényében. Minden felezési idő után a megmaradt magok fele bomlik el. Változtasd a felezési időt: a görbe alakja ugyanaz marad, csak vízszintesen nyúlik meg vagy húzódik össze. A jobb felső sor azt mutatja, hány felezés történik 24 nap alatt.</figcaption></figure>
+<script>
+Fig.make('#f-felezes', { x: [-3.6, 29.8], y: [-14, 124], width: 560, height: 310,
+  params: { i: { min: 0, max: 6, value: 3, step: 1, label: 'T_{1/2}', unit: 'nap', format: v => String([1, 2, 3, 4, 6, 8, 12][v]) } } }, (f, p) => {
+  const T = [1, 2, 3, 4, 6, 8, 12][p.i];
+  f.axes({ xticks: 4, yticks: 25, grid: true, xlabel: 't\\,(\\mathrm{nap})', ylabel: 'N/N_0\\,(\\%)', xlabelAt: 'end', xrange: [0, 25.5], yrange: [0, 112] });
+  f.plot(t => 100 * Math.pow(2, -t / T), { domain: [0, 24], color: 'blue', width: 2.4, samples: 300 });
+  const fr = ['\\tfrac12', '\\tfrac14', '\\tfrac18'];
+  for (let n = 1; n * T <= 24; n++) {
+    const q = [n * T, 100 / Math.pow(2, n)];
+    if (n <= 3) {
+      f.line([n * T, 0], q, { color: 'red', width: 1.2, dash: '4 3' });
+      f.line([0, q[1]], q, { color: 'red', width: 1.2, dash: '4 3' });
+      f.text(q, fr[n - 1], { anchor: 'ne', size: 14, color: 'red', bg: true });
+    }
+    f.point(q, { r: 4, color: 'red' });
+  }
+  const n = 24 / T, pc = 100 / Math.pow(2, n);
+  let pcs, exact;
+  const isEx = d => Math.abs(Math.round(pc * Math.pow(10, d)) - pc * Math.pow(10, d)) < 1e-9;
+  if (pc >= 0.1) { const dm = pc >= 10 ? 1 : 2, d = [0, 1, 2].find(x => x <= dm && isEx(x)); exact = d != null; pcs = hu(pc, exact ? d : dm); }
+  else { const e = Math.floor(Math.log10(pc)); pcs = hu(pc / Math.pow(10, e), 1) + '\\cdot 10^{' + e + '}'; exact = false; }
+  f.text([28.5, 118], '24\\text{ nap} = ' + n + '\\,T_{1/2} \\Rightarrow \\tfrac{N}{N_0} = \\tfrac{1}{2^{' + n + '}} ' + (exact ? '=' : '\\approx') + ' ' + pcs + '\\%', { anchor: 'sw', size: 15, bg: true });
+});
+</script>
+
+<div class="box example" data-title="Radioaktív jód a pajzsmirigyben">
+<p>A jód-131 felezési ideje 8 nap; pajzsmirigybetegségek kezelésére használják. Egy beteg $40\unit{mg}$ jód-131-et kap (a szervezetből való kiürülést most hagyjuk figyelmen kívül). Mennyi marad belőle 24 nap múlva? Mennyi idő alatt csökken $1{,}25\unit{mg}$-ra?</p>
+<p>24 nap $= 3\cdot 8$ nap, tehát három felezés: $40 \to 20 \to 10 \to 5\unit{mg}$, vagy képlettel $40\unit{mg}\cdot 2^{-3} = 5\unit{mg}$.</p>
+<p>$40/1{,}25 = 32 = 2^5$, tehát öt felezési idő kell: $5\cdot 8 = 40$ nap.</p>
+</div>
+
+<div class="box example" data-title="Kormeghatározás szén-14-gyel">
+<p>A légkörben a kozmikus sugárzás folyamatosan termel szén-14-et, így minden élőlény szenének egy kis, állandó hányada $^{14}\mathrm{C}$. Az élőlény halálával a szénfelvétel megszűnik, és a $^{14}\mathrm{C}$ felezési ideje, 5730 év szerint fogy. Egy ősi faszénben a $^{14}\mathrm{C}$ aránya a ma élő fáénak $25\%$-a. Hány éves?</p>
+<p>$25\% = 1/4 = 1/2^2$: két felezési idő telt el, a faszén kb. $2\cdot 5730 = 11\,460$ éves.</p>
+</div>
+
+<div class="box warn">
+<p><strong>„Két felezési idő alatt minden mag elbomlik.”</strong> Nem: az első felezési idő alatt a magok fele bomlik el, a második alatt a <em>maradék</em> fele, így két felezési idő után még a negyedük megvan.</p>
+<p><strong>„Ez a mag már régóta megvan, hamarosan biztosan elbomlik.”</strong> Nem: a magok nem öregszenek. Egy százéves és egy most keletkezett rádiummag ugyanakkora valószínűséggel bomlik el a következő évben – mint ahogy a kocka sem „tartozik” egy hatossal, ha régen dobtunk hatost.</p>
+</div>
+
+<h3>Az aktivitás</h3>
+<div class="box def" data-title="Aktivitás">
+<p>Egy radioaktív minta <strong>aktivitása</strong> ($\Lambda$) az egységnyi idő alatt bekövetkező bomlások száma:</p>
+$$\Lambda = \frac{\Delta N_\text{bomlott}}{\Delta t}.$$
+<p>Mértékegysége a <strong>becquerel</strong>: $1\unit{Bq} = 1$ bomlás másodpercenként $= 1\unit{1/s}$.</p>
+</div>
+<p>Mivel minden mag ugyanakkora eséllyel bomlik, kétszer annyi magból kétszer annyi bomlik el egy másodperc alatt: az aktivitás <strong>egyenesen arányos</strong> a még el nem bomlott magok számával. Ezért az aktivitás is felezési időnként feleződik: $\Lambda = \Lambda_0\cdot 2^{-t/T_{1/2}}$. Az aktivitást (például Geiger–Müller-számlálóval) könnyű mérni, ezért a felezési időt is így határozzuk meg. Adott számú mag közül pedig a rövid felezési idejűek bomlanak gyorsabban: ugyanannyi jód-131-mag sokkal nagyobb aktivitású, mint ugyanannyi urán-238-mag.</p>
+<p>Néhány tájékoztató érték: egy banán aktivitása (a benne lévő kálium-40 miatt) kb. $15\unit{Bq}$, egy felnőtt emberé kb. $8000\unit{Bq}$ (kálium-40 és szén-14), egy lakás levegőjében a radon miatt köbméterenként átlagosan kb. $50$–$100\unit{Bq}$.</p>
+
+<div class="box history">
+<p><strong>Hevesy György</strong> magyar kémikus ötlete volt, hogy radioaktív izotópokat „jelzőanyagként” használjunk: mivel a radioaktív atom kémiailag ugyanúgy viselkedik, mint stabil izotópja, a sugárzása elárulja, hová jut el egy növényben vagy az emberi szervezetben. Ezért 1943-ban kémiai Nobel-díjat kapott. Ma a nukleáris medicina ezen az elven működik.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Maghasadás és láncreakció</h2>
+<p>1938-ban Otto Hahn és Fritz Strassmann azt találta, hogy neutronnal bombázott uránban bárium keletkezik: az uránmag kettéhasadt (13. ábra). A hasadáskor kb. $200\unit{MeV}$ energia és 2–3 új neutron szabadul fel. Ha ezek újabb magokat hasítanak, a folyamat önfenntartóvá válik: ez a <strong>láncreakció</strong>.</p>
+
+<figure class="fig" id="f-hasadas"><figcaption>13. ábra. A maghasadás vázlata. Az urán-235 befog egy neutront, a gerjesztett urán-236 mag megnyúlik, majd két közepes magra (itt bárium-141 és kripton-92) szakad szét, és 3 neutron is kirepül. A felszabaduló energia nagy része a szétrepülő hasadványmagok mozgási energiája.</figcaption></figure>
+<script>
+Fig.make('#f-hasadas', { x: [-0.5, 15.0], y: [-2.75, 2.75], width: 560 }, f => {
+  const nb = (c, o = {}) => f.ball(c, 0.22, Object.assign({ fill: 'gray', fillOpacity: 0.5, width: 1.2 }, o));
+  // 1. neutron + U-235
+  nb([0.2, 0]);
+  f.text([0.2, 0.22], '\\mathrm{n}', { anchor: 'n', size: 15 });
+  f.arrow([0.5, 0], [1.35, 0], { color: 'blue', width: 2, head: 8 });
+  f.ball([2.5, 0], 0.95, { fill: 'green', fillOpacity: 0.45 });
+  f.text([2.5, 0], '{}^{235}\\mathrm{U}', { size: 15 });
+  f.arrow([3.75, 0], [4.65, 0], { color: 'fg', width: 1.8, head: 9 });
+  // 2. gerjesztett, megnyúlt U-236
+  const pk = []; for (let i = 0; i < 72; i++) { const t = i * 5 * Math.PI / 180; pk.push([6.35 + 1.45 * Math.cos(t), 0.85 * Math.sin(t) * (1 + 0.28 * Math.cos(2 * t))]); }
+  f.polygon(pk, { fill: 'green', fillOpacity: 0.45, color: 'fg', width: 1.6 });
+  f.text([6.35, 0], '{}^{236}\\mathrm{U}^*', { size: 15 });
+  f.text([6.35, -1.15], '\\text{megnyúlik}', { anchor: 's', size: 13, color: 'muted' });
+  f.arrow([8.05, 0], [8.95, 0], { color: 'fg', width: 1.8, head: 9 });
+  // 3. két hasadványmag + 3 neutron
+  const Ba = [10.35, 1.15], Kr = [10.45, -1.2];
+  f.ball(Ba, 0.88, { fill: 'teal', fillOpacity: 0.45 });
+  f.text(Ba, '{}^{141}\\mathrm{Ba}', { size: 14 });
+  f.ball(Kr, 0.74, { fill: 'orange', fillOpacity: 0.45 });
+  f.text(Kr, '{}^{92}\\mathrm{Kr}', { size: 14 });
+  f.arrow([11.0, 1.95], [11.7, 2.45], { color: 'red', width: 2, head: 8 });
+  f.arrow([11.05, -1.9], [11.7, -2.4], { color: 'red', width: 2, head: 8 });
+  for (const [c, q] of [[[11.95, 0.5], [12.85, 0.8]], [[12.15, 0], [13.15, 0]], [[11.95, -0.5], [12.85, -0.8]]]) {
+    nb(c);
+    const d = Fig.V.norm(Fig.V.sub(q, c));
+    f.arrow(Fig.V.add(c, Fig.V.mul(d, 0.28)), q, { color: 'blue', width: 1.8, head: 7 });
+  }
+  f.text([13.25, 0], '3\\,\\mathrm{n}', { anchor: 'e', size: 15 });
+});
+</script>
+<div class="box history">
+<p>A neutronokkal fenntartott láncreakció gondolata <strong>Szilárd Leó</strong> magyar fizikustól származik: 1933-ban, Londonban, egy átkelőhelynél a piros lámpára várva jutott eszébe, és 1934-ben szabadalmat is kapott rá. 1942-ben Chicagóban Enrico Fermivel együtt építette meg az első atomreaktort, amelyben a láncreakció szabályozottan ment végbe. A reaktorok tervezésében a szintén magyar <strong>Wigner Jenő</strong> játszott vezető szerepet.</p>
+</div>
+<p>A láncreakció sorsa azon múlik, hogy egy hasadás neutronjai közül átlagosan hány okoz újabb hasadást (a többi kiszökik az anyagból, vagy más mag nyeli el). Jelöljük ezt $k$-val (sokszorozási tényező). Ha egy hasadásból indulunk, a következő „nemzedékben” $k$, utána $k^2$, majd $k^3$ hasadás történik (14. ábra):</p>
+<ul>
+  <li>$k \lt 1$: a láncreakció kialszik;</li>
+  <li>$k = 1$: a hasadások száma állandó – így működik az <strong>atomreaktor</strong>;</li>
+  <li>$k \gt 1$: a hasadások száma rohamosan nő; egy nemzedék kb. egy százmilliomod másodperc, így ez egy szempillantás alatt robbanáshoz vezet (atombomba).</li>
+</ul>
+
+<figure class="fig" id="f-lanc"><figcaption>14. ábra. A láncreakció modellje. Minden hasadó uránmag (zöld) 3 neutront bocsát ki; ezek közül $k$ okoz újabb hasadást (kék nyíl), a többit valami elnyeli vagy kiszökik (szürke). A bal oldali számok a hasadások számát mutatják nemzedékenként.</figcaption></figure>
+<script>
+Fig.make('#f-lanc', { x: [-1.7, 10.3], y: [-1.2, 4.6], width: 560,
+  params: { k: { min: 0, max: 3, value: 2, step: 1, label: 'k' } } }, (f, p) => {
+  const V = Fig.V, k = p.k, Y = [3.5, 2.3, 1.1, -0.1], r = 0.17;
+  let gen = [[0, 10]];
+  f.arrow([3.0, 4.4], V.add([5, Y[0]], [-0.15, 0.08]), { color: 'blue', width: 1.8, head: 8 });
+  f.text([3.0, 4.4], '\\text{neutron}', { anchor: 'w', size: 13, color: 'blue' });
+  for (let g = 0; g < 4; g++) {
+    f.text([-1.05, Y[g]], String(Math.pow(k, g)), { size: 15, color: 'green' });
+    const next = [];
+    for (const [a, b] of gen) {
+      const c = [(a + b) / 2, Y[g]];
+      if (g < 3) {
+        const w = (b - a) / Math.max(k, 1);
+        for (let j = 0; j < k; j++) {
+          const ch = [a + w * (j + 0.5), Y[g + 1]], d = V.norm(V.sub(ch, c));
+          f.arrow(V.add(c, V.mul(d, r + 0.03)), V.sub(ch, V.mul(d, r + 0.05)), { color: 'blue', width: 1.5, head: 7 });
+          next.push([a + w * j, a + w * (j + 1)]);
+        }
+        const lost = 3 - k, span = Math.min(1.2, (b - a) / 2);
+        for (let j = 0; j < lost; j++) {
+          const e = [c[0] + (lost === 1 ? 0 : (j / (lost - 1) - 0.5) * span), Y[g] - 0.62], d = V.norm(V.sub(e, c));
+          f.arrow(V.add(c, V.mul(d, r + 0.03)), e, { color: 'gray', width: 1.3, head: 6, opacity: 0.8 });
+        }
+      }
+      f.circle(c, r, { fill: 'green', fillOpacity: 0.6, color: 'fg', width: 1.2 });
+    }
+    gen = next;
+    if (!gen.length) break;
+  }
+  f.text([-1.05, 4.25], '\\text{hasadás}', { size: 12, color: 'green' });
+  const msg = ['\\text{a láncreakció leáll}', '\\text{állandó: szabályozott reaktor}', '\\text{gyorsan nő}', '\\text{gyorsan nő (robbanás)}'][k];
+  f.text([10.2, -0.9], 'k = ' + k + ':\\ ' + msg, { anchor: 'w', size: 15 });
+});
+</script>
+
+<div class="box example" data-title="Urán vagy szén?">
+<p>Mennyi energia szabadul fel $1\unit{kg}$ urán-235 teljes elhasadásakor? Hány tonna kőszén elégetésével kapnánk ugyanennyi hőt? (Hasadásonként $200\unit{MeV}$, a kőszén fűtőértéke $29\unit{MJ/kg}$.)</p>
+<p>Egy uránmag tömege kb. $235\unit{u}$, így $1\unit{kg}$-ban</p>
+$$N = \frac{1\unit{kg}}{235\cdot 1{,}66\cdot 10^{-27}\unit{kg}} = 2{,}56\cdot 10^{24}$$
+<p>mag van. A felszabaduló energia:</p>
+$$\begin{aligned} E &= 2{,}56\cdot 10^{24}\cdot 200\cdot 1{,}602\cdot 10^{-13}\unit{J}\\ &= 8{,}2\cdot 10^{13}\unit{J}.\end{aligned}$$
+<p>Ennyi hőt $8{,}2\cdot 10^{13}\unit{J} / (2{,}9\cdot 10^{7}\unit{J/kg}) = 2{,}8\cdot 10^6\unit{kg}$, azaz kb. <strong>2800 tonna</strong> kőszén ad – egy egész tehervonatnyi.</p>
+</div>
+
+<h3>Az atomerőmű</h3>
+<p>Az <a href="../L1/L1-elek-07-energiaforrasok-eromuvek.html">atomerőmű</a> hőerőmű: a reaktorban a hasadás hője vizet melegít, végül gőz hajt turbinát és generátort. A paksi atomerőmű négy blokkja (VVER-440 típusú, nyomottvizes reaktor) együtt kb. 2000 MW elektromos teljesítményű, és a Magyarországon termelt elektromos energia közel felét adja. Fő részei (15. ábra):</p>
+<ul>
+  <li><strong>Fűtőelemek:</strong> urán-dioxid pasztillák fémcsövekben. A természetes urán csak 0,7% urán-235-öt tartalmaz (a többi urán-238, amely lassú neutronokkal nem hasad), ezt kb. 4%-ra dúsítják.</li>
+  <li><strong>Moderátor:</strong> a hasadáskor kirepülő neutronok túl gyorsak; az urán-235 a lelassult neutronokat sokkal könnyebben fogja be. Pakson a víz lassítja le őket: a neutron a vele közel azonos tömegű protonokba (a vízmolekulák hidrogénmagjaiba) ütközve adja át mozgási energiáját, mint egy biliárdgolyó.</li>
+  <li><strong>Szabályozórudak:</strong> bór tartalmú acélrudak, amelyek elnyelik a neutronokat. Leeresztésükkel csökken $k$, kihúzásukkal nő; így tartják pontosan $k = 1$-en a reaktort. Vészhelyzetben a rudak beejtése másodpercek alatt leállítja a láncreakciót.</li>
+  <li><strong>Primer kör:</strong> a reaktoron átáramló víz kb. 123 bar nyomású, ezért kb. 300 °C-on sem forr fel. Ez a víz radioaktív lehet, ezért zárt körben kering, és nem hagyja el a hermetikus (légmentesen zárt) védőépületet.</li>
+  <li><strong>Gőzfejlesztő és szekunder kör:</strong> a primer víz csöveken át felforralja a szekunder kör vizét; ennek gőze hajtja a turbinát. A szekunder víz nem érintkezik a reaktorral.</li>
+  <li><strong>Kondenzátor:</strong> a turbinából kilépő gőzt a Duna vize hűti le és csapatja le.</li>
+</ul>
+
+<figure class="fig" id="f-paks"><figcaption>15. ábra. Nyomottvizes atomerőmű (például Paks) elvi vázlata. A reaktorban a fűtőelemek (narancs) között áramló víz melegszik fel; a primer kör (piros: forró, kék: visszahűlt víz) a gőzfejlesztőben adja át a hőt a szekunder körnek. A szekunder kör gőze hajtja a turbinát, a turbina a generátort; a kondenzátort a Duna vize hűti. A szaggatott vonalon belül van a hermetikus védőépület.</figcaption></figure>
+<script>
+Fig.make('#f-paks', { x: [-0.1, 15.1], y: [-0.5, 8.0], width: 600 }, f => {
+  f.rect([0.3, 0.2], 6.1, 7.25, { color: 'muted', width: 1.4, dash: '7 5' });
+  f.text([3.35, 7.45], '\\text{védőépület}', { anchor: 'n', size: 13, color: 'muted' });
+  // reaktor
+  f.rect([1.0, 1.1], 1.9, 4.5, { fill: 'blue', fillOpacity: 0.12, color: 'fg', width: 2 });
+  for (const x of [1.25, 1.45, 1.65, 2.25, 2.45, 2.65]) f.line([x, 1.5], [x, 3.9], { color: 'orange', width: 4, cap: 'butt' });
+  f.line([1.95, 6.3], [1.95, 3.2], { color: 'gray', width: 6, cap: 'butt' });
+  f.text([1.95, 6.3], '\\text{szabályozórúd}', { anchor: 'n', size: 13 });
+  f.text([1.95, 1.1], '\\text{reaktor}', { anchor: 's', size: 13 });
+  // primer kör
+  f.line([2.9, 4.7], [4.4, 4.7], { color: 'red', width: 3.5 });
+  f.arrow([3.3, 4.7], [3.9, 4.7], { color: 'red', width: 3.5, head: 11 });
+  f.line([4.4, 1.9], [2.9, 1.9], { color: 'blue', width: 3.5 });
+  f.circle([3.65, 1.9], 0.27, { fill: 'fill', color: 'fg', width: 1.6 });
+  f.arrow([3.8, 1.9], [3.45, 1.9], { color: 'fg', width: 1.4, head: 7 });
+  f.arrow([3.3, 1.9], [3.0, 1.9], { color: 'blue', width: 3.5, head: 11 });
+  f.text([3.65, 1.6], '\\text{szivattyú}', { anchor: 's', size: 12 });
+  // gőzfejlesztő
+  f.rect([4.4, 1.4], 1.6, 4.6, { fill: 'gray', fillOpacity: 0.08, color: 'fg', width: 2 });
+  f.rect([4.4, 1.4], 1.6, 3.6, { fill: 'blue', fillOpacity: 0.15, color: 'none' });
+  const zz = [[4.4, 4.7]]; for (let i = 0; i < 6; i++) { const y = 4.7 - i * 0.56; zz.push([5.75, y - 0.14], [4.65, y - 0.42]); } zz.push([4.4, 1.9]);
+  f.polyline(zz.slice(0, 7), { color: 'red', width: 2 });
+  f.polyline(zz.slice(6), { color: 'blue', width: 2 });
+  f.text([5.2, 6.0], '\\text{gőzfejlesztő}', { anchor: 'n', size: 13 });
+  // gőz → turbina
+  f.line([6.0, 5.7], [7.6, 5.7], { color: 'gray', width: 3.5 });
+  f.arrow([6.6, 5.7], [7.3, 5.7], { color: 'gray', width: 3.5, head: 11 });
+  f.text([7.0, 5.85], '\\text{gőz}', { anchor: 'n', size: 12, color: 'muted' });
+  f.polygon([[7.6, 5.3], [7.6, 6.1], [9.6, 6.7], [9.6, 4.7]], { fill: 'gray', fillOpacity: 0.3, color: 'fg', width: 2 });
+  f.text([8.6, 6.55], '\\text{turbina}', { anchor: 'n', size: 13 });
+  f.line([9.6, 5.7], [10.6, 5.7], { color: 'fg', width: 3 });
+  f.circle([11.3, 5.7], 0.7, { fill: 'yellow', fillOpacity: 0.3, color: 'fg', width: 2 });
+  f.text([11.3, 5.7], '\\mathrm{G}', { size: 17 });
+  f.text([11.3, 6.4], '\\text{generátor}', { anchor: 'n', size: 13 });
+  f.arrow([12.0, 5.7], [13.6, 5.7], { color: 'orange', width: 2.4 });
+  f.text([13.6, 5.7], '\\text{hálózat}', { anchor: 'n', size: 12, offset: 10 });
+  // kondenzátor
+  f.line([8.7, 5.0], [8.7, 3.6], { color: 'gray', width: 3.5 });
+  f.rect([7.8, 2.2], 1.8, 1.4, { fill: 'blue', fillOpacity: 0.08, color: 'fg', width: 2 });
+  const cz = [[9.6, 2.5]]; for (let i = 0; i < 3; i++) cz.push([8.0, 2.55 + 0.27 * (2 * i)], [9.4, 2.55 + 0.27 * (2 * i + 1)]); cz[cz.length - 1] = [9.6, 3.3];
+  f.polyline(cz, { color: 'teal', width: 1.8 });
+  f.text([9.7, 3.65], '\\text{kondenzátor}', { anchor: 'ne', size: 13 });
+  // tápvíz vissza
+  f.line([7.95, 2.2], [7.95, 1.75], { color: 'blue', width: 2.5 });
+  f.line([7.95, 1.75], [6.0, 1.75], { color: 'blue', width: 2.5 });
+  f.arrow([7.0, 1.75], [6.5, 1.75], { color: 'blue', width: 2.5, head: 10 });
+  // hűtővíz a Dunából
+  f.rect([10.4, -0.4], 4.6, 1.0, { fill: 'blue', fillOpacity: 0.25, color: 'none' });
+  f.text([14.7, 0.1], '\\text{Duna}', { anchor: 'w', size: 14, color: 'blue' });
+  f.line([12.0, 0.6], [12.0, 2.5], { color: 'teal', width: 2.5 }); f.line([12.0, 2.5], [9.6, 2.5], { color: 'teal', width: 2.5 });
+  f.arrow([12.0, 0.9], [12.0, 1.7], { color: 'teal', width: 2.5, head: 10 });
+  f.line([9.6, 3.3], [13.2, 3.3], { color: 'orange', width: 2.5 }); f.line([13.2, 3.3], [13.2, 0.6], { color: 'orange', width: 2.5 });
+  f.arrow([13.2, 2.2], [13.2, 1.3], { color: 'orange', width: 2.5, head: 10 });
+  f.text([11.9, 1.4], '\\text{hűtővíz}', { anchor: 'w', size: 12 });
+});
+</script>
+
+<div class="box warn">
+<p><strong>„Az atomerőmű felrobbanhat, mint egy atombomba.”</strong> Nem. A bombához szinte tiszta (90% feletti) urán-235 kell, a reaktor üzemanyaga csak kb. 4%-os. A reaktorban a gyors láncreakció nem tud kialakulni. A súlyos reaktorbalesetek (Csernobil 1986, Fukusima 2011) oka a túlhevülés és gőz- vagy hidrogénrobbanás volt, ami a radioaktív anyagot kiszórta a környezetbe – ez is nagy baj, de nem nukleáris robbanás.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Magfúzió: a csillagok energiája</h2>
+<p>A Nap belsejében kb. 15 millió kelvin a hőmérséklet. Ilyen hőmérsékleten a hidrogénatomok elektronjai leszakadnak, és a csupasz protonok olyan gyorsan mozognak, hogy legyőzik az elektromos taszítást, és elég közel kerülnek egymáshoz ahhoz, hogy a magerő hasson. Több lépésben négy protonból egy hélium-4 mag lesz (közben 2 proton neutronná alakul, két pozitron és két neutrínó keletkezik):</p>
+$$4\,{}^1_1\mathrm{p} \to {}^4_2\mathrm{He} + 2\,{}^{\;\,0}_{+1}\mathrm{e} + 2\nu + 24{,}7\unit{MeV}.$$
+<p>A két pozitron a plazma elektronjaival szétsugárzódik (gamma-fotonokká alakul), ez még $2\cdot 1{,}02\unit{MeV}$, így összesen $26{,}7\unit{MeV}$ szabadul fel. Ez a <strong>magfúzió</strong> (magegyesülés). A felszabaduló energia a kötésienergia-görbe meredek bal oldalából ered (5. ábra): egy nukleonra kb. $6{,}7\unit{MeV}$ jut, kb. nyolcszor annyi, mint hasadáskor ($200\unit{MeV}/236 \approx 0{,}85\unit{MeV}$).</p>
+
+<div class="box example" data-title="Mennyit fogy a Nap?">
+<p>A Nap teljesítménye $3{,}83\cdot 10^{26}\unit{W}$. Mennyivel csökken a tömege másodpercenként?</p>
+<p>Egy másodperc alatt $\Delta E = 3{,}83\cdot 10^{26}\unit{J}$ energiát sugároz ki, ennek tömege</p>
+$$\begin{aligned}\Delta m = \frac{\Delta E}{c^2} &= \frac{3{,}83\cdot 10^{26}\unit{J}}{(3{,}00\cdot 10^8\unit{m/s})^2}\\ &= 4{,}3\cdot 10^9\unit{kg}.\end{aligned}$$
+<p>A Nap másodpercenként 4,3 millió tonnával könnyebb lesz! A Nap tömegéhez ($2\cdot 10^{30}\unit{kg}$) képest ez mégis elhanyagolható: 4,6 milliárd éves élete alatt tömegének kb. 0,03%-át vesztette el így.</p>
+</div>
+<p>A Földön a fúziót szabályozottan is szeretnénk megvalósítani. A legkönnyebben a deutérium és a trícium egyesül:</p>
+$$^2_1\mathrm{H} + {}^3_1\mathrm{H} \to {}^4_2\mathrm{He} + {}^1_0\mathrm{n} + 17{,}6\unit{MeV}.$$
+<p>Ehhez 100 millió kelvin feletti hőmérsékletű gázt (plazmát) kell erős mágneses mezővel összetartani, mert semmilyen fal nem bírná ki. A franciaországi ITER kísérleti reaktor ezt próbálja megvalósítani. A fúziós üzemanyag (a tengervízben lévő deutérium) gyakorlatilag kifogyhatatlan, és hosszú élettartamú radioaktív hulladék sem keletkezik – de a gyakorlati megvalósítás még évtizedekbe telhet.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Dózis és sugárvédelem</h2>
+<p>A sugárzás biológiai hatása attól függ, mennyi energiát ad le a test egységnyi tömegében, és milyen fajta sugárzás adja le.</p>
+<div class="box def" data-title="Elnyelt dózis és egyenérték dózis">
+<p>Az <strong>elnyelt dózis</strong> a besugárzott anyag egységnyi tömegében elnyelt energia:</p>
+$$D = \frac{E}{m},\qquad [D] = 1\unit{J/kg} = 1\unit{Gy}\ \text{(gray)}.$$
+<p>Ugyanakkora elnyelt energia mellett az alfa-sugárzás kb. 20-szor nagyobb kárt okoz, mint a béta- vagy a gamma-sugárzás. Ezt egy <strong>sugárzási súlytényező</strong> ($w$) veszi figyelembe ($\gamma$ és $\beta$: $w = 1$; $\alpha$: $w = 20$). Az <strong>egyenérték dózis</strong>:</p>
+$$H = w\cdot D,\qquad [H] = 1\unit{Sv}\ \text{(sievert)}.$$
+</div>
+<p>A sievert nagy egység; a hétköznapi dózisokat millisievertben ($\mathrm{mSv}$) vagy mikrosievertben ($\mathrm{\mu Sv}$) mérjük.</p>
+<table class="compact">
+  <thead><tr><th>forrás vagy hatás</th><th>egyenérték dózis</th></tr></thead>
+  <tbody>
+    <tr><td>természetes háttérsugárzás Magyarországon (évente)</td><td>kb. $3\unit{mSv}$</td></tr>
+    <tr><td>&nbsp;&nbsp;ebből a radon belélegzése</td><td>kb. $1{,}5\unit{mSv}$</td></tr>
+    <tr><td>mellkasröntgen</td><td>kb. $0{,}02\unit{mSv}$</td></tr>
+    <tr><td>hasi CT-vizsgálat</td><td>kb. $8\unit{mSv}$</td></tr>
+    <tr><td>repülőút Európából Amerikába</td><td>kb. $0{,}05\unit{mSv}$</td></tr>
+    <tr><td>a lakosság mesterséges forrásból eredő éves korlátja (orvosi nélkül)</td><td>$1\unit{mSv}$</td></tr>
+    <tr><td>sugárbetegség (egyszerre kapott dózis)</td><td>$1000\unit{mSv}$ felett</td></tr>
+  </tbody>
+</table>
+<p>A <strong>természetes háttérsugárzás</strong> forrásai: a világűrből érkező kozmikus sugárzás, a talaj és az építőanyagok urán- és tóriumtartalma, a belőlük szivárgó radon, valamint a saját testünkben lévő kálium-40 és szén-14. A paksi atomerőmű a környéken élők sugárterhelését a háttérsugárzás ezredrészénél is kevesebbel növeli.</p>
+
+<div class="box law" data-title="A sugárvédelem három alapszabálya">
+<ul>
+  <li><strong>Idő:</strong> a dózis a besugárzás idejével arányos – minél rövidebb ideig tartózkodj a sugárforrás közelében.</li>
+  <li><strong>Távolság:</strong> egy kicsi (pontszerű) forrás sugárzása minden irányban egyformán terjed, és $r$ távolságban egy $4\pi r^2$ felszínű gömbön oszlik el (16. ábra). A dózisteljesítmény ezért a <a href="L2-mat-04-geometria-hasonlosag-testek.html">távolság négyzetével fordítottan arányos</a>: kétszer messzebb negyedannyi.</li>
+  <li><strong>Árnyékolás:</strong> az alfa ellen papír vagy a ruha is véd, a béta ellen néhány mm alumínium vagy plexi, a gamma ellen vastag ólom vagy beton.</li>
+</ul>
+<p>A legfontosabb: radioaktív anyag ne kerüljön a szervezetbe (belégzés, lenyelés)!</p>
+</div>
+
+<figure class="fig" id="f-negyzet"><figcaption>16. ábra. A négyzetes gyengülés. A pontszerű forrásból széttartó sugárzás $r$ távolságban 1, $2r$-ben 4, $3r$-ben 9 egységnyi felületen oszlik el: $n$-szer messzebb egy egységnyi felületre $1/n^2$ része jut.</figcaption></figure>
+<script>
+Fig.make('#f-negyzet', { x: [-1.3, 9.3], y: [-2.6, 2.6], width: 560,
+  params: { n: { min: 1, max: 3, value: 2, step: 1, label: '\\text{távolság}', format: v => (v === 1 ? '' : v) + 'r' } } }, (f, p) => {
+  const r = 2.5, k = 0.5, ca = Math.cos(30 * Math.PI / 180), sa = Math.sin(30 * Math.PI / 180);
+  const Pj = (x, y, z) => [x + k * z * ca, y + k * z * sa];          // ferde vetület: a z-tengely 30°-ban, rövidítve
+  const sq = (d, y0, y1, z0, z1) => [Pj(d, y0, z0), Pj(d, y1, z0), Pj(d, y1, z1), Pj(d, y0, z1)];
+  const S = [0, 0], H = 0.2 * 3 * r;
+  for (const y of [-H, H]) for (const z of [-H, H]) f.line(S, Pj(3 * r, y, z), { color: 'orange', width: 1.2, opacity: 0.7 });
+  for (let n = 3; n >= 1; n--) {
+    const d = n * r, h = 0.2 * d, sel = n === p.n;
+    f.polygon(sq(d, -h, h, -h, h), { fill: 'orange', fillOpacity: sel ? 0.35 : 0.1, color: sel ? 'fg' : 'muted', width: sel ? 1.8 : 1.1 });
+    for (let j = 1; j < n; j++) {
+      const t = -h + 2 * h * j / n;
+      f.line(Pj(d, t, -h), Pj(d, t, h), { color: sel ? 'fg' : 'muted', width: 1 });
+      f.line(Pj(d, -h, t), Pj(d, h, t), { color: sel ? 'fg' : 'muted', width: 1 });
+    }
+    if (sel && n > 1) f.polygon(sq(d, -h, -h + 2 * h / n, -h, -h + 2 * h / n), { fill: 'red', fillOpacity: 0.45, color: 'none' });
+    f.text(Pj(d, -h, -h), (n === 1 ? '' : n) + 'r', { anchor: 's', size: 15, color: sel ? 'fg' : 'muted', offset: 8 });
+  }
+  f.point(S, { r: 5, color: 'red' });
+  f.text(S, '\\text{forrás}', { anchor: 'w', size: 13 });
+  const n = p.n;
+  f.text([-1.1, 2.3], '\\text{felület: } ' + n + '^2 = ' + n * n + '\\text{ egység}', { anchor: 'e', size: 14 });
+  f.text([-1.1, 1.75], n === 1 ? '\\text{1 egységre jut az egész}' : '\\text{1 egységre (piros) jut: } \\tfrac{1}{' + n * n + '}\\text{ rész}', { anchor: 'e', size: 14, color: n === 1 ? 'fg' : 'red' });
+});
+</script>
+
+<div class="box caution">
+<p>A radioaktív sugárzást nem érzékeljük: nem látjuk, nem halljuk, nem érezzük. Ismeretlen, sugárveszélyt jelző (sárga alapon fekete háromkaréjos jellel ellátott) tárgyhoz soha ne nyúlj, ne vidd haza – értesíts felnőttet, hatóságot! Iskolai kísérletekhez csak engedélyezett, zárt, gyenge sugárforrás használható, tanári felügyelettel.</p>
+</div>
+
+<div class="box example" data-title="Alfa-sugárzó a tüdőben">
+<p>A belélegzett radon bomlástermékei a tüdőben bomlanak. Tegyük fel, hogy egy $1\unit{g}$ tömegű tüdőszövet-darabban $10^6$ darab, egyenként $5{,}0\unit{MeV}$ energiájú alfa-részecske nyelődik el. Mekkora az elnyelt és az egyenérték dózis?</p>
+<p>Az elnyelt energia $E = 10^6\cdot 5{,}0\cdot 1{,}602\cdot 10^{-13}\unit{J} = 8{,}0\cdot 10^{-7}\unit{J}$. Az elnyelt dózis</p>
+$$\begin{aligned} D &= \frac{8{,}0\cdot 10^{-7}\unit{J}}{10^{-3}\unit{kg}} = 8{,}0\cdot 10^{-4}\unit{Gy}\\ &= 0{,}80\unit{mGy},\end{aligned}$$
+<p>az egyenérték dózis $H = 20\cdot 0{,}80\unit{mSv} = 16\unit{mSv}$ – ennek a szövetdarabnak ez öt év háttérsugárzásnál is több.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li>Az atommag protonokból és neutronokból (nukleonokból) áll. <strong>Rendszám</strong> $Z$: protonszám; <strong>tömegszám</strong> $A = Z + N$. Jelölés: $^{A}_{Z}\mathrm{X}$. Az <strong>izotópok</strong> rendszáma azonos, neutronszáma különböző.</li>
+  <li>A magot az <strong>erős kölcsönhatás</strong> tartja össze: nagyon erős, rövid hatótávolságú, töltésfüggetlen vonzás. Nehéz magokban több a neutron, mint a proton.</li>
+  <li><strong>Tömeghiány:</strong> a mag könnyebb, mint a nukleonjai együtt. A <strong>kötési energia</strong> $E_\text{köt} = \Delta m\, c^2$; $1\unit{u}\cdot c^2 = 931{,}5\unit{MeV}$.</li>
+  <li>Az egy nukleonra jutó kötési energia a vas körül a legnagyobb (kb. $8{,}8\unit{MeV}$). Nehéz magok <strong>hasadásakor</strong> és könnyű magok <strong>fúziójakor</strong> energia szabadul fel.</li>
+  <li>Bomlások: $\alpha$: $Z - 2$, $A - 4$; $\beta^-$: $Z + 1$ ($n \to p + e^- + \bar\nu$); $\beta^+$: $Z - 1$; $\gamma$: $Z$ és $A$ nem változik. A bomlási egyenletekben a tömegszám és a töltés megmarad.</li>
+  <li>Áthatolóképesség: $\alpha$ – papír, $\beta$ – néhány mm alumínium, $\gamma$ – csak ólommal gyengíthető.</li>
+  <li>A bomlás véletlen; a <strong>valószínűség</strong> a sok ismétlésnél állandósuló relatív gyakoriság. <strong>Felezési idő</strong> alatt a magok fele bomlik el: $N = N_0\cdot 2^{-t/T_{1/2}}$.</li>
+  <li><strong>Aktivitás:</strong> bomlások száma másodpercenként, egysége a becquerel ($\mathrm{Bq}$); arányos a magok számával, felezési időnként feleződik.</li>
+  <li><strong>Láncreakció</strong> (Szilárd Leó): a hasadás neutronjai újabb hasadást okoznak. Reaktorban $k = 1$; moderátor lassítja a neutronokat, szabályozórudak nyelik el őket.</li>
+  <li><strong>Dózis:</strong> $D = E/m$ (Gy), $H = w D$ (Sv). Háttérsugárzás kb. $3\unit{mSv}$/év. Védekezés: idő, távolság, árnyékolás.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>Adatok: $m_\text{p} = 1{,}007276\unit{u}$, $m_\text{n} = 1{,}008665\unit{u}$, $1\unit{u} = 1{,}66\cdot 10^{-27}\unit{kg}$, $1\unit{u}\cdot c^2 = 931{,}5\unit{MeV}$, $1\unit{MeV} = 1{,}602\cdot 10^{-13}\unit{J}$, $c = 3{,}00\cdot 10^8\unit{m/s}$.</p>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Az urán izotópjai">
+  <p>A természetes urán főleg $^{238}_{\;92}\mathrm{U}$-ból és kis részben $^{235}_{\;92}\mathrm{U}$-ból áll. Hány proton és hány neutron van az egyes magokban? Hány elektron van a semleges atomokban? Miért nevezzük őket izotópoknak?</p>
+  <div class="check" data-answer="146" data-tol="0" data-label="N(^{238}\mathrm{U}) ="></div>
+  <div class="check" data-answer="143" data-tol="0" data-label="N(^{235}\mathrm{U}) ="></div>
+  <details class="hint"><p>$Z$ a protonok száma, $N = A - Z$.</p></details>
+  <details class="solution"><p>Mindkettőben $Z = 92$ proton van, a semleges atomban 92 elektron. Neutronok: $238 - 92 = 146$, illetve $235 - 92 = 143$. Rendszámuk azonos (mindkettő urán), neutronszámuk különbözik: ezért izotópok.</p></details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="1" data-title="Egészítsd ki!">
+  <p>Írd fel a hiányzó részecskét vagy magot! a) $^{210}_{\;84}\mathrm{Po} \to\ ? + {}^4_2\mathrm{He}$; b) $^{90}_{38}\mathrm{Sr} \to\ ? + {}^{\;\,0}_{-1}\mathrm{e} + \bar\nu$; c) $^{18}_{\;9}\mathrm{F} \to {}^{18}_{\;8}\mathrm{O} +\ ? + \nu$; d) $^{14}_{\;7}\mathrm{N} + {}^1_0\mathrm{n} \to {}^{14}_{\;6}\mathrm{C} +\ ?$ (Az Y = 39 rendszámú elem az ittrium, a Pb = 82 az ólom.)</p>
+  <details class="hint"><p>A felső és az alsó indexek összege mindkét oldalon ugyanannyi.</p></details>
+  <details class="solution">
+  <p>a) $A = 210 - 4 = 206$, $Z = 84 - 2 = 82$: $^{206}_{\;82}\mathrm{Pb}$ (ólom).</p>
+  <p>b) $A = 90$, $Z = 38 + 1 = 39$: $^{90}_{39}\mathrm{Y}$ (ittrium).</p>
+  <p>c) $A$: $18 = 18 + 0$, $Z$: $9 = 8 + 1$: a hiányzó részecske tömegszáma 0, töltése $+1$, tehát pozitron, $^{\;\,0}_{+1}\mathrm{e}$ ($\beta^+$-bomlás; a fluor-18 a PET-vizsgálatok leggyakoribb izotópja).</p>
+  <p>d) $A$: $14 + 1 = 14 + 1$, $Z$: $7 + 0 = 6 + 1$: $^1_1\mathrm{p}$, egy proton. (Így keletkezik a szén-14 a légkörben a kozmikus sugárzás neutronjaiból.)</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Kórházi izotóp">
+  <p>A technécium-99m felezési ideje 6 óra; orvosi képalkotáshoz használják. Reggel 6-kor egy adag aktivitása $800\unit{MBq}$. Mekkora az aktivitása este 6-kor és másnap reggel 6-kor?</p>
+  <div class="check" data-answer="200" data-tol="1%" data-unit="\mathrm{MBq}" data-label="\text{este}\ \Lambda ="></div>
+  <div class="check" data-answer="50" data-tol="1%" data-unit="\mathrm{MBq}" data-label="\text{reggel}\ \Lambda ="></div>
+  <details class="hint"><p>12 óra két, 24 óra négy felezési idő. Az aktivitás a magok számával arányos.</p></details>
+  <details class="solution"><p>Reggel 6-tól este 6-ig 12 óra $= 2\,T_{1/2}$ telik el: $\Lambda = 800\unit{MBq}/2^2 = 200\unit{MBq}$. Másnap reggelig 24 óra $= 4\,T_{1/2}$: $\Lambda = 800\unit{MBq}/2^4 = 50\unit{MBq}$. (Ezért kell a kórházba minden nap friss izotópot vinni.)</p></details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Felezési idő mérésből">
+  <p>Egy radioaktív minta aktivitását mérjük. Kezdetben $6400\unit{Bq}$, 30 perc múlva $800\unit{Bq}$. Mekkora a felezési idő? Mekkora lesz az aktivitás további 20 perc múlva?</p>
+  <div class="check" data-answer="10" data-tol="1%" data-unit="\mathrm{perc}" data-label="T_{1/2} ="></div>
+  <div class="check" data-answer="200" data-tol="1%" data-unit="\mathrm{Bq}" data-label="\Lambda ="></div>
+  <details class="hint"><p>Hányszor kell a 6400-at felezni, hogy 800 legyen?</p></details>
+  <details class="solution"><p>$6400/800 = 8 = 2^3$: 30 perc alatt három felezés történt, így $T_{1/2} = 10\unit{perc}$. További 20 perc két felezés: $800/4 = 200\unit{Bq}$.</p></details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="2" data-title="A deuteron kötési energiája">
+  <p>A deutérium magjának (deuteron: 1 proton + 1 neutron) tömege $2{,}013553\unit{u}$. Mekkora a tömeghiánya és a kötési energiája? Mennyi jut egy nukleonra? Hasonlítsd össze a hélium-4 értékével (4. ábra)!</p>
+  <div class="check" data-answer="2.224" data-tol="1%" data-unit="\mathrm{MeV}" data-label="E_\text{köt} ="></div>
+  <details class="hint"><p>$\Delta m = m_\text{p} + m_\text{n} - m_\text{d}$, majd szorozz $931{,}5\unit{MeV/u}$-val.</p></details>
+  <details class="solution"><p>$\Delta m = 1{,}007276 + 1{,}008665 - 2{,}013553 = 0{,}002388\unit{u}$. $E_\text{köt} = 0{,}002388\cdot 931{,}5\unit{MeV} = 2{,}224\unit{MeV}$, nukleononként $1{,}11\unit{MeV}$. Ez a héliuménak ($7{,}07\unit{MeV}$) csak a hatoda: a deuteron nagyon lazán kötött, a hélium-4 viszont nagyon szorosan, ezért amikor deutériumból (és tríciumból) hélium lesz, sok energia szabadul fel (D + T: $17{,}6\unit{MeV}$).</p></details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="3" data-title="Az urán bomlási sora">
+  <p>Az $^{238}_{\;92}\mathrm{U}$ alfa- és béta-mínusz-bomlások sorozatával stabil $^{206}_{\;82}\mathrm{Pb}$ maggá alakul. Hány alfa- és hány béta-bomlás történik közben? (Ellenőrizd a 8. ábrán!)</p>
+  <div class="check" data-answer="8" data-tol="0" data-label="\alpha\text{-bomlások:}"></div>
+  <div class="check" data-answer="6" data-tol="0" data-label="\beta^-\text{-bomlások:}"></div>
+  <details class="hint"><p>A tömegszámot csak az alfa-bomlás változtatja.</p></details>
+  <details class="solution"><p>A tömegszám $238 - 206 = 32$-vel csökken, és ezt csak az alfa-bomlás változtatja, egyenként 4-gyel: $32/4 = 8$ alfa-bomlás. Ezek a rendszámot $8\cdot 2 = 16$-tal csökkentenék: $92 - 16 = 76$ lenne. A tényleges 82-höz $82 - 76 = 6$-tal kell nőnie, és ezt a béta-mínusz-bomlások adják, egyenként $+1$-gyel: 6 béta-bomlás.</p></details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="3" data-title="Régészeti leletek">
+  <p>Egy régészeti leletben a $^{14}\mathrm{C}$ aránya a ma élő szervezetekének $12{,}5\%$-a. Hány éves a lelet? Egy másik leletben az arány $3\%$. Becsüld meg, két egymást követő egész szám hányszorosa a kor a felezési időnek! ($T_{1/2} = 5730$ év)</p>
+  <div class="check" data-answer="17190" data-tol="1%" data-unit="\text{év}" data-label="t ="></div>
+  <details class="hint"><p>$12{,}5\% = 1/8$. Sorold fel: $100\%$, $50\%$, $25\%$, …</p></details>
+  <details class="solution"><p>$12{,}5\% = 1/8 = 1/2^3$: három felezési idő, $3\cdot 5730 = 17\,190$ év. A második leletnél: 5 felezés után $100/32 = 3{,}1\%$, 6 után $1{,}6\%$ marad, a $3\%$ kicsit kevesebb a $3{,}1\%$-nál, ezért a kor valamivel több 5 felezési időnél: kicsit több mint $5\cdot 5730 = 28\,650$ év, és jóval kevesebb $6\cdot 5730 = 34\,380$ évnél.</p></details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="3" data-title="Távolság és árnyékolás">
+  <p>Egy kis gamma-sugárforrástól $1\unit{m}$-re a dózisteljesítmény $40\unit{\mu Sv/h}$. a) Mekkora $4\unit{m}$-re? b) Ha a $4\unit{m}$-es helyen még egy $6\unit{cm}$ vastag ólomfalat is a forrás elé teszünk, mekkora lesz? (Ennél a gamma-sugárzásnál $1\unit{cm}$ ólom a felére csökkenti a sugárzást.) c) Mennyi dózist kap ott valaki 8 óra alatt?</p>
+  <div class="check" data-answer="2.5" data-tol="1%" data-unit="\mathrm{\mu Sv/h}" data-label="a)\ "></div>
+  <div class="check" data-answer="0.039" data-tol="2%" data-unit="\mathrm{\mu Sv/h}" data-label="b)\ "></div>
+  <div class="check" data-answer="0.31" data-tol="2%" data-unit="\mathrm{\mu Sv}" data-label="c)\ H ="></div>
+  <details class="hint"><p>Négyszer messzebb: $4^2 = 16$-od rész. 6 cm ólom hat felezés.</p></details>
+  <details class="solution"><p>a) A dózisteljesítmény a távolság négyzetével fordítottan arányos: $40/4^2 = 40/16 = 2{,}5\unit{\mu Sv/h}$.</p>
+  <p>b) Minden centiméter ólom felezi: $6\unit{cm}$ után $2^6 = 64$-ed rész marad: $2{,}5/64 = 0{,}039\unit{\mu Sv/h}$.</p>
+  <p>c) $0{,}039\unit{\mu Sv/h}\cdot 8\unit{h} = 0{,}31\unit{\mu Sv}$ – a napi természetes háttérsugárzás ($3\unit{mSv}/365 \approx 8\unit{\mu Sv}$) kis töredéke.</p></details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="3" data-title="Röntgendózis">
+  <p>Egy $60\unit{kg}$ tömegű ember egész testét gamma-sugárzás éri, és a teste összesen $0{,}18\unit{J}$ energiát nyel el. Mekkora az elnyelt és az egyenérték dózis? Hány évnyi természetes háttérsugárzásnak felel meg?</p>
+  <div class="check" data-answer="3" data-tol="1%" data-unit="\mathrm{mSv}" data-label="H ="></div>
+  <details class="hint"><p>$D = E/m$; gamma-sugárzásra $w = 1$.</p></details>
+  <details class="solution"><p>$D = 0{,}18\unit{J}/60\unit{kg} = 0{,}003\unit{Gy} = 3\unit{mGy}$. Gamma-sugárzásra $w = 1$, így $H = 3\unit{mSv}$ – ez kb. egy évnyi természetes háttérsugárzás.</p></details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="4" data-title="Mennyi uránt „éget el” Paks?">
+  <p>A paksi atomerőmű egy reaktorának hőteljesítménye $1485\unit{MW}$. Egy hasadás $200\unit{MeV}$ energiát ad. a) Hány urán-235 mag hasad el másodpercenként? b) Hány kg urán-235 hasad el egy nap alatt? c) Az elektromos teljesítmény $500\unit{MW}$. Mekkora a hatásfok?</p>
+  <div class="check" data-answer="4.63e19" data-tol="2%" data-unit="\mathrm{1/s}" data-label="a)\ "></div>
+  <div class="check" data-answer="1.56" data-tol="2%" data-unit="\mathrm{kg}" data-label="b)\ m ="></div>
+  <div class="check" data-answer="33.7" data-tol="2%" data-unit="\%" data-label="c)\ \eta ="></div>
+  <details class="hint"><p>A hasadások száma másodpercenként = (energia másodpercenként) / (egy hasadás energiája). Egy mag tömege $235\unit{u}$.</p></details>
+  <details class="solution"><p>a) Egy hasadás energiája $200\cdot 1{,}602\cdot 10^{-13}\unit{J} = 3{,}204\cdot 10^{-11}\unit{J}$. Másodpercenként $1{,}485\cdot 10^9\unit{J}$ hő kell:</p>
+  $$n = \frac{1{,}485\cdot 10^9\unit{J/s}}{3{,}204\cdot 10^{-11}\unit{J}} = 4{,}63\cdot 10^{19}\ \text{hasadás/s}.$$
+  <p>b) Egy nap $86\,400\unit{s}$, egy mag tömege $235\cdot 1{,}66\cdot 10^{-27}\unit{kg} = 3{,}90\cdot 10^{-25}\unit{kg}$:</p>
+  $$\begin{aligned} m &= 4{,}63\cdot 10^{19}\cdot 86\,400\cdot 3{,}90\cdot 10^{-25}\unit{kg}\\ &= 1{,}56\unit{kg}.\end{aligned}$$
+  <p>Naponta tehát alig több mint másfél kg urán-235 hasad el; ugyanennyi hőhöz naponta kb. 4400 tonna szenet kellene elégetni.</p>
+  <p>c) $\eta = 500/1485 = 0{,}337 = 33{,}7\%$.</p></details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="4" data-title="A Nap hidrogénkészlete">
+  <p>A Napban 4 proton héliummá egyesülése (a pozitronok szétsugárzásával együtt) $26{,}7\unit{MeV}$ energiát ad. a) Hány százaléka a négy proton tömegének a felszabaduló energiának megfelelő tömeg? b) A Nap teljesítménye $3{,}83\cdot 10^{26}\unit{W}$. Hány kg hidrogén alakul át héliummá másodpercenként?</p>
+  <div class="check" data-answer="0.71" data-tol="2%" data-unit="\%" data-label="a)\ "></div>
+  <div class="check" data-answer="6.0e11" data-tol="3%" data-unit="\mathrm{kg/s}" data-label="b)\ "></div>
+  <details class="hint"><p>a) A 4 proton tömege $4\cdot 1{,}007276\unit{u}$, ennek energiája $\cdot 931{,}5\unit{MeV/u}$. b) Mennyi energia jut 1 kg hidrogénre?</p></details>
+  <details class="solution"><p>a) A 4 proton tömegének megfelelő energia $4\cdot 1{,}007276\cdot 931{,}5\unit{MeV} = 3753\unit{MeV}$. Ebből $26{,}7\unit{MeV}$ az arány: $26{,}7/3753 = 0{,}0071 = 0{,}71\%$. A hidrogén tömegének kevesebb mint 1%-a alakul energiává.</p>
+  <p>b) A másodpercenkénti tömegfogyás $\Delta m = 3{,}83\cdot 10^{26}/(3{,}00\cdot 10^8)^2\unit{kg} = 4{,}26\cdot 10^9\unit{kg}$ (lásd a kidolgozott példát). Ez az átalakuló hidrogén $0{,}71\%$-a, tehát az átalakuló hidrogén</p>
+  $$m_\text{H} = \frac{4{,}26\cdot 10^9\unit{kg}}{0{,}0071} \approx 6{,}0\cdot 10^{11}\unit{kg},$$
+  <p>másodpercenként 600 millió tonna hidrogén.</p></details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="5" data-title="Versenyfeladat: a visszalökődő mag">
+  <p>A nyugvó $^{226}_{\;88}\mathrm{Ra}$ mag alfa-bomlással radon-222 maggá alakul; az alfa-részecske mozgási energiája $4{,}78\unit{MeV}$. Mekkora a visszalökődő radonmag mozgási energiája, és mennyi energia szabadult fel összesen? (A tömegek arányát vedd a tömegszámok arányának.)</p>
+  <div class="check" data-answer="0.0861" data-tol="2%" data-unit="\mathrm{MeV}" data-label="E_\text{Rn} ="></div>
+  <div class="check" data-answer="4.87" data-tol="1%" data-unit="\mathrm{MeV}" data-label="E_\text{össz} ="></div>
+  <details class="hint"><p>A <a href="L2-mech-10-lendulet.html">lendületmegmaradás</a> szerint a két részecske lendülete egyenlő nagyságú és ellentétes irányú: $m_\alpha v_\alpha = m_\text{Rn} v_\text{Rn}$. Írd fel a mozgási energiák arányát!</p></details>
+  <details class="solution"><p>A bomlás előtt a lendület nulla, ezért utána $m_\alpha v_\alpha = m_\text{Rn} v_\text{Rn}$, vagyis $v_\text{Rn}/v_\alpha = m_\alpha/m_\text{Rn}$. A mozgási energiák aránya:</p>
+  $$\begin{aligned}\frac{E_\text{Rn}}{E_\alpha} &= \frac{\frac12 m_\text{Rn} v_\text{Rn}^2}{\frac12 m_\alpha v_\alpha^2} = \frac{m_\text{Rn}}{m_\alpha}\cdot\left(\frac{m_\alpha}{m_\text{Rn}}\right)^2\\ &= \frac{m_\alpha}{m_\text{Rn}} = \frac{4}{222}.\end{aligned}$$
+  <p>Így $E_\text{Rn} = 4{,}78\unit{MeV}\cdot 4/222 = 0{,}0861\unit{MeV} = 86\unit{keV}$, az összes felszabadult energia $4{,}78 + 0{,}086 = 4{,}87\unit{MeV}$. Az energia 98%-át a könnyű alfa-részecske viszi el – ahogy a puska és a lövedék esetében is a lövedéké a mozgási energia nagy része.</p></details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

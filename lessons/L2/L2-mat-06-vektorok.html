@@ -80,6 +80,21 @@ function originLabel(f, vecs) {
   f.text([0, 0], 'O', { anchor: d, offset: 8 });
 }
 const pair = (x, y) => '(' + Fig.hu(x) + ';\\,' + Fig.hu(y) + ')';
+// Egy egyenesen fekvő szakaszok (az egyenes menti s koordinátával): a [s0, s1] szakasz leghosszabb része,
+// amelyet a [c0, c1] szakasz nem fed le → [hossz, közép].
+function freePart(s0, s1, c0, c1) {
+  const a = Math.min(s0, s1), b = Math.max(s0, s1), lo = Math.min(c0, c1), hi = Math.max(c0, c1);
+  const parts = [[a, Math.min(b, lo)], [Math.max(a, hi), b]];
+  if (hi <= a || lo >= b) parts.push([a, b]);
+  let best = [0, (a + b) / 2];
+  for (const [p, q] of parts) if (q - p > best[0]) best = [q - p, (p + q) / 2];
+  return best;
+}
+// Egy egyenesbe eső vektorok: a (majdnem) párhuzamosságot a bezárt szög szinuszából döntjük el.
+function nearCol(u, v) {
+  const V = Fig.V, lu = V.len(u), lv = V.len(v);
+  return lu < 0.1 || lv < 0.1 || Math.abs(u[0] * v[1] - u[1] * v[0]) / (lu * lv) < 0.2;
+}
 </script>
 
 <!-- ===================================================================== -->
@@ -136,7 +151,7 @@ Fig.make('#f-terkep', { x: [-1.2, 6.4], y: [-0.9, 5.0], width: 480 }, f => {
 
 <p>A 2. ábrán mindkét szabályt egyszerre látod. A háromszög-szabály a folytonos nyilakból áll: $\vec a$, majd a végéhez illesztett $\vec b$. A szaggatott nyilak a „másik sorrendet” mutatják: előbb $\vec b$, aztán $\vec a$. A két út a paralelogramma két oldalán halad, és ugyanoda ér. Ezért adja a paralelogramma átlója is az összeget.</p>
 
-<figure class="fig" id="f-osszeadas"><figcaption>2. ábra. Két vektor összeadása (egy rácsnégyzet oldala 1 egység). Húzd a karikákat a nyilak végén, vagy használd a csúszkákat! Az $\vec a$ (kék) és az eltolt $\vec b$ (piros) háromszöget alkot; az összeg (zöld) az $\vec a$ elejéből a $\vec b$ végébe mutat. A szaggatott nyilak a fordított sorrendet ($\vec b$, majd $\vec a$) mutatják: a két út együtt paralelogrammát ad, amelynek átlója az összeg.</figcaption></figure>
+<figure class="fig" id="f-osszeadas" data-states='[{"ax":4,"ay":0,"bx":-3,"by":0},{"ax":2,"ay":1,"bx":-2,"by":-1},{"ax":3,"ay":1,"bx":3,"by":1},{"ax":2,"ay":0,"bx":-3,"by":0},{"ax":4,"ay":3,"bx":3.5,"by":3},{"ax":0,"ay":0,"bx":2,"by":1}]'><figcaption>2. ábra. Két vektor összeadása (egy rácsnégyzet oldala 1 egység). Húzd a karikákat a nyilak végén, vagy használd a csúszkákat! Az $\vec a$ (kék) és az eltolt $\vec b$ (piros) háromszöget alkot; az összeg (zöld) az $\vec a$ elejéből a $\vec b$ végébe mutat. A szaggatott nyilak a fordított sorrendet ($\vec b$, majd $\vec a$) mutatják: a két út együtt paralelogrammát ad, amelynek átlója az összeg. Ha a két vektor egy egyenesbe esik, a nyilakat a jobb láthatóság kedvéért kissé egymás mellé toltuk – valójában mind ugyanazon az egyenesen fekszenek.</figcaption></figure>
 <script>
 Fig.make('#f-osszeadas', { x: [-6.2, 8.2], y: [-4.2, 6.5], width: 560,
   params: {
@@ -146,21 +161,49 @@ Fig.make('#f-osszeadas', { x: [-6.2, 8.2], y: [-4.2, 6.5], width: 560,
     by: { min: -2, max: 3, value: 2.5, step: 0.5, label: 'b_y', format: v => Fig.huText(v) } } }, (f, p) => {
   const V = Fig.V, O = [0, 0], A = [p.ax, p.ay], b = [p.bx, p.by], S = V.add(A, b);
   const G = V.mul(V.add(A, S), 1 / 3);           // a folytonos háromszög súlypontja
-  const col = Math.abs(A[0] * b[1] - A[1] * b[0]) < 0.3;   // (majdnem) egy egyenesbe esnek
+  const col = nearCol(A, b);                      // (majdnem) egy egyenesbe esnek
   f.grid(1);
-  f.arrow(O, b, { color: 'red', width: 1.6, dash: '6 4', opacity: 0.55 });
-  f.arrow(b, S, { color: 'blue', width: 1.6, dash: '6 4', opacity: 0.55 });
-  dragTips(f, [
-    { key: 'a', p: A, color: 'blue', set: q => ({ ax: q[0], ay: q[1] }) },
-    { key: 'b', p: S, color: 'red', set: q => ({ bx: q[0] - p.ax, by: q[1] - p.ay }) }]);
-  f.arrow(O, A, { color: 'blue', width: 2.8 });
-  f.arrow(A, S, { color: 'red', width: 2.8 });
-  f.arrow(O, S, { color: 'green', width: 3 });
-  const nS = V.perp(V.norm(S));
-  vlab(f, O, A, '\\vec a', 'blue', G, col ? nS : null);
-  vlab(f, A, S, '\\vec b', 'red', G, col ? nS : null);
-  vlab(f, O, S, '\\vec a + \\vec b', 'green', G, col ? V.mul(nS, -1) : null);
-  originLabel(f, [A, S, b]);
+  if (!col) {
+    f.arrow(O, b, { color: 'red', width: 1.6, dash: '6 4', opacity: 0.55 });
+    f.arrow(b, S, { color: 'blue', width: 1.6, dash: '6 4', opacity: 0.55 });
+    dragTips(f, [
+      { key: 'a', p: A, color: 'blue', set: q => ({ ax: q[0], ay: q[1] }) },
+      { key: 'b', p: S, color: 'red', set: q => ({ bx: q[0] - p.ax, by: q[1] - p.ay }) }]);
+    f.arrow(O, A, { color: 'blue', width: 2.8 });
+    f.arrow(A, S, { color: 'red', width: 2.8 });
+    f.arrow(O, S, { color: 'green', width: 3 });
+    vlab(f, O, A, '\\vec a', 'blue', G);
+    vlab(f, A, S, '\\vec b', 'red', G);
+    vlab(f, O, S, '\\vec a + \\vec b', 'green', G);
+    originLabel(f, [A, S, b]);
+  } else {
+    // egy egyenesbe eső vektorok: a nyilakat az egyenesre merőlegesen egymás mellé toljuk
+    const u = V.len(A) > 0.1 ? V.norm(A) : V.len(b) > 0.1 ? V.norm(b) : [1, 0], zero = V.len(S) < 0.4;
+    let n = V.perp(u);
+    if (V.dot(n, zero ? A : S) > 0) n = V.mul(n, -1);     // a végpont felől a vászon belseje felé toljuk
+    const sh = V.mul(n, 0.38), sh2 = V.mul(sh, 2), mn = V.mul(n, -1);
+    const sA = V.dot(A, u), sS = V.dot(S, u);
+    dragTips(f, [
+      { key: 'a', p: V.add(A, sh), color: 'blue', set: q => ({ ax: q[0], ay: q[1] }) },
+      { key: 'b', p: V.add(S, sh2), color: 'red', set: q => ({ bx: q[0] - p.ax, by: q[1] - p.ay }) }]);
+    if (V.len(A) > 0.1) f.arrow(sh, V.add(A, sh), { color: 'blue', width: 2.8 });
+    if (V.len(b) > 0.1) f.arrow(V.add(A, sh2), V.add(S, sh2), { color: 'red', width: 2.8 });
+    if (!zero) f.arrow(O, S, { color: 'green', width: 3 });
+    const at = (s, d) => V.add(V.mul(u, s), d);
+    if (Math.abs(sS - sA) > 0.4) f.text(at((sA + sS) / 2, sh2), '\\vec b', { anchor: n, color: 'red', bg: true, offset: 5 });
+    if (!zero) f.text(at(sS / 2, [0, 0]), '\\vec a + \\vec b', { anchor: mn, color: 'green', bg: true, offset: 5 });
+    if (Math.abs(sA) > 0.4) {
+      const up = freePart(0, sA, sA, sS), dn = zero ? [Math.abs(sA), sA / 2] : freePart(0, sA, 0, sS);
+      if (up[0] >= dn[0]) f.text(at(up[1], sh), '\\vec a', { anchor: n, color: 'blue', bg: true, offset: 5 });
+      else f.text(at(dn[1], sh), '\\vec a', { anchor: mn, color: 'blue', bg: true, offset: 5 });
+    }
+    f.point(O, { r: 3.5 });
+    if (zero) {
+      f.text(O, '\\vec a + \\vec b = \\vec 0', { anchor: V.mul(u, -1), color: 'green', bg: true, offset: 10 });
+      f.text(O, 'O', { anchor: mn, offset: 8 });
+    } else if (sS >= 0) f.text(O, 'O', { anchor: V.add(V.mul(u, -1), V.mul(n, -0.6)), offset: 8 });
+    // (ha az összeg visszafelé mutat, az O körül nincs hely a feliratnak)
+  }
   f.text([-6.0, 6.3], '\\vec a + \\vec b = ' + pair(S[0], S[1]), { anchor: 'se', color: 'green', bg: true, offset: 2 });
 });
 </script>
@@ -212,14 +255,44 @@ Egy $3\unit{N}$-os és egy $4\unit{N}$-os erő eredője tehát lehet $5\unit{N}$
 </div>
 
 <div class="box example" data-title="Repülőgép oldalszélben">
-<p>Egy repülőgép a levegőhöz képest $200\unit{km/h}$ sebességgel észak felé repül, közben nyugati szél fúj (nyugat felől kelet felé) $50\unit{km/h}$ sebességgel. A gép talajhoz viszonyított sebessége a két sebesség vektori összege. Mekkora ez, és mennyivel tér el az északi iránytól?</p>
-<p><strong>Megoldás.</strong> A két sebesség merőleges egymásra, a paralelogramma téglalap. Az átló Pitagorasz-tétellel:
+<p>Egy repülőgép a levegőhöz képest $200\unit{km/h}$ sebességgel észak felé repül, közben nyugati szél fúj (nyugat felől kelet felé) $50\unit{km/h}$ sebességgel. Mekkora a gép talajhoz viszonyított sebessége, és mennyivel tér el az északi iránytól?</p>
+<p><strong>Megoldás.</strong> Gondoljunk el egy órát! Ezalatt a gép a levegőhöz képest $200\unit{km}$-t tesz meg északra, közben a levegő – vele együtt a gép is – $50\unit{km}$-rel keletre sodródik. A talajhoz viszonyított elmozdulás e két elmozdulás vektori összege; ezt $1\unit{h}$-val osztva kapjuk a talajhoz viszonyított sebességet, amely így a két sebesség vektori összege. (A sebességek összeadását a relatív mozgásról szóló L3-as leckében részletesen tárgyaljuk.) A két sebesség merőleges egymásra, a paralelogramma téglalap. Az átló Pitagorasz-tétellel:
 $$v = \sqrt{200^2 + 50^2}\unit{km/h} \approx 206\unit{km/h}.$$
 Az eltérés szögére a téglalap átlója és az északi oldal között: $\operatorname{tg}\beta = 50/200 = 0{,}25$, így $\beta \approx 14^\circ$ kelet felé. A pilótának tehát nyugat felé kell elfordítania a gép orrát, ha valóban északra akar jutni (a gyakorló feladatok között a folyón átkelő csónaknál végig is számoljuk az ilyen „szél elleni tartást”).</p>
 </div>
 
 <div class="box experiment" data-title="Két erőmérő">
-<p>Akassz egy $10\unit{N}$ súlyú testet (pl. vízzel teli palackot) egy zsinórhurokra, és két rugós erőmérővel tartsd meg úgy, hogy a két zsinórág között szög legyen. Ha az ágak közel függőlegesek, mindkét erőmérő kb. $5\unit{N}$-t mutat. Húzd szét őket egyre jobban! A két mutatott érték összege egyre nagyobb lesz – akár $10\unit{N}$ fölé is nő –, pedig a teher nem lett nehezebb. A két erő <em>vektori</em> összege mindvégig $10\unit{N}$ marad, függőlegesen felfelé; a nagyságaik összege viszont bármekkora lehet. A 3. ábrát „visszafelé” olvasva ezt is megérted: ha az eredő rögzített, a szög növelésével a két erőnek egyre nagyobbnak kell lennie.</p>
+<p>Akassz egy $10\unit{N}$ súlyú testet (pl. vízzel teli palackot) egy zsinórhurokra, és két rugós erőmérővel tartsd meg úgy, hogy a két zsinórág között szög legyen. Ha az ágak közel függőlegesek, mindkét erőmérő kb. $5\unit{N}$-t mutat. Húzd szét őket egyre jobban! A mutatott értékek egyre nagyobbak lesznek; ha a két zsinórág közti szög $120^\circ$-nál nagyobb, már egy-egy erőmérő is $10\unit{N}$-nál többet mutat, pedig a teher nem lett nehezebb. A két erő <em>vektori</em> összege mindvégig $10\unit{N}$ marad, függőlegesen felfelé (ez tartja meg a terhet); a nagyságaik viszont bármekkorák lehetnek. A 4. ábrán ezt a helyzetet láthatod: itt az eredő rögzített, és a szög növelésével a paralelogramma oldalainak, vagyis a két erőnek egyre hosszabbnak kell lennie.</p>
+<figure class="fig" id="f-eromero"><figcaption>4. ábra. A teherre ható két zsinórerő ($\vec F_1$, $\vec F_2$) eredője (zöld) mindig $10\unit{N}$, függőlegesen felfelé (egy rácsnégyzet $2\unit{N}$). Növeld a zsinórágak $\theta$ szögét: a két erő egyre nagyobb, $120^\circ$-nál már egyenként is $10\unit{N}$.</figcaption></figure>
+<script>
+Fig.make('#f-eromero', { x: [-4.7, 4.7], y: [-2.0, 4.6], width: 480,
+  params: { th: { min: 40, max: 150, value: 60, step: 10, label: '\\theta', unit: '°' } } }, (f, p) => {
+  const V = Fig.V, P = [0, 0], k = 0.15;                  // 1 N = 0,15 egység
+  const F = 5 / Math.cos(p.th / 2 * Math.PI / 180);
+  const e1 = V.polar(1, 90 + p.th / 2), e2 = V.polar(1, 90 - p.th / 2);
+  f.grid(0.3);
+  // zsinórok és erőmérők (rugók)
+  for (const e of [e1, e2]) {
+    f.line(P, V.mul(e, 3.2), { color: 'muted', width: 1.6 });
+    f.spring(V.mul(e, 3.2), V.mul(e, 4.1), { color: 'fg', coils: 6, amp: 0.12 });
+  }
+  // teher
+  f.line(P, [0, -0.6], { color: 'muted', width: 1.6 });
+  f.box([0, -1.15], 1.4, 1.1, { fill: 'teal', label: '10\\,\\mathrm{N}' });
+  const R = [0, 10 * k], T1 = V.mul(e1, F * k), T2 = V.mul(e2, F * k);
+  f.line(T1, R, { color: 'muted', width: 1.2, dash: '4 4' });
+  f.line(T2, R, { color: 'muted', width: 1.2, dash: '4 4' });
+  f.arrow(P, R, { color: 'green', width: 3 });
+  f.arrow(P, T1, { color: 'red', width: 2.6 });
+  f.arrow(P, T2, { color: 'blue', width: 2.6 });
+  f.text(V.mul(T1, 0.55), '\\vec F_1', { anchor: V.perp(e1), color: 'red', offset: 7, bg: true });
+  f.text(V.mul(T2, 0.55), '\\vec F_2', { anchor: V.mul(V.perp(e2), -1), color: 'blue', offset: 7, bg: true });
+  f.text(R, '\\vec F_\\text{e}', { anchor: 'n', color: 'green', offset: 5, bg: true });
+  f.point(P, { r: 3 });
+  f.text([-4.6, 4.45], 'F_1 = F_2 = ' + Fig.hu(F, 1) + '\\,\\mathrm{N}', { anchor: 'se', color: 'purple', bg: true, offset: 2 });
+  f.text([4.6, 4.45], 'F_\\text{e} = 10\\,\\mathrm{N}', { anchor: 'sw', color: 'green', bg: true, offset: 2 });
+});
+</script>
 </div>
 </section>
 
@@ -231,9 +304,9 @@ Az eltérés szögére a téglalap átlója és az északi oldal között: $\ope
 <p>A <strong>kivonás</strong> az ellentett hozzáadása: $\vec a - \vec b = \vec a + (-\vec b)$.</p>
 <p><strong>Szerkesztés:</strong> a két vektort közös pontból rajzoljuk fel. Az $\vec a - \vec b$ a $\vec b$ végpontjából az $\vec a$ végpontjába mutat – a <em>kisebbítendő</em> felé.</p>
 </div>
-<p>Miért? Mert ha a $\vec b$ végpontjától a $\vec d = \vec a - \vec b$ nyíl az $\vec a$ végpontjába visz, akkor $\vec b + \vec d = \vec a$ – éppen ez a különbség jelentése (mint a számoknál: $5 - 3$ az a szám, amelyet 3-hoz adva 5-öt kapunk). A 4. ábrán mindkét szerkesztést látod: a zöld nyíl a $\vec b$ végéből az $\vec a$ végébe mutat; a szaggatott nyilak pedig azt mutatják, hogy ugyanezt kapjuk, ha $\vec a$-hoz hozzáadjuk $-\vec b$-t.</p>
+<p>Miért? Mert ha a $\vec b$ végpontjától a $\vec d = \vec a - \vec b$ nyíl az $\vec a$ végpontjába visz, akkor $\vec b + \vec d = \vec a$ – éppen ez a különbség jelentése (mint a számoknál: $5 - 3$ az a szám, amelyet 3-hoz adva 5-öt kapunk). A 5. ábrán mindkét szerkesztést látod: a zöld nyíl a $\vec b$ végéből az $\vec a$ végébe mutat; a szaggatott nyilak pedig azt mutatják, hogy ugyanezt kapjuk, ha $\vec a$-hoz hozzáadjuk $-\vec b$-t.</p>
 
-<figure class="fig" id="f-kivonas"><figcaption>4. ábra. Kivonás. Az $\vec a$ (kék) és a $\vec b$ (piros) közös pontból indul; a különbség (zöld) a $\vec b$ végéből az $\vec a$ végébe mutat. Szaggatottan: $\vec a$ végéhez illesztjük $-\vec b$-t, és az $\vec a + (-\vec b)$ összeg (szaggatott zöld) ugyanaz a vektor, csak eltolva. Húzd a karikákat!</figcaption></figure>
+<figure class="fig" id="f-kivonas" data-states='[{"ax":2,"ay":0,"bx":-3,"by":0},{"ax":4,"ay":2,"bx":2,"by":1},{"ax":1,"ay":1,"bx":3,"by":3},{"ax":1,"ay":2,"bx":1,"by":2},{"ax":-2,"ay":0,"bx":3,"by":0}]'><figcaption>5. ábra. Kivonás. Az $\vec a$ (kék) és a $\vec b$ (piros) közös pontból indul; a különbség (zöld) a $\vec b$ végéből az $\vec a$ végébe mutat. Szaggatottan: $\vec a$ végéhez illesztjük $-\vec b$-t, és az $\vec a + (-\vec b)$ összeg (szaggatott zöld) ugyanaz a vektor, csak eltolva. Húzd a karikákat! Ha a két vektor egy egyenesbe esik, a nyilakat a jobb láthatóság kedvéért kissé egymás mellé toltuk.</figcaption></figure>
 <script>
 Fig.make('#f-kivonas', { x: [-6.5, 6.5], y: [-4.5, 4.5], width: 520,
   params: {
@@ -243,33 +316,77 @@ Fig.make('#f-kivonas', { x: [-6.5, 6.5], y: [-4.5, 4.5], width: 520,
     by: { min: 0, max: 4, value: 3, step: 0.5, label: 'b_y', format: v => Fig.huText(v) } } }, (f, p) => {
   const V = Fig.V, O = [0, 0], A = [p.ax, p.ay], B = [p.bx, p.by], D = V.sub(A, B);
   const G = V.mul(V.add(A, B), 1 / 3), C = V.mul(A, 0.5);
-  const col = Math.abs(A[0] * B[1] - A[1] * B[0]) < 0.3;   // (majdnem) egy egyenesbe esnek
-  const nA = V.perp(V.norm(V.len(A) > 0.1 ? A : B));
+  const col = nearCol(A, B);                      // (majdnem) egy egyenesbe esnek
   f.grid(1);
-  f.arrow(A, D, { color: 'red', width: 1.6, dash: '6 4', opacity: 0.6 });
-  f.arrow(O, D, { color: 'green', width: 1.6, dash: '6 4', opacity: 0.6 });
-  if (!col) vlab(f, A, D, '-\\vec b', 'red', C);
-  dragTips(f, [
-    { key: 'a', p: A, color: 'blue', set: q => ({ ax: q[0], ay: q[1] }) },
-    { key: 'b', p: B, color: 'red', set: q => ({ bx: q[0], by: q[1] }) }]);
-  f.arrow(O, A, { color: 'blue', width: 2.8 });
-  f.arrow(O, B, { color: 'red', width: 2.8 });
-  f.arrow(B, A, { color: 'green', width: 3 });
-  vlab(f, O, A, '\\vec a', 'blue', G, col ? nA : null);
-  vlab(f, O, B, '\\vec b', 'red', G, col ? V.mul(nA, -1) : null);
-  vlab(f, B, A, '\\vec a - \\vec b', 'green', G, col ? V.mul(nA, -1) : null);
-  originLabel(f, [A, B, D]);
+  if (!col) {
+    f.arrow(A, D, { color: 'red', width: 1.6, dash: '6 4', opacity: 0.6 });
+    f.arrow(O, D, { color: 'green', width: 1.6, dash: '6 4', opacity: 0.6 });
+    vlab(f, A, D, '-\\vec b', 'red', C);
+    dragTips(f, [
+      { key: 'a', p: A, color: 'blue', set: q => ({ ax: q[0], ay: q[1] }) },
+      { key: 'b', p: B, color: 'red', set: q => ({ bx: q[0], by: q[1] }) }]);
+    f.arrow(O, A, { color: 'blue', width: 2.8 });
+    f.arrow(O, B, { color: 'red', width: 2.8 });
+    f.arrow(B, A, { color: 'green', width: 3 });
+    vlab(f, O, A, '\\vec a', 'blue', G);
+    vlab(f, O, B, '\\vec b', 'red', G);
+    vlab(f, B, A, '\\vec a - \\vec b', 'green', G);
+    originLabel(f, [A, B, D]);
+  } else {
+    // egy egyenesbe eső vektorok: b-t az egyik, a különbséget a másik oldalra toljuk
+    const u = V.len(A) > 0.1 ? V.norm(A) : V.len(B) > 0.1 ? V.norm(B) : [1, 0], n = V.perp(u), mn = V.mul(n, -1);
+    const sh = V.mul(n, 0.36), msh = V.mul(sh, -1);
+    const sA = V.dot(A, u), sB = V.dot(B, u), zero = V.len(D) < 0.4;
+    dragTips(f, [
+      { key: 'a', p: A, color: 'blue', set: q => ({ ax: q[0], ay: q[1] }) },
+      { key: 'b', p: V.add(B, msh), color: 'red', set: q => ({ bx: q[0], by: q[1] }) }]);
+    if (V.len(A) > 0.1) f.arrow(O, A, { color: 'blue', width: 2.8 });
+    if (V.len(B) > 0.1) f.arrow(msh, V.add(B, msh), { color: 'red', width: 2.8 });
+    if (!zero) f.arrow(V.add(B, sh), V.add(A, sh), { color: 'green', width: 3 });
+    const at = (s, d) => V.add(V.mul(u, s), d);
+    if (!zero) f.text(at((sA + sB) / 2, sh), '\\vec a - \\vec b', { anchor: n, color: 'green', bg: true, offset: 5 });
+    else f.text(A, '\\vec a - \\vec b = \\vec 0', { anchor: u, color: 'green', bg: true, offset: 12 });
+    if (Math.abs(sB) > 0.4) f.text(at(sB / 2, msh), '\\vec b', { anchor: mn, color: 'red', bg: true, offset: 5 });
+    if (Math.abs(sA) > 0.4) {
+      const dn = freePart(0, sA, 0, sB), up = zero ? [Math.abs(sA), sA / 2] : freePart(0, sA, sB, sA);
+      if (dn[0] >= up[0]) f.text(at(dn[1], [0, 0]), '\\vec a', { anchor: mn, color: 'blue', bg: true, offset: 5 });
+      else f.text(at(up[1], [0, 0]), '\\vec a', { anchor: n, color: 'blue', bg: true, offset: 5 });
+    }
+    f.point(O, { r: 3.5 });
+    if (sB >= 0) f.text(O, 'O', { anchor: V.add(V.mul(u, -1), V.mul(n, -0.6)), offset: 8 });   // (különben nincs hely)
+  }
   f.text([-6.3, 4.3], '\\vec a - \\vec b = ' + pair(D[0], D[1]), { anchor: 'se', color: 'green', bg: true, offset: 2 });
 });
 </script>
 
-<p><strong>Helyvektor.</strong> A kivonás egyik legfontosabb alkalmazása az elmozdulás. Ha egy pont helyét az origóból hozzá mutató $\vec r$ <em>helyvektorral</em> adjuk meg, akkor az $\vec r_1$ helyről az $\vec r_2$ helyre jutó test elmozdulása $\Delta\vec r = \vec r_2 - \vec r_1$. Ez az egyenes mentén megismert $\Delta x = x_2 - x_1$ általánosítása síkra. A 4. ábrán a $\vec b$ végéből az $\vec a$ végébe vezető zöld nyíl éppen az a lépés, amely a $\vec b$ helyvektorú pontból az $\vec a$ helyvektorú pontba visz.</p>
+<p><strong>Helyvektor.</strong> A kivonás egyik legfontosabb alkalmazása az elmozdulás. Ha egy pont helyét az origóból hozzá mutató $\vec r$ <em>helyvektorral</em> adjuk meg, akkor az $\vec r_1$ helyről az $\vec r_2$ helyre jutó test elmozdulása $\Delta\vec r = \vec r_2 - \vec r_1$. Ez az egyenes mentén megismert $\Delta x = x_2 - x_1$ általánosítása síkra. A 5. ábrán a $\vec b$ végéből az $\vec a$ végébe vezető zöld nyíl éppen az a lépés, amely a $\vec b$ helyvektorú pontból az $\vec a$ helyvektorú pontba visz.</p>
 
 <div class="box example" data-title="Kanyarodó autó sebességváltozása">
 <p>Egy autó $10\unit{m/s}$ sebességgel kelet felé halad, majd egy kanyar után ugyanekkora sebességgel észak felé. Mekkora és milyen irányú a sebességváltozás?</p>
-<p><strong>Megoldás.</strong> A <a href="L2-mech-02-egyenletesen-gyorsulo-mozgas.html">sebességváltozás</a> most is „végső mínusz kezdeti”, csak vektorokkal: $\Delta\vec v = \vec v_2 - \vec v_1$. A két sebességet közös pontból felrajzolva a $\Delta\vec v$ a $\vec v_1$ (kelet) végéből a $\vec v_2$ (észak) végébe mutat, tehát északnyugat felé. A két sebesség merőleges, így a nagyság Pitagorasz-tétellel:
+<p><strong>Megoldás.</strong> A <a href="L2-mech-02-egyenletesen-gyorsulo-mozgas.html">sebességváltozás</a> most is „végső mínusz kezdeti”, csak vektorokkal: $\Delta\vec v = \vec v_2 - \vec v_1$. A két sebességet közös pontból felrajzolva a $\Delta\vec v$ a $\vec v_1$ (kelet) végéből a $\vec v_2$ (észak) végébe mutat, tehát északnyugat felé (6. ábra). A két sebesség merőleges, így a nagyság Pitagorasz-tétellel:
 $$\abs{\Delta\vec v} = \sqrt{10^2 + 10^2}\unit{m/s} \approx 14{,}1\unit{m/s}.$$
 A sebesség nagysága nem változott, a sebességvektor mégis megváltozott – és a változás nagyobb, mint maga a sebesség! (A körmozgásnál ez a gondolat vezet majd el a gyorsulás irányához.)</p>
+<figure class="fig" id="f-kanyar"><figcaption>6. ábra. A kanyarodó autó sebességei közös pontból felrajzolva (egy rácsnégyzet $2{,}5\unit{m/s}$). A $\Delta\vec v = \vec v_2 - \vec v_1$ (zöld) a $\vec v_1$ végéből a $\vec v_2$ végébe, északnyugat felé mutat, és hosszabb, mint bármelyik sebességnyíl.</figcaption></figure>
+<script>
+Fig.make('#f-kanyar', { x: [-1.3, 6.6], y: [-1.0, 5.0], width: 440 }, f => {
+  const V = Fig.V, O = [0, 0], V1 = [4, 0], V2 = [0, 4];
+  f.grid(1);
+  f.arrow(O, V1, { color: 'blue', width: 2.8 });
+  f.arrow(O, V2, { color: 'blue', width: 2.8 });
+  f.arrow(V1, V2, { color: 'green', width: 3 });
+  f.rightAngle(O, V1, V2, { size: 0.35 });
+  f.text([2, 0], '\\vec v_1', { anchor: 's', color: 'blue', offset: 8, bg: true });
+  f.text([0, 2], '\\vec v_2', { anchor: 'w', color: 'blue', offset: 8, bg: true });
+  f.text([2, 2], '\\Delta\\vec v', { anchor: 'ne', color: 'green', offset: 6, bg: true });
+  f.point(O, { r: 3.5 });
+  // égtájak
+  const C = [5.5, 3.2];
+  f.arrow(C, V.add(C, [0, 1.1]), { width: 1.8, head: 9 });
+  f.text(V.add(C, [0, 1.1]), '\\text{É}', { anchor: 'n', offset: 3, size: 14 });
+  f.line(V.add(C, [-0.5, 0]), V.add(C, [0.5, 0]), { width: 1.2, color: 'muted' });
+  f.text(V.add(C, [0.5, 0]), '\\text{K}', { anchor: 'e', offset: 3, size: 14, color: 'muted' });
+});
+</script>
 </div>
 </section>
 
@@ -279,9 +396,9 @@ A sebesség nagysága nem változott, a sebességvektor mégis megváltozott –
 <div class="box def" data-title="Vektor szorzása skalárral">
 <p>A $k\vec a$ vektor ($k$ valós szám) nagysága $\abs{k}\cdot a$. Ha $k > 0$, iránya ugyanaz, mint $\vec a$-é; ha $k \lt 0$, ellentétes. Ha $k = 0$, az eredmény a nullvektor.</p>
 </div>
-<p>Például $2\vec a$ kétszer olyan hosszú, mint $\vec a$, és vele egyirányú; $-\vec a = (-1)\cdot\vec a$ az ellentett vektor; $\tfrac12\vec a$ feleakkora. A szorzás a vektort „nyújtja” vagy „zsugorítja” (negatív számmal még meg is fordítja), de mindig ugyanazon az egyenesen tartja (5. ábra).</p>
+<p>Például $2\vec a$ kétszer olyan hosszú, mint $\vec a$, és vele egyirányú; $-\vec a = (-1)\cdot\vec a$ az ellentett vektor; $\tfrac12\vec a$ feleakkora. A szorzás a vektort „nyújtja” vagy „zsugorítja” (negatív számmal még meg is fordítja), de mindig ugyanazon az egyenesen tartja (7. ábra).</p>
 
-<figure class="fig" id="f-skalar"><figcaption>5. ábra. Az $\vec a$ vektor (kék, bal fent) és $k\vec a$ (narancs). A $k\vec a$ mindig az $\vec a$ irányú szaggatott egyenesen fekszik; a pontok $\vec a$ egész számú többszöröseit jelölik. Negatív $k$-nál a nyíl megfordul.</figcaption></figure>
+<figure class="fig" id="f-skalar"><figcaption>7. ábra. Az $\vec a$ vektor (kék, bal fent) és $k\vec a$ (narancs). A $k\vec a$ mindig az $\vec a$ irányú szaggatott egyenesen fekszik; a pontok $\vec a$ egész számú többszöröseit jelölik. Negatív $k$-nál a nyíl megfordul.</figcaption></figure>
 <script>
 Fig.make('#f-skalar', { x: [-5.8, 6.2], y: [-2.9, 3.7], width: 520,
   params: { k: { min: -2, max: 2.5, value: 1.5, step: 0.5, label: 'k', format: v => Fig.huText(v) } } }, (f, p) => {
@@ -304,7 +421,7 @@ Fig.make('#f-skalar', { x: [-5.8, 6.2], y: [-2.9, 3.7], width: 520,
 });
 </script>
 
-<p>A fizikában ilyen szorzással lépten-nyomon találkozunk: egyenletes mozgásnál az elmozdulás $\Delta\vec s = \vec v\cdot\Delta t$ (az idő pozitív skalár, ezért az elmozdulás a sebességgel egyirányú), a nehézségi erő $\vec F_g = m\vec g$ (a tömeg pozitív, így az erő a $\vec g$ irányába, lefelé mutat). Ilyenkor a szorzó mértékegysége is beszorzódik: $\mathrm{m/s}$ szorozva $\mathrm{s}$-mal $\mathrm{m}$ lesz.</p>
+<p>A fizikában ilyen szorzással lépten-nyomon találkozunk: egyenletes mozgásnál az elmozdulás $\Delta\vec s = \vec v\cdot\Delta t$ (az idő pozitív skalár, ezért az elmozdulás a sebességgel egyirányú), a <a href="../L1/L1-mech-04-kolcsonhatas-ero.html">gravitációs erő</a>, más néven nehézségi erő $\vec F_g = m\vec g$, ahol $\vec g$ a függőlegesen lefelé mutató, $g \approx 9{,}81\unit{m/s^2}$ nagyságú vektor (<a href="L2-mech-03-szabadeses.html">nehézségi gyorsulás</a>); a tömeg pozitív, így az erő a $\vec g$ irányába, lefelé mutat. Ilyenkor a szorzó mértékegysége is beszorzódik: $\mathrm{m/s}$ szorozva $\mathrm{s}$-mal $\mathrm{m}$ lesz.</p>
 </section>
 
 <!-- ===================================================================== -->
@@ -322,39 +439,63 @@ Az $a_x$ és $a_y$ <strong>előjeles számok</strong>, a vektor $x$ és $y$ <str
 <p>Az $a_x\vec i$ és az $a_y\vec j$ két egymásra merőleges vektor, amelyek összege $\vec a$: a háromszög-szabály szerint derékszögű háromszöget alkotnak, amelynek $\vec a$ az átfogója. (Egyes könyvek ezeket a vektorokat nevezik komponenseknek, az $a_x$, $a_y$ számokat pedig koordinátáknak.) Bármely irányhoz tartozik egységvektor: az $\vec a$ irányú egységvektor $\vec a / a$ – az $\vec a$-t elosztjuk a saját nagyságával.</p>
 
 <h3>A komponensek kiszámítása</h3>
-<p>Ha ismerjük a vektor $a$ nagyságát és az $x$ tengely pozitív felével bezárt $\alpha$ szögét, a derékszögű háromszögben a <a href="L2-mat-05-derekszogu-trigonometria.html">szögfüggvények</a> adják a befogókat. Az $\alpha$ melletti befogó az $x$ komponens, a szemközti befogó az $y$ komponens:</p>
+<p>A két tengely négy <strong>síknegyedre</strong> osztja a síkot. Az első síknegyedben $x \gt 0$ és $y \gt 0$; a többit az óramutató járásával ellentétesen számozzuk: II. balra fent, III. balra lent, IV. jobbra lent (8. ábra). Ha ismerjük a vektor $a$ nagyságát és az $x$ tengely pozitív felével bezárt $\alpha$ szögét, a derékszögű háromszögben a <a href="L2-mat-05-derekszogu-trigonometria.html">szögfüggvények</a> adják a befogókat. Az $\alpha$ melletti befogó az $x$ komponens, a szemközti befogó az $y$ komponens:</p>
 <div class="box law" data-title="Komponensek a nagyságból és az irányból" data-kind="Összefüggés">
 $$a_x = a\cdot\cos\alpha, \qquad a_y = a\cdot\sin\alpha .$$
 <p>(Ha a vektor az első síknegyedbe mutat, azaz $0^\circ \le \alpha \le 90^\circ$.)</p>
 </div>
 
-<figure class="fig" id="f-komp"><figcaption>6. ábra. Az $\vec a$ vektor (kék) felbontása $x$ komponensre (zöld) és $y$ komponensre (lila). Forgasd a vektort! Az első síknegyeden kívül a komponensek előjele megváltozik; a nagyságukat ott is a vektor és az $x$ tengely közötti hegyesszög ($\varphi$) adja: $\abs{a_x} = a\cos\varphi$, $\abs{a_y} = a\sin\varphi$.</figcaption></figure>
+<figure class="fig" id="f-komp" data-states='[{"al":135},{"al":215},{"al":320},{"al":175},{"al":350},{"al":95,"a":1.5},{"al":260},{"al":0,"a":4},{"al":185,"a":1.5}]'><figcaption>8. ábra. Az $\vec a$ vektor (kék) felbontása $x$ komponensre (zöld) és $y$ komponensre (lila); a római számok a síknegyedeket jelölik. Forgasd a vektort! Az első síknegyeden kívül a komponensek előjele megváltozik; a nagyságukat ott is a vektor és az $x$ tengely közötti $\varphi$ hegyesszög adja: $\abs{a_x} = a\cos\varphi$, $\abs{a_y} = a\sin\varphi$. Az $\alpha$ irányszöget (a pozitív $x$ tengelytől az óramutató járásával ellentétesen mérve) ott halvány ív mutatja.</figcaption></figure>
 <script>
-Fig.make('#f-komp', { x: [-5.2, 5.2], y: [-4.9, 4.9], width: 480,
-  params: { a: { min: 1.5, max: 4.5, value: 4, step: 0.5, label: 'a', format: v => Fig.huText(v) },
+Fig.make('#f-komp', { x: [-5.6, 5.6], y: [-5.6, 5.6], width: 480,
+  params: { a: { min: 1.5, max: 4, value: 3.5, step: 0.5, label: 'a', format: v => Fig.huText(v) },
             al: { min: 0, max: 360, value: 35, step: 5, label: '\\alpha', unit: '°' } } }, (f, p) => {
   const V = Fig.V, O = [0, 0], T = V.polar(p.a, p.al);
   const ax = Math.abs(T[0]) < 1e-9 ? 0 : T[0], ay = Math.abs(T[1]) < 1e-9 ? 0 : T[1];
+  const onAxis = p.al % 90 === 0, q = onAxis ? 0 : Math.floor(p.al / 90) % 4 + 1;   // síknegyed (0: tengelyen)
   f.axes({ xticks: 1, yticks: 1, grid: true, xlabel: 'x', ylabel: 'y', xtickLabels: false, ytickLabels: false, originLabel: false });
+  // a síknegyedek sorszáma: a vektor negyedében a sarokban, a többiben beljebb
+  const QN = ['\\text{I.}', '\\text{II.}', '\\text{III.}', '\\text{IV.}'], QS = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+  for (let i = 0; i < 4; i++) f.text(V.mul(QS[i], i + 1 === q ? 4.8 : 2.7), QN[i], { anchor: 'c', color: 'muted', size: 15 });
   f.line([ax, 0], [ax, ay], { color: 'muted', width: 1.2, dash: '4 4' });
   f.line([0, ay], [ax, ay], { color: 'muted', width: 1.2, dash: '4 4' });
-  if (Math.abs(ax) > 0.15) f.arrow(O, [ax, 0], { color: 'green', width: 3.4 });
-  if (Math.abs(ay) > 0.15) f.arrow([ax, 0], [ax, ay], { color: 'purple', width: 3.4 });
+  if (Math.abs(ax) > 0.4) f.arrow(O, [ax, 0], { color: 'green', width: 3.4 });
+  if (Math.abs(ay) > 0.4) f.arrow([ax, 0], [ax, ay], { color: 'purple', width: 3.4 });
+  // az α irányszög ívét az első síknegyeden kívül halványan rajzoljuk
+  if (q !== 1 && p.al % 360 !== 0) {
+    f.arc(O, 0.45, 0, p.al, { color: 'muted', width: 1.2, arrow: true, head: 6 });
+    f.text(V.polar(0.85, q === 4 ? 120 : 60), '\\alpha', { anchor: 'c', color: 'muted' });
+  }
   f.arrow(O, T, { color: 'blue', width: 3 });
   const u = V.norm(T);
-  f.text(T, '\\vec a', { anchor: u, color: 'blue', offset: 8, bg: true });
-  if (Math.abs(ax) > 0.6) f.text([ax / 2, 0], 'a_x', { anchor: ay >= 0 ? 's' : 'n', color: 'green', offset: 8 });
-  if (Math.abs(ay) > 0.6) f.text([ax, ay / 2], 'a_y', { anchor: ax >= 0 ? 'e' : 'w', color: 'purple', offset: 8 });
-  // hegyesszög az x tengellyel
+  f.text(T, '\\vec a', { anchor: onAxis ? V.add(u, V.perp(u)) : u, color: 'blue', offset: 8, bg: true });
+  if (Math.abs(ax) > 1.0) f.text([ax / 2, 0], 'a_x', { anchor: ay >= 0 ? 's' : 'n', color: 'green', offset: 8 });
+  if (Math.abs(ay) > 0.6) f.text([ax, Math.abs(ax) < 1 ? 0.8 * ay : ay / 2], 'a_y', { anchor: ax >= 0 ? 'e' : 'w', color: 'purple', offset: 8 });
+  // φ: hegyesszög a vektor és a közelebbi x félegyenes között
   const phi = Math.atan2(Math.abs(ay), Math.abs(ax)) * 180 / Math.PI;
-  const ra = Math.min(0.9, 0.4 * p.a);
-  if (phi > 4) f.angle(O, [ax >= 0 ? 1 : -1, 0], T, { r: ra, label: p.al <= 90 ? '\\alpha' : '\\varphi', labelR: ra + 0.4 });
-  // kijelző a vektorral átellenes sarokban: felül a_x, alatta a_y
-  const cx = ax > 0 ? -5.0 : 5.0, an = (ay > 0 ? 'n' : 's') + (ax > 0 ? 'e' : 'w');
-  const y1 = ay > 0 ? -4.1 : 4.7, y2 = y1 - 0.6;
+  const ra = Math.min(0.95, 0.45 * p.a), ex = [ax >= 0 ? 1 : -1, 0];
+  if (phi > 4 && phi < 86) {
+    // a felirat az éken belül, a szögfelezőn: elég messze a két száraktól, de az a_y komponensen innen
+    const h = phi / 2 * Math.PI / 180, lrMin = Math.max(0.75, 0.3 / Math.sin(h)), lrMax = Math.min(ra + 0.9, (Math.abs(ax) - 0.27) / Math.cos(h));
+    let ld = V.norm(V.add(ex, u)), lr = Math.min(Math.max(ra + 0.38, lrMin), lrMax), r = ra, show = true;
+    if (lr < lrMin) {
+      if (phi < 30) {  // keskeny ék: a felirat az éken kívül, az x tengely túloldalán
+        const sg = Math.sign(ex[0] * u[1] - ex[1] * u[0]);
+        ld = V.rot(ex, -20 * sg); lr = ra + 0.3;
+        // (rövid vektornál az a_x felirat helyére esne: ekkor csak a kijelző mutatja a szöget)
+        show = !(Math.abs(ax) > 1.0 && Math.abs(Math.abs(ax) / 2 - lr) < 0.6);
+      } else show = false;
+    } else r = Math.max(0.3, Math.min(ra, lr - 0.3));
+    f.angle(O, ex, T, { r });
+    if (show) f.text(V.mul(ld, lr), q === 1 ? '\\alpha' : '\\varphi', { anchor: 'c' });
+  }
+  // kijelző a vektorral átellenes sarokban
+  const cx = ax > 0 ? -5.4 : 5.4, an = (ay > 0 ? 'n' : 's') + (ax > 0 ? 'e' : 'w');
+  const ys = ay > 0 ? [-3.9, -4.5, -5.1] : [5.4, 4.8, 4.2];
   const sg = v => (v > 0 ? '+' : '') + Fig.hu(v, 2);
-  f.text([cx, y1], 'a_x = ' + sg(ax), { anchor: an, color: 'green', bg: true, offset: 2 });
-  f.text([cx, y2], 'a_y = ' + sg(ay), { anchor: an, color: 'purple', bg: true, offset: 2 });
+  f.text([cx, ys[0]], 'a_x = ' + sg(ax), { anchor: an, color: 'green', bg: true, offset: 2 });
+  f.text([cx, ys[1]], 'a_y = ' + sg(ay), { anchor: an, color: 'purple', bg: true, offset: 2 });
+  if (!onAxis) f.text([cx, ys[2]], (q === 1 ? '\\alpha = ' : '') + '\\varphi = ' + Math.round(phi) + '^\\circ', { anchor: an, bg: true, offset: 2 });
 });
 </script>
 
@@ -380,7 +521,7 @@ Ellenőrzés: $\sqrt{54{,}4^2 + 25{,}4^2} \approx 60{,}0$ – a Pitagorasz-téte
 <!-- ===================================================================== -->
 <section>
 <h2>Összeadás komponensenként</h2>
-<p>A komponensek legnagyobb előnye, hogy velük a vektorműveletek közönséges számműveletekké válnak. A 7. ábrán jól látszik: ha két nyilat egymás végéhez illesztünk, az $x$ irányú lépéseik is egymás után következnek a tengelyen, és az $y$ irányúak is.</p>
+<p>A komponensek legnagyobb előnye, hogy velük a vektorműveletek közönséges számműveletekké válnak. A 9. ábrán jól látszik: ha két nyilat egymás végéhez illesztünk, az $x$ irányú lépéseik is egymás után következnek a tengelyen, és az $y$ irányúak is.</p>
 
 <div class="box law" data-title="Műveletek komponensekkel" data-kind="Szabály">
 $$\begin{aligned}
@@ -391,7 +532,7 @@ k\,\vec a &= (k\,a_x;\ k\,a_y).
 <p>Két vektor akkor és csak akkor egyenlő, ha a megfelelő komponenseik egyenlők.</p>
 </div>
 
-<figure class="fig" id="f-kompossz"><figcaption>7. ábra. Az $\vec F_1$ (piros, $30\unit{N}$, $20^\circ$) és az $\vec F_2$ (kék, $40\unit{N}$, $70^\circ$) összeadása; egy rácsnégyzet $10\unit{N}$. A tengelyek mentén színes szakaszok jelzik a komponenseket: az eredő $x$ komponense $F_{1x} + F_{2x}$, az $y$ komponense $F_{1y} + F_{2y}$.</figcaption></figure>
+<figure class="fig" id="f-kompossz"><figcaption>9. ábra. Az $\vec F_1$ (piros, $30\unit{N}$, $20^\circ$) és az $\vec F_2$ (kék, $40\unit{N}$, $70^\circ$) összeadása; egy rácsnégyzet $10\unit{N}$. A tengelyek mentén színes szakaszok jelzik a komponenseket: az eredő $x$ komponense $F_{1x} + F_{2x}$, az $y$ komponense $F_{1y} + F_{2y}$.</figcaption></figure>
 <script>
 Fig.make('#f-kompossz', { x: [-1.9, 5.7], y: [-1.3, 5.6], width: 480 }, f => {
   const V = Fig.V, O = [0, 0], F1 = V.polar(3, 20), F2 = V.polar(4, 70), S = V.add(F1, F2);
@@ -421,7 +562,7 @@ Fig.make('#f-kompossz', { x: [-1.9, 5.7], y: [-1.3, 5.6], width: 480 }, f => {
 </script>
 
 <div class="box example" data-title="Két erő eredője komponensekkel">
-<p>Egy testre két erő hat: $F_1 = 30\unit{N}$ az $x$ tengellyel $20^\circ$-os, $F_2 = 40\unit{N}$ az $x$ tengellyel $70^\circ$-os szöget zár be (7. ábra). Mekkora az eredő $x$ és $y$ komponense?</p>
+<p>Egy testre két erő hat: $F_1 = 30\unit{N}$ az $x$ tengellyel $20^\circ$-os, $F_2 = 40\unit{N}$ az $x$ tengellyel $70^\circ$-os szöget zár be (9. ábra). Mekkora az eredő $x$ és $y$ komponense?</p>
 <p><strong>Megoldás.</strong> Komponensek:
 $$\begin{aligned}
 F_{1x} &= 30\unit{N}\cdot\cos 20^\circ \approx 28{,}19\unit{N},\\
@@ -442,7 +583,7 @@ $$a = \sqrt{a_x^2 + a_y^2}, \qquad \operatorname{tg}\alpha = \frac{a_y}{a_x}.$$
 <p>A második képlet így, előjelestül csak az első síknegyedben ($a_x \gt 0$, $a_y \ge 0$) adja közvetlenül az $x$ tengellyel bezárt szöget. Általában: $\operatorname{tg}\varphi = \dfrac{\abs{a_y}}{\abs{a_x}}$ adja a hegyesszöget az $x$ tengellyel, a síknegyedet pedig a komponensek előjeléből döntjük el.</p>
 </div>
 
-<p><strong>Folytatás: a 7. ábra eredője.</strong> $F_\text{e} = \sqrt{41{,}87^2 + 47{,}85^2}\unit{N} \approx 63{,}6\unit{N}$, és $\operatorname{tg}\alpha = 47{,}85/41{,}87 \approx 1{,}143$, amiből $\alpha \approx 48{,}8^\circ$. Ellenőrzés: az eredő irányszöge a $20^\circ$ és a $70^\circ$ között van, közelebb a nagyobb erőéhez – ahogy várható. A nagysága kisebb, mint $30 + 40 = 70\unit{N}$, mert a két erő nem egyirányú.</p>
+<p><strong>Folytatás: a 9. ábra eredője.</strong> $F_\text{e} = \sqrt{41{,}87^2 + 47{,}85^2}\unit{N} \approx 63{,}6\unit{N}$, és $\operatorname{tg}\alpha = 47{,}85/41{,}87 \approx 1{,}143$, amiből $\alpha \approx 48{,}8^\circ$. Ellenőrzés: az eredő irányszöge a $20^\circ$ és a $70^\circ$ között van, közelebb a nagyobb erőéhez – ahogy várható. A nagysága kisebb, mint $30 + 40 = 70\unit{N}$, mert a két erő nem egyirányú.</p>
 
 <div class="box warn">
 <p><strong>Számológép és síknegyed.</strong> A $\operatorname{tg}^{-1}$ gomb mindig $-90^\circ$ és $+90^\circ$ közötti szöget ad, nem tudhatja, melyik síknegyedbe mutat a vektor. Például a $(-3;\,-3)$ és a $(3;\,3)$ vektornál is $a_y/a_x = 1$, és a gép mindkettőre $45^\circ$-ot ad, pedig az egyik északkelet, a másik délnyugat felé mutat. Ezért: <strong>előbb vázlat a komponensekből</strong>, utána hegyesszög a $\abs{a_y}/\abs{a_x}$ hányadosból, végül az irány szavakban (pl. „$33^\circ$-kal a nyugati iránytól délre”).</p>
@@ -460,7 +601,7 @@ $$a = \sqrt{a_x^2 + a_y^2}, \qquad \operatorname{tg}\alpha = \frac{a_y}{a_x}.$$
 <p>Az eredő elmozdulás komponensenként: $s_x = -5{,}0 + 3{,}46 + 0 = -1{,}54\unit{km}$, $s_y = 0 + 2{,}00 - 3{,}0 = -1{,}00\unit{km}$. Mindkettő negatív: a hajó a kiindulási ponttól <strong>délnyugatra</strong> van (harmadik síknegyed).</p>
 $$\begin{aligned} s &= \sqrt{1{,}54^2 + 1{,}00^2}\unit{km} \approx 1{,}83\unit{km},\\ \operatorname{tg}\varphi &= \frac{1{,}00}{1{,}54} \approx 0{,}651 \;\Rightarrow\; \varphi \approx 33^\circ.\end{aligned}$$
 <p>A vitorlás tehát $1{,}83\unit{km}$-re van a kiindulási ponttól, a nyugati iránytól $33^\circ$-kal dél felé. (Aki a $\operatorname{tg}^{-1}$ gombot vakon használja, „$33^\circ$ északra a kelettől” választ kap – ez éppen az ellenkező irány!) Az összesen megtett út $5 + 4 + 3 = 12\unit{km}$, sokkal több, mint az elmozdulás nagysága.</p>
-<figure class="fig" id="f-vitorlas"><figcaption>8. ábra. A vitorlás útja (kék) és az eredő elmozdulás (zöld); egy rácsnégyzet 1 km.</figcaption></figure>
+<figure class="fig" id="f-vitorlas"><figcaption>10. ábra. A vitorlás útja (kék) és az eredő elmozdulás (zöld); egy rácsnégyzet 1 km.</figcaption></figure>
 <script>
 Fig.make('#f-vitorlas', { x: [-6.2, 1.4], y: [-2.0, 2.9], width: 440 }, f => {
   const V = Fig.V, O = [0, 0], P1 = [-5, 0], P2 = V.add(P1, V.polar(4, 30)), P3 = V.add(P2, [0, -3]);
@@ -484,21 +625,22 @@ Fig.make('#f-vitorlas', { x: [-6.2, 1.4], y: [-2.0, 2.9], width: 440 }, f => {
 <!-- ===================================================================== -->
 <section>
 <h2>Előkészület: erő a lejtőn</h2>
-<p>A felbontás a fizikában akkor a leghasznosabb, ha a tengelyeket ügyesen választjuk meg. Egy lejtőn álló testnél nem a vízszintes és a függőleges a természetes irány, hanem a <strong>lejtővel párhuzamos</strong> (erre mozdulhat el a test) és a <strong>lejtőre merőleges</strong> (erre nyomja a lejtőt). Bontsuk fel a függőlegesen lefelé mutató $m\vec g$ nehézségi erőt ebbe a két irányba (9. ábra):</p>
+<p>A felbontás a fizikában akkor a leghasznosabb, ha a tengelyeket ügyesen választjuk meg. Egy lejtőn álló testnél nem a vízszintes és a függőleges a természetes irány, hanem a <strong>lejtővel párhuzamos</strong> (erre mozdulhat el a test) és a <strong>lejtőre merőleges</strong> (ebben az irányban tartja meg a lejtő a testet). Bontsuk fel a függőlegesen lefelé mutató $m\vec g$ nehézségi erőt ebbe a két irányba (11. ábra):</p>
 <ul>
 <li>$F_\parallel$: a lejtővel párhuzamos, lejtőn lefelé mutató komponens – ez igyekszik lecsúsztatni a testet;</li>
-<li>$F_\perp$: a lejtőre merőleges komponens – ezzel nyomja a test a lejtő felületét.</li>
+<li>$F_\perp$: a lejtőre merőleges komponens – ezt a lejtő tartóereje egyensúlyozza ki; nyugvó testnél a test ugyanekkora erővel nyomja a lejtőt (ez a nyomóerő már a lejtőre hat, nem a testre).</li>
 </ul>
 
-<figure class="fig" id="f-lejto"><figcaption>9. ábra. Az $m\vec g$ nehézségi erő (piros) felbontása a lejtővel párhuzamos ($F_\parallel$, narancs) és a lejtőre merőleges ($F_\perp$, lila) komponensre. A két komponens és $m\vec g$ derékszögű háromszöget alkot, amelynek $m\vec g$ az átfogója; a nehézségi erő és $F_\perp$ szöge éppen a lejtő $\alpha$ hajlásszöge. Változtasd a lejtő szögét!</figcaption></figure>
+<figure class="fig" id="f-lejto" data-states='[{"al":20},{"al":25}]'><figcaption>11. ábra. Az $m\vec g$ nehézségi erő (piros) felbontása a lejtővel párhuzamos ($F_\parallel$, narancs) és a lejtőre merőleges ($F_\perp$, lila) komponensre. A két komponens és $m\vec g$ derékszögű háromszöget alkot, amelynek $m\vec g$ az átfogója; a nehézségi erő és $F_\perp$ szöge éppen a lejtő $\alpha$ hajlásszöge. Változtasd a lejtő szögét!</figcaption></figure>
 <script>
 Fig.make('#f-lejto', { x: [-0.6, 8.6], y: [-0.7, 6.1], width: 520,
-  params: { al: { min: 10, max: 60, value: 30, step: 5, label: '\\alpha', unit: '°' } } }, (f, p) => {
-  const V = Fig.V, L = Math.min(8, 5.2 / Math.sin(p.al * Math.PI / 180)), s = 0.88 - 0.0025 * (p.al - 10), G = 1.9;
+  params: { al: { min: 15, max: 60, value: 30, step: 5, label: '\\alpha', unit: '°' } } }, (f, p) => {
+  const V = Fig.V, L = Math.min(8, 5.2 / Math.sin(p.al * Math.PI / 180)), s = 0.88 - 0.0025 * (p.al - 10);
   const I = f.incline([0, 0], p.al, L, { angleLabel: false });
   f.angle([0, 0], [1, 0], I.top, { r: 1.3, label: '\\alpha', labelR: p.al < 20 ? 2.3 : 1.75 });
   f.ground([-0.6, 0], [8.6, 0]);
   const c = V.add(I.at(s), V.mul(I.normal, 0.5));
+  const G = Math.min(1.9, c[1] - 0.8);           // alacsony lejtőnél rövidebb nyíl, hogy a talaj fölött maradjon
   f.box(c, 1.3, 1, { angle: p.al, fill: 'blue' });
   const sa = Math.sin(p.al * Math.PI / 180), ca = Math.cos(p.al * Math.PI / 180);
   const Tg = V.add(c, [0, -G]), Tp = V.add(c, V.mul(I.dir, -G * sa)), Tn = V.add(c, V.mul(I.normal, -G * ca));
@@ -508,7 +650,10 @@ Fig.make('#f-lejto', { x: [-0.6, 8.6], y: [-0.7, 6.1], width: 520,
   f.arrow(c, Tn, { color: 'purple', width: 2.8 });
   f.arrow(c, Tg, { color: 'red', width: 3 });
   const ri = Math.min(0.75, 0.45 * G * ca);
-  if (p.al >= 20) f.angle(c, Tn, Tg, { r: ri, label: '\\alpha', labelR: ri + 0.3 });
+  f.angle(c, Tn, Tg, { r: ri });
+  // a felirat széles éknél a szögfelezőn, keskenynél az éken kívül, az F⊥ túloldalán
+  const dn = V.norm(V.sub(Tn, c)), lb = p.al >= 25 ? V.mul(V.norm(V.add(dn, [0, -1])), ri + 0.3) : V.mul(V.rot(dn, 22), ri + 0.25);
+  f.text(V.add(c, lb), '\\alpha', { anchor: 'c' });
   f.text(Tg, 'm\\vec g', { anchor: 's', color: 'red', offset: 6, bg: true });
   f.text(V.mid(c, Tp), 'F_\\parallel', { anchor: I.normal, color: 'orange', offset: 22, bg: true });
   f.text(Tn, 'F_\\perp', { anchor: V.mul(I.dir, 1), color: 'purple', offset: 8, bg: true });
@@ -518,9 +663,9 @@ Fig.make('#f-lejto', { x: [-0.6, 8.6], y: [-0.7, 6.1], width: 520,
 });
 </script>
 
-<p><strong>Miért éppen $\alpha$ a szög?</strong> A nehézségi erő merőleges a vízszintes talajra, az $F_\perp$ merőleges a lejtő felületére. Ha egy szög mindkét szárát $90^\circ$-kal elforgatjuk, a szög nem változik („merőleges szárú szögek”). A talaj és a lejtő $\alpha$ szöget zár be, ezért a rájuk merőleges $m\vec g$ és $F_\perp$ is $\alpha$ szöget zár be. A derékszögű háromszögben $\alpha$ mellett az $F_\perp$, vele szemben az $F_\parallel$ befogó áll:</p>
+<p><strong>Miért éppen $\alpha$ a szög?</strong> A test alatt húzzunk függőleges egyenest (ez az $m\vec g$ egyenese)! Ez az egyenes, a vízszintes talaj és a lejtő felülete derékszögű háromszöget fog közre: a talajnál derékszög van, a lejtő alján $\alpha$ szög, így a <a href="L2-mat-04-geometria-hasonlosag-testek.html">háromszög szögösszege</a> ($180^\circ$) miatt a harmadik szög – a függőleges és a lejtő felülete közötti – $90^\circ - \alpha$. Az $F_\perp$ merőleges a lejtő felületére, és az $m\vec g$ e derékszögön belül halad: a lejtő felé $90^\circ - \alpha$ esik, az $F_\perp$ felé tehát $90^\circ - (90^\circ - \alpha) = \alpha$. A derékszögű háromszögben $\alpha$ mellett az $F_\perp$, vele szemben az $F_\parallel$ befogó áll:</p>
 $$F_\parallel = mg\sin\alpha, \qquad F_\perp = mg\cos\alpha .$$
-<p>Ellenőrizzük a szélső eseteket! Vízszintes talajon ($\alpha = 0^\circ$) $F_\parallel = 0$, $F_\perp = mg$: a test teljes súlyával nyomja a talajt, és semmi sem csúsztatja. Függőleges falnál ($\alpha = 90^\circ$) $F_\parallel = mg$, $F_\perp = 0$: a test szabadon esik a fal mellett. A képletek tehát értelmesek. Az <a href="../L1/L1-mech-10-emelo-egyszeru-gepek.html">egyszerű gépeknél</a> tanultad, hogy a lejtőn a teher $G\cdot h/l$ erővel tartható meg. Ez ugyanaz: a lejtő magasságának és hosszának hányadosa éppen $\sin\alpha$.</p>
+<p>Ellenőrizzük a szélső eseteket! Vízszintes talajon ($\alpha = 0^\circ$) $F_\parallel = 0$, $F_\perp = mg$: a talajt nyomó erő (nyugalomban) $mg$, és semmi sem csúsztatja a testet. Függőleges falnál ($\alpha = 90^\circ$) $F_\parallel = mg$, $F_\perp = 0$: a test szabadon esik a fal mellett. A képletek tehát értelmesek. Az <a href="../L1/L1-mech-10-emelo-egyszeru-gepek.html">egyszerű gépeknél</a> tanultad, hogy a lejtőn a teher $G\cdot h/l$ erővel tartható meg. Ez ugyanaz: a lejtő magasságának és hosszának hányadosa éppen $\sin\alpha$.</p>
 
 <div class="box history">
 <p><strong>Golyófüzér a lejtőn.</strong> Simon Stevin flamand mérnök 1586-ban ötletes gondolatkísérlettel jutott el a lejtő törvényéhez. Képzeljünk el egy háromszög alakú hasábra terített, egyenlő távolságokra fűzött golyókból álló zárt láncot! Ha a lánc magától megindulna, örökké forogna – ez lehetetlen. A hasáb alatt lelógó rész szimmetrikus, egyik oldalra sem húz, ezért a két lejtőn fekvő láncdarabnak egyensúlyban kell lennie. A hosszabb, laposabb oldalon több golyó fekszik, de mindegyikre kisebb lejtő irányú erő jut – pontosan úgy, ahogy a $\sin\alpha$-s képlet mondja. Stevin ezt a rajzot választotta jelképének.</p>
@@ -530,7 +675,7 @@ $$F_\parallel = mg\sin\alpha, \qquad F_\perp = mg\cos\alpha .$$
 <p>Egy $2{,}0\unit{kg}$-os láda $30^\circ$-os lejtőn nyugszik. Mekkora a nehézségi erő lejtővel párhuzamos és lejtőre merőleges komponense? ($g = 9{,}81\unit{N/kg}$)</p>
 <p><strong>Megoldás.</strong> $mg = 2{,}0\unit{kg}\cdot 9{,}81\unit{N/kg} = 19{,}62\unit{N}$, és
 $$\begin{aligned} F_\parallel &= 19{,}62\unit{N}\cdot\sin 30^\circ \approx 9{,}81\unit{N},\\ F_\perp &= 19{,}62\unit{N}\cdot\cos 30^\circ \approx 16{,}99\unit{N}. \end{aligned}$$
-A láda tehát nem a teljes $19{,}6\unit{N}$-nal, hanem csak kb. $17{,}0\unit{N}$-nal nyomja a lejtőt; ha a súrlódás nem tartaná meg, a $9{,}8\unit{N}$-os komponens gyorsítaná lefelé. (Hogy pontosan hogyan, azt Newton II. törvénye mondja meg – az a következő leckék témája.)</p>
+A láda tehát – mivel nyugalomban van – nem a teljes $19{,}6\unit{N}$-nal, hanem csak kb. $17{,}0\unit{N}$-nal nyomja a lejtőt; ha a súrlódás nem tartaná meg, a $9{,}8\unit{N}$-os komponens gyorsítaná lefelé. (Hogy pontosan hogyan, azt Newton II. törvénye mondja meg – az a következő leckék témája.)</p>
 </div>
 <div class="box note">
 <p>Ellenőrzésképpen: $\sqrt{9{,}81^2 + 16{,}99^2} \approx 19{,}62$. A két komponens együtt <em>helyettesíti</em> a nehézségi erőt – nem hat mellette, hanem helyette. Ha a komponenseket berajzoltuk, $m\vec g$-t már ne számoljuk még egyszer!</p>
@@ -556,13 +701,13 @@ A láda tehát nem a teljes $19{,}6\unit{N}$-nal, hanem csak kb. $17{,}0\unit{N}
 <section class="exercises">
 <h2>Gyakorló feladatok</h2>
 
-<div class="exercise" data-difficulty="1" data-title="Skalár vagy vektor?">
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Skalár vagy vektor?">
 <p>Melyik mennyiség skalár, melyik vektor? a) a futó által megtett 400 m; b) a futó elmozdulása a 400 m-es kör után; c) a kosárlabda sebessége; d) a szoba hőmérséklete; e) a mágnest húzó erő; f) egy test tömege; g) egy test mozgási energiája.</p>
 <details class="hint"><p>Kérdezd meg: van-e értelme annak, hogy „merre”?</p></details>
 <details class="solution"><p><strong>Skalár:</strong> a) a megtett út, d) a hőmérséklet, f) a tömeg, g) az energia. <strong>Vektor:</strong> b) az elmozdulás, c) a sebesség, e) az erő. A b) részben az elmozdulás a nullvektor, mert a futó visszaért a startba, a megtett út viszont 400 m – az út és az elmozdulás különbözik.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="1" data-title="Két erő eredője">
+<div class="exercise" data-key="2" data-difficulty="1" data-title="Két erő eredője">
 <p>Egy pontra $6\unit{N}$ és $8\unit{N}$ nagyságú erő hat. a) Legfeljebb mekkora lehet az eredő? b) Legalább mekkora? c) Mekkora, ha a két erő merőleges egymásra? d) Ekkor mekkora szöget zár be az eredő a $8\unit{N}$-os erővel?</p>
 <div class="check" data-answer="14" data-tol="0.01" data-unit="\mathrm{N}" data-label="a)\ F_\text{e,max} ="></div>
 <div class="check" data-answer="2" data-tol="0.01" data-unit="\mathrm{N}" data-label="b)\ F_\text{e,min} ="></div>
@@ -572,7 +717,7 @@ A láda tehát nem a teljes $19{,}6\unit{N}$-nal, hanem csak kb. $17{,}0\unit{N}
 <details class="solution"><p>a) Egyirányú erőknél $6 + 8 = 14\unit{N}$. b) Ellentétes irányúaknál $8 - 6 = 2\unit{N}$. c) Merőlegeseknél $F_\text{e} = \sqrt{6^2 + 8^2}\unit{N} = \sqrt{100}\unit{N} = 10\unit{N}$. d) A téglalap alakú paralelogrammában a $8\unit{N}$-os erő a szög melletti, a $6\unit{N}$-os a szemközti befogó: $\operatorname{tg}\varphi = 6/8 = 0{,}75$, így $\varphi \approx 36{,}9^\circ$.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="2" data-title="Ferdén elrúgott labda">
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Ferdén elrúgott labda">
 <p>A labdát $25\unit{m/s}$ sebességgel, a vízszintessel $38^\circ$-os szögben rúgják el. Mekkora a sebesség vízszintes és függőleges komponense?</p>
 <div class="check" data-answer="19.70" data-tol="0.5%" data-unit="\mathrm{m/s}" data-label="v_x ="></div>
 <div class="check" data-answer="15.39" data-tol="0.5%" data-unit="\mathrm{m/s}" data-label="v_y ="></div>
@@ -580,7 +725,7 @@ A láda tehát nem a teljes $19{,}6\unit{N}$-nal, hanem csak kb. $17{,}0\unit{N}
 <details class="solution"><p>$v_x = 25\unit{m/s}\cdot\cos 38^\circ \approx 19{,}70\unit{m/s}$, $\;v_y = 25\unit{m/s}\cdot\sin 38^\circ \approx 15{,}39\unit{m/s}$. Ellenőrzés: $\sqrt{19{,}70^2 + 15{,}39^2} \approx 25{,}0$. (A <a href="L2-mech-04-hajitasok.html">ferde hajításnál</a> pontosan így indul majd a számolás.)</p></details>
 </div>
 
-<div class="exercise" data-difficulty="2" data-title="Komponensekből vissza">
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Komponensekből vissza">
 <p>Egy erő komponensei: $F_x = -12\unit{N}$, $F_y = 5\unit{N}$. a) Írd fel az erőt az $\vec i$, $\vec j$ egységvektorokkal! b) Mekkora az erő? c) Melyik síknegyedbe mutat, és mekkora szöget zár be a <em>negatív</em> $x$ tengellyel?</p>
 <div class="check" data-answer="13" data-tol="0.01" data-unit="\mathrm{N}" data-label="b)\ F ="></div>
 <div class="check" data-answer="22.62" data-tol="0.3" data-unit="^\circ" data-label="c)\ \varphi ="></div>
@@ -588,7 +733,7 @@ A láda tehát nem a teljes $19{,}6\unit{N}$-nal, hanem csak kb. $17{,}0\unit{N}
 <details class="solution"><p>a) $\vec F = (-12\,\vec i + 5\,\vec j)\unit{N}$. b) $F = \sqrt{(-12)^2 + 5^2}\unit{N} = \sqrt{169}\unit{N} = 13\unit{N}$. c) $F_x \lt 0$, $F_y \gt 0$: balra fel, a <strong>második</strong> síknegyedbe mutat. A negatív $x$ tengellyel bezárt hegyesszög: $\operatorname{tg}\varphi = 5/12 \approx 0{,}417$, $\varphi \approx 22{,}6^\circ$. (A számológép $5/(-12)$-re $-22{,}6^\circ$-ot adna, ami jobbra lefelé mutató irány lenne – rossz.)</p></details>
 </div>
 
-<div class="exercise" data-difficulty="2" data-title="Műveletek koordinátákkal">
+<div class="exercise" data-key="5" data-difficulty="2" data-title="Műveletek koordinátákkal">
 <p>Legyen $\vec a = (2;\,3)$ és $\vec b = (4;\,-1)$. Számítsd ki a $2\vec a - \vec b$ vektort és nagyságát, valamint az $\vec a - \vec b$ vektor nagyságát! Készíts rajzot is rácsos papíron!</p>
 <div class="check" data-answer="7" data-tol="0.01" data-label="\abs{2\vec a - \vec b} ="></div>
 <div class="check" data-answer="4.472" data-tol="0.5%" data-label="\abs{\vec a - \vec b} ="></div>
@@ -596,14 +741,14 @@ A láda tehát nem a teljes $19{,}6\unit{N}$-nal, hanem csak kb. $17{,}0\unit{N}
 <details class="solution"><p>$2\vec a = (4;\,6)$, így $2\vec a - \vec b = (4 - 4;\ 6 - (-1)) = (0;\,7)$: ez a függőlegesen felfelé mutató, 7 egység hosszú vektor, nagysága $7$. Továbbá $\vec a - \vec b = (2 - 4;\ 3 - (-1)) = (-2;\,4)$, nagysága $\sqrt{4 + 16} = \sqrt{20} \approx 4{,}47$. Rajzon: a közös pontból felrajzolt $\vec b$ végéből az $\vec a$ végébe 2-t kell balra és 4-et felfelé lépni.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="2" data-title="A harmadik erő">
+<div class="exercise" data-key="6" data-difficulty="2" data-title="A harmadik erő">
 <p>Egy testre három erő hat, és a test egyensúlyban van. Két erő: $\vec F_1 = (3;\,4)\unit{N}$ és $\vec F_2 = (-5;\,1)\unit{N}$. Add meg a harmadik erő komponenseit és nagyságát!</p>
 <div class="check" data-answer="5.385" data-tol="0.5%" data-unit="\mathrm{N}" data-label="F_3 ="></div>
 <details class="hint"><p>Egyensúlyban az erők vektori összege nullvektor: $\vec F_1 + \vec F_2 + \vec F_3 = \vec 0$, azaz $\vec F_3 = -(\vec F_1 + \vec F_2)$.</p></details>
 <details class="solution"><p>$\vec F_1 + \vec F_2 = (3 - 5;\ 4 + 1)\unit{N} = (-2;\,5)\unit{N}$. A harmadik erő ennek ellentettje: $\vec F_3 = (2;\,-5)\unit{N}$, nagysága $\sqrt{2^2 + 5^2}\unit{N} = \sqrt{29}\unit{N} \approx 5{,}39\unit{N}$. Jobbra lefelé mutat; a három erőnyíl egymás végéhez illesztve zárt háromszöget alkot.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="3" data-title="Túra két szakaszban">
+<div class="exercise" data-key="7" data-difficulty="3" data-title="Túra két szakaszban">
 <p>Egy turista $4{,}0\unit{km}$-t megy keletre, majd $3{,}0\unit{km}$-t északnyugatra (a nyugati iránytól $45^\circ$-kal északra). a) Milyen messze van a kiindulási ponttól? b) A keleti iránytól hány fokkal északra van? c) Mennyi utat tett meg?</p>
 <div class="check" data-answer="2.834" data-tol="0.5%" data-unit="\mathrm{km}" data-label="a)\ s ="></div>
 <div class="check" data-answer="48.47" data-tol="0.3" data-unit="^\circ" data-label="b)\ \alpha ="></div>
@@ -613,7 +758,7 @@ A láda tehát nem a teljes $19{,}6\unit{N}$-nal, hanem csak kb. $17{,}0\unit{N}
 <p>a) $s = \sqrt{1{,}879^2 + 2{,}121^2}\unit{km} \approx 2{,}83\unit{km}$. b) $\operatorname{tg}\alpha = 2{,}121/1{,}879 \approx 1{,}129$, $\alpha \approx 48{,}5^\circ$ északra a kelettől. c) Az út $4{,}0 + 3{,}0 = 7{,}0\unit{km}$ – több mint kétszerese az elmozdulásnak.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="3" data-title="Visszapattanó biliárdgolyó">
+<div class="exercise" data-key="8" data-difficulty="3" data-title="Visszapattanó biliárdgolyó">
 <p>A biliárdgolyó $2{,}0\unit{m/s}$ sebességgel, a mantinellel (az asztal szélével) $30^\circ$-os szöget bezárva érkezik, és ugyanekkora sebességgel, szintén $30^\circ$-os szögben pattan vissza (mint a fény a tükörről). Mekkora a sebességváltozás, és merre mutat?</p>
 <div class="check" data-answer="2.0" data-tol="1%" data-unit="\mathrm{m/s}" data-label="\abs{\Delta\vec v} ="></div>
 <details class="hint"><p>Legyen az $x$ tengely a mantinel mentén, az $y$ tengely merőleges rá, az asztal belseje felé. Melyik komponens változik meg?</p></details>
@@ -622,7 +767,7 @@ $$\Delta\vec v = \vec v_2 - \vec v_1 = (0;\ 2{,}00)\unit{m/s}.$$
 A sebességváltozás $2{,}0\unit{m/s}$, és <strong>merőleges a mantinelre</strong>, az asztal belseje felé mutat. A mantinellel párhuzamos komponens nem változott: a fal csak merőlegesen tolta meg a golyót.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="3" data-title="Doboz a rámpán">
+<div class="exercise" data-key="9" data-difficulty="3" data-title="Doboz a rámpán">
 <p>Egy $5{,}0\unit{kg}$-os doboz $25^\circ$-os rámpán áll ($g = 9{,}81\unit{N/kg}$). a) Mekkora a nehézségi erő lejtővel párhuzamos komponense? b) Mekkora a lejtőre merőleges komponense? c) Mekkora hajlásszögnél lenne a párhuzamos komponens éppen a nehézségi erő fele?</p>
 <div class="check" data-answer="20.73" data-tol="0.5%" data-unit="\mathrm{N}" data-label="a)\ F_\parallel ="></div>
 <div class="check" data-answer="44.45" data-tol="0.5%" data-unit="\mathrm{N}" data-label="b)\ F_\perp ="></div>
@@ -631,7 +776,7 @@ A sebességváltozás $2{,}0\unit{m/s}$, és <strong>merőleges a mantinelre</st
 <details class="solution"><p>$mg = 5{,}0\cdot 9{,}81\unit{N} = 49{,}05\unit{N}$. a) $F_\parallel = 49{,}05\unit{N}\cdot\sin 25^\circ \approx 20{,}7\unit{N}$. b) $F_\perp = 49{,}05\unit{N}\cdot\cos 25^\circ \approx 44{,}5\unit{N}$. c) $mg\sin\alpha = mg/2$-ből $\sin\alpha = 0{,}5$, tehát $\alpha = 30^\circ$ (ezt a nevezetes szögekből tudjuk).</p></details>
 </div>
 
-<div class="exercise" data-difficulty="4" data-title="Kifeszített drót">
+<div class="exercise" data-key="10" data-difficulty="4" data-title="Kifeszített drót">
 <p>Egy $40\unit{N}$ súlyú lámpát két oszlop közé kifeszített drót közepére akasztanak. A drót két fele a vízszintessel egyaránt $10^\circ$-os szöget zár be. Mekkora erő feszíti a drótot? (A lámpa nyugalomban van, tehát a rá ható erők eredője nulla.)</p>
 <div class="check" data-answer="115.2" data-tol="0.5%" data-unit="\mathrm{N}" data-label="F ="></div>
 <details class="hint"><p>A két drótfél egyforma $F$ erővel húzza a lámpát a saját irányába. Bontsd fel ezeket vízszintes és függőleges komponensre! A vízszintesek kiegyenlítik egymást; a függőlegesek összegének a súlyt kell kiegyenlítenie.</p></details>
@@ -640,8 +785,8 @@ $$\begin{aligned} 2F\sin 10^\circ &= 40\unit{N},\\ F &= \frac{40\unit{N}}{2\cdot
 Meglepő: a drótot majdnem háromszor akkora erő feszíti, mint a lámpa súlya! Minél laposabb a drót, annál kisebb a $\sin$, és annál nagyobb a feszítés – ezért nem lehet egy kötelet teljesen vízszintesre kifeszíteni, ha teher lóg rajta.</p></details>
 </div>
 
-<div class="exercise" data-difficulty="4" data-title="Átkelés a folyón">
-<p>Egy csónak a vízhez képest $4{,}0\unit{m/s}$ sebességgel tud haladni. A $60\unit{m}$ széles folyó vize $2{,}0\unit{m/s}$ sebességgel folyik. A csónak parthoz viszonyított sebessége a két sebesség vektori összege: $\vec v = \vec v_\text{csónak} + \vec v_\text{víz}$. a) Mekkora szögben kell a csónak orrát a folyásiránnyal szemben elfordítani (a partra merőleges iránytól mérve), hogy pontosan a szemközti pontba érjen? b) Mekkora ekkor a parthoz viszonyított sebessége? c) Mennyi ideig tart az átkelés?</p>
+<div class="exercise" data-key="11" data-difficulty="4" data-title="Átkelés a folyón">
+<p>Egy csónak a vízhez képest $4{,}0\unit{m/s}$ sebességgel tud haladni. A $60\unit{m}$ széles folyó vize $2{,}0\unit{m/s}$ sebességgel folyik. A csónak parthoz viszonyított sebessége a két sebesség vektori összege: $\vec v = \vec v_\text{csónak} + \vec v_\text{víz}$ (ugyanazért, mint a repülőgépnél: a csónak vízhez viszonyított elmozdulásához hozzáadódik a víz sodrása). a) Mekkora szögben kell a csónak orrát a folyásiránnyal szemben elfordítani (a partra merőleges iránytól mérve), hogy pontosan a szemközti pontba érjen? b) Mekkora ekkor a parthoz viszonyított sebessége? c) Mennyi ideig tart az átkelés?</p>
 <div class="check" data-answer="30" data-tol="0.3" data-unit="^\circ" data-label="a)\ \beta ="></div>
 <div class="check" data-answer="3.464" data-tol="0.5%" data-unit="\mathrm{m/s}" data-label="b)\ v ="></div>
 <div class="check" data-answer="17.32" data-tol="0.5%" data-unit="\mathrm{s}" data-label="c)\ t ="></div>

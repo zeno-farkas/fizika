@@ -17,11 +17,20 @@
 // (data-lesson = fájlnév, feladat/megoldás, lesson-head) kimaradnak, a képek: tmp/shots/<fájlnév>/.
 //
 // Hibát jelez (✗): KaTeX-hibák, ábrahibák és JS-/konzolhibák (minden csúszkaállásban), renderelatlan $ jelek,
-// hiányzó szerkezeti elemek, hibás belső linkek, vízszintes túlcsordulás mobilon,
-// kilógó és egymást takaró ábrafeliratok (MINDEN vizsgált csúszkaállásban), hibás data-states.
+// hiányzó szerkezeti elemek, hibás belső linkek és horgonyok (#id; a futáskor keletkező #sN fejezet- és
+// #f<data-key> feladat-azonosítókat is ismeri), vízszintes túlcsordulás mobilon,
+// kilógó és egymást takaró ábrafeliratok (MINDEN vizsgált csúszkaállásban), hibás data-states,
+// feladatok: hiányzó / hibás (nem 1–64 közötti egész) / ismétlődő data-key (dataKey; csak leckefájlban),
+// .check data-answer nélkül, számmezőnél nem ponttal írt számmal, ill. hibás data-tol (checkAnswer), .check vagy ul.mc feladaton kívül (outsideExercise),
+// ul.mc 2-nél kevesebb válasszal vagy nem pontosan 1 li[data-correct]-tel (mcSpec).
 // Figyelmeztet: görgetendő táblázatok, vonallal áthúzott feliratok (labelOnLine), csonkolódó
-// csúszkafeliratok, sortörésnél kettévágott rövid szövegközi képletek, KaTeX betűmetrika-hiány.
-// Tájékoztat: szószám (a feladatok nélkül is).
+// csúszkafeliratok, sortörésnél kettévágott rövid szövegközi képletek, KaTeX betűmetrika-hiány,
+// link még nem kész (planned) leckére (plannedLink), a szintminimumnál kevesebb feladat (fewExercises),
+// backslash nélküli TeX-parancs gyanúja képletben, pl. «frac12», «x gt 2» (texBackslash),
+// JS-stringben egyetlen backslash-sel írt TeX-parancs a szkriptekben, pl. '\nu' helyett '\\nu' kell (jsBackslash),
+// képlet utáni rag/írásjel a következő sor elején, vagy nyitó zárójel/idézőjel az előző sor végén (orphanGlyph).
+// Tájékoztat: szószám (a feladatok nélkül is); hány ábra maradt az alapértelmezett „ábra” aria-labellel
+// (defaultAria – a --json kimenet `info` mezőjében is).
 //
 // Kilépési kód: 0 = nincs hiba (figyelmeztetés lehet), 1 = legalább egy fájlban hiba van,
 //               2 = az ellenőrző maga nem tudott lefutni (hibás kapcsoló, hiányzó fájl, Chrome-hiba).
@@ -396,7 +405,8 @@ function brokenInline() {
   document.querySelectorAll('article .katex').forEach(k => {
     if (k.closest('.katex-display,.fig-label,.fig-controls,.check')) return;
     const html = k.querySelector(':scope > .katex-html'); if (!html) return;
-    const bases = [...html.children].filter(b => b.classList.contains('base'));
+    // a core.js nowrap-ragasztása az utolsó kivételével minden .base-t egy .kgrp-be tesz
+    const bases = [...html.querySelectorAll(':scope > .base, :scope > .kgrp > .base')];
     for (let i = 0; i + 1 < bases.length; i++) {
       const a = bases[i].getBoundingClientRect(), b = bases[i + 1].getBoundingClientRect();
       if (!(b.top > a.top + 0.5 * a.height && b.left < a.left)) continue;
@@ -407,6 +417,35 @@ function brokenInline() {
       if (Math.min(A.replace(/\s/g, '').length, B.replace(/\s/g, '').length) > 3) return;
       out.push('«' + A + '» | «' + B + '»' + (k.closest('table') ? ' (táblázatban)' : ''));
       return;
+    }
+  });
+  return out;
+}
+// a képlet utáni rag/írásjel (-t, -ban, «.», «,», «)» …) a következő sor elejére tört, vagy a képlet előtti
+// nyitójel («(», «„», «[») az előző sor végén maradt (a core.js nowrap-ragasztása ezt hivatott megakadályozni)
+function orphans() {
+  const out = [];
+  const charRect = (t, i) => { const r = document.createRange(); r.setStart(t, i); r.setEnd(t, i + 1); return r.getClientRects()[0]; };
+  document.querySelectorAll('article .katex').forEach(k => {
+    if (k.closest('.katex-display,.fig-label,.fig-controls,.check,.exercise-head,.toc')) return;
+    if (!k.getClientRects().length) return;
+    const bs = k.querySelectorAll(':scope > .katex-html > .base, :scope > .katex-html > .kgrp > .base');
+    const fb = (bs[0] || k).getBoundingClientRect(), lb = (bs[bs.length - 1] || k).getBoundingClientRect();
+    if (!lb.width) return;
+    const tex = short(texOf(k), 40);
+    // a szomszédos szövegcsomópont: az auto-render (és a nowrap-ragasztás) a .katex-et soron belüli <span>-be teheti
+    const adj = dir => { let x = k; while (x && !x[dir] && x.parentElement && x.parentElement.tagName === 'SPAN') x = x.parentElement; return x && x[dir]; };
+    const z = adj('nextSibling'), a = adj('previousSibling');
+    // szóközzel elválasztva is (pl. „$x$ -et”, „( $x$”): ott a törés a szóköznél jön, és a motor nem ragaszt
+    const mz = z && z.nodeType === 3 ? /^(\s*)(?:[.,;:!?)\]”»…]|[-‑]\p{L})/u.exec(z.data) : null;
+    if (mz) {
+      const r = charRect(z, mz[1].length);
+      if (r && r.top >= lb.bottom - 2 && r.left < lb.left) out.push('«' + tex + '» | «' + short(z.data.trim(), 8) + '»');
+    }
+    const ma = a && a.nodeType === 3 ? /[(\[„“«](?=\s*$)/u.exec(a.data) : null;
+    if (ma) {
+      const r = charRect(a, ma.index);
+      if (r && r.bottom <= fb.top + 2 && r.left > fb.left) out.push('«' + ma[0] + '» | «' + tex + '»');
     }
   });
   return out;
@@ -444,6 +483,8 @@ function page() {
   out.emptyFigs = [...document.querySelectorAll('figure.fig')].filter(f => !f.querySelector('.fig-canvas') && !f.querySelector('svg,img')).map(f => f.id || '?');
   out.controls = [].concat(...units().map(controls));
   out.brokenInline = brokenInline();
+  out.orphans = orphans();
+  out.defaultAria = document.querySelectorAll('.fig-canvas > svg[aria-label="ábra"]').length;
   out.words = words();
   return out;
 }
@@ -462,27 +503,204 @@ function shotMode(on) {   // képkészítés közben a ragadós fejléc ne takar
 window.__fizchk = { shotMode, prepare, page, plans, runState, runAll, reset, figRect };
 })()`;
 
+// ---------------- statikus (forrásszöveg-alapú) vizsgálatok ----------------
+// Kész (ready) leckék: az assets/js/curriculum.js `available` mezője (a build.mjs a data/status.json alapján írja).
+const avail = (() => {
+  try {
+    const s = fs.readFileSync(path.join(root, 'assets/js/curriculum.js'), 'utf8');
+    const j = JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1));
+    return new Map(j.lessons.map(l => [l.id, !!l.available]));
+  } catch { return null; }
+})();
+// a feladatok minimális száma szintenként (docs/AUTHORING.md §3: „legalább 6 (L4–L5-ben 8–12)”)
+const MIN_EX = { L1: 6, L2: 6, L3: 6, L4: 8, L5: 8 };
+const MAX_KEY = 64;        // a haladás-átviteli kód ennyi feladatkulcsot kezel leckénként
+const az = n => (n === 1 || /^5/.test(String(n)) ? 'az' : 'a');   // névelő számjegy előtt: az 1., az 5., a 2.
+const lineAt = (src, i) => { let n = 1; for (let j = src.indexOf('\n'); j !== -1 && j < i; j = src.indexOf('\n', j + 1)) n++; return n; };
+const decodeEnt = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
+const attrsOf = s => { const a = {}; for (const m of (s || '').matchAll(/([^\s=\/"'<>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) a[m[1].toLowerCase()] = m[2] ?? m[3] ?? m[4] ?? ''; return a; };
+const hasCls = (a, c) => (' ' + (a.class || '').trim().split(/\s+/).join(' ') + ' ').includes(' ' + c + ' ');
+// elhagyható záró tagú és üres elemek: ezeket nem tesszük a verembe
+const NOSTACK = new Set(['p', 'li', 'dt', 'dd', 'tr', 'td', 'th', 'thead', 'tbody', 'tfoot', 'option', 'colgroup', 'caption',
+  'br', 'hr', 'img', 'input', 'meta', 'link', 'source', 'wbr', 'col', 'area', 'base', 'embed', 'track', 'param']);
+
+// Egyszerű HTML-bejárás: feladatok (data-key, .check, ul.mc), id-k, h2-k, szövegrészek (TeX), szkriptek.
+function scanHtml(src) {
+  // megjegyzések kiszűrése (a pozíciók megmaradnak)
+  const s = src.replace(/<!--[\s\S]*?-->/g, c => c.replace(/[^\n]/g, ' '));
+  const out = { exercises: [], checks: [], mcs: [], ids: new Set(), h2: 0, texts: [], scripts: [], attrTex: [] };
+  const stack = [];
+  const tagRe = /<(\/?)([a-zA-Z][\w-]*)((?:\s+[^\s=>\/"']+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*\/?>/g;
+  let last = 0, m;
+  const exOf = () => { for (let i = stack.length - 1; i >= 0; i--) if (stack[i].ex) return stack[i].ex; return null; };
+  while ((m = tagRe.exec(s))) {
+    if (m.index > last) out.texts.push({ t: s.slice(last, m.index), at: last });
+    last = tagRe.lastIndex;
+    const close = m[1] === '/', name = m[2].toLowerCase();
+    if (close) {
+      const i = stack.map(x => x.name).lastIndexOf(name);
+      if (i >= 0) stack.length = i;
+      continue;
+    }
+    const a = attrsOf(m[3]);
+    if (a.id) out.ids.add(a.id);
+    if (name === 'h2') out.h2++;
+    for (const k of ['data-label', 'data-unit']) if (a[k]) out.attrTex.push({ t: decodeEnt(a[k]), at: m.index, what: k });
+    if (name === 'script' || name === 'style') {
+      const end = s.toLowerCase().indexOf('</' + name, last);
+      const stop = end < 0 ? s.length : end;
+      if (name === 'script' && !a.src) out.scripts.push({ code: s.slice(last, stop), at: last });
+      tagRe.lastIndex = last = stop;
+      continue;
+    }
+    const ent = { name };
+    if (hasCls(a, 'exercise')) { ent.ex = { key: a['data-key'], hasKey: 'data-key' in a, at: m.index, n: out.exercises.length + 1 }; out.exercises.push(ent.ex); }
+    if (hasCls(a, 'check')) out.checks.push({ answer: a['data-answer'], type: a['data-type'], tol: a['data-tol'], at: m.index, ex: exOf() });
+    if (name === 'ul' && hasCls(a, 'mc')) { ent.mc = { li: 0, correct: 0, at: m.index, ex: exOf() }; out.mcs.push(ent.mc); }
+    if (name === 'li') {
+      for (let i = stack.length - 1; i >= 0; i--) if (stack[i].name === 'ul' || stack[i].name === 'ol') { const mc = stack[i].mc; if (mc) { mc.li++; if ('data-correct' in a) mc.correct++; } break; }
+    }
+    if (!NOSTACK.has(name) && !/\/>$/.test(m[0])) stack.push(ent);
+  }
+  if (last < s.length) out.texts.push({ t: s.slice(last), at: last });
+  return out;
+}
+
+// TeX-darabok egy szövegrészben (a KaTeX auto-render elválasztói: $$…$$, \[…\], $…$, \(…\))
+const TEXRE = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\$([^$]+?)\$|\\\(([\s\S]+?)\\\)/g;
+// elveszett backslash gyanúja: TeX-parancsnév backslash nélkül («frac12», «5 gt 3», «Delta t»)
+// (a gt/lt/le/ge csak két operandus között, szóközökkel: «x gt 2» – a «v_0 - gt», «-gt^2» a g·t szorzat)
+const BARE = /(?<![\\a-zA-Z])(frac|sqrt|cdot|times|Delta|alpha|omega)(?![a-zA-Z])|(?<=[\w})]\s+)(gt|lt|le|ge)(?=\s+[\w{(\\])/;
+const stripText = t => t.replace(/\\(?:text|textbf|textit|mathrm|mathit|mathbf|operatorname|unit|label|tag)\s*\{[^{}]*\}/g, ' ');
+// TeX-parancsok, amelyek JS-stringben egyetlen backslash-sel elrontódnak ('\nu' → sortörés + u, '\theta' → tab + heta, '\alpha' → alpha)
+const TEXCMD = new Set(('alpha beta gamma delta epsilon varepsilon zeta eta theta vartheta iota kappa lambda mu nu xi pi varpi rho varrho sigma tau upsilon phi varphi chi psi omega ' +
+  'Gamma Delta Theta Lambda Xi Pi Sigma Upsilon Phi Psi Omega frac dfrac tfrac sqrt cdot cdots ldots dots times div pm mp le leq ge geq ne neq lt gt approx sim simeq equiv propto infty ' +
+  'vec hat bar overline underline dot ddot tilde widehat overrightarrow text textbf mathrm mathbf mathit mathcal boldsymbol unit liter dd vv abs avg left right big Big ' +
+  'circ quad qquad sum prod int oint iint partial nabla to rightarrow leftarrow Rightarrow Leftrightarrow mapsto sin cos tan tg ctg arctg log ln exp lim max min ' +
+  'angle perp parallel binom displaystyle ell hbar prime langle rangle lvert rvert lVert rVert mid odot otimes oplus cap cup subset in notin forall exists neg land lor setminus emptyset ' +
+  'begin end aligned cases matrix pmatrix color colorbox boxed hspace vspace kern mathrel mathbin mathop limits nolimits uparrow downarrow updownarrow leftrightarrow ' +
+  'triangle Box square degree checkmark not newline').split(/\s+/));
+
 function staticChecks(abs, src, isLesson) {
-  const issues = [];
+  const issues = [], warnings = [], info = {};
+  const E = (k, t, n = 1) => issues.push({ k, t, n }), Wn = (k, t, n = 1) => warnings.push({ k, t, n });
   const base = path.basename(abs, '.html');
   const m = src.match(/data-lesson="([^"]+)"/);
+  const H = scanHtml(src);
+  const nEx = H.exercises.length;
   if (isLesson) {
-    if (!m) issues.push('hiányzik a <body data-lesson="…">');
-    else if (m[1] !== base) issues.push(`data-lesson (${m[1]}) ≠ fájlnév (${base})`);
-    const nEx = (src.match(/class="exercise[ "]/g) || []).length, nSol = (src.match(/class="solution[ "]/g) || []).length;
-    if (!nEx) issues.push('nincs .exercise feladat');
-    if (nSol < nEx) issues.push(`${nEx} feladat, de csak ${nSol} megoldás`);
+    if (!m) E('static', 'hiányzik a <body data-lesson="…">');
+    else if (m[1] !== base) E('static', `data-lesson (${m[1]}) ≠ fájlnév (${base})`);
+    const nSol = (src.match(/class="solution[ "]/g) || []).length;
+    if (!nEx) E('static', 'nincs .exercise feladat');
+    if (nSol < nEx) E('static', `${nEx} feladat, de csak ${nSol} megoldás`);
+    const lv = (m ? m[1] : base).slice(0, 2);
+    if (nEx && MIN_EX[lv] && nEx < MIN_EX[lv]) Wn('fewExercises', `kevés gyakorló feladat: ${nEx} (${lv}-ben legalább ${MIN_EX[lv]}, lásd AUTHORING §3)`);
   }
-  if (isLesson && cur && m && !curIds.has(m[1])) issues.push(`az id nincs a tantervben: ${m[1]}`);
-  for (const lm of src.matchAll(/href="([^"#:]+\.html)(#[^"]*)?"/g)) {
-    const target = path.resolve(path.dirname(abs), lm[1]);
-    if (!fs.existsSync(target) && !curIds.has(path.basename(target, '.html'))) issues.push(`hibás link: ${lm[1]}`);
+  if (isLesson && cur && m && !curIds.has(m[1])) E('static', `az id nincs a tantervben: ${m[1]}`);
+
+  // ---- feladatok: data-key (állandó azonosító a „megoldva” állapothoz és a haladás átviteléhez) ----
+  // leckeszabály: a lessons/L*/ mappán kívüli fájlokra (tmp/…, lessons/_dev/…) nem vonatkozik
+  const exLabel = ex => `${ex.n}. feladat (${lineAt(src, ex.at)}. sor)`;
+  const keyed = H.exercises.filter(x => x.hasKey);
+  if (isLesson && nEx && !keyed.length) E('dataKey', `egyik feladatnak sincs data-key attribútuma (${nEx} feladat) – pótold: node tools/add-datakeys.mjs`, nEx);
+  else if (isLesson) {
+    const seen = new Map();
+    for (const ex of H.exercises) {
+      if (!ex.hasKey) { E('dataKey', `${exLabel(ex)}: nincs data-key (új feladat: a lecke eddigi legnagyobb kulcsa + 1)`); continue; }
+      if (!/^[1-9]\d*$/.test(ex.key) || +ex.key > MAX_KEY) { E('dataKey', `${exLabel(ex)}: hibás data-key="${ex.key}" (1–${MAX_KEY} közötti egész kell)`); continue; }
+      if (seen.has(ex.key)) E('dataKey', `${exLabel(ex)}: ismétlődő data-key="${ex.key}" (már ${az(seen.get(ex.key).n)} ${seen.get(ex.key).n}. feladaté)`);
+      else seen.set(ex.key, ex);
+    }
+  }
+  // ---- .check és ul.mc ----
+  for (const c of H.checks) {
+    const where = c.ex ? exLabel(c.ex) : `${lineAt(src, c.at)}. sor`;
+    if (c.answer == null || !c.answer.trim()) E('checkAnswer', `${where}: .check data-answer nélkül`);
+    else if (c.type !== 'text' && !/^\s*[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?\s*$/i.test(c.answer)) E('checkAnswer', `${where}: a .check data-answer értéke („${c.answer}”) nem ponttal írt szám – szöveges válaszhoz data-type="text" kell`);
+    if (c.tol != null && !/^\s*(\d+\.?\d*|\.\d+)(e[-+]?\d+)?\s*%?\s*$/i.test(c.tol)) E('checkAnswer', `${where}: a data-tol értéke („${c.tol}”) nem szám vagy százalék`);
+    if (!c.ex) E('outsideExercise', `${where}: .check feladaton (.exercise) kívül – a megoldott-állapot csak feladathoz kötődhet`);
+  }
+  for (const mc of H.mcs) {
+    const where = mc.ex ? exLabel(mc.ex) : `${lineAt(src, mc.at)}. sor`;
+    if (!mc.ex) E('outsideExercise', `${where}: ul.mc feladaton (.exercise) kívül`);
+    if (mc.correct !== 1 || mc.li < 2) E('mcSpec', `${where}: az ul.mc-ben ${mc.li} válasz és ${mc.correct} helyes (li data-correct) van – legalább 2 válasz és pontosan 1 helyes kell`);
+  }
+
+  // ---- linkek ----
+  const idsCache = new Map();
+  // egy fájl horgonyai: a forrásban lévő id-k + a futás közben generáltak (h2: s1…sN, feladat: f<data-key>)
+  const anchorsOf = (file, h) => {
+    if (idsCache.has(file)) return idsCache.get(file);
+    if (!h) { try { h = scanHtml(fs.readFileSync(file, 'utf8')); } catch { h = null; } }
+    const r = h && { ids: h.ids, h2: h.h2, nEx: h.exercises.length, keys: new Set(h.exercises.filter(x => x.hasKey).map(x => x.key)) };
+    idsCache.set(file, r); return r;
+  };
+  const anchorOk = (A, frag) => {
+    if (A.ids.has(frag)) return true;
+    let q;
+    if ((q = frag.match(/^s(\d+)$/))) return +q[1] >= 1 && +q[1] <= A.h2;
+    if ((q = frag.match(/^f(\d+)$/))) return A.keys.size ? A.keys.has(q[1]) : +q[1] >= 1 && +q[1] <= A.nEx;
+    return false;
+  };
+  const plannedSeen = new Set();
+  for (const lm of src.matchAll(/href="([^"#:]*)(?:#([^"]*))?"/g)) {
+    const [, file, frag] = lm;
+    if (!file && frag == null) continue;
+    if (file && !/\.html$/.test(file)) continue;
+    const target = file ? path.resolve(path.dirname(abs), file) : abs;
+    const tid = path.basename(target, '.html');
+    if (file && !fs.existsSync(target)) {
+      if (!curIds.has(tid)) E('static', `hibás link: ${file}`);
+      else if (avail && !avail.get(tid) && !plannedSeen.has(tid)) { plannedSeen.add(tid); Wn('plannedLink', `link még nem kész (planned) leckére: ${file}`); }
+      continue;
+    }
+    if (file && curIds.has(tid) && avail && !avail.get(tid) && !plannedSeen.has(tid)) { plannedSeen.add(tid); Wn('plannedLink', `link még nem kész (planned) leckére: ${file}`); }
+    if (frag) {
+      const A = anchorsOf(target, target === abs ? H : null);
+      if (A && !anchorOk(A, decodeURIComponent(frag))) E('brokenAnchor', `hibás horgony: ${file || ''}#${frag} – ${file ? 'a céloldalon' : 'az oldalon'} nincs id="${frag}"`);
+    }
   }
   const idc = {}; for (const im of src.matchAll(/\sid="([^"]+)"/g)) idc[im[1]] = (idc[im[1]] || 0) + 1;
-  for (const k in idc) if (idc[k] > 1) issues.push(`ismétlődő id="${k}"`);
-  for (const sm of src.matchAll(/Fig\.make\(\s*['"]#([^'"]+)['"]/g)) if (!idc[sm[1]]) issues.push(`Fig.make('#${sm[1]}'): nincs ilyen id`);
-  if (!/assets\/js\/fig\.js/.test(src) && /Fig\.make/.test(src)) issues.push('a fig.js nincs betöltve');
-  return issues;
+  for (const k in idc) if (idc[k] > 1) E('static', `ismétlődő id="${k}"`);
+  for (const sm of src.matchAll(/Fig\.make\(\s*['"]#([^'"]+)['"]/g)) if (!idc[sm[1]]) E('static', `Fig.make('#${sm[1]}'): nincs ilyen id`);
+  if (!/assets\/js\/fig\.js/.test(src) && /Fig\.make/.test(src)) E('static', 'a fig.js nincs betöltve');
+
+  // ---- elveszett backslash a TeX-ben (szövegben, data-label/data-unit attribútumban) ----
+  const texHits = [];
+  const texCheck = (tex, at) => {
+    const b = BARE.exec(stripText(tex));
+    if (b) texHits.push(`«${tex.replace(/\s+/g, ' ').trim().slice(0, 60)}» (${b[1] || b[2]}, ${lineAt(src, at)}. sor)`);
+  };
+  for (const seg of H.texts) { const t = decodeEnt(seg.t); for (const x of t.matchAll(TEXRE)) texCheck(x[1] ?? x[2] ?? x[3] ?? x[4], seg.at); }
+  for (const a of H.attrTex) texCheck(a.t, a.at);
+  if (texHits.length) Wn('texBackslash', `${texHits.length} képletben backslash nélküli TeX-parancs gyanúja (elveszett \\?): ` + texHits.slice(0, 6).join(', ') + (texHits.length > 6 ? ', …' : ''), texHits.length);
+
+  // ---- JS-stringben egyetlen backslash-sel írt TeX-parancs (a Fig.-hívások feliratai: '\\nu' kell, nem '\nu') ----
+  const jsHits = [];
+  const STR = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|'(?:[^'\\\n]|\\[\s\S])*'|"(?:[^"\\\n]|\\[\s\S])*"|`(?:[^`\\]|\\[\s\S])*`/g;
+  for (const sc of H.scripts) {
+    if (!/\bFig\b/.test(sc.code)) continue;
+    for (const x of sc.code.matchAll(STR)) {
+      const lit = x[0]; if (lit[0] === '/') continue;
+      if (lit[0] === '`' && /String\.raw\s*$/.test(sc.code.slice(Math.max(0, x.index - 12), x.index))) continue;
+      const body = lit.slice(1, -1);
+      for (let i = 0; i < body.length; i++) {
+        if (body[i] !== '\\') continue;
+        const n = body[i + 1];
+        if (n === '\\') { i++; continue; }
+        const w = (body.slice(i + 1).match(/^[a-zA-Z]+/) || [''])[0];
+        if (w && TEXCMD.has(w)) {
+          const esc = { n: 'sortöréssé', t: 'tabulátorrá', r: 'kocsivissza-jellé', f: 'lapdobássá', b: 'backspace-szé', v: 'függőleges tabulátorrá' }[n];
+          jsHits.push(`«${lit.slice(0, 50)}» (\\${w}: a JS ${esc ? 'a \\' + n + '-t ' + esc + ' alakítja' : 'elhagyja a backslash-t'}; \\\\${w} kell, ${lineAt(src, sc.at + x.index)}. sor)`);
+        }
+        i += Math.max(1, w.length);
+      }
+    }
+  }
+  if (jsHits.length) Wn('jsBackslash', `${jsHits.length} JS-stringben egyetlen backslash-sel írt TeX-parancs: ` + jsHits.slice(0, 6).join(', ') + (jsHits.length > 6 ? ', …' : ''), jsHits.length);
+
+  return { issues, warnings, info };
 }
 
 // csúszkaállásonkénti eredmények összevonása: ugyanaz a hiba több állásban → egy sor, az állások listájával
@@ -526,7 +744,8 @@ async function checkFile(browser, abs) {
   const rel = path.relative(root, abs);
   const isLesson = /^lessons\/L[1-5]\/[^/]+\.html$/.test(rel.split(path.sep).join('/'));
   const src = fs.readFileSync(abs, 'utf8');
-  const I = staticChecks(abs, src, isLesson).map(t => ({ k: 'static', t, n: 1 })), W = [];
+  const SC = staticChecks(abs, src, isLesson);
+  const I = SC.issues, W = SC.warnings, info = SC.info;
   const notes = [], shots = [];
   const addI = (k, t, n = 1) => { I.push({ k, t, n }); }, addW = (k, t, n = 1) => { W.push({ k, t, n }); };
   let words = null, nStates = 0;
@@ -572,6 +791,8 @@ async function checkFile(browser, abs) {
           if (res.brokenInline.length) addW('brokenInline', `${res.brokenInline.length} rövid szövegközi képletet mobilon kettévág a sortörés: ` + res.brokenInline.slice(0, 6).join(', ') + (res.brokenInline.length > 6 ? ', …' : ''), res.brokenInline.length);
         }
         res.controls.forEach(t => addW('controlLabel', `Csúszkafelirat csonkolódik (${M}): ` + t));
+        if (res.orphans.length) addW('orphanGlyph', `Képlet melletti rag/írásjel másik sorba tört (${M}): ${res.orphans.length}: ` + res.orphans.slice(0, 6).join(', ') + (res.orphans.length > 6 ? ', …' : ''), res.orphans.length);
+        if (mode === 'desktop' && res.defaultAria) { info.defaultAria = res.defaultAria; notes.push(`${res.defaultAria} ábra alapértelmezett „ábra” aria-labellel (Fig.make alt: … nélkül)`); }
         // ábrák csúszkaállásai
         const plans = await evalJSON(page, 'JSON.stringify(__fizchk.plans())');
         if (mode === 'desktop') {
@@ -653,7 +874,7 @@ async function checkFile(browser, abs) {
   const MI = merge(I), MW = merge(W);
   const counts = {}; for (const x of MI.concat(MW)) counts[x.k] = (counts[x.k] || 0) + x.n;
   const issues = MI.map(x => x.t), warnings = MW.map(x => x.t);
-  return { file: rel, ok: !issues.length, issues, warnings, shots, words, notes, counts, lesson: isLesson, shotDir: shots.length ? path.relative(root, outDir) : null };
+  return { file: rel, ok: !issues.length, issues, warnings, shots, words, notes, counts, info, lesson: isLesson, shotDir: shots.length ? path.relative(root, outDir) : null };
 }
 
 function report(r) {
@@ -698,9 +919,10 @@ const nBad = results.filter(r => !r.ok).length, nWarn = results.filter(r => r.wa
 if (!exit && nBad) exit = 1;
 if (JSONOUT) console.log(JSON.stringify(results, null, 1));
 else {
-  const tot = {}; results.forEach(r => { for (const k in r.counts) tot[k] = (tot[k] || 0) + r.counts[k]; });
+  const tot = {}, inf = {}; results.forEach(r => { for (const k in r.counts) tot[k] = (tot[k] || 0) + r.counts[k]; for (const k in r.info || {}) inf[k] = (inf[k] || 0) + r.info[k]; });
   console.log(`\n${results.length} fájl, ${nBad} hibás, ${nWarn} figyelmeztetéssel (${((Date.now() - t0) / 1000).toFixed(0)} s).` + (CHROME ? '' : ' (Chrome nem található: csak statikus ellenőrzés)')
     + (Object.keys(tot).length ? '\nTalálatok ellenőrzésenként: ' + Object.entries(tot).map(([k, v]) => `${k} ${v}`).join(', ') : '')
+    + (Object.keys(inf).length ? '\nTájékoztatás: ' + Object.entries(inf).map(([k, v]) => `${k} ${v}`).join(', ') : '')
     + `\nKilépési kód: ${exit} (${['nincs hiba', 'van hibás fájl', 'az ellenőrző nem tudott lefutni'][exit]})`);
 }
 process.exitCode = exit;

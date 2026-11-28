@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gőzök, fázisátalakulások, páratartalom</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// A lecke ábráinak közös segédfüggvényei
+window.GZ = (() => {
+  // a víz telített gőznyomása kPa-ban, a hőmérséklet °C-ban (IAPWS-IF97 telítési egyenlet, 0…374 °C)
+  const n = [0, 1167.0521452767, -724213.16703206, -17.073846940092, 12020.82470247, -3232555.0322333,
+             14.91510861353, -4823.2657361591, 405113.40542057, -0.23855557567849, 650.17534844798];
+  const ps = Tc => {
+    const T = Tc + 273.15, b = T + n[9] / (T - n[10]);
+    const A = b * b + n[1] * b + n[2], B = n[3] * b * b + n[4] * b + n[5], C = n[6] * b * b + n[7] * b + n[8];
+    return Math.pow(2 * C / (-B + Math.sqrt(B * B - 4 * A * C)), 4) * 1000;
+  };
+  // az a hőmérséklet (°C), amelyen a telített gőznyomás éppen p (kPa): forráspont, ill. harmatpont
+  const Tsat = p => { let lo = 0.01, hi = 370; for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (ps(m) < p) lo = m; else hi = m; } return (lo + hi) / 2; };
+  return { ps, Tsat };
+})();
+</script>
+</head>
+<body data-lesson="L3-hotan-03-gozok-fazisok">
+<article class="lesson">
+
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>Nyáron a hűtőből kivett üdítős üveg pillanatok alatt bepárásodik, télen a hideg ablaküveg belül csupa víz. Hajnalban köd ül a völgyekben, délutánra pedig a kék égen éles aljú gomolyfelhők sorakoznak, mind nagyjából ugyanabban a magasságban. A kuktában $120\,{}^\circ\mathrm{C}$-os a víz, a Mount Everesten viszont már kb. $70\,{}^\circ\mathrm{C}$-on forr. Az öngyújtóban a bután folyadék, a nitrogént viszont semmilyen nagy nyomással nem lehet szobahőmérsékleten cseppfolyósítani.</p>
+<p>Mindezek mögött ugyanaz a jelenség áll: a folyadék és a gőze közötti <strong>dinamikus egyensúly</strong>. Az <a href="../L1/L1-hotan-04-halmazallapot-valtozasok.html">L1-es leckében</a> megismerted a halmazállapot-változásokat, és láttad, hogy a forráspont függ a nyomástól. Az <a href="../L2/L2-hotan-02-gaztorvenyek.html">L2-ben</a> megtanultad a gáztörvényeket és a parciális nyomást, a <a href="../L2/L2-hotan-03-kinetikus-gazelmelet.html">kinetikus gázelméletben</a> pedig a nyomást a molekulák ütközéseiből számoltad ki. Most mindezt összekapcsoljuk. Kiderül, mi a telített gőz és miért nem követi Boyle törvényét. Megnézzük, mit mutat a fázisdiagram, és hogyan számolunk páratartalommal és harmatponttal.</p>
+</section>
+
+<section>
+<h2>Párolgás zárt edényben: dinamikus egyensúly</h2>
+<p>Tegyünk egy kevés vizet egy edénybe, szívjuk ki fölüle a levegőt, és zárjuk le. A felszín közeléből a leggyorsabb molekulák kiszakadnak a folyadékból: a víz <strong>párolog</strong>. Nyitott edényből ezek a molekulák elszállnának. A zárt edényben azonban a falakról visszapattannak, és előbb-utóbb ismét a folyadék felszínének ütköznek. Ilyenkor többnyire visszakerülnek a folyadékba: a gőz <strong>lecsapódik</strong>.</p>
+
+<figure class="fig" id="f-parolgas"><figcaption>1. ábra. Párolgás zárt, légmentes edényben (modellszimuláció). Alul a folyadék rezgő molekulái, fölötte a gőz. A <span style="color:var(--fig-red)">piros</span> molekula éppen most lépett ki a folyadékból, a <span style="color:var(--fig-green)">zöld</span> hamarosan visszatér és lecsapódik. A kilépés üteme a hőmérséklettől függ, a visszatérésé attól, hány gőzmolekula van. Indítsd el az animációt, és figyeld a számlálókat! A folyadék molekuláiból csak keveset rajzoltunk, az ő számuk a modellben nem fogy el.</figcaption></figure>
+<script>
+(() => {
+  const W = 10, Y0 = 2.2, H = 8, r = 0.17, TM = 60;
+  const a = Y0 + r, w = H - r - a;                      // a gőztér alja és magassága (a molekula középpontjára)
+  const refl = (u, a0, ww) => { const q = (((u - a0) % (2 * ww)) + 2 * ww) % (2 * ww); return q < ww ? a0 + q : a0 + 2 * ww - q; };
+  // három hőmérséklet: R a kilépések átlagos száma másodpercenként, s a sebességek szorzója
+  const LV = [{ R: 0.8, s: 1.0, seed: 7 }, { R: 2.0, s: 1.12, seed: 8 }, { R: 4.0, s: 1.25, seed: 9 }];
+  const SIM = LV.map(L => {
+    let s = L.seed;
+    const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    const out = []; let t = 0;
+    for (;;) {
+      t += -Math.log(1 - rnd()) / L.R; if (t > TM) break;
+      const vy = L.s * (1.2 + 1.2 * rnd()), vx = L.s * 1.6 * (2 * rnd() - 1);
+      let k = 1; while (rnd() < 0.3) k++;               // a felszínt elérő molekula 70%-a lecsapódik, 30%-a visszapattan
+      out.push({ t0: t, t1: t + k * 2 * w / vy, x0: r + (W - 2 * r) * rnd(), vx, vy });
+    }
+    return out;
+  });
+  const count = (S, t) => { let c = 0; for (const m of S) if (m.t0 <= t && t < m.t1) c++; return c; };
+  const DT = 0.1, NS = Math.round(TM / DT);
+  const CNT = SIM.map(S => Array.from({ length: NS + 1 }, (_, i) => count(S, i * DT)));
+  const NEQ = CNT.map(C => { let z = 0, c = 0; for (let i = 200; i <= NS; i++) { z += C[i]; c++; } return z / c; });
+  window.GZsim = { CNT, NEQ, DT, TM, count, SIM };
+  Fig.make('#f-parolgas', { alt: 'Párolgás és lecsapódás zárt edényben, animált részecskemodell', x: [-0.6, 10.6], y: [-2.5, 8.5], width: 460, share: 'egy',
+    params: { t: { min: 0, max: 60, value: 12, step: 0.05, label: 't', unit: 's', animate: true, speed: 2, format: v => Fig.huText(v, 1) },
+              T: { min: 1, max: 3, value: 2, step: 1, label: '\\text{hőmérséklet}', format: v => ['alacsony', 'közepes', 'magas'][v - 1] } } }, (f, p) => {
+    const S = SIM[p.T - 1], t = p.t;
+    f.rect([0, 0], W, Y0, { fill: 'blue', fillOpacity: 0.15, color: 'none' });
+    for (let i = 0; i < 19; i++) for (let j = 0; j < 4; j++) {
+      const x = 0.35 + i * 0.5 + (j % 2) * 0.24 + 0.05 * Math.sin(3.1 * t + i * 1.7 + j);
+      const y = 0.3 + j * 0.5 + 0.05 * Math.cos(2.7 * t + i + j * 2.3);
+      f.circle([x, y], r, { fill: 'blue', fillOpacity: 0.45, color: 'blue', width: 0.8 });
+    }
+    f.line([0, Y0], [W, Y0], { color: 'blue', width: 1.4 });
+    let out5 = 0, back5 = 0;
+    for (const m of S) {
+      if (m.t0 <= t && m.t0 > t - 5) out5++;
+      if (m.t1 <= t && m.t1 > t - 5) back5++;
+      if (!(m.t0 <= t && t < m.t1)) continue;
+      const d = t - m.t0, x = refl(m.x0 + m.vx * d, r, W - 2 * r), y = refl(a + m.vy * d, a, w);
+      const c = d < 1 ? 'red' : (m.t1 - t < 1 ? 'green' : 'blue');
+      f.circle([x, y], r, { fill: c, fillOpacity: 0.9, color: c, width: 0.8 });
+    }
+    f.polyline([[0, H], [0, 0], [W, 0], [W, H]], { width: 2.4 });
+    f.line([-0.3, H + 0.08], [W + 0.3, H + 0.08], { width: 5, color: 'gray' });
+    f.text([5, -0.75], '\\text{gőzmolekulák száma: } ' + count(S, t), { anchor: 'c', size: 15 });
+    f.text([5, -1.75], '\\text{az utolsó 5 s alatt: }' + out5 + '\\text{ kilépett, }' + back5 + '\\text{ visszatért}', { anchor: 'c', size: 15 });
+  });
+})();
+</script>
+
+<figure class="fig" id="f-gozszam"><figcaption>2. ábra. Az 1. ábra edényében lévő gőzmolekulák száma az idő függvényében (a csúszkák az 1. ábránál vannak). Eleinte gyorsan nő, aztán egy állandó érték, az egyensúlyi szám (<span style="color:var(--fig-red)">piros</span> szaggatott vonal) körül ingadozik. A halvány görbék a másik két hőmérséklethez tartoznak: melegebb folyadék fölött több gőz van egyensúlyban.</figcaption></figure>
+<script>
+Fig.make('#f-gozszam', { alt: 'A gőzmolekulák száma az idő függvényében', x: [-9, 67], y: [-8, 41.5], width: 560, height: 320, share: 'egy' }, (f, p) => {
+  const { CNT, NEQ, DT, TM } = GZsim, k = p.T - 1;
+  f.axes({ xticks: 10, yticks: 5, grid: true, xrange: [0, 64], yrange: [0, 38], ylabel: 'N_\\text{gőz}' });
+  f.text([64, 0], 't\\,(\\mathrm{s})', { anchor: 'nw', offset: 6, bg: true });
+  for (let j = 0; j < 3; j++) if (j !== k) {
+    const q = CNT[j].map((c, i) => [i * DT, c]);
+    f.polyline(q, { color: 'muted', width: 1, opacity: 0.45 });
+  }
+  const n = Math.round(p.t / DT), pts = CNT[k].slice(0, n + 1).map((c, i) => [i * DT, c]);
+  f.line([0, NEQ[k]], [TM, NEQ[k]], { color: 'red', dash: '6 4', width: 1.6 });
+  if (pts.length > 1) f.polyline(pts, { color: 'blue', width: 2.2 });
+  f.point([p.t, CNT[k][n]], { color: 'blue', r: 5 });
+  f.line([44, 40], [49, 40], { color: 'red', dash: '6 4', width: 1.6 });
+  f.text([49, 40], '\\text{egyensúly}', { anchor: 'e', size: 14, color: 'red', offset: 4 });
+});
+</script>
+
+<p>Az elején a gőztér üres, ezért csak kilépés van. Ahogy gyűlik a gőz, egyre több molekula ütközik a felszínnek, és egyre több tér vissza. A kilépés üteme közben nem változik, mert az csak a folyadéktól, főleg a hőmérsékletétől függ. Előbb-utóbb ugyanannyi molekula tér vissza, mint amennyi kilép: a gőz mennyisége ettől kezdve (az ingadozásoktól eltekintve) állandó.</p>
+
+<div class="box def" data-title="Dinamikus egyensúly, telített gőz">
+<p>Ha egy folyadék és a gőze között időegység alatt ugyanannyi molekula lép át mindkét irányban, a kettő <strong>dinamikus egyensúlyban</strong> van. Kívülről semmi nem változik, a molekulák szintjén viszont mindkét folyamat tovább folyik.</p>
+<p>A folyadékával dinamikus egyensúlyban lévő gőz a <strong>telített gőz</strong>, nyomása a <strong>telített gőznyomás</strong>, jele $p_\text{tel}$. Az ennél kisebb nyomású (ritkább) gőz a <strong>telítetlen gőz</strong>.</p>
+</div>
+
+<h3>Miért csak a hőmérséklettől függ a telített gőznyomás?</h3>
+<p>A <a href="../L2/L2-hotan-03-kinetikus-gazelmelet.html">kinetikus gázelméletben</a> láttad, hogy egy felületre időegység alatt becsapódó molekulák száma arányos a felület $A$ nagyságával, a molekulák $N/V$ számsűrűségével és az átlagos sebességükkel. A visszatérő (lecsapódó) molekulák száma ezért $\sim A\cdot (N/V)$. A kilépők száma is arányos a felülettel, és a hőmérséklettel meredeken nő: melegebb folyadékban sokkal több molekulának van elég energiája ahhoz, hogy kiszakadjon a többiek vonzásából. Az egyensúly feltétele:</p>
+$$\begin{aligned} \underbrace{A\cdot a(T)}_{\text{kilépők}} &= \underbrace{A\cdot b(T)\cdot \frac{N}{V}}_{\text{visszatérők}},\\ \left(\frac{N}{V}\right)_\text{tel} &= \frac{a(T)}{b(T)}. \end{aligned}$$
+<p>Itt $a$ és $b$ csak az anyagtól és a hőmérséklettől függ. Az $A$ kiesik, és a gőztér $V$ térfogata sem szerepel külön, csak a sűrűség. Mivel a gőz nyomása $p = (N/V)\,kT$ (a <a href="../L2/L2-hotan-03-kinetikus-gazelmelet.html">Boltzmann-állandóval</a>), a telített gőz nyomása és sűrűsége is <strong>csak az anyagi minőségtől és a hőmérséklettől függ</strong>. Nem függ attól, mekkora a felszín, mekkora az edény, mennyi folyadék van benne (ha van), és attól sem, van-e más gáz is a gőz mellett.</p>
+
+<div class="box law" data-title="A telített gőz tulajdonságai">
+<ul>
+<li>Adott anyag telített gőzének nyomása $p_\text{tel}(T)$ és sűrűsége $\rho_\text{tel}(T)$ csak a hőmérséklettől függ, és azzal meredeken nő.</li>
+<li>Ha a gőz mellett levegő is van, a gőz <a href="../L2/L2-hotan-02-gaztorvenyek.html">parciális nyomására</a> igaz ugyanez (Dalton törvénye: a keverék nyomása a parciális nyomások összege). A levegő csak lassítja az egyensúly beállását, mert a gőzmolekuláknak át kell „furakodniuk” a levegő molekulái között.</li>
+<li>A telítetlen gőz jó közelítéssel ideális gázként viselkedik: követi a $pV = nRT$ állapotegyenletet. A telített gőz is kielégíti a $pV = nRT$-t a pillanatnyi gőzmennyiségre (ezért számolhatjuk így $\rho_\text{tel}$-t), de összenyomáskor vagy melegítéskor az $n$ változik, ezért nem követi a Boyle- és a Gay-Lussac-törvényt.</li>
+</ul>
+</div>
+
+<p id="tabla">A víz telített gőznyomása és telített gőzének sűrűsége (ez utóbbit a $\rho = pM/(RT)$ összefüggésből számoltuk, $M = 18\unit{g/mol}$):</p>
+<table class="compact">
+<thead><tr><th>$T$ (°C)</th><th>$p_\text{tel}$ (kPa)</th><th>$\rho_\text{tel}$ (g/m³)</th><th>$T$ (°C)</th><th>$p_\text{tel}$ (kPa)</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>0,611</td><td>4,85</td><td>32</td><td>4,759</td></tr>
+<tr><td>5</td><td>0,873</td><td>6,80</td><td>35</td><td>5,629</td></tr>
+<tr><td>10</td><td>1,228</td><td>9,40</td><td>40</td><td>7,384</td></tr>
+<tr><td>12</td><td>1,403</td><td>10,66</td><td>50</td><td>12,35</td></tr>
+<tr><td>14</td><td>1,599</td><td>12,06</td><td>60</td><td>19,95</td></tr>
+<tr><td>16</td><td>1,819</td><td>13,63</td><td>70</td><td>31,20</td></tr>
+<tr><td>18</td><td>2,065</td><td>15,36</td><td>80</td><td>47,41</td></tr>
+<tr><td>20</td><td>2,339</td><td>17,28</td><td>90</td><td>70,18</td></tr>
+<tr><td>22</td><td>2,645</td><td>19,41</td><td>100</td><td>101,3</td></tr>
+<tr><td>24</td><td>2,986</td><td>21,77</td><td>110</td><td>143,4</td></tr>
+<tr><td>26</td><td>3,364</td><td>24,36</td><td>120</td><td>198,7</td></tr>
+<tr><td>28</td><td>3,783</td><td>27,21</td><td>150</td><td>476,2</td></tr>
+<tr><td>30</td><td>4,247</td><td>30,35</td><td>200</td><td>1555</td></tr>
+</tbody>
+</table>
+<p>Figyeld meg, milyen gyorsan nő: szobahőmérséklet körül $10\,{}^\circ\mathrm{C}$-onként nagyjából kétszeresére. $100\,{}^\circ\mathrm{C}$-on éppen a normál légnyomással ($101{,}3\unit{kPa}$) egyenlő: ez nem véletlen, a forrásról szóló szakaszban kiderül, miért.</p>
+</section>
+
+<section>
+<h2>A telített gőz nem követi Boyle törvényét</h2>
+<p>Zárjunk egy dugattyús hengerbe $1{,}0\unit{g}$ vizet, és tartsuk a hengert végig $100\,{}^\circ\mathrm{C}$-on. Mi történik, ha a dugattyúval lassan változtatjuk a térfogatot? Próbáld ki a 3. ábrán!</p>
+
+<figure class="fig" id="f-henger"><figcaption>3. ábra. $1{,}0\unit{g}$ víz és gőze egy $100\,{}^\circ\mathrm{C}$-on tartott dugattyús hengerben. A pontok száma a gőz tömegével arányos. A víz rétegét erősen nagyítva rajzoltuk: valójában csak kb. $1\unit{cm^3}$, a gőz térfogata mellett elhanyagolható. Változtasd a térfogatot, és figyeld a nyomást (4. ábra)!</figcaption></figure>
+<script>
+(() => {
+  const M = 18, R = 8.31, T = 373.15, PS = 101.3, mt = 1.0;
+  const Vs = mt / M * R * T / PS;                      // liter: ekkora térfogatban párolog el éppen az összes víz
+  let s = 99; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const DOTS = Array.from({ length: 60 }, () => [rnd(), rnd()]);
+  const state = V => V < Vs ? { p: PS, mg: mt * V / Vs } : { p: PS * Vs / V, mg: mt };
+  window.GZcyl = { Vs, PS, state, mt };
+  Fig.make('#f-henger', { alt: 'Víz és gőze dugattyús hengerben, állandó hőmérsékleten', x: [-0.3, 12.3], y: [-0.4, 8.2], width: 500, share: 'henger',
+    params: { V: { min: 0.3, max: 3.4, value: 2.4, step: 0.05, label: 'V', unit: 'l', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+    const st = state(p.V), mw = mt - st.mg;
+    const x0 = 1, x1 = 5, yb = 0.6, k = 1.6, hw = 1.0 * mw, yw = yb + hw, yt = yw + k * p.V;
+    f.rect([0.4, 0], 5.2, yb, { fill: 'red', fillOpacity: 0.25, color: 'fg', width: 1.2 });
+    f.rect([x0, yb], x1 - x0, hw, { fill: 'blue', fillOpacity: 0.5, color: 'none' });
+    f.rect([x0, yw], x1 - x0, yt - yw, { fill: 'blue', fillOpacity: 0.07, color: 'none' });
+    const nd = Math.round(DOTS.length * st.mg / mt);
+    for (let i = 0; i < nd; i++) {
+      const [u, v] = DOTS[i];
+      f.circle([x0 + 0.18 + u * (x1 - x0 - 0.36), yw + 0.15 + v * (yt - yw - 0.3)], 0.07, { fill: 'blue', color: 'blue', width: 0.5 });
+    }
+    f.polyline([[x0, 7.6], [x0, yb], [x1, yb], [x1, 7.6]], { width: 2.4 });
+    f.rect([x0 + 0.05, yt], x1 - x0 - 0.1, 0.3, { fill: 'gray', fillOpacity: 0.6, color: 'fg', width: 1.4 });
+    f.line([3, yt + 0.3], [3, 8.0], { width: 3, color: 'gray' });
+    f.text([6.3, 0.3], '100\\,{}^\\circ\\mathrm{C}\\text{-os termosztát}', { anchor: 'e', size: 14, color: 'red' });
+    const sat = p.V < Vs;
+    f.text([6.3, 6.9], 'p = ' + Fig.hu(st.p, 1) + '\\unit{kPa}', { anchor: 'e', size: 17 });
+    f.text([6.3, 6.0], 'm_\\text{gőz} = ' + Fig.hu(st.mg, 2) + '\\unit{g}', { anchor: 'e', size: 17, color: 'blue' });
+    f.text([6.3, 5.1], 'm_\\text{víz} = ' + Fig.hu(mw, 2) + '\\unit{g}', { anchor: 'e', size: 17, color: 'blue' });
+    f.text([6.3, 3.9], sat ? '\\text{telített gőz + víz}' : '\\text{telítetlen gőz}', { anchor: 'e', size: 16, color: sat ? 'blue' : 'red' });
+    f.text([6.3, 3.1], sat ? '\\text{(a nyomás állandó)}' : '\\text{(Boyle: } pV = \\text{áll.)}', { anchor: 'e', size: 14, color: 'muted' });
+  });
+})();
+</script>
+
+<figure class="fig" id="f-izoterma"><figcaption>4. ábra. A 3. ábra hengerében lévő gőz nyomása a térfogat függvényében, $100\,{}^\circ\mathrm{C}$-on. Kék: telített gőz (van még víz), piros: telítetlen gőz. A szaggatott görbe azt mutatja, mekkora volna a nyomás, ha a gőz összenyomáskor is Boyle törvényét követné. A folyadékág (csak víz, $V \approx 1\unit{cm^3}$) szinte a függőleges tengelyre esne, ezért nem rajzoltuk be.</figcaption></figure>
+<script>
+Fig.make('#f-izoterma', { alt: 'A gőz nyomása a térfogat függvényében 100 fokon', x: [-0.62, 4.3], y: [-42, 292], width: 520, height: 300, share: 'henger' }, (f, p) => {
+  const { Vs, PS, state } = GZcyl;
+  f.axes({ xticks: 0.5, yticks: 50, grid: true, xrange: [0, 3.8], yrange: [0, 275], ylabel: 'p\\,(\\mathrm{kPa})' });
+  f.text([3.8, 0], 'V\\,(\\mathrm{l})', { anchor: 'nw', offset: 6, bg: true });
+  f.plot(V => PS * Vs / V, { domain: [PS * Vs / 262, Vs], color: 'muted', dash: '6 4', width: 1.6 });
+  f.line([0.03, PS], [Vs, PS], { color: 'blue', width: 3 });
+  f.plot(V => PS * Vs / V, { domain: [Vs, 3.6], color: 'red', width: 3 });
+  f.line([Vs, 0], [Vs, PS], { color: 'muted', dash: '3 3', width: 1.2 });
+  f.point([Vs, PS], { color: 'fg', r: 3.5 });
+  f.text([0.95, PS], '\\text{telített gőz + víz}', { anchor: 's', size: 14, color: 'blue', offset: 6 });
+  f.text([2.95, 72], '\\text{telítetlen gőz}', { anchor: 'n', size: 14, color: 'red' });
+  f.text([0.78, 228], '\\text{Boyle szerint}', { anchor: 'e', size: 14, color: 'muted', offset: 8, bg: true });
+  const st = state(p.V);
+  f.point([p.V, st.p], { color: st.p < PS - 0.01 ? 'red' : 'blue', r: 6 });
+});
+</script>
+
+<p>Amíg a hengerben van víz, a gőz telített, és a nyomása végig $p_\text{tel}(100\,{}^\circ\mathrm{C}) = 101{,}3\unit{kPa}$, bárhogy mozgatjuk is a dugattyút. Összenyomáskor a gőz sűrűsége egy pillanatra megnőne, ezért több molekula csapódik le, mint amennyi kilép, amíg a sűrűség vissza nem áll. A gőz egy része tehát <strong>lecsapódik</strong>, a nyomás nem nő. Táguláskor fordítva: újabb víz párolog el. Ha az összes víz elpárolgott ($V \approx 1{,}70\unit{l}$), a gőz telítetlenné válik. Ettől kezdve a mennyisége már nem változik, ezért Boyle törvénye szerint viselkedik.</p>
+
+<div class="box example" data-title="Mennyi gőz csapódik le?">
+<p>A 3. ábra hengerében a térfogatot $2{,}4$ literről $0{,}6$ literre csökkentjük, a hőmérséklet végig $100\,{}^\circ\mathrm{C}$. Mekkora a gőz nyomása a két állapotban, és mennyi gőz csapódik le?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>Ha az $1{,}0\unit{g}$ víz mind gőz, akkor $n = 1/18\unit{mol}$, és $p_\text{tel}$ nyomáson a térfogata</p>
+$$\begin{aligned} V_\text{tel} &= \frac{nRT}{p_\text{tel}} = \frac{(1/18)\cdot 8{,}31\cdot 373{,}15}{101\,300}\unit{m^3}\\ &\approx 1{,}70\liter. \end{aligned}$$
+<p>A $2{,}4$ liter ennél több, tehát ott már minden víz elpárolgott, a gőz telítetlen: $p = 101{,}3\cdot 1{,}70/2{,}4 \approx 71{,}8\unit{kPa}$. A $0{,}6$ liter kevesebb $V_\text{tel}$-nél, ezért ott a gőz telített: $p = 101{,}3\unit{kPa}$, és a gőz tömege a térfogattal arányos: $m_\text{gőz} = 1{,}0\unit{g}\cdot 0{,}6/1{,}70 \approx 0{,}35\unit{g}$. Lecsapódott tehát kb. $0{,}65\unit{g}$. (Ha a gőz Boyle törvényét követné, a nyomás $4$-szeresére, kb. $287\unit{kPa}$-ra nőne.)</p>
+<p>Lecsapódáskor a gőz hőt ad le ($L_\text{f}\cdot\Delta m \approx 2256\unit{J/g}\cdot 0{,}65\unit{g} \approx 1{,}5\unit{kJ}$): ezt a termosztátnak kell elvezetnie, különben a henger felmelegedne.</p>
+</details>
+</div>
+
+<p>Ugyanígy a telített gőz a <a href="../L2/L2-hotan-02-gaztorvenyek.html">Gay-Lussac-törvényeket</a> sem követi. Ha egy zárt edényben vizet és telített gőzét $100\,{}^\circ\mathrm{C}$-ról $120\,{}^\circ\mathrm{C}$-ra melegítjük, egy ideális gáz nyomása csak $393/373 \approx 1{,}05$-szörösére nőne. A telített gőzé viszont $198{,}7/101{,}3 \approx 1{,}96$-szorosára nő, mert közben újabb víz párolog el. Ezen alapul a kukta.</p>
+</section>
+
+<section>
+<h2>Izotermák a p–V diagramon, a kritikus pont</h2>
+<p>A 4. ábrán a vízszintes szakasz bal vége ($V \approx 1\unit{cm^3}$, csak víz) szinte a tengelyen van, mert a folyadék több mint ezerszer sűrűbb a $100\,{}^\circ\mathrm{C}$-os gőznél. Ha tovább nyomnánk a dugattyút, a nyomás meredeken emelkedne: a folyadék alig összenyomható. Mi történik, ha ugyanezt a kísérletet egyre magasabb hőmérsékleten végezzük? Thomas Andrews 1869-ben szén-dioxiddal mérte ki: az 5. ábra ilyen izotermákat mutat.</p>
+
+<figure class="fig" id="f-andrews"><figcaption>5. ábra. Egy reális anyag izotermái a $p$–$V$ diagramon. A tengelyeken a nyomás és a térfogat a kritikus értékük ($p_K$, $V_K$) többszöröseként szerepel. A hőmérsékletet a szén-dioxidra számoltuk át ($T_K = 31\,{}^\circ\mathrm{C}$). A sárga „harang” alatt folyadék és telített gőz van együtt, itt az izoterma vízszintes. Csökkenő hőmérsékleten a vízszintes szakasz egyre hosszabb, $T_K$ fölött pedig eltűnik. A szaggatott görbe a kritikus izoterma ($T = T_K$): fölötte gáz, alatta (a haranggörbétől jobbra) telítetlen gőz van. A görbéket egy egyszerű reális gáz modellből (van der Waals-egyenlet, lásd L5) számoltuk. A modell csak minőségileg pontos: a görbék alakja jó, a számértékek csak tájékoztatók. A valódi szén-dioxid telített gőznyomása például $20\,{}^\circ\mathrm{C}$-on $5{,}7\unit{MPa} \approx 0{,}78\,p_K$, a modell $0{,}86\,p_K$-t ad.</figcaption></figure>
+<script>
+(() => {
+  const P = (v, t) => 8 * t / (3 * v - 1) - 3 / (v * v);          // nyomás p/p_K a V/V_K és a T/T_K függvényében
+  const F = (v, t) => 8 * t / 3 * Math.log(3 * v - 1) + 3 / v;     // P "primitív függvénye" v szerint (a terület számolásához)
+  const bis = (g, a, b) => { let ga = g(a); for (let i = 0; i < 60; i++) { const m = (a + b) / 2, gm = g(m); if (ga * gm <= 0) b = m; else { a = m; ga = gm; } } return (a + b) / 2; };
+  // a folyadék és a gőz együttélése: az a nyomás, amelynél a hullámos görbe alatti két terület egyenlő (Maxwell-szerkesztés)
+  const coex = t => {
+    const sp = v => 4 * t * v * v * v - (3 * v - 1) * (3 * v - 1);
+    const vmin = bis(sp, 0.34, 1), vmax = bis(sp, 1, 60);
+    const plo = Math.max(P(vmin, t), 1e-6), phi = P(vmax, t);
+    const roots = pp => [bis(v => P(v, t) - pp, 0.3334, vmin), bis(v => P(v, t) - pp, vmax, 400)];
+    const area = pp => { const [l, g] = roots(pp); return F(g, t) - F(l, t) - pp * (g - l); };
+    const pc = bis(area, plo, phi), [vl, vg] = roots(pc);
+    return { p: pc, vl, vg };
+  };
+  const YM = 1.75, XM = 4.7;
+  const iso = t => {
+    const c = t < 1 ? coex(t) : null, pts = [];
+    const v0 = bis(v => P(v, t) - YM, 0.3334, c ? c.vl : 2);
+    const add = (a, b) => { for (let i = 0; i <= 120; i++) { const v = a + (b - a) * i / 120; pts.push([v, P(v, t)]); } };
+    if (c) { add(v0, c.vl); pts.push([c.vg, c.p]); add(c.vg, XM); } else add(v0, XM);
+    return { pts, c };
+  };
+  const L = [], G = [];
+  for (let i = 0; i <= 50; i++) { const t = 0.6 + 0.3995 * Math.pow(i / 50, 0.6); const c = coex(t); L.push([c.vl, c.p]); G.push([c.vg, c.p]); }
+  // a „harang” a rajzterület jobb szélén levágva
+  const Gin = G.filter(q => q[0] <= XM), pR = Gin[0][1];
+  const edge = [...L, [1, 1], ...Gin.slice().reverse()];
+  const dome = [[L[0][0], 0], ...edge, [XM, pR], [XM, 0]];
+  const BG = [0.85, 0.9, 0.95, 1.05, 1.1].map(t => iso(t).pts), CRIT = iso(1).pts;
+  const TK = 304.15;
+  Fig.make('#f-andrews', { alt: 'Reális anyag izotermái a p–V diagramon a kritikus ponttal', x: [-0.5, 5.6], y: [-0.26, 1.98], width: 560, height: 380,
+    params: { T: { min: -15, max: 60, value: 15, step: 1, label: 'T', unit: '°C', format: v => Fig.huText(v, 0) } } }, (f, p) => {
+    const t = (p.T + 273.15) / TK;
+    f.polygon(dome, { fill: 'yellow', fillOpacity: 0.35, color: 'none' });
+    f.polyline(edge, { color: 'orange', width: 1.4 });
+    for (const q of BG) f.polyline(q, { color: 'muted', width: 1, opacity: 0.5 });
+    f.polyline(CRIT, { color: 'fg', width: 1.6, dash: '5 4' });
+    f.axes({ xticks: 1, yticks: 0.5, xrange: [0, 4.8], yrange: [0, 1.85], ylabel: 'p/p_K' });
+    f.text([4.8, 0], 'V/V_K', { anchor: 'e', offset: 8 });
+    const I = iso(t), col = t < 1 ? 'blue' : 'red';
+    f.polyline(I.pts, { color: col, width: 3 });
+    f.text(CRIT[CRIT.length - 1], 'T_K', { anchor: 'e', offset: 4, size: 14, bg: true });
+    f.point([1, 1], { color: 'fg', r: 4.5 });
+    f.text([1, 1], 'K', { anchor: 'ne', offset: 5, bg: true });
+    f.text([0.95, 1.45], '\\text{folyadék}', { anchor: 'c', size: 14, bg: true });
+    f.arrow([0.78, 1.37], [0.53, 1.12], { width: 1.4, head: 8 });
+    f.text([2.1, 0.5], '\\text{folyadék + telített gőz}', { anchor: 'c', size: 14, bg: true });
+    f.text([3.95, 0.92], '\\text{telítetlen gőz}', { anchor: 'c', size: 14, bg: true });
+    f.arrow([4.15, 0.84], [4.3, 0.45], { width: 1.4, head: 8 });
+    f.text([2.5, 1.3], '\\text{gáz } (T \\gt T_K)', { anchor: 'c', size: 14, bg: true });
+    f.text([2.9, 1.78], 'T = ' + Fig.hu(p.T, 0) + '\\,{}^\\circ\\mathrm{C},\\quad T/T_K = ' + Fig.hu(t, 3), { anchor: 'c', size: 15, color: col, bg: true });
+    if (I.c) f.text([2.9, 1.6], '\\text{vízszintes szakasz: } p_\\text{tel} = ' + Fig.hu(I.c.p, 2) + '\\,p_K', { anchor: 'c', size: 15, color: col, bg: true });
+    else f.text([2.9, 1.6], '\\text{nincs vízszintes szakasz}', { anchor: 'c', size: 15, color: col, bg: true });
+  });
+})();
+</script>
+
+<p>Alacsony hőmérsékleten az izotermának három része van. Jobbra a <strong>telítetlen gőz</strong> (közel hiperbola). Középen a vízszintes szakasz, ahol <strong>folyadék és telített gőz</strong> van együtt. Balra a meredek ág: itt már csak <strong>folyadék</strong> van. Melegebb izotermán a vízszintes szakasz rövidebb, mert a gőz sűrűbb, a folyadék pedig (a hőtágulás miatt) ritkább, a kettő sűrűsége közeledik egymáshoz. Egy bizonyos hőmérsékleten a szakasz egyetlen ponttá zsugorodik: ez a <strong>kritikus pont</strong> ($K$).</p>
+
+<div class="box def" data-title="Kritikus hőmérséklet, gőz és gáz">
+<p>A <strong>kritikus hőmérséklet</strong> ($T_K$) fölött az anyag semmilyen nagy nyomáson sem cseppfolyósítható: nincs vízszintes szakasz, a folyadék és a gőz nem különül el egymástól, nincs felszín közöttük. A kritikus pontban a folyadék és a gőz sűrűsége egyenlő. Az itt mért nyomás a <strong>kritikus nyomás</strong> ($p_K$).</p>
+<p>A légnemű anyagot $T_K$ alatt <strong>gőznek</strong> nevezzük (összenyomással cseppfolyósítható), $T_K$ fölött <strong>gáznak</strong>.</p>
+</div>
+
+<table class="compact">
+<thead><tr><th>anyag</th><th>$T_K$ (°C)</th><th>$p_K$ (MPa)</th></tr></thead>
+<tbody>
+<tr><td>hélium</td><td>−268</td><td>0,23</td></tr>
+<tr><td>nitrogén</td><td>−147</td><td>3,40</td></tr>
+<tr><td>oxigén</td><td>−119</td><td>5,04</td></tr>
+<tr><td>szén-dioxid</td><td>31,0</td><td>7,38</td></tr>
+<tr><td>propán</td><td>96,7</td><td>4,25</td></tr>
+<tr><td>bután</td><td>152</td><td>3,80</td></tr>
+<tr><td>víz</td><td>374</td><td>22,1</td></tr>
+</tbody>
+</table>
+
+<p>A levegő összetevői szobahőmérsékleten tehát <em>gázok</em>. A XIX. században ezért „permanens gázoknak” hitték őket, amíg ki nem derült, hogy előbb a kritikus hőmérsékletük alá kell hűteni őket. A propán és a bután viszont szobahőmérsékleten <em>gőz</em>. Egy öngyújtóban vagy gázpalackban folyadék van a telített gőzével együtt. A palack nyomása ezért (adott hőmérsékleten) állandó, bármennyi folyadék van még benne: $20\,{}^\circ\mathrm{C}$-on a butáné kb. $210\unit{kPa}$, a propáné kb. $840\unit{kPa}$, a szódapatronban lévő szén-dioxidé kb. $5{,}7\unit{MPa}$. A nyomásmérő tehát nem mutatja, mennyi gáz van még a palackban, ezért mérlegeléssel szokták ellenőrizni.</p>
+
+<h3>Reális gázok: az ideális gáz modelljének korlátai</h3>
+<p>Az <a href="../L2/L2-hotan-03-kinetikus-gazelmelet.html">ideális gáz modelljében</a> a molekulák pontszerűek, és ütközésen kívül nem hatnak egymásra. Ilyen gáz soha nem lehetne folyadékká: ha nincs vonzás, semmi sem tartja össze a molekulákat. A valódi (<strong>reális</strong>) gázok két dologban térnek el a modelltől.</p>
+<ul>
+<li><strong>Vonzás.</strong> A molekulák kis távolságon vonzzák egymást. A falhoz közeledő molekulát a többiek visszafelé húzzák, ezért kisebb lendülettel csapódik be: a nyomás kisebb, mint amit a $pV = nRT$ jósol. Ha a molekulák lassúak (alacsony hőmérséklet) és közel vannak egymáshoz (nagy sűrűség), a vonzás összetarthatja őket: ez a lecsapódás.</li>
+<li><strong>Saját térfogat.</strong> A molekuláknak van kiterjedése, így a mozgásukra kevesebb hely marad, mint az edény térfogata. Nagyon nagy sűrűségnél ez növeli a nyomást, és ezért olyan nehezen összenyomható a folyadék.</li>
+</ul>
+<p>Mindkét hatás akkor számít, ha a molekulák átlagos távolsága nem sokkal nagyobb a méretüknél, vagyis nagy nyomáson és a cseppfolyósodáshoz közeli hőmérsékleten. Normál körülmények között az eltérés kicsi: $1\unit{mol}$ szén-dioxid térfogata $0\,{}^\circ\mathrm{C}$-on és $101{,}3\unit{kPa}$-on $22{,}26\unit{dm^3}$ az ideális $22{,}4\unit{dm^3}$ helyett (kb. 0,7%-kal kisebb, a vonzás miatt). A nitrogénnél az eltérés még kisebb (kb. 0,05%). A telítetlen és – nem túl nagy nyomáson – a telített gőz is jól kezelhető ideális gázként (a pillanatnyi gőzmennyiségre $pV = nRT$), a folyadék és a kritikus pont közeli gőz viszont már nem. A reális gázok pontosabb állapotegyenletével (van der Waals-egyenlet) az L5-ös fázisátalakulási lecke foglalkozik.</p>
+</section>
+
+<section>
+<h2>Forrás és a forráspont magasságfüggése</h2>
+<p>Az <a href="../L1/L1-hotan-04-halmazallapot-valtozasok.html">L1-ben</a> láttad, hogy forráskor a folyadék belsejében gőzbuborékok keletkeznek. A buborékban a folyadékkal egyensúlyban lévő, tehát <em>telített</em> gőz van. A buborék csak akkor maradhat meg és nőhet, ha a gőz nyomása legalább akkora, mint a folyadék nyomása körülötte. Ez (a sekély folyadék csekély hidrosztatikai nyomását elhanyagolva) a folyadék fölötti külső nyomás.</p>
+<div class="box law" data-title="A forrás feltétele">
+<p>A folyadék akkor forr, amikor telített gőznyomása eléri a külső nyomást:</p>
+$$p_\text{tel}(T_\text{forr}) = p_\text{külső}.$$
+<p>A forráspont tehát az a hőmérséklet, amelyen a telített gőznyomás éppen a külső nyomással egyenlő. A <strong>normál forráspont</strong> a $101{,}3\unit{kPa}$-hoz tartozik: a víznél $100\,{}^\circ\mathrm{C}$.</p>
+</div>
+<p>Ezért egyenlő $p_\text{tel}(100\,{}^\circ\mathrm{C})$ a normál légnyomással: a <a href="../L1/L1-hotan-02-homerseklet-hotagulas.html">Celsius-skála</a> $100$ fokos alappontja éppen a víz normál légnyomáson mért forráspontja.</p>
+<p>A párolgás és a forrás közötti különbség is innen érthető. A szabad levegőn álló víz fölött a vízgőz parciális nyomása általában kisebb $p_\text{tel}$-nél: a víz a felszínén minden hőmérsékleten párolog, mert a gőz nem telített. Buborék a belsejében azonban csak akkor keletkezhet, ha $p_\text{tel}$ eléri a teljes külső nyomást, vagyis a levegő és a gőz parciális nyomásának összegét.</p>
+
+<figure class="fig" id="f-forras"><figcaption>6. ábra. A víz telített gőznyomása a hőmérséklet függvényében. A csúszkával a tengerszint feletti magasságot állíthatod. A szaggatott vonal az ottani légnyomást mutatja, ahol ez metszi a görbét, ott van a forráspont. A légnyomást a nemzetközi normál légkör modelljéből számoltuk, a valódi érték az időjárástól függően néhány kPa-lal eltérhet. A kukta pontja: kb. $200\unit{kPa}$ abszolút nyomás, $120\,{}^\circ\mathrm{C}$. (A hőmérséklet-tengely $50\,{}^\circ\mathrm{C}$-nál kezdődik.)</figcaption></figure>
+<script>
+Fig.make('#f-forras', { alt: 'A víz telített gőznyomása és a forráspont a magasság függvényében', x: [39, 134], y: [-40, 236], width: 560, height: 340,
+  params: { h: { min: 0, max: 9000, value: 3000, step: 100, label: 'h', unit: 'm', format: v => Fig.huText(v, 0) } } }, (f, p) => {
+  const ph = h => 101.325 * Math.pow(1 - 2.25577e-5 * h, 5.25588);
+  f.axes({ origin: [50, 0], xrange: [50, 128], yrange: [0, 226], xticks: 10, yticks: 50, grid: true, zeroTick: 'x', originLabel: false, ylabel: 'p\\,(\\mathrm{kPa})' });
+  f.text([128, 0], 'T\\,({}^\\circ\\mathrm{C})', { anchor: 'nw', offset: 6, bg: true });
+  f.plot(GZ.ps, { domain: [50, 123.4], color: 'blue', width: 2.8 });
+  const marks = [[8849, '\\text{Everest}'], [4808, '\\text{Mont Blanc}'], [0, '\\text{tengerszint}']];
+  const P = ph(p.h), T = GZ.Tsat(P);
+  f.line([50, P], [T, P], { color: 'orange', width: 1.6, dash: '6 4' });
+  f.line([T, 0], [T, P], { color: 'orange', width: 1.6, dash: '6 4' });
+  f.point([T, P], { r: 6.5, color: 'orange' });
+  for (const [h, name] of marks) { const q = ph(h), x = GZ.Tsat(q); f.point([x, q], { r: 4, color: 'fg' }); f.text([x, q], name, { anchor: 'se', offset: 5, size: 14, bg: true }); }
+  f.point([120.2, 200], { r: 4, color: 'fg' }); f.text([120.2, 200], '\\text{kukta}', { anchor: 'w', offset: 7, size: 14, bg: true });
+  f.text([55, 196], 'h = ' + Fig.hu(p.h, 0) + '\\unit{m}\\text{:}\\quad p \\approx ' + Fig.hu(P, 1) + '\\unit{kPa}', { anchor: 'e', size: 16, bg: true });
+  f.text([55, 172], '\\text{forráspont: } ' + Fig.hu(T, 1) + '\\,{}^\\circ\\mathrm{C}', { anchor: 'e', size: 16, color: 'orange', bg: true });
+});
+</script>
+
+<div class="box example" data-title="Teafőzés a hegyen">
+<p>Egy $3000\unit{m}$ magasan lévő menedékházban a légnyomás kb. $70\unit{kPa}$. Hány fokon forr ott a víz? Mekkora a túlnyomás abban a kuktában, amelyben a víz $120\,{}^\circ\mathrm{C}$-on forr a tengerszinten?</p>
+<p><strong>Megoldás.</strong> A <a href="#tabla">táblázat</a> szerint $p_\text{tel}(90\,{}^\circ\mathrm{C}) = 70{,}18\unit{kPa}$, így a víz kb. $90\,{}^\circ\mathrm{C}$-on forr. A $120\,{}^\circ\mathrm{C}$-os forráshoz a kukta belsejében $p_\text{tel}(120\,{}^\circ\mathrm{C}) = 198{,}7\unit{kPa}$ kell. A $101{,}3\unit{kPa}$-os külső nyomáshoz képest ez kb. $97\unit{kPa}$ túlnyomás, vagyis a kukta szelepe kb. egy atmoszféra túlnyomásra van beállítva.</p>
+</div>
+<p>Hasznos ökölszabály: alacsony hegyekben a forráspont kb. $300\unit{m}$-enként csökken $1\,{}^\circ\mathrm{C}$-kal. A Kékesen ($1014\unit{m}$) kb. $96{,}6\,{}^\circ\mathrm{C}$-on forr a víz.</p>
+<div class="box warn"><p><strong>„A forrásban lévő víz mindig $100\,{}^\circ\mathrm{C}$-os.”</strong> Csak $101{,}3\unit{kPa}$ külső nyomáson. A forráspont nem anyagi állandó, hanem a $p_\text{tel}(T)$ görbe egy pontja. Erősebb fűtéstől a forrásban lévő víz nem lesz melegebb, csak gyorsabban forr el, mert a hőmérsékletét a külső nyomás szabja meg.</p></div>
+</section>
+
+<section>
+<h2>A víz fázisdiagramja</h2>
+<p>A telített gőznyomás görbéje a $p$–$T$ síkon két tartományt választ el: fölötte (nagyobb nyomáson) a víz folyadék, alatta gőz. Hasonló görbe választja el a jeget a víztől (olvadásgörbe), és a jeget a gőztől (szublimációs görbe). A három görbe együtt a <strong>fázisdiagram</strong>: megmutatja, adott nyomáson és hőmérsékleten melyik halmazállapot (fázis) stabil, és a görbéken melyik kettő lehet egyensúlyban egymással.</p>
+
+<figure class="fig" id="f-fazis" data-states='[{"u":0},{"u":1},{"u":2},{"u":3},{"u":4}]'><figcaption>7. ábra. A víz fázisdiagramja (vázlat, nem méretarányos; a valóságban a nyomások sok nagyságrendet fognak át). $H$: hármaspont, $K$: kritikus pont. A $T_K$-nál húzott szaggatott vonaltól jobbra, $p_K$ alatt a légnemű víz már gáz (nem gőz). Kék: gőznyomásgörbe, zöldeskék: olvadásgörbe, lila: szublimációs görbe. A csúszkával négy folyamatot nézhetsz meg: 1. jég melegítése normál légnyomáson; 2. jég melegítése a hármaspont nyomásánál kisebb nyomáson; 3. $0\,{}^\circ\mathrm{C}$-nál kicsit hidegebb jég összenyomása; 4. gőzből folyadék a kritikus pont megkerülésével.</figcaption></figure>
+<script>
+Fig.make('#f-fazis', { alt: 'A víz fázisdiagramja hármasponttal és kritikus ponttal', x: [-2.3, 12.2], y: [-1.5, 8.6], width: 580,
+  params: { u: { min: 0, max: 4, value: 1, step: 1, label: '\\text{folyamat}', format: v => v === 0 ? '–' : v + '.' } } }, (f, p) => {
+  const Hx = 3.2, Hy = 2.4, Kx = 9.4, Ky = 6.4, P0 = 3.6;
+  const vap = s => [Hx + (Kx - Hx) * s, Hy + (Ky - Hy) * (0.25 * s + 0.75 * s * s)];
+  const sub = x => 0.8 + 1.6 * Math.pow((x - 0.8) / (Hx - 0.8), 2);
+  const mel = y => Hx - 0.8 * (y - Hy) / 5.6;
+  const V = [], S = [], Mc = [];
+  for (let i = 0; i <= 60; i++) V.push(vap(i / 60));
+  for (let i = 0; i <= 40; i++) { const x = 0.8 + (Hx - 0.8) * i / 40; S.push([x, sub(x)]); }
+  for (let i = 0; i <= 20; i++) { const y = Hy + (8.0 - Hy) * i / 20; Mc.push([mel(y), y]); }
+  // a 101,3 kPa-hoz tartozó olvadás- és forráspont
+  const xm = mel(P0), sb = (-0.25 + Math.sqrt(0.0625 + 3 * (P0 - Hy) / (Ky - Hy))) / 1.5, xb = vap(sb)[0];
+  f.polygon([[0.4, 0.8], ...S, ...Mc, [0.4, 8.0]], { fill: 'blue', fillOpacity: 0.10, color: 'none' });
+  f.polygon([...Mc.slice().reverse(), ...V, [Kx, 8.0]], { fill: 'teal', fillOpacity: 0.10, color: 'none' });
+  f.line([Kx, Ky], [Kx, 8.0], { color: 'muted', dash: '4 4', width: 1.2 });
+  f.line([Kx, Ky], [11.6, Ky], { color: 'muted', dash: '4 4', width: 1.2 });
+  f.line([0.4, 0.4], [11.8, 0.4], { width: 1.6 }); f.line([0.4, 0.4], [0.4, 8.3], { width: 1.6 });
+  f.arrow([11.4, 0.4], [11.9, 0.4], { width: 1.6 }); f.arrow([0.4, 7.9], [0.4, 8.45], { width: 1.6 });
+  f.text([11.9, 0.4], 'T', { anchor: 'n', offset: 6 });
+  f.text([0.4, 8.45], 'p', { anchor: 'e', offset: 6 });
+  f.polyline(S, { color: 'purple', width: 2.6 }); f.polyline(V, { color: 'blue', width: 2.6 }); f.polyline(Mc, { color: 'teal', width: 2.6 });
+  f.line([0.4, P0], [11.5, P0], { color: 'muted', dash: '2 4', width: 1.2 });
+  f.line([0.4, Hy], [Hx, Hy], { color: 'muted', dash: '2 4', width: 1.2 });
+  f.line([0.4, Ky], [Kx, Ky], { color: 'muted', dash: '2 4', width: 1.2 });
+  f.line([Hx, 0.4], [Hx, 0.62], { width: 1.4 });
+  f.line([xb, 0.4], [xb, P0], { color: 'muted', dash: '2 4', width: 1.2 });
+  f.line([Kx, 0.4], [Kx, Ky], { color: 'muted', dash: '2 4', width: 1.2 });
+  f.text([0.4, Hy], '611\\unit{Pa}', { anchor: 'w', offset: 6, size: 13 });
+  f.text([0.4, P0], '101{,}3\\unit{kPa}', { anchor: 'w', offset: 6, size: 13 });
+  f.text([0.4, Ky], '22{,}1\\unit{MPa}', { anchor: 'w', offset: 6, size: 13 });
+  f.text([Hx, 0.4], '0{,}01', { anchor: 's', offset: 6, size: 13 });
+  f.text([xb, 0.4], '100', { anchor: 's', offset: 6, size: 13 });
+  f.text([Kx, 0.4], '374\\,{}^\\circ\\mathrm{C}', { anchor: 's', offset: 6, size: 13 });
+  f.point([Hx, Hy], { r: 4.5 }); f.text([Hx, Hy], 'H', { anchor: 'se', offset: 4 });
+  f.point([Kx, Ky], { r: 4.5 }); f.text([Kx, Ky], 'K', { anchor: 'se', offset: 4 });
+  f.text([1.6, 5.0], '\\text{jég}', { anchor: 'c', size: 16 });
+  f.text([5.0, 5.5], '\\text{víz}', { anchor: 'c', size: 16 });
+  f.text([7.6, 1.5], '\\text{gőz}', { anchor: 'c', size: 16 });
+  f.text([10.4, 4.6], '\\text{gáz}', { anchor: 'c', size: 13, color: 'muted' });
+  f.text([10.1, 7.3], '\\text{szuper-}', { anchor: 'c', size: 13, color: 'muted' });
+  f.text([10.1, 6.85], '\\text{kritikus}', { anchor: 'c', size: 13, color: 'muted' });
+  f.text([4.4, 7.95], '\\text{olvadásgörbe}', { anchor: 'c', size: 13, color: 'teal' });
+  f.text([6.95, 4.75], '\\text{gőznyomásgörbe}', { anchor: 'c', size: 13, color: 'blue', rotate: 33 });
+  const A = { color: 'red', width: 3, head: 13 };
+  const desc = ['', '\\text{1. olvadás } 0\\,{}^\\circ\\mathrm{C}\\text{-on, forrás } 100\\,{}^\\circ\\mathrm{C}\\text{-on}',
+    '\\text{2. a jég megolvadás nélkül szublimál}', '\\text{3. a jég nagy nyomáson megolvad}', '\\text{4. gőzből folyadék, forrás és lecsapódás nélkül}'];
+  if (p.u === 1) { f.arrow([1.2, P0], [10.8, P0], A); f.point([xm, P0], { color: 'red', r: 5 }); f.point([xb, P0], { color: 'red', r: 5 }); }
+  if (p.u === 2) { const y = 1.5, x = 0.8 + (Hx - 0.8) * Math.sqrt((y - 0.8) / 1.6); f.arrow([1.2, y], [5.4, y], A); f.point([x, y], { color: 'red', r: 5 }); }
+  if (p.u === 3) { const x = 2.75; f.arrow([x, P0], [x, 7.6], A); f.point([x, Hy + (Hx - x) * 5.6 / 0.8], { color: 'red', r: 5 }); }
+  if (p.u === 4) { f.polyline([[7.4, 2.9], [11.4, 2.9], [11.4, 7.6]], { color: 'red', width: 3 }); f.arrow([11.4, 7.6], [6.2, 7.6], A); }
+  if (p.u > 0) f.text([5.6, -0.65], desc[p.u], { anchor: 'c', size: 14, color: 'red' });
+});
+</script>
+
+<ul>
+<li><strong>Gőznyomásgörbe</strong> ($H$-tól $K$-ig): ez a $p_\text{tel}(T)$ görbe, a 6. ábra görbéje. Rajta víz és telített gőz van egyensúlyban; ha a külső nyomás ezen a görbén van, a víz forr. A kritikus pontban véget ér. Ott a folyadék és a gőz különbsége megszűnik, $T_K$ és $p_K$ fölött az anyag <strong>szuperkritikus fluidum</strong>. (Ilyen szuperkritikus szén-dioxiddal vonják ki például a koffeint a kávéból.)</li>
+<li><strong>Szublimációs görbe</strong>: a jég és a vízgőz egyensúlya. A hármaspont alatti nyomáson a jég melegítéskor nem olvad meg, hanem közvetlenül gőzzé válik (2. folyamat). Ezen alapul a <strong>fagyasztva szárítás</strong> (liofilizálás): a fagyasztott ételből vagy gyógyszerből vákuumban szublimál el a víz.</li>
+<li><strong>Olvadásgörbe</strong>: a jég és a víz egyensúlya. Szinte függőleges, a víznél ráadásul kissé <em>balra</em> dől: nagyobb nyomáson alacsonyabb az olvadáspont. Ez a víz <a href="../L1/L1-hotan-02-homerseklet-hotagulas.html">rendellenes viselkedésével</a> függ össze: a jég kisebb sűrűségű, mint a víz, így az összenyomás az olvadásnak kedvez (3. folyamat). A hatás azonban kicsi: kb. $13{,}5\unit{MPa}$ (kb. 135-szörös légnyomás) kell $1\,{}^\circ\mathrm{C}$ csökkenéshez.</li>
+<li>A <strong>hármaspont</strong> ($H$) az egyetlen állapot, amelyben jég, víz és vízgőz egyszerre lehet egyensúlyban: $T = 0{,}01\,{}^\circ\mathrm{C} = 273{,}16\unit{K}$, $p = 611{,}7\unit{Pa}$. Mivel pontosan reprodukálható, 2019-ig ezzel definiálták a kelvint.</li>
+</ul>
+<p>A 4. folyamat azt mutatja, hogy a gőz a kritikus pont megkerülésével folyamatosan, buborékok és cseppek, felszín és ugrásszerű változás nélkül is folyadékká alakítható. A folyadék és a gőz tehát nem két teljesen különböző dolog: ugyanannak a „fluidumnak” két, a gőznyomásgörbe két oldalán lévő állapota.</p>
+
+<div class="box warn"><p><strong>„A korcsolya azért csúszik, mert a nyomás alatt megolvad a jég.”</strong> Egy $70\unit{kg}$-os ember súlya kb. $6\unit{cm^2}$-es élfelületen kb. $1{,}2\unit{MPa}$ nyomást ad, ez az olvadáspontot csak kb. $0{,}1\,{}^\circ\mathrm{C}$-kal csökkenti. $-10\,{}^\circ\mathrm{C}$-os jégen tehát a nyomás biztosan nem olvasztja meg a jeget. A csúszásban a súrlódási hő és a jég felszínén mindig jelen lévő vékony, folyadékszerű réteg játszik szerepet.</p></div>
+
+<figure class="fig" id="f-co2"><figcaption>8. ábra. A szén-dioxid fázisdiagramja (vázlat). A hármaspontja $518\unit{kPa}$-on van, a normál légnyomás fölött, ezért légköri nyomáson folyékony szén-dioxid nem létezik. A „szárazjég” $-78{,}5\,{}^\circ\mathrm{C}$-on közvetlenül gőzzé (légneművé) szublimál. A $T_K = 31\,{}^\circ\mathrm{C}$-tól jobbra, $p_K$ alatt gáz van. Az olvadásgörbe – a legtöbb anyaghoz hasonlóan, a víztől eltérően – jobbra dől.</figcaption></figure>
+<script>
+Fig.make('#f-co2', { alt: 'A szén-dioxid fázisdiagramja', x: [-2.4, 12.2], y: [-0.9, 8.6], width: 520 }, f => {
+  const Hx = 6.0, Hy = 3.4, Kx = 10.0, Ky = 6.6, P0 = 1.6;
+  const vap = s => [Hx + (Kx - Hx) * s, Hy + (Ky - Hy) * (0.3 * s + 0.7 * s * s)];
+  const sub = x => 0.8 + 2.6 * Math.pow((x - 0.9) / (Hx - 0.9), 2);
+  const V = [], S = [], Mc = [];
+  for (let i = 0; i <= 60; i++) V.push(vap(i / 60));
+  for (let i = 0; i <= 40; i++) { const x = 0.9 + (Hx - 0.9) * i / 40; S.push([x, sub(x)]); }
+  for (let i = 0; i <= 20; i++) { const y = Hy + (8.0 - Hy) * i / 20; Mc.push([Hx + 0.6 * (y - Hy) / 4.6, y]); }
+  const xs = 0.9 + (Hx - 0.9) * Math.sqrt((P0 - 0.8) / 2.6);
+  f.line([0.4, 0.4], [11.8, 0.4], { width: 1.6 }); f.line([0.4, 0.4], [0.4, 8.3], { width: 1.6 });
+  f.arrow([11.4, 0.4], [11.9, 0.4], { width: 1.6 }); f.arrow([0.4, 7.9], [0.4, 8.45], { width: 1.6 });
+  f.text([11.9, 0.4], 'T', { anchor: 'n', offset: 6 });
+  f.text([0.4, 8.45], 'p', { anchor: 'e', offset: 6 });
+  f.line([0.4, P0], [11.5, P0], { color: 'red', dash: '6 4', width: 1.6 });
+  for (const [x, y] of [[Hx, Hy], [Kx, Ky]]) { f.line([0.4, y], [x, y], { color: 'muted', dash: '2 4', width: 1.2 }); f.line([x, 0.4], [x, y], { color: 'muted', dash: '2 4', width: 1.2 }); }
+  f.line([xs, 0.4], [xs, P0], { color: 'muted', dash: '2 4', width: 1.2 });
+  f.polyline(S, { color: 'purple', width: 2.6 }); f.polyline(V, { color: 'blue', width: 2.6 }); f.polyline(Mc, { color: 'teal', width: 2.6 });
+  f.text([0.4, P0], '101\\unit{kPa}', { anchor: 'w', offset: 6, size: 13, color: 'red' });
+  f.text([0.4, Hy], '518\\unit{kPa}', { anchor: 'w', offset: 6, size: 13 });
+  f.text([0.4, Ky], '7{,}38\\unit{MPa}', { anchor: 'w', offset: 6, size: 13 });
+  f.text([xs, 0.4], Fig.hu(-78.5, 1), { anchor: 's', offset: 6, size: 13 });
+  f.text([Hx, 0.4], Fig.hu(-56.6, 1), { anchor: 's', offset: 6, size: 13 });
+  f.text([Kx, 0.4], '31\\,{}^\\circ\\mathrm{C}', { anchor: 's', offset: 6, size: 13 });
+  f.point([Hx, Hy], { r: 4.5 }); f.text([Hx, Hy], 'H', { anchor: 'se', offset: 4 });
+  f.point([Kx, Ky], { r: 4.5 }); f.text([Kx, Ky], 'K', { anchor: 'se', offset: 4 });
+  f.point([xs, P0], { r: 5, color: 'red' });
+  f.text([2.4, 6.0], '\\text{szilárd}', { anchor: 'c', size: 16 });
+  f.text([2.4, 5.4], '\\text{(szárazjég)}', { anchor: 'c', size: 13, color: 'muted' });
+  f.text([8.1, 7.4], '\\text{folyadék}', { anchor: 'c', size: 16 });
+  f.text([8.0, 0.95], '\\text{gőz}', { anchor: 'c', size: 16 });
+  f.text([11.0, 2.6], '\\text{gáz}', { anchor: 'c', size: 13, color: 'muted' });
+});
+</script>
+</section>
+
+<section>
+<h2>Páratartalom és harmatpont</h2>
+<p>A levegő mindig tartalmaz valamennyi vízgőzt. A <a href="../L2/L2-hotan-02-gaztorvenyek.html">Dalton-törvény</a> szerint a nedves levegő nyomása a száraz levegő és a vízgőz parciális nyomásának összege: $p = p_\text{levegő} + p_g$. A vízgőz a levegőben ugyanúgy viselkedik, mintha egyedül volna: ha a parciális nyomása eléri az adott hőmérséklethez tartozó $p_\text{tel}$-t, a gőz telített, és a további gőz lecsapódik.</p>
+
+<div class="box def" data-title="Abszolút és relatív páratartalom">
+<p>Az <strong>abszolút páratartalom</strong> az $1\unit{m^3}$ levegőben lévő vízgőz tömege, vagyis a vízgőz sűrűsége: $\rho_g$, mértékegysége $\mathrm{g/m^3}$. A vízgőz parciális nyomásával az állapotegyenlet köti össze: $\rho_g = \dfrac{p_g M}{RT}$.</p>
+<p>A <strong>relatív páratartalom</strong> megmutatja, hogy a vízgőz parciális nyomása hányad része az adott hőmérsékletű telített gőz nyomásának:</p>
+$$\varphi = \frac{p_g}{p_\text{tel}(T)} = \frac{\rho_g}{\rho_\text{tel}(T)}.$$
+<p>(A két arány egyenlő, mert azonos hőmérsékleten a gőz sűrűsége arányos a nyomásával.) Általában százalékban adjuk meg: $\varphi = 100\%$ esetén a levegő telített.</p>
+</div>
+
+<p>Ha a levegőt állandó nyomáson hűtjük (ez történik a hideg pohár mellett vagy éjszaka a talaj fölött), az összetétele és ezzel a vízgőz parciális nyomása nem változik. A $p_\text{tel}(T)$ viszont csökken, így $\varphi$ nő. Egy bizonyos hőmérsékleten $p_\text{tel}$ éppen $p_g$-re csökken: a gőz telítetté válik, és ha tovább hűl a levegő, megkezdődik a lecsapódás.</p>
+
+<div class="box def" data-title="Harmatpont">
+<p>A <strong>harmatpont</strong> ($T_\text{harmat}$) az a hőmérséklet, amelyre a levegőt állandó nyomáson lehűtve a benne lévő vízgőz telítetté válik:</p>
+$$p_\text{tel}(T_\text{harmat}) = p_g.$$
+<p>Az ennél hidegebb felületeken a gőz lecsapódik (harmat, pára), $0\,{}^\circ\mathrm{C}$ alatt közvetlenül jéggé (dér, zúzmara).</p>
+</div>
+
+<figure class="fig" id="f-harmat"><figcaption>9. ábra. A harmatpont leolvasása. A kék görbe a víz telített gőznyomása. Az $A$ pont a levegő állapota: hőmérséklete $T$, a vízgőz parciális nyomása $p_g = \varphi\cdot p_\text{tel}(T)$. Állandó nyomáson hűtve a levegőt a pont vízszintesen balra halad (piros nyíl), és ahol eléri a görbét, ott van a harmatpont. Az üres kör a $p_\text{tel}(T)$ érték: az $A$ pont magassága ennek $\varphi$-szerese. A görbe fölötti tartományban a gőz már lecsapódna.</figcaption></figure>
+<script>
+Fig.make('#f-harmat', { alt: 'A harmatpont leolvasása a telített gőznyomás görbéjéről', x: [-5.2, 40.5], y: [-1.05, 7.1], width: 560, height: 360,
+  params: { T: { min: 5, max: 35, value: 22, step: 1, label: 'T', unit: '°C' },
+            phi: { min: 10, max: 100, value: 50, step: 5, label: '\\varphi', unit: '%' } } }, (f, p) => {
+  const ps = GZ.ps(p.T), pg = p.phi / 100 * ps, ok = pg > 0.6112, Th = ok ? GZ.Tsat(pg) : 0;
+  const C = []; for (let i = 0; i <= 80; i++) { const T = 36.3 * i / 80; C.push([T, GZ.ps(T)]); }
+  f.polygon([[0, 0], ...C, [36.3, 0]], { fill: 'green', fillOpacity: 0.07, color: 'none' });
+  f.axes({ xticks: 5, yticks: 1, grid: true, xrange: [0, 38], yrange: [0, 6.35], ylabel: 'p\\,(\\mathrm{kPa})' });
+  f.text([38, 0], 'T\\,({}^\\circ\\mathrm{C})', { anchor: 'nw', offset: 6, bg: true });
+  f.polyline(C, { color: 'blue', width: 2.8 });
+  f.text([30, GZ.ps(30)], 'p_\\text{tel}(T)', { anchor: 'nw', offset: 6, color: 'blue', bg: true });
+  f.text([31, 1.0], '\\text{telítetlen}', { anchor: 'c', size: 14, color: 'green', bg: true });
+  f.text([9, 3.2], '\\text{lecsapódás}', { anchor: 'c', size: 14, color: 'muted', bg: true });
+  f.line([p.T, pg], [p.T, ps], { color: 'muted', dash: '4 3', width: 1.4 });
+  f.point([p.T, ps], { color: 'blue', r: 4.5, hollow: true });
+  if (ok && p.T - Th > 0.6) f.arrow([p.T, pg], [Th, pg], { color: 'red', width: 2.4, head: 11 });
+  if (ok) {
+    f.line([Th, 0], [Th, pg], { color: 'red', dash: '4 3', width: 1.4 });
+    f.point([Th, pg], { color: 'red', r: 5 });
+  }
+  f.point([p.T, pg], { color: 'fg', r: 5.5 });
+  f.text([p.T, pg], 'A', { anchor: pg < 0.5 ? 'ne' : 'se', offset: 4, bg: true });
+  f.text([1.2, 5.8], 'p_\\text{tel}(T) = ' + Fig.hu(ps, 2) + '\\unit{kPa},\\quad p_g = ' + Fig.hu(pg, 2) + '\\unit{kPa}', { anchor: 'e', size: 15, bg: true });
+  f.text([1.2, 5.15], '\\rho_g = ' + Fig.hu(pg * 1000 * 18 / (8.31 * (p.T + 273.15)), 1) + '\\unit{g/m^3}', { anchor: 'e', size: 15, bg: true });
+  f.text([1.2, 4.5], ok ? 'T_\\text{harmat} = ' + Fig.hu(Th, 1) + '\\,{}^\\circ\\mathrm{C}' : 'T_\\text{harmat} \\lt 0\\,{}^\\circ\\mathrm{C}', { anchor: 'e', size: 15, color: 'red', bg: true });
+});
+</script>
+
+<div class="box example" data-title="Mikor párásodik be a pohár?">
+<p>A szobában $22\,{}^\circ\mathrm{C}$ van, a relatív páratartalom 50%. Mekkora az abszolút páratartalom, és legalább milyen hideg italtól párásodik be a pohár?</p>
+<p><strong>Megoldás.</strong> A <a href="#tabla">táblázatból</a> $p_\text{tel}(22\,{}^\circ\mathrm{C}) = 2{,}645\unit{kPa}$ és $\rho_\text{tel} = 19{,}41\unit{g/m^3}$, így $p_g = 0{,}50\cdot 2{,}645 = 1{,}32\unit{kPa}$ és $\rho_g = 9{,}7\unit{g/m^3}$. A harmatpontnál $p_\text{tel} = 1{,}32\unit{kPa}$. Ez a táblázatban a $10\,{}^\circ\mathrm{C}$-hoz ($1{,}228\unit{kPa}$) és a $12\,{}^\circ\mathrm{C}$-hoz ($1{,}403\unit{kPa}$) tartozó érték közé esik, lineáris közelítéssel</p>
+$$\begin{aligned} T_\text{harmat} &\approx 10\,{}^\circ\mathrm{C} + 2\,{}^\circ\mathrm{C}\cdot\frac{1{,}32 - 1{,}228}{1{,}403 - 1{,}228}\\ &\approx 11\,{}^\circ\mathrm{C}. \end{aligned}$$
+<p>A kb. $11\,{}^\circ\mathrm{C}$-nál hidegebb ital poharán megjelenik a pára (9. ábra alapállása).</p>
+</div>
+
+<div class="box example" data-title="Száraz levegő télen">
+<p>Kint $0\,{}^\circ\mathrm{C}$ van, a relatív páratartalom 80%. Ezt a levegőt szellőztetéskor beengedjük, és $22\,{}^\circ\mathrm{C}$-ra melegítjük. Mekkora lesz a relatív páratartalom? Mennyi vizet kell köbméterenként elpárologtatni, hogy 50%-os legyen?</p>
+<p><strong>Megoldás.</strong> Kint $p_g = 0{,}80\cdot 0{,}611 = 0{,}489\unit{kPa}$. Állandó nyomású melegítéskor ez nem változik, a telített gőznyomás viszont $2{,}645\unit{kPa}$-ra nő:</p>
+$$\varphi = \frac{0{,}489}{2{,}645} \approx 18{,}5\%.$$
+<p>Ezért olyan száraz télen a fűtött lakás levegője. Az 50%-hoz $p_g' = 1{,}323\unit{kPa}$ kellene. A szükséges többlet gőz sűrűsége $22\,{}^\circ\mathrm{C}$-on</p>
+$$\begin{aligned} \Delta\rho_g &= \frac{\Delta p_g\, M}{RT} = \frac{834\cdot 0{,}018}{8{,}31\cdot 295{,}15}\unit{kg/m^3}\\ &\approx 6{,}1\unit{g/m^3}. \end{aligned}$$
+<p>Egy $50\unit{m^3}$-es szoba levegőjébe tehát kb. $0{,}3$ liter vizet kell elpárologtatni, és szellőztetés után újra.</p>
+</div>
+
+<div class="box warn"><p><strong>„A meleg levegő több vizet tud magába szívni.”</strong> A levegő nem szivacs: a vízgőz telítettsége a <em>vízgőz</em> tulajdonsága, és ugyanez volna vákuumban is. A $p_\text{tel}$ a hőmérséklettől függ, nem attól, hogy van-e mellette levegő. A rövid mondat mégis használható, ha tudjuk, mit jelent: melegebb helyen nagyobb a vízgőz telítési sűrűsége.</p>
+<p><strong>A relatív páratartalomból nem lehet tudni, mennyi víz van a levegőben.</strong> A $0\,{}^\circ\mathrm{C}$-os, 100%-os köd $4{,}85\unit{g/m^3}$ vizet tartalmaz gőzként, a $30\,{}^\circ\mathrm{C}$-os, 30%-os sivatagi levegő $9{,}1\unit{g/m^3}$-t, majdnem kétszer annyit.</p></div>
+</section>
+
+<section>
+<h2>Köd és felhőképződés</h2>
+<p>Ha a levegő a harmatpontja alá hűl, a fölösleges gőz apró, $0{,}01\unit{mm}$ körüli cseppekké csapódik ki. A cseppek a levegőben lévő porszemeken, sókristályokon és koromszemcséken (<strong>kondenzációs magvakon</strong>) indulnak növekedésnek. Tökéletesen tiszta levegőben a gőz a harmatpont alatt is sokáig gőz maradhat (túltelített gőz); erről, és arról, miért kell ehhez mag, az L5-ben lesz szó. A sok apró csepp szórja a fényt: ezt látjuk ködnek vagy felhőnek. A <a href="../L1/L1-hotan-04-halmazallapot-valtozasok.html">fazék fölötti fehér „gőz”</a> is ilyen köd.</p>
+<ul>
+<li><strong>Kisugárzási köd és harmat:</strong> derült, szélcsendes éjszakán a talaj hősugárzással gyorsan hűl, és lehűti a fölötte lévő levegőt. Ha a harmatpont alá hűl, a fűszálakon harmat, a völgyekben (ahová a hideg, sűrűbb levegő lefolyik) köd keletkezik.</li>
+<li><strong>Keveredési köd:</strong> a leheletünk télen vagy a fürdőszoba párája. Két különböző hőmérsékletű, telítetthez közeli levegő keverékében a gőz túltelítetté válhat, mert a $p_\text{tel}(T)$ görbe felfelé görbül. A 10. ábra mutatja, miért; a <a href="#f15">versenyfeladatok utolsó példája</a> ki is számolja.</li>
+<li><strong>Felhő:</strong> a felszálló levegő a kisebb nyomás miatt kitágul. Közben munkát végez a környezetén, de hőt alig kap (<a href="../L2/L2-hotan-04-elso-fotetel.html">hőcsere nélküli, adiabatikus tágulás</a>: az I. főtétel szerint $Q = 0$ mellett a tágulási munka a belső energiát csökkenti), ezért lehűl. A tapasztalat szerint a telítetlen levegő emelkedéskor kb. $1\,{}^\circ\mathrm{C}$-ot hűl $100\unit{m}$-enként; ennek levezetése a későbbi <a href="../L4/L4-hotan-01-termodinamika-differencialis.html">L4-es termodinamika-leckében</a> lesz. A harmatpontja is csökken, mert a tágulással a gőz parciális nyomása is csökken, de csak kb. $0{,}2\,{}^\circ\mathrm{C}$-ot $100\unit{m}$-enként. A kettő tehát $100\unit{m}$-enként $0{,}8\,{}^\circ\mathrm{C}$-kal közeledik egymáshoz. Ahol összeérnek, ott kezdődik a felhő: ez a <strong>felhőalap</strong>.</li>
+</ul>
+
+<figure class="fig" id="f-keveredes"><figcaption>10. ábra. A keveredési köd magyarázata. A kék görbe a telített vízgőz sűrűsége, $\rho_\text{tel}(T)$. Az $1$ és a $2$ pont egy-egy levegőtömeg állapota (hőmérséklete és abszolút páratartalma). Ha egyenlő térfogatuk összekeveredik, a keverék állapota (narancs pont) közelítőleg a két pontot összekötő szakasz felezőpontja. Mivel a görbe felfelé görbül, a szakasz a görbe fölött halad: ha a felezőpont a görbe fölé esik, a fölösleg ($\Delta\rho$, piros szakasz) kicsapódik, köd keletkezik. Kisebb $\varphi$ mellett a keverék telítetlen maradhat.</figcaption></figure>
+<script>
+Fig.make('#f-keveredes', { alt: 'Két levegőtömeg keveredése a telített gőzsűrűség görbéjén', x: [-6.5, 41], y: [-5.5, 45], width: 560, height: 380,
+  params: { T1: { min: 0, max: 20, value: 10, step: 1, label: 'T_1', unit: '°C' },
+            T2: { min: 20, max: 35, value: 30, step: 1, label: 'T_2', unit: '°C' },
+            phi: { min: 50, max: 100, value: 100, step: 5, label: '\\varphi', unit: '%' } } }, (f, p) => {
+  const rt = T => GZ.ps(T) * 1000 * 18 / (8.31 * (T + 273.15));
+  const C = []; for (let i = 0; i <= 80; i++) { const T = 36 * i / 80; C.push([T, rt(T)]); }
+  f.polygon([[0, 0], ...C, [36, 0]], { fill: 'green', fillOpacity: 0.07, color: 'none' });
+  f.axes({ xticks: 5, yticks: 10, grid: true, xrange: [0, 38], yrange: [0, 43], ylabel: '\\rho\\,(\\mathrm{g/m^3})' });
+  f.text([38, 0], 'T\\,({}^\\circ\\mathrm{C})', { anchor: 'nw', offset: 6, bg: true });
+  f.polyline(C, { color: 'blue', width: 2.8 });
+  f.text([36, rt(36)], '\\rho_\\text{tel}(T)', { anchor: 'n', offset: 4, color: 'blue', bg: true });
+  const k = p.phi / 100, P1 = [p.T1, k * rt(p.T1)], P2 = [p.T2, k * rt(p.T2)];
+  const M = [(P1[0] + P2[0]) / 2, (P1[1] + P2[1]) / 2], rm = rt(M[0]), d = M[1] - rm;
+  f.line(P1, P2, { color: 'fg', width: 1.6 });
+  f.point([M[0], rm], { color: 'blue', r: 4.5, hollow: true });
+  if (d > 0.05) f.line(M, [M[0], rm], { color: 'red', width: 3 });
+  f.point(P1, { color: 'fg', r: 5 }); f.text(P1, '1', { anchor: 'nw', offset: 4, bg: true });
+  f.point(P2, { color: 'fg', r: 5 }); f.text(P2, '2', { anchor: 'se', offset: 4, bg: true });
+  f.point(M, { color: 'orange', r: 6 });
+  f.text([1, 40], '\\rho_\\text{keverék} = ' + Fig.hu(M[1], 1) + '\\unit{g/m^3}', { anchor: 'e', size: 15, color: 'orange', bg: true });
+  f.text([1, 35.5], '\\rho_\\text{tel}(' + Fig.hu(M[0], 1) + '\\,{}^\\circ\\mathrm{C}) = ' + Fig.hu(rm, 1) + '\\unit{g/m^3}', { anchor: 'e', size: 15, color: 'blue', bg: true });
+  f.text([1, 31], d > 0.05 ? '\\text{kicsapódik: }\\Delta\\rho \\approx ' + Fig.hu(d, 1) + '\\unit{g/m^3}' : '\\text{telítetlen marad, nincs köd}', { anchor: 'e', size: 15, color: d > 0.05 ? 'red' : 'green', bg: true });
+});
+</script>
+
+<figure class="fig" id="f-felho"><figcaption>11. ábra. A felszálló levegő hőmérséklete (<span style="color:var(--fig-red)">piros</span>) és harmatpontja (<span style="color:var(--fig-blue)">kék</span>) a magasság függvényében. Ahol a kettő találkozik, ott kezdődik a lecsapódás, ott van a felhőalap. A felhőben a kicsapódó víz által leadott hő miatt a levegő már lassabban hűl (szaggatott piros vonal, kb. $0{,}6\,{}^\circ\mathrm{C}$ $100\unit{m}$-enként). Állítsd be a talaj közeli levegő hőmérsékletét és harmatpontját!</figcaption></figure>
+<script>
+Fig.make('#f-felho', { alt: 'A felszálló levegő hőmérséklete és harmatpontja a magasság függvényében', x: [-14.5, 40.5], y: [-420, 3350], width: 560, height: 410,
+  params: { T: { min: 15, max: 32, value: 26, step: 1, label: 'T_0', unit: '°C' },
+            d: { min: 2, max: 16, value: 12, step: 1, label: 'T_0 - T_\\text{harmat}', unit: '°C' } } }, (f, p) => {
+  const T0 = p.T, D0 = p.T - p.d, hb = 125 * p.d, Tb = T0 - 0.01 * hb, top = 2650;
+  f.axes({ origin: [-10, 0], xrange: [-10, 34], yrange: [0, 3000], xticks: 5, yticks: 500, grid: true, zeroTick: true, originLabel: false, ylabel: 'h\\,(\\mathrm{m})' });
+  f.text([34, 0], 'T\\,({}^\\circ\\mathrm{C})', { anchor: 'e', offset: 10 });
+  // felhő a felhőalap fölött
+  const cx = Math.min(Tb + 7, 27), cl = [[0, 0, 3.2], [3.6, 60, 2.6], [-3.4, 40, 2.4], [1.2, 330, 2.7], [-1.6, 260, 2.2], [4.2, 300, 1.8]];
+  for (const [dx, dy, r] of cl) f.ellipse([cx + dx, hb + 275 + dy], r, r * 85, { fill: 'gray', fillOpacity: 0.22, color: 'none' });
+  f.line([cx - 6, hb], [cx + 6.3, hb], { color: 'gray', width: 2 });
+  f.line([T0, 0], [Tb, hb], { color: 'red', width: 2.8 });
+  const xe = Math.max(-9.8, Tb - 0.006 * (top - hb)), he = hb + (Tb - xe) / 0.006;
+  f.line([Tb, hb], [xe, he], { color: 'red', width: 2.4, dash: '7 4' });
+  f.line([D0, 0], [Tb, hb], { color: 'blue', width: 2.8 });
+  f.line([-10, hb], [Tb, hb], { color: 'muted', dash: '3 3', width: 1.2 });
+  f.point([Tb, hb], { color: 'fg', r: 5 });
+  f.text([cx, hb + 300], '\\text{felhő}', { anchor: 'c', size: 15 });
+  f.text([33, 3200], '\\text{felhőalap: } h \\approx ' + Fig.hu(hb, 0) + '\\unit{m},\\ T \\approx ' + Fig.hu(Tb, 0) + '\\,{}^\\circ\\mathrm{C}', { anchor: 'w', size: 15 });
+  f.text([T0 - 0.005 * hb, hb / 2], 'T', { anchor: 'e', offset: 7, color: 'red', bg: true });
+  f.text([D0 - 0.001 * hb, hb / 2], 'T_\\text{harmat}', { anchor: 'w', offset: 7, color: 'blue', bg: true });
+});
+</script>
+
+<p>Ebből kapjuk az egyszerű becslést a felhőalap magasságára:</p>
+$$\begin{aligned} h_\text{felhőalap} &\approx \frac{T_0 - T_{\text{harmat},0}}{0{,}8\,{}^\circ\mathrm{C}}\cdot 100\unit{m}\\ &= 125\unit{m}\cdot\frac{T_0 - T_{\text{harmat},0}}{1\,{}^\circ\mathrm{C}}, \end{aligned}$$
+<p>ahol $T_0$ és $T_{\text{harmat},0}$ a talaj közeli levegő hőmérséklete és harmatpontja. Egy nyári délután a gomolyfelhők alapja (alja) ezért egyetlen vízszintes síkban van: aznap mindenütt hasonló a talaj közeli levegő állapota. Ha $26\,{}^\circ\mathrm{C}$ van és a harmatpont $14\,{}^\circ\mathrm{C}$, a felhőalap kb. $1500\unit{m}$ magasan lesz.</p>
+</section>
+
+<section>
+<h2>Tipikus hibák</h2>
+<div class="box warn"><ul>
+<li><strong>Boyle-törvény a telített gőzre.</strong> Ha a gőz mellett van folyadék, a gőz nyomása állandó hőmérsékleten nem változik a térfogattal. Előbb mindig döntsd el, telített-e a gőz: számold ki, mekkora volna a nyomása, ha minden víz gőz volna, és hasonlítsd össze $p_\text{tel}$-lel.</li>
+<li><strong>A teljes nyomás összekeverése a parciális nyomással.</strong> A páratartalomnál, a harmatpontnál és a lecsapódásnál mindig a vízgőz $p_g$ parciális nyomása számít, nem a levegő teljes nyomása.</li>
+<li><strong>Állandó nyomás vagy állandó térfogat?</strong> Állandó nyomású hűtésnél $p_g$ marad állandó, zárt, merev térben (állandó térfogaton) a $\rho_g$ abszolút páratartalom. Szobahőmérséklet körül a kettő kis különbséget ad, a gondolatmenet azonban ne keveredjen.</li>
+<li><strong>Celsius-fok az állapotegyenletben.</strong> A $\rho_g = p_gM/(RT)$ képletben $T$ kelvinben áll.</li>
+<li><strong>A köd és a felhő nem gőz.</strong> A vízgőz láthatatlan, amit látunk, az apró vízcseppek (vagy jégkristályok) sokasága.</li>
+<li><strong>A forráspont nem állandó.</strong> A forráspont a külső nyomástól függ: $p_\text{tel}(T_\text{forr}) = p_\text{külső}$.</li>
+</ul></div>
+</section>
+
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li><strong>Dinamikus egyensúly:</strong> időegység alatt ugyanannyi molekula párolog el, mint amennyi lecsapódik. A folyadékával egyensúlyban lévő gőz a <strong>telített gőz</strong>.</li>
+<li>A <strong>telített gőznyomás</strong> $p_\text{tel}(T)$ csak az anyagtól és a hőmérséklettől függ, azzal meredeken nő (víz: $2{,}34\unit{kPa}$ $20\,{}^\circ\mathrm{C}$-on, $101{,}3\unit{kPa}$ $100\,{}^\circ\mathrm{C}$-on). Nem függ a térfogattól, ezért a telített gőz <strong>nem követi Boyle törvényét</strong>. A pillanatnyi gőzmennyiségre a telítetlen és (nem túl nagy nyomáson) a telített gőz is közel ideális gáz.</li>
+<li><strong>Kritikus pont:</strong> $T_K$ fölött az anyag összenyomással nem cseppfolyósítható (gáz), alatta gőz. A kritikus pontban a folyadék és a gőz sűrűsége egyenlő.</li>
+<li><strong>Reális gázok:</strong> a molekulák vonzása és saját térfogata miatt eltérnek az ideális gáztól, főleg nagy nyomáson és a lecsapódás közelében.</li>
+<li><strong>Forrás:</strong> $p_\text{tel}(T_\text{forr}) = p_\text{külső}$. A hegyen alacsonyabb, a kuktában magasabb a forráspont.</li>
+<li><strong>Fázisdiagram:</strong> gőznyomásgörbe (a kritikus pontig), olvadásgörbe (a víznél balra dől), szublimációs görbe. Hármaspont: a víznél $0{,}01\,{}^\circ\mathrm{C}$, $611{,}7\unit{Pa}$.</li>
+<li><strong>Páratartalom:</strong> abszolút $\rho_g = p_gM/(RT)$ ($\mathrm{g/m^3}$), relatív $\varphi = p_g/p_\text{tel}(T) = \rho_g/\rho_\text{tel}(T)$. Dalton: $p = p_\text{levegő} + p_g$.</li>
+<li><strong>Harmatpont:</strong> $p_\text{tel}(T_\text{harmat}) = p_g$. Felhőalap: $h \approx 125\unit{m}\cdot(T_0 - T_{\text{harmat},0})/(1\,{}^\circ\mathrm{C})$.</li>
+</ul>
+</section>
+
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>Ahol nincs más megadva: a telített gőznyomás és -sűrűség értékeit vedd a <a href="#tabla">lecke táblázatából</a>. $R = 8{,}31\unit{J/(mol\cdot K)}$, a víz moláris tömege $M = 18\unit{g/mol}$, a forráshő $L_\text{f} = 2256\unit{kJ/kg}$, és a hőmérsékletet $T(\mathrm{K}) = T({}^\circ\mathrm{C}) + 273{,}15$ szerint váltjuk át.</p>
+<h3>Emelt érettségi szint</h3>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Telített gőz összenyomása">
+<p>Egy dugattyús hengerben $20\,{}^\circ\mathrm{C}$-os víz és fölötte telített vízgőz van. A gőz térfogatát állandó hőmérsékleten lassan a felére csökkentjük (víz végig marad a hengerben). Mekkora lesz a gőz nyomása?</p>
+<ul class="mc">
+<li data-why="Ez Boyle törvénye volna, de az csak telítetlen gőzre (gázra) érvényes. A fölösleges gőz lecsapódik.">a kétszerese, $4{,}68\unit{kPa}$</li>
+<li data-correct>változatlan, $2{,}34\unit{kPa}$</li>
+<li data-why="A gőz nyomása nem csökken: összenyomáskor sűrűbb lenne, és nem ritkább.">a fele, $1{,}17\unit{kPa}$</li>
+</ul>
+<details class="hint"><p>A telített gőz nyomása csak a hőmérséklettől függ.</p></details>
+<details class="solution"><p>Amíg a gőz mellett van folyadék, a gőz telített, nyomása $p_\text{tel}(20\,{}^\circ\mathrm{C}) = 2{,}34\unit{kPa}$ marad. Összenyomáskor a gőz kb. fele lecsapódik, így a gőz sűrűsége, és vele a nyomása is változatlan.</p></details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="1" data-title="Nitrogén és bután">
+<p>Miért lehet a butánt szobahőmérsékleten egyszerű összenyomással cseppfolyósítani (öngyújtó), a nitrogént viszont semekkora nyomással sem?</p>
+<ul class="mc">
+<li data-why="A nitrogén kritikus nyomása (3,4 MPa) kisebb a palackokban szokásos nyomásnál, mégsem lesz folyadék: nem a nyomás a korlát.">A nitrogénhez nagyobb nyomás kellene, mint amit a palackok kibírnak.</li>
+<li data-correct>A szobahőmérséklet a bután kritikus hőmérséklete ($152\,{}^\circ\mathrm{C}$) alatt, a nitrogéné ($-147\,{}^\circ\mathrm{C}$) fölött van.</li>
+<li data-why="A molekulák vonzása a nitrogénnél is megvan, csak szobahőmérsékleten a hőmozgás legyőzi.">A nitrogénmolekulák egyáltalán nem vonzzák egymást.</li>
+</ul>
+<details class="hint"><p>Nézd meg a kritikus adatok táblázatát.</p></details>
+<details class="solution"><p>Cseppfolyósítani csak a kritikus hőmérséklet alatt lehet. A bután $T_K = 152\,{}^\circ\mathrm{C}$, így szobahőmérsékleten gőz: kb. $210\unit{kPa}$ nyomáson már lecsapódik. A nitrogén $T_K = -147\,{}^\circ\mathrm{C}$, szobahőmérsékleten gáz. Előbb $-147\,{}^\circ\mathrm{C}$ alá kell hűteni, csak utána cseppfolyósítható.</p></details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="1" data-title="Harmatpontból a páratartalom">
+<p>Egy harmatpontmérővel megállapítjuk, hogy a $26\,{}^\circ\mathrm{C}$-os szoba levegőjének harmatpontja $16\,{}^\circ\mathrm{C}$. Mekkora a relatív és az abszolút páratartalom?</p>
+<div class="check" data-answer="54.1" data-tol="0.6" data-unit="\%" data-label="\varphi ="></div>
+<div class="check" data-answer="13.2" data-tol="2%" data-unit="\mathrm{g/m^3}" data-label="\rho_g ="></div>
+<details class="hint"><p>A harmatpontnál $p_\text{tel}(T_\text{harmat}) = p_g$, és a $p_g$ a szobában is ugyanennyi.</p></details>
+<details class="solution"><p>$p_g = p_\text{tel}(16\,{}^\circ\mathrm{C}) = 1{,}819\unit{kPa}$. A szobában $p_\text{tel}(26\,{}^\circ\mathrm{C}) = 3{,}364\unit{kPa}$, így $\varphi = 1{,}819/3{,}364 = 0{,}541 = 54{,}1\%$.</p>
+<p>Az abszolút páratartalom: $\rho_g = \varphi\cdot\rho_\text{tel}(26\,{}^\circ\mathrm{C}) = 0{,}541\cdot 24{,}36 = 13{,}2\unit{g/m^3}$. (Ugyanez az állapotegyenletből: $\rho_g = 1819\cdot 0{,}018/(8{,}31\cdot 299{,}15)\unit{kg/m^3} = 13{,}2\unit{g/m^3}$.)</p></details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="1" data-title="Menedékház és kukta">
+<p>a) Egy hegyi menedékházban a víz $80\,{}^\circ\mathrm{C}$-on forr. Mekkora ott a légnyomás? b) Egy kukta szelepe $100\unit{kPa}$ túlnyomásnál nyit, a külső nyomás $100\unit{kPa}$. Hány fokos a víz a kuktában forrás közben?</p>
+<div class="check" data-answer="47.4" data-tol="1%" data-unit="\mathrm{kPa}" data-label="a)\ p ="></div>
+<div class="check" data-answer="120" data-tol="0.6" data-unit="{}^\circ\mathrm{C}" data-label="b)\ T ="></div>
+<details class="hint"><p>A forrás feltétele: $p_\text{tel}(T_\text{forr}) = p_\text{külső}$. A kuktában a teljes (abszolút) nyomás számít.</p></details>
+<details class="solution"><p>a) $p = p_\text{tel}(80\,{}^\circ\mathrm{C}) = 47{,}4\unit{kPa}$. (Ez kb. $6000\unit{m}$-es magasságnak felel meg.)</p>
+<p>b) A kuktában a nyomás $100 + 100 = 200\unit{kPa}$. A táblázat szerint $p_\text{tel}(120\,{}^\circ\mathrm{C}) = 198{,}7\unit{kPa}$, így a víz kb. $120\,{}^\circ\mathrm{C}$-on forr.</p></details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="2" data-title="Bepárásodó pohár">
+<p>A $24\,{}^\circ\mathrm{C}$-os szobában egy hideg vízzel teli pohár éppen akkor kezd bepárásodni, amikor a falának hőmérséklete $14\,{}^\circ\mathrm{C}$. Mekkora a szoba relatív páratartalma?</p>
+<div class="check" data-answer="53.6" data-tol="0.6" data-unit="\%" data-label="\varphi ="></div>
+<details class="hint"><p>A pohár fala a harmatponton van.</p></details>
+<details class="solution"><p>A harmatpont $14\,{}^\circ\mathrm{C}$, tehát $p_g = p_\text{tel}(14\,{}^\circ\mathrm{C}) = 1{,}599\unit{kPa}$. A relatív páratartalom $\varphi = 1{,}599/2{,}986 = 0{,}536 = 53{,}6\%$.</p></details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="2" data-title="Fagyasztva szárítás">
+<p>A fagyasztva szárításnál (liofilizálás) a megfagyasztott ételből úgy távolítják el a vizet, hogy az ne olvadjon meg. Melyik eljárás felel meg a víz fázisdiagramjának?</p>
+<ul class="mc">
+<li data-why="Normál légnyomáson a jég melegítéskor $0\,{}^\circ\mathrm{C}$-on megolvad (7. ábra, 1. folyamat).">A jeget normál légnyomáson lassan melegítik.</li>
+<li data-why="A nagyobb nyomás a víznél éppen az olvadásnak kedvez (az olvadásgörbe balra dől).">A jeget nagy nyomás alatt melegítik.</li>
+<li data-correct>A nyomást a hármaspont nyomása ($611\unit{Pa}$) alá csökkentik, és úgy melegítenek.</li>
+</ul>
+<details class="hint"><p>Melyik tartomány határos közvetlenül a jég és a gőz tartományával?</p></details>
+<details class="solution"><p>A szublimációs görbe a hármaspont alatt van. Ha a nyomás kisebb $611\unit{Pa}$-nál, a jég melegítéskor folyadékfázis nélkül, közvetlenül gőzzé alakul (7. ábra, 2. folyamat). A szublimációhoz szükséges hőt lassan közlik: a jég így a szublimációs görbe hőmérsékletén marad, túl gyors melegítésnél viszont (az ételben oldott anyagok miatt) részben megolvadhatna.</p></details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="2" data-title="Felhőalap">
+<p>Egy nyári délutánon a talaj közelében a levegő $24\,{}^\circ\mathrm{C}$-os, a harmatpontja $16\,{}^\circ\mathrm{C}$. Milyen magasan lesz a gomolyfelhők alapja, és hány fokos ott a levegő?</p>
+<div class="check" data-answer="1000" data-tol="2%" data-unit="\mathrm{m}" data-label="h ="></div>
+<div class="check" data-answer="14" data-tol="0.3" data-unit="{}^\circ\mathrm{C}" data-label="T ="></div>
+<details class="hint"><p>A hőmérséklet $1\,{}^\circ\mathrm{C}$-ot, a harmatpont $0{,}2\,{}^\circ\mathrm{C}$-ot csökken $100\unit{m}$-enként.</p></details>
+<details class="solution"><p>A különbség $8\,{}^\circ\mathrm{C}$, és $100\unit{m}$-enként $0{,}8\,{}^\circ\mathrm{C}$-kal csökken, így $h = 8/0{,}8\cdot 100\unit{m} = 1000\unit{m}$. Ott a levegő hőmérséklete $24 - 10 = 14\,{}^\circ\mathrm{C}$, és a harmatpontja is $16 - 2 = 14\,{}^\circ\mathrm{C}$. Ellenőrizd a 11. ábrán!</p></details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="2" data-title="Dugattyú alatt">
+<p>Egy dugattyús hengerben $100\,{}^\circ\mathrm{C}$-on víz és telített vízgőz van, a gőz térfogata $3{,}0$ liter. A hőmérsékletet állandóan tartva a gőz térfogatát $1{,}0$ literre csökkentjük. Hány gramm gőz csapódik le, és mennyi hőt kell közben elvezetni?</p>
+<div class="check" data-answer="1.18" data-tol="2%" data-unit="\mathrm{g}" data-label="\Delta m ="></div>
+<div class="check" data-answer="2.66" data-tol="2%" data-unit="\mathrm{kJ}" data-label="Q ="></div>
+<details class="hint"><p>A nyomás végig $p_\text{tel}(100\,{}^\circ\mathrm{C})$. A lecsapódó gőz az eltűnő $2{,}0$ liternyi telített gőz.</p></details>
+<details class="solution"><p>A gőz telített, nyomása végig $101{,}3\unit{kPa}$. A $2{,}0$ liternyi telített gőz tömege</p>
+$$\begin{aligned} \Delta m &= \frac{p\,\Delta V\, M}{RT}\\ &= \frac{101\,300\cdot 0{,}0020\cdot 0{,}018}{8{,}31\cdot 373{,}15}\unit{kg}\\ &\approx 1{,}18\unit{g}. \end{aligned}$$
+<p>Lecsapódáskor ez $Q = L_\text{f}\,\Delta m = 2256\unit{J/g}\cdot 1{,}18\unit{g} \approx 2{,}66\unit{kJ}$ hőt ad le. (A forráshő állandó nyomáson mért érték, így a dugattyú $p\,\Delta V \approx 203\unit{J}$ munkája már benne van: külön nem kell hozzáadni. A munka és a hő kapcsolatáról lásd <a href="../L2/L2-hotan-04-elso-fotetel.html">a hőtan I. főtételét</a>.)</p></details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="3" data-title="Telítetlenből telített">
+<p>Egy $10$ literes, dugattyús hengerben $30\,{}^\circ\mathrm{C}$-on $0{,}20\unit{g}$ vízgőz van, más nincs benne. a) Mekkora a gőz nyomása, és telített-e? b) A hőmérsékletet állandóan tartva összenyomjuk. Mekkora térfogatnál kezdődik a lecsapódás? c) Mekkora a nyomás $3{,}0$ literen, és hány gramm víz van ekkor a hengerben?</p>
+<div class="check" data-answer="2.80" data-tol="1.5%" data-unit="\mathrm{kPa}" data-label="a)\ p ="></div>
+<div class="check" data-answer="6.59" data-tol="1.5%" data-unit="\liter" data-label="b)\ V ="></div>
+<div class="check" data-answer="4.25" data-tol="1%" data-unit="\mathrm{kPa}" data-label="c)\ p ="></div>
+<div class="check" data-answer="0.109" data-tol="3%" data-unit="\mathrm{g}" data-label="c)\ m_\text{víz} ="></div>
+<details class="hint"><p>A gőz sűrűsége kezdetben $20\unit{g/m^3}$. Hasonlítsd össze $\rho_\text{tel}(30\,{}^\circ\mathrm{C})$-szal. A lecsapódásig Boyle törvénye érvényes.</p></details>
+<details class="solution"><p>a) $n = 0{,}20/18 = 0{,}0111\unit{mol}$, $p = nRT/V = 0{,}0111\cdot 8{,}31\cdot 303{,}15/0{,}010 = 2{,}80\unit{kPa}$. Ez kisebb $p_\text{tel}(30\,{}^\circ\mathrm{C}) = 4{,}247\unit{kPa}$-nál: a gőz telítetlen, $\varphi = 66\%$. (A sűrűségekkel: $20$ és $30{,}35\unit{g/m^3}$.)</p>
+<p>b) A gőz akkor telített, ha sűrűsége $30{,}35\unit{g/m^3}$, azaz $V = 0{,}20\unit{g}/30{,}35\unit{g/m^3} = 6{,}59\cdot 10^{-3}\unit{m^3} = 6{,}59$ liter.</p>
+<p>c) $3$ literen a gőz telített, $p = 4{,}25\unit{kPa}$. A gőz tömege $30{,}35\cdot 0{,}0030 = 0{,}091\unit{g}$, a hengerben tehát $0{,}20 - 0{,}091 = 0{,}109\unit{g}$ víz van.</p></details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="3" data-title="Melegítés zárt edényben">
+<p>Egy merev, zárt edényben víz és levegő van. $20\,{}^\circ\mathrm{C}$-on, az egyensúly beállta után a nyomás $100\unit{kPa}$. Az edényt $100\,{}^\circ\mathrm{C}$-ra melegítjük (marad víz az edényben, a víz térfogatának változását elhanyagoljuk). a) Mekkora lesz a nyomás? b) Forr-e a víz $100\,{}^\circ\mathrm{C}$-on?</p>
+<div class="check" data-answer="226" data-tol="1%" data-unit="\mathrm{kPa}" data-label="a)\ p ="></div>
+<ul class="mc">
+<li data-why="Ehhez a víz fölötti teljes nyomásnak kellene $101{,}3\unit{kPa}$-nak lennie, de a levegő parciális nyomása is hozzáadódik.">Igen, mert $100\,{}^\circ\mathrm{C}$-on a víz mindig forr.</li>
+<li data-correct>Nem: a buborékban a gőz nyomása ($101{,}3\unit{kPa}$) kisebb, mint a víz fölötti teljes nyomás.</li>
+<li data-why="Párolog, de a forráshoz buborékok kellenének a víz belsejében.">Nem, mert zárt edényben a víz egyáltalán nem párolog.</li>
+</ul>
+<details class="hint"><p>Dalton: a levegő és a gőz parciális nyomását külön kezeld. A levegőre a Gay-Lussac-féle izochor törvény érvényes, a gőz végig telített.</p></details>
+<details class="solution"><p>a) $20\,{}^\circ\mathrm{C}$-on a gőz telített, $p_g = 2{,}34\unit{kPa}$, így a levegő parciális nyomása $100 - 2{,}34 = 97{,}66\unit{kPa}$. Ez állandó térfogaton a kelvinben mért hőmérséklettel arányosan nő:</p>
+$$p_\text{levegő}' = 97{,}66\unit{kPa}\cdot\frac{373{,}15}{293{,}15} = 124{,}3\unit{kPa}.$$
+<p>A gőz $100\,{}^\circ\mathrm{C}$-on is telített: $p_g' = 101{,}3\unit{kPa}$. Összesen $p = 124{,}3 + 101{,}3 \approx 226\unit{kPa}$.</p>
+<p>b) A víz belsejében keletkező buborékban telített gőz van, nyomása $101{,}3\unit{kPa}$, a buborékot viszont $226\unit{kPa}$ nyomja össze. A víz tehát nem forr. Amíg levegő is van az edényben, a teljes nyomás mindig nagyobb $p_\text{tel}$-nél, így az edényben semmilyen hőmérsékleten nem lesz forrás, csak párolgás.</p></details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="3" data-title="Párás ablak reggel">
+<p>Egy $60\unit{m^3}$-es, jól zárt hálószobában este $20\,{}^\circ\mathrm{C}$ van, a relatív páratartalom 70%. Éjjel a szoba levegője $12\,{}^\circ\mathrm{C}$-ra hűl. Hány gramm víz csapódik ki (a hideg ablakon és falakon)? (A szoba térfogata állandó, a levegő nem cserélődik.)</p>
+<div class="check" data-answer="86" data-tol="3%" data-unit="\mathrm{g}" data-label="\Delta m ="></div>
+<details class="hint"><p>Állandó térfogaton a gőz tömege, vagyis az abszolút páratartalom marad állandó, amíg nem indul meg a lecsapódás.</p></details>
+<details class="solution"><p>Este $\rho_g = 0{,}70\cdot 17{,}28 = 12{,}10\unit{g/m^3}$, a szobában $60\cdot 12{,}10 = 726\unit{g}$ vízgőz van. $12\,{}^\circ\mathrm{C}$-on a telített gőz sűrűsége csak $10{,}66\unit{g/m^3}$, a szoba tehát legfeljebb $640\unit{g}$ gőzt tartalmazhat. A különbség, $60\cdot(12{,}10 - 10{,}66) \approx 86\unit{g}$ csapódik ki. (A lehűlés során a lecsapódás $14$–$15\,{}^\circ\mathrm{C}$ körül kezdődik, ott $\rho_\text{tel}$ kb. $12{,}1\unit{g/m^3}$.)</p></details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="3" data-title="Nyári szellőztetés a pincében">
+<p>Nyári délben a kinti levegő $28\,{}^\circ\mathrm{C}$-os, relatív páratartalma 60%. Ezt a levegőt beengedjük a $14\,{}^\circ\mathrm{C}$-os pincébe, ahol lehűl (állandó nyomáson). a) Mekkora a kinti levegő harmatpontja? b) Hány gramm víz csapódik ki a pince falára a lehűlt levegő minden köbméteréből?</p>
+<div class="check" data-answer="19.5" data-tol="0.5" data-unit="{}^\circ\mathrm{C}" data-label="a)\ T_\text{harmat} ="></div>
+<div class="check" data-answer="5.06" data-tol="4%" data-unit="\mathrm{g}" data-label="b)\ \Delta m ="></div>
+<details class="hint"><p>Állandó nyomású hűtésnél $p_g$ marad állandó. A lehűlt levegő $1\unit{m^3}$-ében lévő gőz tömegét $14\,{}^\circ\mathrm{C}$-on az állapotegyenletből számold.</p></details>
+<details class="solution"><p>a) $p_g = 0{,}60\cdot 3{,}783 = 2{,}270\unit{kPa}$. Ez $p_\text{tel}(18\,{}^\circ\mathrm{C}) = 2{,}065$ és $p_\text{tel}(20\,{}^\circ\mathrm{C}) = 2{,}339\unit{kPa}$ közé esik; lineáris közelítéssel $T_\text{harmat} \approx 18 + 2\cdot 0{,}205/0{,}274 \approx 19{,}5\,{}^\circ\mathrm{C}$.</p>
+<p>b) $14\,{}^\circ\mathrm{C}$ a harmatpont alatt van, tehát a levegő túltelített volna ($\varphi$ kb. 142% lenne). Ha még nem csapódna ki semmi, a lehűlt levegő $1\unit{m^3}$-ében</p>
+$$\rho_g = \frac{2270\cdot 0{,}018}{8{,}31\cdot 287{,}15}\unit{kg/m^3} = 17{,}1\unit{g/m^3}$$
+<p>gőz volna, de csak $\rho_\text{tel}(14\,{}^\circ\mathrm{C}) = 12{,}06\unit{g/m^3}$ maradhat gőz. A különbség, kb. $5{,}1\unit{g}$ köbméterenként, a hideg falon csapódik ki. Ezért nem szabad nyáron napközben szellőztetni a pincét, inkább hajnalban, amikor a kinti levegő harmatpontja alacsonyabb.</p></details>
+</div>
+
+<h3>Nem kötelező versenyrész</h3>
+<p>A következő feladatok Mikola- és KöMaL-típusúak, és csak a leckében eddig tanultakra építenek.</p>
+
+<div class="exercise" data-key="13" data-difficulty="4" data-title="Víz a Torricelli-csőben" data-tag="klasszikus">
+<p>Egy $1\unit{m}$ hosszú, egyik végén zárt üvegcsövet megtöltünk higannyal, és nyitott végével lefelé higanyos kádba állítjuk (<a href="../L1/L1-mech-08-legnyomas.html">Torricelli-kísérlet</a>). A cső zárt végénél vákuum keletkezik, a higanyoszlop $760\unit{mm}$ magas. Ezután alulról egy kevés vizet juttatunk a csőbe. A víz felszáll a higany tetejére, egy része elpárolog, és vékony vízréteg marad a higanyon. A hőmérséklet $20\,{}^\circ\mathrm{C}$, a higany sűrűsége $13\,600\unit{kg/m^3}$, $g = 9{,}81\unit{m/s^2}$. a) Milyen magas most a higanyoszlop (a vékony vízréteg súlya elhanyagolható)? b) A csövet függőlegesen $5\unit{cm}$-rel feljebb emeljük (a nyitott vége a higanyban marad). Mi történik a higanyoszlop magasságával?</p>
+<figure class="fig" id="f-torricelli"><figcaption>12. ábra. A Torricelli-cső a vízréteggel, arányosan rajzolva (a vízréteget nagyítva). A higanyoszlop fölött telített vízgőz van. A b) kérdésben a csövet $5\unit{cm}$-rel feljebb emeljük.</figcaption></figure>
+<script>
+Fig.make('#f-torricelli', { alt: 'Torricelli-cső vízréteggel a higanyoszlop tetején', x: [-0.6, 7.8], y: [-0.4, 9.4], width: 380 }, f => {
+  const lv = 1.5, top = lv + 742.5 / 125, ww = 0.14;          // 1 egység = 125 mm
+  const x0 = 2.4, x1 = 3.2, yb = 0.4, yt = 8.8;
+  f.rect([0.3, 0], 6.6, lv, { fill: 'gray', fillOpacity: 0.45, color: 'none' });
+  f.polyline([[0.3, 2.1], [0.3, 0], [6.9, 0], [6.9, 2.1]], { width: 2.2 });
+  f.rect([x0, yb], 0.8, top - yb, { fill: 'gray', fillOpacity: 0.7, color: 'none' });
+  f.rect([x0, top], 0.8, ww, { fill: 'blue', fillOpacity: 0.6, color: 'none' });
+  f.rect([x0, top + ww], 0.8, yt - top - ww, { fill: 'blue', fillOpacity: 0.08, color: 'none' });
+  f.polyline([[x0, yb], [x0, yt], [x1, yt], [x1, yb]], { width: 2 });
+  f.text([x1, (top + ww + yt) / 2], 'p_\\text{tel}', { anchor: 'e', offset: 6, size: 15, color: 'blue' });
+  f.text([x1, top], '\\text{víz}', { anchor: 'se', offset: 4, size: 13, color: 'blue' });
+  f.line([1.0, lv], [2.3, lv], { color: 'muted', dash: '3 3', width: 1.2 });
+  f.line([1.0, top], [2.3, top], { color: 'muted', dash: '3 3', width: 1.2 });
+  f.dim([1.4, lv], [1.4, top], 'h', { offset: 0, labelAt: 'w' });
+  f.arrow([4.0, 4.2], [4.0, 5.6], { color: 'green', width: 2.2, head: 10 });
+  f.text([4.0, 4.9], '\\text{b) emelés}', { anchor: 'e', offset: 8, size: 13, color: 'green' });
+  f.arrow([5.8, 3.4], [5.8, lv + 0.08], { color: 'red', width: 2.2, head: 10 });
+  f.text([5.8, 3.4], 'p_0', { anchor: 'n', offset: 4, color: 'red' });
+  f.text([4.6, 0.75], '\\text{higany}', { anchor: 'c', size: 13 });
+});
+</script>
+<div class="check" data-answer="742.5" data-tol="0.15%" data-unit="\mathrm{mm}" data-label="a)\ h ="></div>
+<ul class="mc">
+<li data-why="Ez akkor volna így, ha a gőz Boyle törvényét követné: a nagyobb térfogatban kisebb volna a nyomása.">Kicsit nő, mert a gőz nyomása csökken.</li>
+<li data-correct>Nem változik, amíg marad víz a higany tetején.</li>
+<li data-why="A higanyoszlop magasságát a külső légnyomás és a gőz nyomása szabja meg, nem a cső helyzete.">Az oszlop is $5\unit{cm}$-rel nő.</li>
+</ul>
+<details class="hint"><p>A higanyoszlop alján a nyomás egyensúlya: $p_0 = \rho g h + p_\text{gőz}$. A gőz telített.</p></details>
+<details class="solution"><p>a) A higanyoszlop fölött telített vízgőz van, nyomása $p_\text{tel}(20\,{}^\circ\mathrm{C}) = 2339\unit{Pa}$. Ennyivel kisebb nyomást tart a higanyoszlop. A csökkenés</p>
+$$\Delta h = \frac{p_\text{tel}}{\rho_\text{Hg} g} = \frac{2339}{13\,600\cdot 9{,}81}\unit{m} = 17{,}5\unit{mm},$$
+<p>így az oszlop $760 - 17{,}5 = 742{,}5\unit{mm}$ magas.</p>
+<p>b) A cső emelésekor a gőztér megnő, de újabb víz párolog el, és a gőz telített marad. A nyomása, és így a higanyoszlop magassága sem változik ($742{,}5\unit{mm}$). Csak ha az összes víz elpárolgott, akkor kezd a telítetlen gőz nyomása csökkenni (és az oszlop nőni). A régi fizikusok éppen így mérték meg a folyadékok telített gőznyomását. Melegítéssel ($30\,{}^\circ\mathrm{C}$-on $4247\unit{Pa}$) az oszlop $728\unit{mm}$-re csökkenne.</p></details>
+</div>
+
+<div class="exercise" data-key="14" data-difficulty="4" data-title="A hideg fal elve" data-tag="klasszikus">
+<p>Egy légmentesített, lezárt üvegcső két vége között kevés víz van. Kezdetben az összes víz a cső egyik végében van. Ezt a végét $50\,{}^\circ\mathrm{C}$-os, a másikat (amelyben nincs víz) $10\,{}^\circ\mathrm{C}$-os vízfürdőbe merítjük. a) Közelítőleg mekkora nyomás alakul ki a csőben? b) Mi történik a meleg végben lévő vízzel?</p>
+<div class="check" data-answer="1.23" data-tol="3%" data-unit="\mathrm{kPa}" data-label="a)\ p \approx"></div>
+<ul class="mc">
+<li data-why="A meleg víz fölött a nyomás sokkal kisebb a telített gőznyomásánál, ezért nem állhat be egyensúly.">Semmi: a gőz a meleg vég fölött telített, a víz egyensúlyban marad.</li>
+<li data-correct>Forr, és a gőze a hideg végben lecsapódik: a víz átdesztillál a hideg végbe.</li>
+<li data-why="A meleg végben a víz nem tud megfagyni: $50\,{}^\circ\mathrm{C}$-os fürdőben van.">Megfagy, mert a forrás nagyon lehűti.</li>
+</ul>
+<details class="hint"><p>A csőben levegő nincs, a gőz nyomása mindenütt közel ugyanakkora. Melyik végben lehet egyensúlyban a gőz a vízzel?</p></details>
+<details class="solution"><p>a) Ha a csőben a gőz nyomása nagyobb volna $p_\text{tel}(10\,{}^\circ\mathrm{C}) = 1{,}23\unit{kPa}$-nál, a gőz a hideg végben folyamatosan lecsapódna, és a nyomás csökkenne. A nyomást tehát a <em>hideg</em> vég szabja meg: $p \approx 1{,}23\unit{kPa}$ (a gőz áramlása miatt kicsit nagyobb).</p>
+<p>b) A meleg végben a víz telített gőznyomása $12{,}35\unit{kPa}$, tízszer nagyobb a csőben uralkodó nyomásnál, tehát a víz forr. A gőz átáramlik a hideg végbe, ahol lecsapódik: a víz átdesztillál. Ezen az elven működik James Watt külön hűtőkondenzátora a gőzgépben. Ezért is gyűlik a pára mindig a szoba leghidegebb pontján (ablak, sarok).</p></details>
+</div>
+
+<div class="exercise" data-key="15" data-difficulty="5" data-title="Köd keveredéssel" data-tag="klasszikus">
+<p>Két egyenlő térfogatú, azonos nyomású, telített levegőtömeg keveredik: az egyik $30\,{}^\circ\mathrm{C}$-os, a másik $10\,{}^\circ\mathrm{C}$-os. a) A keverék hőmérsékletét vedd $20\,{}^\circ\mathrm{C}$-nak, térfogatát a két térfogat összegének. Köbméterenként hány gramm víz csapódik ki a keverékből? b) Valójában a kicsapódó víz hőt ad le (párolgáshője ezen a hőmérsékleten $2450\unit{J/g}$), és ez melegíti a levegőt. $1\unit{m^3}$ levegő hőkapacitása kb. $1200\unit{J/K}$. Becsüld meg, hány gramm víz csapódik ki köbméterenként, és mekkora lesz a keverék hőmérséklete! Ehhez: $\rho_\text{tel}(21\,{}^\circ\mathrm{C}) = 18{,}32\unit{g/m^3}$, $\rho_\text{tel}(22\,{}^\circ\mathrm{C}) = 19{,}41\unit{g/m^3}$.</p>
+<div class="check" data-answer="2.60" data-tol="3%" data-unit="\mathrm{g/m^3}" data-label="a)\ \Delta\rho ="></div>
+<div class="check" data-answer="0.82" data-tol="20%" data-unit="\mathrm{g/m^3}" data-label="b)\ \Delta\rho ="></div>
+<div class="check" data-answer="21.7" data-tol="0.3" data-unit="{}^\circ\mathrm{C}" data-label="b)\ T ="></div>
+<details class="hint"><p>a) A keverékben a gőzsűrűség a két sűrűség átlaga. b) Ha $\Delta\rho$ csapódik ki, a hőmérséklet $\Delta T = 2450\,\Delta\rho/1200$-zal nő (Δρ grammban). Keresd azt a $\Delta\rho$-t, amelyre a maradék gőz éppen telített a megnövelt hőmérsékleten. Próbálgass, vagy közelítsd a $\rho_\text{tel}$-t a $21$ és $22\,{}^\circ\mathrm{C}$ között lineárisan!</p></details>
+<details class="solution"><p>a) A két levegőtömeg gőze együtt $30{,}35 + 9{,}40 = 39{,}75\unit{g}$ (köbméterenként), ez $2\unit{m^3}$ keverékbe kerül: $\rho_g = 19{,}88\unit{g/m^3}$. $20\,{}^\circ\mathrm{C}$-on azonban csak $17{,}28\unit{g/m^3}$ lehet gőz, így $\Delta\rho = 2{,}60\unit{g/m^3}$ csapódik ki: köd keletkezik. Ennek oka, hogy a $\rho_\text{tel}(T)$ görbe felfelé görbül: a két végpont átlaga a görbe fölé esik (10. ábra).</p>
+<p>b) A kicsapódó $\Delta\rho$ (grammban) $2450\,\Delta\rho$ joule hőt ad le, ez a levegőt $\Delta T = 2{,}04\,\Delta\rho$ fokkal melegíti. A végállapotban a maradék gőz telített:</p>
+$$19{,}88 - \Delta\rho = \rho_\text{tel}(20 + 2{,}04\,\Delta\rho).$$
+<p>$21$ és $22\,{}^\circ\mathrm{C}$ között $\rho_\text{tel} \approx 18{,}32 + 1{,}09\,(T - 21)$. Behelyettesítve $T = 20 + 2{,}04\,\Delta\rho$-t:</p>
+$$\begin{aligned} 19{,}88 - \Delta\rho &= 18{,}32 + 1{,}09\,(2{,}04\,\Delta\rho - 1)\\ 2{,}65 &= 3{,}22\,\Delta\rho, \end{aligned}$$
+<p>ahonnan $\Delta\rho \approx 0{,}82\unit{g/m^3}$ és $T \approx 20 + 2{,}04\cdot 0{,}82 \approx 21{,}7\,{}^\circ\mathrm{C}$. A leadott hő tehát a kicsapódó víz mennyiségét kb. harmadára csökkenti, de köd így is keletkezik. (A keverék hőmérséklete pontosan sem $20\,{}^\circ\mathrm{C}$: a hidegebb levegőtömegben több molekula van, ezért a keverék kb. $19{,}7\,{}^\circ\mathrm{C}$-os volna. A becslésen ez keveset változtat.)</p></details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

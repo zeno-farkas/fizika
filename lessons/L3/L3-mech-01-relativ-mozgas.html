@@ -1,0 +1,782 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vonatkoztatási rendszerek, relatív mozgás</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+</head>
+<body data-lesson="L3-mech-01-relativ-mozgas">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Mihez képest esik az eső?</h2>
+<p>Szélcsendes időben esik az eső. Ha a parkoló autóban ülsz, és kinézel az oldalablakon, a cseppek függőlegesen hullanak. Amint az autó elindul, a cseppek pályája ferde lesz, és minél gyorsabban mész, annál laposabban „repülnek” hátrafelé. Az utcán álló járókelő közben semmi változást nem lát: neki az eső végig függőlegesen esik. Melyikőtöknek van igaza?</p>
+<p>Mindkettőtöknek. Ugyanazt a mozgást két különböző <strong>vonatkoztatási rendszerből</strong> írjátok le. Az <a href="../L1/L1-mech-02-egyenletes-mozgas.html">L1-ben</a> megtanultuk, hogy a mozgás mindig valamihez képest értendő. Most ezt a gondolatot kvantitatívvá tesszük: kiszámoljuk, hogyan alakul át a hely, a sebesség és a gyorsulás, ha egyik rendszerről a másikra térünk át. Az eszköz a <a href="../L2/L2-mat-06-vektorok.html">vektorok</a> összeadása és kivonása, a lényeg pedig mindig az, hogy pontosan tudjuk: <em>melyik sebesség mihez képest</em> értendő.</p>
+
+<figure class="fig" id="f-eso"><figcaption>1. ábra. Eső az autó mellett, az autóhoz rögzített rendszerben. A cseppek a talajhoz képest függőlegesen esnek, $v_\text{e} = 6\unit{m/s}$ sebességgel. Az autóhoz képest a sebességük $\vec v_{\text{e,a}} = \vec v_\text{e} - \vec v_\text{a}$ (jobb oldalt a vektorháromszög), ezért a pályájuk ferde. Növeld az autó $v_\text{a}$ sebességét!</figcaption></figure>
+<script>
+Fig.make('#f-eso', { x: [-0.6, 13.4], y: [-0.7, 6.9], width: 560, alt: 'Ferde esőcsepp-nyomok a mozgó autó mellett és a sebességek vektorháromszöge',
+  params: { u: { min: 0, max: 25, value: 15, step: 1, label: 'v_\\text{a}', unit: 'm/s' } } }, (f, p) => {
+  const V = Fig.V, ve = 6, u = p.u, k = 0.2;
+  const dir = V.norm([-u, -ve]), L = 0.5;
+  // esőcseppek nyoma (az autóhoz képest)
+  for (let i = 0; i < 15; i++) for (let j = 0; j < 11; j++) {
+    const P = [-0.3 + 0.5 * i + (j % 2) * 0.25, 0.35 + 0.6 * j];
+    if (P[0] > 0.1 && P[0] < 6.5 && P[1] < 2.9) continue;
+    const Q = V.add(P, V.mul(dir, L));
+    if (Q[0] < -0.5) continue;
+    f.line(P, Q, { color: 'blue', width: 1.4, opacity: 0.55 });
+  }
+  // autó (oldalnézet)
+  f.ground([-0.6, 0], [7.0, 0]);
+  f.polygon([[0.4, 0.5], [6.2, 0.5], [6.2, 1.35], [5.5, 1.6], [4.4, 2.5], [1.8, 2.5], [1.0, 1.6], [0.4, 1.45]], { fill: 'red', fillOpacity: 0.25, width: 1.8 });
+  f.polygon([[1.35, 1.65], [2.0, 2.3], [2.95, 2.3], [2.95, 1.65]], { fill: 'fill', width: 1.3 });
+  f.polygon([[3.15, 1.65], [3.15, 2.3], [4.3, 2.3], [4.95, 1.65]], { fill: 'fill', width: 1.3 });
+  for (const x of [1.6, 5.0]) f.circle([x, 0.45], 0.42, { fill: 'gray', fillOpacity: 0.7, width: 1.4 });
+  // vektorháromszög
+  const Q = [12.6, 6.1], A = [12.6, 6.1 - ve * k], B = [12.6 - u * k, A[1]];
+  f.arrow(Q, A, { color: 'blue', width: 2.4 });
+  f.text(V.mid(Q, A), '\\vec v_\\text{e}', { anchor: 'e', color: 'blue', offset: 6 });
+  if (u > 0) {
+    f.arrow(A, B, { color: 'red', width: 2.4 });
+    if (u >= 4) f.text(V.mid(A, B), '-\\vec v_\\text{a}', { anchor: 's', color: 'red', offset: 6 });
+    f.arrow(Q, B, { color: 'purple', width: 2.6 });
+    if (u >= 4) f.text(V.lerp(Q, B, 0.55), '\\vec v_{\\text{e,a}}', { anchor: V.perp(V.norm(V.sub(Q, B))), color: 'purple', offset: 8, bg: true });
+    if (u >= 3) f.angle(Q, A, B, { r: 0.75 });
+    if (u >= 4) { const bis = V.norm(V.add([0, -1], V.norm(V.sub(B, Q)))); f.text(V.add(Q, V.mul(bis, 1.2)), '\\alpha', { anchor: 'c', offset: 0, bg: true }); }
+  }
+  const vr = Math.hypot(u, ve), al = Math.atan2(u, ve) * 180 / Math.PI;
+  f.text([7.6, 3.3], 'v_{\\text{e,a}} = ' + Fig.hu(vr, 1) + '\\,\\mathrm{m/s}', { anchor: 'e', color: 'purple', offset: 0 });
+  f.text([7.6, 2.4], '\\alpha = ' + Fig.hu(al, 0) + '^\\circ\\ \\text{(a függőlegestől)}', { anchor: 'e', offset: 0 });
+  f.text([7.6, 1.5], '\\text{az autóhoz képest}', { anchor: 'e', color: 'muted', size: 14, offset: 0 });
+});
+</script>
+
+<p>A lecke végére meg tudod mondani, milyen irányba kell fordítani a csónak orrát, hogy a folyón pontosan a szemközti partra érj, merre kell kormányozni a repülőgépet oldalszélben, és mikor kerül két hajó a legközelebb egymáshoz.</p>
+<div class="box note" data-title="A lecke hatóköre"><p>Csak olyan vonatkoztatási rendszerekkel foglalkozunk, amelyek egymáshoz képest <strong>egyenletesen, egyenes vonalban, forgás nélkül</strong> mozognak (állandó sebességű vonat, egyenletesen sodró folyó, állandó szél). A gyorsuló és forgó rendszereket és az ott fellépő tehetetlenségi erőket a <a href="L3-mech-03-gyorsulo-rendszerek.html">gyorsuló vonatkoztatási rendszerekről</a> szóló későbbi lecke tárgyalja. A sebességek mindig sokkal kisebbek a fénysebességnél.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Vonatkoztatási rendszer és relatív helyzet</h2>
+<div class="box def" data-title="Vonatkoztatási rendszer">
+<p>A <strong>vonatkoztatási rendszer</strong> egy vonatkoztatási test (talaj, vonat, víz, levegő), a hozzá rögzített koordináta-rendszer és egy óra. Egy test helyét a rendszerben az origóból a testhez mutató $\vec r$ <a href="../L2/L2-mat-06-vektorok.html">helyvektor</a> adja meg, a mozgását pedig az, hogyan változik $\vec r$ az idővel.</p>
+</div>
+<p>A vonatkoztatási rendszert az <a href="../L2/L2-mech-05-newton-torvenyek.html">inerciarendszer</a> kapcsán, Newton I. törvényénél már bevezettük. Ha egy feladatban két test (vagy egy test és egy közeg) is szerepel, sokszor az a legjobb, ha az egyiket választjuk vonatkoztatási testnek.</p>
+<p>Két test, $A$ és $B$ <strong>relatív helyzetét</strong> a $B$-ből $A$-ba mutató vektor adja meg:
+$$\vec r_{A,B} = \vec r_A - \vec r_B .$$
+Ez „$A$ helye $B$-hez képest”: ha $B$-be tennénk egy origót, ez volna $A$ helyvektora. A relatív helyzet nem függ attól, hová tettük az eredeti origót: ha az origót egy $\vec d$ vektorral eltoljuk, mindkét helyvektor ugyanannyival változik, és a különbségük nem változik. Ezért a két test <strong>távolsága</strong>, $\abs{\vec r_{A,B}}$, nem függ az origó választásától.</p>
+<div class="box note" data-title="Jelölés"><p>Két indexnél az első a mozgó test, a második az, amelyikhez képest nézzük: $\vec v_{A,B}$ az <em>$A$ sebessége $B$-hez képest</em>. Ha nincs második index, a talajhoz (a Földhöz) viszonyítunk: $\vec v_A$ az $A$ test sebessége a talajhoz képest.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A Galilei-transzformáció</h2>
+<p>Legyen $S$ a talajhoz rögzített rendszer, $S'$ pedig egy hozzá képest állandó $\vec u$ sebességgel haladó rendszer, például egy egyenletesen sodródó tutaj. A két rendszer tengelyei párhuzamosak, és a $t = 0$ pillanatban a két origó egybeesik. Ekkor az $S'$ origója ($O'$) a $t$ pillanatban az $S$-ben $\vec u\,t$-nél van.</p>
+<p>Egy $P$ pont (például egy labda a tutajon) helyvektora $S$-ben $\vec r$, $S'$-ben $\vec r\,{}'$. A 2. ábráról leolvasható, hogy az $O \to O' \to P$ út ugyanoda visz, mint az $O \to P$:</p>
+
+<figure class="fig" id="f-galilei"><figcaption>2. ábra. A Galilei-transzformáció. Az $S'$ rendszer (lila tengelyek, a tutaj) $\vec u$ sebességgel halad az $S$-hez képest; a $P$ labda a tutajon gurul. Minden pillanatban $\vec r = \vec r\,{}' + \vec u\,t$. A szaggatott vonal a labda pályája az $S$-ben. Indítsd el a lejátszást!</figcaption></figure>
+<script>
+Fig.make('#f-galilei', { x: [-1.3, 11.3], y: [-1.1, 7.6], width: 560, alt: 'Két koordináta-rendszer: a helyvektorok összefüggése a Galilei-transzformációban',
+  params: { t: { min: 0, max: 4, value: 2.5, step: 0.05, label: 't', unit: 's', animate: true, speed: 0.8, format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const V = Fig.V, t = p.t;
+  const u = [1.5, 0.7], r0 = [0.7, 2.0], vp = [0.35, 0.45];
+  const O2 = V.mul(u, t), rp = V.add(r0, V.mul(vp, t)), P = V.add(O2, rp);
+  // tutaj
+  f.rect(V.add(O2, [-0.45, -0.45]), 3.5, 5.0, { fill: 'brown', fillOpacity: 0.12, color: 'none' });
+  // S tengelyei
+  f.arrow([0, 0], [10.8, 0], { width: 1.4, head: 9 });
+  f.arrow([0, 0], [0, 7.2], { width: 1.4, head: 9 });
+  f.text([10.8, 0], 'x', { anchor: 'n', offset: 8 });
+  f.text([0, 7.2], 'y', { anchor: 'e', offset: 8 });
+  // S' tengelyei
+  f.arrow(O2, V.add(O2, [2.8, 0]), { color: 'purple', width: 1.4, head: 9 });
+  f.arrow(O2, V.add(O2, [0, 4.3]), { color: 'purple', width: 1.4, head: 9 });
+  f.text(V.add(O2, [2.8, 0]), "x'", { anchor: 'ne', offset: 6, color: 'purple' });
+  f.text(V.add(O2, [0, 4.3]), "y'", { anchor: 'w', offset: 8, color: 'purple' });
+  // a labda pályája S-ben
+  f.line(r0, V.add(r0, V.mul(V.add(u, vp), 4)), { color: 'muted', width: 1.3, dash: '5 5' });
+  // vektorok
+  if (t > 0.3) f.arrow([0, 0], O2, { color: 'red', width: 2.4 });
+  if (t >= 0.6) f.text(V.lerp([0, 0], O2, 0.45), '\\vec u\\,t', { anchor: 'se', color: 'red', offset: 6, bg: true });
+  f.arrow([0, 0], P, { color: 'green', width: 2.4 });
+  f.text(V.lerp([0, 0], P, 0.45), '\\vec r', { anchor: 'nw', color: 'green', offset: 6, bg: true });
+  f.arrow(O2, P, { color: 'purple', width: 2.4 });
+  f.text(V.lerp(O2, P, 0.55), "\\vec r\\,{}'", { anchor: 'e', color: 'purple', offset: 8, bg: true });
+  f.ball(P, 0.2, { fill: 'orange' });
+  f.text(P, 'P', { anchor: 'ne', offset: 9 });
+  f.point([0, 0], { r: 3.5 });
+  f.text([0, 0], t > 0.3 ? 'O' : "O = O'", { anchor: t > 0.3 ? 'sw' : 'se', offset: 6 });
+  if (t > 0.3) f.point(O2, { r: 3.5, color: 'purple' });
+  if (t >= 0.6) f.text(O2, "O'", { anchor: 'se', offset: 7, color: 'purple' });
+});
+</script>
+
+<div class="box law" data-title="Galilei-transzformáció">
+<p>Ha az $S'$ rendszer az $S$-hez képest állandó $\vec u$ sebességgel halad (párhuzamos tengelyekkel, a $t = 0$ pillanatban egybeeső origóval), akkor egy pont helyvektorai és az időpontok között
+$$\vec r = \vec r\,{}' + \vec u\,t, \qquad t = t' .$$
+Ha $\vec u$ az $x$ tengellyel párhuzamos, komponensenként:
+$$x = x' + u\,t, \qquad y = y', \qquad t = t' .$$</p>
+</div>
+<p>A $t = t'$ egyenlőség magától értetődőnek látszik: mindkét megfigyelő órája ugyanúgy jár. Mivel $\vec r_A - \vec r_B = \vec r_A\,{}' - \vec r_B\,{}'$ (az $\vec u\,t$ tag kiesik), két test egyidejű helyzetének távolsága minden egyenletesen mozgó rendszerben ugyanakkora, és két esemény között eltelt idő is. Ez a hétköznapi sebességeknél kitűnően teljesül. A fénysebességhez közeli sebességeknél azonban már nem igaz; ennek következményeit a <a href="L3-modern-01-specialis-relativitas.html">speciális relativitáselmélet</a> tárgyalja.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Sebességösszeadás, relatív sebesség, relatív gyorsulás</h2>
+<h3>A sebességek összeadása</h3>
+<p>Nézzük meg, mennyit mozdul el a $P$ pont egy rövid $\Delta t$ idő alatt! A Galilei-transzformációból az elmozdulásokra $\Delta\vec r = \Delta\vec r\,{}' + \vec u\,\Delta t$ (az $S$-beli elmozdulás az $S'$-beli elmozdulás és a rendszer elmozdulásának összege). Ezt $\Delta t$-vel osztva a <a href="../L2/L2-mech-04-hajitasok.html">sebességvektorokra</a> kapjuk:</p>
+<div class="box law" data-title="Galilei-féle sebességösszeadás">
+<p>$$\vec v = \vec v\,{}' + \vec u ,$$ vagyis a test talajhoz viszonyított sebessége a rendszerhez viszonyított sebességének és a rendszer sebességének <strong>vektori</strong> összege. Indexekkel, ha az $S'$ rendszer a $B$ testhez van rögzítve:
+$$\vec v_A = \vec v_{A,B} + \vec v_B ,$$
+és általában, bármely három testre: $\vec v_{A,C} = \vec v_{A,B} + \vec v_{B,C}$.</p>
+</div>
+<p>A láncszabály könnyen megjegyezhető: a jobb oldalon a két belső index (a két $B$) „kiesik”, és marad $A,C$. Ha $C$ helyére $A$-t írunk, $\vec v_{A,A} = \vec 0$ miatt $\vec v_{B,A} = -\vec v_{A,B}$: ha a vonat $20\unit{m/s}$-mal halad előre a sínekhez képest, akkor a sínek $20\unit{m/s}$-mal mozognak hátra a vonathoz képest.</p>
+<p>Egy egyenesbe eső sebességeknél ez az L1-ből ismert szabály: azonos irányban a sebességek összeadódnak, ellentétes irányban kivonódnak (lásd a <a href="../L1/L1-mech-02-egyenletes-mozgas.html#f9">sétálás a vonaton</a> feladatot). Általában viszont <strong>vektorként</strong> kell összeadni őket, háromszög- vagy paralelogramma-szabállyal, illetve komponensenként.</p>
+
+<h3>Relatív sebesség</h3>
+<p>Az egyenlet átrendezésével kapjuk az $A$ test sebességét a $B$-hez képest, a <strong>relatív sebességet</strong>:
+$$\vec v_{A,B} = \vec v_A - \vec v_B .$$
+Ez a relatív helyzet változási sebessége: $\vec r_{A,B} = \vec r_A - \vec r_B$, és ha mindkét helyvektor változását $\Delta t$-vel osztjuk, éppen ezt kapjuk. A <strong>kivonás</strong> a <a href="../L2/L2-mat-06-vektorok.html">vektorok leckéjéből</a> ismert: $\vec v_A - \vec v_B = \vec v_A + (-\vec v_B)$.</p>
+
+<div class="box example" data-title="Eső a szélvédőn">
+<p>Szélcsendben a cseppek $6{,}0\unit{m/s}$ sebességgel, függőlegesen esnek. Mekkora sebességgel és a függőlegeshez képest milyen szögben érkeznek a cseppek egy $54\unit{km/h}$-val haladó autóhoz képest?</p>
+<p><strong>Megoldás.</strong> $v_\text{a} = 54\unit{km/h} = 15\unit{m/s}$. A cseppek autóhoz viszonyított sebessége $\vec v_{\text{e,a}} = \vec v_\text{e} - \vec v_\text{a}$: a $6\unit{m/s}$-os függőleges vektorhoz egy $15\unit{m/s}$-os, hátrafelé mutató vektort adunk (1. ábra). A két vektor merőleges, így
+$$\begin{aligned} v_{\text{e,a}} &amp;= \sqrt{6^2 + 15^2}\unit{m/s} \approx 16{,}2\unit{m/s}, \\ \operatorname{tg}\alpha &amp;= \frac{15}{6} = 2{,}5, \quad \alpha \approx 68^\circ .\end{aligned}$$
+A cseppek tehát hátrafelé dőlve, a függőlegessel $68^\circ$-os szöget bezárva érkeznek, és sokkal gyorsabban, mint ahogy a talajhoz képest esnek. Ezért ver erősebben az eső a szélvédőre menet közben.</p>
+</div>
+
+<h3>Relatív gyorsulás</h3>
+<p>Ugyanezzel a gondolatmenettel: ha a sebességek $\Delta t$ alatt megváltoznak, akkor $\Delta\vec v = \Delta\vec v\,{}' + \Delta\vec u$. Egyenletesen haladó rendszernél $\vec u$ állandó, $\Delta\vec u = \vec 0$, ezért
+$$\vec a = \vec a\,{}' .$$
+<strong>A gyorsulás minden, egymáshoz képest egyenletesen mozgó rendszerben ugyanaz.</strong> Két test <strong>relatív gyorsulása</strong> $\vec a_{A,B} = \vec a_A - \vec a_B$. Ennek egy nagyon hasznos következménye: két szabadon repülő test (légellenállás nélkül) gyorsulása ugyanaz, $\vec g$, így a relatív gyorsulásuk nulla. <strong>Egymáshoz képest egyenes vonalú egyenletes mozgást végeznek</strong>, akárhogyan hajítottuk is el őket.</p>
+<div class="box example" data-title="Két kő, egyszerre elhajítva">
+<p>Egy $30\unit{m}$ magas toronyból egy követ $10\unit{m/s}$ sebességgel vízszintesen elhajítunk, ugyanabban a pillanatban a torony tövéből egy másikat $15\unit{m/s}$ sebességgel függőlegesen felfelé dobunk. Hogyan változik a két kő távolsága, amíg mindkettő a levegőben van?</p>
+<p><strong>Megoldás.</strong> A relatív gyorsulás nulla, ezért a második kő az elsőhöz képest egyenletesen mozog a kezdeti relatív sebességgel. Ez $\vec v_{2,1} = \vec v_2 - \vec v_1$: komponensei $(-10;\ 15)\unit{m/s}$, nagysága $\sqrt{10^2 + 15^2} \approx 18{,}0\unit{m/s}$. A kezdeti távolság $30\unit{m}$ (a második kő az első alatt van), és a relatív sebesség nem mutat egyenesen a másik kő felé, mert van vízszintes komponense is. Ezért a kövek nem ütköznek; az első kő vonatkoztatási rendszeréből nézve a második egy egyenes mentén suhan el mellette (4. ábra). Bonyolult parabolák helyett egyetlen egyenes!</p>
+<p>A legkisebb távolság is könnyen kijön. A második kő helyzete az elsőhöz képest (méterben, $t$ másodpercben) $(-10t;\ -30 + 15t)$, így a távolság négyzete
+$$\begin{aligned} d^2 &amp;= (10t)^2 + (15t - 30)^2 \\ &amp;= 325t^2 - 900t + 900 .\end{aligned}$$
+Ez felfelé nyíló <a href="../L2/L2-mat-03-masodfoku-fuggveny.html">parabola</a>, a csúcsa $t = 900/650 \approx 1{,}38\unit{s}$-nál van: ekkor $d^2 \approx 277\unit{m^2}$, $d \approx 16{,}6\unit{m}$. (Az első kő csak $t = \sqrt{2\cdot 30/9{,}81} \approx 2{,}47\unit{s}$-kor ér földet, tehát ekkor még mindkettő repül.)</p>
+</div>
+
+<figure class="fig" id="f-kovek"><figcaption>3. ábra. A két kő a talaj rendszerében: két különböző parabola. A szaggatott szakasz a pillanatnyi távolságuk. Indítsd el a lejátszást!</figcaption></figure>
+<script>
+Fig.make('#f-kovek', { x: [-6, 28], y: [-3.2, 33.5], width: 440, share: 'kovek', alt: 'Két elhajított kő parabolapályája a talaj rendszerében',
+  params: { t: { min: 0, max: 2.4, value: 1.38, step: 0.02, label: 't', unit: 's', animate: true, speed: 0.6, format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const V = Fig.V, g = 9.81, t = p.t, k = 0.22;
+  const P1 = s => [10 * s, 30 - g * s * s / 2], P2 = s => [0, 15 * s - g * s * s / 2];
+  f.ground([-6, 0], [28, 0]);
+  f.rect([-3.0, 0], 2.3, 30, { fill: 'gray', fillOpacity: 0.25, width: 1.4 });
+  f.param(P1, { t: [0, 2.47], color: 'red', width: 1.4, dash: '5 4' });
+  f.line([0, 0], [0, 15 * 15 / (2 * g)], { color: 'blue', width: 1.4, dash: '5 4' });
+  const A = P1(t), B = P2(t);
+  f.line(A, B, { color: 'muted', width: 1.5, dash: '3 4' });
+  f.arrow(A, V.add(A, V.mul([10, -g * t], k)), { color: 'red', width: 2, head: 8 });
+  const vy2 = 15 - g * t;
+  if (Math.abs(vy2) > 1) f.arrow(B, V.add(B, [0, k * vy2]), { color: 'blue', width: 2, head: 8 });
+  f.ball(A, 0.55, { fill: 'red' });
+  f.ball(B, 0.55, { fill: 'blue' });
+  f.text(A, '1', { anchor: 'ne', offset: 8, color: 'red' });
+  f.text(B, '2', { anchor: 'e', offset: 9, color: 'blue', bg: true });
+  f.text([27.5, 32.8], 'd = ' + Fig.hu(V.len(V.sub(A, B)), 1) + '\\,\\mathrm{m}', { anchor: 'sw', offset: 0 });
+  f.text([27.5, 28.8], '\\text{a talajról nézve}', { anchor: 'sw', offset: 0, size: 14, color: 'muted' });
+});
+</script>
+<figure class="fig" id="f-kovek-rel"><figcaption>4. ábra. Ugyanez az 1. kő rendszerében (a csúszka a 3. ábránál van). Itt az 1. kő áll, a 2. kő pedig az állandó $\vec v_{2,1} = (-10;\ 15)\unit{m/s}$ relatív sebességgel egyenes mentén halad (lila). A zöld szakasz a legkisebb távolság, $16{,}6\unit{m}$.</figcaption></figure>
+<script>
+Fig.make('#f-kovek-rel', { x: [-32, 6], y: [-33.5, 12], width: 440, share: 'kovek', alt: 'A második kő egyenes pályája az első kő rendszerében' }, (f, p) => {
+  const V = Fig.V, t = p.t, k = 0.3;
+  const R = s => [-10 * s, -30 + 15 * s], tm = 900 / 650, F = R(tm), O = [0, 0];
+  f.line(R(0), R(2.47), { color: 'blue', width: 1.4, dash: '5 4' });
+  f.line(O, F, { color: 'green', width: 1.8 });
+  f.rightAngle(F, O, R(0), { color: 'green' });
+  f.text(V.lerp(O, F, 0.5), 'd_\\text{min}', { anchor: 'ne', color: 'green', offset: 6, bg: true });
+  const B = R(t);
+  f.line(O, B, { color: 'muted', width: 1.5, dash: '3 4' });
+  f.arrow(B, V.add(B, V.mul([-10, 15], k)), { color: 'purple', width: 2.2, head: 9 });
+  f.text(V.add(B, V.mul([-10, 15], k)), '\\vec v_{2,1}', { anchor: 'w', color: 'purple', offset: 6, bg: true });
+  f.point(R(0), { r: 3, color: 'blue', hollow: true });
+  f.ball(O, 0.55, { fill: 'red' }); f.text(O, '1', { anchor: 'ne', offset: 8, color: 'red' });
+  f.ball(B, 0.55, { fill: 'blue' }); f.text(B, '2', { anchor: [-0.83, -0.55], offset: 9, color: 'blue', bg: true });
+  f.text([5.5, 11.5], '\\text{az 1. kőből nézve}', { anchor: 'sw', offset: 0, size: 14, color: 'muted' });
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Folyón átkelés: legrövidebb idő vagy legrövidebb út?</h2>
+<p>Egy $d$ széles folyó vize a parthoz képest $\vec u$ sebességgel folyik (a sebességet a folyó teljes szélességében azonosnak vesszük). A csónak a <em>vízhez képest</em> $c$ nagyságú sebességgel tud haladni; az orrát a parthoz húzott merőlegeshez képest $\beta$ szöggel a folyással szembe fordítjuk ($\beta \lt 0$: a folyás irányába). Három sebesség szerepel:</p>
+<ul>
+  <li>$\vec c = \vec v_{\text{cs,víz}}$: a csónak sebessége a vízhez képest (amerre az orra mutat);</li>
+  <li>$\vec u = \vec v_\text{víz}$: a víz sebessége a parthoz képest;</li>
+  <li>$\vec v = \vec v_\text{cs}$: a csónak sebessége a parthoz képest – erre halad valóban, ezt látja a parton álló megfigyelő.</li>
+</ul>
+<p>A sebességösszeadás szerint $\vec v = \vec c + \vec u$. Vegyük az $x$ tengelyt a folyás irányába, az $y$ tengelyt a túlpart felé! Komponensenként:
+$$v_x = u - c\sin\beta, \qquad v_y = c\cos\beta .$$</p>
+
+<figure class="fig" id="f-folyo"><figcaption>5. ábra. Átkelés egy $80\unit{m}$ széles folyón, felülnézetben. A csónak orra a $\vec c$ irányába mutat (piros), a víz $\vec u$ sebességgel sodorja (kék), a parthoz viszonyított sebessége $\vec v = \vec c + \vec u$ (zöld). A szaggatott zöld vonal a tényleges pálya az $A$ indulási ponttól a túlparti $B$ pontig (a vektorok léptéke: $1\unit{m/s}$ = $16\unit{m}$). Keresd meg, melyik $\beta$-nál a legrövidebb az átkelés ideje, és melyiknél nincs sodródás!</figcaption></figure>
+<script>
+Fig.make('#f-folyo', { x: [-72, 168], y: [-42, 98], width: 600, alt: 'Folyón átkelő csónak sebességvektorai és pályája felülnézetben',
+  params: { c: { min: 0.5, max: 4, value: 2, step: 0.1, label: 'c', unit: 'm/s', format: v => Fig.huText(v, 1) },
+            u: { min: 0, max: 3, value: 1.5, step: 0.1, label: 'u', unit: 'm/s', format: v => Fig.huText(v, 1) },
+            b: { min: -60, max: 80, value: 0, step: 1, label: '\\beta', unit: '°', format: v => Fig.huText(v, 0) } } }, (f, p) => {
+  const V = Fig.V, D = Math.PI / 180, d = 80, k = 16;
+  const c = [-p.c * Math.sin(p.b * D), p.c * Math.cos(p.b * D)], u = [p.u, 0], v = V.add(c, u);
+  f.rect([-72, 0], 240, d, { fill: 'blue', fillOpacity: 0.08, color: 'none' });
+  f.ground([-72, 0], [168, 0]);
+  f.ground([-72, d], [168, d], { side: 'above' });
+  // sodrás jelzése
+  if (p.u > 0.05) for (const y of [22, 58]) f.arrow([142, y], [142 + 7 * p.u, y], { color: 'blue', width: 1.5, head: 7, opacity: 0.5 });
+  f.line([0, 0], [0, d], { color: 'muted', width: 1, dash: '3 5' });
+  // pálya
+  const xB = d * v[0] / v[1];
+  f.clip({ rect: [[-72, 0], 240, d] }, () => f.line([0, 0], [xB, d], { color: 'green', width: 1.8, dash: '7 5' }));
+  if (xB > -68 && xB < 165) { f.point([xB, d], { r: 4.5, color: 'green' }); f.text([xB, d], 'B', { anchor: 'n', offset: 8, bg: true }); }
+  // vektorháromszög
+  const C = V.mul(c, k), W = V.add(C, V.mul(u, k)), A = [0, 0];
+  f.arrow(A, C, { color: 'red', width: 2.6 });
+  if (p.u > 0.05) f.arrow(C, W, { color: 'blue', width: 2.4, head: 9 });
+  f.arrow(A, W, { color: 'green', width: 2.6 });
+  const nc = V.mul(V.norm(V.perp(V.sub(C, A))), p.b < 0 ? -1 : 1);   // a c-től balra (β < 0: jobbra, a β-ív másik oldalára)
+  f.text(V.lerp(A, C, 0.6), '\\vec c', { anchor: nc, color: 'red', offset: 7, bg: true });
+  if (p.u >= 0.6) f.text(V.mid(C, W), '\\vec u', { anchor: 'n', color: 'blue', offset: 6, bg: true });
+  const nv = V.mul(V.norm(V.perp(V.sub(W, A))), -1);  // a v-től jobbra
+  const shortV = V.len(W) < 25;                       // rövid v: a felirat a nyílhegy után
+  if (shortV) f.text(W, '\\vec v', { anchor: V.norm(W), color: 'green', offset: 6, bg: true });
+  else f.text(V.lerp(A, W, 0.5), '\\vec v', { anchor: nv, color: 'green', offset: 7, bg: true });
+  if (Math.abs(p.b) >= 8) {
+    const ra = Math.min(10, 0.6 * V.len(C));
+    f.angle(A, [0, 20], C, { r: ra });
+    f.text(V.polar(ra + 7, 90 + p.b * (shortV ? 0.25 : 0.5)), '\\beta', { anchor: 'c', offset: 0, bg: true });
+  }
+  f.point(A, { r: 4 });
+  f.text(A, 'A', { anchor: 'sw', offset: 7 });
+  // kijelzés
+  const t = d / v[1];
+  f.text([-70, -21], '\\text{idő: } t = ' + Fig.hu(t, 1) + '\\,\\mathrm{s}', { anchor: 'e', offset: 0, size: 15 });
+  f.text([40, -21], '\\text{sodródás: } ' + Fig.hu(xB, 1) + '\\,\\mathrm{m}', { anchor: 'e', offset: 0, size: 15, color: 'green' });
+  if (xB < -0.05) f.text([40, -33], '\\text{(a folyással szemben)}', { anchor: 'e', offset: 0, size: 13, color: 'green' });
+});
+</script>
+
+<h3>A legrövidebb idő</h3>
+<p>Az átkelés idejét csak a partra merőleges sebességkomponens szabja meg (a mozgások függetlensége, mint a <a href="../L2/L2-mech-04-hajitasok.html">hajításoknál</a>):
+$$t = \frac{d}{v_y} = \frac{d}{c\cos\beta} .$$
+Ez akkor a legkisebb, ha $\cos\beta = 1$, azaz $\beta = 0$: <strong>a csónak orra a partra merőlegesen mutat</strong>. Ekkor $t_\text{min} = d/c$, és a víz eközben $x = u\,t_\text{min} = u\,d/c$ távolsággal sodorja lefelé a csónakot. Érdekes, hogy a leggyorsabb átkelés ideje egyáltalán nem függ a folyó sebességétől: a sodrás csak oldalra viszi a csónakot, de nem lassítja.</p>
+
+<h3>A legrövidebb út: egyenesen át</h3>
+<p>Ha pontosan a szemközti pontba akarunk érni, a parthoz viszonyított sebességnek merőlegesnek kell lennie a partra: $v_x = 0$, vagyis $c\sin\beta = u$. A csónak orrát tehát a folyással szemben kell elfordítani:
+$$\sin\beta = \frac{u}{c}, \qquad v = v_y = \sqrt{c^2 - u^2},$$ $$t = \frac{d}{\sqrt{c^2 - u^2}} .$$
+Ez csak akkor lehetséges, ha $c \gt u$: a csónak gyorsabb a víznél. (Ezt az esetet a <a href="../L2/L2-mat-06-vektorok.html#f11">vektorok leckéjének</a> egyik feladatában már kiszámoltad; most a legrövidebb idejű átkeléssel vetjük össze.) Az átkelés ilyenkor tovább tart, mint a legrövidebb idejű, mert a csónak sebességének egy része a sodrás „semlegesítésére” megy el.</p>
+
+<div class="box example" data-title="Átkelés a folyón">
+<p>A folyó $120\unit{m}$ széles, a víz $1{,}5\unit{m/s}$ sebességgel folyik, a motorcsónak a vízhez képest $2{,}5\unit{m/s}$-mal halad. a) Mennyi a legrövidebb átkelési idő, és mennyit sodródik közben a csónak? b) Merre kell fordítani az orrát, hogy pontosan a szemközti pontba érjen, és mennyi ideig tart így az átkelés?</p>
+<p><strong>Megoldás.</strong> a) $\beta = 0$: $t_\text{min} = d/c = 120/2{,}5\unit{s} = 48\unit{s}$, a sodródás $x = u\,t = 1{,}5\cdot 48\unit{m} = 72\unit{m}$.</p>
+<p>b) $\sin\beta = u/c = 1{,}5/2{,}5 = 0{,}6$, ebből $\beta \approx 36{,}9^\circ$ a folyással szemben. A parthoz viszonyított sebesség $\sqrt{2{,}5^2 - 1{,}5^2} = 2{,}0\unit{m/s}$, az idő $t = 120/2{,}0\unit{s} = 60\unit{s}$. A legrövidebb út tehát $12\unit{s}$-mal tovább tart, mint a legrövidebb idejű átkelés.</p>
+</div>
+
+<h3>Ha a víz gyorsabb: szerkesztés körrel</h3>
+<p>Mi a helyzet, ha $c \lt u$, például egy úszó egy sebes hegyi patakban? Egyenesen átjutni lehetetlen, de mi a legkisebb sodródás? A választ egy szerkesztés adja (6. ábra). Rajzoljuk fel $\vec u$-t, és a végpontja köré egy $c$ sugarú kört: a $\vec v = \vec u + \vec c$ összeg végpontja <em>bárhol</em> lehet ezen a körön, attól függően, merre fordítjuk az orrot. A pálya iránya a $\vec v$ iránya. Az a legmeredekebb (a parttal legnagyobb szöget bezáró) $\vec v$, amelyik a folyással szemközti oldalon <strong>érinti a kört</strong> (6. ábra, narancs). Az érintő merőleges a sugárra, ezért ilyenkor $\vec c \perp \vec v$, és az $\vec u$, $\vec c$, $\vec v$ derékszögű háromszöget alkot, amelynek átfogója $u$. A $\vec v$ és a part szöge ugyanakkora, mint a $\vec c$ és a partra merőleges egyenes szöge, az 5. ábra $\beta$-ja (merőleges szárú szögek; a 6. ábrán mindkettőt $\beta$ jelöli). A derékszögű háromszögben a $\beta$-val szemközti befogó $c$, az átfogó $u$, ezért $\sin\beta = c/u$.</p>
+
+<figure class="fig" id="f-szerk"><figcaption>6. ábra. A sebességek szerkesztése ($u = 2\unit{m/s}$). A $\vec v = \vec u + \vec c$ végpontja a $\vec u$ vége köré rajzolt $c$ sugarú körön van. Zöld: a legrövidebb idejű átkelés ($\vec c$ merőleges a partra). Narancs: ha $c \gt u$, a partra merőleges $\vec v$ (nincs sodródás); ha $c \lt u$, a kört érintő $\vec v$ (legkisebb sodródás, ekkor $\vec c \perp \vec v$). Változtasd $c$-t!</figcaption></figure>
+<script>
+Fig.make('#f-szerk', { x: [-2.1, 6.3], y: [-0.85, 4.0], width: 560, alt: 'Sebességszerkesztés körrel a folyón átkeléshez',
+  params: { c: { min: 0.7, max: 3.5, value: 1.3, step: 0.2, label: 'c', unit: 'm/s', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const V = Fig.V, u = 2, c = p.c, O = [0, 0], U = [u, 0];
+  f.line([-2.1, 0], [6.3, 0], { color: 'muted', width: 1.2 });
+  f.text([-2.0, 0], '\\text{part}', { anchor: 'ne', color: 'muted', size: 13, offset: 4 });
+  f.line([0, 0], [0, 3.8], { color: 'muted', width: 1, dash: '3 5' });
+  f.arc(U, c, 0, 180, { color: 'gray', width: 1.4, dash: '5 4' });
+  f.arrow(O, U, { color: 'blue', width: 2.4 });
+  f.text(V.mid(O, U), '\\vec u', { anchor: 's', color: 'blue', offset: 6 });
+  // legrövidebb idő
+  const C1 = [u, c];
+  f.arrow(U, C1, { color: 'red', width: 2 });
+  f.text(V.lerp(U, C1, 0.5), '\\vec c', { anchor: 'e', color: 'red', offset: 6 });
+  f.arrow(O, C1, { color: 'green', width: 2.6 });
+  f.text(V.lerp(O, C1, 0.62), '\\vec v_1', { anchor: 'se', color: 'green', offset: 5, bg: true });
+  // legkisebb sodródás / merőleges átkelés
+  let C2;
+  if (c > u) {
+    C2 = [0, Math.sqrt(c * c - u * u)];
+    f.rightAngle(O, [1, 0], C2, { color: 'muted' });
+  } else {
+    const L = Math.sqrt(u * u - c * c), phi = Math.asin(c / u) * 180 / Math.PI;
+    C2 = V.polar(L, phi);
+    f.rightAngle(C2, O, U, { color: 'muted' });
+    f.line(U, [u, 3.8], { color: 'muted', width: 1, dash: '3 5' });
+    const ru = Math.min(0.5, 0.6 * c), ro = Math.min(0.55, 0.6 * L);
+    f.angle(U, [u, 1], C2, { r: ru, color: 'orange' });
+    f.text(V.add(U, V.polar(ru + 0.25, 90 + phi / 2)), '\\beta', { anchor: 'c', offset: 0, color: 'orange', bg: true });
+    f.angle(O, U, C2, { r: ro, color: 'orange' });
+    f.text(V.polar(ro + 0.25, phi / 2), '\\beta', { anchor: 'c', offset: 0, color: 'orange', bg: true });
+  }
+  f.arrow(U, C2, { color: 'red', width: 2, dash: '6 4' });
+  f.arrow(O, C2, { color: 'orange', width: 2.6 });
+  f.text(V.lerp(O, C2, 0.5), '\\vec v_2', { anchor: c > u ? 'w' : 'nw', color: 'orange', offset: 7, bg: true });
+  f.point(O, { r: 3.5 });
+  f.text(O, 'A', { anchor: 'sw', offset: 6 });
+});
+</script>
+<p>A legkisebb sodródás ekkor $x = d\,\sqrt{u^2 - c^2}/c$, ami kisebb, mint a merőleges orrállásnál kapott $u\,d/c$. Egy $1\unit{m/s}$-mal úszó ember egy $50\unit{m}$ széles, $2\unit{m/s}$-mal folyó patakon $\beta = 30^\circ$-os, a folyással szemközti irányt tartva $86{,}6\unit{m}$-t sodródik, merőlegesen úszva viszont $100\unit{m}$-t. Ugyanez a kör minden „merre induljak?” feladatban segít: a lehetséges eredő sebességek végpontjai mindig egy körön vannak.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Repülőgép szélben: merre fordítsuk az orrát?</h2>
+<p>A repülőgép ugyanúgy a levegőben „úszik”, mint a csónak a vízben. A <a href="../L2/L2-mat-06-vektorok.html">vektorok leckéjében</a> kiszámoltuk, hová jut a gép, ha az orra adott irányba mutat, és oldalról fúj a szél. A pilóta feladata azonban általában fordított: <em>adott</em>, hová kell eljutni, és ehhez kell megválasztani a gép orrának irányát. A három sebesség:</p>
+<ul>
+  <li>$\vec c$: a gép sebessége a levegőhöz képest (<strong>légsebesség</strong>); az iránya az, amerre a gép orra mutat;</li>
+  <li>$\vec w$: a levegő sebessége a talajhoz képest (a <strong>szél</strong>);</li>
+  <li>$\vec v = \vec c + \vec w$: a gép sebessége a talajhoz képest; ennek iránya a tényleges <strong>útirány</strong>.</li>
+</ul>
+<div class="box method" data-title="Iránytartás szélben">
+<ol>
+  <li>Vegyük fel az egyik tengelyt a kívánt útirányba, a másikat merőlegesen rá.</li>
+  <li>Bontsuk fel a szelet: $w_\parallel$ az útirány menti, $w_\perp$ a rá merőleges komponens.</li>
+  <li>A merőleges irányban a gép nem mozdulhat el, ezért a légsebesség merőleges komponense kioltja a szélét: $c\sin\delta = w_\perp$. Ebből a $\delta$ <strong>szélkorrekciós szög</strong>: ennyivel kell a gép orrát a szél felé fordítani.</li>
+  <li>A talajhoz viszonyított sebesség: $v = c\cos\delta + w_\parallel$ (hátszélnél $w_\parallel \gt 0$, szembeszélnél negatív). Az út ideje $t = s/v$.</li>
+</ol>
+</div>
+
+<figure class="fig" id="f-szel"><figcaption>7. ábra. Szélháromszög. A gépnek észak felé kell haladnia (szaggatott vonal), a légsebesség $c = 200\unit{km/h}$. A szél (kék) a $\gamma$ szöget zárja be az északi iránnyal ($0^\circ$: hátszél, $90^\circ$: keleti irányba fúj, $180^\circ$: szembeszél). A gép orrát (piros $\vec c$) a $\delta$ szélkorrekciós szöggel (piros ív) kell a szél felé fordítani, hogy a $\vec v = \vec w + \vec c$ eredő (zöld) északra mutasson.</figcaption></figure>
+<script>
+Fig.make('#f-szel', { x: [-2.0, 4.9], y: [-1.9, 6.0], width: 440, alt: 'Szélháromszög: szél, légsebesség és talajhoz viszonyított sebesség',
+  params: { w: { min: 0, max: 80, value: 60, step: 5, label: 'w', unit: 'km/h' },
+            g: { min: 0, max: 180, value: 135, step: 15, label: '\\gamma', unit: '°' } } }, (f, p) => {
+  const V = Fig.V, D = Math.PI / 180, k = 0.02, c = 200;
+  const wv = [p.w * Math.sin(p.g * D), p.w * Math.cos(p.g * D)];
+  const cx = -wv[0], cy = Math.sqrt(c * c - cx * cx), vg = cy + wv[1];
+  const sh = Math.abs(cx) < 1 ? 0.13 : 0;                // egy egyenesbe eső szélnél a w és a c oldalra tolva
+  const O = [0, 0], W = V.mul(wv, k), G = [0, vg * k], Ow = [-sh, 0], Wc = [sh, 0];
+  f.line([0, -1.8], [0, 5.9], { color: 'muted', width: 1.2, dash: '5 5' });
+  // iránytű
+  f.arrow([4.3, 4.6], [4.3, 5.8], { width: 1.6, head: 8 });
+  f.text([4.3, 5.8], '\\text{É}', { anchor: 'w', offset: 6, size: 14 });
+  if (p.w > 0) {
+    f.arrow(V.add(O, Ow), V.add(W, Ow), { color: 'blue', width: 2.4, head: 10 });
+    if (p.w >= 30) f.text(V.add(V.mid(O, W), Ow), '\\vec w', { anchor: sh ? 'w' : p.g < 90 ? 'se' : p.g > 90 ? 'ne' : 's', color: 'blue', offset: 6, bg: true });
+  }
+  f.arrow(V.add(W, Wc), V.add(G, Wc), { color: 'red', width: 2.4 });
+  f.text(V.add(V.lerp(W, G, 0.5), Wc), '\\vec c', { anchor: 'e', color: 'red', offset: 8, bg: true });
+  f.arrow(O, G, { color: 'green', width: 2.8 });
+  f.text(V.lerp(O, G, 0.75), '\\vec v', { anchor: 'w', color: 'green', offset: 8, bg: true });
+  if (Math.abs(cx) > 5) {
+    f.line(W, V.add(W, [0, 2.0]), { color: 'muted', width: 1, dash: '3 4' });
+    f.angle(W, V.add(W, [0, 1]), G, { r: 1.2, color: 'red' });
+  }
+  f.point(O, { r: 3.5 });
+  const del = Math.asin(Math.abs(cx) / c) / D;
+  f.text([1.9, 1.2], '\\delta = ' + Fig.hu(del, 1) + '^\\circ', { anchor: 'e', offset: 0, color: 'red' });
+  f.text([1.9, 0.4], 'v = ' + Fig.hu(vg, 0) + '\\,\\mathrm{km/h}', { anchor: 'e', offset: 0, color: 'green' });
+});
+</script>
+
+<div class="box example" data-title="Északra, északnyugati szélben">
+<p>Egy kisrepülőgép légsebessége $200\unit{km/h}$, a $400\unit{km}$-re északra lévő repülőtérre akar eljutni. Északnyugati szél fúj ($60\unit{km/h}$, tehát a levegő délkelet felé áramlik). Merre kell fordítani a gép orrát, és mennyi ideig tart az út?</p>
+<p><strong>Megoldás.</strong> A meteorológia és a repülés a szél irányát azzal adja meg, <em>ahonnan</em> fúj. A szél délkelet felé mutat, az északi iránnyal $135^\circ$-ot zár be (7. ábra, alapállás). Komponensei: keleti $w_\perp = 60\cos 45^\circ \approx 42{,}4\unit{km/h}$, északi $w_\parallel = -60\cos 45^\circ \approx -42{,}4\unit{km/h}$ (szembeszél-összetevő).</p>
+<p>A gép orrát nyugat felé kell fordítani: $\sin\delta = 42{,}4/200 = 0{,}212$, $\delta \approx 12{,}2^\circ$ (az északi iránytól nyugatra). A talajhoz viszonyított sebesség
+$$\begin{aligned} v &amp;= 200\cos 12{,}2^\circ - 42{,}4 \\ &amp;\approx 195{,}4 - 42{,}4 = 153{,}0\unit{km/h},\end{aligned}$$
+az út ideje $t = 400/153{,}0\unit{h} \approx 2{,}61\unit{h}$, azaz kb. 2 óra 37 perc. Szél nélkül 2 óra lenne.</p>
+</div>
+<div class="box warn" data-title="Az orr iránya nem az útirány">
+<p>Oldalszélben a gép (és a csónak) <strong>nem arra halad, amerre az orra mutat</strong>. A gép tengelye és a tényleges útirány közötti szög a $\delta$ szélkorrekciós szög. Leszállásnál ez látványos: oldalszélben a gép ferdén, „rákjárásban” közelít a pályához, és csak az utolsó pillanatban fordul be a pálya irányába.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Hajítás a mozgó vonatról: a pálya rendszerfüggő</h2>
+<p>Egy egyenletesen, $u$ sebességgel haladó vonatban egy utas $v_0' = 5\unit{m/s}$ sebességgel függőlegesen feldob egy labdát, és vissza is kapja. Hogyan mozog a labda?</p>
+<ul>
+  <li><strong>A vonatból nézve</strong> ($S'$): a labda kezdősebessége függőleges, a gyorsulása $\vec g$. Ez <a href="../L2/L2-mech-03-szabadeses.html">függőleges hajítás</a>: a pálya egy függőleges egyenes szakasz, a labda ugyanoda esik vissza.</li>
+  <li><strong>A peronról nézve</strong> ($S$): a kezdősebesség a sebességösszeadás szerint $\vec v_0 = \vec v_0\,{}' + \vec u$, komponensei $(u;\ v_0')$. A gyorsulás ugyanaz, $\vec g$. Ez <a href="../L2/L2-mech-04-hajitasok.html">ferde hajítás</a>: a pálya parabola.</li>
+</ul>
+
+<figure class="fig" id="f-vonat"><figcaption>8. ábra. A feldobott labda a vonathoz rögzített rendszerben. A labda egyenesen fel- és leszáll; a sínek talpfái hátrafelé haladnak. A kék nyíl a labda sebessége ebben a rendszerben, a szürke a talaj (a sínek) sebessége, $-\vec u$.</figcaption></figure>
+<script>
+Fig.make('#f-vonat', { x: [-3.6, 9.9], y: [-0.9, 3.75], width: 560, share: 'vonat', alt: 'Feldobott labda a vagonban, a vonathoz rögzített rendszerben',
+  params: { u: { min: 0, max: 6, value: 3, step: 0.5, label: 'u', unit: 'm/s', format: v => Fig.huText(v, 1) },
+            t: { min: 0, max: 1.02, value: 0.35, step: 0.01, label: 't', unit: 's', animate: true, speed: 0.4, format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const g = 9.81, v0 = 5, h0 = 1.0, k = 0.22, t = p.t;
+  const y = h0 + v0 * t - g * t * t / 2, vy = v0 - g * t;
+  // talpfák (a vonathoz képest hátrafelé mennek)
+  f.line([-3.6, -0.55], [9.9, -0.55], { color: 'gray', width: 2 });
+  for (let i = -3; i < 12; i++) {
+    let x = i * 1.2 - ((p.u * t) % 1.2);
+    if (x > -3.5 && x < 9.8) f.rect([x - 0.15, -0.75], 0.3, 0.2, { fill: 'brown', fillOpacity: 0.5, color: 'none' });
+  }
+  // vagon
+  f.rect([-3.0, 0], 6.0, 2.6, { fill: 'yellow', fillOpacity: 0.12, width: 1.8 });
+  f.line([-3, 0], [3, 0], { width: 2.6 });
+  for (const x of [-2.2, -1.5, 1.5, 2.2]) f.circle([x, -0.27], 0.27, { fill: 'gray', fillOpacity: 0.7, width: 1.3 });
+  f.line([0, h0], [0, h0 + v0 * v0 / (2 * g)], { color: 'gray', width: 1.4, dash: '4 4' });
+  f.point([0, h0], { r: 3.5, color: 'muted' });
+  f.text([0, h0], '\\text{kéz}', { anchor: 'w', offset: 8, color: 'muted', size: 13 });
+  if (Math.abs(vy) > 0.4) { const e = Math.sign(vy) * 0.12; f.arrow([0, y + e], [0, y + e + k * vy], { color: 'blue', width: 2.2, head: 9 }); }
+  f.ball([0, y], 0.12, { fill: 'orange' });
+  f.text([-3.5, 3.7], '\\text{a vonatból nézve}', { anchor: 'se', offset: 0, size: 15 });
+  f.text([3.2, 3.7], "v' = " + Fig.hu(Math.abs(vy), 1) + '\\,\\mathrm{m/s}', { anchor: 'se', offset: 0, color: 'blue', size: 15 });
+  if (p.u > 0) {
+    f.arrow([6.5, -0.2], [6.5 - 0.35 * p.u, -0.2], { color: 'muted', width: 1.6, head: 8 });
+    f.text([6.5, -0.2], '-\\vec u', { anchor: 'e', offset: 5, color: 'muted' });
+  }
+});
+</script>
+
+<figure class="fig" id="f-fold"><figcaption>9. ábra. Ugyanez a mozgás a peronhoz rögzített rendszerben (a csúszkák a 8. ábránál vannak). A vagon $u$ sebességgel halad, a labda parabolapályán repül, és mindvégig a vagonban lévő kéz fölött marad. A legmagasabb pontban a sebessége nem nulla, hanem $u$, vízszintes. Az üres karika az eldobás helye a peronhoz képest.</figcaption></figure>
+<script>
+Fig.make('#f-fold', { x: [-3.6, 9.9], y: [-0.9, 3.75], width: 560, share: 'vonat', alt: 'A feldobott labda parabolapályája a peronról nézve' }, (f, p) => {
+  const g = 9.81, v0 = 5, h0 = 1.0, k = 0.22, t = p.t, T = 2 * v0 / g + 0.02;
+  const X = p.u * t, y = h0 + v0 * t - g * t * t / 2, vy = v0 - g * t;
+  f.line([-3.6, -0.55], [9.9, -0.55], { color: 'gray', width: 2 });
+  for (let i = -3; i < 12; i++) { const x = i * 1.2; if (x > -3.5 && x < 9.8) f.rect([x - 0.15, -0.75], 0.3, 0.2, { fill: 'brown', fillOpacity: 0.5, color: 'none' }); }
+  f.rect([X - 3.0, 0], 6.0, 2.6, { fill: 'yellow', fillOpacity: 0.12, width: 1.8 });
+  f.line([X - 3, 0], [X + 3, 0], { width: 2.6 });
+  for (const x of [-2.2, -1.5, 1.5, 2.2]) f.circle([X + x, -0.27], 0.27, { fill: 'gray', fillOpacity: 0.7, width: 1.3 });
+  f.param(s => [p.u * s, h0 + v0 * s - g * s * s / 2], { t: [0, Math.min(T, 1.02)], color: 'gray', width: 1.4, dash: '4 4' });
+  f.point([X, h0], { r: 3.5, color: 'muted' });
+  f.text([X, h0], '\\text{kéz}', { anchor: 'e', offset: 8, color: 'muted', size: 13 });
+  f.point([0, h0], { r: 3, color: 'muted', hollow: true });
+  const vx = p.u;
+  if (Math.hypot(vx, vy) > 0.4) f.arrow([X, y], [X + k * vx, y + k * vy], { color: 'blue', width: 2.2, head: 9 });
+  f.ball([X, y], 0.12, { fill: 'orange' });
+  if (p.u > 0) {
+    f.arrow([X + 0.6, 2.9], [X + 0.6 + 0.35 * p.u, 2.9], { color: 'red', width: 2, head: 9 });
+    f.text([X + 0.6 + 0.35 * p.u, 2.9], '\\vec u', { anchor: 'e', color: 'red', offset: 5 });
+  }
+  f.text([-3.5, 3.7], '\\text{a peronról nézve}', { anchor: 'se', offset: 0, size: 15 });
+  f.text([3.2, 3.7], 'v = ' + Fig.hu(Math.hypot(vx, vy), 1) + '\\,\\mathrm{m/s}', { anchor: 'se', offset: 0, color: 'blue', size: 15 });
+});
+</script>
+
+<p>Ugyanazt a mozgást két rendszerből két különböző alakú pályának látjuk. Ugyanez történt a <a href="../L2/L2-mech-04-hajitasok.html#f7">repülőgépből ledobott segélycsomaggal</a> is: a gépből nézve a csomag függőlegesen esik a gép alatt, a földről nézve parabolán repül.</p>
+<div class="box law" data-title="Mi függ a rendszertől, és mi nem?">
+<p>Egyenletesen mozgó rendszerek között áttérve <strong>megváltozik</strong> a hely, a sebesség és a <strong>pálya alakja</strong> (egyenes ↔ parabola), az elmozdulás és a megtett út. <strong>Nem változik</strong> a gyorsulás, az idő (két esemény között eltelt idő), két egyidejű helyzet távolsága és a relatív sebesség (két test egymáshoz viszonyított sebessége).</p>
+</div>
+<p>Ha az utas a labdát $u$ sebességgel <em>hátrafelé</em> dobja vízszintesen, a peronról nézve a labda kezdősebessége nulla: a labda egyszerűen leesik, mintha elejtették volna. A vonatból nézve viszont vízszintes hajítás.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A Galilei-féle relativitási elv</h2>
+<div class="box history" data-title="Galilei hajója">
+<p>Galilei 1632-ben megjelent <em>Párbeszédek</em> című könyvében arra kéri az olvasót, zárkózzon be egy nagy hajó fedélzete alatti kabinba legyekkel, lepkékkel, egy tál vízben úszkáló halakkal és egy csöpögő edénnyel. Amíg a hajó áll, a legyek minden irányba egyformán repülnek, a cseppek függőlegesen esnek a lenti edénybe, és ha átdobunk valamit a társunknak, ugyanakkora erővel kell dobni bármelyik irányba. Ha a hajó egyenletesen, rázkódás nélkül halad, <strong>semmi sem változik</strong>: egyik jelenségből sem lehet megállapítani, hogy a hajó mozog-e. Galilei ezzel arra válaszolt, hogy miért nem „maradunk le” a forgó és keringő Földtől.</p>
+</div>
+<p>Láttuk, hogy egyenletesen mozgó rendszerek között a gyorsulás nem változik: $\vec a = \vec a\,{}'$. Az erők sem változnak, mert a testek <em>relatív</em> helyzetétől és relatív sebességétől függenek (a rugó megnyúlása a <a href="../L2/L2-mech-06-erotorvenyek-newton-3.html">rugóerőnél</a>, két test távolsága, a csúszó felületek egymáshoz viszonyított sebessége a <a href="../L2/L2-mech-06-erotorvenyek-newton-3.html">súrlódásnál</a>). Ha tehát egy $S$ rendszerben érvényes <a href="../L2/L2-mech-05-newton-torvenyek.html">Newton II. törvénye</a>, $\sum\vec F = m\vec a$, akkor az $S'$ rendszerben ugyanazok az erők ugyanazt a gyorsulást okozzák. Ugyanilyen alakban érvényes a törvény, és ugyanúgy érvényes a tehetetlenség törvénye is. Egy inerciarendszerhez képest egyenletesen haladó rendszer tehát maga is inerciarendszer.</p>
+<div class="box law" data-title="Galilei-féle relativitási elv">
+<p>Az egymáshoz képest egyenletesen (állandó sebességgel, forgás nélkül) mozgó inerciarendszerekben a mechanika törvényei ugyanolyan alakúak. Ezért <strong>semmilyen mechanikai kísérlettel nem lehet eldönteni</strong>, hogy egy zárt rendszer nyugalomban van-e, vagy egyenletesen mozog. Nincs kitüntetett, „abszolút nyugvó” vonatkoztatási rendszer.</p>
+</div>
+<p>Az egyenletes mozgást tehát nem lehet „érezni”, csak a sebesség <em>változását</em>. Az elinduló vagy fékező vonatban, a kanyarodó buszban már igenis érezzük, hogy valami történik. Ezek gyorsuló rendszerek, amelyekben Newton törvényei ebben az alakban nem érvényesek (a <a href="../L2/L2-mech-05-newton-torvenyek.html">Newton-törvények leckéjében</a> az induló buszban guruló játékautó erre volt példa).</p>
+<details class="more"><summary>Kitekintés: és a fény?</summary>
+<p>A 19. század végén Michelson és Morley kísérlete (1887) nem mutatott ki semmilyen „éterszelet”: a fény sebessége a mozgó Földön minden irányban ugyanakkorának bizonyult. Einstein 1905-ben ebből indult ki: alapelvvé tette, hogy a fény sebessége minden inerciarendszerben ugyanakkora – ez ellentmond a $\vec v = \vec v\,{}' + \vec u$ szabálynak. A relativitási elvet minden fizikai törvényre kiterjesztette, és feladta a $t = t'$ feltevést. A Galilei-transzformáció helyére a Lorentz-transzformáció lépett. Kis sebességeknél ($u \ll c_\text{fény}$) a kettő gyakorlatilag ugyanazt adja, ezért a mindennapi mozgásokra a Galilei-féle sebességösszeadás kitűnően használható.</p>
+</details>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Találkozás és legkisebb távolság</h2>
+<div class="box method" data-title="Számolás a relatív sebességgel">
+<ol>
+  <li>Válasszuk az egyik testet ($A$) vonatkoztatási testnek: ebben a rendszerben $A$ áll.</li>
+  <li>Írjuk fel a másik test relatív helyzetét a kezdő pillanatban ($\vec r_{B,A}$) és a relatív sebességét: $\vec v_{B,A} = \vec v_B - \vec v_A$.</li>
+  <li>Ha mindkét test egyenletesen mozog (vagy mindkettő szabadon repül, hiszen a relatív gyorsulásuk nulla), $B$ az $A$-hoz képest <strong>egyenes vonalban, egyenletesen</strong> mozog.</li>
+  <li>Találkozás akkor van, ha a $B$-ből $\vec v_{B,A}$ irányában induló félegyenes átmegy $A$-n. A legkisebb távolság az $A$ pont távolsága az egyenestől, vagyis az $A$-ból bocsátott merőleges szakasz hossza – feltéve, hogy $B$ a merőleges talppontja felé halad (közeledik). Ha a relatív sebesség már kezdetben távolodó irányú (a talppont $B$ mögött van), a távolság csak nő, és a legkisebb távolság a kezdeti távolság.</li>
+</ol>
+</div>
+<p>Egy egyenesbe eső mozgásoknál ez a régi jó módszer. Két, egymástól $d$ távolságra lévő, egymással szemben $v_1$ és $v_2$ sebességgel haladó jármű relatív sebessége $v_1 + v_2$, így $t = d/(v_1 + v_2)$ múlva találkoznak. Az azonos irányba haladók $v_1 - v_2$ relatív sebességgel közelednek egymáshoz.</p>
+
+<div class="box example" data-title="Két hajó legkisebb távolsága">
+<p>Délben az $A$ hajó $20\unit{km/h}$-val kelet felé halad. Ugyanekkor a tőle $12\unit{km}$-re északra lévő $B$ hajó $15\unit{km/h}$-val dél felé tart. Mekkora lesz a két hajó legkisebb távolsága, és mikor?</p>
+<p><strong>Megoldás a relatív sebességgel.</strong> $A$ rendszerében $B$ relatív sebessége $\vec v_{B,A} = \vec v_B - \vec v_A$, komponensei (kelet; észak) $(-20;\ -15)\unit{km/h}$, nagysága $25\unit{km/h}$. $B$ tehát $A$-hoz képest egy egyenes mentén mozog nyugat-délnyugati irányban (11. ábra). Ennek az egyenesnek az iránya a déli iránnyal $\varphi$ szöget zár be, ahol $\cos\varphi = 15/25 = 0{,}6$ és $\sin\varphi = 20/25 = 0{,}8$. A $B$-ből $A$-ba mutató $12\unit{km}$-es szakasz, a $B$ pálya egyenese és az $A$-ból az egyenesre bocsátott merőleges derékszögű háromszöget alkot:
+$$d_\text{min} = 12\unit{km}\cdot\sin\varphi = 9{,}6\unit{km}.$$
+A merőleges talppontjáig $B$ relatív pályája $12\cdot\cos\varphi = 7{,}2\unit{km}$ hosszú, ezt $25\unit{km/h}$-val $t = 7{,}2/25\unit{h} = 0{,}288\unit{h} \approx 17{,}3$ perc alatt teszi meg.</p>
+<p><strong>Ellenőrzés másodfokú függvénnyel.</strong> A relatív helyzet komponensei $(-20t;\ 12 - 15t)$ (km-ben, $t$ órában), a távolság négyzete
+$$\begin{aligned} d^2(t) &amp;= 400t^2 + (12 - 15t)^2 \\ &amp;= 625t^2 - 360t + 144 .\end{aligned}$$
+Ez egy felfelé nyíló <a href="../L2/L2-mat-03-masodfoku-fuggveny.html">parabola</a>, minimuma a csúcspontban, $t = 360/1250 = 0{,}288\unit{h}$-nál van, értéke $d^2 = 144 - 51{,}84 = 92{,}16\unit{km^2}$, így $d_\text{min} = 9{,}6\unit{km}$. ✓</p>
+</div>
+
+<figure class="fig" id="f-hajok"><figcaption>10. ábra. A két hajó a víz (a Föld) rendszerében: $A$ keletre, $B$ délre halad. A szaggatott szakasz a pillanatnyi távolságuk. Indítsd el, és figyeld, mikor a legrövidebb!</figcaption></figure>
+<script>
+Fig.make('#f-hajok', { x: [-2.2, 15.2], y: [-1.6, 13.6], width: 440, share: 'hajok', alt: 'Két hajó mozgása és pillanatnyi távolsága',
+  params: { t: { min: 0, max: 0.6, value: 0.288, step: 0.012, label: 't', unit: 'h', animate: true, speed: 0.1, format: v => Fig.huText(v, 3) } } }, (f, p) => {
+  const V = Fig.V, t = p.t, A = [20 * t, 0], B = [0, 12 - 15 * t];
+  f.line([0, 0], [12, 0], { color: 'red', width: 1.2, dash: '4 4' });
+  f.line([0, 12], [0, 3], { color: 'blue', width: 1.2, dash: '4 4' });
+  f.line(A, B, { color: 'muted', width: 1.6, dash: '6 4' });
+  f.arrow(A, V.add(A, [2.4, 0]), { color: 'red', width: 2.2, head: 9 });
+  f.arrow(B, V.add(B, [0, -1.8]), { color: 'blue', width: 2.2, head: 9 });
+  f.point(A, { r: 5, color: 'red' }); f.text(A, 'A', { anchor: 's', offset: 9, color: 'red' });
+  f.point(B, { r: 5, color: 'blue' }); f.text(B, 'B', { anchor: 'w', offset: 9, color: 'blue' });
+  f.text([14.8, 12.8], 'd = ' + Fig.hu(V.len(V.sub(A, B)), 2) + '\\,\\mathrm{km}', { anchor: 'sw', offset: 0 });
+  f.arrow([13.6, 8.6], [13.6, 10.4], { width: 1.5, head: 8 });
+  f.text([13.6, 10.4], '\\text{É}', { anchor: 'e', offset: 6, size: 14 });
+});
+</script>
+<figure class="fig" id="f-hajok-rel"><figcaption>11. ábra. Ugyanez az $A$ hajó rendszerében (a csúszka a 10. ábránál van). Itt $A$ áll, $B$ pedig a $\vec v_{B,A} = \vec v_B - \vec v_A$ relatív sebességgel egyenes mentén halad (bal fent a vektorháromszög: $\vec v_B + (-\vec v_A)$). A $B$ kezdőhelyét $A$-val összekötő $12\unit{km}$-es szakasz, a pálya és az $A$-ból erre az egyenesre bocsátott merőleges derékszögű háromszöget alkot; a merőleges a legkisebb távolság, $d_\text{min} = 12\unit{km}\cdot\sin\varphi = 9{,}6\unit{km}$.</figcaption></figure>
+<script>
+Fig.make('#f-hajok-rel', { x: [-17, 3.2], y: [-1.6, 13.6], width: 440, share: 'hajok', alt: 'A B hajó egyenes pályája az A hajó rendszerében és a legkisebb távolság' }, (f, p) => {
+  const V = Fig.V, t = p.t, A = [0, 0], B0 = [0, 12], B = [-20 * t, 12 - 15 * t];
+  const F = [-20 * 0.288, 12 - 15 * 0.288];
+  f.line(B0, [-12, 3], { color: 'blue', width: 1.4, dash: '6 4' });
+  f.line(B0, A, { color: 'gray', width: 1.4, dash: '2 4' });
+  f.text([0, 6], '12\\,\\mathrm{km}', { anchor: 'e', offset: 6, color: 'gray', bg: true });
+  f.angle(B0, A, [-12, 3], { r: 1.6, color: 'fg' });
+  f.text(V.add(B0, V.polar(2.4, 243.4)), '\\varphi', { anchor: 'c', offset: 0, bg: true });
+  f.text(V.lerp(B0, F, 0.55), '7{,}2\\,\\mathrm{km}', { anchor: [0.6, -0.8], offset: 5, color: 'blue', size: 13, bg: true });
+  f.line(A, F, { color: 'green', width: 1.8 });
+  f.rightAngle(F, A, B0, { color: 'green' });
+  f.text(V.lerp(A, F, 0.5), 'd_\\text{min}', { anchor: 'sw', color: 'green', offset: 6, bg: true });
+  // vektorháromszög: v_BA = v_B + (-v_A)
+  const Q = [-14.2, 10.6], kk = 0.12, Q1 = V.add(Q, [0, -15 * kk]), Q2 = V.add(Q1, [-20 * kk, 0]);
+  f.arrow(Q, Q1, { color: 'blue', width: 2, head: 8 });
+  f.text(V.mid(Q, Q1), '\\vec v_B', { anchor: 'e', color: 'blue', offset: 5 });
+  f.arrow(Q1, Q2, { color: 'red', width: 2, head: 8 });
+  f.text(V.mid(Q1, Q2), '-\\vec v_A', { anchor: 's', color: 'red', offset: 5 });
+  f.arrow(Q, Q2, { color: 'purple', width: 2.2, head: 8 });
+  // égtáj
+  f.arrow([2.2, 9.4], [2.2, 11.2], { width: 1.5, head: 8 });
+  f.text([2.2, 11.2], '\\text{É}', { anchor: 'w', offset: 6, size: 14 });
+  f.line(A, B, { color: 'muted', width: 1.4, dash: '3 4' });
+  f.arrow(B, V.add(B, [-2.4, -1.8]), { color: 'purple', width: 2.4, head: 10 });
+  f.text(V.add(B, [-2.4, -1.8]), '\\vec v_{B,A}', { anchor: 'nw', color: 'purple', offset: 4, bg: true });
+  f.point(B0, { r: 3, color: 'blue', hollow: true });
+  f.point(A, { r: 5, color: 'red' }); f.text(A, 'A', { anchor: 'se', offset: 8, color: 'red' });
+  f.point(B, { r: 5, color: 'blue' }); f.text(B, 'B', { anchor: [-0.6, 0.8], offset: 10, color: 'blue' });
+  f.text([-16.8, 13.4], '\\text{az } A \\text{ hajóból nézve}', { anchor: 'se', offset: 0, size: 14, color: 'muted' });
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Tipikus hibák</h2>
+<div class="box warn" data-title="Gyakori tévedések a relatív mozgásnál">
+<ul>
+  <li><strong>A sebességek nagyságát adjuk össze.</strong> $\vec v = \vec c + \vec u$ vektoregyenlet; $v = c + u$ csak akkor igaz, ha a két sebesség egyirányú. A folyón átkelő csónak sebessége a parthoz képest $\sqrt{c^2 + u^2}$, ha az orra merőleges a partra.</li>
+  <li><strong>Összekeverjük, mi mihez képest értendő.</strong> Minden sebességnél kérdezd meg: kinek a sebessége, és mihez képest? A csónak „saját” sebessége a vízhez, a gép légsebessége a levegőhöz képest értendő. Ügyelj az indexek sorrendjére: $\vec v_{A,B} = -\vec v_{B,A}$.</li>
+  <li><strong>„Ha a csónak a folyással szemben indul, hamarabb átér.”</strong> Nem: a ferde orrállás csökkenti a partra merőleges $c\cos\beta$ komponenst, így az átkelés <em>tovább</em> tart. Cserébe a sodródás kisebb.</li>
+  <li><strong>„A mozgó vonatban elejtett labda lemarad, hátrébb esik le.”</strong> Egyenletesen haladó vonatban a labda pontosan az elejtés helye alá esik, hiszen a vonattal együtt halad előre. (Gyorsuló vonatban más a helyzet – ez a <a href="L3-mech-03-gyorsulo-rendszerek.html">gyorsuló rendszerek</a> témája.)</li>
+  <li><strong>„A pálya alakja a test tulajdonsága.”</strong> Nem: a pálya alakja attól függ, melyik vonatkoztatási rendszerből nézzük. A gyorsulás és az idő viszont mindegyikben ugyanaz.</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Vonatkoztatási rendszer:</strong> vonatkoztatási test + koordináta-rendszer + óra. Relatív helyzet: $\vec r_{A,B} = \vec r_A - \vec r_B$; két test egyidejű távolsága minden (egyenletesen mozgó) rendszerben ugyanaz.</li>
+  <li><strong>Galilei-transzformáció</strong> ($S'$ az $S$-hez képest állandó $\vec u$-val halad): $\vec r = \vec r\,{}' + \vec u\,t$, $t = t'$; ha $\vec u \parallel x$: $x = x' + ut$, $y = y'$.</li>
+  <li><strong>Sebességösszeadás:</strong> $\vec v = \vec v\,{}' + \vec u$, indexekkel $\vec v_A = \vec v_{A,B} + \vec v_B$, általában $\vec v_{A,C} = \vec v_{A,B} + \vec v_{B,C}$, és $\vec v_{B,A} = -\vec v_{A,B}$.</li>
+  <li><strong>Relatív sebesség:</strong> $\vec v_{A,B} = \vec v_A - \vec v_B$; <strong>relatív gyorsulás:</strong> $\vec a_{A,B} = \vec a_A - \vec a_B$. Egyenletesen mozgó rendszerek között $\vec a = \vec a\,{}'$; két szabadon repülő test egymáshoz képest egyenletesen mozog.</li>
+  <li><strong>Folyón átkelés</strong> ($\vec v = \vec c + \vec u$): a legrövidebb idő $t = d/c$ (orr merőlegesen); egyenesen át: $\sin\beta = u/c$, $t = d/\sqrt{c^2 - u^2}$ (csak ha $c \gt u$); ha $c \lt u$, a legkisebb sodródásnál $\sin\beta = c/u$ (szerkesztés körrel, $\vec c \perp \vec v$).</li>
+  <li><strong>Szélben repülés</strong> ($\vec v = \vec c + \vec w$): a szél útirányra merőleges komponensét a légsebesség kioltja: $c\sin\delta = w_\perp$; a talajsebesség $v = c\cos\delta + w_\parallel$.</li>
+  <li><strong>A pálya alakja rendszerfüggő</strong> (a vonatban függőleges egyenes, a peronról parabola), a gyorsulás és az idő nem.</li>
+  <li><strong>Galilei-féle relativitási elv:</strong> egyenletesen mozgó inerciarendszerekben a mechanika törvényei azonosak; mechanikai kísérlettel nem dönthető el, hogy egy zárt rendszer áll-e vagy egyenletesen mozog.</li>
+  <li><strong>Legkisebb távolság:</strong> az egyik test rendszerében a másik egyenesen mozog $\vec v_{B,A}$-val; a legkisebb távolság a merőleges hossza (ha $B$ közeledik).</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>Ahol a feladat mást nem mond, $g = 9{,}81\unit{m/s^2}$, a légellenállás elhanyagolható, a folyók vize a teljes szélességükben egyformán folyik.</p>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Mozgójárda">
+  <p>A repülőtér $90\unit{m}$ hosszú mozgójárdája $1{,}2\unit{m/s}$ sebességgel halad. Egy utas a járdához képest $1{,}5\unit{m/s}$-mal sétál. Mennyi idő alatt jut végig a járdán, ha a) a járda haladási irányában, b) azzal szemben sétál?</p>
+  <div class="check" data-answer="33.3" data-tol="1%" data-unit="\mathrm{s}" data-label="a)\ t ="></div>
+  <div class="check" data-answer="300" data-tol="1%" data-unit="\mathrm{s}" data-label="b)\ t ="></div>
+  <details class="hint"><p>Egy egyenesbe eső sebességek: azonos irányban összeadódnak, ellentétes irányban kivonódnak.</p></details>
+  <details class="solution"><p>a) A talajhoz viszonyított sebesség $1{,}5 + 1{,}2 = 2{,}7\unit{m/s}$, az idő $90/2{,}7 \approx 33{,}3\unit{s}$.</p>
+  <p>b) $1{,}5 - 1{,}2 = 0{,}3\unit{m/s}$, az idő $90/0{,}3 = 300\unit{s}$, azaz 5 perc. (Ha állva maradna, $90/1{,}2 = 75\unit{s}$ alatt érne végig.)</p></details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="1" data-title="Milyen gyorsan esik az eső?">
+  <p>Szélcsendben esik az eső. A $54\unit{km/h}$-val haladó autó oldalablakán kinézve a cseppek pályája a függőlegessel $60^\circ$-os szöget zár be. Mekkora sebességgel esnek a cseppek a talajhoz képest?</p>
+  <div class="check" data-answer="8.66" data-tol="1%" data-unit="\mathrm{m/s}" data-label="v_\text{e} ="></div>
+  <details class="hint"><p>Rajzold fel a vektorháromszöget, mint az 1. ábrán: a függőleges befogó $v_\text{e}$, a vízszintes $v_\text{a}$.</p></details>
+  <details class="solution"><p>Az autóhoz viszonyított sebesség $\vec v_\text{e} - \vec v_\text{a}$, a derékszögű háromszögben $\operatorname{tg}60^\circ = v_\text{a}/v_\text{e}$. Ebből $v_\text{e} = 15\unit{m/s}/\operatorname{tg}60^\circ = 15/1{,}732 \approx 8{,}66\unit{m/s}$.</p></details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="1" data-title="Elejtett alma a vonaton">
+  <p>Egy egyenletesen, $25\unit{m/s}$-mal haladó vonat utasa a vagon mennyezete alól elejt egy almát. A vagon padlóján hová esik az alma?</p>
+  <ul class="mc">
+    <li data-why="Ez akkor lenne így, ha az alma a talajhoz képest helyben maradna. De elengedéskor már a vonattal együtt halad előre 25 m/s-mal, és ezt meg is tartja.">jóval hátrébb, mert a vonat előrehalad alatta</li>
+    <li data-correct>pontosan az elejtés helye alá</li>
+    <li data-why="Semmi sem gyorsítja előre az almát a vonathoz képest: vízszintesen ugyanolyan sebességgel halad, mint a vonat.">kicsit előrébb, mert a vonat lendülete előre viszi</li>
+  </ul>
+  <details class="hint"><p>Gondolj a Galilei-féle relativitási elvre: az egyenletesen haladó vonat inerciarendszer.</p></details>
+  <details class="solution"><p>A vonat rendszerében az alma kezdősebessége nulla, a gyorsulása $\vec g$, ezért függőlegesen esik, és az elejtés helye alá érkezik. A talajról nézve az alma vízszintes hajítást végez $25\unit{m/s}$ kezdősebességgel, ugyanannyit halad előre, mint a vonat, ezért mindvégig a kiindulási pont alatt marad.</p></details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Két vonat">
+  <p>Párhuzamos vágányokon két vonat halad, az egyik $72\unit{km/h}$-val, a másik $54\unit{km/h}$-val. Az első vonat ablakánál ülő utas szerint mennyi ideig tart, amíg a $150\unit{m}$ hosszú második vonat elhalad mellette, ha a) a vonatok egymással szemben, b) azonos irányban haladnak?</p>
+  <div class="check" data-answer="4.29" data-tol="1%" data-unit="\mathrm{s}" data-label="a)\ t ="></div>
+  <div class="check" data-answer="30" data-tol="1%" data-unit="\mathrm{s}" data-label="b)\ t ="></div>
+  <details class="hint"><p>Az utas rendszerében a második vonat a relatív sebességgel mozog, és a teljes hosszának el kell haladnia az ablak előtt.</p></details>
+  <details class="solution"><p>$72\unit{km/h} = 20\unit{m/s}$, $54\unit{km/h} = 15\unit{m/s}$. a) A relatív sebesség $20 + 15 = 35\unit{m/s}$, $t = 150/35 \approx 4{,}29\unit{s}$. b) $20 - 15 = 5\unit{m/s}$, $t = 150/5 = 30\unit{s}$. Az első vonat hossza nem számít, mert az utas egy pontban ül.</p></details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="2" data-tag="klasszikus" data-title="A szorgalmas légy">
+  <p>Két kerékpáros egymástól $30\unit{km}$-re egyszerre indul egymás felé, $12\unit{km/h}$, illetve $18\unit{km/h}$ sebességgel. Az egyik kormányáról ugyanekkor egy légy indul $40\unit{km/h}$-val a másik felé; amikor eléri, azonnal visszafordul, és így repked oda-vissza, amíg a kerékpárosok találkoznak. Mekkora utat tesz meg a légy összesen?</p>
+  <div class="check" data-answer="40" data-tol="1%" data-unit="\mathrm{km}" data-label="s ="></div>
+  <details class="hint"><p>Ne a légy egyes útszakaszait számold! Mennyi ideig repül összesen?</p></details>
+  <details class="solution"><p>A kerékpárosok relatív sebessége $12 + 18 = 30\unit{km/h}$, így $t = 30/30\unit{h} = 1\unit{h}$ múlva találkoznak. A légy ezalatt végig $40\unit{km/h}$-val repül, tehát $s = 40\unit{km}$-t tesz meg. (A szakaszonkénti számolás végtelen sok, egyre rövidebb útszakasz összegzésére vezetne – ugyanezzel az eredménnyel, csak sokkal fáradságosabban.)</p></details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="2" data-title="Átkelés motorcsónakkal">
+  <p>Egy $150\unit{m}$ széles folyó vize $1{,}0\unit{m/s}$-mal folyik, a csónak a vízhez képest $2{,}5\unit{m/s}$-mal halad. a) Mennyi a legrövidebb átkelési idő, és mennyit sodródik ekkor a csónak? b) A parthoz húzott merőlegestől milyen szöggel kell a folyással szembe fordítani a csónak orrát, hogy pontosan a szemközti pontba érjen? Mennyi ideig tart így az átkelés?</p>
+  <div class="check" data-answer="60" data-tol="1%" data-unit="\mathrm{s}" data-label="a)\ t_\text{min} ="></div>
+  <div class="check" data-answer="60" data-tol="1%" data-unit="\mathrm{m}" data-label="a)\ x ="></div>
+  <div class="check" data-answer="23.58" data-tol="0.3" data-unit="{}^\circ" data-label="b)\ \beta ="></div>
+  <div class="check" data-answer="65.5" data-tol="1%" data-unit="\mathrm{s}" data-label="b)\ t ="></div>
+  <details class="hint"><p>a) $\beta = 0$. b) $\sin\beta = u/c$, a parthoz viszonyított sebesség $\sqrt{c^2 - u^2}$.</p></details>
+  <details class="solution"><p>a) $t_\text{min} = 150/2{,}5 = 60\unit{s}$, $x = 1{,}0\cdot 60 = 60\unit{m}$.</p>
+  <p>b) $\sin\beta = 1{,}0/2{,}5 = 0{,}4$, $\beta \approx 23{,}6^\circ$. A parthoz viszonyított sebesség $\sqrt{2{,}5^2 - 1{,}0^2} = \sqrt{5{,}25} \approx 2{,}29\unit{m/s}$, az idő $150/2{,}291 \approx 65{,}5\unit{s}$.</p></details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="2" data-title="Kelet felé, északi szélben">
+  <p>Egy repülőgép légsebessége $250\unit{km/h}$, és a $600\unit{km}$-re keletre lévő városba kell eljutnia. Északi szél fúj (északról dél felé) $50\unit{km/h}$ sebességgel. Mekkora szöggel kell a gép orrát a keleti iránytól észak felé fordítani? Mekkora a gép talajhoz viszonyított sebessége, és mennyi ideig tart az út?</p>
+  <div class="check" data-answer="11.54" data-tol="0.2" data-unit="{}^\circ" data-label="\delta ="></div>
+  <div class="check" data-answer="244.9" data-tol="0.5%" data-unit="\mathrm{km/h}" data-label="v ="></div>
+  <div class="check" data-answer="2.45" data-tol="1%" data-unit="\mathrm{h}" data-label="t ="></div>
+  <details class="hint"><p>Itt a szél teljes egészében merőleges az útirányra: $w_\perp = 50\unit{km/h}$, $w_\parallel = 0$.</p></details>
+  <details class="solution"><p>$\sin\delta = w_\perp/c = 50/250 = 0{,}2$, $\delta \approx 11{,}5^\circ$ észak felé. A talajsebesség $v = c\cos\delta = \sqrt{250^2 - 50^2} \approx 244{,}9\unit{km/h}$, az idő $600/244{,}9 \approx 2{,}45\unit{h}$ (kb. 2 óra 27 perc). Az oldalszél tehát akkor is lassít, ha nincs szembeszél-összetevője.</p></details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="2" data-title="Ablaktalan kabin">
+  <p>Egy ablaktalan kabinban ülsz egy simán, egyenesen, egyenletes sebességgel haladó hajón. Melyik kísérlettel tudnád eldönteni, hogy a hajó halad-e a vízhez képest?</p>
+  <ul class="mc">
+    <li data-why="Az inga lengésidejét a hossza és $g$ szabja meg; egyenletesen haladó rendszerben ugyanaz, mint álló helyzetben.">egy fonalinga lengésidejének mérésével</li>
+    <li data-why="A golyó a hajó rendszerében függőlegesen esik, pontosan úgy, mint álló hajón.">egy golyó leejtésével: megnézem, hová esik</li>
+    <li data-why="A víz felszíne vízszintes marad; csak gyorsuláskor (indulás, fékezés, kanyar) dőlne meg.">egy pohár víz felszínének megfigyelésével</li>
+    <li data-correct>egyikkel sem</li>
+  </ul>
+  <details class="hint"><p>Galilei hajója.</p></details>
+  <details class="solution"><p>A Galilei-féle relativitási elv szerint egyenletesen mozgó inerciarendszerben minden mechanikai jelenség ugyanúgy zajlik, mint nyugalomban. Egyik kísérlet sem mutat különbséget: a <a href="../L1/L1-rezg-01-rezges-hang.html">fonalinga</a> lengésideje, a leejtett golyó pályája és a víz felszíne is ugyanaz, mint álló hajón. Csak a sebesség megváltozása (gyorsulás) lenne észrevehető.</p></details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="3" data-tag="klasszikus" data-title="Az elúszó kalap">
+  <p>Egy evezős a folyón felfelé evez. Egy híd alatt áthaladva a vízbe esik a kalapja, de csak $15$ perc múlva veszi észre. Azonnal megfordul, és a vízhez képest ugyanolyan erővel (ugyanakkora sebességgel) evezve utoléri a kalapot $1{,}5\unit{km}$-rel a híd alatt. Mekkora a folyó sebessége?</p>
+  <div class="check" data-answer="3" data-tol="1%" data-unit="\mathrm{km/h}" data-label="u ="></div>
+  <details class="hint"><p>Gondolkodj a víz rendszerében! Ott a kalap áll, az evezős pedig mindkét irányban ugyanakkora sebességgel halad.</p></details>
+  <details class="solution"><p>A víz rendszerében a kalap nyugalomban van, az evezős $15$ percig távolodik tőle, majd ugyanakkora sebességgel visszaevez hozzá: ez szintén $15$ perc. A kalap elvesztésétől a megtalálásáig tehát $30$ perc telt el. Ezalatt a kalap a vízzel együtt $1{,}5\unit{km}$-t sodródott a parthoz képest, így $u = 1{,}5\unit{km}/0{,}5\unit{h} = 3\unit{km/h}$. Az evezős sebességére nincs is szükség!</p></details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="3" data-title="Két hajó találkozója">
+  <p>Az $A$ hajó $30\unit{km/h}$-val észak felé halad. Egy adott pillanatban a tőle $20\unit{km}$-re keletre lévő $B$ hajó $40\unit{km/h}$-val nyugat felé tart. Mekkora lesz a két hajó legkisebb távolsága, és hány perc múlva?</p>
+  <div class="check" data-answer="12" data-tol="1%" data-unit="\mathrm{km}" data-label="d_\text{min} ="></div>
+  <div class="check" data-answer="19.2" data-tol="1%" data-unit="\mathrm{min}" data-label="t ="></div>
+  <details class="hint"><p>Az $A$ rendszerében $B$ relatív sebessége $\vec v_B - \vec v_A$: $40\unit{km/h}$ nyugatra és $30\unit{km/h}$ délre. Rajzold fel, és keresd meg a derékszögű háromszöget!</p></details>
+  <details class="solution"><p>$\vec v_{B,A}$ komponensei (kelet; észak) $(-40;\ -30)\unit{km/h}$, nagysága $50\unit{km/h}$. Ez a nyugati iránnyal $\varphi$ szöget zár be, $\cos\varphi = 40/50 = 0{,}8$, $\sin\varphi = 30/50 = 0{,}6$. A $B$-ből $A$-ba mutató $20\unit{km}$-es szakasz éppen nyugat felé mutat, így a legkisebb távolság $d_\text{min} = 20\cdot\sin\varphi = 12\unit{km}$. A merőleges talppontjáig $B$ relatív útja $20\cdot\cos\varphi = 16\unit{km}$, az idő $16/50\unit{h} = 0{,}32\unit{h} = 19{,}2$ perc.</p>
+  <p>Ellenőrzés: $d^2(t) = (20 - 40t)^2 + (30t)^2 = 2500t^2 - 1600t + 400$, minimuma $t = 1600/5000 = 0{,}32\unit{h}$-nál $400 - 256 = 144$, $d_\text{min} = 12\unit{km}$. ✓</p></details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="3" data-title="Függőlegesen fel – a kocsiról">
+  <p>Egy egyenletesen, $3{,}0\unit{m/s}$-mal guruló kocsin álló gyerek úgy dob el egy labdát, hogy a földön álló megfigyelő szerint a labda <em>függőlegesen</em> száll fel, $1{,}8\unit{m}$-rel a kéz magassága fölé. Mekkora sebességgel és milyen irányban dobta el a gyerek a labdát a kocsihoz képest?</p>
+  <div class="check" data-answer="6.66" data-tol="1%" data-unit="\mathrm{m/s}" data-label="v' ="></div>
+  <div class="check" data-answer="63.2" data-tol="0.5" data-unit="{}^\circ" data-label="\text{a vízszintessel: }\alpha ="></div>
+  <details class="hint"><p>A talajhoz viszonyított kezdősebesség függőleges, nagysága $\sqrt{2gh}$. A kocsihoz képest: $\vec v\,{}' = \vec v - \vec u$.</p></details>
+  <details class="solution"><p>A talajhoz képest $v_0 = \sqrt{2\cdot 9{,}81\cdot 1{,}8} \approx 5{,}94\unit{m/s}$, függőlegesen felfelé. A kocsihoz képest $\vec v\,{}' = \vec v_0 - \vec u$: függőleges komponense $5{,}94\unit{m/s}$, vízszintes komponense $3{,}0\unit{m/s}$ <em>hátrafelé</em>. Így $v' = \sqrt{5{,}94^2 + 3{,}0^2} \approx 6{,}66\unit{m/s}$, és $\operatorname{tg}\alpha = 5{,}94/3{,}0 \approx 1{,}98$, $\alpha \approx 63{,}2^\circ$: a gyerek ferdén hátrafelé-felfelé dobott, a vízszintessel $63^\circ$-os szögben.</p></details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="3" data-title="Úszás a sebes patakon">
+  <p>Egy $40\unit{m}$ széles patak vize $1{,}5\unit{m/s}$-mal folyik, a gyerek a vízhez képest csak $0{,}75\unit{m/s}$-mal tud úszni. a) Mennyit sodródik, ha a partra merőlegesen úszik? b) A parthoz húzott merőlegestől milyen szöggel kell a folyással szembe fordulnia, hogy a lehető legkevésbé sodródjon, és mennyi ekkor a sodródás?</p>
+  <div class="check" data-answer="80" data-tol="1%" data-unit="\mathrm{m}" data-label="a)\ x ="></div>
+  <div class="check" data-answer="30" data-tol="0.3" data-unit="{}^\circ" data-label="b)\ \beta ="></div>
+  <div class="check" data-answer="69.3" data-tol="1%" data-unit="\mathrm{m}" data-label="b)\ x_\text{min} ="></div>
+  <details class="hint"><p>b) Használd a 6. ábra szerkesztését: a legkisebb sodródásnál $\vec c \perp \vec v$, és $\sin\beta = c/u$.</p></details>
+  <details class="solution"><p>a) $t = 40/0{,}75 \approx 53{,}3\unit{s}$, $x = 1{,}5\cdot 53{,}3 = 80\unit{m}$.</p>
+  <p>b) $\sin\beta = 0{,}75/1{,}5 = 0{,}5$, $\beta = 30^\circ$. A sebességkomponensek: $v_y = 0{,}75\cos 30^\circ \approx 0{,}650\unit{m/s}$, $v_x = 1{,}5 - 0{,}75\sin 30^\circ = 1{,}125\unit{m/s}$. Az idő $40/0{,}650 \approx 61{,}6\unit{s}$, a sodródás $x = 40\cdot 1{,}125/0{,}650 \approx 69{,}3\unit{m}$. Ugyanez a képletből: $x = d\sqrt{u^2 - c^2}/c = 40\cdot 1{,}299/0{,}75 \approx 69{,}3\unit{m}$. Tovább tart az átkelés, de $10{,}7\unit{m}$-rel kisebb a sodródás.</p></details>
+</div>
+
+<div class="exercise" data-key="13" data-difficulty="3" data-title="Oda-vissza szélben">
+  <p>Egy repülőgép légsebessége $200\unit{km/h}$. Az $A$ és a tőle $300\unit{km}$-re lévő $B$ város között oda-vissza repül. Szélcsendben ez $3\unit{h}$-ig tart. Mennyi ideig tart az út, ha $40\unit{km/h}$-s szél fúj a) $A$-ból $B$ felé, b) az $AB$ útvonalra merőlegesen?</p>
+  <div class="check" data-answer="3.125" data-tol="0.5%" data-unit="\mathrm{h}" data-label="a)\ t ="></div>
+  <div class="check" data-answer="3.062" data-tol="0.3%" data-unit="\mathrm{h}" data-label="b)\ t ="></div>
+  <details class="hint"><p>a) Odafelé hátszél, visszafelé szembeszél: a két út ideje külön számolandó. b) Mindkét irányban ugyanakkora a talajsebesség.</p></details>
+  <details class="solution"><p>a) Oda $300/240 = 1{,}25\unit{h}$, vissza $300/160 = 1{,}875\unit{h}$, összesen $3{,}125\unit{h}$. A hátszél nem hozza vissza, amit a szembeszél elvesz, mert a lassú szakaszon tovább tartózkodik a gép.</p>
+  <p>b) A gép orrát a szél felé kell fordítani; a talajsebesség mindkét irányban $\sqrt{200^2 - 40^2} \approx 195{,}96\unit{km/h}$, az idő $600/195{,}96 \approx 3{,}062\unit{h}$. A szél tehát bármely irányból fújva meghosszabbítja az oda-vissza utat. (A 19. század végén ugyanez a gondolatmenet vezetett Michelson és Morley híres kísérletéhez, amely a fény terjedésének „szelét” kereste, de nem találta.)</p></details>
+</div>
+
+<h3>Nem kötelező versenyrész</h3>
+
+<div class="exercise" data-key="14" data-difficulty="4" data-tag="klasszikus" data-title="Vadász és majom">
+  <p>A vadász a tőle vízszintesen $50\unit{m}$-re lévő fa ágán, a puskacső magassága fölött $20\unit{m}$-rel lógó majomra céloz: a puskacső pontosan a majom felé mutat. A lövés pillanatában a majom ijedtében elengedi az ágat. a) Mutasd meg, hogy a golyó eltalálja a majmot (ha addig nem ér földet)! Mennyi idő múlva, ha a golyó $60\unit{m/s}$-mal hagyja el a csövet? b) Legalább mekkora sebességgel kell kilőni a golyót, hogy a találat még azelőtt bekövetkezzen, hogy a majom a puskacső szintjére leér?</p>
+  <div class="check" data-answer="0.898" data-tol="1%" data-unit="\mathrm{s}" data-label="a)\ t ="></div>
+  <div class="check" data-answer="26.7" data-tol="1%" data-unit="\mathrm{m/s}" data-label="b)\ v_\text{min} ="></div>
+  <details class="hint"><p>Mi a golyó gyorsulása a majomhoz képest? Hogyan mozog tehát a golyó a majom rendszerében?</p></details>
+  <details class="solution"><p>a) A golyó és a majom is szabadon esik, mindkettő gyorsulása $\vec g$, a relatív gyorsulásuk nulla. A majom rendszerében a golyó tehát egyenes vonalban, egyenletesen, a kezdeti relatív sebességgel mozog. Ez éppen a kilövési sebesség, mert a majom kezdetben áll, és pontosan a majom felé mutat. A golyó a majom rendszerében egyenesen a majomba repül, bármekkora is a sebessége (ugyanaz a gondolat, mint a két kőnél, 3–4. ábra). A távolság $L = \sqrt{50^2 + 20^2} \approx 53{,}85\unit{m}$, az idő $t = L/v_0 = 53{,}85/60 \approx 0{,}898\unit{s}$. (Ezalatt mindketten $\frac{g}{2}t^2 \approx 3{,}95\unit{m}$-t esnek.)</p>
+  <p>b) A majom $\sqrt{2h/g} = \sqrt{40/9{,}81} \approx 2{,}02\unit{s}$ alatt ér le a puskacső szintjére. A találathoz $L/v_0 \lt 2{,}02\unit{s}$ kell, azaz $v_0 \gt 53{,}85/2{,}019 \approx 26{,}7\unit{m/s}$.</p></details>
+</div>
+
+<div class="exercise" data-key="15" data-difficulty="4" data-tag="klasszikus" data-title="Négy bogár">
+  <p>Egy $60\unit{cm}$ oldalú négyzet csúcsaiban egy-egy bogár ül. Egyszerre elindulnak, és mindegyik állandó, $2\unit{cm/s}$ nagyságú sebességgel mindig pontosan a szomszédja felé mászik (az óramutató járásával egyező sorrendben). Mennyi idő múlva találkoznak? Mekkora utat tesz meg egy-egy bogár?</p>
+  <div class="check" data-answer="30" data-tol="1%" data-unit="\mathrm{s}" data-label="t ="></div>
+  <div class="check" data-answer="60" data-tol="1%" data-unit="\mathrm{cm}" data-label="s ="></div>
+  <details class="hint"><p>A szimmetria miatt a bogarak mindig egy (forgó és zsugorodó) négyzet csúcsaiban vannak. Milyen szöget zár be egy bogár sebessége az általa üldözött bogár sebességével? Milyen gyorsan csökken a köztük lévő távolság?</p></details>
+  <details class="solution"><p>A bogarak minden pillanatban egy négyzet csúcsaiban vannak, és mindegyik a négyzet oldala mentén mászik. Egy bogár ($A$) a szomszédja ($B$) felé mozog, $B$ pedig a négyzet következő oldala mentén, vagyis $AB$-re <strong>merőlegesen</strong>. A relatív sebesség $AB$ menti komponense: $A$ sebességéből a teljes $v$, $B$-éből semmi. Rövid $\Delta t$ idő alatt $A$ a $v\,\Delta t$ utat teszi meg $B$ felé, $B$ pedig $v\,\Delta t$-t mozdul $AB$-re merőlegesen. A merőleges elmozdulás a távolságot csak $(v\,\Delta t)^2$-tel arányos, elhanyagolható mértékben változtatja (Pitagorasz-tétel), így $AB$ minden $\Delta t$ alatt $v\,\Delta t$-vel rövidül: a távolság egyenletesen, $v$ ütemben csökken. Így $t = a/v = 60/2\unit{s} = 30\unit{s}$ múlva a négyzet középpontjában találkoznak. Egy-egy bogár útja $s = v\,t = 60\unit{cm}$, éppen a négyzet oldala, pedig a pályájuk spirál, amely körbecsavarodik a középpont körül (12. ábra).</p>
+  <figure class="fig" id="f-bogarak"><figcaption>12. ábra. A négy bogár pályája (szaggatott spirálok). A kiemelt $AB$ oldalnál: $A$ sebessége $B$ felé mutat, $B$ sebessége merőleges $AB$-re. A halvány négyzet a bogarak helyzete egy későbbi pillanatban: elfordult és összezsugorodott.</figcaption></figure>
+<script>
+Fig.make('#f-bogarak', { x: [-40, 40], y: [-38, 38], width: 380, alt: 'Négy bogár spirálpályája a négyzet középpontja felé' }, f => {
+  const V = Fig.V, R0 = 30 * Math.SQRT2, D = Math.PI / 180;
+  const th0 = [135, 45, -45, -135], col = ['red', 'blue', 'green', 'orange'], nm = ['A', 'B', 'C', 'D'], at = ['nw', 'ne', 'se', 'sw'];
+  const pos = (i, s) => V.polar(R0 * Math.exp(-s), th0[i] - s / D);
+  f.polygon([0, 1, 2, 3].map(i => pos(i, 0)), { color: 'muted', width: 1.2, dash: '4 4' });
+  f.polygon([0, 1, 2, 3].map(i => pos(i, 0.6)), { color: 'muted', width: 1, opacity: 0.6 });
+  for (let i = 0; i < 4; i++) f.param(s => pos(i, s), { t: [0, 5], color: col[i], width: 1.4, dash: '5 3', samples: 300 });
+  f.line(pos(0, 0), pos(1, 0), { color: 'fg', width: 2.4 });
+  f.arrow(pos(0, 0), V.add(pos(0, 0), [16, 0]), { color: 'red', width: 2.4, head: 9 });
+  f.text(V.add(pos(0, 0), [16, 0]), '\\vec v_A', { anchor: 's', offset: 6, color: 'red', bg: true });
+  f.arrow(pos(1, 0), V.add(pos(1, 0), [0, -16]), { color: 'blue', width: 2.4, head: 9 });
+  f.text(V.add(pos(1, 0), [0, -16]), '\\vec v_B', { anchor: 'w', offset: 6, color: 'blue', bg: true });
+  f.rightAngle(pos(1, 0), pos(0, 0), pos(2, 0), { color: 'muted' });
+  for (let i = 0; i < 4; i++) { f.point(pos(i, 0), { r: 4.5, color: col[i] }); f.text(pos(i, 0), nm[i], { anchor: at[i], offset: 7 }); }
+  f.point([0, 0], { r: 2.5, color: 'muted' });
+});
+</script></details>
+</div>
+
+<div class="exercise" data-key="16" data-difficulty="5" data-title="Elérhető-e a hajó?">
+  <p>Egy hajó egyenletesen, $30\unit{km/h}$-val halad kelet felé. Egy adott pillanatban egy motorcsónak a hajótól $5\unit{km}$-re van, mégpedig olyan irányban, amely a hajó haladási irányával $30^\circ$-os szöget zár be (a csónak tehát a hajó előtt, kissé oldalt van). Legalább mekkora sebességgel kell a csónaknak haladnia, hogy elérje a hajót? Ekkor mennyi idő alatt éri el?</p>
+  <div class="check" data-answer="15" data-tol="1%" data-unit="\mathrm{km/h}" data-label="c_\text{min} ="></div>
+  <div class="check" data-answer="11.55" data-tol="1%" data-unit="\mathrm{min}" data-label="t ="></div>
+  <details class="hint"><p>A hajó rendszerében a csónak relatív sebességének a csónaktól a hajó felé kell mutatnia: $\vec c - \vec u \parallel \vec e$, ahol $\vec e$ a csónakból a hajóba mutató irány. Rajzold fel a $\vec c = \vec u + (\text{relatív sebesség})$ háromszöget: melyik $\vec c$ a legrövidebb?</p></details>
+  <details class="solution"><p>A hajó rendszerében a csónaknak egyenesen a hajó felé kell haladnia: $\vec c = \vec u + \vec v_\text{rel}$, ahol $\vec v_\text{rel}$ a csónakból a hajóba mutat. Szerkesztéssel: felrajzoljuk $\vec u$-t, és a végpontjából egy egyenest a csónak–hajó iránnyal párhuzamosan; $\vec c$ az $\vec u$ kezdőpontjából erre az egyenesre mutató vektor (13. ábra). A legrövidebb $\vec c$ a merőleges. Az egyenes és $\vec u$ egyenese $30^\circ$-os szöget zár be, ezért a merőleges hossza
+  $$c_\text{min} = u\sin 30^\circ = 15\unit{km/h},$$
+  és ekkor $\vec c$ merőleges a csónak–hajó egyenesre. A derékszögű háromszög másik befogója a relatív sebesség: $v_\text{rel} = u\cos 30^\circ \approx 25{,}98\unit{km/h}$. Az $5\unit{km}$-es relatív út ideje $t = 5/25{,}98\unit{h} \approx 0{,}1925\unit{h} \approx 11{,}5$ perc.</p>
+  <figure class="fig" id="f-csonak"><figcaption>13. ábra. A szerkesztés ($1\unit{km/h}$ = 1 egység). A csónak lehetséges $\vec c$ sebességei az $\vec u$ kezdőpontjából a szaggatott egyenes (a csónak–hajó iránnyal párhuzamos egyenes az $\vec u$ végpontján át) pontjaiba mutatnak; egy nem a legkisebb ilyen $\vec c$ halványan látszik. A legrövidebb a merőleges: $c_\text{min} = u\sin 30^\circ$.</figcaption></figure>
+<script>
+Fig.make('#f-csonak', { x: [-5, 38], y: [-17.5, 6], width: 480, alt: 'A legkisebb csónaksebesség szerkesztése merőlegessel' }, f => {
+  const V = Fig.V, O = [0, 0], U = [30, 0], e = V.polar(1, 210);
+  const P = V.add(U, V.mul(e, 30 * Math.cos(30 * Math.PI / 180))), Q = V.add(U, V.mul(e, 12));
+  f.line(V.add(U, V.mul(e, -6.5)), V.add(U, V.mul(e, 36)), { color: 'muted', width: 1.3, dash: '6 4' });
+  f.arrow(O, Q, { color: 'red', width: 1.6, opacity: 0.4, head: 8 });
+  f.arrow(O, U, { color: 'blue', width: 2.4 });
+  f.text(V.mid(O, U), '\\vec u', { anchor: 'n', offset: 6, color: 'blue' });
+  f.arrow(U, P, { color: 'green', width: 2.4 });
+  f.text(V.mid(U, P), '\\vec v_\\text{rel}', { anchor: [0.5, -0.866], offset: 6, color: 'green', bg: true });
+  f.arrow(O, P, { color: 'red', width: 2.6 });
+  f.text(V.lerp(O, P, 0.45), '\\vec c_\\text{min}', { anchor: 'sw', offset: 6, color: 'red', bg: true });
+  f.rightAngle(P, O, U, { color: 'muted' });
+  f.angle(U, O, P, { r: 5 });
+  f.text(V.add(U, V.polar(8.2, 195)), '30^\\circ', { anchor: 'c', offset: 0, bg: true });
+  f.point(O, { r: 3.5 });
+});
+</script>
+  <p>Megjegyzés: kisebb sebességgel semmilyen irányban nem éri el a hajót. Ha a csónak a hajó <em>mögött</em> lenne, a hajónál gyorsabbnak kellene lennie.</p></details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

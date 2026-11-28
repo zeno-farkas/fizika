@@ -1,0 +1,889 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Folyadékok és gázok áramlása</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+</head>
+<body data-lesson="L3-mech-08-aramlasok">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>A folyó a szorosban sebesebben folyik, a locsolócső végét befogva messzebbre spriccel a víz, a hordó oldalán fúrt lyukból vízsugár ível ki, a több száz tonnás repülőgépet pedig a levegő tartja. Az <a href="../L2/L2-mech-14-hidrosztatika.html">L2-es hidrosztatika-leckében</a> két áramlási szabályt már megismertél: a szűkületben gyorsabb az áramlás (kontinuitás), és ahol gyorsabb az áramlás, ott kisebb a nyomás (Bernoulli-törvény, kvalitatívan). Most ezeket pontos, számolható alakba öntjük.</p>
+<p>A kulcs a <a href="../L2/L2-mech-11-munka-energia.html">munkatétel</a>: egy áramló folyadékdarabra felírva megkapjuk a Bernoulli-törvényt, ebből pedig a kifolyás sebességét, a sebességmérő csövek működését és a porlasztó feltételét. A lecke végén azt nézzük meg, hol hibázik ez az ideális kép: a valódi folyadékok súrlódnak (viszkozitás), és a felszínük úgy viselkedik, mint egy kifeszített hártya (felületi feszültség).</p>
+<div class="box note"><p>A számpéldákban $g = 9{,}81\unit{m/s^2}$, a víz sűrűsége $\rho_\text{v} = 1000\unit{kg/m^3}$, a levegőé $\rho_\text{lev} = 1{,}2\unit{kg/m^3}$, a légnyomás $p_0 = 101\unit{kPa}$. A <strong>nyomás mindig abszolút nyomás</strong>; ha a légnyomás feletti részt adjuk meg, kiírjuk, hogy túlnyomás.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Áramvonalak és stacionárius áramlás</h2>
+<p>Egy áramló folyadék minden pontjában van egy sebességvektor: a folyadék ott éppen ilyen gyorsan és ebbe az irányba halad. Az áramlás képét vonalakkal ábrázoljuk.</p>
+<div class="box def" data-title="Áramvonal, stacionárius áramlás">
+<p>Az <strong>áramvonal</strong> olyan vonal, amelynek minden pontjában az érintő a folyadék ottani sebességének irányába mutat. Az áramlás <strong>stacionárius</strong> (állandósult), ha a sebesség (és a nyomás) a tér minden rögzített pontjában időben állandó – a folyadékrészecskék sebessége ettől még helyről helyre változhat.</p>
+</div>
+<p>Stacionárius áramlásban az áramvonalak nem változnak, és egy folyadékrészecske egy áramvonal mentén halad végig: az áramvonal egyben a részecske pályája. Két áramvonal nem metszheti egymást, hiszen a metszéspontban a folyadéknak két sebessége volna. Ezért a folyadék nem lép át az áramvonalakon: néhány áramvonal együtt egy <strong>áramcsövet</strong> határol, amely úgy viselkedik, mint egy (képzeletbeli) fallal határolt cső. A folyó egyenletes folyása, a csapból egyenletesen folyó víz stacionárius; a hullámzó tenger, a széllökés, a gomolygó füst nem az.</p>
+<p>Az áramvonalak sűrűsége is beszél: ahol közelebb kerülnek egymáshoz, ott gyorsabb az áramlás (1. ábra). Ennek oka a következő szakasz törvénye.</p>
+
+<figure class="fig" id="f-folyo"><figcaption>1. ábra. Egy egyenletes mélységű folyó felülnézetben. Kék vonalak: áramvonalak; a pontok ugyanannak a vízrészecskének a helyzetét mutatják egyenlő időközönként (stroboszkópos felvétel). A széles részen a víz $v_1 = 0{,}80\unit{m/s}$-mal folyik. Szűkítsd a medret (a csúszka a szoros szélességét adja meg a széles részéhez képest)! A szorosban az áramvonalak összesűrűsödnek, a pontok széthúzódnak: a víz gyorsabban folyik.</figcaption></figure>
+<script>
+Fig.make('#f-folyo', { x: [-0.3, 14.3], y: [-4.4, 4.6], width: 560,
+  alt: 'Szűkülő folyómeder felülnézetben, áramvonalakkal, stroboszkópos pontokkal és a két helyen mért sebesség nyilával',
+  params: { k: { min: 0.4, max: 1, value: 0.5, step: 0.1, label: '\\text{szélesség}', format: v => Fig.huText(v, 1) + '-szeres' } } }, (f, p) => {
+  const W0 = 3, v1 = 0.8;
+  const w = x => {
+    if (x <= 4 || x >= 10) return W0;
+    if (x >= 5.5 && x <= 8.5) return W0 * p.k;
+    const s = x < 5.5 ? (x - 4) / 1.5 : (10 - x) / 1.5;
+    return W0 * (1 + (p.k - 1) * (1 - Math.cos(Math.PI * s)) / 2);
+  };
+  const xs = []; for (let i = 0; i <= 280; i++) xs.push(-0.3 + i * 0.05216);
+  // part és víz
+  f.polygon(xs.map(x => [x, w(x)]).concat([[14.3, 4.6], [-0.3, 4.6]]), { fill: 'brown', fillOpacity: 0.18, color: 'none' });
+  f.polygon(xs.map(x => [x, -w(x)]).concat([[14.3, -4.4], [-0.3, -4.4]]), { fill: 'brown', fillOpacity: 0.18, color: 'none' });
+  f.polygon(xs.map(x => [x, w(x)]).concat(xs.slice().reverse().map(x => [x, -w(x)])), { fill: 'blue', fillOpacity: 0.12, color: 'none' });
+  f.polyline(xs.map(x => [x, w(x)]), { color: 'brown', width: 2.2 });
+  f.polyline(xs.map(x => [x, -w(x)]), { color: 'brown', width: 2.2 });
+  // áramvonalak
+  for (const e of [-0.75, -0.5, -0.25, 0.25, 0.5, 0.75]) f.polyline(xs.map(x => [x, e * w(x)]), { color: 'blue', width: 1.2, opacity: 0.6 });
+  // stroboszkópos pontok: dτ = dx · w/W0 (a széles részen 1 egység/s)
+  const tau = [0]; for (let i = 1; i < xs.length; i++) tau.push(tau[i - 1] + (xs[i] - xs[i - 1]) * w((xs[i] + xs[i - 1]) / 2) / W0);
+  const xAt = s => { let i = 1; while (i < tau.length - 1 && tau[i] < s) i++; return xs[i - 1] + (xs[i] - xs[i - 1]) * (s - tau[i - 1]) / (tau[i] - tau[i - 1]); };
+  for (const e of [-0.5, 0.5]) for (let s = 0.2; s < tau[tau.length - 1]; s += 0.5) { const x = xAt(s); f.point([x, e * w(x)], { r: 3, color: 'blue' }); }
+  // sebességnyilak a középvonalon
+  const L1 = 1.4, L2 = L1 / p.k;
+  f.arrow([1.9 - L1 / 2, 0], [1.9 + L1 / 2, 0], { color: 'teal', width: 2.6, head: 10 });
+  f.arrow([7 - L2 / 2, 0], [7 + L2 / 2, 0], { color: 'teal', width: 2.6, head: 10 });
+  f.text([1.9, 3.75], 'v_1 = ' + Fig.hu(v1, 2) + '\\unit{m/s}', { color: 'teal', size: 15 });
+  f.text([7, 3.75], 'v_2 = ' + Fig.hu(v1 / p.k, 2) + '\\unit{m/s}', { color: 'teal', size: 15 });
+  f.text([12.2, -3.75], '\\text{part}', { color: 'brown', size: 14 });
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Térfogatáram és a kontinuitási egyenlet</h2>
+<p>Mennyi víz folyik át egy cső keresztmetszetén? Ha $\Delta t$ idő alatt $\Delta V$ térfogat halad át, akkor a</p>
+<div class="box def" data-title="Térfogatáram, tömegáram">
+$$q_V = \frac{\Delta V}{\Delta t}, \qquad q_m = \frac{\Delta m}{\Delta t} = \rho\, q_V .$$
+<p>A <strong>térfogatáram</strong> ($q_V$, $\mathrm{m^3/s}$) az egységnyi idő alatt átáramló térfogat, a <strong>tömegáram</strong> ($q_m$, $\mathrm{kg/s}$) az egységnyi idő alatt átáramló tömeg. Gyakorlati egysége a $\mathrm{l/s}$ és a $\mathrm{m^3/h}$ is ($1\unit{l/s} = 3{,}6\unit{m^3/h}$).</p>
+</div>
+<p>Ha a folyadék egy $A$ keresztmetszetű csőben mindenütt ugyanakkora $v$ sebességgel áramlik, akkor $\Delta t$ alatt egy $v\Delta t$ hosszú, $A\,v\,\Delta t$ térfogatú folyadékhenger halad át a keresztmetszeten, így</p>
+$$q_V = A\, v .$$
+<p>Ha a sebesség a keresztmetszet mentén változik (a valódi csőben a fal mellett lassabb, középen gyorsabb), akkor $v$ helyére az <strong>átlagsebesség</strong> kerül: ezt a $v = q_V/A$ egyenlőség definiálja.</p>
+<p>A folyadékot összenyomhatatlannak tekintjük. Stacionárius áramlásban két keresztmetszet között a folyadék nem gyűlhet fel és nem fogyhat el, tehát ugyanannyi idő alatt ugyanannyi térfogat lép be az egyiken, mint amennyi kilép a másikon:</p>
+<div class="box law" data-title="A kontinuitási egyenlet">
+<p>Összenyomhatatlan folyadék stacionárius áramlásában a térfogatáram egy csövön (áramcsövön) belül mindenütt ugyanakkora:</p>
+$$q_V = A_1 v_1 = A_2 v_2 = \text{állandó}.$$
+<p>Ha a cső elágazik, a térfogatáramok összeadódnak: $q_V = q_{V,1} + q_{V,2} + \ldots$</p>
+</div>
+<p>Kör keresztmetszetnél $A = \pi d^2/4$, ezért $v \sim 1/d^2$: fele akkora átmérőnél négyszer akkora a sebesség. Az 1. ábra folyójában a mélység állandó, így $A$ a szélességgel arányos, és $v$ a szélességgel fordítottan arányos. A gázok összenyomhatók, de amíg a sebességük jóval kisebb a hangsebességnél (levegőben $v \lesssim 100\unit{m/s}$), sűrűségük alig változik, és a kontinuitási egyenlet rájuk is jól alkalmazható.</p>
+
+<div class="box example" data-title="Kerti locsolás">
+<p>A kerti csapból percenként $15\liter$ víz folyik egy $19\unit{mm}$ belső átmérőjű tömlőbe. a) Mekkora a térfogatáram és a tömegáram? b) Mekkora a víz átlagsebessége a tömlőben? c) Mekkora sebességgel lép ki a víz a tömlő végére szerelt, $4{,}0\unit{mm}$ átmérőjű szórófejből?</p>
+<p><strong>Megoldás.</strong> a) $q_V = 15\liter/60\unit{s} = 0{,}25\unit{l/s} = 2{,}5\cdot 10^{-4}\unit{m^3/s}$, a tömegáram $q_m = \rho_\text{v} q_V = 0{,}25\unit{kg/s}$.</p>
+<p>b) $A_1 = \pi\cdot(9{,}5\cdot 10^{-3}\unit{m})^2 = 2{,}84\cdot 10^{-4}\unit{m^2}$, így $v_1 = q_V/A_1 = 0{,}88\unit{m/s}$.</p>
+<p>c) $A_2 = \pi\cdot(2{,}0\cdot 10^{-3}\unit{m})^2 = 1{,}26\cdot 10^{-5}\unit{m^2}$, és $v_2 = q_V/A_2 = 19{,}9\unit{m/s}$. A szórófej a térfogatáramot nem növeli (azt a csap szabja meg), csak a sebességet – ezért spriccel messzire a víz.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Bernoulli törvénye</h2>
+<h3>Levezetés a munkatételből</h3>
+<p>Az <a href="../L2/L2-mech-14-hidrosztatika.html">L2-ben</a> Newton II. törvényével beláttuk, hogy a gyorsuló folyadékot hátulról jobban kell nyomni, mint elölről. Most számszerűen is felírjuk, mennyivel. Feltételezzük, hogy a folyadék <strong>ideális</strong>: összenyomhatatlan és súrlódásmentes (belső súrlódása, viszkozitása nincs), az áramlás pedig stacionárius.</p>
+<p>Jelöljünk ki egy vékony áramcső (vagy cső) 1-es és 2-es keresztmetszete közötti folyadékot (2. ábra). Az 1-es helyen a keresztmetszet $A_1$, a sebesség $v_1$, a nyomás $p_1$, a magasság $h_1$; a 2-es helyen ugyanezek 2-es indexszel. Rövid $\Delta t$ idő alatt a kijelölt folyadék hátsó határa $v_1\Delta t$, az első határa $v_2\Delta t$ úttal tolódik előre. A kontinuitás miatt a két narancs szelet térfogata ugyanaz: $\Delta V = A_1 v_1\Delta t = A_2 v_2 \Delta t$, tömege $\Delta m = \rho\,\Delta V$.</p>
+
+<figure class="fig" id="f-levezetes"><figcaption>2. ábra. A Bernoulli-törvény levezetése. A kijelölt folyadék $t$-kor a folytonos, $t + \Delta t$-kor a szaggatott határvonalak között van. A két narancs szelet térfogata egyenlő ($\Delta V$). Hátulról a $p_1 A_1$, elölről a $p_2 A_2$ nyomóerő hat; a magasságokat a szaggatott nullszinttől mérjük.</figcaption></figure>
+<script>
+Fig.make('#f-levezetes', { x: [-0.4, 14.6], y: [-1.7, 6.4], width: 560,
+  alt: 'Emelkedő és szűkülő cső; a kijelölt folyadékrész két végén egy-egy narancs szelet, a nyomóerők és a két magasság jelölésével' }, f => {
+  const sm = x => x <= 3.5 ? 0 : x >= 10 ? 1 : (1 - Math.cos(Math.PI * (x - 3.5) / 6.5)) / 2;
+  const yc = x => 1.6 + 3 * sm(x), r = x => 1.1 - 0.4 * sm(x);
+  const xs = []; for (let i = 0; i <= 150; i++) xs.push(-0.4 + i * 0.1);
+  const band = (a, b) => { const q = []; for (let x = a; x <= b + 1e-9; x += 0.05) q.push(x); return q.map(x => [x, yc(x) + r(x)]).concat(q.slice().reverse().map(x => [x, yc(x) - r(x)])); };
+  f.polygon(band(-0.4, 14.6), { fill: 'blue', fillOpacity: 0.12, color: 'none' });
+  f.polygon(band(1.0, 11.0), { fill: 'blue', fillOpacity: 0.16, color: 'none' });
+  const b1 = 0.7, b2 = b1 * (1.1 / 0.7) ** 2;
+  f.polygon(band(1.0, 1.0 + b1), { fill: 'orange', fillOpacity: 0.78, color: 'none' });
+  f.polygon(band(11.0, 11.0 + b2), { fill: 'orange', fillOpacity: 0.78, color: 'none' });
+  for (const [x, d] of [[1.0, false], [11.0, false], [1.0 + b1, true], [11.0 + b2, true]]) f.line([x, yc(x) - r(x)], [x, yc(x) + r(x)], { width: 1.8, dash: d ? '5 4' : false });
+  f.polyline(xs.map(x => [x, yc(x) + r(x)]), { width: 2.2 });
+  f.polyline(xs.map(x => [x, yc(x) - r(x)]), { width: 2.2 });
+  // nyomóerők
+  f.arrow([-0.3, 1.6], [1.0, 1.6], { color: 'red', width: 2.6 });
+  f.arrow([13.3, 4.6], [11.0, 4.6], { color: 'red', width: 2.6 });
+  f.text([0.35, 2.7], 'p_1 A_1', { anchor: 'n', color: 'red', offset: 5 });
+  f.text([12.2, 5.3], 'p_2 A_2', { anchor: 'n', color: 'red', offset: 5 });
+  // szeletek hossza
+  f.dim([1.0, 0.15], [1.0 + b1, 0.15], 'v_1 \\Delta t', { offset: 0, labelAt: 's', color: 'orange', labelColor: 'orange' });
+  f.dim([11.0, 3.55], [11.0 + b2, 3.55], 'v_2 \\Delta t', { offset: 0, labelAt: 's', color: 'orange', labelColor: 'orange' });
+  // magasságok
+  f.line([-0.4, -1.1], [14.6, -1.1], { color: 'muted', width: 1.4, dash: '6 4' });
+  f.dim([3.2, -1.1], [3.2, 1.6], '', { offset: 0 });
+  f.text([3.2, -0.45], 'h_1', { anchor: 'e', offset: 6 });
+  f.dim([14.0, -1.1], [14.0, 4.6], 'h_2', { offset: 0, labelAt: 'w', bg: true });
+  f.text([6.6, 3.2], '\\text{áramlás}', { color: 'teal', size: 13, anchor: 'c', rotate: 25 });
+});
+</script>
+
+<p>Írjuk fel a kijelölt folyadékra a munkatételt: a rá ható erők munkájának összege egyenlő a mozgási energiájának megváltozásával.</p>
+<ul>
+<li><strong>A nyomóerők munkája.</strong> Hátul a $p_1 A_1$ erő a mozgás irányába hat, $v_1\Delta t$ úton: munkája $p_1 A_1 v_1 \Delta t = p_1 \Delta V$. Elöl a $p_2 A_2$ erő a mozgással szemben hat: munkája $-p_2 \Delta V$. A cső fala (ideális folyadékban) csak a falra merőleges erőt fejt ki, a folyadék pedig a fal mentén mozog, így a fal nem végez munkát. A kijelölt folyadék belső részei közti nyomóerők összesített munkája nulla, mert az összenyomhatatlan folyadék egyetlen része sem tágul és nem nyomódik össze.</li>
+<li><strong>A nehézségi erő munkája.</strong> A $t$ és a $t+\Delta t$ pillanatban a két határvonal közötti közös rész ugyanúgy néz ki (stacionárius áramlás). Az egész változás tehát olyan, mintha a $\Delta m$ tömegű szelet az 1-es helyről a 2-esre került volna: $W_g = -\Delta m\, g\,(h_2 - h_1)$.</li>
+<li><strong>A mozgási energia változása.</strong> Ugyanezért $\Delta E_\text{m} = \tfrac12 \Delta m\,(v_2^2 - v_1^2)$.</li>
+</ul>
+<p>A munkatétel, $\Delta m = \rho\,\Delta V$ beírásával:</p>
+$$\begin{aligned} p_1\Delta V - p_2\Delta V &amp;- \rho\,\Delta V\, g\,(h_2 - h_1) \\ &amp;= \tfrac12 \rho\,\Delta V\,(v_2^2 - v_1^2). \end{aligned}$$
+<p>Osszunk $\Delta V$-vel, és rendezzük az 1-es és a 2-es mennyiségeket külön oldalra:</p>
+<div class="box law" data-title="Bernoulli törvénye">
+<p>Ideális folyadék stacionárius áramlásában egy áramvonal mentén</p>
+$$p + \tfrac12 \rho v^2 + \rho g h = \text{állandó},$$
+$$p_1 + \tfrac12 \rho v_1^2 + \rho g h_1 = p_2 + \tfrac12 \rho v_2^2 + \rho g h_2 .$$
+</div>
+<h3>Mit jelent a három tag?</h3>
+<p>Mindhárom tag nyomás ($\mathrm{Pa}$), és egyben <strong>egységnyi térfogatra jutó energia</strong> is, mert $\mathrm{Pa} = \mathrm{N/m^2} = \mathrm{J/m^3}$. A $\tfrac12\rho v^2$ az egységnyi térfogat mozgási energiája (<strong>dinamikus nyomás</strong>), a $\rho g h$ a helyzeti energiája, a $p$ (<strong>statikus nyomás</strong>) pedig a nyomóerők munkavégző képességét méri. A Bernoulli-törvény tehát az energiamegmaradás áramló folyadékra: amit a folyadék mozgási energiában nyer, azt a nyomás vagy a magasság csökkenése fedezi.</p>
+<ul>
+<li>Nyugvó folyadékban ($v = 0$) visszakapjuk a hidrosztatikát: $p + \rho g h = \text{állandó}$, azaz $p = p_0 + \rho g\,\Delta h$ a felszín alatt $\Delta h$ mélységben (<a href="../L2/L2-mech-14-hidrosztatika.html">L2</a>).</li>
+<li>Vízszintes csőben ($h_1 = h_2$): $p + \tfrac12 \rho v^2 = \text{állandó}$ – ez a kvalitatív „ahol gyorsabb, ott kisebb a nyomás” pontos alakja.</li>
+</ul>
+<p>A 3. ábrán a három tagot oszlopként egymásra rakva láthatod; az oszlop teljes magassága nem változik.</p>
+
+<figure class="fig" id="f-bernoulli"><figcaption>3. ábra. Víz áramlik a csőben az 1-es helyről (belső átmérő $d_1$, $v_1 = 3{,}0\unit{m/s}$, $p_1 = 250\unit{kPa}$) a 2-esre, amely $\Delta h$-val magasabban van (a magasságot az 1-es helytől mérjük). Az oszlopok a Bernoulli-egyenlet három tagját mutatják a légnyomás fölött (a mindkét oldalon ott álló $p_0$-t levontuk): kék a túlnyomás ($p - p_0$), narancs a dinamikus nyomás, zöld a $\rho g h$. Szűkítsd a csövet, és emeld meg a 2-es helyet: a nyomás a többi tag rovására csökken, de az összeg állandó.</figcaption></figure>
+<script>
+Fig.make('#f-bernoulli', { x: [-0.3, 13.2], y: [-0.5, 9.4], width: 560,
+  alt: 'Emelkedő, szűkülő cső, alatta két oszlop a Bernoulli-egyenlet három tagjával az 1-es és a 2-es helyen; a két oszlop magassága egyenlő',
+  params: { k: { min: 0.5, max: 1, value: 0.7, step: 0.1, label: 'd_2/d_1', format: v => Fig.huText(v, 1) },
+            dh: { min: 0, max: 4, value: 2, step: 1, label: '\\Delta h', unit: 'm', format: v => Fig.huText(v, 0) } } }, (f, p) => {
+  const sm = x => x <= 3.5 ? 0 : x >= 8 ? 1 : (1 - Math.cos(Math.PI * (x - 3.5) / 4.5)) / 2;
+  const yc = x => 6.3 + 0.45 * p.dh * sm(x), r = x => 0.75 * (1 + (p.k - 1) * sm(x));
+  const xs = []; for (let i = 0; i <= 135; i++) xs.push(-0.3 + i * 0.1);
+  f.polygon(xs.map(x => [x, yc(x) + r(x)]).concat(xs.slice().reverse().map(x => [x, yc(x) - r(x)])), { fill: 'blue', fillOpacity: 0.16, color: 'none' });
+  f.polyline(xs.map(x => [x, yc(x) + r(x)]), { width: 2.2 });
+  f.polyline(xs.map(x => [x, yc(x) - r(x)]), { width: 2.2 });
+  for (const [x, n] of [[1.5, '1'], [10.5, '2']]) {
+    f.line([x, yc(x) - r(x)], [x, yc(x) + r(x)], { color: 'muted', width: 1.4, dash: '4 3' });
+    f.text([x, yc(x) + r(x)], n, { anchor: 'n', offset: 5 });
+  }
+  // a Bernoulli-tagok (kPa)
+  // túlnyomások (p - p0, kPa): p1 = 250 kPa, p0 = 101 kPa
+  const v1 = 3, v2 = v1 / (p.k * p.k), d1 = 0.5 * v1 * v1, d2 = 0.5 * v2 * v2, g1 = 0, g2 = 9.81 * p.dh;
+  const tot = 149 + d1, p2 = tot - d2 - g2, S = 4.4 / tot;
+  const bar = (x, pp, dd, gg) => {
+    f.rect([x, 0], 1, pp * S, { fill: 'blue', fillOpacity: 0.5, color: 'blue', width: 1.2 });
+    if (dd > 0) f.rect([x, pp * S], 1, dd * S, { fill: 'orange', fillOpacity: 0.6, color: 'orange', width: 1.2 });
+    if (gg > 0) f.rect([x, (pp + dd) * S], 1, gg * S, { fill: 'green', fillOpacity: 0.5, color: 'green', width: 1.2 });
+  };
+  f.line([-0.3, 0], [13.2, 0], { width: 1.4 });
+  bar(0.4, 149, d1, g1); bar(7.4, p2, d2, g2);
+  f.line([0.2, tot * S], [13.0, tot * S], { color: 'muted', width: 1.4, dash: '6 4' });
+  f.text([6.6, tot * S], '(p - p_0) + \\tfrac12\\rho v^2 + \\rho g h = ' + Fig.hu(tot, 1) + '\\unit{kPa}', { anchor: 'n', size: 15, offset: 5 });
+  const rows = (x, i, v, pp, dd, gg) => {
+    f.text([x, 3.65], 'v_' + i + ' = ' + Fig.hu(v, 1) + '\\unit{m/s}', { anchor: 'e', size: 15, offset: 0, color: 'teal' });
+    f.text([x, 2.85], '\\rho g h_' + i + ' = ' + Fig.hu(gg, 1) + '\\unit{kPa}', { anchor: 'e', size: 15, offset: 0, color: 'green' });
+    f.text([x, 2.05], '\\tfrac12\\rho v_' + i + '^2 = ' + Fig.hu(dd, 1) + '\\unit{kPa}', { anchor: 'e', size: 15, offset: 0, color: 'orange' });
+    f.text([x, 1.25], 'p_' + i + ' - p_0 = ' + Fig.hu(pp, 1) + '\\unit{kPa}', { anchor: 'e', size: 15, offset: 0, color: 'blue' });
+  };
+  rows(1.6, 1, v1, 149, d1, g1); rows(8.6, 2, v2, p2, d2, g2);
+});
+</script>
+
+<div class="box example" data-title="Szűkülő vízvezeték">
+<p>Vízszintes csőben a víz sebessége $1{,}2\unit{m/s}$, nyomása $180\unit{kPa}$. A cső belső átmérője a felére csökken. Mekkora a sebesség és a nyomás a szűk részen?</p>
+<p><strong>Megoldás.</strong> Az átmérő fele, a keresztmetszet negyede, így $v_2 = 4v_1 = 4{,}8\unit{m/s}$. Vízszintes csőben $h_1 = h_2$:</p>
+$$\begin{aligned} p_2 &amp;= p_1 + \tfrac12\rho\,(v_1^2 - v_2^2) \\ &amp;= 180\,000\unit{Pa} + 500\cdot(1{,}44 - 23{,}04)\unit{Pa} \\ &amp;= 180\unit{kPa} - 10{,}8\unit{kPa} \\ &amp;= 169{,}2\unit{kPa}. \end{aligned}$$
+<p>Figyeld meg: a négyszeres sebességhez tizenhatszoros dinamikus nyomás tartozik, ezért a nyomásesés gyorsan nő a szűküléssel.</p>
+</div>
+
+<div class="box warn" data-title="Gyakori hibák">
+<p><strong>„A Bernoulli-törvény bármely két pontra érvényes.”</strong> – Csak ugyanazon áramvonal pontjaira, kivéve, ha minden áramvonal ugyanabból az egyenletes áramlásból indul (a tartály nyugvó vizéből, a Venturi-cső belépő áramából, a szárnyat megfújó szélből): ekkor a $p + \tfrac12\rho v^2 + \rho g h$ összeg mindegyiken ugyanannyi, és a törvény az áramlás bármely két pontjára alkalmazható. A szájból kifújt levegő a tüdőbeli túlnyomásból indul, a szoba levegője nem, ezért a kifújt, szabad sugár nyomása nem kisebb a légnyomásnál attól, hogy gyors. (Ezért ül a porlasztó felszívócsöve a szűkületben vagy a sugár útjában – lásd <a href="#porlaszto">a porlasztó feltételét</a>.)</p>
+<p><strong>„A gyors áramlás nagyobb nyomással nyomja a falat.”</strong> – A $p$ statikus nyomás, ez nyomja a cső falát, és éppen a gyors helyen kisebb. A $\tfrac12\rho v^2$ csak akkor „nyom”, ha a folyadékot megállítjuk (lásd a Pitot-csövet).</p>
+<p><strong>Mértékegység-keveredés.</strong> Ha $p$-t kPa-ban, a $\tfrac12\rho v^2$-et Pa-ban írod, ezerszeres hibát vétesz. Számolj végig SI-ben.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Kifolyás tartályból: Torricelli törvénye</h2>
+<p>Egy széles tartály oldalán, a vízfelszín alatt $h$ mélységben kis lyuk van. Mekkora sebességgel lép ki a víz? Kövessünk egy áramvonalat a felszíntől a lyukig. A felszínen és a kilépő vízsugárban is a légnyomás hat ($p_1 = p_2 = p_0$). Ha a tartály keresztmetszete sokkal nagyobb a lyukénál ($A \gg a$), a kontinuitás szerint a felszín nagyon lassan süllyed: $v_1 = v_2\, a/A \approx 0$. A Bernoulli-törvény:</p>
+$$p_0 + 0 + \rho g h = p_0 + \tfrac12 \rho v^2 + 0 .$$
+<div class="box law" data-title="Torricelli kifolyási törvénye">
+<p>A széles tartályból a felszín alatt $h$ mélységben levő kis nyíláson kifolyó folyadék sebessége</p>
+$$v = \sqrt{2 g h},$$
+<p>ugyanannyi, mint amekkorát egy $h$ magasról <a href="../L2/L2-mech-03-szabadeses.html">szabadon eső</a> test elér. A sebesség nem függ a folyadék sűrűségétől.</p>
+</div>
+<p>Az egyezés a szabadeséssel nem véletlen. Energia szempontjából a folyamat olyan, mintha a felszínről egy kis vízcseppet a lyuk magasságába juttatnánk, és a helyzeti energiája mozgásivá alakulna. A nyomás „csak közvetít”: a felszínen és a sugárban egyformán $p_0$.</p>
+<p>Ha a tartályban a felszín fölött nem légnyomás, hanem $p_0 + \Delta p$ nyomás van ($\Delta p$ a túlnyomás), a Bernoulli-egyenletből $\tfrac12\rho v^2 = \Delta p + \rho g h$ adódik (lásd az alábbi példát). Ha pedig a lyuk nem kicsi a tartályhoz képest, a víz sebessége a tartályban nem hanyagolható el (lásd a <a href="#f13">13. kulcsú feladatot</a>).</p>
+
+<div class="box example" data-title="Túlnyomásos tartály">
+<p>Egy zárt permetezőtartályban a víz felszíne fölött a levegő túlnyomása $\Delta p = 150\unit{kPa}$. A kifolyócső vége a vízfelszín alatt $0{,}50\unit{m}$-rel van. Mekkora sebességgel lép ki a víz, és milyen magasra lövell, ha a kifolyót függőlegesen felfelé fordítjuk (ugyanabban a magasságban)?</p>
+<p><strong>Megoldás.</strong> Az áramvonal a tartály felszínétől ($p_0 + \Delta p$, $v \approx 0$, $h = 0{,}50\unit{m}$) a kifolyóig ($p_0$, $v$, $h = 0$) tart:</p>
+$$p_0 + \Delta p + \rho g h = p_0 + \tfrac12\rho v^2 ,$$
+$$\begin{aligned} v &amp;= \sqrt{2\left(\frac{\Delta p}{\rho} + g h\right)} \\ &amp;= \sqrt{2\,(150 + 4{,}9)}\unit{m/s} = 17{,}6\unit{m/s}. \end{aligned}$$
+<p>A függőlegesen kilőtt sugár $v^2/(2g)$ magasra jut, ami éppen $\Delta p/(\rho g) + h = 15{,}3\unit{m} + 0{,}5\unit{m} = 15{,}8\unit{m}$: a túlnyomás „egyenértékű vízoszlopa” plusz a valódi vízoszlop. (A légellenállás miatt a valóságban kevesebb.)</p>
+</div>
+<div class="box note"><p>A valóságban az éles szélű nyíláson kilépő sugár a nyílás után még összehúzódik (kb. a nyílás keresztmetszetének $60$–$65\%$-ára), és a súrlódás miatt a sebesség is egy kicsit kisebb $\sqrt{2gh}$-nál. A térfogatáram ezért kb. $0{,}6\,a\sqrt{2gh}$. A feladatokban – ha mást nem mondunk – az ideális értékkel számolunk.</p></div>
+
+<h3>Milyen messzire ível a vízsugár?</h3>
+<p>A padlón álló tartályban a víz $H$ magasan áll, a lyuk a felszín alatt $h$ mélységben, tehát a padló fölött $H - h$ magasan van. A kilépő vízsugár minden kis darabja <a href="../L2/L2-mech-04-hajitasok.html">vízszintes hajítást</a> végez $v_0 = \sqrt{2gh}$ kezdősebességgel, $H - h$ magasságból. A repülési idő $t_\text{f} = \sqrt{2(H-h)/g}$, így a vízsugár a lyuk alatti ponttól</p>
+$$d = v_0\, t_\text{f} = \sqrt{2gh}\cdot\sqrt{\frac{2(H-h)}{g}} = 2\sqrt{h\,(H-h)}$$
+<p>távolságban éri el a padlót. A $g$ kiesett! A $h(H-h)$ szorzat – rögzített $H$ mellett – $h = H/2$-nél a legnagyobb (a <a href="../L2/L2-mat-03-masodfoku-fuggveny.html">másodfokú függvény</a> csúcsa, a két zérushely, $0$ és $H$ között félúton). Ekkor $d_\text{max} = H$: a tartály félmagasságában fúrt lyukból ível legmesszebbre a víz, és pontosan a vízoszlop magasságával egyenlő távolságra. A $h$ és a $H - h$ mélységű lyuk sugara ugyanoda ér (4. ábra) – ugyanúgy, ahogy a ferde hajításnál a kiegészítő szögek.</p>
+
+<figure class="fig" id="f-torricelli"><figcaption>4. ábra. A padlón álló tartályban a víz $H = 1{,}0\unit{m}$ magasan áll (utántöltéssel állandó szinten tartjuk). Állítsd a lyuk $h$ mélységét! Kék: a vízsugár; szaggatott: a $H - h$ mélységű lyuk sugara, amely ugyanoda ér a padlón.</figcaption></figure>
+<script>
+Fig.make('#f-torricelli', { x: [-2.0, 10.6], y: [-1.3, 6.6], width: 540,
+  alt: 'Padlón álló víztartály oldalán kifolyó vízsugár parabolapályája, a lyuk mélységének és magasságának, valamint a hajítási távolságnak a méretvonalával',
+  params: { h: { min: 0.2, max: 0.8, value: 0.3, step: 0.1, label: 'h', unit: 'm', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const S = 5, H = 1, g = 9.81, xw = 2.4;
+  const jet = (h, o) => {
+    const v = Math.sqrt(2 * g * h), y0 = (H - h) * S, T = Math.sqrt(2 * (H - h) / g), pts = [];
+    for (let i = 0; i <= 60; i++) { const t = T * i / 60; pts.push([xw + S * v * t, y0 - S * g * t * t / 2]); }
+    f.polyline(pts, o);
+    return { v, d: v * T };
+  };
+  f.rect([0, 0], xw, H * S, { fill: 'blue', fillOpacity: 0.2, color: 'none' });
+  f.line([0, H * S], [xw, H * S], { color: 'blue', width: 1.4 });
+  const yh = (H - p.h) * S;
+  f.polyline([[0, 5.8], [0, 0], [xw, 0], [xw, yh - 0.12]], { width: 2.4 });
+  f.line([xw, yh + 0.12], [xw, 5.8], { width: 2.4 });
+  if (Math.abs(p.h - 0.5) > 0.01) jet(1 - p.h, { color: 'gray', width: 1.6, dash: '6 4' });
+  const J = jet(p.h, { color: 'blue', width: 3.4 });
+  f.ground([-2.0, 0], [10.6, 0]);
+  f.dim([-0.55, yh], [-0.55, H * S], 'h', { offset: 0, labelAt: 'w' });
+  f.dim([-0.55, 0], [-0.55, yh], 'H - h', { offset: 0, labelAt: 'w' });
+  f.dim([xw, -0.6], [xw + S * J.d, -0.6], 'd', { offset: 0, labelAt: 's' });
+  f.text([4.2, 6.05], 'v = \\sqrt{2gh} = ' + Fig.hu(J.v, 2) + '\\unit{m/s}', { anchor: 'e', size: 15, offset: 0 });
+  f.text([4.2, 5.25], 'd = 2\\sqrt{h(H-h)} = ' + Fig.hu(J.d, 2) + '\\unit{m}', { anchor: 'e', size: 15, offset: 0 });
+});
+</script>
+
+<div class="box example" data-title="Lyukas hordó">
+<p>A padlón álló hordóban $1{,}0\unit{m}$ magasan áll a víz. Az oldalán, a vízszint alatt $30\unit{cm}$-rel kis lyuk van. Mekkora sebességgel lép ki a víz, és milyen messze éri el a padlót?</p>
+<p><strong>Megoldás.</strong> $v = \sqrt{2\cdot 9{,}81\cdot 0{,}30}\unit{m/s} = 2{,}43\unit{m/s}$. A lyuk $0{,}70\unit{m}$ magasan van, a repülési idő $t_\text{f} = \sqrt{2\cdot 0{,}70/9{,}81}\unit{s} = 0{,}378\unit{s}$, így $d = 2{,}43\cdot 0{,}378\unit{m} = 0{,}92\unit{m}$. Ellenőrzés a képlettel: $d = 2\sqrt{0{,}30\cdot 0{,}70}\unit{m} = 0{,}92\unit{m}$.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Áramlásmérés: Venturi-cső, Pitot-cső, porlasztó</h2>
+<h3>Venturi-cső: térfogatáram a nyomáskülönbségből</h3>
+<p>A <strong>Venturi-cső</strong> egy csőbe épített rövid szűkület; a széles és a szűk részre egy-egy függőleges nyomásmérő cső csatlakozik (5. ábra). A szűkületben nagyobb a sebesség, kisebb a nyomás, ezért ott alacsonyabban áll a víz. A két vízoszlop $\Delta h$ különbségéből kiszámolható az áramlás sebessége.</p>
+
+<figure class="fig" id="f-venturi"><figcaption>5. ábra. A Venturi-cső. A függőleges csövekben álló vízoszlop a statikus nyomást mutatja; a szűk részen ez $\Delta h$-val kisebb, mert ott gyorsabb az áramlás. A szűkület sugara a cső sugarának fele, keresztmetszete negyede, ezért ott a víz négyszer olyan gyors (a nyilak hossza a sebességgel arányos).</figcaption></figure>
+<script>
+Fig.make('#f-venturi', { x: [-0.4, 12.4], y: [-2.1, 7.0], width: 520,
+  alt: 'Venturi-cső két függőleges nyomásmérő csővel; a szűkületben alacsonyabban áll a víz, a különbség Δh, a szűkületben négyszer hosszabb a sebességnyíl' }, f => {
+  const R = x => { if (x <= 3.5 || x >= 8.5) return 1.1; if (x >= 5.3 && x <= 6.7) return 0.55; const s = x < 5.3 ? (x - 3.5) / 1.8 : (8.5 - x) / 1.8; return 1.1 - 0.55 * (1 - Math.cos(Math.PI * s)) / 2; };
+  const xs = []; for (let i = 0; i <= 128; i++) xs.push(-0.4 + i * 0.1);
+  f.polygon(xs.map(x => [x, R(x)]).concat(xs.slice().reverse().map(x => [x, -R(x)])), { fill: 'blue', fillOpacity: 0.16, color: 'none' });
+  const tubes = [[2, 6.0], [6, 3.6]], hw = 0.22;
+  let seg = [];
+  for (const x of xs) { if (tubes.some(([c]) => Math.abs(x - c) < hw)) { if (seg.length) { f.polyline(seg, { width: 2.2 }); seg = []; } continue; } seg.push([x, R(x)]); }
+  if (seg.length) f.polyline(seg, { width: 2.2 });
+  f.polyline(xs.map(x => [x, -R(x)]), { width: 2.2 });
+  for (const [c, H] of tubes) {
+    f.rect([c - hw, R(c)], 2 * hw, H - R(c), { fill: 'blue', fillOpacity: 0.35, color: 'none' });
+    f.line([c - hw, H], [c + hw, H], { color: 'blue', width: 1.4 });
+    f.line([c - hw, R(c)], [c - hw, 6.7], { width: 1.8 });
+    f.line([c + hw, R(c)], [c + hw, 6.7], { width: 1.8 });
+  }
+  f.line([2 + hw, 6.0], [8.0, 6.0], { color: 'muted', width: 1.2, dash: '4 3' });
+  f.line([6 + hw, 3.6], [8.0, 3.6], { color: 'muted', width: 1.2, dash: '4 3' });
+  f.dim([7.7, 3.6], [7.7, 6.0], '\\Delta h', { offset: 0, labelAt: 'e' });
+  // a nyilak hossza a sebességgel arányos: fele sugár → negyed keresztmetszet → négyszeres sebesség
+  f.arrow([-0.2, 0], [0.7, 0], { color: 'teal', width: 2.4 });
+  f.arrow([4.2, 0], [7.8, 0], { color: 'teal', width: 2.4 });
+  f.text([0.25, 0], 'v_1', { anchor: 'n', color: 'teal', offset: 4 });
+  f.text([7.25, 0], 'v_2', { anchor: 'n', color: 'teal', offset: 4 });
+  f.text([2, -1.1], 'A_1,\\ v_1,\\ p_1', { anchor: 's', offset: 6, size: 15 });
+  f.text([6, -1.1], 'A_2,\\ v_2,\\ p_2', { anchor: 's', offset: 6, size: 15 });
+});
+</script>
+
+<p>Vízszintes csőben $p_1 - p_2 = \tfrac12\rho\,(v_2^2 - v_1^2)$, a kontinuitásból $v_2 = v_1 A_1/A_2$, a nyomáskülönbséget pedig a vízoszlopok adják: $p_1 - p_2 = \rho g\,\Delta h$. (Ez azért igaz, mert egyenes, párhuzamos áramvonalaknál az áramlásra merőlegesen – a cső keresztmetszetén át és a nyugvó mérőcsőben – a nyomás a hidrosztatika szerint változik, így a mérőcső alja a csőben uralkodó statikus nyomást kapja.) Ezekből</p>
+$$\rho g\,\Delta h = \tfrac12 \rho v_1^2\left[\left(\frac{A_1}{A_2}\right)^2 - 1\right],$$
+$$v_1 = \sqrt{\frac{2g\,\Delta h}{(A_1/A_2)^2 - 1}} ,$$
+<p>és a térfogatáram $q_V = A_1 v_1$. Gázvezetékben a nyomáskülönbséget U-alakú, $\rho_\text{m}$ sűrűségű folyadékkal töltött csővel mérik; ekkor $p_1 - p_2 = (\rho_\text{m} - \rho)\,g\,\Delta h \approx \rho_\text{m}\, g\,\Delta h$, mert a gáz sűrűsége elhanyagolható a folyadékéhoz képest.</p>
+
+<div class="box example" data-title="Vízmérő Venturi-csővel">
+<p>Egy $5{,}0\unit{cm}$ belső átmérőjű vízvezetékbe $2{,}5\unit{cm}$-es szűkületű Venturi-csövet építettek. A két nyomásmérő csőben a vízszintek különbsége $30\unit{cm}$. Mekkora a térfogatáram?</p>
+<p><strong>Megoldás.</strong> $A_1/A_2 = (d_1/d_2)^2 = 4$, így $(A_1/A_2)^2 - 1 = 15$, és</p>
+$$v_1 = \sqrt{\frac{2\cdot 9{,}81\cdot 0{,}30}{15}}\unit{m/s} = 0{,}626\unit{m/s}.$$
+<p>$q_V = A_1 v_1 = \pi\cdot (0{,}025\unit{m})^2\cdot 0{,}626\unit{m/s} = 1{,}23\cdot 10^{-3}\unit{m^3/s} = 1{,}23\unit{l/s}$.</p>
+</div>
+
+<h3>Pitot-cső: sebesség a torlónyomásból</h3>
+<p>Tartsunk egy derékszögben meghajlított csövet a folyóba úgy, hogy a nyílása szemben álljon az áramlással (6. ábra). A nyílás előtt a víz megáll: ez a <strong>torlópont</strong>. A torlópontba futó áramvonalra a Bernoulli-törvény (azonos magasságban):</p>
+$$p_\text{torló} = p + \tfrac12 \rho v^2 ,$$
+<p>vagyis a nyílásban a statikus nyomásnál a dinamikus nyomással nagyobb nyomás (<strong>torlónyomás</strong>) uralkodik. Egy egyenes, az áramlásra merőleges nyílású cső csak a $p$ statikus nyomást érzi: benne a víz a folyó felszínéig ér. A meghajlított csőben ennél $h$-val magasabban áll a víz, ahol $\rho g h = \tfrac12\rho v^2$, azaz</p>
+$$h = \frac{v^2}{2g}, \qquad v = \sqrt{2gh} .$$
+<p>(Henri Pitot 1732-ben így mérte meg a Szajna sebességét.) Repülőgépeken a <strong>Prandtl-cső</strong> egyetlen eszközben egyesíti a kettőt: az orrnyílás a torlónyomást, az oldalfalon levő apró lyukak a statikus nyomást vezetik egy nyomáskülönbség-mérőhöz. A mért $\Delta p = \tfrac12\rho_\text{lev} v^2$-ből $v = \sqrt{2\Delta p/\rho_\text{lev}}$ – a gép <em>levegőhöz viszonyított</em> sebessége. A képletben ott a levegő sűrűsége, amely a magassággal csökken; a műszert ezért korrigálni kell (lásd a <a href="#f6">6. kulcsú feladatot</a>).</p>
+
+<figure class="fig" id="f-pitot"><figcaption>6. ábra. Mérés a folyóban. Az egyenes csőben a víz a folyó felszínéig ér (statikus nyomás). A szembefordított nyílású Pitot-cső torlópontjában a víz megáll, ezért a csőben $h = v^2/(2g)$-vel magasabban áll a víz. Változtasd az áramlás sebességét!</figcaption></figure>
+<script>
+Fig.make('#f-pitot', { x: [-0.4, 12.6], y: [-0.7, 8.3], width: 520,
+  alt: 'Folyóba merített egyenes cső és szembefordított nyílású Pitot-cső; a Pitot-csőben h-val magasabban áll a víz',
+  params: { v: { min: 0.5, max: 3, value: 2, step: 0.5, label: 'v', unit: 'm/s', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const S = 1 / 0.15, hP = p.v * p.v / (2 * 9.81), yP = 3 + hP * S;
+  f.rect([-0.4, 0], 13, 3, { fill: 'blue', fillOpacity: 0.16, color: 'none' });
+  f.line([-0.4, 3], [12.6, 3], { color: 'blue', width: 1.4 });
+  f.ground([-0.4, 0], [12.6, 0]);
+  for (const y of [0.7, 1.5, 2.3]) f.arrow([0.1, y], [0.1 + 0.7 * p.v, y], { color: 'teal', width: 2.2, head: 9 });
+  // statikus cső
+  f.rect([4.0, 1.2], 0.4, 1.8, { fill: 'blue', fillOpacity: 0.3, color: 'none' });
+  f.line([4.0, 1.2], [4.0, 8.0], { width: 1.8 }); f.line([4.4, 1.2], [4.4, 8.0], { width: 1.8 });
+  // Pitot-cső
+  f.polygon([[6.6, 1.0], [8.4, 1.0], [8.4, yP], [8.0, yP], [8.0, 1.4], [6.6, 1.4]], { fill: 'blue', fillOpacity: 0.3, color: 'none' });
+  f.line([8.0, yP], [8.4, yP], { color: 'blue', width: 1.4 });
+  f.polyline([[6.6, 1.4], [8.0, 1.4], [8.0, 8.0]], { width: 1.8 });
+  f.polyline([[6.6, 1.0], [8.4, 1.0], [8.4, 8.0]], { width: 1.8 });
+  f.point([6.6, 1.2], { r: 4, color: 'red' });
+  f.text([6.6, 1.0], '\\text{torlópont}', { anchor: 's', size: 13, color: 'red', offset: 5, bg: true });
+  f.line([4.4, 3], [9.4, 3], { color: 'muted', width: 1.2, dash: '4 3' });
+  f.line([8.4, yP], [9.4, yP], { color: 'muted', width: 1.2, dash: '4 3' });
+  if (hP * S >= 0.5) f.dim([9.2, 3], [9.2, yP], 'h', { offset: 0, labelAt: 'e', bg: true });   // rövidnél csak a kiírt érték
+  f.text([3.9, 6.9], '\\text{egyenes cső}', { anchor: 'w', size: 13 });
+  f.text([7.9, 6.9], '\\text{Pitot-cső}', { anchor: 'w', size: 13 });
+  f.text([9.2, 7.6], 'h = ' + Fig.hu(hP * 100, 1) + '\\unit{cm}', { anchor: 'e', size: 15, offset: 6 });
+});
+</script>
+
+<div class="box example" data-title="Sebességmérés a repülőgépen">
+<p>Egy kisrepülőgép Prandtl-csövén a nyomáskülönbség $2{,}4\unit{kPa}$, a levegő sűrűsége $1{,}2\unit{kg/m^3}$. Mekkora a gép sebessége a levegőhöz képest? Mekkora vízoszlop-különbséget mutatna ez a nyomáskülönbség egy vizes U-csőben?</p>
+<p><strong>Megoldás.</strong> $v = \sqrt{2\cdot 2400/1{,}2}\unit{m/s} = 63{,}2\unit{m/s} \approx 228\unit{km/h}$. A vízoszlop: $\Delta h = \Delta p/(\rho_\text{v} g) = 2400/9810\unit{m} = 24{,}5\unit{cm}$.</p>
+</div>
+
+<h3 id="porlaszto">A porlasztó feltétele</h3>
+<p>A <a href="../L2/L2-mech-14-hidrosztatika.html">porlasztóban</a> egy folyadékba merülő függőleges cső felső nyílása gyors légáramba nyúlik. Pontosan számolni a <strong>karburátorral</strong>, a régi autók benzinporlasztójával lehet (7. ábra). A motor a nyugvó külső levegőt ($p_0$, $v \approx 0$) egy Venturi-szűkületen át szívja be. A szűkületbe érkező minden áramvonal a nyugvó levegőből indul, a levegő magasságváltozása pedig elhanyagolható, így a szűkületben, ahol a levegő sebessége $v$,</p>
+$$p = p_0 - \tfrac12\rho_\text{lev} v^2 .$$
+<p>A benzintartály felszínére a szellőzőnyíláson át a $p_0$ légnyomás hat. A szűkületbe nyúló cső nyílása a benzinszint fölött $h$ magasan van; a csőben álló benzin tetején a nyomás $p_0 - \rho_\text{f} g h$. A benzin tehát akkor ér fel a nyílásig, ha $p_0 - \rho_\text{f} g h \ge p$, azaz</p>
+$$\tfrac12 \rho_\text{lev} v^2 \ge \rho_\text{f}\, g\, h .$$
+<p>Ha $\rho_\text{f} = 740\unit{kg/m^3}$ sűrűségű benzinnek $h = 2{,}0\unit{cm}$-t kell emelkednie, a szűkületben legalább</p>
+$$\begin{aligned} v &amp;= \sqrt{\frac{2\rho_\text{f}\, g h}{\rho_\text{lev}}} \\ &amp;= \sqrt{\frac{2\cdot 740\cdot 9{,}81\cdot 0{,}020}{1{,}2}}\unit{m/s} \approx 16\unit{m/s}\end{aligned}$$
+<p>sebességű légáram kell.</p>
+
+<figure class="fig" id="f-karburator"><figcaption>7. ábra. A karburátor elve. A motor a nyugvó külső levegőt ($p_0$) a Venturi-szűkületen át szívja be; a szűkületben a nyomás $\tfrac12\rho_\text{lev}v^2$-tel kisebb a légnyomásnál. A benzin felszínére a tartály szellőzőnyílásán át $p_0$ hat, ezért a benzin a csőben felemelkedik; ha eléri a $h$ magasan levő nyílást, a légáram cseppekre tépi. (A nyilak hossza a levegő sebességével arányos.)</figcaption></figure>
+<script>
+Fig.make('#f-karburator', { x: [-0.5, 12.5], y: [-4.6, 3.6], width: 520,
+  alt: 'Vízszintes Venturi-cső; a szűkületbe alulról egy benzintartályba merülő cső nyúlik, a nyílás h magasan van a benzinszint fölött' }, f => {
+  const yc = 1.2, R = x => { if (x <= 3.2 || x >= 9.0) return 1.3; if (x >= 5.3 && x <= 6.7) return 0.65;
+    const s = x < 5.3 ? (x - 3.2) / 2.1 : (9.0 - x) / 2.3; return 1.3 - 0.65 * (1 - Math.cos(Math.PI * s)) / 2; };
+  const xs = []; for (let i = 0; i <= 130; i++) xs.push(-0.5 + i * 0.1);
+  const tx = 6, hw = 0.15, top = 1.0, lev = -2.6;
+  f.polygon(xs.map(x => [x, yc + R(x)]).concat(xs.slice().reverse().map(x => [x, yc - R(x)])), { fill: 'blue', fillOpacity: 0.08, color: 'none' });
+  f.polyline(xs.map(x => [x, yc + R(x)]), { width: 2.2 });
+  f.polyline(xs.filter(x => x < tx - hw).map(x => [x, yc - R(x)]).concat([[tx - hw, yc - R(tx)]]), { width: 2.2 });
+  f.polyline([[tx + hw, yc - R(tx)]].concat(xs.filter(x => x > tx + hw).map(x => [x, yc - R(x)])), { width: 2.2 });
+  // benzintartály szellőzőnyílással
+  f.rect([4.0, -4.3], 4.4, lev + 4.3, { fill: 'orange', fillOpacity: 0.3, color: 'none' });
+  f.line([4.0, lev], [8.4, lev], { color: 'orange', width: 1.4 });
+  f.polyline([[tx - hw, -1.4], [4.0, -1.4], [4.0, -4.3], [8.4, -4.3], [8.4, -1.4], [7.85, -1.4]], { width: 2.2 });
+  f.line([7.55, -1.4], [tx + hw, -1.4], { width: 2.2 });
+  // felszívócső, benne a benzin a nyílásig
+  f.rect([tx - hw, -3.9], 2 * hw, top + 3.9, { fill: 'orange', fillOpacity: 0.45, color: 'none' });
+  f.line([tx - hw, -3.9], [tx - hw, top], { width: 1.8 });
+  f.line([tx + hw, -3.9], [tx + hw, top], { width: 1.8 });
+  for (const [x, y] of [[6.45, 0.95], [6.95, 0.8], [7.45, 1.05], [7.95, 0.85], [8.5, 1.05]]) f.point([x, y], { r: 2.4, color: 'orange' });
+  // légáram
+  f.arrow([-0.3, yc], [0.6, yc], { color: 'teal', width: 2.4 });
+  f.arrow([4.3, 1.5], [7.9, 1.5], { color: 'teal', width: 2.4 });
+  f.text([1.3, yc + 1.3], 'p_0,\\ v \\approx 0', { anchor: 'n', offset: 4 });
+  f.text([6.0, 2.5], 'p_0 - \\tfrac12\\rho_\\text{lev} v^2', { anchor: 'n', offset: 2 });
+  f.text([7.7, -1.4], 'p_0', { anchor: 'n', offset: 4 });
+  f.text([7.3, -3.5], '\\text{benzin}', { size: 13, color: 'brown' });
+  f.arrow([10.4, yc], [11.3, yc], { color: 'teal', width: 2.4 });
+  f.text([10.6, yc - 1.3], '\\text{a motor felé}', { anchor: 's', size: 13, offset: 6 });
+  f.line([tx + hw, top], [6.75, top], { color: 'muted', width: 1.2, dash: '4 3' });
+  f.dim([6.55, lev], [6.55, top], 'h', { offset: 0, labelAt: 'e' });
+});
+</script>
+
+<p>A <strong>parfümszóró</strong> gömbje túlnyomással fújja ki a levegőt, és a szabad sugár nyomása már a légnyomás (lásd a Gyakori hibák dobozt). Ezért a felszívócső csúcsa a fúvóka szájánál, a sugár útjába nyúlik. A sugár minden áramvonala a gömbből indul, így a sugáron belül alkalmazható a Bernoulli-törvény: a csúcsot megkerülő levegő a sugárnál is gyorsabb, és ott a nyomás a légnyomás alá csökken, nagyjából $\tfrac12\rho_\text{lev}v^2$-tel ($v$ a sugár sebessége). A fenti feltétel itt tehát csak <em>becslés</em>: egy $800\unit{kg/m^3}$ sűrűségű parfümöt $4{,}0\unit{cm}$-re felemelni körülbelül $\sqrt{2\cdot 800\cdot 9{,}81\cdot 0{,}04/1{,}2}\unit{m/s} \approx 23\unit{m/s}$-os légsugár tud – ezért kell erősen megnyomni a gömböt.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Hogyan tartja a levegő a repülőgépet?</h2>
+<p>A repülőgép szárnyára a körülötte áramló levegő felfelé mutató erőt, <strong>emelőerőt</strong> (aerodinamikai felhajtóerőt) fejt ki. Ez nem az Arkhimédész-féle felhajtóerő: az egy utasszállító gépnél a súlyának csak kb. egy százaléka. Az emelőerő eredete két, egymással egyenértékű módon írható le.</p>
+<p><strong>1. Lendület.</strong> A szárny kis szögben (<strong>állásszög</strong>) megdöntve, ívelt alakjával a mellette elhaladó levegőt <em>lefelé</em> téríti el (8. ábra: a szárny mögött az áramvonalak lefelé hajlanak). Másodpercenként nagy tömegű levegő kap lefelé irányuló lendületet; ehhez a szárnynak lefelé kell nyomnia a levegőt, és Newton III. törvénye szerint a levegő felfelé nyomja a szárnyat (<a href="../L2/L2-mech-10-lendulet.html">impulzustétel</a>: $F\Delta t = \Delta I$).</p>
+<p><strong>2. Nyomáskülönbség.</strong> A szárny fölött az áramvonalak a szárny felületét követve ívben hajlanak. Ívelt pályán mozgó levegőre a görbület középpontja felé mutató eredő erő hat (<a href="../L2/L2-mech-09-korozgas-dinamika.html">körmozgás dinamikája</a>), ezt csak a nyomáskülönbség adhatja: a görbület középpontja felé – a szárny felé – a nyomás csökken. A szárny felső oldalán ezért a légnyomásnál kisebb, az alsón nagyobb a nyomás. Ezzel összhangban van a Bernoulli-törvény is. Mivel minden áramvonal a szárny előtti zavartalan, egyenletes szélből indul, a $p + \tfrac12\rho v^2$ összeg mindegyiken ugyanannyi, így a szárny fölötti és alatti pontok is összevethetők: ahol kisebb a nyomás (felül), ott gyorsabban, ahol nagyobb (alul), ott lassabban áramlik a levegő. A nyomáskülönbség és a lendületváltozás <em>ugyanannak</em> az erőnek két leírása, nem két külön járulék.</p>
+
+<figure class="fig" id="f-szarny"><figcaption>8. ábra. Áramvonalak egy szárnymetszet körül (súrlódásmentes áramlás számított képe), a levegő balról érkezik. A pontok egyenlő időközönként jelölik a levegőrészecskék helyét; a narancs vonalak két pillanatban kötik össze az egyszerre indult részecskéket: a szaggatott pár a korábbi, a folytonos pár a későbbi pillanatot mutatja, mindkettőnek van egy szárny fölötti és egy alatti szakasza. A szárny fölött a pontok ritkábbak (gyorsabb áramlás), és a felső részecskék jóval hamarabb érnek a kilépőélhez, mint az alsók. Állítsd az állásszöget! Az emelőerő nyilának hossza az állásszöggel együtt nő.</figcaption></figure>
+<script>
+Fig.make('#f-szarny', { x: [-5.0, 6.2], y: [-2.6, 3.1], width: 560,
+  alt: 'Szárnymetszet körüli számított áramvonalak; a szárny mögött lefelé hajlanak, felül ritkábbak a pontok, a piros emelőerő-nyíl felfelé mutat',
+  params: { a: { min: 0, max: 10, value: 6, step: 2, label: '\\text{állásszög}', unit: '°', format: v => Fig.huText(v, 0) } } }, (f, p) => {
+  // komplex számok
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1]], sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+  const mul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
+  const dv = (a, b) => { const d = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]; };
+  const ex = t => [Math.cos(t), Math.sin(t)], ab = a => Math.hypot(a[0], a[1]), cj = a => [a[0], -a[1]];
+  // Zsukovszkij-profil: a ζ-síkbeli kör képe a z = ζ + 1/ζ leképezésnél
+  const mu = [-0.09, 0.12], R = Math.hypot(1.09, 0.12), beta = Math.asin(0.12 / R), al = p.a * Math.PI / 180;
+  const G = 4 * Math.PI * R * Math.sin(al + beta);          // Kutta-feltétel: a kilépőélen sima leválás
+  const dW = z => { const w = sub(z, mu); return add(sub(ex(-al), mul([R * R, 0], dv(ex(al), mul(w, w)))), dv([0, G / (2 * Math.PI)], w)); };
+  const J = z => add(z, dv([1, 0], z)), dJ = z => sub([1, 0], dv([1, 0], mul(z, z)));
+  const show = z => mul(J(z), ex(-al));                     // a megfújás iránya vízszintes legyen
+  const inv = Z => { const q = sub(mul(Z, Z), [4, 0]), r = Math.sqrt(ab(q)), t = Math.atan2(q[1], q[0]) / 2, s = [r * Math.cos(t), r * Math.sin(t)];
+    const z1 = mul(add(Z, s), [0.5, 0]), z2 = mul(sub(Z, s), [0.5, 0]); return ab(sub(z1, mu)) > ab(sub(z2, mu)) ? z1 : z2; };
+  const vel = z => { const d = dJ(z); return dv(cj(dv(dW(z), d)), d); };   // dζ/dt
+  const body = []; for (let i = 0; i <= 200; i++) body.push(show(add(mu, mul([R, 0], ex(i / 100 * Math.PI)))));
+  const dt = 0.02, every = 25, K1 = 8, K2 = 16, lines = [];
+  for (let y0 = -2.4; y0 <= 2.81; y0 += 0.4) {
+    let z = inv(mul([-7, y0], ex(al))); const pts = [show(z)], dots = [show(z)];
+    for (let k = 1; k < 3000; k++) {
+      const k1 = vel(z), k2 = vel(add(z, mul(k1, [dt / 2, 0]))), k3 = vel(add(z, mul(k2, [dt / 2, 0]))), k4 = vel(add(z, mul(k3, [dt, 0])));
+      z = add(z, mul(add(add(k1, mul(k2, [2, 0])), add(mul(k3, [2, 0]), k4)), [dt / 6, 0]));
+      const P = show(z); pts.push(P); if (k % every === 0) dots.push(P);
+      if (P[0] > 7.2) break;
+    }
+    lines.push({ pts, dots, up: pts.some(q => Math.abs(q[0]) < 0.2 && q[1] > 0.3) });
+  }
+  f.polygon(body, { fill: 'gray', fillOpacity: 0.55, color: 'fg', width: 1.8 });
+  for (const L of lines) {
+    f.polyline(L.pts.filter(q => q[0] >= -5.1 && q[0] <= 6.3), { color: 'blue', width: 1.2, opacity: 0.6 });
+    for (const q of L.dots) if (q[0] > -4.95 && q[0] < 6.15 && q[1] > -2.55 && q[1] < 3.05) f.point(q, { r: 2.2, color: 'blue' });
+  }
+  for (const K of [K1, K2]) for (const up of [true, false]) {
+    const tl = lines.filter(L => L.up === up && L.dots[K]).map(L => L.dots[K]).filter(q => q[0] < 6.15 && q[1] > -2.55 && q[1] < 3.05);
+    if (tl.length > 1) f.polyline(tl, { color: 'orange', width: 1.8, dash: K === K1 ? '5 4' : false });
+  }
+  // emelőerő: a cirkulációval (G ~ sin(α+β)) arányos hossz, a szárny felső felületéről indul
+  const xa = 0.2, Lf = 1.8 * Math.sin(al + beta) / Math.sin(6 * Math.PI / 180 + beta);
+  const ya = Math.max(...body.filter(q => Math.abs(q[0] - xa) < 0.08).map(q => q[1]));
+  f.arrow([xa, ya], [xa, ya + Lf], { color: 'red', width: 2.8 });
+  f.text([xa, ya + Lf], 'F_\\text{emelő}', { anchor: 'e', color: 'red', offset: 6, bg: true });
+  f.text([-1.0, 1.15], '\\text{kisebb nyomás}', { size: 13, bg: true });
+  f.text([-0.9, -1.15], '\\text{nagyobb nyomás}', { size: 13, bg: true });
+});
+</script>
+
+<div class="box warn" data-title="Tévképzet: az „egyenlő idő” magyarázata">
+<p>Sok könyvben olvasható: „a szárny felső oldala hosszabb, ezért a felül haladó levegőnek gyorsabban kell mennie, hogy a kilépőélnél egyszerre érjen oda az alul haladóval”. <strong>Ez hamis.</strong> Semmi sem kényszeríti a két levegőrészt arra, hogy újra találkozzon: a 8. ábrán (és a szélcsatorna-felvételeken) a felső részecskék jóval <em>hamarabb</em> érnek a kilépőélhez. Ha csak az úthosszak különbsége számítana, a kapott emelőerő a valódinak töredéke volna. A hamis magyarázat azt sem tudja megmagyarázni, hogy a sík papírrepülő és a fejjel lefelé repülő műrepülőgép is repül – mindkettőnél az állásszög téríti le a levegőt.</p>
+</div>
+<p>Az emelőerő nő az állásszöggel, de csak egy határig: kb. $15^\circ$ fölött a levegő már nem tudja követni a felső felületet, leválik róla, örvényessé válik, és az emelőerő hirtelen lecsökken (<strong>átesés</strong>). Az emelőerő a sebesség négyzetével nő: kétszeres sebességnél másodpercenként kétszer annyi levegő halad el a szárny mellett, és mindegyik darab kétszer akkora lendületet kap lefelé – az erő négyszeres. Ezért kell a gépnek nekifutnia, és ezért engedi ki leszálláskor az ívelőlapokat (köznapi szóval fékszárnyakat), amelyek a szárny ívelését és felületét növelik.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A valódi folyadék: viszkozitás, lamináris és turbulens áramlás</h2>
+<p>Eddig a folyadékot súrlódásmentesnek tekintettük. A méz, az olaj, a vér azonban láthatóan „sűrűn folyik”: a folyadékrétegek egymáson elcsúszva súrlódnak egymással. Ezt a belső súrlódást <strong>viszkozitásnak</strong> nevezzük. A viszkozitás anyagi jellemző; jele $\eta$, mértékegysége $\mathrm{Pa\cdot s}$ (pontos definíciója a későbbi <a href="../L5/L5-mech-03-hidrodinamika.html">hidrodinamika-leckében</a> jön). Néhány érték szobahőmérsékleten:</p>
+<table>
+<tr><th>anyag</th><th>viszkozitás ($\mathrm{mPa\cdot s}$)</th></tr>
+<tr><td>levegő</td><td>$0{,}018$</td></tr>
+<tr><td>víz ($20\,{}^\circ\mathrm{C}$)</td><td>$1{,}0$</td></tr>
+<tr><td>víz ($80\,{}^\circ\mathrm{C}$)</td><td>$0{,}35$</td></tr>
+<tr><td>olívaolaj</td><td>kb. $80$</td></tr>
+<tr><td>glicerin</td><td>kb. $1400$</td></tr>
+<tr><td>méz</td><td>kb. $2000$–$10\,000$</td></tr>
+</table>
+<p>A folyadékok viszkozitása melegítéskor erősen csökken (a meleg méz és a meleg motorolaj könnyebben folyik), a gázoké viszont kissé nő.</p>
+<p><strong>A falon a folyadék áll.</strong> A falat érintő folyadékréteg a falhoz tapad, a következő réteg ezen csúszik, és így tovább: csőben a folyadék középen a leggyorsabb, a falnál a sebessége nulla (9. ábra). A rétegek súrlódása mechanikai energiát alakít belső energiává, ezért a Bernoulli-törvény nem teljesül pontosan: egyenletes keresztmetszetű vízszintes csőben is <em>csökken</em> a nyomás az áramlás irányában. Ez a nyomásesés tartja fenn az áramlást a súrlódás ellenében, és ezért kellenek a hosszú csővezetékekbe szivattyúk. A nyomásesés a cső átmérőjének növelésével rohamosan csökken.</p>
+
+<figure class="fig" id="f-viszkozus"><figcaption>9. ábra. Viszkózus folyadék áramlása állandó keresztmetszetű vízszintes csőben. A nyomásmérő csövekben a folyadékszint az áramlás irányában egyenletesen csökken: a súrlódás „felemészti” a nyomást. A piros szaggatott egyenes mutatja, hogy a szintek egy egyenesre esnek: a nyomás egyenletesen csökken. Bal oldalt a sebesség eloszlása a keresztmetszet mentén (lamináris áramlás): a falnál nulla, középen a legnagyobb.</figcaption></figure>
+<script>
+Fig.make('#f-viszkozus', { x: [-0.4, 12.4], y: [-1.9, 6.6], width: 520,
+  alt: 'Vízszintes cső három nyomásmérő csővel; a folyadékszint az áramlás irányában egyenletesen csökken; bal oldalt parabolikus sebességprofil' }, f => {
+  const tubes = [2, 6.5, 11], lev = x => 5.6 - (x - 2) * 1.2 / 4.5, hw = 0.22;
+  f.rect([-0.4, -1], 12.8, 2, { fill: 'blue', fillOpacity: 0.16, color: 'none' });
+  let a = -0.4;
+  for (const c of tubes) { f.line([a, 1], [c - hw, 1], { width: 2.2 }); a = c + hw; }
+  f.line([a, 1], [12.4, 1], { width: 2.2 });
+  f.line([-0.4, -1], [12.4, -1], { width: 2.2 });
+  for (const c of tubes) {
+    f.rect([c - hw, 1], 2 * hw, lev(c) - 1, { fill: 'blue', fillOpacity: 0.35, color: 'none' });
+    f.line([c - hw, lev(c)], [c + hw, lev(c)], { color: 'blue', width: 1.4 });
+    f.line([c - hw, 1], [c - hw, 6.3], { width: 1.8 }); f.line([c + hw, 1], [c + hw, 6.3], { width: 1.8 });
+  }
+  // a szintek egy egyenesre esnek: a piros szaggatott egyenes a csöveken kívül fut
+  let xr = 0.6;
+  for (const c of [...tubes, 12.6]) { const xe = Math.min(c - hw - 0.08, 12.2); if (xe > xr) f.line([xr, lev(xr)], [xe, lev(xe)], { color: 'red', width: 1.2, dash: '6 4' }); xr = c + hw + 0.08; }
+  // sebességprofil
+  const x0 = 3.4, k = 2.0;
+  f.line([x0, -1], [x0, 1], { color: 'muted', width: 1.2 });
+  for (const y of [-0.75, -0.4, 0, 0.4, 0.75]) f.arrow([x0, y], [x0 + k * (1 - y * y), y], { color: 'teal', width: 2, head: 8 });
+  const pr = []; for (let i = 0; i <= 40; i++) { const y = -1 + i / 20; pr.push([x0 + k * (1 - y * y), y]); }
+  f.polyline(pr, { color: 'teal', width: 1.4 });
+  f.text([x0 + 1, -1], '\\text{sebességprofil}', { anchor: 's', size: 13, color: 'teal', offset: 6 });
+  f.text([9.4, -1], '\\text{áramlás iránya} \\rightarrow', { anchor: 's', size: 13, offset: 6 });
+});
+</script>
+
+<p><strong>Lamináris és turbulens áramlás.</strong> Lassú áramlásnál a folyadék rendezett, egymással párhuzamosan csúszó rétegekben halad: ez a <strong>lamináris</strong> áramlás. A csapból lassan folyó víz üvegszerűen sima, a füstölőpálcikáról felszálló füst eleinte egyenes, vékony szál (10. ábra). Gyorsabb áramlásnál a rétegek rendje felbomlik, kisebb-nagyobb örvények keletkeznek, a sebesség minden pontban szabálytalanul ingadozik: ez a <strong>turbulens</strong> áramlás. A teljesen kinyitott csapból fodrozódó, zavaros sugár ömlik, a füst feljebb gomolyogni kezd.</p>
+<p>Az áramlás annál inkább turbulens, minél nagyobb a sebesség és a méret, és minél kisebb a viszkozitás. (A pontos feltételt egyetlen dimenzió nélküli szám, a Reynolds-szám fejezi ki – erről a <a href="../L4/L4-meres-01-dimenzioanalizis-becsles.html">dimenzióanalízis-leckében</a> lesz szó.) A turbulens áramlás sokkal több energiát emészt fel, mint a lamináris. Gyors testek mögött örvényes (turbulens) nyomvonal alakul ki; a test folyamatosan félretolja és felgyorsítja a közeget, ez adja a sebesség négyzetével növő <a href="L3-mech-02-dinamika-halado.html">közegellenállást</a>, míg a nagyon lassú, lamináris körüláramlásnál a közegellenállás a sebességgel arányos.</p>
+
+<figure class="fig" id="f-fust"><figcaption>10. ábra. A füstölőpálcikáról felszálló füst alul lamináris (sima, párhuzamos szálak), feljebb – ahogy a meleg füst felgyorsul – turbulenssé válik (szabálytalan örvények).</figcaption></figure>
+<script>
+Fig.make('#f-fust', { x: [-3.4, 3.4], y: [-0.4, 9.4], width: 300,
+  alt: 'Füstölőpálcikáról felszálló füstszálak: alul egyenesek és párhuzamosak, feljebb szabálytalanul gomolyognak' }, f => {
+  f.line([-0.9, -0.3], [0, 0.9], { color: 'brown', width: 3.5 });
+  f.point([0, 0.95], { r: 4, color: 'orange' });
+  for (let i = 0; i < 4; i++) {
+    const pts = [];
+    for (let y = 1.0; y <= 9.0; y += 0.04) {
+      const s = Math.max(0, y - 3.6), A = 0.15 * s;
+      const x = (i - 1.5) * 0.05 * (1 + 1.2 * s) + A * (Math.sin(2.7 * y + 1.3 * i) + 0.6 * Math.sin(6.1 * y + 2.1 * i) + 0.35 * Math.sin(11.3 * y + 0.7 * i));
+      pts.push([x, y]);
+    }
+    f.polyline(pts, { color: 'gray', width: 1.4, opacity: 0.8 });
+  }
+  f.text([0.35, 2.4], '\\text{lamináris}', { anchor: 'e', size: 14 });
+  f.text([1.45, 7.6], '\\text{turbulens}', { anchor: 'e', size: 14, bg: true });
+});
+</script>
+
+<div class="box history"><p><strong>Turbulencia az orvosi rendelőben.</strong> Az erekben a vér normálisan laminárisan, hangtalanul áramlik. A vérnyomásmérő mandzsettája összenyomja a felkarverőeret; amikor a mandzsetta nyomása a szívverés során kialakuló legnagyobb érnyomás alá csökken, a vér a szűk résen át lökésszerűen, turbulensen áramlik át – ezt a kopogó hangot hallja az orvos a sztetoszkóppal. Ugyanígy hallható a szűkült érben vagy a hibás szívbillentyűn átáramló vér turbulens zöreje.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Felületi feszültség és hajszálcsövesség</h2>
+<p>A folyadék részecskéi <a href="../L1/L1-hotan-01-anyag-reszecskei.html">vonzzák egymást</a>. A folyadék belsejében egy molekulát minden irányból egyformán vonzanak a szomszédai, az eredő erő nulla. A felszínen levő molekulának viszont csak oldalt és alatta vannak szomszédai (a levegő molekulái alig vonzzák): rá a folyadék belseje felé mutató eredő erő hat (11. ábra). A felszínre jutáshoz tehát munkát kell végezni, a felszíni molekuláknak többletenergiájuk van. Ezért a folyadék – ha más hatás nem zavarja – a lehető <strong>legkisebb felületre</strong> törekszik, a felszíne pedig úgy viselkedik, mint egy kifeszített rugalmas hártya. Ez a <strong>felületi feszültség</strong>.</p>
+
+<figure class="fig" id="f-molekulak"><figcaption>11. ábra. A folyadék belsejében levő molekulát (zöld) a szomszédai minden irányban egyformán vonzzák, az eredő erő nulla. A felszíni molekulát (narancs) csak oldalról és alulról vonzzák: a két oldalsó vonzás kiejti egymást, az eredő erő (piros nyíl, a lefelé mutató vonzással egyenlő) a folyadék belseje felé mutat. (Csak a legközelebbi szomszédokat rajzoltuk; a ferdén alatta levők vonzása is lefelé húz.)</figcaption></figure>
+<script>
+Fig.make('#f-molekulak', { x: [-0.3, 10.3], y: [-0.3, 5.3], width: 460,
+  alt: 'Folyadékmolekulák rácsa; a belső molekulára négy irányból, a felszínire csak oldalról és alulról hat vonzás, az eredő lefelé mutat' }, f => {
+  f.rect([-0.3, -0.3], 10.6, 4.4, { fill: 'blue', fillOpacity: 0.12, color: 'none' });
+  f.line([-0.3, 4.1], [10.3, 4.1], { color: 'blue', width: 1.6 });
+  const A = [3.5, 1.5], B = [7.5, 3.5];
+  for (let i = 0; i < 11; i++) for (let j = 0; j < 4; j++) {
+    const c = [0.5 + i, 0.5 + j], hot = (c[0] === A[0] && c[1] === A[1]) ? 'green' : (c[0] === B[0] && c[1] === B[1]) ? 'orange' : null;
+    if (c[0] > 10.1) continue;
+    f.circle(c, 0.27, { fill: hot || 'blue', fillOpacity: hot ? 0.8 : 0.25, color: hot || 'blue', width: 1 });
+  }
+  const V = Fig.V;
+  for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) f.arrow(V.add(A, V.mul(d, 0.3)), V.add(A, V.mul(d, 0.72)), { color: 'green', width: 2, head: 7 });
+  for (const d of [[1, 0], [-1, 0], [0, -1]]) f.arrow(V.add(B, V.mul(d, 0.3)), V.add(B, V.mul(d, 0.72)), { color: 'green', width: 2, head: 7 });
+  // eredő: a két oldalsó vonzás kiejti egymást, marad a lefelé mutató (ugyanolyan hosszú); a molekuláról, kissé jobbra tolva
+  f.arrow(V.add(B, [0.25, -0.15]), V.add(B, [0.25, -0.57]), { color: 'red', width: 2.6, head: 8 });
+  f.text([1.2, 4.7], '\\text{levegő}', { size: 14, color: 'muted' });
+});
+</script>
+
+<p>Ezért gömb alakú a kis vízcsepp és a szappanbuborék (adott térfogatnál a gömbnek legkisebb a felszíne), ezért szalad a molnárka a víz tetején, és ezért marad a víz felszínén a gondosan rátett acél gemkapocs vagy varrótű, bár sűrűsége nyolcszorosa a vízének: a felszíni hártya behorpad alatta, és a horpadás szélén a hártya felfelé tartja. A mosogatószer csökkenti a felületi feszültséget – egy csepp mosogatószertől a tű elsüllyed.</p>
+<div class="box experiment" data-title="Menekülő bors">
+<p>Tölts egy tányérba vizet, és szórj a felszínére őrölt borsot. Érintsd a víz közepéhez egy mosogatószeres fogpiszkáló hegyét! A bors egy pillanat alatt a tányér széle felé „menekül”: a mosogatószer a közepén lecsökkenti a felületi feszültséget, és a szélek felé eső, erősebben feszülő felszín magával húzza a borsszemeket.</p>
+</div>
+
+<h3>Nedvesítés és hajszálcsövesség</h3>
+<p>A folyadék és a szilárd fal molekulái között is van vonzás. Ha a fal vonzása erősebb, mint a folyadékmolekulák egymás közti vonzása, a folyadék <strong>nedvesíti</strong> a falat: szétterül rajta, és a falnál felfelé kúszik – a víz felszíne üvegcsőben homorú (<strong>meniszkusz</strong>). A higany nem nedvesíti az üveget: a fal mellett lehúzódik, a felszíne domború, az üvegen gömbölyű cseppekben gördül.</p>
+<p>Vékony csőben ez a falmenti hatás az egész folyadékoszlopot megemeli vagy lenyomja: ez a <strong>hajszálcsövesség</strong> (kapillaritás). Nedvesítő folyadék a vékony csőben magasabbra emelkedik, mint a környező edényben, nem nedvesítő folyadék lejjebb süllyed (12. ábra). A mérések szerint az emelkedés magassága a cső sugarával fordítottan arányos: fele akkora sugarú csőben kétszer olyan magasra jut a víz. (A pontos képletet a <a href="../L4/L4-mech-09-rugalmassag-feluleti-feszultseg.html">felületi feszültség részletes leckéje</a> vezeti le.) Egy $0{,}1\unit{mm}$ sugarú üvegcsőben a víz kb. $15\unit{cm}$ magasra emelkedik.</p>
+
+<figure class="fig" id="f-kapillaris"><figcaption>12. ábra. Hajszálcsövesség. Balra: vízbe merített, egyre vékonyabb üvegcsövek; a víz annál magasabbra emelkedik, minél vékonyabb a cső (az $r$ sugarú csőben $h$, az $r/2$ sugarúban $2h$ magasra a tál vízszintje fölé), a felszíne homorú. Jobbra: a higany nem nedvesíti az üveget, a csőben lejjebb áll, és a felszíne domború.</figcaption></figure>
+<script>
+Fig.make('#f-kapillaris', { x: [-0.4, 13.6], y: [-1.1, 8.3], width: 560,
+  alt: 'Vízbe merített három, egyre vékonyabb üvegcső, bennük egyre magasabban áll a homorú vízfelszín; mellettük higanyba merített cső, benne lejjebb álló, domború higanyfelszín' }, f => {
+  const top = 7.4, bot = 0.9;
+  // víz
+  const caps = [[1.6, 0.45], [3.8, 0.28], [6.0, 0.14]];
+  f.rect([0.2, 0.3], 7.4, 2.3, { fill: 'blue', fillOpacity: 0.2, color: 'none' });
+  let xl = 0.2;   // a tál vízszintje a csöveknél megszakad
+  for (const [xc, r] of caps) { f.line([xl, 2.6], [xc - r, 2.6], { color: 'blue', width: 1.2 }); xl = xc + r; }
+  f.line([xl, 2.6], [7.6, 2.6], { color: 'blue', width: 1.2 });
+  f.polyline([[0.2, 3.6], [0.2, 0.3], [7.6, 0.3], [7.6, 3.6]], { width: 2.2 });
+  // emelkedési magasság a 2. és a 3. csőnél (fele sugár → kétszeres magasság)
+  f.dim([4.45, 2.6], [4.45, 2.6 + 0.5 / 0.28], 'h', { offset: 0, labelAt: 'e' });
+  f.dim([6.55, 2.6], [6.55, 2.6 + 0.5 / 0.14], '2h', { offset: 0, labelAt: 'e' });
+  f.text([3.8, top], 'r', { anchor: 'n', offset: 4 });
+  f.text([6.0, top], 'r/2', { anchor: 'n', offset: 4 });
+  for (const [xc, r] of caps) {
+    const L = 2.6 + 0.5 / r, q = [];
+    for (let i = 0; i <= 20; i++) { const u = -1 + i / 10; q.push([xc + u * r, L + 0.7 * r * u * u]); }
+    f.polygon([[xc - r, bot], [xc + r, bot]].concat(q.slice().reverse()), { fill: 'blue', fillOpacity: 0.45, color: 'none' });
+    f.polyline(q, { color: 'blue', width: 1.2 });
+    f.line([xc - r, bot], [xc - r, top], { color: 'gray', width: 1.6 });
+    f.line([xc + r, bot], [xc + r, top], { color: 'gray', width: 1.6 });
+  }
+  // higany
+  f.rect([9.0, 0.3], 4.2, 2.3, { fill: 'gray', fillOpacity: 0.55, color: 'none' });
+  const xc = 11.1, r = 0.3, L = 1.7;
+  f.rect([xc - r, bot], 2 * r, 2.6 - bot + 0.01, { fill: 'fill', color: 'none' });
+  const q = []; for (let i = 0; i <= 20; i++) { const u = -1 + i / 10; q.push([xc + u * r, L - 0.7 * r * u * u]); }
+  f.polygon([[xc - r, bot], [xc + r, bot]].concat(q.slice().reverse()), { fill: 'gray', fillOpacity: 0.55, color: 'none' });
+  f.polyline(q, { color: 'fg', width: 1.2 });
+  f.line([9.0, 2.6], [xc - r, 2.6], { color: 'fg', width: 1.2 }); f.line([xc + r, 2.6], [13.2, 2.6], { color: 'fg', width: 1.2 });
+  f.polyline([[9.0, 3.6], [9.0, 0.3], [13.2, 0.3], [13.2, 3.6]], { width: 2.2 });
+  f.line([xc - r, bot], [xc - r, top], { color: 'gray', width: 1.6 });
+  f.line([xc + r, bot], [xc + r, top], { color: 'gray', width: 1.6 });
+  f.text([3.9, 0.3], '\\text{víz}', { anchor: 's', size: 14, offset: 8 });
+  f.text([11.1, 0.3], '\\text{higany}', { anchor: 's', size: 14, offset: 8 });
+});
+</script>
+
+<p>A hajszálcsövesség mindenütt jelen van: a papírtörlő és a szivacs felissza a vizet, a gyertya kanócában felkúszik a megolvadt viasz, a talaj hajszálcsövei a mélyebb rétegekből a felszín közelébe juttatják a nedvességet, a nedves homokból pedig várat lehet építeni, mert a szemcsék közti vízhártya összetartja őket. A falak nedvesedését a hajszálcsövesség okozza; ezért szigetelik az épületek alapját.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Versenyrész (nem kötelező)</h2>
+<p>A versenyfeladatokban a Bernoulli-törvényt gyakran a kontinuitással, a hidrosztatikával és a mozgástannal (hajítással, egyenletesen változó mozgással) kell összekapcsolni. Két kidolgozott példa következik.</p>
+
+<div class="box example" data-title="Vékonyodó vízsugár">
+<p>A csapból $d_0 = 1{,}0\unit{cm}$ átmérőjű, lamináris vízsugár folyik ki $v_0 = 0{,}50\unit{m/s}$ sebességgel. Mekkora a sugár átmérője $y = 20\unit{cm}$-rel lejjebb?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>A sugár szabad felszínén mindenütt $p_0$ a nyomás, így a Bernoulli-törvény – a szabadeséssel egyezően – $v^2 = v_0^2 + 2gy$-t ad: $v = \sqrt{0{,}25 + 3{,}924}\unit{m/s} = 2{,}04\unit{m/s}$. A kontinuitás: $d_0^2 v_0 = d^2 v$, tehát</p>
+$$\begin{aligned} d &amp;= d_0\sqrt{\frac{v_0}{v}} \\ &amp;= 1{,}0\unit{cm}\cdot\sqrt{\frac{0{,}50}{2{,}04}} = 0{,}49\unit{cm}. \end{aligned}$$
+<p>A gyorsuló víz elvékonyodik. Elég mélyen a vékony sugár cseppekre szakad – ezt már a felületi feszültség okozza.</p>
+</details>
+</div>
+
+<div class="box example" data-title="Mennyi idő alatt ürül ki a hordó?">
+<p>Egy függőleges falú, $A = 0{,}20\unit{m^2}$ keresztmetszetű hordóban $H = 0{,}80\unit{m}$ magasan áll a víz. Az alján $a = 1{,}0\unit{cm^2}$ keresztmetszetű lyukat nyitunk. Mennyi idő alatt ürül ki a hordó, és mennyi idő alatt folyik ki a víz fele? (A kifolyást tekintsd ideálisnak.)</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>Mivel $a \ll A$ ($A/a = 2000$), a vízszint nagyon lassan változik, ezért minden pillanatban alkalmazhatjuk a Torricelli-törvényt a pillanatnyi $h$ vízmagasságra: $v = \sqrt{2gh}$. A kontinuitásból a vízszint süllyedési sebessége $u = v\,a/A$, tehát</p>
+$$u^2 = 2\cdot g\left(\frac{a}{A}\right)^2\cdot h .$$
+<p>Ez ismerős alak: az <a href="../L2/L2-mech-02-egyenletesen-gyorsulo-mozgas.html">időmentes összefüggés</a> szerint egy $b$ állandó lassulással fékező test sebessége és a megállásig hátralevő $s$ út között $u^2 = 2bs$ áll fenn. A vízszint tehát pontosan úgy mozog, mint egy $b = g\,(a/A)^2$ lassulással egyenletesen fékező test, amely éppen $h = 0$-nál áll meg (a sebesség minden helyen ugyanaz, tehát a mozgás is ugyanaz). A megállásig eltelő idő a kezdősebesség és a lassulás hányadosa:</p>
+$$\begin{aligned} T &amp;= \frac{u_0}{b} = \frac{(a/A)\sqrt{2gH}}{g\,(a/A)^2} = \frac{A}{a}\sqrt{\frac{2H}{g}} \\ &amp;= 2000\cdot\sqrt{\frac{2\cdot 0{,}80}{9{,}81}}\unit{s} \approx 808\unit{s} \approx 13{,}5\unit{perc}. \end{aligned}$$
+<p>A fékező mozgást időben visszafelé lejátszva nyugalomból induló, egyenletesen gyorsuló mozgást kapunk, ezért a megállásig hátralevő út a hátralevő idő négyzetével arányos: $h = H\,(1 - t/T)^2$. A víz fele ($h = H/2$) akkor folyt ki, amikor $(1 - t/T)^2 = 1/2$, azaz</p>
+$$\begin{aligned} t &amp;= T\left(1 - \frac{1}{\sqrt2}\right) = 0{,}293\, T \\ &amp;\approx 237\unit{s} \approx 3{,}9\unit{perc}. \end{aligned}$$
+<p>A víz fele tehát az idő harmadánál is rövidebb idő alatt kifolyik: nagy vízmagasságnál gyorsabb a kifolyás. A vízszint lassulása $b = 9{,}81\cdot (1/2000)^2\unit{m/s^2} \approx 2{,}5\cdot 10^{-6}\unit{m/s^2}$, valóban elhanyagolható, ez igazolja a pillanatnyi Torricelli-törvény használatát.</p>
+</details>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li><strong>Áramvonal:</strong> érintője a sebesség irányába mutat. <strong>Stacionárius</strong> áramlásban minden pontban időben állandó a sebesség; az áramvonalak sűrűsödése gyorsabb áramlást jelez.</li>
+<li><strong>Térfogatáram:</strong> $q_V = \Delta V/\Delta t = A v$ ($\mathrm{m^3/s}$); tömegáram $q_m = \rho q_V$.</li>
+<li><strong>Kontinuitás:</strong> $A_1 v_1 = A_2 v_2$; elágazásnál a térfogatáramok összeadódnak.</li>
+<li><strong>Bernoulli-törvény</strong> (ideális folyadék, stacionárius áramlás, egy áramvonal mentén): $p + \tfrac12\rho v^2 + \rho g h = \text{állandó}$ – a munkatétel egységnyi térfogatra.</li>
+<li><strong>Torricelli:</strong> $v = \sqrt{2gh}$; a padlón álló tartály lyukából $d = 2\sqrt{h(H-h)}$, legmesszebb a félmagasságból.</li>
+<li><strong>Venturi-cső:</strong> $\rho g\Delta h = \tfrac12\rho v_1^2[(A_1/A_2)^2 - 1]$. <strong>Pitot-cső:</strong> torlónyomás $p + \tfrac12\rho v^2$, $v = \sqrt{2\Delta p/\rho}$. <strong>Porlasztó (Venturi-szűkület):</strong> $\tfrac12\rho_\text{lev} v^2 \ge \rho_\text{f} g h$.</li>
+<li><strong>Szárny:</strong> lefelé téríti a levegőt (lendület), felül kisebb, alul nagyobb a nyomás – egyazon erő két leírása. Az „egyenlő idő” magyarázat hamis.</li>
+<li><strong>Viszkozitás:</strong> belső súrlódás; a falnál a folyadék áll, egyenletes csőben is csökken a nyomás. Lassan lamináris, gyorsan turbulens az áramlás.</li>
+<li><strong>Felületi feszültség:</strong> a felszín legkisebb területre törekszik. Nedvesítő folyadék vékony csőben felemelkedik (homorú meniszkusz), nem nedvesítő lesüllyed; az emelkedés a sugárral fordítottan arányos.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>Ahol a feladat mást nem mond: $g = 9{,}81\unit{m/s^2}$, $\rho_\text{v} = 1000\unit{kg/m^3}$, $\rho_\text{lev} = 1{,}2\unit{kg/m^3}$, $p_0 = 101\unit{kPa}$; a folyadék ideális, a tartály széles.</p>
+<h3>Emelt érettségi szint</h3>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Palack a csap alatt">
+  <p>Egy $1{,}5$ literes palack $10\unit{s}$ alatt telik meg a csap alatt. A csap kifolyójának belső átmérője $12\unit{mm}$. Mekkora a térfogatáram, és mekkora sebességgel lép ki a víz?</p>
+  <div class="check" data-answer="0.15" data-tol="1%" data-unit="\unit{l/s}" data-label="q_V ="></div>
+  <div class="check" data-answer="1.33" data-tol="2%" data-unit="\unit{m/s}" data-label="v ="></div>
+  <details class="hint"><p>$q_V = V/t$, és $v = q_V/A$, ahol $A = \pi d^2/4$. Számolj $\mathrm{m^3/s}$-ban!</p></details>
+  <details class="solution"><p>$q_V = 1{,}5\liter/10\unit{s} = 0{,}15\unit{l/s} = 1{,}5\cdot 10^{-4}\unit{m^3/s}$. $A = \pi\cdot(6\cdot 10^{-3}\unit{m})^2 = 1{,}13\cdot 10^{-4}\unit{m^2}$, így $v = 1{,}5\cdot 10^{-4}/1{,}13\cdot 10^{-4}\unit{m/s} = 1{,}33\unit{m/s}$.</p></details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="1" data-title="Elágazó cső">
+  <p>Egy $4{,}0\unit{cm}$ belső átmérőjű csőben a víz $1{,}0\unit{m/s}$ sebességgel áramlik, majd a cső két egyforma, $2{,}0\unit{cm}$ átmérőjű ágra oszlik. a) Mekkora a térfogatáram a fő csőben? b) Mekkora a víz sebessége az ágakban?</p>
+  <div class="check" data-answer="1.257" data-tol="1%" data-unit="\unit{l/s}" data-label="a)\ q_V ="></div>
+  <div class="check" data-answer="2.0" data-tol="1%" data-unit="\unit{m/s}" data-label="b)\ v ="></div>
+  <details class="hint"><p>Az ágak térfogatárama összeadódik; a két ág együttes keresztmetszetét hasonlítsd a fő csőéhez.</p></details>
+  <details class="solution"><p>a) $q_V = \pi\cdot(0{,}02\unit{m})^2\cdot 1{,}0\unit{m/s} = 1{,}257\cdot 10^{-3}\unit{m^3/s} = 1{,}26\unit{l/s}$.</p>
+  <p>b) Egy ág keresztmetszete a fő cső negyede, a két ágé együtt a fele. A kontinuitás szerint $A v = 2\cdot (A/4)\cdot v'$, így $v' = 2v = 2{,}0\unit{m/s}$.</p></details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="1" data-title="Csap a hordón">
+  <p>Egy esővizes hordó csapja $80\unit{cm}$-rel van a vízszint alatt, a kifolyó keresztmetszete $1{,}5\unit{cm^2}$. Mekkora sebességgel folyik ki a víz, és mennyi a térfogatáram (a sugár összehúzódását hanyagold el)?</p>
+  <div class="check" data-answer="3.96" data-tol="1%" data-unit="\unit{m/s}" data-label="v ="></div>
+  <div class="check" data-answer="0.594" data-tol="2%" data-unit="\unit{l/s}" data-label="q_V ="></div>
+  <details class="hint"><p>Torricelli-törvény, majd $q_V = a v$.</p></details>
+  <details class="solution"><p>$v = \sqrt{2\cdot 9{,}81\cdot 0{,}80}\unit{m/s} = 3{,}96\unit{m/s}$. $q_V = 1{,}5\cdot 10^{-4}\unit{m^2}\cdot 3{,}96\unit{m/s} = 5{,}94\cdot 10^{-4}\unit{m^3/s} = 0{,}594\unit{l/s}$. A valóságban – a sugár összehúzódása miatt – ennek csak kb. $60\%$-a.</p></details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Víz a negyedik emeleten">
+  <p>A földszinti vízvezetékben a víz túlnyomása $400\unit{kPa}$, sebessége $1{,}5\unit{m/s}$, a cső belső átmérője $2{,}5\unit{cm}$. A negyedik emeleten, $12\unit{m}$-rel magasabban a cső átmérője $1{,}25\unit{cm}$. Mekkora ott a víz sebessége és túlnyomása (a súrlódást hanyagold el)?</p>
+  <div class="check" data-answer="6.0" data-tol="1%" data-unit="\unit{m/s}" data-label="v_2 ="></div>
+  <div class="check" data-answer="265" data-tol="1%" data-unit="\unit{kPa}" data-label="\Delta p_2 ="></div>
+  <details class="hint"><p>A Bernoulli-egyenletben a túlnyomást is használhatod (mindkét oldalon ugyanannyi $p_0$-t vonunk le). Mindent SI-ben!</p></details>
+  <details class="solution"><p>Az átmérő fele, így $v_2 = 4\cdot 1{,}5 = 6{,}0\unit{m/s}$. A Bernoulli-egyenletből</p>
+  $$\begin{aligned} \Delta p_2 &amp;= \Delta p_1 + \tfrac12\rho(v_1^2 - v_2^2) - \rho g h \\ &amp;= [400\,000 + 500\cdot(2{,}25 - 36) \\ &amp;\qquad - 9810\cdot 12]\unit{Pa} \\ &amp;= (400\,000 - 16\,875 - 117\,720)\unit{Pa} \\ &amp;\approx 265\unit{kPa}. \end{aligned}$$
+  <p>A legnagyobb tag a magasság miatti csökkenés: ezért kell a magas házakba nyomásfokozó szivattyú.</p></details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="2" data-title="Venturi-mérő">
+  <p>Egy vízszintes Venturi-cső széles részének keresztmetszete $20\unit{cm^2}$, a szűkületé $5{,}0\unit{cm^2}$. A két nyomásmérő csőben a vízszintek különbsége $15\unit{cm}$. Mekkora a víz sebessége a széles részen, és mekkora a térfogatáram?</p>
+  <div class="check" data-answer="0.443" data-tol="1.5%" data-unit="\unit{m/s}" data-label="v_1 ="></div>
+  <div class="check" data-answer="0.886" data-tol="1.5%" data-unit="\unit{l/s}" data-label="q_V ="></div>
+  <details class="hint"><p>$\rho g\Delta h = \tfrac12\rho v_1^2[(A_1/A_2)^2 - 1]$.</p></details>
+  <details class="solution"><p>$A_1/A_2 = 4$, $(A_1/A_2)^2 - 1 = 15$. $v_1 = \sqrt{2\cdot 9{,}81\cdot 0{,}15/15}\unit{m/s} = \sqrt{0{,}196}\unit{m/s} = 0{,}443\unit{m/s}$, a szűkületben $v_2 = 1{,}77\unit{m/s}$. $q_V = 20\cdot 10^{-4}\unit{m^2}\cdot 0{,}443\unit{m/s} = 8{,}86\cdot 10^{-4}\unit{m^3/s} = 0{,}886\unit{l/s}$.</p></details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="2" data-title="Sebességmérő a magasban">
+  <p>Egy repülőgép a magasban repül, ahol a levegő sűrűsége $0{,}90\unit{kg/m^3}$. A Prandtl-cső $3{,}5\unit{kPa}$ nyomáskülönbséget mér. a) Mekkora a gép sebessége a levegőhöz képest ($\mathrm{km/h}$-ban)? b) A műszer skáláját a tengerszinti $1{,}225\unit{kg/m^3}$ sűrűséggel kalibrálták. Mekkora sebességet mutat?</p>
+  <div class="check" data-answer="318" data-tol="1%" data-unit="\unit{km/h}" data-label="a)\ v ="></div>
+  <div class="check" data-answer="272" data-tol="1%" data-unit="\unit{km/h}" data-label="b)\ v_\text{mutatott} ="></div>
+  <details class="hint"><p>$\Delta p = \tfrac12\rho v^2$. A műszer ugyanabból a $\Delta p$-ből a kalibrálási sűrűséggel számol.</p></details>
+  <details class="solution"><p>a) $v = \sqrt{2\cdot 3500/0{,}90}\unit{m/s} = 88{,}2\unit{m/s} = 318\unit{km/h}$.</p>
+  <p>b) $v_\text{m} = \sqrt{2\cdot 3500/1{,}225}\unit{m/s} = 75{,}6\unit{m/s} = 272\unit{km/h}$. A műszer a magasban kevesebbet mutat a valódi sebességnél. A pilóták számára ez mégis hasznos: az emelőerő a $\tfrac12\rho v^2$-tel arányos, és éppen ezt méri a műszer – az átesési sebesség „mutatott” értéke minden magasságban ugyanaz.</p></details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="2" data-title="Miért repül a szárny?">
+  <p>Melyik állítás írja le helyesen a szárny emelőerejének eredetét?</p>
+  <ul class="mc">
+    <li data-why="Semmi sem kényszeríti a levegőrészeket, hogy egyszerre érjenek a kilépőélhez; a felül haladók valójában hamarabb érnek oda.">A felül haladó levegőnek hosszabb utat kell megtennie ugyanannyi idő alatt, ezért gyorsabb, és ott kisebb a nyomás.</li>
+    <li data-correct>A szárny lefelé téríti a levegőt; ehhez felül kisebb, alul nagyobb nyomás tartozik, és a levegő ellenereje felfelé nyomja a szárnyat.</li>
+    <li data-why="Ez az Arkhimédész-féle felhajtóerő, amely egy repülőgépnél a súlyának csak kb. egy százaléka.">A szárny kiszorítja a levegőt, és a kiszorított levegő súlya tartja a gépet.</li>
+    <li data-why="A nyomáskülönbség és a lendületváltozás ugyanannak az erőnek két leírása; ha összeadnánk őket, kétszer számolnánk ugyanazt.">Az emelőerő két részből áll: a Bernoulli-féle nyomáskülönbségből és ehhez hozzáadva a lefelé terelt levegő ellenerejéből.</li>
+  </ul>
+  <details class="solution"><p>A szárny (állásszöge és ívelése miatt) lefelé irányuló lendületet ad a levegőnek; Newton III. törvénye szerint a levegő felfelé nyomja a szárnyat. Ugyanez az erő a szárny felületén ható nyomások összegeként is felírható: felül kisebb, alul nagyobb a nyomás. A két leírás egyenértékű, nem összeadandó.</p></details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="2" data-title="Nyomásmérők a hosszú csövön">
+  <p>Állandó keresztmetszetű, vízszintes, hosszú csőben olaj áramlik egyenletesen. A csőhöz egymástól egyenlő távolságban három függőleges nyomásmérő cső csatlakozik. Hogyan állnak bennük az olajszintek?</p>
+  <ul class="mc">
+    <li data-why="Ez ideális (súrlódásmentes) folyadékra igaz: azonos keresztmetszetben azonos a sebesség, ezért a Bernoulli-törvény szerint a nyomás is. Az olaj viszkozitása azonban nem hanyagolható el.">Mindhárom csőben ugyanolyan magasan.</li>
+    <li data-correct>Az áramlás irányában egyenletesen csökkenő magasságban.</li>
+    <li data-why="A súrlódás nem növeli, hanem felemészti a nyomást: az áramlást a hátulról ható nagyobb nyomás hajtja előre.">Az áramlás irányában egyenletesen növekvő magasságban.</li>
+  </ul>
+  <details class="hint"><p>A sebesség mindenütt ugyanaz (kontinuitás). Mi tartja mozgásban az olajat a súrlódás ellenében?</p></details>
+  <details class="solution"><p>A kontinuitás miatt a sebesség (és a dinamikus nyomás) végig ugyanaz. A viszkózus olaj rétegei súrlódnak; ahhoz, hogy az olaj ennek ellenére egyenletesen haladjon, a hátulról ható nyomóerőnek nagyobbnak kell lennie az elölről hatónál – a nyomás az áramlás irányában csökken. Egyenletes csőben minden egyforma szakaszon ugyanakkora a súrlódás, ezért a nyomás egyenletesen csökken (9. ábra).</p></details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="3" data-title="Tartály az asztalon">
+  <p>Egy $1{,}0\unit{m}$ magas asztalon álló tartályban $0{,}80\unit{m}$ magasan áll a víz. A tartály oldalán, közvetlenül az aljánál kis lyuk van. a) Az asztal szélétől milyen messze éri el a vízsugár a padlót (a tartály fala az asztal szélével egy vonalban van)? b) Mekkora sebességgel csapódik a víz a padlóra?</p>
+  <div class="check" data-answer="1.79" data-tol="1.5%" data-unit="\unit{m}" data-label="a)\ d ="></div>
+  <div class="check" data-answer="5.94" data-tol="1.5%" data-unit="\unit{m/s}" data-label="b)\ v ="></div>
+  <details class="hint"><p>a) Kifolyási sebesség $\sqrt{2gh}$, $h = 0{,}80\unit{m}$; utána vízszintes hajítás $1{,}0\unit{m}$-ről. b) Kövesd az energiát a vízfelszíntől a padlóig!</p></details>
+  <details class="solution"><p>a) $v_0 = \sqrt{2g\cdot 0{,}80} = 3{,}96\unit{m/s}$, $t_\text{f} = \sqrt{2\cdot 1{,}0/g} = 0{,}452\unit{s}$, $d = v_0 t_\text{f} = 2\sqrt{0{,}80\cdot 1{,}0}\unit{m} = 1{,}79\unit{m}$.</p>
+  <p>b) A vízrészecske a vízfelszíntől (ahol gyakorlatilag nyugalomban volt) összesen $1{,}8\unit{m}$-t „esik”, és közben – a kifolyásnál a Bernoulli-törvény, a repülés alatt az <a href="../L2/L2-mech-12-energiamegmaradas-utkozesek.html">energiamegmaradás</a> szerint – a helyzeti energia mozgásivá alakul: $v = \sqrt{2g\cdot 1{,}8} = 5{,}94\unit{m/s}$. Ellenőrzés: $\sqrt{v_0^2 + (g t_\text{f})^2} = \sqrt{15{,}7 + 19{,}6} = 5{,}94\unit{m/s}$.</p></details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="3" data-title="Szivornya">
+  <p>Egy akvárium vizét gumicsővel (szivornyával) szívjuk le: a cső a víz felszíne fölött $25\unit{cm}$ magasan halad át az akvárium falán, és a vége a vízfelszín alatt $40\unit{cm}$-rel van. a) Mekkora sebességgel folyik ki a víz? b) Mekkora a nyomás a cső legmagasabb pontjában? c) Elméletben legfeljebb milyen magasra emelkedhetne a cső a vízfelszín fölé (ugyanilyen kifolyási mélységnél), hogy a szivornya még működjön?</p>
+  <figure class="fig" id="f-szivornya"><figcaption>13. ábra. A szivornya. A cső legmagasabb pontja (piros) $25\unit{cm}$-rel a vízfelszín fölött, a kifolyó vége $40\unit{cm}$-rel a vízfelszín alatt van; mindkét magasságot a vízfelszíntől mérjük.</figcaption></figure>
+  <script>
+  Fig.make('#f-szivornya', { x: [-0.5, 11.9], y: [-5.6, 3.4], width: 420,
+    alt: 'Akvárium, amelynek falán átvetett cső 25 cm-rel a vízfelszín fölé emelkedik, majd a falon kívül a vízfelszín alá 40 cm-rel ér le' }, f => {
+    f.rect([0, -5], 6, 5, { fill: 'blue', fillOpacity: 0.2, color: 'none' });
+    f.line([0, 0], [6, 0], { color: 'blue', width: 1.4 });
+    f.polyline([[0, 1.6], [0, -5], [6, -5], [6, 1.6]], { width: 2.4 });
+    const tube = [[4.6, -2.8], [4.6, 0.8], [5.0, 2.05], [6.3, 2.5], [7.6, 2.05], [8.0, 0.8], [8.0, -4.0]];
+    f.curve(tube, { color: 'gray', width: 8 });
+    f.curve(tube, { color: 'blue', width: 3.5 });
+    f.line([8.0, -4.1], [8.0, -5.3], { color: 'blue', width: 3, dash: '3 4' });
+    f.point([6.3, 2.5], { r: 4, color: 'red' });
+    f.line([6.0, 0], [10.0, 0], { color: 'muted', width: 1.2, dash: '4 3' });
+    f.line([6.7, 2.5], [10.0, 2.5], { color: 'muted', width: 1.2, dash: '4 3' });
+    f.line([8.3, -4.0], [10.0, -4.0], { color: 'muted', width: 1.2, dash: '4 3' });
+    f.dim([9.7, 0], [9.7, 2.5], '25\\unit{cm}', { offset: 0, labelAt: 'e' });
+    f.dim([9.7, -4.0], [9.7, 0], '40\\unit{cm}', { offset: 0, labelAt: 'e' });
+  });
+  </script>
+  <div class="check" data-answer="2.80" data-tol="1%" data-unit="\unit{m/s}" data-label="a)\ v ="></div>
+  <div class="check" data-answer="94.6" data-tol="0.5%" data-unit="\unit{kPa}" data-label="b)\ p ="></div>
+  <div class="check" data-answer="9.9" data-tol="1.5%" data-unit="\unit{m}" data-label="c)\ H_\text{max} ="></div>
+  <details class="hint"><p>Az áramvonal a felszíntől a cső végéig tart; a kifolyás olyan, mint a Torricelli-féle. A cső tetején ugyanakkora a sebesség, mint a végén (azonos keresztmetszet). A nyomás nem lehet negatív.</p></details>
+  <details class="solution"><p>a) A felszínen és a cső végén is $p_0$: $v = \sqrt{2g\cdot 0{,}40} = 2{,}80\unit{m/s}$.</p>
+  <p>b) A tetőpont $H = 0{,}25\unit{m}$-rel van a felszín fölött, a sebesség ott is $v$:</p>
+  $$\begin{aligned} p &amp;= p_0 - \rho g H - \tfrac12\rho v^2 \\ &amp;= (101\,000 - 2452 - 3924)\unit{Pa} \\ &amp;\approx 94{,}6\unit{kPa}. \end{aligned}$$
+  <p>c) A tetőponton $p = p_0 - \rho g (H + 0{,}40\unit{m})$ (mert $\tfrac12\rho v^2 = \rho g\cdot 0{,}40\unit{m}$), és ez nem lehet negatív: $H + 0{,}40\unit{m} \le p_0/(\rho g) = 10{,}3\unit{m}$, tehát $H_\text{max} \approx 9{,}9\unit{m}$. (A valóságban már előbb megszakad a vízoszlop: kisebb nyomáson alacsonyabb a víz <a href="../L1/L1-hotan-04-halmazallapot-valtozasok.html">forráspontja</a>, és nagyon kis nyomáson a víz már szobahőmérsékleten is forr, gőzbuborékok szakítják meg.)</p></details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="2" data-title="Hajszálcsövek">
+  <p>a) Egy $0{,}50\unit{mm}$ belső sugarú üvegcsőben a víz a tál vízszintje fölé $3{,}0\unit{cm}$-re emelkedik. Milyen magasra emelkedik egy $0{,}25\unit{mm}$ sugarú csőben?</p>
+  <div class="check" data-answer="6.0" data-tol="2%" data-unit="\unit{cm}" data-label="a)\ h ="></div>
+  <p>b) Mi történik, ha a csövet higanyba mártjuk?</p>
+  <ul class="mc">
+    <li data-why="A higany nem nedvesíti az üveget, ezért nem kúszik fel a falon.">A higany is felemelkedik, de kevésbé.</li>
+    <li data-why="A hajszálcsövesség a higanynál is fellép, csak fordított irányban.">A higany a csőben ugyanolyan magasan áll, mint a tálban.</li>
+    <li data-correct>A higany a csőben lejjebb áll, mint a tálban, és a felszíne domború.</li>
+  </ul>
+  <details class="solution"><p>a) Az emelkedés a sugárral fordítottan arányos: fele akkora sugárnál kétszer akkora, $6{,}0\unit{cm}$.</p>
+  <p>b) A higany nem nedvesíti az üveget (a higanyatomok egymást erősebben vonzzák, mint ahogy az üveg vonzza őket), ezért a fal mellett lehúzódik: a felszíne domború, és a vékony csőben a tálbeli szint alá süllyed (12. ábra).</p></details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="3" data-title="Tűzoltó fecskendő">
+  <p>A tűzoltók $2{,}5\unit{cm}$ belső átmérőjű sugárcsövéből kilépő víz függőlegesen $30\unit{m}$ magasra lövellne (légellenállás nélkül). a) Mekkora a kilépési sebesség? b) Mekkora a térfogatáram? c) Legalább mekkora teljesítményű szivattyú kell, ha a szivattyú a nyugvó vizet a sugárcsővel azonos magasságban szívja be?</p>
+  <div class="check" data-answer="24.3" data-tol="1%" data-unit="\unit{m/s}" data-label="a)\ v ="></div>
+  <div class="check" data-answer="11.9" data-tol="1.5%" data-unit="\unit{l/s}" data-label="b)\ q_V ="></div>
+  <div class="check" data-answer="3.5" data-tol="2%" data-unit="\unit{kW}" data-label="c)\ P ="></div>
+  <details class="hint"><p>c) Másodpercenként $q_m = \rho q_V$ tömegű víz kap $\tfrac12 v^2$ fajlagos mozgási energiát: $P = \tfrac12 q_m v^2 = q_V\cdot\tfrac12\rho v^2$.</p></details>
+  <details class="solution"><p>a) $v = \sqrt{2g\cdot 30} = 24{,}3\unit{m/s}$.</p>
+  <p>b) $q_V = \pi\cdot(0{,}0125\unit{m})^2\cdot 24{,}3\unit{m/s} = 1{,}19\cdot 10^{-2}\unit{m^3/s} = 11{,}9\unit{l/s}$.</p>
+  <p>c) A szivattyú másodpercenként $11{,}9\unit{kg}$ nyugvó vizet gyorsít fel $24{,}3\unit{m/s}$-ra: $P = \tfrac12\cdot 11{,}9\unit{kg/s}\cdot(24{,}3\unit{m/s})^2 = 3{,}5\unit{kW}$. Ugyanez Bernoulli-nyelven: $P = q_V\,\Delta p$, ahol $\Delta p = \tfrac12\rho v^2 = 294\unit{kPa}$ a szivattyú által előállított túlnyomás. Vagy: $P = q_m\, g\cdot 30\unit{m}$ – a víz végül $30\unit{m}$-re emelkedik. A valódi szivattyú a csőbeli súrlódás és a légellenállás miatt ennek többszöröse.</p></details>
+</div>
+
+<div class="exercise" data-key="13" data-difficulty="4" data-title="Nagy lyuk a tartályon">
+  <p>Egy függőleges falú, $A$ keresztmetszetű tartály alján $a = A/2$ keresztmetszetű nyílás van. A vízszintet úgy tartjuk állandó $h = 45\unit{cm}$ magasságban, hogy felülről, a teljes felszínen egyenletesen elosztva (pl. sűrű szitán át) érkezik a víz. Így a tartályban a víz mindenütt egyenletesen halad lefelé, a felszínen a nyomás $p_0$, és az áramlás stacionárius. Mekkora sebességgel lép ki a víz a nyíláson? Hányszorosa ez a Torricelli-féle $\sqrt{2gh}$-nak?</p>
+  <div class="check" data-answer="3.43" data-tol="1%" data-unit="\unit{m/s}" data-label="v ="></div>
+  <div class="check" data-answer="1.155" data-tol="1%" data-label="v/\sqrt{2gh} ="></div>
+  <details class="hint"><p>A víz a felszín közelében sem áll: lefelé haladó sebessége a kontinuitásból $v_1 = v\,a/A$. Írd fel a Bernoulli-egyenletet a közvetlenül a felszín alatti pont és a nyílás között.</p></details>
+  <details class="solution"><p>Kontinuitás: $A v_1 = a v$, így $v_1 = v\,a/A$. Bernoulli a közvetlenül a felszín alatti ponttól ($p_0$, $v_1$, $h$) a nyílásig ($p_0$, $v$, $0$):</p>
+  $$\rho g h + \tfrac12\rho v^2 \frac{a^2}{A^2} = \tfrac12\rho v^2 ,$$
+$$v = \sqrt{\frac{2gh}{1 - (a/A)^2}} .$$
+  <p>$a/A = 1/2$-nél $v = \sqrt{2\cdot 9{,}81\cdot 0{,}45/0{,}75}\unit{m/s} = 3{,}43\unit{m/s}$, ami $1/\sqrt{0{,}75} = 1{,}155$-szöröse a $2{,}97\unit{m/s}$-os Torricelli-értéknek. Ha $a \ll A$, a nevező $1$, és visszakapjuk a Torricelli-törvényt. (Utántöltés nélkül az áramlás nem volna stacionárius; ekkor a képlet csak $a \ll A$ esetén használható.)</p></details>
+</div>
+
+<h3>Versenyfeladatok</h3>
+
+<div class="exercise" data-key="14" data-difficulty="4" data-tag="klasszikus" data-title="Két vízsugár találkozása">
+  <p>A padlón álló, $H = 1{,}0\unit{m}$ magasan vízzel telt tartály ugyanazon oldalán két kis lyuk van egymás alatt, a vízfelszín alatt $h_1 = 20\unit{cm}$ és $h_2 = 50\unit{cm}$ mélységben (a vízszintet állandó értéken tartjuk). Hol metszi egymást a két vízsugár? Add meg a metszéspont vízszintes távolságát a tartály falától és a magasságát a padló fölött!</p>
+  <div class="check" data-answer="0.632" data-tol="1.5%" data-unit="\unit{m}" data-label="x ="></div>
+  <div class="check" data-answer="0.30" data-tol="2%" data-unit="\unit{m}" data-label="y ="></div>
+  <details class="hint"><p>Írd fel mindkét sugár pályájának egyenletét $y(x)$ alakban! A $h$ mélységű lyukból $v_0^2 = 2gh$, így a parabola egyenletében $g/(2v_0^2) = 1/(4h)$.</p></details>
+  <details class="solution"><p>A $h$ mélységű lyuk $H - h$ magasan van, a sugár $v_0 = \sqrt{2gh}$-val indul vízszintesen; a pálya egyenlete (<a href="../L2/L2-mech-04-hajitasok.html">vízszintes hajítás</a>)</p>
+  $$y = H - h - \frac{g}{2v_0^2}x^2 = H - h - \frac{x^2}{4h} .$$
+  <p>A metszéspontban a két $y$ egyenlő:</p>
+  $$-h_1 - \frac{x^2}{4h_1} = -h_2 - \frac{x^2}{4h_2} ,$$
+$$x^2\,\frac{h_2 - h_1}{4h_1h_2} = h_2 - h_1 ,$$
+  <p>tehát $x = 2\sqrt{h_1 h_2} = 2\sqrt{0{,}20\cdot 0{,}50}\unit{m} = 0{,}632\unit{m}$, és $y = H - h_1 - x^2/(4h_1) = H - h_1 - h_2 = 0{,}30\unit{m}$. Meglepően egyszerű eredmény: a metszéspont $h_1 + h_2$-vel van a vízfelszín alatt. (Ha $h_1 + h_2 \gt H$, a sugarak a padló előtt nem találkoznak.)</p></details>
+</div>
+
+<div class="exercise" data-key="15" data-difficulty="5" data-title="Vízsugár-szivattyú">
+  <p>Egy széles tartály aljából vízszintes cső vezet ki; a cső kifolyó vége $h = 0{,}80\unit{m}$-rel van a tartály vízszintje alatt, keresztmetszete $A_3$. A csőben a kifolyó előtt egy $A_2 = A_3/2$ keresztmetszetű szűkület van, ehhez alulról vékony függőleges cső csatlakozik, amelynek alsó vége egy nyitott, vízzel teli edénybe merül. a) Mekkora a nyomás a szűkületben? b) Legfeljebb milyen mélyen lehet az alsó edény vízszintje a vízszintes cső alatt, hogy a víz felszívódjon belőle a csőbe?</p>
+  <figure class="fig" id="f-szivattyu"><figcaption>14. ábra. A vízsugár-szivattyú vázlata. A széles tartályból kifolyó víz az $A_2$ keresztmetszetű szűkületben felgyorsul; a szűkülethez alulról csatlakozó vékony cső az alsó edénybe merül. A $h$ és az $y$ magasságot a vízszintes cső tengelyétől mérjük.</figcaption></figure>
+  <script>
+  Fig.make('#f-szivattyu', { x: [-0.5, 13.3], y: [-4.9, 5.2], width: 520,
+    alt: 'Széles víztartály, aljából vízszintes kifolyócső szűkülettel; a szűkületből vékony cső lóg le egy alsó edénybe; h a tartály vízszintje, y az alsó edény vízszintje a cső tengelyétől' }, f => {
+    const R = x => { const d = Math.abs(x - 7); if (d <= 0.6) return 0.354; if (d >= 1.8) return 0.5; return 0.5 - 0.146 * (1 + Math.cos(Math.PI * (d - 0.6) / 1.2)) / 2; };
+    const xs = []; for (let i = 0; i <= 75; i++) xs.push(3.5 + i * 0.1);
+    const hw = 0.12, H = 4.0, Y = -3.0;
+    // tartály
+    f.rect([0, -0.8], 3.5, H + 0.8, { fill: 'blue', fillOpacity: 0.2, color: 'none' });
+    f.line([0, H], [3.5, H], { color: 'blue', width: 1.4 });
+    f.polyline([[0, 4.8], [0, -0.8], [3.5, -0.8], [3.5, -0.5]], { width: 2.4 });
+    f.line([3.5, 0.5], [3.5, 4.8], { width: 2.4 });
+    // vízszintes cső szűkülettel
+    f.polygon(xs.map(x => [x, R(x)]).concat(xs.slice().reverse().map(x => [x, -R(x)])), { fill: 'blue', fillOpacity: 0.2, color: 'none' });
+    f.polyline(xs.map(x => [x, R(x)]), { width: 2.2 });
+    f.polyline(xs.filter(x => x < 7 - hw).map(x => [x, -R(x)]).concat([[7 - hw, -R(7)]]), { width: 2.2 });
+    f.polyline([[7 + hw, -R(7)]].concat(xs.filter(x => x > 7 + hw).map(x => [x, -R(x)])), { width: 2.2 });
+    const jet = []; for (let i = 0; i <= 20; i++) { const x = 11 + i * 0.08; jet.push([x, -0.15 * (x - 11) * (x - 11)]); }
+    f.polyline(jet, { color: 'blue', width: 9, opacity: 0.45 });
+    // alsó edény és a vékony cső
+    f.rect([5.8, -4.7], 2.4, Y + 4.7, { fill: 'blue', fillOpacity: 0.2, color: 'none' });
+    f.line([5.8, Y], [8.2, Y], { color: 'blue', width: 1.4 });
+    f.polyline([[5.8, -2.4], [5.8, -4.7], [8.2, -4.7], [8.2, -2.4]], { width: 2.2 });
+    f.rect([7 - hw, -3.9], 2 * hw, 3.9 - R(7), { fill: 'blue', fillOpacity: 0.35, color: 'none' });
+    f.line([7 - hw, -3.9], [7 - hw, -R(7)], { width: 1.6 });
+    f.line([7 + hw, -3.9], [7 + hw, -R(7)], { width: 1.6 });
+    // magasságok
+    f.line([0.2, 0], [5.4, 0], { color: 'muted', width: 1.2, dash: '4 3' });
+    f.line([5.0, Y], [5.8, Y], { color: 'muted', width: 1.2, dash: '4 3' });
+    f.dim([1.75, 0], [1.75, H], 'h', { offset: 0, labelAt: 'e' });
+    f.dim([5.2, Y], [5.2, 0], 'y', { offset: 0, labelAt: 'w' });
+    f.text([7, R(7)], 'A_2', { anchor: 'n', offset: 4 });
+    f.text([10, 0.5], 'A_3', { anchor: 'n', offset: 4 });
+  });
+  </script>
+  <div class="check" data-answer="77.5" data-tol="1%" data-unit="\unit{kPa}" data-label="a)\ p_2 ="></div>
+  <div class="check" data-answer="2.4" data-tol="1.5%" data-unit="\unit{m}" data-label="b)\ y_\text{max} ="></div>
+  <details class="hint"><p>A kifolyásnál $p_0$ a nyomás, így a kifolyási sebesség Torricelli szerint adódik (a vízszintes cső magasságában). A szűkületben a sebesség kétszeres. A függőleges csőben nyugvó víz hidrosztatikailag egyensúlyt tart: $p_0 = p_2 + \rho g y$.</p></details>
+  <details class="solution"><p>a) A tartály felszínétől a kifolyóig: $v_3 = \sqrt{2gh} = 3{,}96\unit{m/s}$. A szűkületben $v_2 = 2v_3$. A szűkület és a kifolyó között (azonos magasság):</p>
+  $$\begin{aligned} p_2 &amp;= p_0 + \tfrac12\rho\,(v_3^2 - v_2^2) \\ &amp;= p_0 - \tfrac32\rho v_3^2 = p_0 - 3\rho g h , \end{aligned}$$
+  <p>$p_2 = 101\unit{kPa} - 3\cdot 1000\cdot 9{,}81\cdot 0{,}80\unit{Pa} = 101\unit{kPa} - 23{,}5\unit{kPa} = 77{,}5\unit{kPa}$.</p>
+  <p>b) A függőleges csőben álló víz egyensúlyban van: $p_0 = p_2 + \rho g y$. A víz akkor szívódik fel, ha $\rho g y \lt p_0 - p_2 = 3\rho g h$, azaz $y \lt 3h = 2{,}4\unit{m}$. Általában $y_\text{max} = [(A_3/A_2)^2 - 1]\,h$. Ezen az elven működik a laboratóriumi vízlégszivattyú: a csapvíz szűkületben felgyorsuló sugara a nyomást lecsökkenti, és egy oldalcsövön levegőt szív el.</p></details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

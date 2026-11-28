@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leképezés lencserendszerekkel, optikai eszközök</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// A lecke ábráinak közös segédfüggvényei (sugárkövetés).
+window.LR = (() => {
+  const V = Fig.V;
+  // szakasz levágása a box = [x0, x1, y0, y1] téglalapra (Liang–Barsky)
+  const clip = (box, p, q) => {
+    let t0 = 0, t1 = 1;
+    const dx = q[0] - p[0], dy = q[1] - p[1];
+    const P = [-dx, dx, -dy, dy], Q = [p[0] - box[0], box[1] - p[0], p[1] - box[2], box[3] - p[1]];
+    for (let i = 0; i < 4; i++) {
+      if (Math.abs(P[i]) < 1e-12) { if (Q[i] < 0) return null; continue; }
+      const r = Q[i] / P[i];
+      if (P[i] < 0) { if (r > t1) return null; if (r > t0) t0 = r; }
+      else { if (r < t0) return null; if (r < t1) t1 = r; }
+    }
+    return [[p[0] + t0 * dx, p[1] + t0 * dy], [p[0] + t1 * dx, p[1] + t1 * dy]];
+  };
+  // fénysugár-szakasz; dash: szaggatott meghosszabbítás (ezen nem halad fény)
+  const seg = (f, p, q, o = {}) => {
+    const c = clip(o.box || [f.x0, f.x1, f.y0, f.y1], p, q);
+    if (!c || V.len(V.sub(c[1], c[0])) < 1e-6) return;
+    if (o.dash) f.line(c[0], c[1], { color: o.color || 'orange', width: 1.4, dash: '5 4', opacity: o.opacity });
+    else f.ray(c, { color: o.color || 'orange', width: o.width, opacity: o.opacity, arrows: o.arrows });
+  };
+  // sugár követése vékony lencséken át: kezdőpont p, meredekség s; lenses: [{x, f}]
+  // (a lencsén y magasságban áthaladó sugár meredeksége y/f-fel csökken – ebből adódnak a nevezetes sugármenetek)
+  const thin = (p, s, lenses) => {
+    const pts = [p];
+    for (const L of lenses) { const y = p[1] + s * (L.x - p[0]); p = [L.x, y]; pts.push(p); s -= y / L.f; }
+    return { pts, s };
+  };
+  // Snellius–Descartes vektorosan: d beeső irány, nr a beesés oldala felé mutató egységnormális, eta = n1/n2
+  const refract = (d, nr, eta) => {
+    const ci = -V.dot(nr, d), k = 1 - eta * eta * (1 - ci * ci);
+    if (k < 0) return null;
+    return V.norm(V.add(V.mul(d, eta), V.mul(nr, eta * ci - Math.sqrt(k))));
+  };
+  const reflect = (d, nr) => V.sub(d, V.mul(nr, 2 * V.dot(d, nr)));
+  // a p + s·d félegyenes és a (c, R) kör metszéspontja (far: a távolabbi)
+  const hitCircle = (p, d, c, R, far) => {
+    const w = V.sub(p, c), b = V.dot(w, d), disc = b * b - (V.dot(w, w) - R * R);
+    if (disc < 0) return null;
+    const s = far ? -b + Math.sqrt(disc) : -b - Math.sqrt(disc);
+    return V.add(p, V.mul(d, s));
+  };
+  // fénytörés sokszög alakú testen (törésmutató n, kívül levegő)
+  const trace = (p, d, poly, n) => {
+    const pts = [p]; let inside = false; d = V.norm(d);
+    for (let it = 0; it < 12; it++) {
+      let best = null;
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], e = V.sub(poly[(i + 1) % poly.length], a), w = V.sub(a, p);
+        const det = -d[0] * e[1] + d[1] * e[0];
+        if (Math.abs(det) < 1e-12) continue;
+        const s = (-w[0] * e[1] + w[1] * e[0]) / det, u = (d[0] * w[1] - d[1] * w[0]) / det;
+        if (s > 1e-7 && u >= 0 && u <= 1 && (!best || s < best.s)) best = { s, e };
+      }
+      if (!best) break;
+      p = V.add(p, V.mul(d, best.s)); pts.push(p);
+      let nr = V.norm(V.perp(best.e)); if (V.dot(nr, d) > 0) nr = V.mul(nr, -1);
+      const nd = refract(d, nr, inside ? n : 1 / n);
+      if (!nd) d = reflect(d, nr);
+      else { d = nd; inside = !inside; if (!inside) break; }
+    }
+    return { pts, d };
+  };
+  // két egyenes (p + s·d, q + u·e) metszéspontja
+  const meet = (p, d, q, e) => {
+    const det = d[0] * (-e[1]) - d[1] * (-e[0]), w = V.sub(q, p);
+    const s = (w[0] * (-e[1]) - w[1] * (-e[0])) / det;
+    return V.add(p, V.mul(d, s));
+  };
+  // pont háttérrel írt felirattal
+  const pt = (f, p, label, at = 's', o = {}) => {
+    f.point(p, { r: 3.5, color: o.color });
+    if (label) f.text(p, label, { anchor: at, color: o.color, offset: o.offset, size: o.size, bg: true });
+  };
+  return { clip, seg, thin, refract, reflect, hitCircle, trace, meet, pt };
+})();
+</script>
+</head>
+<body data-lesson="L3-opt-01-lekepezes-optikai-eszkozok">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>A mikroszkóp egy tized milliméteres sejtet több centiméteresnek látszó képig nagyít, a távcsőben a Jupiter holdjai is megjelennek, a szemüveg pedig néhány tized dioptriás pontossággal javítja a szem hibáját. Mindegyik eszköz több lencséből (vagy egy lencséből és a szemből) álló <strong>lencserendszer</strong>. A <a href="../L2/L2-opt-01-geometriai-optika.html">geometriai optikai leckében</a> egyetlen vékony lencse képét számoltuk ki a leképezési törvénnyel; most ezt lépésről lépésre egymás után alkalmazzuk.</p>
+<p>Megtanulod:</p>
+<ul>
+  <li>hogyan követhető a kép két vagy több lencsén át (<em>az első kép a második tárgya</em>),</li>
+  <li>mi a <strong>szögnagyítás</strong>, és miért ez a nagyító, a mikroszkóp és a távcső igazi jellemzője,</li>
+  <li>hogyan épül fel és mennyit nagyít a mikroszkóp, a Kepler- és a Galilei-távcső,</li>
+  <li>hogyan alkalmazkodik a szem, és hogyan tervezünk szemüveget,</li>
+  <li>hogyan téríti el a prizma a fényt, mi a <strong>legkisebb eltérítés</strong>, és hogyan keletkezik a szivárvány,</li>
+  <li>milyen hibái vannak a valódi lencséknek, és mire jó a rekesz.</li>
+</ul>
+<p>A lencséknél végig a <strong>tengelyközeli</strong> (kis szögű) sugarakkal dolgozunk, amelyekre a leképezési törvény érvényes (a prizmánál és a szivárványnál nagy szögekkel, a törési törvénnyel számolunk). A jelölések az L2-ből ismertek: $t$ tárgytávolság, $k$ képtávolság, $f$ fókusztávolság (szórólencsénél negatív), $N = k/t$ a nagyítás (valódi tárgynál pozitív, ha a kép valódi és fordított; általában: $N \gt 0$ esetén a lencse megfordítja a képet), $D = 1/f$ a törőképesség dioptriában.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Két lencse egymás után</h2>
+<p>Egy lencse a tárgy minden pontjából kiinduló sugarakat egy-egy képpontban gyűjti össze (vagy úgy irányítja, mintha onnan jönnének). A második lencse már csak ezeket a kilépő sugarakat „látja”: számára mindegy, hogy a sugarak egy valódi tárgyból vagy az első lencse képéből indulnak. Ezért a második lencse számára <strong>az első kép a tárgy</strong>.</p>
+
+<div class="box method" data-title="Kép számítása lencserendszerben, lépésenként">
+<ol>
+  <li><strong>Első lencse:</strong> $\dfrac{1}{f_1} = \dfrac{1}{t_1} + \dfrac{1}{k_1}$, nagyítás $N_1 = \dfrac{k_1}{t_1}$.</li>
+  <li><strong>A második lencse tárgytávolsága:</strong> ha a két lencse távolsága $L$, akkor $t_2 = L - k_1$. Ha $t_2 \lt 0$, az első lencséből kilépő sugarak még a képpont elérése előtt a második lencsére esnek: ez <strong>látszólagos tárgy</strong> (az L2-ben az érintkező lencséknél találkoztunk vele).</li>
+  <li><strong>Második lencse:</strong> $\dfrac{1}{f_2} = \dfrac{1}{t_2} + \dfrac{1}{k_2}$, nagyítás $N_2 = \dfrac{k_2}{t_2}$.</li>
+  <li><strong>A rendszer nagyítása:</strong> $|N| = |N_1|\cdot|N_2|$, mert a második lencse a már $|N_1|$-szeresre nagyított képet nagyítja tovább $|N_2|$-szeresre.</li>
+  <li><strong>Állás:</strong> minden lencse, amelyre $N_i \gt 0$, megfordítja a képet. Két fordítás után a kép újra egyenes állású: ha $N_1\cdot N_2 \gt 0$, a végső kép a tárgyhoz képest egyenes, ha $N_1\cdot N_2 \lt 0$, fordított.</li>
+</ol>
+<p>Három vagy több lencsénél ugyanígy haladunk tovább: mindig az előző kép a következő lencse tárgya.</p>
+</div>
+<p>Hasznos még, hogy a nagyítás a képtávolság nélkül is kifejezhető: $k = \dfrac{f\cdot t}{t - f}$-ből $N = \dfrac{k}{t} = \dfrac{f}{t - f}$.</p>
+
+<figure class="fig" id="f-ketlencse" data-states='[{"L":7.5},{"L":10.5},{"L":5}]'><figcaption>1. ábra. Két lencse: az első ($f_1 = 3\unit{cm}$) a $t_1 = 5\unit{cm}$-re álló, $1\unit{cm}$ magas $T$ tárgyról $k_1 = 7{,}5\unit{cm}$-nél alkot $K_1$ képet (halvány lila). Ez a második lencse tárgya. Állítsd a lencsék $L$ távolságát! Ha $L \lt 7{,}5\unit{cm}$, a sugarak a $K_1$ elérése előtt a második lencsére esnek: $K_1$ látszólagos tárgy (a szaggatott vonalak azt mutatják, merre haladnának a sugarak a második lencse nélkül).</figcaption></figure>
+<script>
+Fig.make('#f-ketlencse', { alt: 'Két lencse sugármenete, a közbülső és a végső kép', x: [-6.8, 25.6], y: [-8.6, 4.5], width: 600,
+  params: { L: { min: 3, max: 14, value: 12, step: 0.5, label: 'L', unit: 'cm', format: v => Fig.huText(v, 1) },
+            b: { min: 0, max: 1, value: 0, step: 1, label: '\\text{2. lencse}', format: v => v ? 'szóró (f₂ = −3 cm)' : 'gyűjtő (f₂ = 3 cm)' } } }, (f, p) => {
+  const f1 = 3, t1 = 5, T = 1, L = p.L, f2 = p.b ? -3 : 3, box = [f.x0, f.x1, -4.75, f.y1];
+  const k1 = f1 * t1 / (t1 - f1), N1 = f1 / (t1 - f1), K1 = -N1 * T;
+  const t2 = L - k1, has = Math.abs(t2 - f2) > 1e-9;
+  const N2 = has ? f2 / (t2 - f2) : null, k2 = has ? f2 * t2 / (t2 - f2) : null;
+  const X2 = has ? L + k2 : null, K2 = has ? -N2 * K1 : null;
+  const P = [-t1, T];
+  const rays = [{ s: 0, c: 'orange' }, { s: -T / t1, c: 'green' }, { s: -T / (t1 - f1), c: 'blue' }];
+  const tr = rays.map(r => LR.thin(P, r.s, [{ x: 0, f: f1 }, { x: L, f: f2 }]));
+  const H2 = Math.min(3.9, Math.max(2, ...tr.map(t => Math.abs(t.pts[2][1]) + 0.45)));
+  f.axis(0);
+  f.lens(0, 2);
+  f.lens(L, H2, { type: f2 > 0 ? 'converging' : 'diverging' });
+  tr.forEach((t, i) => {
+    const c = rays[i].c, A = t.pts[2];
+    LR.seg(f, t.pts[0], t.pts[1], { color: c, box });
+    LR.seg(f, t.pts[1], A, { color: c, box });
+    LR.seg(f, A, [f.x1 + 10, A[1] + t.s * (f.x1 + 10 - A[0])], { color: c, box });
+    if (t2 < -1e-9) LR.seg(f, A, [k1, K1], { color: c, dash: true, opacity: 0.75, box });
+    if (has && k2 < -1e-9) LR.seg(f, A, [X2, K2], { color: c, dash: true, box });
+  });
+  // nevezetes pontok
+  LR.pt(f, [-f1, 0], 'F_1', 's'); LR.pt(f, [f1, 0], "F_1'", 's');
+  LR.pt(f, [L - 3, 0], 'F_2', 'n'); LR.pt(f, [L + 3, 0], "F_2'", 'n');
+  f.text([0, 2], '1.', { anchor: 'e', offset: 8, color: 'blue', bg: true });
+  // tárgy, közbülső kép, végső kép
+  f.objectArrow(-t1, T);
+  f.text([-t1, T / 2], 'T', { anchor: 'w', color: 'red', bg: true });
+  f.objectArrow(k1, K1, { color: 'purple', opacity: 0.5, dash: t2 < -1e-9 ? '6 4' : null });
+  const inView = has && X2 > f.x0 + 0.4 && X2 < f.x1 - 0.4 && K2 < 4.2 && K2 > -4.7;
+  // a K1 és a K2 felirata egymástól elfelé néz, ha a két kép közel van
+  const near = inView && Math.abs(X2 - k1) < 3;
+  // látszólagos tárgynál a két kép közel van: a feliratok a csúcsok alá, nagyon közel képeknél K_2 a tengely fölé kerül
+  const tight = near && t2 < -1e-9;
+  const apart = Math.abs(X2 - k1) > 1.3;
+  f.text([L, H2], '2.', { anchor: tight && !apart ? 'w' : 'e', offset: 8, color: 'blue', bg: true });
+  if (tight) f.text([k1, K1], 'K_1', { anchor: 's', offset: 6, color: 'purple', bg: true });
+  else if (Math.abs(t2) > 0.6) f.text([k1, K1 / 2], 'K_1', { anchor: near && X2 < k1 ? 'e' : 'w', color: 'purple', bg: true });
+  if (inView) {
+    f.objectArrow(X2, K2, { color: 'purple', dash: k2 < -1e-9 ? '6 4' : null });
+    if (tight) f.text(apart ? [X2, K2] : [X2, 0], 'K_2', { anchor: apart && K2 < 0 ? 's' : 'n', offset: 6, color: 'purple', bg: true });
+    else f.text([X2, K2 / 2], 'K_2', { anchor: X2 > f.x1 - 3 || (near && X2 < k1) ? 'w' : 'e', color: 'purple', bg: true });
+  }
+  // kijelzés
+  const lines = ['k_1 = 7{,}5\\unit{cm},\\quad t_2 = L - k_1 = ' + Fig.hu(t2, 1) + '\\unit{cm}' + (t2 < -1e-9 ? '\\ (\\text{látszólagos tárgy})' : '')];
+  if (!has) lines.push('t_2 = f_2:\\ \\text{nincs kép, a kilépő sugarak párhuzamosak}');
+  else {
+    lines.push('k_2 = ' + Fig.hu(k2, 2) + '\\unit{cm},\\quad N_1 = 1{,}5,\\quad N_2 = ' + Fig.hu(N2, 2) + ',\\quad |N| = ' + Fig.hu(Math.abs(N1 * N2), 2));
+    lines.push('\\text{a végső kép ' + (k2 > -1e-9 ? 'valódi' : 'látszólagos') + ', a tárgyhoz képest ' + (N1 * N2 > 0 ? 'egyenes állású' : 'fordított') + (inView ? '' : ' (az ábrán kívül)') + '}');
+  }
+  lines.forEach((l, i) => f.text([f.x0 + 0.2, -5.4 - 1.3 * i], l, { anchor: 'e', offset: 0, size: 14, color: i === 1 ? 'purple' : 'fg' }));
+});
+</script>
+
+<div class="box example" data-title="Két gyűjtőlencse">
+<p>Egy $f_1 = 10\unit{cm}$-es és egy $f_2 = 20\unit{cm}$-es gyűjtőlencse egymástól $L = 60\unit{cm}$-re van. Az első lencse előtt $15\unit{cm}$-re $2{,}0\unit{cm}$ magas tárgy áll. Hol keletkezik a végső kép, mekkora és milyen?</p>
+<p><strong>1. Első lencse</strong> (centiméterben számolva):</p>
+$$\begin{aligned}\frac{1}{k_1} &amp;= \frac{1}{10} - \frac{1}{15} = \frac{3 - 2}{30},\\ k_1 &amp;= 30\unit{cm}, \qquad N_1 = \frac{30}{15} = 2.\end{aligned}$$
+<p>A $K_1$ kép valódi, fordított, $4{,}0\unit{cm}$-es, az első lencse mögött $30\unit{cm}$-re.</p>
+<p><strong>2. A második lencse tárgya:</strong> $t_2 = L - k_1 = 60 - 30 = 30\unit{cm}$, valódi tárgy.</p>
+<p><strong>3. Második lencse:</strong></p>
+$$\begin{aligned}\frac{1}{k_2} &amp;= \frac{1}{20} - \frac{1}{30} = \frac{3 - 2}{60},\\ k_2 &amp;= 60\unit{cm}, \qquad N_2 = \frac{60}{30} = 2.\end{aligned}$$
+<p><strong>4. Eredmény:</strong> $|N| = 2\cdot 2 = 4$, a kép $8{,}0\unit{cm}$-es, a második lencse mögött $60\unit{cm}$-re. Mindkét lencse fordít ($N_1, N_2 \gt 0$), ezért a végső kép <strong>valódi és egyenes állású</strong>. (A földi távcsövek „fordító lencséje” is ezt használja ki.)</p>
+</div>
+
+<div class="box example" data-title="Szórólencse valódi képe">
+<p>Az előző első lencse mögé most $L = 20\unit{cm}$-re egy $f_2 = -15\unit{cm}$-es szórólencsét teszünk. Hol lesz a kép?</p>
+<p>Az első kép ugyanott keletkezne: $k_1 = 30\unit{cm}$-re, tehát $10\unit{cm}$-rel a szórólencse <em>mögött</em>. A szórólencsére összetartó sugarak esnek: a tárgya látszólagos, $t_2 = 20 - 30 = -10\unit{cm}$.</p>
+$$\begin{aligned}\frac{1}{k_2} &amp;= \frac{1}{-15} - \frac{1}{-10} = \frac{-2 + 3}{30},\\ k_2 &amp;= 30\unit{cm}.\end{aligned}$$
+<p>A kép <strong>valódi</strong>, a szórólencse mögött $30\unit{cm}$-re. $N_2 = 30/(-10) = -3$: a szórólencse nem fordít, csak háromszorosára nagyít. Összesen $|N| = 2\cdot 3 = 6$, a kép fordított (csak az első lencse fordított). A szórólencse tehát gyengítette a gyűjtést (a kép a szórólencse mögött $10\unit{cm}$ helyett $30\unit{cm}$-re keletkezik), de nem szüntette meg.</p>
+</div>
+
+<div class="box warn" data-title="Gyakori hibák">
+<ul>
+  <li>A második lencse tárgytávolságának $k_1$-et venni. A második lencsétől kell mérni: $t_2 = L - k_1$.</li>
+  <li>A negatív $t_2$ előjelét elhagyni. A látszólagos tárgy negatív tárgytávolsága nélkül teljesen rossz képhelyet kapunk.</li>
+  <li>A nagyításokat összeadni. A nagyítások <strong>szorzódnak</strong>.</li>
+  <li>A dioptriákat egymástól távol lévő lencséknél is összeadni. A $D = D_1 + D_2$ csak <a href="../L2/L2-opt-01-geometriai-optika.html">érintkező lencsékre</a> igaz; ha $L \ne 0$, lépésenként kell számolni.</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A szögnagyítás</h2>
+<p>Mekkorának látunk egy tárgyat? Nem a valódi mérete számít, hanem az, hogy mekkora képet vetít az <a href="../L1/L1-opt-03-lencsek-szem.html">ideghártyára</a> a szem. Ez a kép annál nagyobb, minél nagyobb az a szög, amely alatt a tárgy két szélét látjuk: ez a <strong>látószög</strong> ($\varepsilon$). A $T$ magasságú, $t$ távolságban levő tárgyra (a tengelytől a csúcsáig mérve)</p>
+$$\operatorname{tg}\varepsilon = \frac{T}{t}.$$
+<p>A Hold átmérője $3474\unit{km}$, távolsága $384\,000\unit{km}$, így $\operatorname{tg}\varepsilon = 0{,}0090$, $\varepsilon = 0{,}52^\circ$. Ugyanekkora szögben látunk egy $1\unit{cm}$-es korongot $1{,}1\unit{m}$-ről. A kinyújtott kézben (kb. $60\unit{cm}$-re) tartott, kb. $1\unit{cm}$-es kisujjköröm ennél nagyobb szögben látszik: el is takarja a Holdat.</p>
+<p>Egy kis tárgyat úgy látunk nagyobbnak, hogy közelebb visszük a szemünkhöz. A szem azonban csak egy bizonyos távolságig tud élesre állítani; kényelmesen a <strong>tisztánlátás távolságában</strong>, $d = 25\unit{cm}$-ről nézzük (ezt az L1-ben és az L2-ben is használtuk). Ezért a szabad szemmel elérhető látószögnek ezt vesszük: $\operatorname{tg}\varepsilon_0 = T/d$.</p>
+
+<div class="box def" data-title="Szögnagyítás">
+<p>Egy optikai eszköz <strong>szögnagyítása</strong> megmutatja, hányszorosára növeli a látószög tangensét:</p>
+$$\Gamma = \frac{\operatorname{tg}\varepsilon}{\operatorname{tg}\varepsilon_0},$$
+<p>ahol $\varepsilon$ a látószög az eszközzel, $\varepsilon_0$ szabad szemmel (kis tárgynál a tisztánlátás távolságából, távoli tárgynál a valódi helyéről nézve). Kis szögekre <a href="L3-mat-04-trigonometria-kozelitesek.html">$\operatorname{tg}\varepsilon \approx \varepsilon$</a> (radiánban), így $\Gamma \approx \varepsilon/\varepsilon_0$.</p>
+</div>
+<p>A $\Gamma$ (görög nagy gamma) nem a kép és a tárgy méretének aránya. A távcsőben a Hold képe a fókuszsíkban csak néhány milliméteres – mégis sokszorta nagyobbnak látjuk, mert a látószöge nő meg.</p>
+
+<h3>A nagyító szögnagyítása</h3>
+<p>Tegyük a tárgyat a nagyító <strong>fókuszsíkjába</strong>, a szemünket pedig közvetlenül a lencse mögé. A tárgy csúcsából kiinduló sugarak a lencse után párhuzamosak (2. ábra), irányuk megegyezik a lencse közepén töretlenül áthaladó sugáréval, amelyre $\operatorname{tg}\varepsilon = T/f$. A szem a párhuzamos sugarakat ellazult (nem alkalmazkodó) állapotban gyűjti össze – ez a legkényelmesebb nézés. A szögnagyítás:</p>
+$$\Gamma = \frac{T/f}{T/d} = \frac{d}{f}.$$
+<p>Ha a tárgyat kicsit beljebb toljuk, úgy, hogy a látszólagos kép éppen $d$ távolságban keletkezzen, az <a href="../L2/L2-opt-01-geometriai-optika.html">L2-ben</a> kiszámolt $N = d/f + 1$ adódik. Ilyenkor a kép és a tárgy ugyanabból a $d$ távolságból látszik, így a látószögek aránya éppen a méretek aránya: $\Gamma = d/f + 1$. A két érték közti különbség kicsi; a műszerekre a $d/f$-et szokás ráírni (pl. „$10\times$”: $f = 2{,}5\unit{cm}$).</p>
+
+<figure class="fig" id="f-latoszog"><figcaption>2. ábra. A tárgyat szabad szemmel $d = 25\unit{cm}$-ről $\varepsilon_0$ szögben látjuk (a szürke szaggatott vonal a $25\unit{cm}$-re, az ábrán kívül álló tárgy csúcsa felé mutat). A nagyító fókuszsíkjába tett ugyanilyen (piros) tárgyról párhuzamos sugarak jutnak a szembe; irányuk a lencse közepén töretlenül áthaladó sugáré, amely a tengellyel $\varepsilon$ szöget zár be. A szaggatott vonal mutatja, melyik irányból látjuk a (végtelen távoli, látszólagos) képet. Változtasd a fókusztávolságot! (A tárgy magassága $1{,}2\unit{cm}$.)</figcaption></figure>
+<script>
+Fig.make('#f-latoszog', { alt: 'A látószög szabad szemmel és nagyítóval', x: [-12.2, 4.0], y: [-3.0, 2.35], width: 600,
+  params: { f: { min: 2, max: 10, value: 5, step: 0.5, label: 'f', unit: 'cm', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const T = 1.2, d = 25, F = p.f, s = -T / F, xc = 2.75, E = [xc - 0.7, 0];
+  f.axis(0);
+  f.circle([xc, 0], 0.7, { color: 'muted', width: 1.5 });
+  f.text([xc, -0.7], '\\text{szem}', { anchor: 's', size: 13, color: 'muted', bg: true });
+  // szabad szemmel: a 25 cm-re levő tárgy csúcsának iránya (a tárgy az ábrán kívül, balra van)
+  f.line(E, [f.x0, (E[0] - f.x0) * T / d], { color: 'gray', width: 1.4, dash: '6 4' });
+  f.angle(E, [E[0] - 1, 0], [E[0] - d, T], { r: 12.4, color: 'gray' });
+  f.text([E[0] - 12.5, 0.3], '\\varepsilon_0', { anchor: 'w', color: 'gray', size: 14, bg: true });
+  // nagyítóval: párhuzamos nyaláb; a középső sugár a lencse közepén, egy másik a szem közepén halad át
+  f.lens(0, 1.9);
+  const P = [-F, T], box = [f.x0, f.x1, f.y0, 1.75];
+  f.objectArrow(-F, T);
+  f.text([-F, T / 2], 'T', { anchor: 'w', color: 'red', bg: true });
+  const xe = f.x1 + 2, yc = -s * xc;
+  for (const y of [T, yc, 0]) {
+    LR.seg(f, P, [0, y], { color: 'orange', box });
+    LR.seg(f, [0, y], [xe, y + s * xe], { color: 'orange', box });
+  }
+  LR.seg(f, [0, yc], [-30, yc - 30 * s], { color: 'orange', dash: true, opacity: 0.8, box });
+  // az ε szög csúcsa a lencse közepe: a középponton átmenő sugár ekkora szöget zár be a tengellyel
+  f.angle([0, 0], [1, 0], [1, s], { r: 1.5, color: 'purple' });
+  const ce = 1 / Math.sqrt(1 + s * s);
+  f.text([1.5 * ce, 1.5 * s * ce], '\\varepsilon', { anchor: 'se', offset: 3, color: 'purple', size: 14, bg: true });
+  f.dim([-F, -0.42], [0, -0.42], 'f', { offset: 0, labelAt: 'c' });
+  // kijelzés
+  const L = [['\\text{szabad szemmel, 25 cm-ről: } \\operatorname{tg}\\varepsilon_0 = T/d = ' + Fig.hu(T / d, 3), 'gray'],
+    ['\\text{nagyítóval: } \\operatorname{tg}\\varepsilon = T/f = ' + Fig.hu(T / F, 3) + ',\\ \\varepsilon = ' + Fig.hu(Math.atan(T / F) * 180 / Math.PI, 1) + '^\\circ', 'purple'],
+    ['\\Gamma = d/f = ' + Fig.hu(d / F, 2), 'fg']];
+  L.forEach((l, i) => f.text([f.x0 + 0.15, -1.2 - 0.7 * i], l[0], { anchor: 'e', offset: 0, size: 14, color: l[1] }));
+});
+</script>
+
+<div class="box example" data-title="Az órásnagyító">
+<p>Egy órásnagyító fókusztávolsága $f = 2{,}5\unit{cm}$. Mekkora a szögnagyítása, és mekkorának látszik vele egy $0{,}20\unit{mm}$-es fogaskerékfog?</p>
+<p>Ellazult szemmel $\Gamma = d/f = 25/2{,}5 = 10$, a képet $d$ távolságba téve $\Gamma = 11$. Szabad szemmel a fog $25\unit{cm}$-ről $\operatorname{tg}\varepsilon_0 = 0{,}20/250 = 0{,}000\,80$ szögben látszik, a nagyítóval $10$-szer ekkora szögben – mintha $2{,}0\unit{mm}$-es lenne, és $25\unit{cm}$-ről néznénk.</p>
+<p>Miért nem készítünk 100-szoros nagyítót? Ehhez $f = 2{,}5\unit{mm}$ kellene: egy gyöngyszem méretű, erősen görbült lencse, amelynek a hibái (lásd a lecke végén) és a kis látómezeje miatt a kép használhatatlan. Nagy nagyításhoz két lépésben nagyítunk: ez a mikroszkóp.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A mikroszkóp</h2>
+<p>A mikroszkóp két gyűjtőlencse-rendszerből áll (3. ábra):</p>
+<ul>
+  <li>az <strong>objektív</strong> kis ($f_\text{ob}$ néhány mm) fókusztávolságú; a tárgyat a fókusztávolságánál kicsit messzebb tesszük, ezért valódi, fordított, erősen nagyított $K_1$ <strong>közbülső képet</strong> alkot;</li>
+  <li>az <strong>okulár</strong> (szemlencse) nagyítóként működik: a közbülső képet nézzük vele. Ha $K_1$ az okulár fókuszsíkjában van, a sugarak párhuzamosan lépnek ki, a szem ellazult.</li>
+</ul>
+<p>Az objektív képoldali fókuszpontja ($F_\text{ob}'$) és az okulár tárgyoldali fókuszpontja ($F_\text{ok}$) közti távolság az <strong>optikai tubushossz</strong>, $\ell$ (a szabványos mikroszkópokban $\ell \approx 16\unit{cm}$).</p>
+
+<figure class="fig" id="f-mikroszkop"><figcaption>3. ábra. A mikroszkóp sugármenete (nem méretarányos: a valódi objektív fókusztávolsága sokkal kisebb). A tárgy csúcsából induló, az objektív különböző pontjain áthaladó három sugár a $K_1$ közbülső kép csúcsán át halad; mivel $K_1$ az okulár fókuszsíkjában van, az okulárból párhuzamosan lépnek ki. A szem ezeket lentről, a tengely alól érkezőnek látja (a szaggatott visszafelé húzott meghosszabbítások): a végső, végtelen távoli kép fordított.</figcaption></figure>
+<script>
+Fig.make('#f-mikroszkop', { alt: 'A mikroszkóp sugármenete', x: [-2.6, 13.8], y: [-4.0, 3.4], width: 600 }, f => {
+  const fob = 1.2, ell = 6, fok = 2.4, k1 = fob + ell, t1 = fob * k1 / (k1 - fob), T = 0.3, K1 = -T * k1 / t1, x2 = k1 + fok;
+  const P = [-t1, T], cols = ['orange', 'green', 'blue'];
+  f.axis(0);
+  f.lens(0, 0.85);
+  f.lens(x2, 2.7);
+  [0, -T / t1, (-0.6 - T) / t1].forEach((s, i) => {
+    const r = LR.thin(P, s, [{ x: 0, f: fob }, { x: x2, f: fok }]);
+    f.ray([r.pts[0], r.pts[1]], { color: cols[i], arrows: false });
+    f.ray([r.pts[1], r.pts[2]], { color: cols[i] });
+    LR.seg(f, r.pts[2], [f.x1, r.pts[2][1] + r.s * (f.x1 - x2)], { color: cols[i] });
+    // a kilépő sugarak visszafelé meghosszabbítva: a szem ebből az irányból (a tengely alól) látja a képet
+    LR.seg(f, r.pts[2], [x2 - 3, r.pts[2][1] - 3 * r.s], { color: cols[i], dash: true, opacity: 0.6 });
+  });
+  f.objectArrow(-t1, T);
+  f.text([-t1, T], 'T', { anchor: 'nw', color: 'red', bg: true });
+  f.objectArrow(k1, K1, { color: 'purple' });
+  f.text([k1, K1 * 0.55], 'K_1', { anchor: 'w', color: 'purple', bg: true });
+  LR.pt(f, [-fob, 0], 'F_\\text{ob}', 's'); LR.pt(f, [fob, 0], "F_\\text{ob}'", 'ne');
+  LR.pt(f, [k1, 0], 'F_\\text{ok}', 'n'); LR.pt(f, [x2 + fok, 0], "F_\\text{ok}'", 'n');
+  f.dim([fob, 1.15], [k1, 1.15], '\\ell', { offset: 0 });
+  f.text([0, 0.85], '\\text{objektív}', { anchor: 'n', size: 13, color: 'blue', offset: 12 });
+  f.text([x2, 2.7], '\\text{okulár}', { anchor: 'n', size: 13, color: 'blue', offset: 12 });
+  f.circle([13.1, 0.15], 0.5, { color: 'muted', width: 1.5 });
+  f.text([13.1, -0.35], '\\text{szem}', { anchor: 's', size: 13, color: 'muted' });
+});
+</script>
+
+<p><strong>Az objektív nagyítása.</strong> Az <a href="../L2/L2-opt-01-geometriai-optika.html">L2-ben</a> a leképezési törvény levezetésekor a fókuszponton átmenő sugár hasonló háromszögeiből $\dfrac{K}{T} = \dfrac{k - f}{f}$ adódott. A közbülső kép az okulár fókuszpontjában van, így $k_1 - f_\text{ob} = \ell$, és</p>
+$$N_\text{ob} = \frac{\ell}{f_\text{ob}}.$$
+<p><strong>Az okulár</strong> nagyítóként a $K_1 = N_\text{ob}\cdot T$ méretű közbülső képet $\operatorname{tg}\varepsilon = K_1/f_\text{ok}$ szögben mutatja. Szabad szemmel a tárgyat $\operatorname{tg}\varepsilon_0 = T/d$ szögben látnánk, ezért</p>
+<div class="box law" data-title="A mikroszkóp szögnagyítása">
+$$\Gamma = \frac{K_1/f_\text{ok}}{T/d} = N_\text{ob}\cdot\Gamma_\text{ok} = \frac{\ell}{f_\text{ob}}\cdot\frac{d}{f_\text{ok}}.$$
+<p>A mikroszkóp nagyítása az objektív (lineáris) nagyításának és az okulár szögnagyításának szorzata. A végső kép fordított.</p>
+</div>
+
+<div class="box example" data-title="Iskolai mikroszkóp">
+<p>Az objektív fókusztávolsága $4{,}0\unit{mm}$, az okuláré $25\unit{mm}$, a tubushossz $160\unit{mm}$. Mekkora a nagyítás, és hova kell tenni a tárgyat?</p>
+<p>$N_\text{ob} = 160/4{,}0 = 40$ (az objektívre „$40\times$” van írva), $\Gamma_\text{ok} = 250/25 = 10$ („$10\times$”), így $\Gamma = 400$.</p>
+<p>A közbülső kép az objektív mögött $k_1 = f_\text{ob} + \ell = 164\unit{mm}$-re van, ebből a tárgytávolság</p>
+$$t_1 = \frac{f_\text{ob}\cdot k_1}{k_1 - f_\text{ob}} = \frac{4{,}0\cdot 164}{160}\unit{mm} = 4{,}1\unit{mm}.$$
+<p>A tárgy tehát csak $0{,}1\unit{mm}$-rel van messzebb a fókuszpontnál: az élességállító csavarnak tized milliméteres pontosságúnak kell lennie.</p>
+</div>
+<p>A nagyítást elvben tetszőlegesen növelhetnénk, de a fény <a href="../L2/L2-opt-02-feny-hullamtermeszete.html">elhajlása</a> miatt a fényhullámhossz felénél kisebb (kb. $0{,}2\unit{\mu m}$-nél finomabb) részletek akkor sem válnak szét (a felbontás határáról részletesen a <a href="L3-opt-02-hullamoptika.html">hullámoptika</a> leckében lesz szó). Ezért a fénymikroszkóp „hasznos” nagyítása legfeljebb kb. 1000–1500-szoros; ennél nagyobb nagyítás már csak elmosódott foltokat nagyít.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A távcső</h2>
+<p>A távcsővel nagyon távoli tárgyakat nézünk: egy tárgypont sugarai párhuzamos nyalábként érkeznek. Szabad szemmel a tárgyat a valódi helyéről, $\varepsilon_0 = \varepsilon$ szögben látjuk – a távcső ezt a szöget nagyítja meg.</p>
+
+<h3>A Kepler-távcső</h3>
+<p>Két gyűjtőlencséből áll: a nagy fókusztávolságú ($f_1$) objektív a távoli tárgy képét a <strong>fókuszsíkjában</strong> állítja elő, a kis fókusztávolságú ($f_2$) okulárral ezt nézzük nagyítóként. Ha a két lencse távolsága $f_1 + f_2$ (a belső fókuszpontok egybeesnek), a kilépő sugarak is párhuzamosak.</p>
+<p>Az $\varepsilon$ szögben érkező nyaláb az objektív közepén átmenő sugara töretlenül halad, ezért a fókuszsíkban a képpont a tengelytől $y = f_1\cdot\operatorname{tg}\varepsilon$ távolságra van. Az okulár mögül ezt a pontot $\operatorname{tg}\varepsilon' = y/f_2$ szögben látjuk (4. ábra). A szögnagyítás:</p>
+<div class="box law" data-title="A távcső szögnagyítása">
+$$\Gamma = \frac{\operatorname{tg}\varepsilon'}{\operatorname{tg}\varepsilon} = \frac{f_1}{|f_2|}.$$
+<p>A Kepler-távcső hossza $f_1 + f_2$, a képe fordított. A Galilei-távcső okulárja szórólencse ($f_2 \lt 0$), hossza $f_1 - |f_2|$, a képe egyenes állású.</p>
+</div>
+
+<h3>A Galilei-távcső</h3>
+<p>Galilei 1609-ben szórólencsét használt okulárként, és az objektív és annak fókuszpontja <em>közé</em> tette, a fókuszponttól $|f_2|$-re. Az objektívből kilépő összetartó sugarak még a képpont elérése előtt az okulárra esnek: a képpont az okulár látszólagos tárgya, és éppen a (túloldali) fókuszsíkjában van, ezért a sugarak itt is párhuzamosan lépnek ki. A számolás ugyanaz, mint fent, csak a kilépő nyaláb a másik irányba dől: a kép <strong>egyenes állású</strong>. Ilyen a színházi látcső: rövid, és nem fordít.</p>
+
+<figure class="fig" id="f-tavcso"><figcaption>4. ábra. A Kepler- és a Galilei-távcső ($f_1 = 8\unit{cm}$; a távoli tárgy egy pontjából $\varepsilon = 5^\circ$-os szögben érkező párhuzamos nyaláb). A lila pont a fókuszsíkbeli képpont; a Galilei-távcsőben a sugarak ezt nem érik el (szaggatott vonal). Nézd meg, merre dől a kilépő nyaláb a két típusnál, és hogyan változik az $\varepsilon'$ az okulár fókusztávolságával!</figcaption></figure>
+<script>
+Fig.make('#f-tavcso', { alt: 'A Kepler- és a Galilei-távcső sugármenete', x: [-3.6, 14.6], y: [-3.05, 3.15], width: 600,
+  params: { g: { min: 0, max: 1, value: 0, step: 1, label: '\\text{típus}', format: v => v ? 'Galilei' : 'Kepler' },
+            f2: { min: 1, max: 3, value: 2, step: 0.25, label: '|f_2|', unit: 'cm', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const V = Fig.V, D = Math.PI / 180, f1 = 8, te = Math.tan(5 * D), gal = p.g === 1, F2 = gal ? -p.f2 : p.f2, x2 = f1 + F2;
+  const box = [f.x0, f.x1, -2.4, f.y1], Y = [f1, -f1 * te], xs = -3.5, xe = f.x1 + 10;
+  f.axis(0);
+  f.lens(0, 1.35);
+  f.lens(x2, 1.35, { type: gal ? 'diverging' : 'converging' });
+  let vtx = null, sOut = 0;
+  [0.8, 0, -0.8].forEach((y1, i) => {
+    const r = LR.thin([xs, y1 - te * (xs - 0)], -te, [{ x: 0, f: f1 }, { x: x2, f: F2 }]);
+    LR.seg(f, r.pts[0], r.pts[1], { color: 'orange', box, arrows: i !== 1 });
+    LR.seg(f, r.pts[1], r.pts[2], { color: 'orange', box, arrows: false });
+    LR.seg(f, r.pts[2], [xe, r.pts[2][1] + r.s * (xe - x2)], { color: 'orange', box });
+    if (gal) LR.seg(f, r.pts[2], Y, { color: 'orange', dash: true, opacity: 0.5, box });
+    if (i === 1) { vtx = r.pts[2]; sOut = r.s; }
+  });
+  LR.pt(f, [f1, 0], gal ? "F_1'" : "F_1' = F_2", 'n');
+  // szögek
+  f.angle([0, 0], [-1, 0], [-1, te], { r: 2.4, color: 'purple' });
+  f.text([-2.45, 0.1], '\\varepsilon', { anchor: 'w', color: 'purple', size: 14, bg: true });
+  f.line(vtx, [vtx[0] + 2.6, vtx[1]], { color: 'muted', width: 1.1, dash: '4 3' });
+  f.angle(vtx, [vtx[0] + 1, vtx[1]], V.add(vtx, [1, sOut]), { r: 1.5, color: 'purple' });
+  const am = Math.atan(sOut) / 2;
+  f.text(V.add(vtx, [1.6 * Math.cos(am), 1.6 * Math.sin(am)]), "\\varepsilon'", { anchor: 'e', offset: 2, color: 'purple', size: 14, bg: true });
+  // a fókuszsíkbeli képpont a felirat után, hogy mindig felül legyen
+  f.point(Y, { r: 4, color: 'purple' });
+  f.text([0, -1.35], '\\text{objektív}', { anchor: 's', size: 13, color: 'blue', offset: 12 });
+  f.text([x2, -1.35], '\\text{okulár}', { anchor: 's', size: 13, color: 'blue', offset: 12 });
+  f.dim([0, -2.75], [x2, -2.75], gal ? 'f_1 - |f_2|' : 'f_1 + f_2', { offset: 0, bg: true });
+  const ep = Math.atan(Math.abs(sOut)) / D;
+  f.text([f.x0 + 0.1, 2.6], '\\Gamma = f_1/|f_2| = ' + Fig.hu(f1 / p.f2, 2), { anchor: 'e', offset: 0, size: 14 });
+  f.text([f.x0 + 0.1, 1.9], "\\varepsilon = 5^\\circ,\\ \\varepsilon' = " + Fig.hu(ep, 1) + '^\\circ\\text{: a kép ' + (gal ? 'egyenes állású' : 'fordított') + '}', { anchor: 'e', offset: 0, size: 14, color: 'purple' });
+});
+</script>
+
+<div class="box example" data-title="A Hold a távcsőben">
+<p>Egy Kepler-távcső objektívjének fókusztávolsága $f_1 = 100\unit{cm}$, az okuláré $f_2 = 2{,}5\unit{cm}$. Mekkora a nagyítás és a távcső hossza? Mekkorának látszik benne a szabad szemmel $0{,}52^\circ$-os Hold?</p>
+<p>$\Gamma = 100/2{,}5 = 40$, a hossz $f_1 + f_2 = 102{,}5\unit{cm}$. A Hold képe az objektív fókuszsíkjában $f_1\cdot\operatorname{tg}0{,}52^\circ = 100\unit{cm}\cdot 0{,}0091 = 0{,}91\unit{cm}$-es – kisebb, mint a valódi Hold, de az okulárral $2{,}5\unit{cm}$-ről nézzük. A Hold két széle a tengely két oldalán $0{,}26^\circ$-ra látszik; ezek tangense $40$-szeresére nő:</p>
+$$\begin{aligned}\operatorname{tg}\frac{\varepsilon'}{2} &amp;= 40\cdot\operatorname{tg}0{,}26^\circ = 0{,}182,\\ \varepsilon' &amp;= 20{,}6^\circ.\end{aligned}$$
+<p>(A kis szögű közelítés $40\cdot 0{,}52^\circ = 20{,}8^\circ$-ot adna – $20^\circ$ körül a tangens már kicsit eltér a szögtől.)</p>
+</div>
+<p>A Kepler-távcső fordított képe a csillagászatban nem zavar. A földi távcsövekben és a kézi távcsövekben (binokulárokban) két, teljes visszaverődéssel működő <a href="../L1/L1-opt-02-fenytores-szinek.html">derékszögű prizma</a> fordítja vissza a képet, és közben a fény útját is „összehajtja”, így a cső rövidebb. A nagy objektív másik előnye, hogy több fényt gyűjt: a $10\unit{cm}$ átmérőjű objektív az $5\unit{mm}$-es pupillánál $(100/5)^2 = 400$-szor több fényt gyűjt, ezért halvány csillagok is láthatóvá válnak.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A szem alkalmazkodása és a szemüveg</h2>
+<p>Az egyszerűsített szemmodellben a szaruhártya és a szemlencse együtt egyetlen gyűjtőlencse, amelytől állandó, kb. $l = 2\unit{cm}$-re van az ideghártya. Hogy különböző távolságú tárgyak képe is az ideghártyára essen, a szem a lencse törőképességét változtatja: ez az <strong>alkalmazkodás</strong> (akkomodáció), amelyet az <a href="../L1/L1-opt-03-lencsek-szem.html">L1-ben</a> minőségileg már megismertünk.</p>
+<ul>
+  <li>A <strong>távolpont</strong> az a legnagyobb távolság, amelyre a szem ellazult állapotban élesen lát; az ép szemnél ez végtelen. Ekkor a leképezési törvényből $D_\text{min} = \dfrac{1}{l} + \dfrac{1}{t_\text{táv}}$, az ép szemnél $1/l = 50$ dioptria. (A valódi szemben a lencse mögött nem levegő, hanem folyadék van, ezért a valódi törőképesség kb. 60 dioptria, ahogy az <a href="../L2/L2-opt-01-geometriai-optika.html">L2-ben</a> láttuk; a modell a különbségeket, például a $\Delta D$-t, helyesen adja.)</li>
+  <li>A <strong>közelpont</strong> a legkisebb távolság, ahová a szem még élesre tud állni (a legerősebb alkalmazkodásnál): $D_\text{max} = \dfrac{1}{l} + \dfrac{1}{t_\text{közel}}$.</li>
+</ul>
+<div class="box def" data-title="Alkalmazkodóképesség">
+<p>A szem törőképességének legnagyobb változása:</p>
+$$\Delta D = D_\text{max} - D_\text{min} = \frac{1}{t_\text{közel}} - \frac{1}{t_\text{táv}}.$$
+<p>Az $1/l$ kiesik: az alkalmazkodóképesség csak a közel- és a távolponttól függ, a szem méretétől nem.</p>
+</div>
+<p>A szemlencse az életkorral merevebb lesz. Egy 10 éves gyerek közelpontja kb. $7\unit{cm}$ ($\Delta D \approx 14$ dioptria), egy 45 évesé kb. $25\unit{cm}$ (4 dioptria), egy 60 évesé $1\unit{m}$ körül (1 dioptria). Ez az <strong>öregszeműség</strong>: a távolba élesen lát, de olvasni már csak karnyújtásnyiról tud.</p>
+
+<h3>A szemhibák korrekciója</h3>
+<p>A szemüveg és a szem együtt kétlencsés rendszer: a szemüveg a tárgyról képet alkot, és ezt a képet (mint tárgyat) nézi a szem. A szemüveget tehát úgy tervezzük, hogy <strong>a tárgy képe a szem tartományába</strong> – a közel- és a távolpont közé – essen.</p>
+<ul>
+  <li><strong>Rövidlátás:</strong> a szem túl erős (vagy a szemgolyó túl hosszú), a távolpont véges. A végtelen távoli tárgy képét a távolpontba kell vinni: szórólencse kell, $k = -t_\text{táv}$, azaz $D = -1/t_\text{táv}$.</li>
+  <li><strong>Távollátás:</strong> a szem túl gyenge: ellazult állapotban még a párhuzamos sugarakat is az ideghártya mögé gyűjtené, így már a távoli tárgyakhoz is alkalmazkodnia kell, és a közelpontja messze van. Gyűjtőlencse kell.</li>
+  <li><strong>Öregszeműség:</strong> a távolpont jó, a közelpont messze került. Olvasáshoz gyűjtőlencse kell, amely a $25\unit{cm}$-re tartott szövegről a közelpontban alkot látszólagos képet.</li>
+</ul>
+<p>A szemüveg a szemtől kb. $e = 1{,}5$–$2\unit{cm}$-re van. Az L2-ben ezt elhanyagoltuk; pontosabb számításnál a távolságokat a <strong>szemüvegtől</strong> kell mérni – ahogy a két lencsénél a második tárgytávolságát is a második lencsétől mértük (5. ábra).</p>
+
+<figure class="fig" id="f-szemuveg" data-states='[{"e":0},{"e":0.5}]'><figcaption>5. ábra. A rövidlátó szem (távolpontja $t_\text{táv} = 42\unit{cm}$) és a szórólencse együtt kétlencsés rendszer. A végtelen távoli tárgy párhuzamos sugarait a szórólencse úgy teszi széttartóvá, mintha a távolpontból jönnének (szaggatott meghosszabbítások); ezt a látszólagos képet a szem ellazult állapotban élesen az ideghártyára (piros ív) gyűjti. A képtávolságot a lencsétől kell mérni: $k = -(t_\text{táv} - e)$. Állítsd a lencse és a szem $e$ távolságát ($e = 0$: kontaktlencse)! (Nem méretarányos: az $e$ távolságot eltúloztuk.)</figcaption></figure>
+<script>
+Fig.make('#f-szemuveg', { alt: 'Szemüveg vagy kontaktlencse a rövidlátó szem előtt', x: [-9.7, 2.5], y: [-1.95, 2.15], width: 560,
+  params: { e: { min: 0, max: 2, value: 2, step: 0.5, label: 'e', unit: 'cm', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  // ábra-egységben: a szemlencse x = 0-nál, az ideghártya l-nél, a távolpont P-nél (nem méretarányos)
+  const P = 7, l = 1.8, xg = -0.22 - 0.6 * p.e, fg = -(P + xg), fe = 1 / (1 / P + 1 / l), tt = 42;
+  f.axis(0);
+  f.circle([0.8, 0], 1.0, { color: 'muted', width: 1.5 });
+  f.arc([0.8, 0], 1.0, -38, 38, { color: 'red', width: 3.5 });
+  f.lens(0, 0.55);
+  f.lens(xg, 0.6, { type: 'diverging' });
+  f.text([0.8, -1.0], '\\text{szem}', { anchor: 's', size: 13, color: 'muted' });
+  f.text([xg, 0.6], p.e > 0 ? '\\text{szemüveg}' : '\\text{kontaktlencse}', { anchor: 'n', size: 13, color: 'blue', offset: 12 });
+  for (const h of [0.45, 0, -0.45]) {
+    const r = LR.thin([f.x0, h], 0, [{ x: xg, f: fg }, { x: 0, f: fe }]);
+    f.ray([r.pts[0], r.pts[1]], { color: 'orange' });
+    f.ray([r.pts[1], r.pts[2]], { color: 'orange', arrows: false });
+    f.ray([r.pts[2], [l, r.pts[2][1] + r.s * l]], { color: 'orange', arrows: false });
+    if (h) LR.seg(f, r.pts[1], [-P, 0], { color: 'orange', dash: true, opacity: 0.8 });
+  }
+  f.point([-P, 0], { r: 3.5, color: 'purple' });
+  f.text([-P, 0], '\\text{távolpont}', { anchor: 'w', offset: 6, size: 13, color: 'purple', bg: true });
+  f.dim([-P, -1.05], [xg, -1.05], 't_\\text{táv} - e', { offset: 0, labelAt: 'c' });
+  f.dim([-P, -1.6], [0, -1.6], 't_\\text{táv}', { offset: 0, labelAt: 'c' });
+  // kijelzés (valódi értékekkel)
+  const k = -(tt - p.e), D = 100 / k;
+  f.text([f.x0 + 0.1, 1.85], (p.e > 0 ? 'e = ' + Fig.hu(p.e, 1) + '\\unit{cm}' : 'e = 0') + '\\text{:}\\quad k = -(t_\\text{táv} - e) = ' + Fig.hu(k, 1) + '\\unit{cm}', { anchor: 'e', offset: 0, size: 14 });
+  f.text([f.x0 + 0.1, 1.2], 'D = 1/k = ' + Fig.hu(D, 2) + '\\ \\text{dioptria}', { anchor: 'e', offset: 0, size: 14, color: 'blue' });
+});
+</script>
+
+<div class="box example" data-title="Szemüveg és kontaktlencse">
+<p>Egy rövidlátó szem távolpontja $42\unit{cm}$. Hány dioptriás a szemtől $2{,}0\unit{cm}$-re levő szemüveg, és hány dioptriás a (szemen fekvő) kontaktlencse, amellyel a végtelen távoli tárgyat élesen látja?</p>
+<p><strong>Szemüveg:</strong> a távoli tárgy ($1/t \approx 0$) képének a távolpontban kell lennie, amely a szemüvegtől $42 - 2{,}0 = 40\unit{cm}$-re van, a tárgy felőli oldalon: $k = -0{,}40\unit{m}$, így</p>
+$$D = \frac{1}{-0{,}40\unit{m}} = -2{,}5\ \text{dioptria}.$$
+<p><strong>Kontaktlencse:</strong> $k = -0{,}42\unit{m}$, $D = -2{,}38 \approx -2{,}4$ dioptria.</p>
+<p>A különbség gyenge szemüvegnél kicsi, erős szemüvegnél viszont jelentős: a $-8$ dioptriás szemüveg ($f = -12{,}5\unit{cm}$) távolpontja a szemtől $12{,}5 + 2{,}0 = 14{,}5\unit{cm}$-re van, ehhez $-1/0{,}145\unit{m} \approx -6{,}9$ dioptriás kontaktlencse kell – kb. 1 dioptria az eltérés. Ezért kell a kontaktlencsét külön felírni.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Diszperzió és a prizma</h2>
+<p>A törésmutató kissé függ a fény hullámhosszától: ez a <strong>diszperzió</strong> (színszórás). Az átlátszó anyagokban a rövidebb hullámhosszú fényre nagyobb a törésmutató, így az ibolyát töri meg a legjobban, a vöröset a legkevésbé – ezért bontja színekre a <a href="../L1/L1-opt-02-fenytores-szinek.html">prizma</a> a fehér fényt. (A szín és a hullámhossz kapcsolatát az <a href="../L2/L2-opt-02-feny-hullamtermeszete.html">L2-ben</a> láttuk; a hullámhosszakat vákuumban adjuk meg.)</p>
+<table>
+<tr><th>szín (vákuumbeli $\lambda$)</th><th>koronaüveg</th><th>víz</th></tr>
+<tr><td>vörös (656 nm)</td><td>1,514</td><td>1,331</td></tr>
+<tr><td>sárga (589 nm)</td><td>1,517</td><td>1,333</td></tr>
+<tr><td>kék (486 nm)</td><td>1,522</td><td>1,337</td></tr>
+<tr><td>ibolya (405 nm)</td><td>1,530</td><td>1,343</td></tr>
+</table>
+
+<h3>A prizma eltérítése</h3>
+<p>A prizma két sík lapja $\varphi$ szöget zár be: ez a <strong>törőszög</strong>. A fény az első lapon $\alpha_1$ beesési szöggel érkezik, $\beta_1$ törési szöggel lép be, a második lapot belülről $\beta_2$ szögben éri, és $\alpha_2$ szögben lép ki (6. ábra).</p>
+<ul>
+  <li><strong>Törések:</strong> $\sin\alpha_1 = n\sin\beta_1$ és $n\sin\beta_2 = \sin\alpha_2$.</li>
+  <li><strong>Geometria:</strong> a két lap beesési merőlegese és a két lap egy négyszöget zár közre, amelynek két szöge derékszög, így a merőlegesek szöge $180^\circ - \varphi$. A merőlegesek és a prizmabeli sugár alkotta háromszög szögeinek összegéből $\beta_1 + \beta_2 = \varphi$.</li>
+  <li><strong>Eltérítés:</strong> az első lapon a sugár $\alpha_1 - \beta_1$, a másodikon $\alpha_2 - \beta_2$ szöggel fordul el, mindkétszer a prizma alapja felé. Összesen</li>
+</ul>
+$$\delta = (\alpha_1 - \beta_1) + (\alpha_2 - \beta_2) = \alpha_1 + \alpha_2 - \varphi.$$
+
+<figure class="fig" id="f-prizma"><figcaption>6. ábra. Fénysugár egy $\varphi = 60^\circ$-os, $n = 1{,}50$ törésmutatójú prizmán. A fekete szaggatott vonalak a beesési merőlegesek. A kilépő sugár egy pontjából szürke szaggatott vonal mutatja a beeső sugár eredeti irányát: a kettő szöge a $\delta$ eltérítés. Állítsd a beesési szöget, és keresd meg, mikor a legkisebb az eltérítés!</figcaption></figure>
+<script>
+Fig.make('#f-prizma', { alt: 'Fénysugár útja a prizmán, az eltérítés szöge', x: [-7.5, 7.5], y: [-2.8, 3.7], width: 560, share: 'prizma',
+  params: { a: { min: 30, max: 85, value: 40, step: 1, label: '\\alpha_1', unit: '°' } } }, (f, p) => {
+  const V = Fig.V, D = Math.PI / 180, n = 1.5, w = 2.3, yb = -1.5;
+  const A = [0, yb + w * Math.sqrt(3)], B = [-w, yb], C = [w, yb], poly = [A, C, B];
+  f.polygon(poly, { fill: 'blue', fillOpacity: 0.13, color: 'blue', width: 1.7 });
+  const M = V.lerp(B, A, 0.5), outL = [-Math.sin(60 * D), Math.cos(60 * D)], outR = [Math.sin(60 * D), Math.cos(60 * D)];
+  const din = V.polar(1, -30 + p.a);
+  const r = LR.trace(V.sub(M, V.mul(din, 8)), din, poly, n);
+  const Q = r.pts[2], dout = r.d;
+  const box = [f.x0, f.x1, f.y0, f.y1];
+  LR.seg(f, r.pts[0], M, { color: 'orange', width: 2.2, box });
+  f.ray([M, Q], { width: 2.2 });
+  LR.seg(f, Q, V.add(Q, V.mul(dout, 12)), { color: 'orange', width: 2.2, box });
+  // merőlegesek
+  for (const [P0, nn] of [[M, outL], [Q, outR]]) f.line(V.sub(P0, V.mul(nn, 1.0)), V.add(P0, V.mul(nn, 1.4)), { color: 'fg', width: 1.1, dash: '4 3' });
+  // az eltérítés szöge
+  // a kilépő sugár egy pontjából: az eredeti (beeső) irány szaggatottan, köztük az eltérítés szöge
+  const S = V.add(Q, V.mul(dout, 2.1));
+  f.line(S, V.add(S, V.mul(din, 2.0)), { color: 'muted', width: 1.2, dash: '5 4' });
+  f.angle(S, V.add(S, din), V.add(S, dout), { r: 1.3, color: 'red' });
+  const mid = V.norm(V.add(din, dout));
+  f.text(V.add(S, V.mul(mid, 1.6)), '\\delta', { anchor: 'c', color: 'red', size: 14, bg: true });
+  f.angle(M, V.add(M, outL), V.sub(M, din), { r: 0.75, color: 'purple', label: '\\alpha_1' });
+  f.angle(Q, V.add(Q, outR), V.add(Q, dout), { r: 0.75, color: 'purple', label: '\\alpha_2' });
+  f.angle(A, B, C, { r: 0.6, color: 'blue' });
+  f.text([A[0], A[1] - 0.95], '\\varphi', { anchor: 'c', color: 'blue', size: 13 });
+  // kijelzés
+  const ang = v => Math.atan2(v[1], v[0]) / D;
+  const dl = ang(din) - ang(dout), a2 = dl + 60 - p.a, b1 = Math.asin(Math.sin(p.a * D) / n) / D;
+  const L = ['\\alpha_1 = ' + p.a + '^\\circ,\\quad \\beta_1 = ' + Fig.hu(b1, 1) + '^\\circ',
+    '\\beta_2 = \\varphi - \\beta_1 = ' + Fig.hu(60 - b1, 1) + '^\\circ,\\quad \\alpha_2 = ' + Fig.hu(a2, 1) + '^\\circ',
+    '\\delta = \\alpha_1 + \\alpha_2 - \\varphi = ' + Fig.hu(dl, 1) + '^\\circ'];
+  L.forEach((l, i) => f.text([f.x0 + 0.15, 3.38 - 0.72 * i], l, { anchor: 'e', offset: 0, size: 14, color: i === 2 ? 'red' : 'fg' }));
+});
+</script>
+
+<figure class="fig" id="f-delta"><figcaption>7. ábra. Az eltérítés a beesési szög függvényében (ugyanaz a prizma; a piros pont a 6. ábra csúszkájának állása). A görbének $\alpha_1 = 48{,}6^\circ$-nál minimuma van: ekkor a sugár szimmetrikusan halad át, $\delta_\text{min} = 37{,}2^\circ$.</figcaption></figure>
+<script>
+Fig.make('#f-delta', { alt: 'Az eltérítés a beesési szög függvényében', x: [20, 94], y: [26.5, 61.5], width: 460, height: 300, share: 'prizma' }, (f, p) => {
+  const D = Math.PI / 180, n = 1.5;
+  const dev = a => { const b1 = Math.asin(Math.sin(a * D) / n), s = n * Math.sin(60 * D - b1); return s > 1 ? null : a + Math.asin(s) / D - 60; };
+  f.axes({ origin: [25, 30], xrange: [25, 91], yrange: [30, 59], xticks: [30, 40, 50, 60, 70, 80, 90], yticks: [35, 40, 45, 50, 55],
+    grid: true, originLabel: false, xlabel: '\\alpha_1\\ (^\\circ)', ylabel: '\\delta\\ (^\\circ)' });
+  const am = Math.asin(n * Math.sin(30 * D)) / D, dm = 2 * am - 60;
+  f.line([25, dm], [am, dm], { color: 'muted', width: 1.2, dash: '5 4' });
+  f.line([am, 30], [am, dm], { color: 'muted', width: 1.2, dash: '5 4' });
+  f.plot(dev, { domain: [27.93, 90], color: 'orange' });
+  f.text([am + 0.8, dm], '\\delta_\\text{min} = ' + Fig.hu(dm, 1) + '^\\circ', { anchor: 'se', size: 13, offset: 6 });
+  f.point([p.a, dev(p.a)], { r: 5, color: 'red' });
+});
+</script>
+
+<h3>A legkisebb eltérítés</h3>
+<p>A 7. ábra szerint az eltérítésnek minimuma van, mégpedig akkor, amikor a sugár a prizmában <strong>szimmetrikusan</strong> halad ($\alpha_1 = \alpha_2$, $\beta_1 = \beta_2 = \varphi/2$; egyenlő szárú prizmánál a sugár párhuzamos az alappal). Ezt a fény útjának megfordíthatósága magyarázza: ha az $\alpha_1$ beesési szöghöz $\alpha_2$ kilépési szög tartozik, akkor az $\alpha_2$ szögben beeső sugár $\alpha_1$ szögben lép ki, ugyanakkora eltérítéssel. A görbén minden eltérítési érték két beesési szögnél fordul elő ($\alpha_1$-nél és $\alpha_2$-nél); az egyetlen minimumhely csak az lehet, ahol ez a két szög egybeesik.</p>
+<p>A szimmetrikus helyzetben $\beta_1 = \varphi/2$ és $\alpha_1 = (\delta_\text{min} + \varphi)/2$, így a törési törvényből:</p>
+<div class="box law" data-title="Legkisebb eltérítés">
+$$n = \frac{\sin\dfrac{\delta_\text{min} + \varphi}{2}}{\sin\dfrac{\varphi}{2}}.$$
+<p>A legkisebb eltérítést pontosan lehet mérni (a prizmát forgatva a kilépő sugár egy helyen „megfordul”), ezért a törésmutatót így határozzák meg legpontosabban.</p>
+</div>
+<p><strong>Vékony prizma.</strong> Ha a törőszög kicsi, és a fény közel merőlegesen esik be, minden szög kicsi, és a $\sin x \approx x$ <a href="L3-mat-04-trigonometria-kozelitesek.html">közelítéssel</a> $\alpha_1 \approx n\beta_1$, $\alpha_2 \approx n\beta_2$. Így</p>
+$$\delta = \alpha_1 + \alpha_2 - \varphi \approx n(\beta_1 + \beta_2) - \varphi = (n - 1)\cdot\varphi,$$
+<p>a beesési szögtől függetlenül. Egy $5^\circ$-os, $n = 1{,}5$-es prizma $2{,}5^\circ$-kal térít el. (A szemüvegben a kancsalság korrekciójára ilyen prizmát csiszolnak.)</p>
+
+<div class="box example" data-title="Mennyire bontja színekre a prizma a fényt?">
+<p>Egy $60^\circ$-os koronaüveg prizmán mekkora a vörös és az ibolya fény legkisebb eltérítése?</p>
+<p>Vörösre:</p>
+$$\begin{aligned}\sin\frac{\delta_\text{v} + 60^\circ}{2} &amp;= 1{,}514\cdot\sin 30^\circ = 0{,}757,\\ \frac{\delta_\text{v} + 60^\circ}{2} &amp;= 49{,}2^\circ,\\ \delta_\text{vörös} &amp;= 38{,}4^\circ.\end{aligned}$$
+<p>Ibolyára ugyanígy a szinusz $1{,}530\cdot 0{,}5 = 0{,}765$, a szög $49{,}9^\circ$, és $\delta_\text{ibolya} = 39{,}8^\circ$.</p>
+<p>A színkép szélessége tehát csak kb. $1{,}4^\circ$, miközben a teljes eltérítés majdnem $40^\circ$: a diszperzió kicsi hatás a töréshez képest. Spektroszkópban ezért hosszú úton (távcsővel) figyelik meg a kilépő fényt.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A szivárvány</h2>
+<p>A napfény az esőcseppbe belépve megtörik, a csepp hátsó falán visszaverődik, majd kilépéskor újra megtörik (<a href="../L1/L1-opt-02-fenytores-szinek.html">L1</a>). Ha a cseppbe $\alpha$ beesési szöggel lép a fény, és $\beta$ a törési szög, a sugár elfordulásai: belépéskor $\alpha - \beta$, a visszaverődésnél $180^\circ - 2\beta$ (a csepp belsejében minden beesési szög $\beta$, mert a cseppbeli húr és a két végpontjába húzott két gömbsugár – a csepp sugara – egyenlő szárú háromszöget alkot), kilépéskor ismét $\alpha - \beta$. A beérkező napfény irányától tehát a kilépő fény</p>
+$$\theta = 180^\circ - \big(2(\alpha - \beta) + 180^\circ - 2\beta\big) = 4\beta - 2\alpha$$
+<p>szöggel tér el visszafelé (8. ábra). Számoljuk ki különböző beesési szögekre (vízre, vörös és ibolya fénnyel):</p>
+<table class="compact">
+<tr><th>$\alpha$</th><th>$\theta_\text{vörös}$</th><th>$\theta_\text{ibolya}$</th></tr>
+<tr><td>20°</td><td>19,6°</td><td>19,0°</td></tr>
+<tr><td>40°</td><td>35,5°</td><td>34,4°</td></tr>
+<tr><td>50°</td><td>40,5°</td><td>39,1°</td></tr>
+<tr><td>55°</td><td>41,9°</td><td>40,3°</td></tr>
+<tr><td>60°</td><td>42,4°</td><td>40,6°</td></tr>
+<tr><td>65°</td><td>41,7°</td><td>39,8°</td></tr>
+<tr><td>70°</td><td>39,6°</td><td>37,6°</td></tr>
+<tr><td>80°</td><td>30,9°</td><td>28,7°</td></tr>
+</table>
+<p>A $\theta$-nak $\alpha \approx 60^\circ$ körül maximuma van: ez a csepp <strong>legkisebb eltérítése</strong> (az eltérítés $180^\circ - \theta$). A maximum közelében $\theta$ alig változik: a vörös fényből az $\alpha = 50^\circ$ és $70^\circ$ közötti sugarak mind $39{,}6^\circ$ és $42{,}4^\circ$ között lépnek ki. Ebbe az irányba tehát sok sugár „torlódik”: a $42^\circ$-os irányban a csepp feltűnően fényes. A vörös fény maximuma $42{,}4^\circ$, az ibolyáé $40{,}6^\circ$, ezért a szivárvány íve kívül vörös, belül ibolya, és kb. $2^\circ$ széles.</p>
+
+<figure class="fig" id="f-csepp" data-states='[{"b":0.86}]'><figcaption>8. ábra. A napfény útja egy esőcseppben (a csepp erősen felnagyítva). A vörös és az ibolya fény a cseppben csak alig láthatóan válik szét (kilépéskor is csak kb. $1$–$2^\circ$-kal); $\theta$ a kilépő vörös fény és a napfénnyel ellentétes irány (szaggatott) szöge. Állítsd a sugár $h$ magasságát a csepp $R$ sugarához képest! A $h/R \approx 0{,}86$ közelében a kilépési szög a legnagyobb, és ott alig változik.</figcaption></figure>
+<script>
+Fig.make('#f-csepp', { alt: 'A napfény útja egy esőcseppben', x: [-9.6, 4.1], y: [-6.0, 3.8], width: 540,
+  params: { b: { min: 0.1, max: 0.96, value: 0.7, step: 0.02, label: 'h/R', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const V = Fig.V, D = Math.PI / 180, R = 2.6, h = p.b * R, Cc = [0, 0];
+  f.circle(Cc, R, { color: 'blue', width: 1.6, fill: 'blue', fillOpacity: 0.12 });
+  const P1 = [-Math.sqrt(R * R - h * h), h];
+  f.ray([[f.x0, h], P1], { width: 2.2 });
+  const res = [];
+  for (const [n, col] of [[1.331, 'red'], [1.343, 'purple']]) {
+    const d1 = LR.refract([1, 0], V.mul(P1, 1 / R), 1 / n);
+    const P2 = LR.hitCircle(P1, d1, Cc, R, true);
+    const d2 = LR.reflect(d1, V.mul(P2, 1 / R));
+    const P3 = LR.hitCircle(P2, d2, Cc, R, true);
+    const d3 = LR.refract(d2, V.mul(P3, -1 / R), n);
+    f.ray([P1, P2, P3], { color: col, width: 1.6, arrows: false });
+    LR.seg(f, P3, V.add(P3, V.mul(d3, 14)), { color: col, width: 2 });
+    res.push({ P3, d3, th: Math.atan2(-d3[1], -d3[0]) / D });
+  }
+  const r0 = res[0];
+  f.line(r0.P3, V.add(r0.P3, [-3.4, 0]), { color: 'muted', width: 1.2, dash: '5 4' });
+  if (r0.th > 6) {
+    f.angle(r0.P3, V.add(r0.P3, [-1, 0]), V.add(r0.P3, r0.d3), { r: 2.2, color: 'red' });
+    const a = (180 + r0.th / 2) * D;
+    f.text(V.add(r0.P3, [2.6 * Math.cos(a), -2.6 * Math.sin(r0.th / 2 * D)]), '\\theta', { anchor: 'w', color: 'red', size: 14, bg: true });
+  }
+  f.text([f.x0 + 0.1, 3.4], '\\alpha = ' + Fig.hu(Math.asin(p.b) / D, 1) + '^\\circ\\text{:}\\quad \\theta_\\text{vörös} = ' + Fig.hu(res[0].th, 1) + '^\\circ,\\quad \\theta_\\text{ibolya} = ' + Fig.hu(res[1].th, 1) + '^\\circ', { anchor: 'e', offset: 0, size: 14 });
+  f.text([f.x0 + 0.1, h], '\\text{napfény}', { anchor: 'ne', offset: 4, size: 13, color: 'orange' });
+});
+</script>
+<p>A szivárványt háttal a Napnak, a napfénnyel ellentétes iránytól (a fejünk árnyékától) $42^\circ$-ra látjuk (9. ábra): minden olyan cseppből jut a szemünkbe vörös fény, amely ebben az irányban van – ezek egy kúppaláston helyezkednek el, ezért körív a szivárvány. A ritkábban látható, halványabb <strong>mellékszivárványt</strong> a cseppen belül kétszer visszavert fény hozza létre kb. $51^\circ$-nál, fordított színsorrenddel.</p>
+
+<figure class="fig" id="f-szivarvany"><figcaption>9. ábra. Honnan látjuk a szivárványt? A Nap a hátunk mögött van; a fejünkön átmenő napsugár meghosszabbítása a fejünk árnyékához mutat (szaggatott). Abból a cseppből, amely ettől az iránytól $42^\circ$-ra látszik, vörös fény jut a szemünkbe (az ibolya fénye fölöttünk halad el), abból, amely $40{,}6^\circ$-ra, ibolya (a vörös fénye alattunk megy el). Ezért a szivárvány kívül vörös, belül ibolya. (A két szög különbségét az ábrán eltúloztuk.)</figcaption></figure>
+<script>
+Fig.make('#f-szivarvany', { alt: 'A szivárvány megfigyelésének geometriája', x: [-2.6, 11.6], y: [-2.35, 5.4], width: 560 }, f => {
+  const V = Fig.V, D = Math.PI / 180, sun = 18, ds = [Math.cos(sun * D), -Math.sin(sun * D)], yg = -1.9;
+  const box = [f.x0, f.x1, yg, f.y1];
+  f.ground([f.x0, yg], [f.x1, yg]);
+  // megfigyelő (a szeme az origóban)
+  f.circle([-0.12, 0.02], 0.26, { color: 'fg', width: 1.6 });
+  f.line([-0.12, -0.24], [-0.12, -1.15], { color: 'fg', width: 1.8 });
+  f.line([-0.12, -1.15], [-0.42, yg], { color: 'fg', width: 1.8 });
+  f.line([-0.12, -1.15], [0.18, yg], { color: 'fg', width: 1.8 });
+  // a fejen átmenő napsugár és meghosszabbítása a fej árnyékáig
+  const tg = -yg / Math.sin(sun * D), Sh = V.mul(ds, tg);
+  LR.seg(f, V.mul(ds, -12), V.mul(ds, -0.3), { color: 'orange', opacity: 0.7, box: [f.x0, f.x1, f.y0, f.y1] });
+  f.line([0, 0], Sh, { color: 'gray', width: 1.4, dash: '6 4' });
+  f.point(Sh, { r: 3.5, color: 'fg' });
+  f.text(Sh, '\\text{a fej árnyéka}', { anchor: 'ne', size: 13, offset: 4 });
+  // két csepp: a vörös 42°-ban, az ibolya (eltúlozva) 38°-ban látszik az árnyék irányától
+  const drops = [{ a: 42, col: 'red', other: 38, ocol: 'purple', name: '\\text{vörös}' }, { a: 38, col: 'purple', other: 42, ocol: 'red', name: '\\text{ibolya}' }];
+  for (const dr of drops) {
+    const e = (dr.a - sun) * D, P = V.mul([Math.cos(e), Math.sin(e)], 10);
+    dr.P = P;
+    LR.seg(f, V.sub(P, V.mul(ds, 14)), P, { color: 'orange', opacity: 0.7, box: [f.x0, f.x1, f.y0, f.y1] });
+    f.ray([P, V.mul([Math.cos(e), Math.sin(e)], 0.35)], { color: dr.col, width: 1.8 });
+    // a csepp másik színe nem a szemünkbe jut
+    const e2 = (dr.other - sun) * D, d2 = [-Math.cos(e2), -Math.sin(e2)];
+    f.ray([P, V.add(P, V.mul(d2, 4.2))], { color: dr.ocol, width: 1.3, opacity: 0.6 });
+    f.circle(P, 0.2, { color: 'blue', width: 1.4, fill: 'blue', fillOpacity: 0.3 });
+    f.text(P, dr.name, { anchor: 'e', offset: 8, size: 13, color: dr.col });
+  }
+  f.angle([0, 0], Sh, drops[0].P, { r: 3.6, color: 'red' });
+  f.angle([0, 0], Sh, drops[1].P, { r: 2.3, color: 'purple' });
+  f.text([2.35, 0.02], '40{,}6^\\circ', { anchor: 'e', offset: 2, size: 13, color: 'purple', bg: true });
+  f.text([3.65, 0.2], '42^\\circ', { anchor: 'e', offset: 2, size: 13, color: 'red', bg: true });
+  f.text([-1.6, 0.52], '\\text{napfény}', { anchor: 'n', offset: 8, size: 13, color: 'orange' });
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Lencsehibák, rekesz, mélységélesség</h2>
+<p>A leképezési törvény csak a tengelyközeli sugarakra és egyetlen színre pontos. A valódi lencsék eltérései a <strong>lencsehibák</strong>; közülük a két legfontosabb a szférikus és a kromatikus hiba.</p>
+
+<h3>Szférikus hiba</h3>
+<p>A gömbfelületű lencse a széléhez közel áthaladó sugarakat erősebben töri, mint a tengelyközelieket: ezek a tengelyt a (tengelyközeli) fókuszpontnál közelebb, a lencséhez közelebb metszik. Ugyanezt láttuk a <a href="../L2/L2-opt-01-geometriai-optika.html">gömbtükörnél</a>. Egy pontszerű tárgy képe így nem pont, hanem kis folt. A hibát csökkenti a <strong>rekesz</strong>, egy átlátszatlan lemez kör alakú nyílással, amely a széli sugarakat kitakarja (10. ábra) – ennek ára, hogy kevesebb fény jut át. A drágább objektívekben nem gömb alakú (aszférikus) felületekkel és több lencse összeállításával javítják ki.</p>
+
+<h3>Kromatikus hiba</h3>
+<p>Az <a href="../L1/L1-opt-03-lencsek-szem.html">L1-ben</a> a gyűjtőlencsét vékony prizmák sorozataként képzeltük el. A tengelytől $h$ távolságban áthaladó, a tengellyel párhuzamos sugarat a lencse a fókuszpont felé téríti el, $\operatorname{tg}\delta = h/f$ szöggel; kis szögekre $\delta \approx h/f$. Ugyanott a lencse egy kis törőszögű prizmának felel meg, amely $\delta \approx (n - 1)\varphi$ szöggel térít el. A két kifejezés egyenlőségéből $f\cdot(n - 1) = h/\varphi$, ami csak a lencse alakjától függ. Ezért</p>
+$$\frac{f_\text{ibolya}}{f_\text{vörös}} = \frac{n_\text{vörös} - 1}{n_\text{ibolya} - 1}.$$
+<p>Egy koronaüveg lencse vörösre $20{,}0\unit{cm}$-es fókusztávolsága ibolyára $20{,}0\cdot 0{,}514/0{,}530 = 19{,}4\unit{cm}$: az ibolya fókusz $0{,}6\unit{cm}$-rel közelebb van. Fehér fénynél a kép széle ezért színes. A hibát az <strong>akromát</strong> javítja: egy koronaüveg gyűjtőlencse és egy gyengébb, de nagyobb diszperziójú flintüvegből készült szórólencse összeragasztva. A két lencse színszórása kioltja egymást, a gyűjtés megmarad. A tükrök visszaverődési törvénye nem függ a hullámhossztól, ezért a tükrös távcsöveknek nincs kromatikus hibájuk. Ezért (és mert a nagy tükör a hátoldalán alátámasztható, a nagy lencse viszont csak a szélén fogható meg, és vastag üvegén a fény egy része elnyelődik) a nagy csillagászati távcsövek tükrös távcsövek.</p>
+
+<figure class="fig" id="f-lencsehiba"><figcaption>10. ábra. Párhuzamos sugarak egy domború lencsén, a törési törvénnyel pontosan kiszámítva. Szférikus hiba: a széli sugarak a tengelyközeli $F$ fókuszpontnál közelebb metszik a tengelyt; a rekesz szűkítésével a folt kisebb lesz. Kromatikus hiba: az ibolya fény fókuszpontja közelebb van, mint a vörösé (a színek szétválását itt erősen eltúloztuk).</figcaption></figure>
+<script>
+Fig.make('#f-lencsehiba', { alt: 'Szférikus és kromatikus lencsehiba', x: [-3.3, 9.3], y: [-2.75, 2.75], width: 560,
+  params: { m: { min: 0, max: 1, value: 0, step: 1, label: '\\text{hiba}', format: v => v ? 'kromatikus' : 'szférikus' },
+            a: { min: 0.3, max: 1, value: 1, step: 0.1, label: '\\text{rekesz}', format: v => Math.round(v * 100) + ' %' } } }, (f, p) => {
+  const V = Fig.V, R = 5, H = 2, e0 = R - Math.sqrt(R * R - H * H) + 0.05, CL = [R - e0, 0], CR = [e0 - R, 0];
+  const lensPts = [];
+  for (let i = 0; i <= 40; i++) { const y = H - 2 * H * i / 40; lensPts.push([CL[0] - Math.sqrt(R * R - y * y), y]); }
+  for (let i = 0; i <= 40; i++) { const y = -H + 2 * H * i / 40; lensPts.push([CR[0] + Math.sqrt(R * R - y * y), y]); }
+  f.axis(0);
+  f.polygon(lensPts, { color: 'blue', width: 1.5, fill: 'blue', fillOpacity: 0.12 });
+  // sugár: x0-ból h magasan, törésmutató n → [belépés, kilépés, irány, tengelymetszés]
+  const tr = (h, n) => {
+    const P1 = [CL[0] - Math.sqrt(R * R - h * h), h];
+    const d1 = LR.refract([1, 0], V.mul(V.sub(P1, CL), 1 / R), 1 / n);
+    const P2 = LR.hitCircle(P1, d1, CR, R, true);
+    const d2 = LR.refract(d1, V.mul(V.sub(CR, P2), 1 / R), n);
+    return { P1, P2, d2, x: P2[0] - P2[1] * d2[0] / d2[1] };
+  };
+  const box = [f.x0, f.x1, -2.3, 2.3], xe = f.x1 + 5, xs = -3.2;
+  // rekesz
+  const ya = p.a * H;
+  if (p.a < 0.999) for (const sg of [1, -1]) f.rect([-1.0, sg > 0 ? ya + 0.05 : -H - 0.45], 0.22, H + 0.4 - ya, { fill: 'fg', color: 'fg', width: 1 });
+  const draw = (h, n, col) => {
+    const r = tr(h, n);
+    f.ray([[xs, h], r.P1], { color: p.m ? 'orange' : col, arrows: Math.abs(h) > 0.4 * H });
+    f.ray([r.P1, r.P2], { color: col, arrows: false });
+    LR.seg(f, r.P2, [xe, r.P2[1] + r.d2[1] / r.d2[0] * (xe - r.P2[0])], { color: col, box, arrows: false });
+    return r;
+  };
+  if (!p.m) {
+    let xm = 0;
+    for (const k of [0.25, 0.5, 0.75, 1]) for (const sg of [1, -1]) { const r = draw(sg * k * ya * 0.97, 1.5, 'orange'); if (k === 1) xm = r.x; }
+    const xF = tr(0.01, 1.5).x;
+    LR.pt(f, [xF, 0], 'F', 'n', { color: 'blue' });
+    f.point([xm, 0], { r: 4, color: 'red' });
+    f.text([f.x0 + 0.1, 2.5], '\\text{a legszélső sugarak a fókusztávolság } ' + Fig.hu(100 * (xF - xm) / xF, 0) + '\\%\\text{-ával közelebb metszenek}', { anchor: 'e', offset: 0, size: 13, color: 'red' });
+  } else {
+    for (const k of [0.45, 0.9]) for (const sg of [1, -1]) { draw(sg * k * ya * 0.6, 1.42, 'red'); draw(sg * k * ya * 0.6, 1.62, 'purple'); }
+    const xr = tr(0.01, 1.42).x, xv = tr(0.01, 1.62).x;
+    LR.pt(f, [xv, 0], 'F_\\text{ibolya}', 's', { color: 'purple' });
+    LR.pt(f, [xr, 0], 'F_\\text{vörös}', 'n', { color: 'red' });
+  }
+});
+</script>
+
+<h3>Rekesz és mélységélesség</h3>
+<p>A fényképezőgép egyszerre csak egy távolságra állítható élesre. Ha az érzékelő az $A$ tárgypont képének helyén van ($k_A$), egy közelebbi $B$ pont sugarai csak az érzékelő mögött, $k_B$-nél találkoznának, az érzékelőn ezért egy kis korongot világítanak meg (11. ábra). A hasonló háromszögekből a <strong>szórási kör</strong> átmérője, ha a rekesz nyílásának átmérője $a$:</p>
+$$u = a\cdot\frac{k_B - k_A}{k_B}.$$
+<p>Ha $u$ kisebb, mint amit a szem a fényképen észrevesz (a kisfilmes érzékelőn kb. $0{,}03\unit{mm}$), a pont élesnek látszik. Az a távolságtartomány, amelyben ez teljesül, a <strong>mélységélesség</strong>. A szórási kör a rekesszel arányos: <strong>szűkebb rekesz nagyobb mélységélességet</strong> ad.</p>
+
+<figure class="fig" id="f-melyseg"><figcaption>11. ábra. Az objektív az $A$ pontra van élesre állítva (képe az érzékelőn van). A közelebbi $B$ pont sugarai az érzékelő mögött találkoznának; az érzékelőn $u$ átmérőjű foltot világítanak meg (piros). Szűkítsd a rekeszt ($a$ a nyílás átmérője)! A folt arányosan kisebb lesz – de kevesebb fény jut át.</figcaption></figure>
+<script>
+Fig.make('#f-melyseg', { alt: 'Szórási kör a rekesz különböző nyílásánál', x: [-13.2, 7.6], y: [-2.45, 3.2], width: 600,
+  params: { a: { min: 0.4, max: 3, value: 2.4, step: 0.2, label: 'a', unit: 'egység', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const tA = 12, tB = 6, F = 3, kA = F * tA / (tA - F), kB = F * tB / (tB - F), h = p.a / 2;
+  f.axis(0);
+  f.lens(0, 1.7);
+  for (const sg of [1, -1]) if (h < 1.69) f.rect([-0.33, sg > 0 ? h + 0.03 : -2.0], 0.16, 2.0 - h - 0.03, { fill: 'fg', color: 'fg', width: 1 });
+  f.line([kA, -1.9], [kA, 1.9], { color: 'gray', width: 5 });
+  f.text([kA, 1.9], '\\text{érzékelő}', { anchor: 'n', size: 13, color: 'muted', offset: 6 });
+  for (const sg of [1, -1]) {
+    f.ray([[-tA, 0], [0, sg * h], [kA, 0]], { color: 'blue', width: 1.6, arrows: false });
+    const yS = sg * h * (1 - kA / kB);
+    f.ray([[-tB, 0], [0, sg * h], [kA, yS]], { color: 'red', width: 1.6, arrows: false });
+    f.line([kA, yS], [kB, 0], { color: 'red', width: 1.3, dash: '5 4', opacity: 0.6 });
+  }
+  const u = p.a * (kB - kA) / kB;
+  f.line([kA + 0.16, -u / 2], [kA + 0.16, u / 2], { color: 'red', width: 5 });
+  f.text([kA + 0.2, u / 2], 'u', { anchor: 'ne', offset: 3, color: 'red', bg: true });
+  f.dim([-0.75, -h], [-0.75, h], 'a', { offset: 0, labelAt: 'w', bg: true });
+  LR.pt(f, [-tA, 0], 'A', 'w', { color: 'blue', offset: 8 });
+  LR.pt(f, [-tB, 0], 'B', 'w', { color: 'red', offset: 8 });
+  f.point([kB, 0], { r: 3.5, color: 'red', hollow: true });
+  f.text([f.x0 + 0.15, 2.85], 'u = a\\cdot(k_B - k_A)/k_B = a\\cdot(6 - 4)/6 = ' + Fig.hu(u, 2) + '\\ \\text{egység}', { anchor: 'e', offset: 0, size: 14, color: 'red' });
+  f.text([f.x0 + 0.15, 2.0], '\\text{átjutó fény} \\sim a^2', { anchor: 'e', offset: 0, size: 14 });
+});
+</script>
+
+<p>A fényképezőgépeken a rekeszt a <strong>rekeszszámmal</strong> adják meg: ez a fókusztávolság és a nyílás átmérőjének hányadosa, $f/a$. Az „f/8” azt jelenti, hogy $a = f/8$. Az átjutó fény a nyílás területével, tehát $a^2$-tel arányos: f/8-ról f/16-ra váltva az átmérő a felére, a fény a negyedére csökken, négyszer hosszabb expozíció kell. Nagyon szűk rekesznél pedig az <a href="../L2/L2-opt-02-feny-hullamtermeszete.html">elhajlás</a> mossa el a képet. A szem is így működik: erős fényben szűk a pupilla, ezért élesebben látunk; a rövidlátó ember hunyorogva, a szemhéjak közti szűk résen át (ez rekeszként működik) élesebbnek látja a távoli tárgyakat.</p>
+
+<div class="box example" data-title="Csoportkép két sorban">
+<p>Egy $f = 50\unit{mm}$-es objektívet az $5{,}0\unit{m}$-re álló hátsó sorra állítunk élesre. Éles lesz-e a $3{,}0\unit{m}$-re álló első sor f/8 és f/16 rekesszel, ha a megengedett szórási kör $0{,}03\unit{mm}$?</p>
+<p>A képtávolságok (milliméterben):</p>
+$$\begin{aligned}k_A &amp;= \frac{50\cdot 5000}{4950} = 50{,}505,\\ k_B &amp;= \frac{50\cdot 3000}{2950} = 50{,}847,\end{aligned}$$
+<p>a különbség $0{,}342\unit{mm}$.</p>
+<p>f/8: $a = 6{,}25\unit{mm}$, és</p>
+$$u = 6{,}25\unit{mm}\cdot\frac{0{,}342}{50{,}85} = 0{,}042\unit{mm}:$$
+<p>kissé elmosódott.</p>
+<p>f/16: $a = 3{,}13\unit{mm}$, $u = 0{,}021\unit{mm}$: éles. Az ár: négyszer hosszabb expozíció.</p>
+</div>
+
+<div class="box warn" data-title="Gyakori tévedés">
+<p>„A rekesz szűkítése levágja a kép szélét.” Nem: a rekesz minden tárgypontból érkező fénykúpot szűkít, a kép minden pontja megmarad, csak halványabb lesz. Az objektív egy részét eltakaró ujj sem „lyukat” csinál a fényképen, hanem az egész képet kissé sötétíti.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Lencserendszer:</strong> az első kép a második lencse tárgya, $t_2 = L - k_1$ (ha negatív: látszólagos tárgy). $|N| = |N_1|\cdot|N_2|$; minden $N_i \gt 0$ lencse fordít. Hasznos: $N = f/(t - f)$.</li>
+  <li><strong>Szögnagyítás:</strong> $\Gamma = \operatorname{tg}\varepsilon/\operatorname{tg}\varepsilon_0$; kis tárgynál $\operatorname{tg}\varepsilon_0 = T/d$, $d = 25\unit{cm}$ a tisztánlátás távolsága.</li>
+  <li><strong>Nagyító:</strong> $\Gamma = d/f$ (ellazult szem), $d/f + 1$ (kép $d$-ben).</li>
+  <li><strong>Mikroszkóp:</strong> $\Gamma = \dfrac{\ell}{f_\text{ob}}\cdot\dfrac{d}{f_\text{ok}}$ ($\ell$ az optikai tubushossz); a kép fordított.</li>
+  <li><strong>Távcső:</strong> $\Gamma = f_1/|f_2|$. Kepler (két gyűjtőlencse, hossz $f_1 + f_2$): fordított kép; Galilei (szóró okulár, hossz $f_1 - |f_2|$): egyenes állású kép.</li>
+  <li><strong>Szem:</strong> alkalmazkodóképesség $\Delta D = 1/t_\text{közel} - 1/t_\text{táv}$. Rövidlátás: szórólencse, $D = -1/t_\text{táv}$ (a távolságot a szemüvegtől mérve); távollátás és öregszeműség: gyűjtőlencse.</li>
+  <li><strong>Diszperzió:</strong> a törésmutató a hullámhossztól függ (rövidebb hullámhosszra nagyobb).</li>
+  <li><strong>Prizma:</strong> $\beta_1 + \beta_2 = \varphi$, $\delta = \alpha_1 + \alpha_2 - \varphi$; legkisebb eltérítés szimmetrikus úton: $n = \sin\frac{\delta_\text{min} + \varphi}{2}\big/\sin\frac{\varphi}{2}$; vékony prizma: $\delta \approx (n - 1)\varphi$.</li>
+  <li><strong>Szivárvány:</strong> $\theta = 4\beta - 2\alpha$, maximuma vörösre $42{,}4^\circ$, ibolyára $40{,}6^\circ$.</li>
+  <li><strong>Lencsehibák:</strong> szférikus (a széli sugarak közelebb metszenek; rekesszel csökkenthető), kromatikus ($f(n - 1)$ állandó; akromáttal javítható). Szórási kör $u = a(k_B - k_A)/k_B$: szűkebb rekesz, nagyobb mélységélesség.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Bélyegnagyító">
+  <p>Egy nagyító fókusztávolsága $4{,}0\unit{cm}$. Mekkora a szögnagyítása a) ellazult szemmel nézve, b) ha a látszólagos kép a tisztánlátás távolságában van?</p>
+  <div class="check" data-answer="6.25" data-tol="1%" data-unit="" data-label="a)\ \Gamma ="></div>
+  <div class="check" data-answer="7.25" data-tol="1%" data-unit="" data-label="b)\ \Gamma ="></div>
+  <details class="solution"><p>a) $\Gamma = d/f = 25/4{,}0 = 6{,}25$. b) $\Gamma = d/f + 1 = 7{,}25$.</p></details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="2" data-title="Két gyűjtőlencse">
+  <p>Egy $f_1 = 10\unit{cm}$-es és egy $f_2 = 15\unit{cm}$-es gyűjtőlencse egymástól $40\unit{cm}$-re van. Az első lencse előtt $15\unit{cm}$-re $1{,}0\unit{cm}$ magas tárgy áll. a) Hol keletkezik a végső kép (a második lencsétől mérve, előjelesen)? b) Mekkora? c) Milyen a kép?</p>
+  <div class="check" data-answer="-30" data-tol="1%" data-unit="\mathrm{cm}" data-label="a)\ k_2 ="></div>
+  <div class="check" data-answer="6" data-tol="1%" data-unit="\mathrm{cm}" data-label="b)\ K_2 ="></div>
+  <p>c) A végső kép:</p>
+  <ul class="mc">
+    <li data-why="A $k_2 \lt 0$ látszólagos képet jelent.">valódi és egyenes állású</li>
+    <li data-why="A $k_2 \lt 0$ látszólagos képet jelent.">valódi és fordított</li>
+    <li data-why="Csak az első lencse fordít ($N_1 \gt 0$, $N_2 \lt 0$), ezért a kép fordított.">látszólagos és egyenes állású</li>
+    <li data-correct>látszólagos és fordított</li>
+  </ul>
+  <details class="hint"><p>$t_2 = L - k_1$. A második lencse tárgya a fókusztávolságán belül van – úgy működik, mint egy nagyító.</p></details>
+  <details class="solution"><p>Első lencse: $\dfrac{1}{k_1} = \dfrac{1}{10} - \dfrac{1}{15} = \dfrac{1}{30}$, $k_1 = 30\unit{cm}$, $N_1 = 2$.</p>
+  <p>Második lencse: $t_2 = 40 - 30 = 10\unit{cm}$,</p>
+  <div>$$\begin{aligned}\frac{1}{k_2} &amp;= \frac{1}{15} - \frac{1}{10} = \frac{2 - 3}{30},\\ k_2 &amp;= -30\unit{cm},\end{aligned}$$</div>
+  <p>$N_2 = -30/10 = -3$. A kép látszólagos, a második lencse előtt $30\unit{cm}$-re (azaz az első lencse mögött $10\unit{cm}$-re, a két lencse között). $|N| = 2\cdot 3 = 6$, $K_2 = 6{,}0\unit{cm}$. Az első lencse fordít, a második nem: a kép fordított. (Ez egy kicsi mikroszkóp: a második lencse nagyítóként nézi az első képét.)</p></details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Laboratóriumi mikroszkóp">
+  <p>Egy mikroszkóp objektívjének fókusztávolsága $5{,}0\unit{mm}$, az okuláré $20\unit{mm}$, az optikai tubushossz $160\unit{mm}$. a) Mekkora a szögnagyítás? b) Milyen messze van a tárgy az objektívtől, ha a végső képet ellazult szemmel nézzük?</p>
+  <div class="check" data-answer="400" data-tol="1%" data-unit="" data-label="a)\ \Gamma ="></div>
+  <div class="check" data-answer="5.156" data-tol="0.3%" data-unit="\mathrm{mm}" data-label="b)\ t_1 ="></div>
+  <details class="solution"><p>a) $N_\text{ob} = 160/5{,}0 = 32$, $\Gamma_\text{ok} = 250/20 = 12{,}5$, $\Gamma = 32\cdot 12{,}5 = 400$.</p>
+  <p>b) A közbülső kép az okulár fókuszpontjában van: $k_1 = 5{,}0 + 160 = 165\unit{mm}$. Ebből</p>
+  <div>$$\begin{aligned}t_1 &amp;= \frac{f_\text{ob}\,k_1}{k_1 - f_\text{ob}} = \frac{5{,}0\cdot 165}{160}\unit{mm}\\ &amp;= 5{,}156\unit{mm}.\end{aligned}$$</div></details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Csillagászati távcső">
+  <p>Egy Kepler-távcső objektívjének fókusztávolsága $80\unit{cm}$. a) Mekkora fókusztávolságú okulár kell a 32-szeres nagyításhoz? b) Milyen hosszú lesz a távcső? c) Mekkora szögben látszik benne a szabad szemmel $0{,}52^\circ$-os Hold?</p>
+  <div class="check" data-answer="2.5" data-tol="1%" data-unit="\mathrm{cm}" data-label="a)\ f_2 ="></div>
+  <div class="check" data-answer="82.5" data-tol="0.5%" data-unit="\mathrm{cm}" data-label="b)\ \text{hossz:}"></div>
+  <div class="check" data-answer="16.5" data-tol="2%" data-unit="^\circ" data-label="c)\ \varepsilon' ="></div>
+  <details class="solution"><p>a) $f_2 = f_1/\Gamma = 80/32 = 2{,}5\unit{cm}$. b) $f_1 + f_2 = 82{,}5\unit{cm}$.</p>
+  <p>c) A Hold széleinek iránya a tengellyel $0{,}26^\circ$-ot zár be: $\operatorname{tg}(\varepsilon'/2) = 32\cdot\operatorname{tg}0{,}26^\circ = 0{,}145$, $\varepsilon'/2 = 8{,}26^\circ$, $\varepsilon' = 16{,}5^\circ$ (a kis szögű közelítéssel $32\cdot 0{,}52^\circ = 16{,}6^\circ$).</p></details>
+</div>
+
+<div class="exercise" data-key="15" data-difficulty="1" data-title="Kisebb kép, mégis nagyobbnak látjuk">
+  <p>Az előző feladat távcsövének objektívje ($f_1 = 80\unit{cm}$) a Holdról a fókuszsíkjában kb. $0{,}73\unit{cm}$-es képet alkot – ez sokkal kisebb, mint maga a Hold. Mégis miért látjuk a Holdat a távcsőben nagyobbnak, mint szabad szemmel?</p>
+  <ul class="mc">
+    <li data-why="A $0{,}73\unit{cm}$-es kép a lineáris méret; a távcső ezt a képet nem nagyítja tárgyméretű képpé, a végső kép a végtelenben van.">mert az okulár a képet nagyobbra nagyítja, mint a valódi Hold</li>
+    <li data-correct>mert nem a kép mérete számít, hanem a látószöge: az okulárral a képet közelről, sokszor nagyobb szögben látjuk</li>
+    <li data-why="A távcső nem hozza közelebb a Holdat; a szögnagyítás $f_1/f_2$, ez a tárgy távolságától független.">mert a távcső a Holdat közelebb hozza hozzánk</li>
+  </ul>
+  <details class="solution"><p>Mekkorának látunk valamit, azt a látószöge dönti el, nem a mérete. Szabad szemmel a Hold $0{,}52^\circ$-os. A fókuszsíkbeli $0{,}73\unit{cm}$-es képet az okulárral $f_2 = 2{,}5\unit{cm}$-ről nézzük: $\operatorname{tg}(\varepsilon'/2) = 0{,}363/2{,}5 = 0{,}145$, $\varepsilon' \approx 16{,}5^\circ$ – mintegy 32-szer nagyobb szög. (A fókuszsíkbeli kép mérete: $f_1\cdot\operatorname{tg}0{,}52^\circ = 80\cdot 0{,}0091 = 0{,}73\unit{cm}$.)</p></details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="2" data-title="Színházi látcső">
+  <p>Egy Galilei-rendszerű színházi látcső objektívje $f_1 = 12\unit{cm}$-es gyűjtőlencse, okulárja $-4{,}0\unit{cm}$-es szórólencse. a) Mekkora a szögnagyítás? b) Milyen messze van egymástól a két lencse, ha a látcső végtelenre van állítva? c) Miért nem használnak Kepler-rendszert a színházban?</p>
+  <div class="check" data-answer="3" data-tol="1%" data-unit="" data-label="a)\ \Gamma ="></div>
+  <div class="check" data-answer="8" data-tol="1%" data-unit="\mathrm{cm}" data-label="b)\ L ="></div>
+  <p>c) Az ugyanilyen nagyítású Kepler-távcső …</p>
+  <ul class="mc">
+    <li data-correct>fordított képet adna, és hosszabb lenne</li>
+    <li data-why="A nagyítás mindkét típusnál $f_1/|f_2|$: ugyanazzal az objektívvel és $4\unit{cm}$-es gyűjtő okulárral ugyanúgy háromszoros.">kisebb lenne a nagyítása</li>
+    <li data-why="Fordítva: a Kepler-távcső két gyűjtőlencséből áll, a Galilei-távcső okulárja a szórólencse.">szórólencsét igényelne</li>
+    <li data-why="A Kepler-távcső is végtelenre állítható: ekkor a lencsék távolsága $f_1 + f_2$.">nem lehetne végtelenre állítani</li>
+  </ul>
+  <details class="solution"><p>a) $\Gamma = 12/4{,}0 = 3$. b) $L = f_1 - |f_2| = 12 - 4{,}0 = 8{,}0\unit{cm}$.</p>
+  <p>c) A Kepler-távcső fordított képet ad, és ugyanekkora nagyításnál $f_1 + f_2 = 16\unit{cm}$ hosszú lenne. A Galilei-látcső rövid, könnyű és egyenes állású képet ad; kis (2–4-szeres) nagyításhoz ez a legjobb.</p></details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="2" data-title="Egy sugár az esőcseppben">
+  <p>A sárga fény ($n = 1{,}333$) $60{,}0^\circ$-os beesési szöggel lép egy esőcseppbe, egyszer visszaverődik a hátsó falon, majd kilép. Mekkora szöget zár be a kilépő fény a beérkező napfénnyel ellentétes iránnyal?</p>
+  <div class="check" data-answer="42.07" data-tol="0.5%" data-unit="^\circ" data-label="\theta ="></div>
+  <details class="solution"><p>$\sin\beta = \sin 60{,}0^\circ/1{,}333 = 0{,}6497$, $\beta = 40{,}52^\circ$, és $\theta = 4\beta - 2\alpha = 162{,}07^\circ - 120{,}0^\circ = 42{,}1^\circ$. Ez a sárga fény szivárványának iránya (a beesési szög közel van a maximumot adó értékhez).</p></details>
+</div>
+
+<div class="exercise" data-key="14" data-difficulty="2" data-title="Távollátó szem">
+  <p>Egy távollátó ember közelpontja $75\unit{cm}$. Hány dioptriás szemüveg kell, hogy a $25\unit{cm}$-re tartott könyvet élesen lássa? (A szemüveg és a szem távolságát hanyagold el.)</p>
+  <div class="check" data-answer="2.67" data-tol="1%" data-unit="\text{dioptria}" data-label="D ="></div>
+  <details class="hint"><p>A szemüvegnek a $25\unit{cm}$-re levő könyvről a közelpontban kell látszólagos képet alkotnia.</p></details>
+  <details class="solution"><p>A tárgy $t = 0{,}25\unit{m}$-re van, a látszólagos kép a közelpontban: $k = -0{,}75\unit{m}$. A leképezési törvényből</p>
+  <div>$$\begin{aligned}D &amp;= \frac{1}{t} + \frac{1}{k} = \frac{1}{0{,}25\unit{m}} - \frac{1}{0{,}75\unit{m}}\\ &amp;= 4{,}00 - 1{,}33 = 2{,}67\ \text{dioptria}.\end{aligned}$$</div>
+  <p>Gyűjtőlencse kell: a könyvről távolabb, a szem által már élesen látható helyen alkot egyenes állású, nagyított látszólagos képet.</p></details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="3" data-title="Szemüveg a szem előtt">
+  <p>Egy rövidlátó ember távolpontja $52\unit{cm}$, közelpontja $12\unit{cm}$ (a szemtől mérve). a) Hány dioptriás szemüveget kell viselnie, ha az a szemtől $2{,}0\unit{cm}$-re van? b) Milyen közel tud olvasni a szemüvegben? (A szemüvegtől mérd!)</p>
+  <div class="check" data-answer="-2" data-tol="1%" data-unit="\text{dioptria}" data-label="a)\ D ="></div>
+  <div class="check" data-answer="12.5" data-tol="1%" data-unit="\mathrm{cm}" data-label="b)\ t ="></div>
+  <details class="hint"><p>b) A szemüvegnek a tárgyról a közelpontban kell látszólagos képet alkotnia; a közelpont a szemüvegtől $10\unit{cm}$-re van.</p></details>
+  <details class="solution"><p>a) A távolpont a szemüvegtől $50\unit{cm}$-re van: $D = \dfrac{1}{-0{,}50\unit{m}} = -2{,}0$ dioptria.</p>
+  <p>b) A kép a közelpontban: $k = -0{,}10\unit{m}$, így</p>
+  <div>$$\begin{aligned}\frac{1}{t} &amp;= D - \frac{1}{k} = -2{,}0 + 10 = 8{,}0\unit{\frac{1}{m}},\\ t &amp;= 12{,}5\unit{cm}.\end{aligned}$$</div>
+  <p>A szemüveggel a szemtől $14{,}5\unit{cm}$-re tud olvasni – kicsit messzebb, mint nélküle ($12\unit{cm}$): a szórólencse a teljes látott tartományt kifelé tolja.</p></details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="3" data-title="Olvasószemüveg">
+  <p>Egy ép távolpontú, de öregszeművé vált ember közelpontja $40\unit{cm}$. a) Mekkora az alkalmazkodóképessége? b) Hány dioptriás olvasószemüveg kell, hogy a $25\unit{cm}$-re tartott újságot élesen lássa? c) Legfeljebb milyen messzire lát élesen ebben a szemüvegben? (A szemüveg és a szem távolságát hanyagold el.)</p>
+  <div class="check" data-answer="2.5" data-tol="1%" data-unit="\text{dioptria}" data-label="a)\ \Delta D ="></div>
+  <div class="check" data-answer="1.5" data-tol="1%" data-unit="\text{dioptria}" data-label="b)\ D ="></div>
+  <div class="check" data-answer="66.7" data-tol="1%" data-unit="\mathrm{cm}" data-label="c)\ t ="></div>
+  <details class="solution"><p>a) $\Delta D = \dfrac{1}{0{,}40\unit{m}} - 0 = 2{,}5$ dioptria.</p>
+  <p>b) A $t = 0{,}25\unit{m}$-es tárgy képe a közelpontban: $k = -0{,}40\unit{m}$, $D = 4{,}0 - 2{,}5 = 1{,}5$ dioptria.</p>
+  <p>c) A legtávolabbi éles tárgy képe a távolpontban, a végtelenben van: a tárgy a szemüveg fókuszpontjában áll, $t = f = 1/1{,}5\unit{m} = 66{,}7\unit{cm}$. A szemüveg és a szem együtt úgy viselkedik, mint egy szem, amelynek minden törőképessége $1{,}5$ dioptriával nagyobb: a látott tartomány $25$–$67\unit{cm}$ lett. Ezért kell az ilyen embernek a távolba nézéshez levennie a szemüvegét (vagy kétfókuszú lencsét viselnie).</p></details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="3" data-title="Törésmutató mérése prizmával">
+  <p>Egy $60{,}0^\circ$-os törőszögű prizmán a sárga fény legkisebb eltérítése $38{,}9^\circ$. a) Mekkora ekkor a beesési szög? b) Mekkora az üveg törésmutatója? c) Mekkora eltérítést okoz egy ugyanilyen üvegből csiszolt, $4{,}0^\circ$-os vékony prizma?</p>
+  <div class="check" data-answer="49.45" data-tol="0.3%" data-unit="^\circ" data-label="a)\ \alpha_1 ="></div>
+  <div class="check" data-answer="1.520" data-tol="0.2%" data-unit="" data-label="b)\ n ="></div>
+  <div class="check" data-answer="2.08" data-tol="1%" data-unit="^\circ" data-label="c)\ \delta ="></div>
+  <details class="solution"><p>a) A legkisebb eltérítésnél a sugár szimmetrikusan halad át, $\alpha_1 = \alpha_2$, így $\delta_\text{min} = 2\alpha_1 - \varphi$, és $\alpha_1 = (\delta_\text{min} + \varphi)/2 = 98{,}9^\circ/2 = 49{,}45^\circ$.</p>
+  <p>b) Szimmetrikus úton $\beta_1 = \varphi/2 = 30^\circ$, és a törési törvényből</p>
+  <div>$$n = \frac{\sin 49{,}45^\circ}{\sin 30^\circ} = \frac{0{,}760}{0{,}500} = 1{,}520.$$</div>
+  <p>c) $\delta \approx (n - 1)\varphi = 0{,}520\cdot 4{,}0^\circ = 2{,}08^\circ$.</p></details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="3" data-title="Színes fókuszpontok">
+  <p>Egy koronaüveg gyűjtőlencse fókusztávolsága vörös fényre ($n = 1{,}514$) $30{,}0\unit{cm}$. a) Mekkora a fókusztávolsága ibolya fényre ($n = 1{,}530$)? b) Melyik szín fókuszpontja van közelebb a lencséhez?</p>
+  <div class="check" data-answer="29.09" data-tol="0.3%" data-unit="\mathrm{cm}" data-label="a)\ f_\text{ibolya} ="></div>
+  <p>b)</p>
+  <ul class="mc">
+    <li data-why="A vörösre a legkisebb a törésmutató, ezért azt töri a legkevésbé: a vörös fókusz van a legmesszebb.">a vörösé</li>
+    <li data-correct>az ibolyáé</li>
+    <li data-why="A törésmutató függ a hullámhossztól, ezért a fókusztávolság is.">egyformán messze vannak</li>
+  </ul>
+  <details class="solution"><p>a) $f\cdot(n - 1)$ állandó: $f_\text{ibolya} = 30{,}0\unit{cm}\cdot\dfrac{0{,}514}{0{,}530} = 29{,}09\unit{cm}$.</p>
+  <p>b) Az ibolyát töri a lencse a legjobban, ezért az ibolya fókusz van közelebb, kb. $0{,}9\unit{cm}$-rel.</p></details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="4" data-title="Teleobjektív">
+  <p>Egy $f_1 = 20\unit{cm}$-es gyűjtőlencse mögé $L = 15\unit{cm}$-re egy $f_2 = -10\unit{cm}$-es szórólencsét teszünk. a) Hol keletkezik egy nagyon távoli tárgy képe (a szórólencsétől mérve)? b) Hányszor nagyobb ez a kép, mint amit az első lencse egyedül adna? c) Mekkora fókusztávolságú egyetlen lencse adna ugyanekkora képet?</p>
+  <div class="check" data-answer="10" data-tol="1%" data-unit="\mathrm{cm}" data-label="a)\ k_2 ="></div>
+  <div class="check" data-answer="2" data-tol="1%" data-unit="" data-label="b)\ |N_2| ="></div>
+  <div class="check" data-answer="40" data-tol="1%" data-unit="\mathrm{cm}" data-label="c)\ f ="></div>
+  <details class="hint"><p>A távoli tárgy képe az első lencse fókuszsíkjában keletkezne. Egyetlen lencse esetén a távoli tárgy képének mérete a fókusztávolsággal arányos ($K \approx T\cdot f/t$, L2).</p></details>
+  <details class="solution"><p>a) $k_1 = f_1 = 20\unit{cm}$, ez $5\unit{cm}$-rel a szórólencse mögött van: $t_2 = 15 - 20 = -5\unit{cm}$ (látszólagos tárgy).</p>
+  <div>$$\begin{aligned}\frac{1}{k_2} &amp;= \frac{1}{-10} - \frac{1}{-5} = \frac{-1 + 2}{10},\\ k_2 &amp;= 10\unit{cm}.\end{aligned}$$</div>
+  <p>b) $N_2 = k_2/t_2 = 10/(-5) = -2$: a szórólencse kétszeresére nagyítja az első lencse képét (és nem fordít).</p>
+  <p>c) Egyetlen lencse képe a fókusztávolsággal arányos, tehát kétszer akkora kép $f = 2\cdot 20 = 40\unit{cm}$-es lencsétől származna. A rendszer viszont csak $L + k_2 = 25\unit{cm}$ hosszú (az első lencsétől az érzékelőig) – egy $40\unit{cm}$-es objektív képe $40\unit{cm}$-re keletkezne. Ez a teleobjektív elve: hosszú fókusztávolság rövid csőben.</p></details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="4" data-title="Mennyire szűkítsünk?">
+  <p>A „Csoportkép két sorban” példa objektívjével ($f = 50\unit{mm}$, élesre állítva $5{,}0\unit{m}$-re) legalább mekkora rekeszszámot kell beállítani, hogy a $3{,}0\unit{m}$-re álló első sor szórási köre ne legyen nagyobb $0{,}030\unit{mm}$-nél?</p>
+  <div class="check" data-answer="11.2" data-tol="1.5%" data-unit="" data-label="f/a ="></div>
+  <details class="solution"><p>A példa szerint $k_A = 50{,}505\unit{mm}$, $k_B = 50{,}847\unit{mm}$. A feltétel $u = a\cdot\dfrac{k_B - k_A}{k_B} \le 0{,}030\unit{mm}$, ebből</p>
+  <div>$$a \le 0{,}030\unit{mm}\cdot\frac{50{,}847}{0{,}342} = 4{,}46\unit{mm}.$$</div>
+  <p>A rekeszszám $f/a \ge 50/4{,}46 = 11{,}2$. A szabványos fokozatok közül az f/11 éppen a határon van, az f/16 biztosan elég.</p></details>
+</div>
+
+<div class="exercise" data-key="13" data-difficulty="5" data-title="Afokális lencsepár">
+  <p>Egy $f_1 = 20\unit{cm}$-es és egy $f_2 = 5{,}0\unit{cm}$-es gyűjtőlencse egymástól $L = f_1 + f_2 = 25\unit{cm}$-re van (mint a Kepler-távcsőben). a) Mekkora a rendszer nagyítása ($|N|$), ha a tárgy az első lencse előtt $30\unit{cm}$-re van? b) És ha $60\unit{cm}$-re? c) Mutasd meg, hogy az eredmény a tárgy helyétől függetlenül mindig ugyanannyi, és add meg $f_1$-gyel és $f_2$-vel!</p>
+  <div class="check" data-answer="0.25" data-tol="1%" data-unit="" data-label="a)\ |N| ="></div>
+  <div class="check" data-answer="0.25" data-tol="1%" data-unit="" data-label="b)\ |N| ="></div>
+  <details class="hint"><p>c) Kövesd a tárgy csúcsából induló, a tengellyel párhuzamos sugarat! Hol lép ki a rendszerből, és milyen irányban? A kép csúcsának ezen a sugáron kell lennie.</p></details>
+  <details class="solution"><p>a) $k_1 = \dfrac{20\cdot 30}{10} = 60\unit{cm}$, $N_1 = 2$; $t_2 = 25 - 60 = -35\unit{cm}$,</p>
+  <div>$$\frac{1}{k_2} = \frac{1}{5} + \frac{1}{35} = \frac{8}{35}, \quad k_2 = 4{,}375\unit{cm},$$</div>
+  <p>$N_2 = 4{,}375/(-35) = -0{,}125$, $|N| = 2\cdot 0{,}125 = 0{,}25$.</p>
+  <p>b) $k_1 = \dfrac{20\cdot 60}{40} = 30\unit{cm}$, $N_1 = 0{,}5$; $t_2 = -5\unit{cm}$, $\dfrac{1}{k_2} = \dfrac15 + \dfrac15$, $k_2 = 2{,}5\unit{cm}$, $N_2 = -0{,}5$, $|N| = 0{,}25$.</p>
+  <p>c) A tárgy csúcsából ($T$ magasságból) a tengellyel párhuzamosan induló sugár az első lencse után $F_1'$ felé tart. Ez a pont egyben az okulár $F_2$ fókuszpontja, ezért a második lencse után a sugár ismét párhuzamos a tengellyel. A hasonló háromszögekből (a két lencsénél levő magasság úgy aránylik, mint a fókuszponttól mért távolság): a kilépési magasság $T\cdot\dfrac{f_2}{f_1}$, a tengely túloldalán. Bárhol is van a tárgy, a kép csúcsa ezen a vízszintes egyenesen van, tehát a kép magassága mindig $T\cdot f_2/f_1$:</p>
+  <figure class="fig" id="f-afokalis"><figcaption>12. ábra. Afokális lencsepár ($f_1 = 2f_2$, a lencsék távolsága $f_1 + f_2$). A két tárgy ($T_1$, $T_2$) csúcsából induló, a tengellyel párhuzamos sugár közös: $F_1' = F_2$-n át halad, és $T\cdot f_2/f_1$ mélységben ismét párhuzamosan lép ki. Mindkét kép ($K_1$, $K_2$) csúcsa ezen az egyenesen van (a csúcsokat az első lencse közepén átmenő sugarak jelölik ki), ezért a két kép egyforma magas.</figcaption></figure>
+  <script>
+  Fig.make('#f-afokalis', { alt: 'Afokális lencsepár: a kép mérete nem függ a tárgy helyétől', x: [-9.2, 8.4], y: [-1.85, 1.8], width: 560 }, f => {
+    const f1 = 3, f2 = 1.5, L = f1 + f2, T = 1;
+    f.axis(0);
+    f.lens(0, 1.35); f.lens(L, 1.35);
+    // a közös, tengellyel párhuzamos sugár
+    const r0 = LR.thin([-8.8, T], 0, [{ x: 0, f: f1 }, { x: L, f: f2 }]);
+    f.ray([r0.pts[0], r0.pts[1]], { color: 'orange' });
+    f.ray([r0.pts[1], r0.pts[2]], { color: 'orange' });
+    f.ray([r0.pts[2], [f.x1, r0.pts[2][1]]], { color: 'orange' });
+    LR.pt(f, [f1, 0], "F_1' = F_2", 'n');
+    [[4, 'red', '1'], [8, 'brown', '2']].forEach(([t, c, i]) => {
+      const r = LR.thin([-t, T], -T / t, [{ x: 0, f: f1 }, { x: L, f: f2 }]);
+      const xk = L + (-T * f2 / f1 - r.pts[2][1]) / r.s;
+      f.ray([r.pts[0], r.pts[1], r.pts[2]], { color: c, width: 1.4, arrows: false });
+      f.ray([r.pts[2], [xk, -T * f2 / f1]], { color: c, width: 1.4, arrows: false });
+      f.objectArrow(-t, T, { color: c });
+      f.text([-t, T / 2], 'T_' + i, { anchor: 'w', color: c, bg: true });
+      f.objectArrow(xk, -T * f2 / f1, { color: c });
+      f.text([xk, -T * f2 / f1], 'K_' + i, { anchor: 's', color: c, offset: 4, bg: true });
+    });
+  });
+  </script>
+
+  <div>$$|N| = \frac{f_2}{f_1} = \frac{5{,}0}{20} = 0{,}25.$$</div>
+  <p>A távcsőként használt lencsepár tehát a tárgyak méretét állandó arányban kicsinyíti – a szögeket viszont $f_1/f_2$-szeresére nagyítja: a tárgy közelebbinek látszik.</p></details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

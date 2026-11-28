@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mérési adatok kiértékelése, linearizálás</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// közös segédfüggvények az ábrákhoz: álvéletlen-generátor (ismételhető sorozat), normális zaj, egyenes illesztése
+window.L3M = {
+  rng(seed) {
+    let a = (seed >>> 0) || 1;
+    return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  },
+  gauss(r) { return Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()); },
+  fit(pts) {
+    const n = pts.length, mx = pts.reduce((s, p) => s + p[0], 0) / n, my = pts.reduce((s, p) => s + p[1], 0) / n;
+    let sxy = 0, sxx = 0;
+    for (const [x, y] of pts) { sxy += (x - mx) * (y - my); sxx += (x - mx) * (x - mx); }
+    const m = sxy / sxx; return [m, my - m * mx];
+  },
+  stats(v) {
+    const n = v.length, m = v.reduce((s, x) => s + x, 0) / n;
+    const sd = Math.sqrt(v.reduce((s, x) => s + (x - m) * (x - m), 0) / (n - 1));
+    return [m, sd];
+  }
+};
+</script>
+</head>
+<body data-lesson="L3-meres-01-adatelemzes-linearizalas">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Hússzor ugyanaz a mérés</h2>
+<p>A <a href="../L2/L2-meres-01-meresi-hibak.html">mérési hibákról szóló leckében</a> tíz diák mérte ugyanannak az ingának tíz lengését, és a hibát a <em>legnagyobb eltéréssel</em> becsültük. Ez egyszerű és óvatos módszer, de két kérdésre nem felel. Ha százszor mérünk, és egyetlen mérés véletlenül nagyon mellé megy, a „legnagyobb eltérés” attól az egytől függ. Másrészt az átlag a sok mérés miatt biztosan pontosabb, mint egyetlen mérés – de mennyivel?</p>
+<p>A mérés kiértékelésének másik nagy feladata a <strong>grafikon</strong>. A fizikai törvények többsége nem egyenes arányosság: az inga periódusideje a hossz gyökével nő, a csillapodó rezgés amplitúdója exponenciálisan fogy. Egyenest viszont szemmel is biztosan meg tudunk ítélni, és a meredekségéből számolni is tudunk. Ezért a görbét <em>egyenessé alakítjuk</em>. Ebben a leckében megtanulod:</p>
+<ul>
+  <li>a mérési adatokat <strong>hisztogrammal</strong> ábrázolni, és a szóródást a <strong>szórással</strong> jellemezni;</li>
+  <li>miért és hogyan csökken az átlag hibája a mérések számával: $\sigma/\sqrt{n}$;</li>
+  <li>nemlineáris összefüggést <strong>linearizálni</strong> (például $T^2$-et ábrázolni $l$ függvényében);</li>
+  <li>a meredekség hibáját a <strong>szélső egyenesek</strong> módszerével becsülni;</li>
+  <li><strong>log-log</strong> ábrán kitevőt, <strong>fél-log</strong> ábrán időállandót meghatározni;</li>
+  <li>a kiugró adatot helyesen kezelni, és jó <strong>mérési jegyzőkönyvet</strong> írni.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Hisztogram, átlag, szórás</h2>
+<p>Egy diák stopperrel hússzor egymás után megmérte egy fonalinga tíz lengésének idejét ($t_{10}$). Az eredmények másodpercben, a mérés sorrendjében:</p>
+<table class="compact">
+  <tbody>
+    <tr><td>$14{,}12$</td><td>$14{,}31$</td><td>$14{,}05$</td><td>$14{,}22$</td><td>$14{,}18$</td></tr>
+    <tr><td>$14{,}40$</td><td>$14{,}09$</td><td>$14{,}26$</td><td>$14{,}15$</td><td>$14{,}33$</td></tr>
+    <tr><td>$14{,}21$</td><td>$13{,}98$</td><td>$14{,}24$</td><td>$14{,}17$</td><td>$14{,}29$</td></tr>
+    <tr><td>$14{,}11$</td><td>$14{,}36$</td><td>$14{,}19$</td><td>$14{,}02$</td><td>$14{,}27$</td></tr>
+  </tbody>
+</table>
+<p>Húsz számot nehéz átlátni. Rendezzük őket csoportokba!</p>
+
+<div class="box def" data-title="Hisztogram">
+<p>A mért értékek tartományát egyenlő szélességű <strong>osztályokra</strong> (sávokra) bontjuk, és minden osztály fölé akkora oszlopot rajzolunk, ahány mérés abba az osztályba esett. Az így kapott oszlopdiagram a <strong>hisztogram</strong>. Megmutatja, mely értékek gyakoriak és melyek ritkák, és milyen széles tartományban szórnak a mérések.</p>
+</div>
+
+<p>A fenti adatokat $0{,}1\unit{s}$ széles osztályokba sorolva ($13{,}95$–$14{,}05\unit{s}$, $14{,}05$–$14{,}15\unit{s}$, …) az oszlopok magassága $2$, $4$, $7$, $5$, $2$ (a határra eső értéket a felső osztályba soroljuk, például a $14{,}05\unit{s}$ a $14{,}05$–$14{,}15\unit{s}$ osztályba kerül). A középső osztály a leggyakoribb, a szélek felé egyre kevesebb mérés esik. Az 1. ábrán további, a számítógép által „mért” (véletlenszámokkal előállított) sorozatokat is megnézhetsz: sok mérésnél a hisztogram egyre szabályosabb, <strong>harang alakú</strong> lesz.</p>
+
+<figure class="fig" id="f-hiszt"><figcaption>1. ábra. A tíz lengés idejének hisztogramja. Az alapállás a fenti húsz mérés; a nagyobb sorozatokat a számítógép állítja elő véletlenszámokkal (valódi érték $14{,}20\unit{s}$, egy mérés szórása $0{,}12\unit{s}$). A zöld szaggatott vonal az átlag, a halványzöld sáv az átlag $\pm\sigma$ környezete. Nagyobb mintánál keskenyebb osztályokat használunk. Figyeld meg: a mérések számát növelve a sáv szélessége ($\sigma$) alig változik, az átlag hibája ($\sigma/\sqrt n$) viszont egyre kisebb. Az „Új sorozat” gomb új véletlen sorozatot készít.</figcaption></figure>
+<script>
+Fig.make('#f-hiszt', { alt: 'A tíz lengés idejének hisztogramja átlaggal és szórássávval', x: [-1.3, 12.7], y: [-1.25, 7.5], width: 560,
+  params: { k: { min: 0, max: 3, value: 0, step: 1, label: 'n', format: v => ['20', '50', '200', '1000'][v] } },
+  buttons: [{ label: 'Új sorozat', onClick: p => { p.seed = (p.seed || 0) + 1; } },
+            { label: 'Alaphelyzet', onClick: p => { p.seed = 0; p.k = 0; } }] }, (f, p) => {
+  const T20 = [14.12, 14.31, 14.05, 14.22, 14.18, 14.40, 14.09, 14.26, 14.15, 14.33, 14.21, 13.98, 14.24, 14.17, 14.29, 14.11, 14.36, 14.19, 14.02, 14.27];
+  const N = [20, 50, 200, 1000][p.k], seed = p.seed || 0, r = L3M.rng(seed * 7919 + 17);
+  const data = [];
+  for (let i = 0; i < N; i++) data.push(seed === 0 && i < 20 ? T20[i] : Math.round((14.2 + 0.12 * L3M.gauss(r)) * 100) / 100);
+  const [m, sd] = L3M.stats(data);
+  const X = t => (t - 13.6) * 10;
+  const w = N <= 50 ? 0.1 : N <= 200 ? 0.05 : 0.02;
+  const cnt = {};
+  for (const v of data) { const j = Math.floor((v - 13.95) / w + 1e-6); cnt[j] = (cnt[j] || 0) + 1; }
+  const maxc = Math.max(...Object.values(cnt));
+  const step = [1, 2, 5, 10, 20, 50, 100].find(s => maxc / s <= 4.5);
+  const ys = Math.ceil(maxc / step) * step / 5.4;           // 1 ábra-egység ennyi darab
+  f.rect([X(m - sd), 0], 20 * sd, 6.0, { fill: 'green', fillOpacity: 0.13, color: 'none' });
+  f.axes({ xticks: 2, xtickFormat: v => Fig.hu(13.6 + v / 10, 1), yticks: step, yscale: ys, originLabel: false,
+    xrange: [0, 11.3], yrange: [0, 6.6], xlabel: 't_{10}\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: '\\text{darab}', ylabelAt: 'end' });
+  for (const j in cnt) {
+    const lo = 13.95 + j * w;
+    if (X(lo) < 0 || X(lo + w) > 11.2) continue;
+    f.rect([X(lo), 0], w * 10, cnt[j] / ys, { fill: 'blue', fillOpacity: 0.35, color: 'blue', width: 1 });
+  }
+  f.line([X(m), 0], [X(m), 6.0], { color: 'green', width: 2.2, dash: '7 4' });
+  f.text([X(m), 6.0], '\\bar t_{10}', { anchor: 'n', color: 'green', size: 14, offset: 3 });
+  f.text([X(m + sd), 5.6], '\\pm\\sigma', { anchor: 'e', color: 'green', size: 14, offset: 4 });
+  const tx = 8.55;
+  f.text([tx, 6.5], 'n = ' + N, { anchor: 'e', size: 14 });
+  f.text([tx, 5.75], '\\bar t_{10} = ' + Fig.hu(m, 3) + '\\unit{s}', { anchor: 'e', size: 14, color: 'green' });
+  f.text([tx, 5.0], '\\sigma = ' + Fig.hu(sd, 3) + '\\unit{s}', { anchor: 'e', size: 14, color: 'green' });
+  f.text([tx, 4.25], '\\sigma/\\sqrt{n} = ' + Fig.hu(sd / Math.sqrt(N), 3) + '\\unit{s}', { anchor: 'e', size: 14, color: 'red' });
+});
+</script>
+
+<p>Mi legyen a mért érték? Természetesen az <strong>átlag</strong>: $\bar x = \frac{x_1 + x_2 + \ldots + x_n}{n}$. A szóródás jellemzésére a legnagyobb eltérésnél jobb mérőszámot keresünk, amelyben minden mérés részt vesz. Az eltérések $x_i - \bar x$ egyszerű átlaga nem jó: a pozitív és a negatív eltérések pontosan kioltják egymást, az összegük mindig nulla. Ezért az eltérések <em>négyzetét</em> átlagoljuk (a négyzet sosem negatív), és a végén gyököt vonunk, hogy visszakapjuk az eredeti mértékegységet.</p>
+
+<div class="box def" data-title="Szórás">
+<p>Az $x_1, x_2, \ldots, x_n$ mérések <strong>szórása</strong>:</p>
+$$\sigma = \sqrt{\frac{\sum_{i=1}^{n} (x_i - \bar x)^2}{n - 1}} .$$
+<p>A $\sum$ (görög nagy szigma) az összegzés jele: a számláló $(x_1 - \bar x)^2 + (x_2 - \bar x)^2 + \ldots + (x_n - \bar x)^2$, az eltérések négyzetösszege.</p>
+<p>A szórás egyetlen mérés tipikus eltérése az átlagtól; mértékegysége a mért mennyiségé. Harang alakú hisztogramnál a mérések kb. kétharmada esik az $\bar x \pm \sigma$, kb. $95\%$-a az $\bar x \pm 2\sigma$ tartományba.</p>
+</div>
+
+<div class="box note">
+<p>Miért $n - 1$, és nem $n$? Az eltéréseket a mérésekből számolt átlagtól mérjük, nem a (nem ismert) valódi értéktől. Az átlag „a mérések közepén” van, ezért az eltérések négyzetösszege tőle kicsit kisebb, mint a valódi értéktől lenne. Az $n - 1$-gyel való osztás ezt pontosan kiegyenlíti. A matematikaórán (leíró statisztikában) $n$-nel osztanak; húsz mérésnél a különbség csak $2{,}6\%$, egy hibabecslésnél ez nem számít. Egyetlen mérésből ($n = 1$) szórás nem számolható – ezt a képlet is jelzi.</p>
+</div>
+
+<div class="box example" data-title="A húsz mérés kiértékelése">
+<p>Számítsuk ki a húsz mérés átlagát és szórását!</p>
+<p><strong>Megoldás.</strong> Az összeg $283{,}95\unit{s}$, így $\bar t_{10} = 283{,}95\unit{s}/20 = 14{,}1975\unit{s}$. Az eltérések négyzetösszege (számológéppel vagy táblázatkezelővel):</p>
+$$\sum (t_i - \bar t_{10})^2 = 0{,}2470\unit{s^2}.$$
+<p>A szórás</p>
+$$\sigma = \sqrt{\frac{0{,}2470\unit{s^2}}{19}} = \sqrt{0{,}0130\unit{s^2}} \approx 0{,}114\unit{s}.$$
+<p>Ellenőrzés: a $14{,}08$–$14{,}31\unit{s}$ sávba ($\bar t_{10} \pm \sigma$) a húsz mérésből 14 esik ($70\%$), a $\pm 2\sigma$ sávba mind a húsz. A legnagyobb eltérés $0{,}22\unit{s}$, ez kb. $2\sigma$.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miért pontosabb az átlag? A $\sqrt n$-es szabály</h2>
+<p>Az 1. ábrán a mérések számát növelve a hisztogram egyre simább lesz, de <em>nem lesz keskenyebb</em>: a szórás minden mintánál $0{,}12\unit{s}$ körül marad. Ez érthető: a szórás az egyes mérések szóródása, és attól, hogy többször mérünk, egy-egy mérés nem lesz pontosabb. Az átlag viszont egyre kevésbé ingadozik. Hogy mennyire, azt a 2. ábra mutatja: sok diák mindegyike $n$ mérést végez és átlagol, és az <em>átlagaikból</em> készítünk hisztogramot.</p>
+
+<figure class="fig" id="f-atlagok"><figcaption>2. ábra. 300 diák mindegyike $n$ mérést végez (egy mérés szórása $0{,}12\unit{s}$), és kiszámolja az átlagát. Az oszlopok a 300 átlag hisztogramját mutatják. Négyszer annyi mérésnél az átlagok hisztogramja fele olyan széles (és kétszer olyan magas, hiszen ugyanaz a 300 átlag keskenyebb sávba szorul). A halványpiros sáv a valódi érték ($14{,}20\unit{s}$) $\pm\sigma/\sqrt n$ környezete.</figcaption></figure>
+<script>
+Fig.make('#f-atlagok', { alt: 'Sok diák n mérésből számolt átlagainak hisztogramja', x: [-1.3, 12.7], y: [-1.25, 7.5], width: 560,
+  params: { k: { min: 0, max: 3, value: 1, step: 1, label: 'n', format: v => ['1', '4', '16', '64'][v] } },
+  buttons: [{ label: 'Új sorsolás', onClick: p => { p.seed = (p.seed || 0) + 1; } }] }, (f, p) => {
+  const n = [1, 4, 16, 64][p.k], r = L3M.rng((p.seed || 0) * 104729 + 5);
+  const avgs = [];
+  for (let s = 0; s < 300; s++) { let sum = 0; for (let i = 0; i < n; i++) sum += 14.2 + 0.12 * L3M.gauss(r); avgs.push(sum / n); }
+  const [m, sd] = L3M.stats(avgs);
+  const X = t => (t - 13.6) * 10, w = 0.01, ys = 100 / 6;
+  const se = 0.12 / Math.sqrt(n);
+  f.rect([X(14.2 - se), 0], 20 * se, 6.1, { fill: 'red', fillOpacity: 0.12, color: 'none' });
+  f.axes({ xticks: 2, xtickFormat: v => Fig.hu(13.6 + v / 10, 1), yticks: 25, yscale: ys, originLabel: false,
+    xrange: [0, 11.3], yrange: [0, 6.6], xlabel: '\\bar t_{10}\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: '\\text{darab}', ylabelAt: 'end' });
+  const cnt = {};
+  for (const v of avgs) { const j = Math.floor((v - 13.595) / w); cnt[j] = (cnt[j] || 0) + 1; }
+  for (const j in cnt) {
+    const lo = 13.595 + j * w;
+    if (X(lo) < 0 || X(lo + w) > 11.2) continue;
+    f.rect([X(lo), 0], w * 10, cnt[j] / ys, { fill: 'blue', fillOpacity: 0.35, color: 'blue', width: 1 });
+  }
+  const tx = 8.55;
+  f.text([tx, 6.5], 'n = ' + n, { anchor: 'e', size: 14 });
+  f.text([tx, 5.75], '\\text{az átlagok szórása:}', { anchor: 'e', size: 14 });
+  f.text([tx, 5.0], Fig.hu(sd, 3) + '\\unit{s}', { anchor: 'e', size: 14, color: 'blue' });
+  f.text([tx, 4.1], '\\sigma/\\sqrt{n} = ' + Fig.hu(se, 3) + '\\unit{s}', { anchor: 'e', size: 14, color: 'red' });
+});
+</script>
+
+<div class="box law" data-title="Az átlag hibája">
+<p>Ha egy mérés szórása $\sigma$, akkor $n$ független mérés átlagának szórása</p>
+$$\sigma_{\bar x} = \frac{\sigma}{\sqrt n} .$$
+<p>Ezt használjuk az átlag abszolút hibájaként: az eredmény $x = \bar x \pm \sigma_{\bar x}$.</p>
+</div>
+
+<div class="box proof">
+<p><strong>Miért éppen $\sqrt n$?</strong> Legyen a valódi érték $x_0$, és az $i$-edik mérés hibája $e_i$, vagyis $x_i = x_0 + e_i$. Az átlag hibája</p>
+$$E = \bar x - x_0 = \frac{e_1 + e_2 + \ldots + e_n}{n} .$$
+<p>Emeljük négyzetre a számlálót:</p>
+$$\begin{aligned} (e_1 + \ldots + e_n)^2 &= e_1^2 + e_2^2 + \ldots + e_n^2 \\ &\quad + 2\,(e_1 e_2 + e_1 e_3 + \ldots). \end{aligned}$$
+<p>Képzeljük el, hogy az egész mérési sorozatot nagyon sokszor megismételjük, és az egyes tagokat átlagoljuk. Minden $e_i^2$ átlaga $\sigma^2$ – ez a szórás jelentése. A vegyes szorzatok viszont ugyanakkora eséllyel pozitívak és negatívak, hiszen a hibák függetlenek egymástól: az egyik mérés hibájából nem következik semmi a másikéra. Ezek átlaga ezért nulla. Marad az $n$ darab $\sigma^2$: sok ismétlésre átlagolva</p>
+$$(e_1 + \ldots + e_n)^2\ \text{átlagos értéke}\ \ n\,\sigma^2 ,$$
+<p>vagyis a hibák összegének tipikus nagysága</p>
+$$e_1 + \ldots + e_n \approx \sqrt n\,\sigma .$$
+<p>A hibák összege tehát nem $n$-szeresére, csak $\sqrt n$-szeresére nő, mert részben kioltják egymást. Az átlag hibája ennek $n$-ed része: $\sqrt n\,\sigma/n = \sigma/\sqrt n$.</p>
+</div>
+
+<p>A szabály kellemetlen következménye: <strong>a hiba feleződéséhez négyszer, tizedére csökkenéséhez százszor annyi mérés kell</strong>. Egy idő után a további mérés már alig javít, és jobban megéri a módszert javítani (például húsz lengést mérni tíz helyett).</p>
+
+<div class="box example" data-title="Az inga periódusideje">
+<p>Mekkora a húsz mérés alapján az inga periódusideje és annak hibája?</p>
+<p><strong>Megoldás.</strong> Az átlag hibája</p>
+$$\sigma_{\bar t} = \frac{0{,}114\unit{s}}{\sqrt{20}} = \frac{0{,}114\unit{s}}{4{,}47} \approx 0{,}03\unit{s},$$
+<p>így $t_{10} = (14{,}20 \pm 0{,}03)\unit{s}$. Egy lengés ennek tizede (pontos számmal osztunk, a hibát is osztjuk): $T = (1{,}420 \pm 0{,}003)\unit{s}$, a relatív hiba $0{,}2\%$.</p>
+</div>
+
+<div class="box warn" data-title="Mire nem jó a σ/√n?">
+<ul>
+  <li><strong>A rendszeres hibán nem segít.</strong> Ha a stopper siet, vagy a diák mindig későn nyomja meg, ezer mérés átlaga is ugyanannyival tér el. A $\sigma/\sqrt n$ csak a véletlen hibát méri.</li>
+  <li><strong>Nem lehet kisebb a leolvasás hibájánál.</strong> Ha a műszer csak tizedet mutat, a sok mérés átlagából számolt ezredeknek nincs értelme. A hibát a kettő közül a nagyobbikkal adjuk meg.</li>
+  <li><strong>Mondd meg, mit adsz meg!</strong> A $\pm\sigma_{\bar x}$ statisztikus (egy szórásnyi, $1\sigma$-s) hiba: a valódi érték kb. kétharmad eséllyel van a sávban. A legnagyobb eltérés ($\pm 0{,}22\unit{s}$ a fenti példában) óvatos becslés, inkább az egyes mérések szóródását mutatja. Mindkettő elfogadott, de a jegyzőkönyvben írd le, melyiket használtad.</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Linearizálás: görbéből egyenes</h2>
+<p>A <a href="../L2/L2-rezg-01-harmonikus-rezges.html">fonalinga</a> periódusideje kis kitérésnél $T = 2\pi\sqrt{l/g}$. Ha $T$-t ábrázoljuk $l$ függvényében, görbét kapunk, és szemmel nem dönthető el, hogy ez valóban gyökfüggvény-e. Négyzetre emelve viszont</p>
+$$T^2 = \frac{4\pi^2}{g}\cdot l ,$$
+<p>tehát a $T^2$–$l$ grafikon egyenes, meredeksége $4\pi^2/g$. Ezt a fogást hívjuk <strong>linearizálásnak</strong>: olyan új változókat választunk, amelyekkel az elméleti összefüggés <a href="../L2/L2-mat-02-linearis-fuggveny-egyenletrendszer.html">lineáris függvény</a> ($Y = m\cdot X + b$) lesz.</p>
+
+<div class="box method" data-title="Linearizálás lépésenként">
+<ol>
+  <li>Írd fel az elméleti összefüggést, és rendezd $Y = m\cdot X + b$ alakra, ahol $X$ és $Y$ csak mért mennyiségekből számolható, $m$ és $b$ pedig csak állandókat tartalmaz.</li>
+  <li>Számold ki a táblázatban az új változókat ($X$, $Y$) és – ha kell – a hibájukat.</li>
+  <li>Ábrázold $Y$-t $X$ függvényében, és illessz egyenest. Ha a pontok egyenesre esnek, az elmélet megállja a helyét.</li>
+  <li>A meredekségből és a tengelymetszetből számold ki a keresett állandókat.</li>
+</ol>
+</div>
+
+<table class="compact">
+  <thead><tr><th>összefüggés</th><th>$Y$</th><th>$X$</th><th>meredekség</th></tr></thead>
+  <tbody>
+    <tr><td>$T = 2\pi\sqrt{l/g}$</td><td>$T^2$</td><td>$l$</td><td>$4\pi^2/g$</td></tr>
+    <tr><td>$h = \frac{g}{2}t^2$</td><td>$h$</td><td>$t^2$</td><td>$g/2$</td></tr>
+    <tr><td>$y = a/x$</td><td>$y$</td><td>$1/x$</td><td>$a$</td></tr>
+    <tr><td>$y = C\cdot x^k$</td><td>$\lg y$</td><td>$\lg x$</td><td>$k$</td></tr>
+    <tr><td>$y = A\,\e^{-t/\tau}$</td><td>$\ln y$</td><td>$t$</td><td>$-1/\tau$</td></tr>
+  </tbody>
+</table>
+
+<h3>Az inga és a rejtett tengelymetszet</h3>
+<p>Egy diákcsoport a fonál hosszát a felfüggesztéstől a golyó <em>tetejéig</em> mérte (ezt könnyebb), és mindig tíz lengés idejét stopperelte. Az inga valódi hossza azonban a golyó középpontjáig tart, vagyis $l + r$, ahol $r$ a golyó sugara, amelyet nem mértek meg (3. ábra). Az elmélet tehát</p>
+
+$$T^2 = \frac{4\pi^2}{g}\,(l + r) = \frac{4\pi^2}{g}\cdot l + \frac{4\pi^2}{g}\cdot r .$$
+<p>Ez is egyenes, ugyanazzal a meredekséggel, csak <em>nem az origón megy át</em>: a tengelymetszete $b = \frac{4\pi^2}{g}\,r$. A golyó mérete a meredekséget nem rontja el! Az egyenes az $l$ tengelyt az $l = -r$ helyen metszi (4. ábra, nagyítás).</p>
+
+<figure class="fig" id="f-inga"><figcaption>3. ábra. A fonalinga hossza. A diákok a felfüggesztéstől a golyó tetejéig mért $l$ hosszal számoltak, az inga valódi hossza viszont a golyó középpontjáig tart: $l + r$.</figcaption></figure>
+<script>
+Fig.make('#f-inga', { alt: 'Fonalinga: a mért hossz a golyó tetejéig, a valódi hossz a golyó középpontjáig tart', x: [-3.8, 3.9], y: [-6.0, 0.8], width: 320 }, f => {
+  const V = Fig.V, r = 0.8, c = [0, -4.8], top = [0, c[1] + r];
+  f.ground([-1.6, 0], [1.6, 0], { side: 'above' });
+  f.line([0, 0], top, { width: 1.6 });
+  f.ball(c, r);
+  f.point(c, { r: 2.5, color: 'fg' });
+  const e = V.add(c, V.polar(r, -135));
+  f.line(c, e, { width: 1.4 });
+  f.text(V.mid(c, e), 'r', { anchor: 'nw', offset: 2, size: 15 });
+  f.dim([0, 0], top, 'l\\ (\\text{mért})', { offset: -1.2 });
+  f.dim([0, 0], c, 'l + r', { offset: 1.5 });
+});
+</script>
+
+<table class="compact">
+  <thead><tr><th>$l$ (m)</th><th>$t_{10}$ (s)</th><th>$T^2$ ($\mathrm{s^2}$)</th><th>$\Delta(T^2)$ ($\mathrm{s^2}$)</th></tr></thead>
+  <tbody>
+    <tr><td>$0{,}30$</td><td>$11{,}4$</td><td>$1{,}30$</td><td>$0{,}07$</td></tr>
+    <tr><td>$0{,}45$</td><td>$13{,}6$</td><td>$1{,}85$</td><td>$0{,}08$</td></tr>
+    <tr><td>$0{,}60$</td><td>$15{,}8$</td><td>$2{,}50$</td><td>$0{,}09$</td></tr>
+    <tr><td>$0{,}75$</td><td>$17{,}8$</td><td>$3{,}17$</td><td>$0{,}11$</td></tr>
+    <tr><td>$0{,}90$</td><td>$19{,}1$</td><td>$3{,}65$</td><td>$0{,}11$</td></tr>
+    <tr><td>$1{,}05$</td><td>$20{,}8$</td><td>$4{,}33$</td><td>$0{,}12$</td></tr>
+    <tr><td>$1{,}20$</td><td>$22{,}1$</td><td>$4{,}88$</td><td>$0{,}13$</td></tr>
+  </tbody>
+</table>
+
+<p>A $T^2$ hibáját a <a href="../L2/L2-meres-01-meresi-hibak.html">hibaterjedés</a> szabályából kapjuk: $T^2 = T\cdot T$ szorzat, a két tényező relatív hibája összeadódik, ezért négyzetre emelésnél a relatív hiba kétszeres: $\frac{\Delta(T^2)}{T^2} = 2\cdot\frac{\Delta T}{T}$, azaz $\Delta(T^2) = 2T\cdot\Delta T$. A kézi stopperelés hibáját tíz lengésre $0{,}3\unit{s}$-nak becsülték. Ez több, mint az előző szakaszban kapott $\sigma \approx 0{,}11\unit{s}$, de itt minden hosszt csak egyszer mértek, nincs átlag, amely csökkentené a hibát, ezért óvatosan egy mérés szinte biztos határát vették: valamivel többet a hússzoros mérés legnagyobb eltérésénél ($0{,}22\unit{s}$), nagyjából $2$–$3\sigma$-t. Így $\Delta T = 0{,}03\unit{s}$; például $l = 1{,}20\unit{m}$-nél $\Delta(T^2) = 2\cdot 2{,}21\unit{s}\cdot 0{,}03\unit{s} \approx 0{,}13\unit{s^2}$.</p>
+
+<figure class="fig" id="f-tl"><figcaption>4. ábra. Az inga mérési pontjai kétféle ábrázolásban, valamint az origó környéke nagyítva. A $T$–$l$ grafikon görbe (a szaggatott vonal az elméleti gyökfüggvény). A $T^2$–$l$ grafikonon a pontok egyenesre esnek. A harmadik állás az origó környékét nagyítja ki (más tengelyléptékkel): a meghosszabbított egyenes nem az origón, hanem kicsit balra, az $l = -r \approx -2\unit{cm}$ helyen metszi a vízszintes tengelyt, a függőlegest pedig a $b \approx 0{,}09\unit{s^2}$ tengelymetszetnél.</figcaption></figure>
+<script>
+Fig.make('#f-tl', { alt: 'Az inga mérési pontjai T–l és T négyzete–l ábrázolásban, és az origó környékének nagyítása', x: [-1.5, 12.2], y: [-1.0, 6.6], width: 540,
+  params: { s: { min: 0, max: 2, value: 1, step: 1, label: '\\text{ábrázolás}', format: v => ['T – l', 'T² – l', 'nagyítás'][v] } } }, (f, p) => {
+  const L = [0.30, 0.45, 0.60, 0.75, 0.90, 1.05, 1.20], T = [1.14, 1.36, 1.58, 1.78, 1.91, 2.08, 2.21];
+  const X = l => l * 8, sq = p.s === 1;
+  if (p.s === 2) {
+    // nagyítás: 1 m = 50 egység, 1 s² = 8 egység; az origó a (3; 0) ábrapontban
+    const ox = 3, Xz = l => ox + l * 50, Yz = q => q * 8;
+    f.axes({ origin: [ox, 0], xticks: [Xz(0.05), Xz(0.10), Xz(0.15)], xtickFormat: v => Fig.hu((v - ox) / 50, 2),
+      yticks: [Yz(0.25), Yz(0.5)], ytickFormat: v => Fig.hu(v / 8, 2), grid: true, originLabel: false,
+      xrange: [0, 10.9], yrange: [0, 5.9], xlabel: 'l\\,(\\mathrm{m})', xlabelAt: 'end', ylabel: 'T^2\\,(\\mathrm{s^2})', ylabelAt: 'end' });
+    const [m, b] = L3M.fit(L.map((l, i) => [l, T[i] * T[i]]));
+    const l0 = -b / m;
+    f.line([Xz(l0), 0], [Xz(0.15), Yz(m * 0.15 + b)], { color: 'red', width: 2, dash: '7 4' });
+    f.point([Xz(l0), 0], { color: 'red', r: 5 });
+    f.text([Xz(l0), 0], 'l = -r \\approx ' + Fig.hu(100 * l0, 1) + '\\unit{cm}', { anchor: 's', offset: 9, size: 14, color: 'red', bg: true });
+    f.point([ox, Yz(b)], { color: 'purple', r: 5 });
+    f.text([ox, Yz(b)], 'b \\approx ' + Fig.hu(b, 2) + '\\unit{s^2}', { anchor: 'nw', offset: 6, size: 14, color: 'purple', bg: true });
+    f.text([ox + 0.4, 5.4], '\\text{nagyítás az origó környékén}', { anchor: 'e', size: 14, color: 'muted', bg: true });
+  } else if (sq) {
+    f.axes({ xscale: 0.125, xticks: 0.2, yticks: 1, grid: true, xrange: [0, 10.9], yrange: [0, 5.9],
+      xlabel: 'l\\,(\\mathrm{m})', xlabelAt: 'end', ylabel: 'T^2\\,(\\mathrm{s^2})', ylabelAt: 'end' });
+    const [m, b] = L3M.fit(L.map((l, i) => [l, T[i] * T[i]]));
+    f.line([X(-b / m), 0], [X(1.30), m * 1.30 + b], { color: 'red', width: 2 });
+    L.forEach((l, i) => f.point([X(l), T[i] * T[i]], { color: 'blue', r: 4.5 }));
+    f.text([X(0.62), 4.7], '\\text{egyenes}', { anchor: 'c', size: 14, color: 'red', bg: true });
+  } else {
+    f.axes({ xscale: 0.125, xticks: 0.2, yscale: 0.5, yticks: 0.5, grid: true, xrange: [0, 10.9], yrange: [0, 5.9],
+      xlabel: 'l\\,(\\mathrm{m})', xlabelAt: 'end', ylabel: 'T\\,(\\mathrm{s})', ylabelAt: 'end' });
+    f.plot(x => 2 * 2 * Math.PI * Math.sqrt((x / 8 + 0.02) / 9.81), { domain: [0, X(1.3)], color: 'red', dash: '6 4', width: 1.8 });
+    L.forEach((l, i) => f.point([X(l), 2 * T[i]], { color: 'blue', r: 4.5 }));
+    f.text([X(0.62), 4.7], '\\text{görbe}', { anchor: 'c', size: 14, color: 'red', bg: true });
+  }
+});
+</script>
+
+<p>Mennyit nyertünk? Ha egyetlen mérésből számolnánk $g = 4\pi^2 l/T^2$-et, a rövid ingánál ($l = 0{,}30\unit{m}$) $9{,}11\unit{m/s^2}$, a leghosszabbnál $9{,}70\unit{m/s^2}$ jönne ki: a figyelmen kívül hagyott $2\unit{cm}$ a rövid ingánál kb. $6\%$-os rendszeres hibát okoz ($2\unit{cm}$ a valódi $32\unit{cm}$-hez képest). A meredekség viszont a $2\unit{cm}$-től független – ezt fogjuk most kiolvasni, a hibájával együtt.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A meredekség hibája: szélső egyenesek</h2>
+<p>Az egyenest a <a href="../L2/L2-mat-02-linearis-fuggveny-egyenletrendszer.html">már ismert módon</a> illesztjük: a pontok minél közelebb legyenek hozzá, nagyjából ugyanannyi legyen fölötte, mint alatta, és a meredekséget két, egymástól messze lévő, jól leolvasható pontjából számoljuk (nem mérési pontokból). Új most a <strong>hibasáv</strong>: minden pont köré függőleges szakaszt rajzolunk, amely $Y - \Delta Y$-tól $Y + \Delta Y$-ig tart. A valódi érték (jó eséllyel) valahol a hibasávon belül van – így olyan egyenest is elfogadhatunk, amely nem a pontokon, de minden hibasávon átmegy.</p>
+
+<div class="box method" data-title="A szélső egyenesek módszere">
+<ol>
+  <li>Rajzold be a pontokat a hibasávjukkal, és illeszd a <strong>legjobb egyenest</strong>; meredeksége $m$.</li>
+  <li>Rajzold be a <strong>legmeredekebb</strong> és a <strong>leglaposabb</strong> egyenest, amely még (majdnem) minden hibasávon átmegy. Ezek általában az egyik szélső pont hibasávjának alján és a másik szélső pont hibasávjának tetején haladnak át. Olvasd le a meredekségüket: $m_{\max}$, $m_{\min}$.</li>
+  <li>A meredekség hibája a kettő különbségének fele:
+  $$\Delta m = \frac{m_{\max} - m_{\min}}{2} .$$</li>
+  <li>Ugyanígy kapod a tengelymetszet hibáját a két szélső egyenes tengelymetszetéből.</li>
+</ol>
+</div>
+
+<figure class="fig" id="f-szelso"><figcaption>5. ábra. Az inga mérési pontjai hibasávval. A kék vonal a legjobban illeszkedő egyenes; a piros szaggatott a legmeredekebb, a narancs szaggatott a leglaposabb, amely még minden hibasávon átmegy. A csúszkával a tíz lengés idejének becsült hibáját állíthatod: nagyobb hiba hosszabb hibasávokat és szélesebben szétnyíló szélső egyeneseket jelent.</figcaption></figure>
+<script>
+Fig.make('#f-szelso', { alt: 'A T négyzete a fonálhossz függvényében hibasávokkal, a legjobb és a két szélső egyenessel', x: [-1.5, 12.2], y: [-1.0, 6.6], width: 540, height: 420,
+  params: { d: { min: 0.2, max: 0.5, value: 0.3, step: 0.1, label: '\\Delta t_{10}', unit: 's', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const L = [0.30, 0.45, 0.60, 0.75, 0.90, 1.05, 1.20], T = [1.14, 1.36, 1.58, 1.78, 1.91, 2.08, 2.21];
+  const X = l => l * 8, dT = p.d / 10;
+  const pts = L.map((l, i) => [l, T[i] * T[i], 2 * T[i] * dT]);
+  f.axes({ xscale: 0.125, xticks: 0.2, yticks: 1, grid: true, xrange: [0, 10.9], yrange: [0, 5.9],
+    xlabel: 'l\\,(\\mathrm{m})', xlabelAt: 'end', ylabel: 'T^2\\,(\\mathrm{s^2})', ylabelAt: 'end' });
+  const [m, b] = L3M.fit(pts);
+  // szélső egyenesek: a legnagyobb és legkisebb meredekség, amelyhez van minden hibasávon átmenő egyenes
+  const ok = [];
+  for (let s = m - 1.5; s <= m + 1.5; s += 0.0005) {
+    const lo = Math.max(...pts.map(([x, y, d]) => y - d - s * x)), hi = Math.min(...pts.map(([x, y, d]) => y + d - s * x));
+    if (lo <= hi) ok.push([s, (lo + hi) / 2]);
+  }
+  const [s1, b1] = ok[ok.length - 1], [s0, b0] = ok[0];
+  const ln = (s, c, col, dash) => { const x0 = Math.max(0, -c / s); f.line([X(x0), s * x0 + c], [X(1.3), s * 1.3 + c], { color: col, width: 1.8, dash }); };
+  ln(s1, b1, 'red', '7 4'); ln(s0, b0, 'orange', '7 4'); ln(m, b, 'blue', false);
+  for (const [x, y, d] of pts) {
+    f.line([X(x), y - d], [X(x), y + d], { width: 1.5 });
+    f.line([X(x) - 0.12, y - d], [X(x) + 0.12, y - d], { width: 1.5 });
+    f.line([X(x) - 0.12, y + d], [X(x) + 0.12, y + d], { width: 1.5 });
+    f.point([X(x), y], { r: 3, color: 'fg' });
+  }
+  const tx = 0.35;
+  f.text([tx, 5.55], 'm_{\\max} = ' + Fig.hu(s1, 2) + '\\unit{s^2/m}', { anchor: 'e', size: 14, color: 'red', bg: true });
+  f.text([tx, 4.85], 'm = ' + Fig.hu(m, 2) + '\\unit{s^2/m}', { anchor: 'e', size: 14, color: 'blue', bg: true });
+  f.text([tx, 4.15], 'm_{\\min} = ' + Fig.hu(s0, 2) + '\\unit{s^2/m}', { anchor: 'e', size: 14, color: 'orange', bg: true });
+  f.text([tx, 3.45], '\\Delta m = ' + Fig.hu((s1 - s0) / 2, 2) + '\\unit{s^2/m}', { anchor: 'e', size: 14, bg: true });
+});
+</script>
+
+<div class="box example" data-title="A nehézségi gyorsulás és a golyó sugara">
+<p>Határozzuk meg az 5. ábra alapján (alapállás: $\Delta t_{10} = 0{,}3\unit{s}$) a nehézségi gyorsulást a hibájával, és becsüljük meg a golyó sugarát!</p>
+<p><strong>Megoldás.</strong> A legjobb egyenes két jól leolvasható pontja $(0;\ 0{,}09\unit{s^2})$ és $(1{,}20\unit{m};\ 4{,}90\unit{s^2})$, így</p>
+$$m = \frac{4{,}90\unit{s^2} - 0{,}09\unit{s^2}}{1{,}20\unit{m}} \approx 4{,}01\unit{s^2/m}.$$
+<p>A szélső egyenesek meredeksége $m_{\max} \approx 4{,}21\unit{s^2/m}$ és $m_{\min} \approx 3{,}78\unit{s^2/m}$, tehát</p>
+$$\Delta m = \frac{4{,}21 - 3{,}78}{2}\unit{s^2/m} \approx 0{,}21\unit{s^2/m}.$$
+<p>A meredekség $m = 4\pi^2/g$, ebből</p>
+$$g = \frac{4\pi^2}{m} = \frac{39{,}48}{4{,}01}\unit{m/s^2} \approx 9{,}84\unit{m/s^2}.$$
+<p>Pontos számmal ($4\pi^2$) osztunk, ezért $g$ relatív hibája a meredekségével egyezik: $\frac{\Delta g}{g} = \frac{0{,}21}{4{,}01} \approx 5\%$, $\Delta g \approx 0{,}5\unit{m/s^2}$. Az eredmény</p>
+$$g = (9{,}8 \pm 0{,}5)\unit{m/s^2},$$
+<p>ami összhangban van az irodalmi $9{,}81\unit{m/s^2}$-tel. A golyó sugara a tengelymetszetből: $b = m\cdot r$, így $r = b/m = 0{,}09\unit{s^2}/(4{,}01\unit{s^2/m}) \approx 0{,}02\unit{m} = 2\unit{cm}$. Ez a becslés viszont nagyon bizonytalan: a két szélső egyenes tengelymetszete kb. $-0{,}03\unit{s^2}$ és $+0{,}23\unit{s^2}$, ami $r$-re a $-1\unit{cm}$-től $6\unit{cm}$-ig terjedő tartományt engedi meg. A tengelymetszetet ugyanis messzire, a mérési tartományon kívülre kell kivetíteni.</p>
+</div>
+
+<div class="box note">
+<p>A szélső egyenesek módszere óvatos (inkább túl nagy) hibabecslés. A számítógépes illesztőprogramok a legjobb egyenest és a meredekség hibáját egy pontos számolási eljárással, a <a href="../L4/L4-meres-02-hibaterjedes-illesztes.html">legkisebb négyzetek módszerével</a> határozzák meg; ezt a későbbi, hibaterjedésről és illesztésről szóló leckében tanuljuk. Kézi grafikonnál, például érettségin, a szélső egyenesek a szokásos módszer.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Kitevő keresése: log-log ábra</h2>
+<p>A <a href="L3-mat-03-exponencialis-logaritmus.html">logaritmusról szóló leckében</a> röviden már láttad, hogy hatványfüggvény mindkét tengely logaritmikus skálázásával lesz egyenes; most valódi mérési adatokra alkalmazzuk, és megnézzük a buktatóit is. Gyakran azt sem tudjuk előre, hányadik hatványról van szó: csak sejtjük, hogy $y = C\cdot x^k$ alakú az összefüggés, de a $k$ kitevőt a mérésből kell meghatározni. A logaritmus azonosságaival (a szorzat logaritmusa összeg, a hatványé szorzat):</p>
+$$\lg y = \lg C + k\cdot\lg x .$$
+<p>Ha tehát $\lg y$-t ábrázoljuk $\lg x$ függvényében, egyenest kapunk, amelynek <strong>meredeksége a kitevő</strong>, tengelymetszete $\lg C$. Ez a <strong>log-log ábrázolás</strong>. Két pontjából</p>
+$$k = \frac{\lg y_2 - \lg y_1}{\lg x_2 - \lg x_1} = \frac{\lg(y_2/y_1)}{\lg(x_2/x_1)} .$$
+<p>Logaritmikus beosztású papíron (vagy programban logaritmikus tengellyel) a logaritmust nem kell kiszámolni: a tengelyen az eredeti értékeket olvassuk le, de a beosztás a logaritmusukkal arányos – minden tízszerezés („dekád”) ugyanakkora távolság.</p>
+
+<p>A 6. ábrán a Naprendszer bolygóinak valódi adatai láthatók: a pálya fél nagytengelye ($a$, csillagászati egységben) és a keringési idő ($T$, években).</p>
+
+<figure class="fig" id="f-kepler"><figcaption>6. ábra. A bolygók keringési ideje a pályájuk fél nagytengelyének függvényében. Lineáris tengelyeken a belső bolygók az origónál összezsúfolódnak, és a görbéről nem látszik, milyen hatványfüggvény. Log-log ábrán mind a nyolc bolygó egy egyenesen van. Figyelem: itt a két tengelyen egy dekád nem ugyanolyan hosszú, ezért a kitevőt a leolvasott értékekből kell kiszámolni, nem vonalzóval.</figcaption></figure>
+<script>
+Fig.make('#f-kepler', { alt: 'A bolygók keringési ideje a fél nagytengely függvényében, lineáris és log-log tengelyekkel', x: [-1.5, 12.0], y: [-1.1, 7.7], width: 540,
+  params: { s: { min: 0, max: 1, value: 1, step: 1, label: '\\text{tengelyek}', format: v => v ? 'log-log' : 'lineáris' } } }, (f, p) => {
+  const P = [['Merkúr', 0.387, 0.241], ['Vénusz', 0.723, 0.615], ['Föld', 1, 1], ['Mars', 1.524, 1.881],
+             ['Jupiter', 5.203, 11.86], ['Szaturnusz', 9.537, 29.46], ['Uránusz', 19.19, 84.01], ['Neptunusz', 30.07, 164.8]];
+  const lg = Math.log10;
+  if (p.s) {
+    const X = a => (lg(a) + 0.6) * 5, Y = T => (lg(T) + 0.8) * 2;
+    for (let e = -1; e <= 1; e++) for (let m = 1; m <= 9; m++) {
+      const a = m * Math.pow(10, e);
+      if (a < 0.3 || a > 35) continue;
+      f.line([X(a), 0], [X(a), 6.2], { color: 'grid', width: m === 1 ? 1.4 : 0.8 });
+    }
+    for (let e = -1; e <= 2; e++) for (let m = 1; m <= 9; m++) {
+      const T = m * Math.pow(10, e);
+      if (Y(T) < 0 || Y(T) > 6.2) continue;
+      f.line([0, Y(T)], [X(35), Y(T)], { color: 'grid', width: m === 1 ? 1.4 : 0.8 });
+    }
+    f.arrow([0, 0], [10.9, 0], { width: 1.5, head: 9 }); f.arrow([0, 0], [0, 6.7], { width: 1.5, head: 9 });
+    [[0.5, '0{,}5'], [1, '1'], [2, '2'], [5, '5'], [10, '10'], [20, '20']].forEach(([v, s]) => {
+      f.line([X(v), -0.08], [X(v), 0.08], { width: 1.2 }); f.text([X(v), 0], s, { anchor: 's', size: 13, offset: 7 });
+    });
+    [[0.2, '0{,}2'], [1, '1'], [10, '10'], [100, '100']].forEach(([v, s]) => {
+      f.line([-0.08, Y(v)], [0.08, Y(v)], { width: 1.2 }); f.text([0, Y(v)], s, { anchor: 'w', size: 13, offset: 7 });
+    });
+    f.text([10.9, 0], 'a\\,(\\mathrm{CSE})', { anchor: 'nw', offset: 8 });
+    f.text([0, 6.7], 'T\\,(\\text{év})', { anchor: 'n', offset: 6 });
+    f.line([X(0.33), Y(Math.pow(0.33, 1.5))], [X(33), Y(Math.pow(33, 1.5))], { color: 'red', width: 1.8 });
+    P.forEach(([n, a, T], i) => {
+      f.point([X(a), Y(T)], { color: 'blue', r: 4.5 });
+      f.text([X(a), Y(T)], '\\text{' + n + '}', { anchor: i >= 6 ? 'nw' : i === 0 ? 'e' : 'se', size: 12, color: 'muted', offset: 5, bg: true });
+    });
+  } else {
+    const X = a => a / 3.2, Y = T => T / 28;
+    f.axes({ xscale: 3.2, xticks: 5, yscale: 28, yticks: 50, grid: true, xrange: [0, 10.9], yrange: [0, 6.7],
+      xlabel: 'a\\,(\\mathrm{CSE})', ylabel: 'T\\,(\\text{év})', ylabelAt: 'end' });
+    f.plot(x => Y(Math.pow(x * 3.2, 1.5)), { domain: [0, X(32)], color: 'red', width: 1.8 });
+    P.forEach(([n, a, T]) => f.point([X(a), Y(T)], { color: 'blue', r: 4.5 }));
+    f.text([X(5.2), Y(11.9)], '\\text{Jupiter}', { anchor: 'n', size: 12, color: 'muted', offset: 6 });
+    f.text([X(30.07), Y(164.8)], '\\text{Neptunusz}', { anchor: 'w', size: 12, color: 'muted', offset: 6 });
+  }
+});
+</script>
+
+<div class="box example" data-title="Kepler kitevője">
+<p>Határozzuk meg a log-log egyenes meredekségét a Merkúr és a Szaturnusz adataiból! Milyen összefüggés következik belőle?</p>
+<p><strong>Megoldás.</strong> $\lg 0{,}387 = -0{,}412$, $\lg 0{,}241 = -0{,}618$, $\lg 9{,}537 = 0{,}979$, $\lg 29{,}46 = 1{,}469$, így</p>
+$$k = \frac{1{,}469 - (-0{,}618)}{0{,}979 - (-0{,}412)} = \frac{2{,}087}{1{,}391} \approx 1{,}50 .$$
+<p>A Föld pontja ($a = 1$, $T = 1$) az egyenesen van, ezért $\lg C = 0$, azaz $C = 1$. Tehát $T = a^{1{,}5}$, négyzetre emelve $T^2 = a^3$: ez <a href="../L2/L2-csill-01-gravitacio-kepler.html">Kepler III. törvénye</a>. Kepler 1618-ban, két évtizednyi keresés után jutott el ide hasonló adatokból. A logaritmust épp ezekben az években (1614-ben) tette közzé Napier, és Kepler hamarosan a lelkes használója és népszerűsítője lett.</p>
+</div>
+
+<div class="box warn" data-title="Csapdák a log-log ábrán">
+<ul>
+  <li><strong>Nem a papíron mért milliméterek aránya a kitevő</strong>, ha a két tengelyen különböző hosszú egy dekád (mint a 6. ábrán). Mindig a leolvasott értékek logaritmusával számolj.</li>
+  <li><strong>Nullát és negatív számot nem lehet logaritmikus tengelyen ábrázolni.</strong> Ha az összefüggésben additív tag is van (például $y = C\,x^k + y_0$), előbb az $y_0$-t kell levonni, különben a pontok nem esnek egyenesre.</li>
+  <li>Állandó <em>relatív</em> hiba logaritmikus tengelyen mindenhol <em>ugyanolyan hosszú</em> hibasávot ad, hiszen $\lg\bigl(y(1 + \varepsilon)\bigr) - \lg y = \lg(1 + \varepsilon)$ nem függ $y$-tól.</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Időállandó: fél-log ábra</h2>
+<p>Exponenciális folyamatnál ($y = A\,\e^{-t/\tau}$) a független változó, $t$, a kitevőben van. Mindkét oldal természetes logaritmusát véve</p>
+$$\ln y = \ln A - \frac{1}{\tau}\cdot t ,$$
+<p>tehát most csak a függőleges tengelyt kell logaritmikusra venni: ez a <strong>félig logaritmikus</strong> (fél-log) ábra, amelyet a <a href="L3-mat-03-exponencialis-logaritmus.html">logaritmusról szóló leckében</a> már láttál. Az egyenes meredeksége $-1/\tau$; két pontjából</p>
+$$\tau = \frac{t_2 - t_1}{\ln(y_1/y_2)} .$$
+<p>Ha $\ln y$ helyett a tízes alapú logaritmust ($\lg y$) ábrázolod, a meredekség $-\frac{1}{\tau\,\ln 10}$ lesz; a fenti, hányadosos képlet ($\ln$-nel) mindkét esetben jó.</p>
+
+<p>Egy <a href="../L2/L2-rezg-01-harmonikus-rezges.html">csillapodó rezgés</a> amplitúdóját (legnagyobb kitérését) 20 másodpercenként olvasták le egy mögé állított skáláról:</p>
+<table class="compact">
+  <tbody>
+    <tr><td>$t$ (s)</td><td>$0$</td><td>$20$</td><td>$40$</td><td>$60$</td><td>$80$</td></tr>
+    <tr><td>$A$ (cm)</td><td>$12{,}0$</td><td>$9{,}5$</td><td>$7{,}1$</td><td>$5{,}7$</td><td>$4{,}3$</td></tr>
+    <tr><td>$t$ (s)</td><td>$100$</td><td>$120$</td><td>$140$</td><td>$160$</td><td></td></tr>
+    <tr><td>$A$ (cm)</td><td>$3{,}5$</td><td>$2{,}7$</td><td>$2{,}1$</td><td>$1{,}6$</td><td></td></tr>
+  </tbody>
+</table>
+
+<figure class="fig" id="f-csill"><figcaption>7. ábra. A csillapodó rezgés amplitúdója az idő függvényében. Lineáris skálán görbe; fél-log ábrán egyenes. A fél-log ábra bal oldali tengelyén az $A$ értékei logaritmikus beosztással, a jobb oldalin az $\ln(A/\mathrm{cm})$ értékei egyenletes beosztással állnak: a kettő ugyanaz az ábra, a logaritmikus papír csak megspórolja a logaritmus kiszámolását.</figcaption></figure>
+<script>
+Fig.make('#f-csill', { alt: 'Csillapodó rezgés amplitúdója lineáris és fél-log skálán', x: [-1.5, 12.4], y: [-1.1, 7.4], width: 540,
+  params: { s: { min: 0, max: 1, value: 1, step: 1, label: '\\text{skála}', format: v => v ? 'fél-log' : 'lineáris' } } }, (f, p) => {
+  const t = [0, 20, 40, 60, 80, 100, 120, 140, 160], A = [12.0, 9.5, 7.1, 5.7, 4.3, 3.5, 2.7, 2.1, 1.6];
+  const X = s => s / 17;
+  if (p.s) {
+    const Y = a => Math.log(a) * 2.3 + 0.35, xr = X(175);
+    f.axes({ xscale: 17, xticks: 20, yticks: false, xrange: [0, 10.9], yrange: [0, 6.5], originLabel: false,
+      xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end' });
+    f.text([0, 0], '0', { anchor: 's', size: 13, offset: 9 });
+    for (let a = 1; a <= 15; a++) {
+      if (a > 10) continue;
+      f.line([0, Y(a)], [xr, Y(a)], { color: 'grid', width: a === 1 || a === 10 ? 1.4 : 0.8 });
+    }
+    [[1, '1'], [2, '2'], [3, '3'], [5, '5'], [10, '10']].forEach(([a, s]) => {
+      f.line([-0.08, Y(a)], [0.08, Y(a)], { width: 1.2 }); f.text([0, Y(a)], s, { anchor: 'w', size: 13, offset: 7 });
+    });
+    f.line([xr, 0], [xr, 6.5], { width: 1.5 });
+    for (let v = 0; v <= 2.75; v += 0.5) {
+      f.line([xr - 0.08, v * 2.3 + 0.35], [xr + 0.08, v * 2.3 + 0.35], { width: 1.2 });
+      f.text([xr, v * 2.3 + 0.35], Fig.hu(v, 1), { anchor: 'e', size: 13, offset: 7, color: 'purple' });
+    }
+    f.text([0, 6.5], 'A\\,(\\mathrm{cm})', { anchor: 'n', offset: 4 });
+    f.text([xr, 6.5], '\\ln(A/\\mathrm{cm})', { anchor: 'n', offset: 4, color: 'purple' });
+    const [m, b] = L3M.fit(t.map((s, i) => [s, Math.log(A[i])]));
+    f.line([0, b * 2.3 + 0.35], [xr, (b + m * 175) * 2.3 + 0.35], { color: 'red', width: 1.8 });
+    t.forEach((s, i) => f.point([X(s), Y(A[i])], { color: 'blue', r: 4.5 }));
+  } else {
+    const Y = a => a * 0.45;
+    f.axes({ xscale: 17, xticks: 20, yscale: 1 / 0.45, yticks: 2, grid: true, xrange: [0, 10.9], yrange: [0, 6.5],
+      xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: 'A\\,(\\mathrm{cm})', ylabelAt: 'end' });
+    f.plot(x => Y(12 * Math.exp(-x * 17 / 80)), { domain: [0, X(175)], color: 'red', width: 1.8 });
+    t.forEach((s, i) => f.point([X(s), Y(A[i])], { color: 'blue', r: 4.5 }));
+  }
+});
+</script>
+
+<div class="box example" data-title="A csillapodás időállandója">
+<p>A fél-log ábrára illesztett egyenes a $t = 0$-nál $12{,}0\unit{cm}$-en, a $t = 160\unit{s}$-nál $1{,}6\unit{cm}$-en halad át. Mekkora az időállandó, és mennyi idő alatt feleződik az amplitúdó?</p>
+<p><strong>Megoldás.</strong></p>
+$$\tau = \frac{160\unit{s}}{\ln(12{,}0/1{,}6)} = \frac{160\unit{s}}{\ln 7{,}5} = \frac{160\unit{s}}{2{,}01} \approx 80\unit{s}.$$
+<p>Az amplitúdó felezési ideje $T_{1/2} = \tau\ln 2 \approx 80\unit{s}\cdot 0{,}693 \approx 55\unit{s}$. Hogy a pontok a fél-log ábrán egyenesre esnek, az maga is mérési eredmény: a csillapodás valóban exponenciális.</p>
+</div>
+
+<div class="box method" data-title="Hatvány vagy exponenciális?">
+<p>Ha nem tudod, melyik összefüggést várod, készítsd el mindkét ábrát! Amelyiken a pontok egyenesre esnek, az a jó modell:</p>
+<ul>
+  <li>log-log ábrán egyenes → hatványfüggvény, $y = C\cdot x^k$, a meredekség a kitevő;</li>
+  <li>fél-log ábrán egyenes → exponenciális függvény, $y = A\,\e^{-t/\tau}$, a meredekségből $\tau$;</li>
+  <li>egyiken sem → más összefüggés (például állandó tag is van, amelyet előbb le kell vonni).</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Kiugró adatok</h2>
+<p>Egy rugó megnyúlását ($x$) mérték a húzóerő ($F$) függvényében. A $2{,}0\unit{N}$-os pont $7{,}4\unit{cm}$-nél van, pedig a többi pont alapján $6{,}2\unit{cm}$ körül kellene lennie: tizenkétszer akkora eltérés, mint a leolvasás $\pm 0{,}1\unit{cm}$-es hibája.</p>
+
+<figure class="fig" id="f-kiugro"><figcaption>8. ábra. Rugó megnyúlása a húzóerő függvényében. A piros kör a gyanús pont. Ha benne hagyjuk, az illesztett egyenes felé tolódik és kissé elfordul (piros szaggatott; a másik két állásban halványan összehasonlításul is látszik); ha elhagyjuk, vagy újramérjük – az újramérés $6{,}2\unit{cm}$-t adott –, a kék egyenes jól illeszkedik a többi ponthoz.</figcaption></figure>
+<script>
+Fig.make('#f-kiugro', { alt: 'Rugó megnyúlása a húzóerő függvényében egy kiugró ponttal', x: [-1.3, 12.4], y: [-1.0, 7.3], width: 540,
+  params: { s: { min: 0, max: 2, value: 0, step: 1, label: '\\text{gyanús pont}', format: v => ['benne hagyva', 'elhagyva', 'újramérve'][v] } } }, (f, p) => {
+  const F = [0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0], x = [0.0, 1.6, 3.0, 4.7, 7.4, 7.8, 9.3];
+  const X = v => v * 3.2, Y = v => v * 0.6;
+  f.axes({ xscale: 1 / 3.2, xticks: 0.5, yscale: 1 / 0.6, yticks: 2, grid: true, xrange: [0, 10.9], yrange: [0, 6.4],
+    xlabel: 'F\\,(\\mathrm{N})', xlabelAt: 'end', ylabel: 'x\\,(\\mathrm{cm})', ylabelAt: 'end' });
+  const xs = x.slice(); if (p.s === 2) xs[4] = 6.2;
+  const use = F.map((v, i) => [v, xs[i]]).filter((q, i) => !(p.s === 1 && i === 4));
+  const [m, b] = L3M.fit(use);
+  if (p.s !== 0) {   // összehasonlításul halványan: a benne hagyott pontra illesztett egyenes
+    const [m0, b0] = L3M.fit(F.map((v, i) => [v, x[i]]));
+    f.line([X(0), Y(b0)], [X(3.3), Y(m0 * 3.3 + b0)], { color: 'red', width: 1.6, dash: '7 4', opacity: 0.4 });
+  }
+  f.line([X(0), Y(b)], [X(3.3), Y(m * 3.3 + b)], { color: p.s === 0 ? 'red' : 'blue', width: 1.8, dash: p.s === 0 ? '7 4' : false });
+  F.forEach((v, i) => {
+    if (i === 4) return;
+    f.point([X(v), Y(xs[i])], { color: 'blue', r: 4.5 });
+  });
+  if (p.s === 2) {
+    f.point([X(2.0), Y(7.4)], { color: 'red', r: 4.5, hollow: true, opacity: 0.5 });
+    f.point([X(2.0), Y(6.2)], { color: 'green', r: 5 });
+  } else f.point([X(2.0), Y(7.4)], { color: 'red', r: 5.5, hollow: p.s === 1 });
+  f.circle([X(2.0), Y(7.4)], 12, { px: true, color: 'red', width: 1.4 });
+  f.text([0.4, 6.1], '\\text{meredekség: }' + Fig.hu(m, 2) + '\\unit{cm/N}', { anchor: 'e', size: 14, color: p.s === 0 ? 'red' : 'blue', bg: true });
+});
+</script>
+
+<div class="box method" data-title="Mit tegyünk a kiugró adattal?">
+<ol>
+  <li><strong>Keresd meg az okát!</strong> Elírás, rossz egység, elszámolt lengésszám, még lengő test? Ha megvan az ok, a pont elhagyható (durva hiba).</li>
+  <li><strong>Mérd újra</strong> azt a pontot, ha lehet. Ez a legjobb megoldás: a 8. ábrán az újramérés $6{,}2\unit{cm}$-t adott, a $7{,}4$ tehát leolvasási vagy írási hiba volt.</li>
+  <li>Ha sem ok, sem újramérés nincs, hüvelykujjszabály: az átlagtól (vagy az egyenestől) a többi mérés szórásának <strong>háromszorosánál</strong> távolabbi pont gyanús. Harang alakú eloszlásnál ilyen eltérés ezer mérésből csak kb. háromszor fordul elő magától.</li>
+  <li>Ha elhagyod, <strong>írd le a jegyzőkönyvben</strong>, melyik pontot és miért. Csak azért, mert „elrontja az eredményt”, egy pontot sem szabad kidobni – lehet, hogy éppen az mutat valami újat (például hogy a rugó túlnyúlt a rugalmas tartományon).</li>
+</ol>
+</div>
+
+<div class="box warn" data-title="A kiugró pont a saját mércéjét is elrontja">
+<p>A gyanús mérést ne a vele együtt számolt szórással mérd! A kiugró érték maga is megnöveli a szórást, ezért „kevésbé kiugrónak” látszik. A többi mérés szórásával hasonlítsd össze (lásd a <a href="#f8">reakcióidős feladatot</a>).</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A mérési jegyzőkönyv</h2>
+<p>Az emelt szintű érettségi mérési feladatánál és minden versenyen a kiértékelést jegyzőkönyvben kell beadni. A jó jegyzőkönyvből más is meg tudja ismételni és ellenőrizni a mérést.</p>
+
+<div class="box method" data-title="A jegyzőkönyv felépítése">
+<ol>
+  <li><strong>Cél:</strong> mit határozunk meg (például „$g$ mérése fonalingával”).</li>
+  <li><strong>Elmélet:</strong> a felhasznált összefüggés és a linearizálás: mit ábrázolunk mi függvényében, mit jelent a meredekség és a tengelymetszet.</li>
+  <li><strong>Eszközök és elrendezés:</strong> az eszközök listája a pontosságukkal (legkisebb beosztás), egy egyszerű vázlat a mért hosszakkal.</li>
+  <li><strong>Mérési adatok:</strong> táblázat; a fejlécben a mennyiség és az egység [$l$ (m)], a cellákban csak számok, a leolvasott pontossággal. Külön oszlopban a számolt mennyiségek ($T^2$) és hibáik.</li>
+  <li><strong>Grafikon:</strong> tengelyfelirat egységgel, kényelmes skála (1, 2, 5 többszörösei), a pontok töltsék ki a lapot, hibasávok, illesztett és szélső egyenesek. A pontokat nem kötjük össze!</li>
+  <li><strong>Kiértékelés:</strong> a meredekség és a hibája, ebből a keresett mennyiség $x \pm \Delta x$ alakban, relatív hibával, helyesen kerekítve.</li>
+  <li><strong>Értékelés:</strong> összevetés az irodalmi értékkel; a lehetséges rendszeres hibák; melyik mérés korlátozta leginkább a pontosságot; a kiugró adatok kezelése.</li>
+</ol>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Hisztogram:</strong> egyenlő osztályokba sorolt mérések darabszáma. Sok mérésnél általában harang alakú.</li>
+  <li><strong>Szórás:</strong> $\sigma = \sqrt{\sum (x_i - \bar x)^2/(n - 1)}$ – egy mérés tipikus eltérése; a mérések kb. kétharmada az $\bar x \pm \sigma$, kb. $95\%$-a az $\bar x \pm 2\sigma$ sávban.</li>
+  <li><strong>Az átlag hibája:</strong> $\sigma_{\bar x} = \sigma/\sqrt n$, mert a független hibák részben kioltják egymást. Feleződéshez négyszer annyi mérés kell. A rendszeres hibát nem csökkenti.</li>
+  <li><strong>Linearizálás:</strong> olyan $X$, $Y$ változókat választunk, amelyekkel $Y = mX + b$; a meredekségből és a tengelymetszetből kapjuk az állandókat. Az ismeretlen eltolás (például a golyó sugara) a tengelymetszetbe kerül, a meredekséget nem rontja.</li>
+  <li><strong>Szélső egyenesek:</strong> a hibasávokon még átmenő legmeredekebb és leglaposabb egyenes; $\Delta m = (m_{\max} - m_{\min})/2$.</li>
+  <li><strong>Log-log ábra:</strong> $y = Cx^k$ esetén $\lg y = \lg C + k\lg x$, a meredekség a kitevő: $k = \lg(y_2/y_1)/\lg(x_2/x_1)$. <strong>Fél-log ábra:</strong> $y = A\e^{-t/\tau}$ esetén a meredekség $-1/\tau$, $\tau = (t_2 - t_1)/\ln(y_1/y_2)$.</li>
+  <li><strong>Kiugró adat:</strong> okot keresni, újramérni; a többi mérés $3\sigma$-jánál távolabbi pont gyanús; az elhagyást dokumentálni kell.</li>
+  <li><strong>Jegyzőkönyv:</strong> cél, elmélet és linearizálás, eszközök, adattáblázat, grafikon, kiértékelés, értékelés.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Hat gurítás">
+  <p>Egy golyó lejtőn való legurulásának idejét hatszor mérték: $2{,}34\unit{s}$; $2{,}41\unit{s}$; $2{,}29\unit{s}$; $2{,}38\unit{s}$; $2{,}45\unit{s}$; $2{,}31\unit{s}$. Számítsd ki a) az átlagot, b) a szórást, c) az átlag hibáját!</p>
+  <div class="check" data-answer="2.363" data-tol="0.002" data-unit="\mathrm{s}" data-label="a)\ \bar t ="></div>
+  <div class="check" data-answer="0.061" data-tol="0.003" data-unit="\mathrm{s}" data-label="b)\ \sigma ="></div>
+  <div class="check" data-answer="0.025" data-tol="0.002" data-unit="\mathrm{s}" data-label="c)\ \sigma_{\bar t} ="></div>
+  <details class="hint"><p>Számold ki az eltéréseket az átlagtól, emeld őket négyzetre, add össze, oszd el $n - 1 = 5$-tel, és vonj gyököt. Az átlag hibája $\sigma/\sqrt 6$.</p></details>
+  <details class="solution">
+  <p>a) Az összeg $14{,}18\unit{s}$, az átlag $\bar t = 14{,}18/6 \approx 2{,}363\unit{s}$.</p>
+  <p>b) Az eltérések (s): $-0{,}023$; $+0{,}047$; $-0{,}073$; $+0{,}017$; $+0{,}087$; $-0{,}053$. A négyzetösszeg $0{,}01873\unit{s^2}$, így</p>
+  $$\sigma = \sqrt{\frac{0{,}01873\unit{s^2}}{5}} \approx 0{,}061\unit{s}.$$
+  <p>c) $\sigma_{\bar t} = 0{,}061\unit{s}/\sqrt 6 = 0{,}061\unit{s}/2{,}449 \approx 0{,}025\unit{s}$. Az eredmény: $t = (2{,}36 \pm 0{,}03)\unit{s}$ (a hibát egy jegyre kerekítve).</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="1" data-title="Hány mérés kell?">
+  <p>Egy stopperes mérés szórása (a reakcióidő ingadozása miatt) $0{,}12\unit{s}$. Legalább hányszor kell mérni, hogy az átlag hibája legfeljebb $0{,}02\unit{s}$ legyen?</p>
+  <div class="check" data-answer="36" data-tol="0.5" data-label="n ="></div>
+  <details class="hint"><p>$\sigma/\sqrt n \le 0{,}02\unit{s}$, rendezd $n$-re.</p></details>
+  <details class="solution">
+  <p>$\sqrt n \ge \dfrac{0{,}12}{0{,}02} = 6$, tehát $n \ge 36$. Hatszor kisebb hibához harminchatszor annyi mérés kell, mint egyhez – ezért jobb inkább sok lengést egyben mérni.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Mit ábrázoljunk?">
+  <p>Egy golyót különböző $h$ magasságokból ejtünk le, és fénykapuval mérjük az esési időt ($t$). A $g$-t egy egyenes meredekségéből szeretnénk meghatározni. Melyik ábrázolás a legjobb, és mennyi lesz a meredekség?</p>
+  <ul class="mc">
+    <li data-why="A $h = \frac g2 t^2$ összefüggés $t$-ben nem lineáris: a $h$–$t$ grafikon parabola.">$h$ a $t$ függvényében, meredekség $g$</li>
+    <li data-correct>$h$ a $t^2$ függvényében, meredekség $g/2$</li>
+    <li data-why="A $\lg h$–$\lg t$ ábrán valóban egyenes jön ki, de a meredeksége a kitevő (2), nem $g$; $g$ a tengelymetszetből jönne, ami pontatlanabb.">$\lg h$ a $\lg t$ függvényében, meredekség $g$</li>
+    <li data-why="Fél-log ábrázolás exponenciális összefüggéshez való, itt nincs ilyen.">$\ln h$ a $t$ függvényében, meredekség $-g$</li>
+  </ul>
+  <details class="hint"><p>Írd fel a szabadesés út–idő összefüggését, és nézd meg, melyik mennyiségben lineáris.</p></details>
+  <details class="solution">
+  <p>$h = \frac{g}{2}\,t^2$, tehát $h$ egyenesen arányos $t^2$-tel: a $h$–$t^2$ grafikon origón átmenő egyenes, meredeksége $g/2$, így $g = 2\cdot m$. (Ha a fénykapu indítása késik egy állandó idővel, a pontok már nem lesznek pontosan egyenesen – ilyenkor a $t$–$\sqrt h$ ábrázolás segít, mert ott a késés a tengelymetszetbe kerül.)</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="A rugó saját tömege">
+  <p>Egy rugós rezgő periódusidejét mérjük különböző $m$ terhekkel. A rugó saját tömege miatt az elméleti összefüggés $T^2 = \frac{4\pi^2}{D}\,(m + m_0)$, ahol $m_0$ ismeretlen (a rugó „hatásos” tömege). A $T^2$–$m$ grafikonra illesztett egyenes átmegy a $(0{,}050\unit{kg};\ 0{,}128\unit{s^2})$ és a $(0{,}250\unit{kg};\ 0{,}523\unit{s^2})$ ponton. Mekkora a) a rugóállandó, b) az $m_0$?</p>
+  <div class="check" data-answer="20" data-tol="2%" data-unit="\mathrm{N/m}" data-label="a)\ D ="></div>
+  <div class="check" data-answer="15" data-tol="1" data-unit="\mathrm{g}" data-label="b)\ m_0 ="></div>
+  <details class="hint"><p>A meredekség $4\pi^2/D$, a tengelymetszet $\frac{4\pi^2}{D}\,m_0$, vagyis meredekség $\cdot\, m_0$.</p></details>
+  <details class="solution">
+  <p>a) A meredekség</p>
+  $$s = \frac{0{,}523 - 0{,}128}{0{,}250 - 0{,}050}\unit{s^2/kg} = 1{,}975\unit{s^2/kg},$$
+  $$D = \frac{4\pi^2}{s} = \frac{39{,}48}{1{,}975}\unit{N/m} \approx 20{,}0\unit{N/m}.$$
+  <p>b) A tengelymetszet $b = 0{,}128 - 1{,}975\cdot 0{,}050 = 0{,}0293\unit{s^2}$, így $m_0 = b/s = 0{,}0293/1{,}975\unit{kg} \approx 0{,}015\unit{kg} = 15\unit{g}$. Az egyenes a vízszintes tengelyt $m = -15\unit{g}$-nál metszené. (Elméleti számolás szerint – ezt itt nem bizonyítjuk – a hatásos tömeg a rugó tömegének kb. harmada, ez tehát kb. $45\unit{g}$-os rugó.)</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="3" data-title="g szélső egyenesekkel">
+  <p>Ejtési kísérletben a $h$–$t^2$ grafikonra a hibasávok alapján három egyenest rajzoltak. A legjobb egyenes meredeksége $4{,}90\unit{m/s^2}$. A legmeredekebb szélső egyenes átmegy a $(0;\ -0{,}02\unit{m})$ és a $(0{,}40\unit{s^2};\ 1{,}99\unit{m})$ ponton, a leglaposabb a $(0;\ 0{,}03\unit{m})$ és a $(0{,}40\unit{s^2};\ 1{,}93\unit{m})$ ponton. Mekkora $g$ és a hibája?</p>
+  <div class="check" data-answer="9.8" data-tol="1%" data-unit="\mathrm{m/s^2}" data-label="g ="></div>
+  <div class="check" data-answer="0.28" data-tol="0.03" data-unit="\mathrm{m/s^2}" data-label="\Delta g ="></div>
+  <details class="hint"><p>A meredekség $g/2$. Számold ki a két szélső meredekséget és a különbségük felét, majd szorozz 2-vel.</p></details>
+  <details class="solution">
+  <p>A két szélső meredekség:</p>
+  $$\begin{aligned} m_{\max} &= \frac{1{,}99 - (-0{,}02)}{0{,}40} = 5{,}025, \\ m_{\min} &= \frac{1{,}93 - 0{,}03}{0{,}40} = 4{,}75 \end{aligned}$$
+  <p>(mindkettő $\mathrm{m/s^2}$-ben), így $\Delta m = (5{,}025 - 4{,}75)/2\unit{m/s^2} \approx 0{,}138\unit{m/s^2}$.</p>
+  <p>Mivel $g = 2m$ (pontos szorzó), $g = 9{,}80\unit{m/s^2}$ és $\Delta g = 2\Delta m \approx 0{,}28\unit{m/s^2}$. Kerekítve: $g = (9{,}8 \pm 0{,}3)\unit{m/s^2}$.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="3" data-title="Megvilágítás és távolság">
+  <p>Egy kis lámpától különböző $d$ távolságokra fénymérővel mérték a <strong>megvilágítást</strong> ($E$). Ez azt méri, mennyi fény jut a felület egységnyi területére; egysége a lux ($\mathrm{lx}$). Pontforrásnál a távolsággal ugyanúgy gyengül, mint a sugárzás intenzitása a <a href="../L2/L2-mat-04-geometria-hasonlosag-testek.html">négyzetes gyengülésnél</a> – ezt most a mérésből ellenőrizzük. Az adatok:</p>
+  <table class="compact">
+    <tbody>
+      <tr><td>$d$ (cm)</td><td>$20$</td><td>$30$</td><td>$40$</td><td>$60$</td><td>$80$</td></tr>
+      <tr><td>$E$ (lx)</td><td>$2480$</td><td>$1120$</td><td>$630$</td><td>$275$</td><td>$158$</td></tr>
+    </tbody>
+  </table>
+  <p>Feltételezzük, hogy $E = C\cdot d^k$.</p>
+  <p>a) Határozd meg a kitevőt log-log ábrázolással (vagy a két szélső pontból)!<br>b) Mekkora megvilágítást vársz $50\unit{cm}$-re (kerekített kitevővel, a $20\unit{cm}$-es pontból számolva)?</p>
+  <div class="check" data-answer="-2" data-tol="0.1" data-label="a)\ k ="></div>
+  <div class="check" data-answer="397" data-tol="4%" data-unit="\mathrm{lx}" data-label="b)\ E ="></div>
+  <details class="hint"><p>$k = \lg(E_2/E_1)/\lg(d_2/d_1)$. A b) részben $E(50) = E(20)\cdot(50/20)^k$.</p></details>
+  <details class="solution">
+  <p>a) A logaritmusok: $\lg d$: $1{,}301$; $1{,}477$; $1{,}602$; $1{,}778$; $1{,}903$, $\lg E$: $3{,}394$; $3{,}049$; $2{,}799$; $2{,}439$; $2{,}199$. A pontok egyenesre esnek; a két szélső pontból</p>
+  $$\begin{aligned} k &= \frac{2{,}199 - 3{,}394}{1{,}903 - 1{,}301} = \frac{-1{,}195}{0{,}602} \\ &\approx -1{,}99 \approx -2 . \end{aligned}$$
+  <p>Ez a <a href="../L2/L2-mat-04-geometria-hasonlosag-testek.html">pontforrás</a> fordított négyzetes törvénye: a fény $4\pi d^2$ felületen oszlik el.</p>
+  <p>b) $E(50) = 2480\unit{lx}\cdot(20/50)^2 = 2480\unit{lx}\cdot 0{,}16 \approx 397\unit{lx}$, kerekítve kb. $400\unit{lx}$.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="3" data-title="Hűlő tea">
+  <p>A tea és a szoba hőmérsékletének különbsége exponenciálisan csökken (ezt a <a href="L3-hotan-04-hoterjedes.html">hőterjedésről szóló leckében</a> indokoljuk). A szoba hőmérséklete $T_\text{k} = 20\,{}^\circ\mathrm{C}$; a tea hőmérséklete (Celsius-fokban) az idő függvényében:</p>
+  <table class="compact">
+    <tbody>
+      <tr><td>$t$ (min)</td><td>$0$</td><td>$5$</td><td>$10$</td><td>$15$</td><td>$20$</td><td>$30$</td></tr>
+      <tr><td>$T$ (°C)</td><td>$80{,}0$</td><td>$66{,}7$</td><td>$56{,}4$</td><td>$48{,}3$</td><td>$42{,}1$</td><td>$33{,}4$</td></tr>
+    </tbody>
+  </table>
+  <p>Mit kell ábrázolni fél-log ábrán, és mekkora az időállandó?</p>
+  <div class="check" data-answer="20" data-tol="4%" data-unit="\mathrm{min}" data-label="\tau ="></div>
+  <details class="hint"><p>Nem $T$, hanem $T - T_\text{k}$ csökken exponenciálisan. Számold ki a $T - T_\text{k}$ különbségek (°C-ban kifejezett számértékük) természetes logaritmusát.</p></details>
+  <details class="solution">
+  <p>A $T - T_\text{k}$ különbség (°C-ban): $60{,}0$; $46{,}7$; $36{,}4$; $28{,}3$; $22{,}1$; $13{,}4$. Ennek logaritmusát ábrázoljuk $t$ függvényében (a °C-ban kifejezett számértékekét, ahogy a 7. ábrán az $\ln(A/\mathrm{cm})$-t): $\ln\bigl((T - T_\text{k})/{}^\circ\mathrm{C}\bigr)$ értékei $4{,}094$; $3{,}844$; $3{,}595$; $3{,}343$; $3{,}096$; $2{,}595$ – egyenletesen, 5 percenként kb. $0{,}25$-tel csökkennek, a pontok tehát egyenesre esnek. A meredekség $-0{,}0500\unit{1/min}$, a két szélső pontból:</p>
+  $$\tau = \frac{30\unit{min}}{\ln(60{,}0/13{,}4)} = \frac{30\unit{min}}{1{,}499} \approx 20\unit{min}.$$
+  <p>Ha tévesen magát $T$-t ábrázolnánk fél-log ábrán, a pontok görbülő vonalon helyezkednének el, mert $T$ nem nullához, hanem $20\,{}^\circ\mathrm{C}$-hoz tart.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="3" data-title="Reakcióidő és egy gyanús mérés">
+  <p>Leejtett vonalzóval nyolcszor mérték egy diák reakcióidejét (s): $0{,}21$; $0{,}23$; $0{,}20$; $0{,}22$; $0{,}24$; $0{,}21$; $0{,}35$; $0{,}22$. A $0{,}35\unit{s}$ gyanús. a) Mekkora a másik hét mérés átlaga és b) szórása? c) Ennek hányszorosával tér el a gyanús mérés az átlagtól? d) Mit tegyünk vele?</p>
+  <div class="check" data-answer="0.2186" data-tol="0.001" data-unit="\mathrm{s}" data-label="a)\ \bar t ="></div>
+  <div class="check" data-answer="0.0135" data-tol="0.0007" data-unit="\mathrm{s}" data-label="b)\ \sigma ="></div>
+  <div class="check" data-answer="9.8" data-tol="0.4" data-label="c)\ \text{eltérés}/\sigma ="></div>
+  <ul class="mc">
+    <li data-why="A szórásnál sokkal nagyobb eltérést nem lehet csak úgy benne hagyni: jelentősen elhúzza az átlagot (0,219 helyett 0,235 s).">Benne hagyjuk, hiszen ez is mérési eredmény.</li>
+    <li data-correct>Okot keresünk (például figyelmetlenség), ha lehet, újramérünk; ha elhagyjuk, a jegyzőkönyvben megindokoljuk.</li>
+    <li data-why="Indoklás nélküli törlés az adatok „szépítése”, ami nem tisztességes eljárás.">Szó nélkül kitöröljük, mert elrontja az eredményt.</li>
+  </ul>
+  <details class="hint"><p>A hét mérés összege $1{,}53\unit{s}$. A gyanús mérést a hét mérés szórásával hasonlítsd össze, ne a nyolcéval!</p></details>
+  <details class="solution">
+  <p>a) $\bar t = 1{,}53\unit{s}/7 \approx 0{,}2186\unit{s}$.</p>
+  <p>b) Az eltérések négyzetösszege $0{,}001086\unit{s^2}$, így $\sigma = \sqrt{0{,}001086/6}\unit{s} \approx 0{,}0135\unit{s}$.</p>
+  <p>c) $(0{,}35 - 0{,}2186)/0{,}0135 \approx 9{,}8$, messze a $3\sigma$-s határon túl. (Ha a gyanús mérést is beleszámolnánk, a szórás $0{,}048\unit{s}$-ra nőne, és az eltérés csak kb. $2{,}4\sigma$-nak látszana: a kiugró pont a saját mércéjét is elrontja.)</p>
+  <p>d) A mérés valószínűleg durva hiba (a diák figyelme elkalandozott). Az okot és az elhagyást a jegyzőkönyvben rögzítjük; ha lehet, egy újabb méréssel pótoljuk.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="4" data-title="Megállási út">
+  <p>Egy autó <a href="../L2/L2-mech-02-egyenletesen-gyorsulo-mozgas.html">megállási útja</a> a reakcióútból és a fékútból áll: $s = v\,t_\text{r} + \dfrac{v^2}{2a}$. Egy tesztpályán mért adatok:</p>
+  <table class="compact">
+    <tbody>
+      <tr><td>$v$ (m/s)</td><td>$10$</td><td>$15$</td><td>$20$</td><td>$25$</td><td>$30$</td></tr>
+      <tr><td>$s$ (m)</td><td>$15{,}3$</td><td>$27{,}8$</td><td>$44{,}9$</td><td>$64{,}2$</td><td>$88{,}6$</td></tr>
+    </tbody>
+  </table>
+  <p>Linearizáld az összefüggést, és határozd meg a) a reakcióidőt, b) a lassulás nagyságát!</p>
+  <div class="check" data-answer="0.82" data-tol="0.06" data-unit="\mathrm{s}" data-label="a)\ t_\text{r} ="></div>
+  <div class="check" data-answer="7.0" data-tol="4%" data-unit="\mathrm{m/s^2}" data-label="b)\ a ="></div>
+  <details class="hint"><p>Oszd el mindkét oldalt $v$-vel! Mi lesz az $s/v$ a $v$ függvényében?</p></details>
+  <details class="solution">
+  <p>$v$-vel osztva: $\dfrac{s}{v} = t_\text{r} + \dfrac{1}{2a}\cdot v$. Az $s/v$–$v$ grafikon egyenes, tengelymetszete $t_\text{r}$, meredeksége $1/(2a)$. A számolt értékek ($s/v$, másodpercben): $1{,}530$; $1{,}853$; $2{,}245$; $2{,}568$; $2{,}953$ – egyenletesen nőnek.</p>
+  <p>A két szélső pontból a meredekség</p>
+  $$\frac{2{,}953\unit{s} - 1{,}530\unit{s}}{20\unit{m/s}} \approx 0{,}0712\unit{s^2/m},$$
+  <p>így $a = \dfrac{1}{2\cdot 0{,}0712}\unit{m/s^2} \approx 7{,}0\unit{m/s^2}$. A tengelymetszet: $t_\text{r} = 1{,}530 - 0{,}0712\cdot 10 \approx 0{,}82\unit{s}$; a pontokra szemre illesztett egyenes tengelymetszete is $0{,}8\unit{s}$ körül van. Tehát $t_\text{r} \approx 0{,}8\unit{s}$ és $a \approx 7{,}0\unit{m/s^2}$ (száraz aszfalt).</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="5" data-title="Hűlés ismeretlen szobahőmérséklettel">
+  <p>Egy hűlő folyadék hőmérsékletét tízpercenként mérték: $T_0 = 80{,}0\,{}^\circ\mathrm{C}$, $T_1 = 56{,}0\,{}^\circ\mathrm{C}$, $T_2 = 41{,}6\,{}^\circ\mathrm{C}$. A környezet $T_\text{k}$ hőmérsékletét nem mérték meg, de tudjuk, hogy a $T - T_\text{k}$ különbség exponenciálisan csökken (Newton-féle lehűlés, lásd a <a href="L3-hotan-04-hoterjedes.html">hőterjedésről szóló leckét</a>). Mekkora a) $T_\text{k}$, b) az időállandó?</p>
+  <div class="check" data-answer="20" data-tol="0.3" data-unit="{}^\circ\mathrm{C}" data-label="a)\ T_\text{k} ="></div>
+  <div class="check" data-answer="19.6" data-tol="2%" data-unit="\mathrm{min}" data-label="b)\ \tau ="></div>
+  <details class="hint"><p>Egyenlő időközönként a különbség mindig ugyanannyiszorosára, $q$-szorosára változik: a $T_i - T_\text{k}$ értékek <a href="L3-mat-03-exponencialis-logaritmus.html">mértani sorozatot</a> alkotnak. Akkor az egymás utáni változások ($T_1 - T_0$, $T_2 - T_1$) is!</p></details>
+  <details class="solution">
+  <p>Legyen $D_i = T_i - T_\text{k}$; ezekre $D_1 = q D_0$, $D_2 = q D_1$, ahol $q = \e^{-10\,\mathrm{min}/\tau}$. A változások: $T_1 - T_0 = D_1 - D_0$ és $T_2 - T_1 = D_2 - D_1 = q(D_1 - D_0)$, tehát</p>
+  $$q = \frac{T_2 - T_1}{T_1 - T_0} = \frac{-14{,}4}{-24{,}0} = 0{,}6 .$$
+  <p>Ebből már $T_\text{k}$ is kifejezhető: $D_1 = qD_0$-ból $T_1 - T_\text{k} = q(T_0 - T_\text{k})$, azaz</p>
+  $$T_\text{k} = \frac{T_1 - qT_0}{1 - q} = \frac{56{,}0 - 48{,}0}{0{,}4}\,{}^\circ\mathrm{C} = 20{,}0\,{}^\circ\mathrm{C}.$$
+  <p>Az időállandó $q = \e^{-10\,\mathrm{min}/\tau}$-ból:</p>
+  $$\begin{aligned} \tau &= \frac{10\unit{min}}{\ln(1/q)} = \frac{10\unit{min}}{\ln(1/0{,}6)} \\ &= \frac{10\unit{min}}{0{,}511} \approx 19{,}6\unit{min}. \end{aligned}$$
+  <p>Megjegyzés: három pontból ez érzékeny számolás (kis különbségek hányadosa), hiszen a mérési hibák a $q$-ban felnagyítódnak. Valódi mérésnél sok pontot veszünk fel, a $T_\text{k}$ becsült értékével fél-log ábrát készítünk, és ellenőrizzük, hogy a pontok egyenesre esnek-e. Ha $T_\text{k}$-t rosszul választottuk, a pontsor görbül.</p>
+  </details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

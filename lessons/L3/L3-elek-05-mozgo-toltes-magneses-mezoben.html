@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mozgó töltések elektromos és mágneses mezőben</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+function hu(x, d) { return Fig.hu(x, d); }
+function huT(x, d) { return Fig.huText(x, d); }
+// ---- térbeli vektorok és merőleges vetítés a rajz síkjára (ugyanaz, mint az L3-mat-01 leckében) ----
+const T3 = (() => {
+  const R = Math.PI / 180;
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  // nézet: psi – a néző vízszintes iránya az x tengelytől (fok), eps – a néző magassági szöge (fok); a z tengely a rajzon függőleges
+  function view(psi, eps) {
+    const c = Math.cos(psi * R), s = Math.sin(psi * R), ce = Math.cos(eps * R), se = Math.sin(eps * R);
+    const P = v => [-v[0] * s + v[1] * c, -(v[0] * c + v[1] * s) * se + v[2] * ce];
+    P.eye = [c * ce, s * ce, se];
+    return P;
+  }
+  // körív a térben: c középpont, u és w egymásra merőleges egységvektorok, a0 → a1 fokban
+  function arc(f, P, c, u, w, r, a0, a1, o = {}) {
+    const n = Math.max(6, Math.ceil(Math.abs(a1 - a0) / 4)), pts = [];
+    for (let i = 0; i <= n; i++) {
+      const t = (a0 + (a1 - a0) * i / n) * R;
+      pts.push(P(add(c, add(mul(u, r * Math.cos(t)), mul(w, r * Math.sin(t))))));
+    }
+    f.polyline(pts, { color: o.color || 'fg', width: o.width || 1.4 });
+    return pts;
+  }
+  return { R, add, mul, dot, cross, view, arc };
+})();
+// mágneses tér jele halványan (o: 'dot' = felénk, 'cross' = tőlünk el)
+function marks(f, pts, kind, op) {
+  f.group(() => { for (const q of pts) f.fieldMark(q, kind, { r: f.u(6) }); }, { opacity: op || 0.45 });
+}
+</script>
+</head>
+<body data-lesson="L3-elek-05-mozgo-toltes-magneses-mezoben">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Részecskék a mezők fogságában</h2>
+<p>A sarkvidéki égbolton hullámzó zöld fényfüggönyt a Napból érkező töltött részecskék keltik, amelyeket a Föld mágneses mezője a sarkok felé terel. Sok kórházban és kutatóintézetben (Magyarországon például Debrecenben) <strong>ciklotron</strong> gyorsít protonokat: ezekkel állítják elő a PET-vizsgálatokhoz szükséges radioaktív izotópokat. A mobiltelefonok egy részében és az autók kerékfordulat-érzékelőiben pedig egy apró <strong>Hall-szonda</strong> méri a mágneses mezőt. Ezek mögött egyetlen erőtörvény áll: a mozgó töltésre ható Lorentz-erő.</p>
+<p>A <a href="../L2/L2-elek-05-magneses-mezo.html">mágneses mezőről szóló leckében</a> megismerted a mágneses (Lorentz-) erő nagyságát ($F = qvB\sin\alpha$), az irányát megadó háromujj-szabályt, és láttad, hogy a mezőre merőlegesen belépő részecske $r = mv/(qB)$ sugarú körön mozog. A <a href="L3-mat-01-vektorszorzatok.html">vektoriális szorzat</a> birtokában most egyetlen vektoregyenletbe foglaljuk az elektromos és a mágneses erőt, és ezzel számoljuk végig a részecskegyorsítók, a tömegspektrométer és a Hall-szonda működését.</p>
+<div class="box note"><p>A lecke adatai: elemi töltés $e = 1{,}60\cdot 10^{-19}\unit{C}$, az elektron tömege $m_\text{e} = 9{,}11\cdot 10^{-31}\unit{kg}$, a protoné $m_\text{p} = 1{,}67\cdot 10^{-27}\unit{kg}$, az <a href="../L2/L2-modern-02-atommag-radioaktivitas.html">atomi tömegegység</a> $1\unit{u} = 1{,}66\cdot 10^{-27}\unit{kg}$. Az elektronok és ionok nehézségi ereje az elektromos és mágneses erők mellett mindig elhanyagolható.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A Lorentz-erő vektoriális szorzatként</h2>
+<p>A mágneses erő nagysága $qvB\sin\alpha$, ahol $\alpha$ a sebesség és a mágneses indukció szöge, iránya merőleges $\vec v$-re és $\vec B$-re is, és pozitív töltésnél a háromujj-szabály adja (hüvelykujj: $\vec v$, mutatóujj: $\vec B$, középső ujj: $\vec F$). Ez pontosan a vektoriális szorzat definíciója, a <a href="L3-mat-01-vektorszorzatok.html">vektorszorzatok leckéjében</a> ezért írtuk így:</p>
+$$\vec F_\text{m} = q\,\vec v\times\vec B .$$
+<p>Itt $q$ már <strong>előjeles</strong> töltés: elektronra $q = -e$, és a negatív szorzó magától megfordítja az erőt. Az 1. ábrán a sebesség és a mező szögét és a töltés előjelét is változtathatod.</p>
+
+<figure class="fig" id="f-lorentz"><figcaption>1. ábra. A mágneses erő térben. A sebesség (kék) és a mágneses indukció (lila) a vízszintes (szürke) síkban fekszik, és $\alpha$ szöget zár be; a sárga paralelogramma területe $|\vec v\times\vec B|$. A mágneses erő (piros) merőleges erre a síkra, hossza a paralelogramma területével arányos; nagysága csak a sebesség $\vec B$-re merőleges összetevőjétől ($v_\perp$, szaggatott) függ. Negatív töltésnél az erő megfordul, a sík alá mutat (a sík mögé eső része szaggatott); $\alpha = 0^\circ$ és $180^\circ$ esetén nincs mágneses erő.</figcaption></figure>
+<script>
+Fig.make('#f-lorentz', { x: [-4.6, 4.6], y: [-2.75, 2.95], width: 540, alt: 'A Lorentz-erő mint vektoriális szorzat, térbeli ábra',
+  params: { a: { min: 0, max: 180, value: 60, step: 15, label: '\\alpha', unit: '°' },
+            q: { min: -1, max: 1, value: 1, step: 2, label: '\\text{töltés}', format: v => v > 0 ? 'pozitív' : 'negatív' } } }, (f, p) => {
+  const V = Fig.V, P = T3.view(35, 26), O = [0, 0, 0], R = T3.R, a = p.a;
+  const hz = th => [Math.cos(th * R), Math.sin(th * R), 0];          // vízszintes egységvektor
+  const thB = 165, thV = thB - a, Bl = 2.7, vl = 2.4;
+  const B = T3.mul(hz(thB), Bl), v = T3.mul(hz(thV), vl), s = Math.sin(a * R);
+  // a vízszintes sík egy darabja és a homogén mező halvány indukcióvonalai
+  const S = 3.3;
+  f.polygon([P([-S, -S, 0]), P([S, -S, 0]), P([S, S, 0]), P([-S, S, 0])], { fill: 'gray', fillOpacity: 0.1, color: 'muted', width: 1 });
+  const nB = hz(thB + 90);
+  for (const k of [-2.2, -1.1, 1.1, 2.2]) {
+    const c = T3.mul(nB, k);
+    f.arrow(P(T3.add(c, T3.mul(hz(thB), -2.4))), P(T3.add(c, T3.mul(hz(thB), 2.6))), { color: 'purple', width: 1, opacity: 0.3, head: 7 });
+  }
+  // paralelogramma
+  if (s > 0.05) f.polygon([P(O), P(v), P(T3.add(v, B)), P(B)], { fill: 'yellow', fillOpacity: 0.35, color: 'none' });
+  // a sebesség B-re merőleges összetevője
+  const ub = hz(thB), vpar = T3.mul(ub, T3.dot(v, ub)), vperp = T3.add(v, T3.mul(vpar, -1));
+  if (s > 0.05 && Math.abs(Math.cos(a * R)) > 0.05) {
+    f.line(P(O), P(vperp), { color: 'blue', width: 1.6, dash: '5 4' });
+    f.line(P(vperp), P(v), { color: 'muted', width: 1, dash: '3 3' });
+    f.text(P(vperp), 'v_\\perp', { anchor: V.norm(P(vperp)), color: 'blue', size: 15, bg: true, offset: 4 });
+  }
+  if (a > 0 && a < 180) {
+    const pts = T3.arc(f, P, O, ub, T3.mul(hz(thB + 90), -1), 1.0, 0, a, { color: 'fg', width: 1.3 });
+    const pm = pts[Math.floor(pts.length / 2)];
+    f.text(pm, '\\alpha', { anchor: V.norm(V.sub(pm, P(O))), size: 15, offset: 3, bg: true });
+  }
+  f.arrow(P(O), P(B), { color: 'purple', width: 3 });
+  f.text(P(B), '\\vec B', { anchor: V.norm(P(B)), color: 'purple', size: 18, bg: true });
+  f.arrow(P(O), P(v), { color: 'blue', width: 3 });
+  f.text(P(v), '\\vec v', { anchor: V.norm(P(v)), color: 'blue', size: 18, bg: true });
+  // az erő: q v × B, a sík fölött vagy alatt
+  const Fv = T3.mul(T3.cross(v, B), 0.36 * p.q), up = Fv[2] > 0;
+  if (s > 0.05) {
+    if (up) f.arrow(P(O), P(Fv), { color: 'red', width: 3.2 });
+    else {
+      // a sík mögé eső rész: ameddig a vetület a síkdarab sokszögén belül van
+      const poly = [P([-S, -S, 0]), P([S, -S, 0]), P([S, S, 0]), P([-S, S, 0])];
+      const inside = q => { let c = false; for (let i = 0, j = 3; i < 4; j = i++) { const A = poly[i], Bq = poly[j]; if ((A[1] > q[1]) !== (Bq[1] > q[1]) && q[0] < (Bq[0] - A[0]) * (q[1] - A[1]) / (Bq[1] - A[1]) + A[0]) c = !c; } return c; };
+      let tx = 1; for (let t = 0.02; t <= 1; t += 0.01) if (!inside(P(T3.mul(Fv, t)))) { tx = t; break; }
+      const tc = Math.min(tx, 0.8);
+      f.line(P(O), P(T3.mul(Fv, tc)), { color: 'red', width: 3.2, dash: '5 4' });
+      f.arrow(P(T3.mul(Fv, tc)), P(Fv), { color: 'red', width: 3.2 });
+    }
+    f.text(P(Fv), '\\vec F = q\\,\\vec v\\times\\vec B', { anchor: 'e', color: 'red', size: 16, bg: true });
+  }
+  f.charge(P(O), p.q > 0 ? '+' : '-', { r: f.u(9) });
+  f.text([-4.5, 2.9], s > 0.05 ? 'F = |q|\\,vB\\sin\\alpha = ' + hu(s, 2) + '\\,|q|\\,vB' : 'F = 0', { anchor: 'se', size: 15, bg: true });
+});
+</script>
+
+<p>Ha a mágneses mező mellett elektromos mező is van, a töltésre a két erő eredője hat. Az <a href="../L2/L2-elek-02-elektromos-mezo-potencial.html">elektromos erő</a> $q\vec E$, és a töltés helyzetétől függ, a sebességétől nem.</p>
+<div class="box law" data-title="A Lorentz-erő">
+<p>Az $\vec E$ elektromos és a $\vec B$ mágneses mezőben $\vec v$ sebességgel mozgó, $q$ (előjeles) töltésű részecskére ható erő:</p>
+$$\vec F = q\left(\vec E + \vec v\times\vec B\right).$$
+<p>Az elektromos rész álló töltésre is hat, a mágneses csak mozgóra, és mindig merőleges a sebességre.</p>
+</div>
+<p>(Sok könyv csak a mágneses részt, $q\,\vec v\times\vec B$-t nevezi Lorentz-erőnek; mi mindkét tagot értjük rajta, és ha csak az egyikről van szó, elektromos, ill. mágneses erőt mondunk.)</p>
+
+<div class="box example" data-title="Erő koordinátákkal">
+<p>Egy proton sebessége $\vec v = (4;\,0;\,3)\cdot 10^5\unit{m/s}$, a mágneses indukció $\vec B = (0;\,0{,}50;\,0)\unit{T}$, az elektromos térerősség $\vec E = (0;\,0;\,-1{,}0\cdot 10^5)\unit{V/m}$. Mekkora és milyen irányú erő hat rá? Nő vagy csökken a proton sebességének nagysága?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>A vektoriális szorzat <a href="L3-mat-01-vektorszorzatok.html">koordinátás alakjából</a> (egységek nélkül, $10^5$-t kiemelve):</p>
+$$\begin{aligned}
+(\vec v\times\vec B)_x &= v_y B_z - v_z B_y = -1{,}5,\\
+(\vec v\times\vec B)_y &= v_z B_x - v_x B_z = 0,\\
+(\vec v\times\vec B)_z &= v_x B_y - v_y B_x = 2{,}0,
+\end{aligned}$$
+<p>vagyis $\vec v\times\vec B = (-1{,}5;\,0;\,2{,}0)\cdot 10^5\unit{V/m}$ (a $\mathrm{T\cdot m/s}$ ugyanaz, mint a $\mathrm{V/m}$, mert $qvB$ és $qE$ is erő, így $\mathrm{T\cdot m/s} = \mathrm{N/C} = \mathrm{V/m}$). Ellenőrzés: $(\vec v\times\vec B)\cdot\vec v = (-1{,}5\cdot 4 + 2{,}0\cdot 3)\cdot 10^{10} = 0$ ✓. Hozzáadva $\vec E$-t, majd $q = e$-vel szorozva:</p>
+$$\begin{aligned}\vec F &= e\,(-1{,}5;\,0;\,1{,}0)\cdot 10^5\unit{V/m}\\ &= (-2{,}4;\,0;\,1{,}6)\cdot 10^{-14}\unit{N},\end{aligned}$$
+<p>nagysága $|\vec F| = \sqrt{2{,}4^2 + 1{,}6^2}\cdot 10^{-14}\unit{N} \approx 2{,}9\cdot 10^{-14}\unit{N}$. Nő-e a sebesség nagysága? Ezt az erő teljesítménye, a <a href="../L2/L2-mech-11-munka-energia.html">$P = F\cdot v$</a> dönti el: ha pozitív, nő a mozgási energia, ha negatív, csökken. Ferde erőnél ez skaláris szorzat: $P = \vec F\cdot\vec v = (-2{,}4\cdot 4 + 1{,}6\cdot 3)\cdot 10^{-14}\cdot 10^5\unit{W} = -4{,}8\cdot 10^{-9}\unit{W}$. Negatív, tehát a proton sebességének nagysága <strong>csökken</strong>. A mágneses erő ebben nem vesz részt: a teljes $-4{,}8\cdot 10^{-9}\unit{W}$ az elektromos erőtől származik ($e\,E_z v_z$).</p>
+</details>
+</div>
+
+<div class="box warn" data-title="Gyakori hibák">
+<ul>
+<li><strong>Felcserélt sorrend.</strong> $\vec B\times\vec v = -\,\vec v\times\vec B$: a sorrend cseréje megfordítja az erőt. A sebesség áll elöl.</li>
+<li><strong>Kétszeres előjelváltás.</strong> Ha a képletbe $q = -e$-t írsz, az eredmény már az elektronra ható erő – ne fordítsd meg még egyszer. (A háromujj-szabálynál viszont a pozitív töltésre kapott irányt kell megfordítani.)</li>
+<li><strong>„Az erő az indukcióvonalak mentén hat.”</strong> Nem: a mágneses erő mindig merőleges $\vec B$-re. A mezővel párhuzamosan mozgó töltésre egyáltalán nem hat.</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miért nem változik a sebesség nagysága?</h2>
+<p>Bontsuk a mozgást rövid, $\Delta t$ hosszú szakaszokra. Ennyi idő alatt a részecske elmozdulása $\Delta\vec s = \vec v\,\Delta t$, és az erő munkája a <a href="L3-mat-01-vektorszorzatok.html">skaláris szorzattal</a></p>
+$$\Delta W = \vec F\cdot\Delta\vec s = q\,\vec E\cdot\vec v\,\Delta t + q\,(\vec v\times\vec B)\cdot\vec v\,\Delta t .$$
+<p>A második tag mindig nulla: a $\vec v\times\vec B$ merőleges $\vec v$-re, a merőleges vektorok skaláris szorzata pedig nulla. (Vegyes szorzatként: a $\vec v$, $\vec v$, $\vec B$ által kifeszített „test” lapos, a térfogata nulla.) Ez minden rövid szakaszra igaz, tehát az egész pályára is.</p>
+<div class="box law" data-title="A mágneses erő nem végez munkát">
+<p>A $q\,\vec v\times\vec B$ mágneses erő munkája bármely pályán nulla. A <a href="../L2/L2-mech-11-munka-energia.html">munkatétel</a> szerint ezért a mágneses mező a részecske mozgási energiáját és sebességének nagyságát nem változtatja meg, csak a sebesség <em>irányát</em>. Mozgási energiát csak az elektromos mező adhat: ha a részecske $U$ feszültségen halad át, a mozgási energiája $qU$-val változik, akármilyen mágneses mező van közben.</p>
+</div>
+<p>A teljesítmény, vagyis az egységnyi idő alatti munka, ennek megfelelően $P = \Delta W/\Delta t = \vec F\cdot\vec v = q\,\vec E\cdot\vec v$: csak az elektromos mező szerepel benne.</p>
+
+<h3>Homogén mágneses mező: kör és csavarvonal (ismétlés)</h3>
+<p>A <a href="../L2/L2-elek-05-magneses-mezo.html">mágneses mezőről szóló leckében</a> már láttad, hogy homogén mezőben a részecske körön vagy csavarvonalon mozog. Röviden felidézzük. A sebességet bontsuk $\vec B$-vel párhuzamos ($v_\parallel$) és rá merőleges ($v_\perp$) összetevőre. A mágneses erő merőleges $\vec B$-re, így $v_\parallel$-t nem változtatja. A merőleges síkban az erő nagysága állandó ($|q| v_\perp B$), és mindig merőleges a sebességre: ez <a href="../L2/L2-mech-09-korozgas-dinamika.html">egyenletes körmozgás</a>, amelynek sugara és periódusideje</p>
+$$r = \frac{m v_\perp}{|q| B}, \qquad T = \frac{2\pi r}{v_\perp} = \frac{2\pi m}{|q| B}.$$
+<div class="box def" data-title="Ciklotronfrekvencia">
+<p>A homogén mágneses mezőben keringő részecske fordulatszáma (frekvenciája) és szögsebessége</p>
+$$f_\text{c} = \frac{|q| B}{2\pi m}, \qquad \omega_\text{c} = 2\pi f_\text{c} = \frac{|q| B}{m}.$$
+<p>Ez a <strong>ciklotronfrekvencia</strong> csak a részecske $q/m$ hányadosától (fajlagos töltésétől) és a mezőtől függ, a sebességétől és a pálya sugarától <strong>nem</strong>. $B = 1\unit{T}$-ban a proton $15{,}2\unit{MHz}$-cel kering, az elektron – amelynek $q/m$-je $1836$-szor nagyobb – $28\unit{GHz}$-cel.</p>
+</div>
+<p>Ha $v_\parallel \ne 0$, a részecske a körmozgás közben egyenletesen halad az indukcióvonal mentén: a két mozgás együtt <strong>csavarvonal</strong> (2. ábra). Egy fordulat alatt $h = v_\parallel T$ utat tesz meg a mező irányában (ez a menetemelkedés). A pozitív töltés – ha $\vec B$ felénk mutat – az óramutató járásával egyezően kering, a negatív ellentétesen. Az új következmény a sebességfüggetlenségből adódik: az egy pontból induló részecskék, akármekkora a $v_\perp$-jük, egy periódus múlva <em>egyszerre</em> érnek vissza ugyanarra az indukcióvonalra. Ezen alapul a ciklotron és a mágneses fókuszálás is.</p>
+
+<figure class="fig" id="f-csavar"><figcaption>2. ábra. Pozitív töltésű részecske pályája homogén mágneses mezőben; $\vec B$ (lila) jobbra mutat, a lila szaggatott vonal az az indukcióvonal, amely körül a részecske kering. A sebesség (kék) $\alpha$ szöget zár be $\vec B$-vel; párhuzamos összetevője ($v_\parallel$, zöld) állandó, a merőleges ($v_\perp$, kékeszöld) körbeforog. A pálya narancs, hátsó fele szaggatott. A méretek az $R_0 = mv/(qB)$ hossz többszörösei: $r = R_0\sin\alpha$, $h = 2\pi R_0\cos\alpha$. $\alpha = 90^\circ$-nál kör a pálya.</figcaption></figure>
+<script>
+Fig.make('#f-csavar', { x: [-2.1, 9.5], y: [-2.3, 2.55], width: 580, alt: 'Csavarvonal pálya homogén mágneses mezőben',
+  params: { a: { min: 15, max: 90, value: 60, step: 15, label: '\\alpha', unit: '°' } } }, (f, p) => {
+  const V = Fig.V, P = T3.view(38, 10), R0 = 1.15, a = p.a * T3.R;
+  const r = R0 * Math.sin(a), hh = 2 * Math.PI * R0 * Math.cos(a);
+  const phiMax = hh < 1e-6 ? 2 * Math.PI : 2 * Math.PI * Math.min(3, 7.6 / hh);
+  const pos = ph => [r * (Math.cos(ph) - 1), R0 * Math.cos(a) * ph, r * Math.sin(ph)];
+  const yEnd = Math.max(pos(phiMax)[1], 2.5);
+  // az indukcióvonal, amely körül kering
+  f.line(P([-r, -1.6, 0]), P([-r, yEnd + 0.4, 0]), { color: 'purple', width: 1.3, dash: '7 5', opacity: 0.8 });
+  f.arrow(P([-r, yEnd + 0.4, 0]), P([-r, yEnd + 1.3, 0]), { color: 'purple', width: 2.6 });
+  f.text(P([-r, yEnd + 1.3, 0]), '\\vec B', { anchor: 'n', color: 'purple', size: 18, bg: true, offset: 6 });
+  // a pálya: elülső része folytonos, hátsó része szaggatott
+  const n = Math.ceil(phiMax / 0.05);
+  let seg = [], front = null;
+  const flush = () => { if (seg.length > 1) f.polyline(seg, front ? { color: 'orange', width: 2.6 } : { color: 'orange', width: 1.6, dash: '4 4', opacity: 0.7 }); };
+  for (let i = 0; i <= n; i++) {
+    const ph = phiMax * i / n, q = pos(ph);
+    const fr = T3.dot([q[0] + r, 0, q[2]], P.eye) >= 0;
+    if (front !== null && fr !== front) { seg.push(P(q)); flush(); seg = [seg[seg.length - 1]]; }
+    front = fr; seg.push(P(q));
+  }
+  flush();
+  // sebesség az indulás pillanatában
+  const O = [0, 0, 0], L = 1.9, vpar = [0, L * Math.cos(a), 0], vperp = [0, 0, L * Math.sin(a)];
+  if (p.a < 90) {
+    f.arrow(P(O), P(vpar), { color: 'green', width: 2, dash: '5 3' });
+    f.text(P(vpar), 'v_\\parallel', { anchor: 'se', color: 'green', size: 15, bg: true });
+  }
+  if (p.a < 90) {
+    f.arrow(P(O), P(vperp), { color: 'teal', width: 2, dash: '5 3' });
+    f.text(P(vperp), 'v_\\perp', { anchor: 'w', color: 'teal', size: 15, bg: true });
+  }
+  f.arrow(P(O), P(T3.add(vpar, vperp)), { color: 'blue', width: 3 });
+  f.text(P(T3.add(vpar, vperp)), '\\vec v', { anchor: 'ne', color: 'blue', size: 17, bg: true });
+  f.charge(P(O), '+', { r: f.u(8) });
+  // menetemelkedés
+  if (p.a < 90 && 2 * Math.PI <= phiMax + 1e-9) f.dim(P(O), P([0, hh, 0]), 'h', { offset: -0.45 - 1.0 * r, bg: true });
+  f.text([9.4, 2.5], 'r = ' + hu(Math.sin(a), 2) + '\\,R_0,\\ \\ h = ' + hu(2 * Math.PI * Math.cos(a), 2) + '\\,R_0', { anchor: 'sw', size: 15, bg: true });
+});
+</script>
+
+<div class="box example" data-title="Mágneses fókuszálás">
+<p>Egy elektronágyú $U = 500\unit{V}$ feszültséggel gyorsított elektronokat bocsát ki egyetlen pontból, keskeny kúpban: a sebességek legfeljebb $5^\circ$-os szöget zárnak be a kúp tengelyével. A tengellyel párhuzamos, $B = 2{,}0\unit{mT}$ indukciójú homogén mágneses mező van. a) Legfeljebb milyen messzire távolodnak el az elektronok a tengelytől? b) Hol metszik újra a tengelyt? c) Hogyan lehet ezzel az elrendezéssel az elektron $e/m_\text{e}$ fajlagos töltését megmérni?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>Az elektronok sebessége és a periódusidő (ez minden elektronra ugyanannyi):</p>
+$$\begin{aligned}
+v &= \sqrt{\frac{2eU}{m_\text{e}}} \approx 1{,}33\cdot 10^{7}\unit{m/s},\\
+T &= \frac{2\pi m_\text{e}}{eB} \approx 1{,}79\cdot 10^{-8}\unit{s}.
+\end{aligned}$$
+<p>a) A tengely maga is indukcióvonal, és minden elektron csavarvonalának köre átmegy a kiindulóponton, vagyis érinti a tengelyt. A tengelytől mért legnagyobb távolság a kör átmérője; a legnagyobb sugarú kör az $5^\circ$-os elektroné:</p>
+$$2r = \frac{2m_\text{e}v\sin 5^\circ}{eB} \approx 2\cdot 3{,}3\unit{mm} = 6{,}6\unit{mm}.$$
+<p>b) Egy periódus alatt minden elektron körbeér, tehát <em>egyszerre</em> visszatér a tengelyre. Ezalatt a tengely mentén $h = v_\parallel T = v\cos\alpha\cdot T$ utat tesz meg. Mivel $\cos 5^\circ \approx 0{,}996$, mindegyiknél $h \approx vT \approx 0{,}237\unit{m}$; a tengely mentén haladó és az $5^\circ$-os elektron között csak $(1 - \cos 5^\circ)\,h \approx 0{,}9\unit{mm}$ az eltérés. A széttartó nyaláb tehát kb. $23{,}7\unit{cm}$-nél (és ennek többszöröseinél) újra egy pontba gyűlik: a hosszanti mágneses mező lencseként működik. Ezt használják az elektronmikroszkópok mágneses lencséi is.</p>
+<p>c) A $h = 2\pi m_\text{e} v/(eB)$ összefüggést négyzetre emelve és $v^2 = 2eU/m_\text{e}$-t beírva</p>
+$$h^2 = \frac{8\pi^2 m_\text{e} U}{e B^2} \quad\Rightarrow\quad \frac{e}{m_\text{e}} = \frac{8\pi^2 U}{B^2 h^2}.$$
+<p>Rögzített $U$ mellett addig változtatjuk $B$-t, amíg a $h$ távolságban álló ernyőn a folt a legélesebb, és mérjük $U$-t, $B$-t és $h$-t. A fenti adatokkal $e/m_\text{e} \approx 1{,}76\cdot 10^{11}\unit{C/kg}$.</p>
+</details>
+</div>
+
+<h3>A sarki fény</h3>
+<p>A csavarvonal-pálya miatt a töltött részecske keresztben nem tud elszabadulni egy indukcióvonaltól: a merőleges mozgásából csak egy kis kör lesz (egy $4\cdot 10^5\unit{m/s}$ sebességű napszélbeli proton köre a felső légkör kb. $5\cdot 10^{-5}\unit{T}$ indukciójú mezőjében legfeljebb kb. $80\unit{m}$ sugarú), a vonal mentén viszont szabadon halad. A Föld mágneses mezője ezért vezetősínként tereli a napszél részecskéit (3. ábra). Az egyenlítő fölött az indukcióvonalak a légkör fölött, a felszínnel párhuzamosan futnak, a részecskék tehát ott nem jutnak le; a sarkok közelében viszont az indukcióvonalak meredeken lefelé, a légkörbe hatolnak. A részecskék itt, $100$–$300\unit{km}$ magasságban ütköznek a levegő atomjaival és molekuláival, és <a href="../L2/L2-modern-01-foton-atommodellek.html">gerjesztik</a> őket. A gerjesztett oxigénatomok zöld ($558\unit{nm}$) és vörös ($630\unit{nm}$), a nitrogénmolekulák kékes-ibolya fényt bocsátanak ki: ez a sarki fény. Ezért látszik a fény egy-egy, a mágneses sark körüli gyűrűben, és ezért ritka Magyarországon – csak erős napkitörés után, amikor a gyűrű kitágul.</p>
+
+<figure class="fig" id="f-sarki"><figcaption>3. ábra. A Föld mágneses mezőjének vázlata (oldalnézet; a valóságban a napszél a nappali oldalon összenyomja, az éjszakain hosszan elnyújtja). A töltött részecske (narancs) csavarvonalon, egy indukcióvonal mentén halad; ahogy a sark felé a mező erősödik, a köre egyre szűkebb. A sark körüli gyűrűben (zöld) éri el a légkört. É: északi, D: déli félteke; az egyenlítő fölött a mező észak felé mutat.</figcaption></figure>
+<script>
+Fig.make('#f-sarki', { x: [-5.9, 5.3], y: [-2.75, 2.75], width: 560, alt: 'A Föld mágneses mezője és a sarki fény' }, f => {
+  const V = Fig.V, R = Math.PI / 180;
+  const line = (L, side) => {
+    const t0 = Math.asin(Math.sqrt(1 / L)), pts = [];
+    for (let i = 0; i <= 120; i++) { const t = t0 + (Math.PI - 2 * t0) * i / 120, r = L * Math.sin(t) ** 2; pts.push([side * r * Math.sin(t), r * Math.cos(t)]); }
+    return pts;
+  };
+  for (const L of [1.7, 2.4, 3.3, 4.6]) for (const s of [1, -1]) {
+    const pts = line(L, s);
+    f.polyline(pts, { color: 'purple', width: 1.2, opacity: 0.55 });
+    f.arrow([s * L, -0.05], [s * L, 0.12], { color: 'purple', width: 1.2, head: 8, opacity: 0.7 });
+  }
+  f.line([0, -2.6], [0, 2.6], { color: 'muted', width: 1, dash: '4 4' });
+  f.circle([0, 0], 1, { color: 'blue', width: 1.6, fill: 'blue', fillOpacity: 0.18 });
+  // sarki fény gyűrűi
+  for (const [a0, a1] of [[56, 63], [117, 124], [-63, -56], [-124, -117]]) f.arc([0, 0], 1.07, a0, a1, { color: 'green', width: 6, opacity: 0.85 });
+  // a részecske csavarvonala (a vonal mentén, egyre szűkülő kitéréssel)
+  const L = 3.3, t0 = Math.asin(Math.sqrt(1 / L)) + 0.02, path = [];
+  const pt = t => { const r = L * Math.sin(t) ** 2; return [r * Math.sin(t), r * Math.cos(t)]; };
+  for (let i = 0; i <= 900; i++) {
+    const t = Math.PI / 2 - (Math.PI / 2 - t0) * i / 900, b = pt(t), d = V.norm(V.sub(pt(t - 0.001), b)), n = V.perp(d);
+    const r = L * Math.sin(t) ** 2, A = 0.15 * Math.pow(r / L, 1.6);
+    path.push(V.add(b, V.mul(n, A * Math.sin(95 * (Math.PI / 2 - t)))));
+  }
+  f.polyline(path, { color: 'orange', width: 1.8 });
+  f.point(path[0], { color: 'orange', r: 4 });
+  // napszél
+  for (const y of [-1.6, -0.5, 0.6, 1.7]) f.arrow([-5.8, y], [-5.0, y], { color: 'orange', width: 2, head: 8 });
+  f.text([-5.85, 2.05], '\\text{napszél}', { anchor: 'e', color: 'orange', size: 14, bg: true });
+  f.text([0.75, 1.4], '\\text{sarki fény}', { anchor: 'ne', color: 'green', size: 14, bg: true, offset: 4 });
+  f.text([0, 2.5], '\\text{É}', { anchor: 'e', size: 14, bg: true, offset: 4 });
+  f.text([0, -2.5], '\\text{D}', { anchor: 'e', size: 14, bg: true, offset: 4 });
+  f.text([0, 0], '\\text{Föld}', { size: 14 });
+  f.text([4.6, 0.8], '\\vec B', { anchor: 'e', color: 'purple', size: 16, bg: true });
+});
+</script>
+<p>A sarkok felé erősödő mező a részecskék egy részét vissza is fordíthatja, és ide-oda pattogtatja őket a két félteke között (ez a mágneses tükör, amelyet a <a href="../L4/L4-elek-05-reszecskek-em-mezoben.html">későbbi, versenyszintű leckében</a> tárgyalunk). Így alakulnak ki a Földet övező, töltött részecskékkel teli Van Allen-övek.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A ciklotron</h2>
+<p>Ernest Lawrence 1929-ben ismerte fel, hogy a ciklotronfrekvencia sebességfüggetlenségét gyorsításra lehet használni; az első ciklotronja 1931-ben működött. A <strong>ciklotron</strong> két lapos, D alakú, üreges fémelektródából (<strong>duánsból</strong>) áll, amelyek egy nagy elektromágnes pólusai között, vákuumban vannak, köztük keskeny rés (4. ábra). A duánsok közé váltakozó feszültséget kapcsolnak.</p>
+<ul>
+<li>A duánsok üregében nincs elektromos mező (a fémburok árnyékol, mint a <a href="../L2/L2-elek-03-kondenzator.html">Faraday-kalitka</a>), ott csak a mágneses erő hat: a részecske félkört ír le, és közben a sebességének nagysága nem változik.</li>
+<li>A résben a feszültség felgyorsítja: minden átlépéskor $qU$-val nő a mozgási energiája, így a következő félkör sugara nagyobb.</li>
+<li>Egy félkör ideje $T/2 = \pi m/(qB)$, <strong>mindegyiké ugyanannyi</strong>, akármekkora a sugár. Ezért elég egy $f_\text{c}$ frekvenciájú váltakozó feszültség: a részecske mindig akkor ér a réshez, amikor a mező éppen a haladási irányába mutat.</li>
+</ul>
+
+<figure class="fig" id="f-ciklotron"><figcaption>4. ábra. A ciklotron felülnézetben (a mágneses mező a lap síkjába befelé mutat, $\otimes$). A pozitív részecske a középpontból indul; a duánsokban félköröket ír le (narancs), a résben a zöld nyíllal jelölt elektromos mező gyorsítja. A $k$-adik félkör sugara $r_k = \sqrt{k}\cdot r_1$, mert a mozgási energia $k\cdot qU$. A halvány vonal a még hátralévő pálya. Indítsd el az animációt!</figcaption></figure>
+<script>
+const CYC = (() => {
+  const Nh = 9, g = 0.3, Rd = 4;
+  const raw = []; let y = 1, rr;
+  for (let k = 1; k <= Nh; k++) {
+    rr = Math.sqrt(k);
+    if (k > 1) y = (k % 2 === 0) ? y + Math.sqrt(k - 1) - rr : y - Math.sqrt(k - 1) + rr;
+    raw.push([y, rr]);
+  }
+  const ext = Math.max(...raw.map(([yy, r]) => Math.abs(yy) + r)), sc = 3.65 / ext;
+  const hc = raw.map(([yy, r], i) => ({ c: [(i % 2 === 0 ? g : -g), yy * sc], r: r * sc }));
+  const at = t => {                         // t: idő a periódusidő egységében
+    const k = Math.min(Nh - 1, Math.floor(t * 2)), ph = (-90 + 360 * t) * Math.PI / 180, h = hc[k];
+    return [h.c[0] + h.r * Math.cos(ph), h.c[1] + h.r * Math.sin(ph)];
+  };
+  return { Nh, g, Rd, hc, at };
+})();
+Fig.make('#f-ciklotron', { x: [-5.1, 5.1], y: [-5.6, 4.75], width: 480, share: 'cikl', alt: 'A ciklotron működése, animáció',
+  params: { t: { min: 0, max: 4.5, value: 1.3, step: 0.01, label: 't/T', animate: true, speed: 0.25, format: v => huT(v, 2) } } }, (f, p) => {
+  const V = Fig.V, { Nh, g, Rd, hc } = CYC;
+  // duánsok
+  const dee = s => { const pts = []; for (let i = 0; i <= 60; i++) { const a = (s > 0 ? -90 : 90) + 180 * i / 60; pts.push([s * g + Rd * Math.cos(a * Math.PI / 180), Rd * Math.sin(a * Math.PI / 180)]); } return pts; };
+  for (const s of [1, -1]) f.polygon(dee(s), { fill: 'gray', fillOpacity: 0.12, color: 'fg', width: 1.6 });
+  const mk = [];
+  for (let x = -3.5; x <= 3.6; x += 1.4) for (let y = -3.15; y <= 3.2; y += 1.4) if (Math.hypot(Math.abs(x) - g, y) < Rd - 0.4 && Math.abs(x) > g + 0.3) mk.push([x, y]);
+  marks(f, mk, 'cross', 0.35);
+  // váltakozó feszültségforrás
+  const xw = g + 0.9, yw = -Math.sqrt(Rd * Rd - 0.81);
+  f.wire([[xw, yw], [xw, -4.75]]); f.wire([[-xw, yw], [-xw, -4.75]]);
+  f.source([-xw, -4.75], [xw, -4.75]);
+  f.text([0, -4.75], 'U(t)', { anchor: 's', offset: 17, size: 15 });
+  // a pálya: befutott rész narancs, hátralévő halvány
+  const tt = p.t, arcs = (k, a0, a1, o) => f.arc(hc[k].c, hc[k].r, a0, a1, o);
+  for (let k = 0; k < Nh; k++) {
+    const a0 = -90 + 180 * k, a1 = a0 + 180, ak = -90 + 360 * tt;
+    const done = Math.min(a1, Math.max(a0, ak));
+    if (done > a0) arcs(k, a0, done, { color: 'orange', width: 2.4 });
+    if (done < a1) arcs(k, done, a1, { color: 'orange', width: 1.2, opacity: 0.3 });
+    if (k < Nh - 1) {                       // átlépés a résen
+      const e = V.add(hc[k].c, V.polar(hc[k].r, a1)), e2 = [-e[0], e[1]];
+      f.line(e, e2, { color: 'orange', width: tt * 2 >= k + 1 ? 2.4 : 1.2, opacity: tt * 2 >= k + 1 ? 1 : 0.3 });
+    }
+  }
+  // a résbeli elektromos mező: E_x ~ cos(2π t)
+  const Ex = Math.cos(2 * Math.PI * tt);
+  if (Math.abs(Ex) > 0.15) {
+    for (const y of [-3.2, 3.2]) f.arrow([-0.28 * Ex, y], [0.28 * Ex, y], { color: 'green', width: 2.4, head: Math.min(8, 14 * Math.abs(Ex)) });
+    f.text([0, 3.2], '\\vec E', { anchor: 'n', offset: 10, color: 'green', size: 15, bg: true });
+  }
+  // duánsok előjele
+  const sgn = Ex > 0.15 ? 1 : Ex < -0.15 ? -1 : 0;
+  if (sgn) {
+    f.text([-2.8, -2.45], sgn > 0 ? '+' : '-', { size: 22, color: sgn > 0 ? 'red' : 'blue' });
+    f.text([2.8, -2.45], sgn > 0 ? '-' : '+', { size: 22, color: sgn > 0 ? 'blue' : 'red' });
+  }
+  f.line([0, hc[0].c[1] - hc[0].r], [g, hc[0].c[1] - hc[0].r], { color: 'orange', width: 2.4 });
+  f.point([0, hc[0].c[1] - hc[0].r], { r: 3.5 });
+  f.point(CYC.at(tt), { color: 'red', r: 5.5 });
+  const k = Math.min(Nh, Math.floor(tt * 2) + 1);
+  f.text([-5.0, 4.7], 'k = ' + k + ':\\ \\ E_\\text{m} = ' + (k > 1 ? k + '\\,' : '') + 'qU', { anchor: 'se', size: 15, bg: true });
+});
+</script>
+<figure class="fig" id="f-ciklU"><figcaption>5. ábra. A duánsok közti feszültség az idő függvényében (a 4. ábra csúszkájával). Pozitív $U$ esetén a résben jobbra mutat a mező. A függőleges vonalak az átlépések pillanatai: a részecske mindig a feszültség csúcsán érkezik a réshez, és fél periódusonként felváltva jobbra, majd balra lép át.</figcaption></figure>
+<script>
+Fig.make('#f-ciklU', { x: [-0.75, 5.25], y: [-1.75, 1.75], width: 520, height: 210, share: 'cikl', alt: 'A gyorsítófeszültség az idő függvényében' }, (f, p) => {
+  f.axes({ xticks: 0.5, yticks: [-1, 1], ytickFormat: v => v > 0 ? 'U_0' : '{-}U_0', xlabel: 't/T', xlabelAt: 'end', ylabel: 'U', xrange: [0, 4.75], yrange: [-1.4, 1.5], xtickLabels: 'bottom' });
+  for (let k = 0; k < CYC.Nh; k++) {
+    f.line([k / 2, -1.25], [k / 2, 1.25], { color: 'muted', width: 1, dash: '3 4' });
+    f.point([k / 2, Math.cos(Math.PI * k)], { color: 'green', r: 3.5 });
+  }
+  f.plot(t => Math.cos(2 * Math.PI * t), { domain: [0, 4.5], color: 'green', width: 2.2, samples: 400 });
+  f.point([p.t, Math.cos(2 * Math.PI * p.t)], { color: 'red', r: 5 });
+});
+</script>
+
+<h3>Mekkora energiát ér el a részecske?</h3>
+<p>A gyorsítás a duánsok szélén ér véget: ott egy terelőlemez kivezeti a nyalábot. Az utolsó kör sugara a duáns $R$ sugara, így a kilépő részecske sebessége és mozgási energiája</p>
+$$v_\text{max} = \frac{qBR}{m}, \qquad E_\text{m,max} = \frac12 m v_\text{max}^2 = \frac{q^2 B^2 R^2}{2m}.$$
+<p>Meglepő, de a végső energia <strong>nem függ a gyorsítófeszültségtől</strong>: azt csak a mágnes ($B$) és a duánsok mérete ($R$) szabja meg. A feszültség csak azt dönti el, hány kör kell a végső energiához. Fordulatonként két átlépés van, egy fordulat $2qU$ energiát ad, ezért a fordulatok száma és a gyorsítás ideje</p>
+$$N = \frac{E_\text{m,max}}{2qU}, \qquad t = N\cdot T.$$
+
+<div class="box example" data-title="Orvosi ciklotron">
+<p>Egy izotópgyártó ciklotronban $B = 1{,}2\unit{T}$, a duánsok sugara $R = 40\unit{cm}$, a résen a feszültség csúcsértéke $U = 40\unit{kV}$. Protonokat gyorsítanak. a) Mekkora frekvenciájú feszültség kell? b) Mekkora energiával lépnek ki a protonok? c) Hány fordulatot tesznek meg, és mennyi ideig tart a gyorsítás?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>a) A szükséges frekvencia a ciklotronfrekvencia:</p>
+$$\begin{aligned}f_\text{c} &= \frac{eB}{2\pi m_\text{p}} = \frac{1{,}60\cdot 10^{-19}\cdot 1{,}2}{2\pi\cdot 1{,}67\cdot 10^{-27}}\unit{Hz}\\ &\approx 1{,}83\cdot 10^{7}\unit{Hz} = 18{,}3\unit{MHz},\end{aligned}$$
+<p>ez rádiófrekvencia.</p>
+<p>b) $v_\text{max} = \dfrac{eBR}{m_\text{p}} \approx 4{,}6\cdot 10^{7}\unit{m/s}$, és</p>
+$$\begin{aligned}E_\text{m,max} &= \frac{(eBR)^2}{2m_\text{p}}\\ &= \frac{(1{,}60\cdot 10^{-19}\cdot 1{,}2\cdot 0{,}40)^2}{2\cdot 1{,}67\cdot 10^{-27}}\unit{J}\\ &\approx 1{,}77\cdot 10^{-12}\unit{J}.\end{aligned}$$
+<p><a href="../L2/L2-elek-02-elektromos-mezo-potencial.html">Elektronvoltban</a>: $1{,}77\cdot 10^{-12}/1{,}60\cdot 10^{-19}\unit{eV} \approx 1{,}10\cdot 10^{7}\unit{eV} = 11\unit{MeV}$.</p>
+<p>c) Egy fordulat $2\cdot 40\unit{keV} = 80\unit{keV}$-et ad, így $N = 11{,}0\unit{MeV}/80\unit{keV} \approx 138$ fordulat. Egy fordulat ideje $T = 1/f_\text{c} \approx 5{,}5\cdot 10^{-8}\unit{s}$, a gyorsítás tehát $t = N T \approx 7{,}5\cdot 10^{-6}\unit{s}$, kb. $7{,}5$ mikroszekundum.</p>
+</details>
+</div>
+
+<div class="box warn" data-title="Gyakori hibák">
+<ul>
+<li><strong>„A mágneses mező gyorsítja a részecskét.”</strong> Nem: a mágneses mező csak körpályán tartja (és így újra meg újra a réshez vezeti). A mozgási energiát a résben lévő elektromos mező adja.</li>
+<li><strong>„Nagyobb feszültséggel nagyobb energia érhető el.”</strong> A végső energia $q^2B^2R^2/(2m)$; nagyobb $U$-nál csak kevesebb kör kell hozzá.</li>
+</ul>
+</div>
+<div class="box note"><p>A ciklotron működésének a nagy sebesség szab határt. Ahogy a sebesség megközelíti a fénysebességet, a részecske egyre nehezebben gyorsul, és a keringési ideje nő – ezt a relativitáselmélet írja le. Az orvosi ciklotronok protonjainál ($11\unit{MeV}$-nél $v \approx 0{,}15\,c$) a keringési idő a végére már kb. $1\,\%$-kal hosszabb, és ez a több száz átlépés alatt összeadódik: állandó frekvencián a részecske lemaradna a feszültség csúcsáról. Ezért a mai izotópgyártó ciklotronokban a mágneses mező a duánsok széle felé kissé erősödik (izokron ciklotron), így a keringési idő állandó marad. A még nagyobb energiához a frekvenciát vagy a mezőt menet közben változtatják (szinkrociklotron, szinkrotron).</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Sebességszűrő és tömegspektrométer</h2>
+<h3>A sebességszűrő</h3>
+<p>Az ionforrásból kilépő részecskék sebessége szór. Ha egy adott sebességűeket akarunk kiválogatni, <strong>sebességszűrőt</strong> használunk: két párhuzamos fémlemez közé, ahol $E = U/d$ <a href="../L2/L2-elek-02-elektromos-mezo-potencial.html">homogén elektromos mező</a> van, arra merőleges mágneses mezőt is teszünk, és a nyalábot mindkettőre merőlegesen vezetjük be (6. ábra). A két erő ellentétes irányú, ha $\vec v\times\vec B$ éppen $-\vec E$ irányába mutat. A részecske akkor halad egyenesen, ha az eredő erő nulla:</p>
+$$q\left(\vec E + \vec v\times\vec B\right) = \vec 0, \quad\text{vagyis}\quad qE = qvB,$$
+$$v_0 = \frac{E}{B}.$$
+<p>A feltételben sem a töltés, sem a tömeg nem szerepel, és negatív töltésre mindkét erő egyszerre fordul meg: a szűrő <strong>minden részecskét</strong> ugyanazzal a $v_0$ sebességgel enged át. A gyorsabbaknál a mágneses erő a nagyobb ($qvB \gt qE$), a lassabbaknál az elektromos; ezek eltérülnek, és a lemezbe vagy a kilépő rés falába ütköznek.</p>
+
+<figure class="fig" id="f-szuro" data-states='[{"k":1.1},{"k":0.9}]'><figcaption>6. ábra. Sebességszűrő oldalnézetben. A felső lemez pozitív, a mező (zöld) lefelé mutat; a mágneses mező a lap síkjába befelé ($\otimes$). A pozitív részecskére az elektromos erő ($F_\text{e} = qE$, piros) lefelé, a mágneses ($F_\text{m} = qvB$, kék) felfelé hat. Változtasd a sebességet ($v_0 = E/B$): csak a $v = v_0$ sebességű részecske jut át a jobb oldali résen.</figcaption></figure>
+<script>
+Fig.make('#f-szuro', { x: [-1.6, 10.6], y: [-1.85, 2.35], width: 580, alt: 'Sebességszűrő, a részecske pályája',
+  params: { k: { min: 0.5, max: 1.5, value: 1.2, step: 0.1, label: 'v/v_0', format: v => huT(v, 1) } } }, (f, p) => {
+  const V = Fig.V, L = 8, H = 1.3, w = 0.42, xs = 8.8, sl = 0.16;
+  f.rect([0, H], L, 0.2, { fill: 'red', fillOpacity: 0.3, width: 1.4 });
+  f.rect([0, -H - 0.2], L, 0.2, { fill: 'blue', fillOpacity: 0.3, width: 1.4 });
+  f.text([L + 0.1, H + 0.1], '+', { anchor: 'e', size: 18, color: 'red' });
+  f.text([L + 0.1, -H - 0.1], '-', { anchor: 'e', size: 18, color: 'blue' });
+  for (const x of [1.4, 4.2, 6.9]) f.arrow([x, H - 0.05], [x, -H + 0.05], { color: 'green', width: 1.2, opacity: 0.45, head: 8 });
+  f.text([6.9, -0.6], '\\vec E', { anchor: 'e', color: 'green', size: 15, bg: true });
+  const mk = []; for (const x of [2.8, 5.55]) for (const y of [-0.75, 0.75]) mk.push([x, y]);
+  marks(f, mk, 'cross', 0.5);
+  // belépő és kilépő rés
+  for (const s of [1, -1]) {
+    f.line([-1.0, s * sl], [-1.0, s * 1.0], { width: 3 });
+    f.line([xs, s * sl], [xs, s * 1.6], { width: 3 });
+  }
+  // pálya: a = ω(−v_y, v_x − v0) a lemezek között (v0 = 1)
+  let s = [-1.5, 0], v = [p.k, 0], pts = [s.slice()], msg = '\\text{átjut a résen}', end = null;
+  const acc = (q, u) => (q[0] >= 0 && q[0] <= L) ? [-w * u[1], w * (u[0] - 1)] : [0, 0];
+  const dt = 0.01;
+  for (let i = 0; i < 4000; i++) {
+    const a1 = acc(s, v), s2 = V.add(s, V.mul(v, dt / 2)), v2 = V.add(v, V.mul(a1, dt / 2));
+    const a2 = acc(s2, v2);
+    s = V.add(s, V.mul(v2, dt)); v = V.add(v, V.mul(a2, dt));
+    pts.push(s.slice());
+    if (s[0] >= 0 && s[0] <= L && Math.abs(s[1]) >= H - 0.03) { msg = '\\text{a lemezbe csapódik}'; end = s; break; }
+    if (Math.abs(s[0] - xs) < 0.02 && Math.abs(s[1]) > sl) { msg = '\\text{fennakad a résen}'; end = s; break; }
+    if (s[0] > 10.5) break;
+  }
+  f.line([-1.5, 0], [10.5, 0], { color: 'muted', width: 1, dash: '3 5' });
+  f.polyline(pts, { color: 'orange', width: 2.4 });
+  if (end) f.point(end, { color: 'red', r: 4.5 });
+  // erők a belépéskor
+  const P0 = [0.5, 0];
+  f.arrow(P0, [0.5, -0.6], { color: 'red', width: 2.6 });
+  f.text([0.5, -0.6], 'F_\\text{e}', { anchor: 'w', color: 'red', size: 15, bg: true, offset: 6 });
+  f.arrow(P0, [0.5, 0.6 * p.k], { color: 'blue', width: 2.6 });
+  f.text([0.5, 0.6 * p.k], 'F_\\text{m}', { anchor: 'w', color: 'blue', size: 15, bg: true, offset: 6 });
+  f.text([-1.5, 2.3], 'v = ' + hu(p.k, 1) + '\\,v_0:\\ ' + msg, { anchor: 'se', size: 15, bg: true });
+});
+</script>
+
+<div class="box example" data-title="Sebességszűrő méretezése">
+<p>A sebességszűrő lemezei $1{,}0\unit{cm}$-re vannak egymástól, köztük $500\unit{V}$ a feszültség, a mágneses indukció $0{,}50\unit{T}$. Mekkora sebességű ionok jutnak át rajta? Mi történik egy kétszer akkora sebességű ionnal?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>$E = U/d = 500/0{,}010\unit{V/m} = 5{,}0\cdot 10^4\unit{V/m}$, így $v_0 = E/B = 1{,}0\cdot 10^5\unit{m/s}$ – bármilyen ionra. A kétszer gyorsabb ionra a mágneses erő kétszer akkora, mint az elektromos, a különbségük $qE$; ez az ion a mágneses erő irányába térül el, és nem jut át.</p>
+</details>
+</div>
+
+<h3>A tömegspektrométer</h3>
+<p>A <a href="../L2/L2-elek-05-magneses-mezo.html">tömegspektrográfban</a> az ionokat $U$ feszültséggel gyorsítottuk, ezért a sebességük a tömegüktől függött, és a pálya sugara $\sqrt{m}$-mel volt arányos. Ha az ionok előbb egy sebességszűrőn haladnak át (Bainbridge-féle tömegspektrométer), mindegyik ugyanazzal a $v_0 = E/B$ sebességgel lép be a $B'$ indukciójú mezőbe (7. ábra). Ott félkört írnak le, amelynek sugara</p>
+$$r = \frac{m v_0}{qB'} = \frac{E}{BB'}\cdot\frac{m}{q}.$$
+<p>A sugár most <strong>egyenesen arányos</strong> az $m/q$ hányadossal: a detektoron (régen fényképlemezen) a becsapódási helyek egyenletes skálát adnak. Egyszeresen pozitív ionoknál ($q = e$) két, $\Delta m$ tömegben különböző izotóp becsapódási helyének távolsága</p>
+$$\Delta x = 2\,\Delta r = \frac{2\,\Delta m\, v_0}{eB'} .$$
+
+<figure class="fig" id="f-spektro"><figcaption>7. ábra. Tömegspektrométer sebességszűrővel (léptékhelyesen, az ábra egy egysége $10\unit{cm}$). A balról érkező, egyszeresen pozitív neonionok közül csak a $v_0 = 1{,}0\cdot 10^5\unit{m/s}$ sebességűek jutnak át a szűrőn; utána a $B'$ indukciójú, befelé mutató ($\otimes$) mezőben félkört írnak le, és a belépési vonalon álló detektorba csapódnak. Növeld $B'$-t: a félkörök arányosan kisebbek lesznek. (Piros: $^{20}\mathrm{Ne}$, zöld: $^{21}\mathrm{Ne}$, kék: $^{22}\mathrm{Ne}$.)</figcaption></figure>
+<script>
+const NE = [[20, 19.99, 'red', 90.48], [21, 20.99, 'green', 0.27], [22, 21.99, 'blue', 9.25]];
+Fig.make('#f-spektro', { x: [-1.5, 6.9], y: [-1.15, 5.15], width: 480, share: 'spek', alt: 'Tömegspektrométer sebességszűrővel',
+  params: { B: { min: 0.10, max: 0.20, value: 0.10, step: 0.02, label: "B'", unit: 'T', format: v => huT(v, 2) } } }, (f, p) => {
+  const x0 = 3.0;
+  // szűrő
+  f.rect([-0.6, 0.28], 2.8, 0.14, { fill: 'red', fillOpacity: 0.3, width: 1.2 });
+  f.rect([-0.6, -0.42], 2.8, 0.14, { fill: 'blue', fillOpacity: 0.3, width: 1.2 });
+  marks(f, [[0.2, 0.15], [1.4, -0.15]], 'cross', 0.5);
+  f.text([2.2, 0.35], '+', { anchor: 'e', size: 16, color: 'red' });
+  f.text([2.2, -0.35], '-', { anchor: 'e', size: 16, color: 'blue' });
+  f.text([0.8, -0.5], '\\text{sebességszűrő}', { anchor: 's', size: 14 });
+  for (const s of [1, -1]) f.line([2.6, s * 0.08], [2.6, s * 0.6], { width: 3 });
+  f.line([-1.4, 0], [x0, 0], { color: 'orange', width: 2.4 });
+  // a B' mező tartománya és a detektor
+  f.rect([x0, -0.9], 3.8, 5.95, { fill: 'purple', fillOpacity: 0.06, color: 'purple', width: 1, dash: '5 4' });
+  const mk = []; for (let x = 3.6; x < 6.8; x += 1.0) for (let y = -0.4; y < 5.0; y += 1.0) mk.push([x, y]);
+  marks(f, mk, 'cross', 0.35);
+  f.text([6.75, -0.85], "B'", { anchor: 'nw', color: 'purple', size: 16, bg: true });
+  f.rect([x0 - 0.16, 0.6], 0.14, 4.4, { fill: 'gray', fillOpacity: 0.6, width: 1 });
+  f.text([x0 - 0.2, 2.0], '\\text{detektor}', { anchor: 'w', size: 14, rotate: 90, offset: 2 });
+  for (const [A, m, c] of NE) {
+    const r = m * 1.66e-27 * 1e5 / (1.6e-19 * p.B) / 0.1;
+    f.arc([x0, r], r, -90, 90, { color: c, width: A === 21 ? 1.2 : 2 });
+    f.point([x0 - 0.02, 2 * r], { color: c, r: 3.5 });
+  }
+  f.text([-1.0, 0.05], '\\mathrm{Ne}^+', { anchor: 'n', size: 15, color: 'orange', offset: 4 });
+});
+</script>
+<figure class="fig" id="f-tomegspektrum"><figcaption>8. ábra. A detektor kinagyítva (a 7. ábra csúszkájával): a becsapódási helyek a belépési réstől mérve, és az egyes izotópok gyakorisága a természetes neonban. Ez a neon tömegspektruma. A $^{21}\mathrm{Ne}$ csúcsa ($0{,}27\,\%$) a többihez képest szinte láthatatlan.</figcaption></figure>
+<script>
+Fig.make('#f-tomegspektrum', { x: [-0.9, 7.6], y: [-0.75, 3.75], width: 520, height: 230, share: 'spek', alt: 'A neon tömegspektruma' }, (f, p) => {
+  const pos = NE.map(([A, m]) => 2 * m * 1.66e-27 * 1e5 / (1.6e-19 * p.B) * 100);   // cm
+  const lo = Math.floor(pos[0]) - 1, sc = 6.6 / (Math.ceil(pos[2]) + 1 - lo);        // ábraegység / cm
+  const X = x => (x - lo) * sc;
+  f.axes({ xticks: (Math.ceil(pos[2]) + 1 - lo) > 6 ? [0, 2, 4, 6].map(k => k * sc) : [0, 1, 2, 3, 4, 5, 6].map(k => k * sc).filter(v => v <= 6.7), xtickFormat: v => String(Math.round(v / sc + lo)), yticks: false, zeroTick: 'x', originLabel: false, xlabel: 'x\\,(\\mathrm{cm})', ylabel: '\\text{gyakoriság}', xrange: [0, 7.3], yrange: [0, 3.5] });
+  NE.forEach(([A, m, c, ab], i) => {
+    const x = X(pos[i]), h = Math.max(0.06, 3 * ab / 100);
+    f.rect([x - 0.06, 0], 0.12, h, { fill: c, fillOpacity: 0.85, color: c, width: 1 });
+    f.text([x, h], '^{' + A + '}\\mathrm{Ne}', { anchor: 'n', color: c, size: 14, offset: 4 });
+  });
+});
+</script>
+
+<div class="box example" data-title="Neonizotópok">
+<p>A 7. ábra spektrométerében $v_0 = 1{,}0\cdot 10^5\unit{m/s}$, $B' = 0{,}10\unit{T}$. Hol csapódnak be a $^{20}\mathrm{Ne}^{+}$ ($19{,}99\unit{u}$) és a $^{22}\mathrm{Ne}^{+}$ ($21{,}99\unit{u}$) ionok, és milyen messze kerül egymástól két szomszédos tömegszámú izotóp?</p>
+<details class="solution"><summary>Megoldás</summary>
+$$\begin{aligned}2r_{20} &= \frac{2\cdot 19{,}99\cdot 1{,}66\cdot 10^{-27}\cdot 1{,}0\cdot 10^5}{1{,}60\cdot 10^{-19}\cdot 0{,}10}\unit{m}\\ &\approx 0{,}415\unit{m},\end{aligned}$$
+<p>és mivel $r \sim m$, $2r_{22} = 0{,}415\unit{m}\cdot 21{,}99/19{,}99 \approx 0{,}456\unit{m}$. Egy atomi tömegegységnyi különbség eltolódása</p>
+$$\begin{aligned}\Delta x &= \frac{2\cdot 1{,}66\cdot 10^{-27}\cdot 10^5}{1{,}60\cdot 10^{-19}\cdot 0{,}10}\unit{m}\\ &\approx 2{,}1\unit{cm}.\end{aligned}$$
+<p>A spektrumban a szomszédos tömegszámok egyenletes, $2{,}1\unit{cm}$-es közökkel követik egymást.</p>
+</details>
+</div>
+<p>A tömegspektrométer ma a kémiai és az orvosi analitika egyik fő eszköze: ezzel mutatják ki a doppingszereket, ezzel mérik a régészeti leletek szén-14 tartalmát, és ezzel ellenőrzik az uránizotópok arányát. A felbontást az szabja meg, mennyire „éles” a sebességszűrő – ezt a versenyrész egyik feladata számolja ki.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A Hall-jelenség</h2>
+<p>Edwin Hall 1879-ben azt vizsgálta, hogy a mágneses mező a vezetőre vagy a vezetőben folyó áramra hat-e. Egy vékony aranylemezen áramot vezetett át, a lemezre merőleges mágneses mezőt kapcsolt, és a lemez két oldalsó éle között kis feszültséget mért. Ez a <strong>Hall-feszültség</strong> – közvetlen bizonyíték arra, hogy a mező a mozgó töltéshordozókra hat.</p>
+
+<h3>A Hall-feszültség nagysága</h3>
+<p>Legyen a lemez szélessége $b$, vastagsága $d$, és folyjon benne $I$ áram a hosszanti irányban; a $\vec B$ merőleges a lemez nagy lapjára (9. ábra). A töltéshordozók $v$ sebességgel sodródnak, és a mágneses erő az egyik él felé téríti őket. Ott felhalmozódnak, a túlsó élen pedig hiány keletkezik: a két él között $E_\text{H}$ keresztirányú elektromos mező épül fel. A felhalmozódás addig tart, amíg ez a mező a mágneses erőt ki nem egyenlíti:</p>
+$$qE_\text{H} = qvB \quad\Rightarrow\quad E_\text{H} = vB .$$
+<p>A lemez tehát önmagát állítja be sebességszűrővé! A két él közti feszültség $U_\text{H} = E_\text{H}\,b = vBb$. A sodródási sebességet az <a href="../L2/L2-elek-04-egyenaramu-halozatok.html">áramerősségből</a> kapjuk: $I = n\,q\,A\,v$, ahol $A = bd$ a keresztmetszet és $n$ a <strong>töltéshordozó-sűrűség</strong> (az egységnyi térfogatban lévő töltéshordozók száma). Ebből $v = I/(nqbd)$, és a szélesség kiesik:</p>
+<div class="box law" data-title="Hall-feszültség">
+$$U_\text{H} = \frac{I\,B}{n\,q\,d}$$
+<p>Itt $d$ a lemez $\vec B$ irányú vastagsága, $q$ a töltéshordozók töltésének nagysága (fémben $e$). Rögzített áramnál $U_\text{H}$ egyenesen arányos $B$-vel; minél kevesebb a töltéshordozó és minél vékonyabb a lemez, annál nagyobb.</p>
+</div>
+
+<figure class="fig" id="f-hall"><figcaption>9. ábra. A Hall-jelenség. A lemezben jobbra folyik az áram, a mágneses mező a lemezre merőleges (pozitív $B$: felénk, $\odot$). Kis körök: a sodródó töltéshordozók, mellettük a sebességük iránya. Egyensúlyban a mágneses erő ($F_\text{m}$, kék) és a felhalmozott töltések mezőjének ereje ($F_\text{e}$, piros) egyenlő. A középállású voltmérő jobbra tér ki, ha a felső él a pozitívabb. A számérték egy félvezető mintára vonatkozik ($n = 1{,}0\cdot 10^{22}\unit{m^{-3}}$, $d = 0{,}50\unit{mm}$, $I = 2{,}0\unit{mA}$).</figcaption></figure>
+<script>
+Fig.make('#f-hall', { x: [-5.5, 6.7], y: [-3.25, 2.75], width: 560, alt: 'A Hall-jelenség',
+  params: { s: { min: -1, max: 1, value: -1, step: 2, label: '\\text{hordozó}', format: v => v < 0 ? 'elektron' : 'pozitív' },
+            B: { min: -1, max: 1, value: 1, step: 0.5, label: 'B', unit: 'T', format: v => huT(v, 1) } } }, (f, p) => {
+  const V = Fig.V, x0 = -4, x1 = 3, H = 1.3, Bs = Math.sign(p.B), nb = Math.round(8 * Math.abs(p.B));
+  f.rect([x0, -H], x1 - x0, 2 * H, { fill: 'gray', fillOpacity: 0.14, width: 1.6 });
+  // áramvezetékek és az áram iránya
+  f.wire([[-5.4, 0], [x0, 0]]); f.wire([[x1, 0], [4.3, 0]]);
+  f.arrow([-3.4, -1.95], [-1.6, -1.95], { color: 'orange', width: 2.6 });
+  f.text([-1.6, -1.95], 'I', { anchor: 'e', color: 'orange', size: 17 });
+  // mágneses mező jele
+  if (Bs) { const mk = []; for (let x = -3.3; x < 2.8; x += 1.2) for (const y of [-0.55, 0.55]) mk.push([x + 0.6, y]); marks(f, mk, Bs > 0 ? 'dot' : 'cross', 0.35); }
+  // felhalmozódott töltések: a hordozók (s előjel) a mágneses erő felőli élre gyűlnek
+  const side = -Bs;                       // +1: felső él, −1: alsó él (F_m iránya mindkét hordozóra ugyanaz)
+  if (nb) for (let i = 0; i < nb; i++) {
+    const x = x0 + (x1 - x0) * (i + 0.5) / nb;
+    f.charge([x, side * (H - 0.22)], p.s > 0 ? '+' : '-', { r: f.u(7) });
+    f.charge([x, -side * (H - 0.22)], p.s > 0 ? '-' : '+', { r: f.u(7) });
+  }
+  // sodródó hordozók
+  for (const [x, y] of [[-3.2, 0], [-1.4, 0.05], [0.4, 0]]) {
+    f.charge([x, y], p.s > 0 ? '+' : '-', { r: f.u(9) });
+    f.arrow([x + p.s * 0.25, y], [x + p.s * 0.85, y], { color: 'muted', width: 1.6, head: 7 });
+  }
+  // erők egy hordozón
+  if (Bs) {
+    const c = [1.9, 0];
+    f.charge(c, p.s > 0 ? '+' : '-', { r: f.u(9) });
+    f.arrow(V.add(c, [0, side * 0.2]), V.add(c, [0, side * 0.85]), { color: 'blue', width: 2.4, head: 8 });
+    f.arrow(V.add(c, [0, -side * 0.2]), V.add(c, [0, -side * 0.85]), { color: 'red', width: 2.4, head: 8 });
+    f.text(V.add(c, [0, side * 0.6]), 'F_\\text{m}', { anchor: 'e', color: 'blue', size: 14, bg: true, offset: 6 });
+    f.text(V.add(c, [0, -side * 0.6]), 'F_\\text{e}', { anchor: 'e', color: 'red', size: 14, bg: true, offset: 6 });
+  }
+  // voltmérő a két él között
+  const xm = 5.9, xc = 1.0;
+  f.wire([[xc, H], [xc, 2.2], [xm, 2.2], [xm, 1.0]]);
+  f.wire([[xc, -H], [xc, -2.4], [xm, -2.4], [xm, -1.0]]);
+  const top = -p.s * Bs;                   // a felső él potenciálja az alsóhoz képest (előjel)
+  f.meter([xm, 1.0], [xm, -1.0], 'V', { needle: 40 * top * Math.abs(p.B), r: 17 });
+  f.node([xc, H]); f.node([xc, -H]);
+  const UH = 2.5 * Math.abs(p.B);
+  f.text([6.6, -3.2], Bs ? 'U_\\text{H} = ' + hu(UH, 2) + '\\,\\mathrm{mV},\\ \\text{' + (top > 0 ? 'a felső' : 'az alsó') + ' él a pozitívabb}' : 'B = 0:\\ U_\\text{H} = 0', { anchor: 'nw', size: 14, bg: true });
+});
+</script>
+
+<h3>A töltéshordozók előjele</h3>
+<p>A 9. ábrán kipróbálhatod: <strong>a pozitív és a negatív töltéshordozók ugyanarra az élre térülnek</strong>. Az elektronok az árammal szemben sodródnak, a $\vec v$ is és a $q$ is előjelet vált, így a $q\,\vec v\times\vec B$ erő iránya ugyanaz marad. Az él azonban, ahová gyűlnek, a hordozók előjelét veszi fel: elektronoknál negatív, pozitív hordozóknál pozitív lesz. <strong>A Hall-feszültség polaritása tehát elárulja a töltéshordozók előjelét</strong>, a nagysága pedig – a mért $I$, $B$, $d$ ismeretében – a sűrűségüket: $n = IB/(qU_\text{H} d)$.</p>
+<p>A legtöbb fémben – így Hall aranylemezében is – a polaritás negatív hordozókra utal, pedig Hall mérése majdnem két évtizeddel megelőzte az elektron felfedezését (1897). Néhány fémben (cink, kadmium) és a p-típusú félvezetőkben (ezekben az áramot ténylegesen pozitív töltésként viselkedő hordozók viszik) viszont a Hall-feszültség előjele pozitív hordozókra utal. Ennek magyarázata a <a href="L3-elek-10-felvezetok.html">félvezetőkről szóló leckében</a> következik.</p>
+
+<div class="box example" data-title="Rézlemez és Hall-szonda">
+<p>a) Egy $1{,}0\unit{cm}$ széles, $0{,}10\unit{mm}$ vastag rézlemezben $10\unit{A}$ folyik, a lemezre merőleges mágneses indukció $1{,}0\unit{T}$. A rézben $n = 8{,}5\cdot 10^{28}$ szabad elektron van köbméterenként. Mekkora a Hall-feszültség és a sodródási sebesség? b) Egy félvezető Hall-szondán (a 9. ábra mintáján) $0{,}90\unit{mV}$ feszültséget mérünk. Mekkora a mágneses indukció?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>a) A Hall-feszültség</p>
+$$\begin{aligned}U_\text{H} &= \frac{IB}{ned}\\ &= \frac{10\cdot 1{,}0}{8{,}5\cdot 10^{28}\cdot 1{,}60\cdot 10^{-19}\cdot 1{,}0\cdot 10^{-4}}\unit{V}\\ &\approx 7{,}4\cdot 10^{-6}\unit{V},\end{aligned}$$
+<p>csupán $7{,}4\unit{\mu V}$, még ekkora áramnál és mezőnél is. A sodródási sebesség $v = U_\text{H}/(Bb) = 7{,}4\cdot 10^{-4}\unit{m/s}$, kevesebb, mint $1\unit{mm/s}$.</p>
+<p>b) A szondán $1\unit{T}$-nál $2{,}5\unit{mV}$ a feszültség, és $U_\text{H} \sim B$, így $B = 0{,}90/2{,}5\unit{T} = 0{,}36\unit{T}$. A félvezetőben közel tízmilliószor kevesebb a töltéshordozó, mint a rézben, ezért ott a jel ötezerszer kisebb áramnál is több százszor nagyobb ($2{,}5\unit{mV}$ a $7{,}4\unit{\mu V}$-tal szemben) – ezért készülnek a Hall-szondák félvezetőből.</p>
+</details>
+</div>
+<div class="box warn" data-title="Gyakori hiba">
+<p><strong>„Az elektronok az ellenkező oldalra térülnek, mint a pozitív töltések.”</strong> Ugyanabban az áramban nem: az elektronok ellentétes irányban mozognak, ezért ugyanarra az oldalra térülnek. Nem az eltérülés iránya, hanem a felgyűlt töltés előjele különbözik.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li><strong>Lorentz-erő:</strong> $\vec F = q\,(\vec E + \vec v\times\vec B)$, ahol $q$ előjeles. A mágneses rész merőleges $\vec v$-re és $\vec B$-re is, nagysága $|q| vB\sin\alpha$.</li>
+<li><strong>A mágneses erő nem végez munkát</strong> ($(\vec v\times\vec B)\cdot\vec v = 0$): a sebesség nagysága és a mozgási energia nem változik. Energiát csak az elektromos mező ad, teljesítménye $q\,\vec E\cdot\vec v$.</li>
+<li><strong>Homogén mágneses mezőben</strong> $v_\perp$ körbeforog, $v_\parallel$ állandó: kör vagy csavarvonal. $r = mv_\perp/(|q|B)$, menetemelkedés $h = v_\parallel T$.</li>
+<li><strong>Ciklotronfrekvencia:</strong> $f_\text{c} = |q|B/(2\pi m)$, független a sebességtől. A ciklotronban a végső energia $q^2B^2R^2/(2m)$; a fordulatok száma $E_\text{m,max}/(2qU)$.</li>
+<li><strong>Sebességszűrő</strong> (egymásra és a nyalábra merőleges $\vec E$ és $\vec B$): csak a $v_0 = E/B$ sebességű részecskék jutnak át, töltéstől és tömegtől függetlenül.</li>
+<li><strong>Tömegspektrométer sebességszűrővel:</strong> $r = m v_0/(qB')$, a sugár arányos $m/q$-val; az izotópok egyenletes közökkel válnak szét.</li>
+<li><strong>Hall-feszültség:</strong> $U_\text{H} = IB/(nqd)$. A polaritása a töltéshordozók előjelét, a nagysága a sűrűségüket adja meg; a Hall-szonda mágneses mezőt mér.</li>
+<li><strong>Sarki fény:</strong> a töltött részecskék az indukcióvonalak mentén, csavarvonalon jutnak a sarkvidéki légkörbe, ahol gerjesztik a levegő atomjait.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>Az adatok a lecke elején lévő megjegyzésben találhatók.</p>
+<h3>Emelt érettségi szint</h3>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Erő koordinátákkal">
+<p>Egy proton sebessége $\vec v = (3;\,0;\,4)\cdot 10^5\unit{m/s}$, a mágneses indukció $\vec B = (0;\,0{,}20;\,0)\unit{T}$, elektromos mező nincs. Számítsd ki a protonra ható erő $x$ és $z$ komponensét és nagyságát!</p>
+<div class="check" data-answer="-1.28e-14" data-tol="2%" data-unit="\mathrm{N}" data-label="F_x ="></div>
+<div class="check" data-answer="9.6e-15" data-tol="2%" data-unit="\mathrm{N}" data-label="F_z ="></div>
+<div class="check" data-answer="1.6e-14" data-tol="2%" data-unit="\mathrm{N}" data-label="|\vec F| ="></div>
+<details class="hint"><p>$(\vec v\times\vec B)_x = v_y B_z - v_z B_y$, $(\vec v\times\vec B)_z = v_x B_y - v_y B_x$; a végén szorozz $e$-vel.</p></details>
+<details class="solution"><p>$(\vec v\times\vec B)_x = 0 - 4\cdot 10^5\cdot 0{,}20 = -8{,}0\cdot 10^4\unit{V/m}$, $(\vec v\times\vec B)_y = v_z B_x - v_x B_z = 0$, $(\vec v\times\vec B)_z = 3\cdot 10^5\cdot 0{,}20 - 0 = 6{,}0\cdot 10^4\unit{V/m}$. Így $F_x = -1{,}28\cdot 10^{-14}\unit{N}$, $F_z = 9{,}6\cdot 10^{-15}\unit{N}$, és $|\vec F| = e\cdot 10^5\unit{V/m} = 1{,}6\cdot 10^{-14}\unit{N}$. Ellenőrzés: $\vec v \perp \vec B$, mert $\vec v$-nek nincs $y$ komponense, így $|\vec F| = evB = 1{,}60\cdot 10^{-19}\cdot 5\cdot 10^5\cdot 0{,}20\unit{N}$ ✓.</p></details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="1" data-title="Mi marad állandó?">
+<p>Egy elektron homogén mágneses mezőben mozog (más mező nincs). Melyik mennyisége marad biztosan állandó?</p>
+<ul class="mc">
+<li data-why="A sebesség iránya változik (kör vagy csavarvonal), így a vektor sem állandó.">a sebességvektora</li>
+<li data-correct>a mozgási energiája</li>
+<li data-why="A lendület $m\vec v$, iránya a sebességgel együtt fordul.">a lendületvektora</li>
+<li data-why="A gyorsulás nagysága állandó, de iránya a körpálya középpontja felé fordul, folyton változik.">a gyorsulásvektora</li>
+</ul>
+<details class="solution"><p>A mágneses erő merőleges a sebességre, ezért nem végez munkát: a mozgási energia (és a sebesség nagysága) állandó. Minden vektor, amely a sebesség irányához kötődik, változik.</p></details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Deuteronok ciklotronja">
+<p>Egy ciklotronban $B = 1{,}5\unit{T}$, és deuteronokat (a nehézhidrogén atommagja, $m = 2{,}01\unit{u}$, $q = e$) gyorsítanak. Mekkora frekvenciájú gyorsítófeszültség kell?</p>
+<div class="check" data-answer="11.4" data-tol="2%" data-unit="\mathrm{MHz}" data-label="f ="></div>
+<details class="hint"><p>$f_\text{c} = qB/(2\pi m)$, a tömeget váltsd kilogrammba.</p></details>
+<details class="solution"><p>$m = 2{,}01\cdot 1{,}66\cdot 10^{-27}\unit{kg} = 3{,}34\cdot 10^{-27}\unit{kg}$, $f_\text{c} = \dfrac{1{,}60\cdot 10^{-19}\cdot 1{,}5}{2\pi\cdot 3{,}34\cdot 10^{-27}}\unit{Hz} \approx 1{,}14\cdot 10^7\unit{Hz} = 11{,}4\unit{MHz}$. Ez nem függ attól, hogy a deuteron éppen melyik körön jár.</p></details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Protonok energiája">
+<p>Egy ciklotron duánsainak sugara $50\unit{cm}$, a mágneses indukció $0{,}80\unit{T}$, a gyorsítófeszültség csúcsértéke $20\unit{kV}$. a) Mekkora energiával (MeV-ben) lépnek ki a protonok? b) Hány fordulatot tesznek meg? c) Mennyi ideig tart a gyorsítás?</p>
+<div class="check" data-answer="7.66" data-tol="2%" data-unit="\mathrm{MeV}" data-label="a) E_\text{m} ="></div>
+<div class="check" data-answer="192" data-tol="2%" data-label="b) N \approx"></div>
+<div class="check" data-answer="15.7" data-tol="2%" data-unit="\mathrm{\mu s}" data-label="c) t ="></div>
+<details class="hint"><p>$E_\text{m,max} = (eBR)^2/(2m)$; fordulatonként $2eU$ az energianövekedés; $T = 2\pi m/(eB)$.</p></details>
+<details class="solution"><p>a) $E_\text{m,max} = \dfrac{(1{,}60\cdot 10^{-19}\cdot 0{,}80\cdot 0{,}50)^2}{2\cdot 1{,}67\cdot 10^{-27}}\unit{J} \approx 1{,}23\cdot 10^{-12}\unit{J} \approx 7{,}66\unit{MeV}$. b) Egy fordulat $40\unit{keV}$-et ad: $N = 7660/40 \approx 192$. c) $T = \dfrac{2\pi\cdot 1{,}67\cdot 10^{-27}}{1{,}60\cdot 10^{-19}\cdot 0{,}80}\unit{s} \approx 8{,}20\cdot 10^{-8}\unit{s}$, így $t = NT \approx 1{,}57\cdot 10^{-5}\unit{s} = 15{,}7\unit{\mu s}$.</p></details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="2" data-title="Proton és alfa-részecske ugyanabban a ciklotronban">
+<p>Ugyanabban a ciklotronban ($B$ és $R$ ugyanaz) protonokat, majd alfa-részecskéket gyorsítanak (az alfa-részecske tömege $4m_\text{p}$, töltése $2e$). a) Hányszorosa az alfa-részecskék végső mozgási energiája a protonokénak? b) Hányszorosára kell változtatni a gyorsítófeszültség frekvenciáját?</p>
+<div class="check" data-answer="1" data-tol="2%" data-label="a) E_\alpha/E_\text{p} ="></div>
+<div class="check" data-answer="0.5" data-tol="2%" data-label="b) f_\alpha/f_\text{p} ="></div>
+<details class="hint"><p>$E_\text{m,max} \sim q^2/m$, $f_\text{c} \sim q/m$.</p></details>
+<details class="solution"><p>a) $\dfrac{E_\alpha}{E_\text{p}} = \dfrac{(2e)^2/(4m_\text{p})}{e^2/m_\text{p}} = 1$: ugyanakkora (pl. $11\unit{MeV}$) energiát kapnak. b) $\dfrac{f_\alpha}{f_\text{p}} = \dfrac{2e/(4m_\text{p})}{e/m_\text{p}} = \dfrac12$: fele akkora frekvencia kell, mert az alfa-részecske kétszer olyan lassan kering.</p></details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="2" data-title="Merre térül el?">
+<p>A 6. ábra sebességszűrőjébe ($v_0 = E/B$) különböző részecskék érkeznek balról. a) Merre térül el egy $2v_0$ sebességű proton? b) Mi történik egy $v_0$ sebességű elektronnal?</p>
+<ul class="mc">
+<li data-correct>a) felfelé, a mágneses erő irányába</li>
+<li data-why="Nagyobb sebességnél a mágneses erő ($qvB$) nő, az elektromos ($qE$) nem – a mágneses győz.">a) lefelé, az elektromos erő irányába</li>
+<li data-why="Egyenesen csak a $v_0$ sebességű részecske halad.">a) egyenesen halad</li>
+</ul>
+<ul class="mc">
+<li data-why="Az elektronra mindkét erő megfordul, így továbbra is kiegyenlítik egymást.">b) felfelé térül el</li>
+<li data-why="Az elektronra mindkét erő megfordul, így továbbra is kiegyenlítik egymást.">b) lefelé térül el</li>
+<li data-correct>b) egyenesen áthalad</li>
+</ul>
+<details class="solution"><p>a) A protonra a mágneses erő $2qv_0B = 2qE$, az elektromos $qE$: az eredő a mágneses erő irányába (felfelé) mutat. b) Az elektronnál $q$ negatív, mindkét erő megfordul, de nagyságuk továbbra is egyenlő ($ev_0B = eE$): egyenesen áthalad. A szűrő a töltés előjelére és nagyságára „vak”.</p></details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="2" data-title="Szénizotópok">
+<p>Egy sebességszűrő lemezei $4{,}0\unit{mm}$-re vannak egymástól, a mágneses indukció benne $0{,}15\unit{T}$. a) Mekkora feszültséget kell a lemezekre kapcsolni, hogy a $3{,}0\cdot 10^5\unit{m/s}$ sebességű ionok jussanak át? b) Az átjutott $^{12}\mathrm{C}^{+}$ ($12{,}00\unit{u}$) és $^{13}\mathrm{C}^{+}$ ($13{,}00\unit{u}$) ionok egy $0{,}15\unit{T}$ indukciójú mezőben félkört írnak le. Milyen messze csapódnak be egymástól?</p>
+<div class="check" data-answer="180" data-tol="2%" data-unit="\mathrm{V}" data-label="a) U ="></div>
+<div class="check" data-answer="4.15" data-tol="2%" data-unit="\mathrm{cm}" data-label="b) \Delta x ="></div>
+<details class="hint"><p>$v_0 = E/B$ és $E = U/d$. A b) részben $\Delta x = 2\Delta m\,v_0/(eB')$.</p></details>
+<details class="solution"><p>a) $U = Ed = v_0 B d = 3{,}0\cdot 10^5\cdot 0{,}15\cdot 0{,}0040\unit{V} = 180\unit{V}$. b) $2r_{12} = \dfrac{2\cdot 12\cdot 1{,}66\cdot 10^{-27}\cdot 3{,}0\cdot 10^5}{1{,}60\cdot 10^{-19}\cdot 0{,}15}\unit{m} \approx 0{,}498\unit{m}$, $2r_{13} \approx 0{,}540\unit{m}$; a különbség $\Delta x = \dfrac{2\cdot 1{,}66\cdot 10^{-27}\cdot 3{,}0\cdot 10^5}{1{,}60\cdot 10^{-19}\cdot 0{,}15}\unit{m} \approx 4{,}15\unit{cm}$.</p></details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="2" data-title="Hall-feszültség rézben">
+<p>Egy $2{,}0\unit{cm}$ széles, $0{,}50\unit{mm}$ vastag rézszalagban $20\unit{A}$ folyik, a szalagra merőleges mágneses indukció $1{,}5\unit{T}$ ($n = 8{,}5\cdot 10^{28}\unit{m^{-3}}$). Mekkora a Hall-feszültség és az elektronok sodródási sebessége?</p>
+<div class="check" data-answer="4.41" data-tol="2%" data-unit="\mathrm{\mu V}" data-label="U_\text{H} ="></div>
+<div class="check" data-answer="0.147" data-tol="2%" data-unit="\mathrm{mm/s}" data-label="v ="></div>
+<details class="hint"><p>$U_\text{H} = IB/(ned)$, ahol $d$ a vastagság; $v = I/(nebd)$.</p></details>
+<details class="solution">
+<p>Előbb a közös szorzat: $ned = 8{,}5\cdot 10^{28}\cdot 1{,}60\cdot 10^{-19}\cdot 5{,}0\cdot 10^{-4}\unit{C/m^2} = 6{,}8\cdot 10^{6}\unit{C/m^2}$. Ezzel</p>
+$$\begin{aligned}U_\text{H} &= \frac{IB}{ned} = \frac{20\cdot 1{,}5}{6{,}8\cdot 10^{6}}\unit{V} \approx 4{,}41\unit{\mu V},\\
+v &= \frac{I}{ned\cdot b} = \frac{20}{6{,}8\cdot 10^{6}\cdot 0{,}020}\unit{m/s}\\ &\approx 1{,}47\cdot 10^{-4}\unit{m/s} = 0{,}147\unit{mm/s}.\end{aligned}$$
+<p> Ellenőrzés: $vBb = 1{,}47\cdot 10^{-4}\cdot 1{,}5\cdot 0{,}020\unit{V} = 4{,}41\unit{\mu V}$ ✓.</p></details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="3" data-title="Hall-szonda kalibrálása">
+<p>Egy félvezető Hall-szonda lapkájának vastagsága $0{,}20\unit{mm}$, a mérőáram $5{,}0\unit{mA}$. Egy ismert, $0{,}40\unit{T}$ indukciójú mezőben $3{,}6\unit{mV}$ Hall-feszültséget mérünk. a) Mekkora a töltéshordozó-sűrűség (a hordozók töltése $e$)? b) Egy ismeretlen mezőben ugyanekkora áramnál $6{,}3\unit{mV}$-ot mérünk. Mekkora itt $B$?</p>
+<div class="check" data-answer="1.74e22" data-tol="2%" data-unit="\mathrm{m^{-3}}" data-label="a) n ="></div>
+<div class="check" data-answer="0.70" data-tol="2%" data-unit="\mathrm{T}" data-label="b) B ="></div>
+<details class="hint"><p>Fejezd ki $n$-et a Hall-feszültség képletéből. A b) részhez elég az arányosság.</p></details>
+<details class="solution"><p>a) $n = \dfrac{IB}{eU_\text{H}d} = \dfrac{5{,}0\cdot 10^{-3}\cdot 0{,}40}{1{,}60\cdot 10^{-19}\cdot 3{,}6\cdot 10^{-3}\cdot 2{,}0\cdot 10^{-4}}\unit{m^{-3}} \approx 1{,}74\cdot 10^{22}\unit{m^{-3}}$ – kb. ötmilliószor kevesebb, mint a rézben. b) $U_\text{H} \sim B$: $B = 0{,}40\unit{T}\cdot 6{,}3/3{,}6 = 0{,}70\unit{T}$.</p></details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="3" data-title="A töltéshordozók előjele">
+<p>Egy vízszintes fémlemezben kelet felé folyik az áram, a mágneses mező függőlegesen felfelé mutat. Méréssel azt találjuk, hogy a lemez északi éle a magasabb potenciálú. Milyen előjelűek a töltéshordozók?</p>
+<ul class="mc">
+<li data-why="Pozitív hordozók kelet felé haladnának; a $\vec v\times\vec B$ (kelet × fel) dél felé mutat, így a déli él lenne pozitív.">pozitívak</li>
+<li data-correct>negatívak</li>
+<li data-why="A Hall-feszültség előjele éppen ezt dönti el.">ebből nem dönthető el</li>
+</ul>
+<details class="hint"><p>Vegyél fel tengelyeket: kelet $x$, észak $y$, fel $z$. Számold ki pozitív hordozóra a $\vec v\times\vec B$ irányát.</p></details>
+<details class="solution"><p>Pozitív hordozóknál $\vec v$ kelet ($x$), $\vec B$ fel ($z$): $\vec i\times\vec k = -\vec j$, az erő dél felé mutat, a déli él lenne pozitív. Negatív hordozók nyugat felé sodródnak: $q\,\vec v\times\vec B = (-e)(-v\,\vec i)\times B\vec k = -evB\,\vec j$, ezek is dél felé térülnek, és a déli élt negatívvá, az északit pozitívvá teszik. A mérés ezt mutatja, tehát a hordozók <strong>negatívak</strong> (elektronok).</p></details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="3" data-title="Elektron csavarvonalon">
+<p>Egy elektront nyugalomból $200\unit{V}$ feszültség gyorsít fel, majd belép egy $2{,}0\unit{mT}$ indukciójú homogén mágneses mezőbe úgy, hogy sebessége $30^\circ$-os szöget zár be az indukcióvonalakkal. Mekkora sugarú csavarvonalon mozog, és mekkora a menetemelkedés?</p>
+<div class="check" data-answer="1.19" data-tol="2%" data-unit="\mathrm{cm}" data-label="r ="></div>
+<div class="check" data-answer="13.0" data-tol="2%" data-unit="\mathrm{cm}" data-label="h ="></div>
+<details class="hint"><p>$v = \sqrt{2eU/m}$, utána bontsd fel: $v_\perp = v\sin 30^\circ$, $v_\parallel = v\cos 30^\circ$.</p></details>
+<details class="solution"><p>$v = \sqrt{\dfrac{2\cdot 1{,}60\cdot 10^{-19}\cdot 200}{9{,}11\cdot 10^{-31}}}\unit{m/s} \approx 8{,}38\cdot 10^6\unit{m/s}$, $v_\perp \approx 4{,}19\cdot 10^6\unit{m/s}$, $v_\parallel \approx 7{,}26\cdot 10^6\unit{m/s}$. $r = \dfrac{m v_\perp}{eB} = \dfrac{9{,}11\cdot 10^{-31}\cdot 4{,}19\cdot 10^6}{1{,}60\cdot 10^{-19}\cdot 2{,}0\cdot 10^{-3}}\unit{m} \approx 1{,}19\unit{cm}$. $T = \dfrac{2\pi m}{eB} \approx 1{,}79\cdot 10^{-8}\unit{s}$, $h = v_\parallel T \approx 0{,}130\unit{m} = 13{,}0\unit{cm}$.</p></details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="3" data-title="Miért a sarkokon?">
+<p>Miért a sarkvidékeken, és miért nem az egyenlítő környékén látható a sarki fény? Válaszolj néhány mondatban a Lorentz-erő tulajdonságai alapján!</p>
+<details class="solution"><p>A mágneses erő a sebességnek csak a $\vec B$-re merőleges összetevőjét téríti el, és azt körbeforgatja: a részecske keresztirányban csak egy kis kört ír le, az indukcióvonal mentén viszont akadálytalanul halad. A napszél részecskéi így a Föld indukcióvonalai mentén, csavarvonalon mozognak. Az egyenlítő fölött az indukcióvonalak a felszínnel párhuzamosan, jóval a légkör fölött futnak, ott a részecskék nem jutnak le. A sarkok közelében az indukcióvonalak meredeken a légkörbe futnak, ezért a részecskék itt csapódnak a levegő atomjaiba, és gerjesztik őket – a sarki fény a mágneses sarkok körüli gyűrűben jelenik meg.</p></details>
+</div>
+
+<h3>Nem kötelező versenyrész</h3>
+<p>Mikola- és KöMaL-típusú feladatok, csak a leckében és a korábban tanultakkal.</p>
+
+<div class="exercise" data-key="13" data-difficulty="4" data-tag="klasszikus" data-title="Kör alakú mágneses tartomány">
+<p>Egy $a = 10\unit{cm}$ sugarú, kör alakú tartományban $B = 0{,}20\unit{T}$ indukciójú homogén mágneses mező van (a tartományon kívül nincs mező). Egy $2{,}0\cdot 10^6\unit{m/s}$ sebességű proton a kör középpontja felé (sugárirányban) lép be a tartományba. a) Mutasd meg, hogy sugárirányban lép ki! b) Mekkora szöggel térül el?</p>
+<div class="check" data-answer="87.5" data-tol="1%" data-unit="{}^\circ" data-label="b) \theta ="></div>
+<details class="hint"><p>A pálya köríve és a tartomány határköre két pontban metszi egymást; az ábra szimmetrikus a két kör középpontját összekötő egyenesre. A pálya középpontjából a belépési és a kilépési ponthoz húzott sugár $\theta$ szöget zár be.</p></details>
+<details class="solution">
+<p>A pálya sugara $r = \dfrac{m v}{eB} = \dfrac{1{,}67\cdot 10^{-27}\cdot 2{,}0\cdot 10^6}{1{,}60\cdot 10^{-19}\cdot 0{,}20}\unit{m} \approx 10{,}4\unit{cm}$.</p>
+<figure class="fig" id="f-korregio"><figcaption>10. ábra. A proton pályája a kör alakú tartományban ($O$: a tartomány középpontja, $C$: a pálya középpontja). Az $OAC$ és az $OKC$ derékszögű háromszög egybevágó.</figcaption></figure>
+<script>
+Fig.make('#f-korregio', { x: [-4.6, 3.3], y: [-2.4, 4.4], width: 420, alt: 'Proton pályája kör alakú mágneses tartományban' }, f => {
+  const V = Fig.V, a = 2, r = 2 * 0.104375 / 0.1, th = 2 * Math.atan(a / r), O = [0, 0], A = [-a, 0], C = [-a, r];
+  const K = [-a + r * Math.sin(th), r - r * Math.cos(th)];
+  f.clip({ circle: [O, a] }, () => { const mk = []; for (let x = -1.5; x <= 1.6; x += 1) for (let y = -1.5; y <= 1.6; y += 1) mk.push([x, y]); marks(f, mk, 'cross', 0.35); });
+  f.circle(O, a, { color: 'purple', width: 1.4, dash: '6 4' });
+  f.line(O, A, { color: 'muted', width: 1.2 }); f.line(O, K, { color: 'muted', width: 1.2 });
+  f.line(C, A, { color: 'muted', width: 1.2, dash: '4 3' }); f.line(C, K, { color: 'muted', width: 1.2, dash: '4 3' }); f.line(C, O, { color: 'muted', width: 1, dash: '2 4' });
+  f.rightAngle(A, O, C); f.rightAngle(K, O, C);
+  f.angle(C, A, K, { r: 0.55 });
+  f.text(V.add(C, V.polar(0.85, -90 + th * 180 / Math.PI * 0.27)), '\\theta', { size: 15 });
+  f.arrow([-4.4, 0], [-3.2, 0], { color: 'orange', width: 2.4 }); f.line([-3.3, 0], A, { color: 'orange', width: 2.4 });
+  f.arc(C, r, -90, -90 + th * 180 / Math.PI, { color: 'orange', width: 2.4 });
+  const d = V.norm(K);
+  f.arrow(K, V.add(K, V.mul(d, 1.9)), { color: 'orange', width: 2.4 });
+  for (const [P, nm, an] of [[O, 'O', 'se'], [A, 'A', 'sw'], [C, 'C', 'nw'], [K, 'K', 'ne']]) { f.point(P, { r: 3.2 }); f.text(P, nm, { anchor: an, size: 15 }); }
+  f.text(V.mid(O, A), 'a', { anchor: 's', size: 15 });
+  f.text(V.mid(C, A), 'r', { anchor: 'w', size: 15 });
+});
+</script>
+<p>a) A belépési pontban ($A$) a sebesség sugárirányú, a pálya középpontja ($C$) erre merőlegesen, az $A$-n átmenő érintőn van, ezért $OA \perp AC$. Az $OAC$ és $OKC$ háromszögben $OA = OK = a$, $CA = CK = r$, az $OC$ közös: a két háromszög egybevágó, így $OK \perp KC$ is. A kilépési sebesség merőleges a $CK$ sugárra, tehát párhuzamos $OK$-val: a proton sugárirányban, a középponttól távolodva lép ki.</p>
+<p>b) Az eltérülés szöge egyenlő az $ACK$ szöggel (a sebesség ugyanannyit fordul, mint a sugár), ennek fele az $OCA$ szög: $\operatorname{tg}\dfrac{\theta}{2} = \dfrac{a}{r} = \dfrac{10}{10{,}44} \approx 0{,}958$, ebből $\theta/2 \approx 43{,}8^\circ$, $\theta \approx 87{,}5^\circ$.</p>
+</details>
+</div>
+
+<div class="exercise" data-key="14" data-difficulty="4" data-tag="klasszikus" data-title="Mennyire éles a sebességszűrő?">
+<p>Egy sebességszűrőben $E = 2{,}0\cdot 10^4\unit{V/m}$, $B = 0{,}10\unit{T}$, a lemezek a nyaláb tengelyétől $w = 2{,}0\unit{mm}$-re vannak, és nagyon hosszúak. Protonok lépnek be a tengely mentén, különböző $v$ sebességgel. Mekkora az a $\Delta v = |v - v_0|$ eltérés, amelynél a proton már éppen eléri a lemezt?</p>
+<div class="check" data-answer="9580" data-tol="2%" data-unit="\mathrm{m/s}" data-label="\Delta v ="></div>
+<details class="hint"><p>Legyen a tengely $x$, a mágneses erő iránya a gyors részecskénél $-y$, és jelölje $s$ a tengelytől mért kitérést. A rövid $\Delta t$ alatt a mágneses erő $x$ komponense $qv_y B$, így $\Delta v_x = \dfrac{qB}{m}v_y\Delta t$ – és $v_y\Delta t$ éppen a kitérés változásának ellentettje ($-\Delta s$), mert a részecske $-y$ felé térül ki. A legnagyobb kitérésnél $v_y = 0$. A sebesség nagyságát a munkatétel adja (csak az elektromos erő dolgozik).</p></details>
+<details class="solution">
+<p>Vizsgáljuk a $v \gt v_0$ esetet (a részecske a mágneses erő irányába, $-y$ felé térül), és legyen $\omega = eB/m$. A mágneses erő $x$ komponense $e v_y B$; rövid $\Delta t$ alatt $\Delta v_x = \omega\, v_y\Delta t = -\omega\,\Delta s$, mert $v_y \Delta t = -\Delta s$. Ezeket a kis változásokat összegezve: $v_x = v - \omega s$. Az elektromos erő ($+y$ irányú) munkája $s$ kitérésig $-eEs$, a mágneses erőé nulla, így a munkatétel:</p>
+$$\tfrac12 m\left(v_x^2 + v_y^2\right) = \tfrac12 m v^2 - eEs .$$
+<p>A legnagyobb kitérésnél $v_y = 0$; behelyettesítve $v_x = v - \omega s$-et és $eE/m = \omega v_0$-t:</p>
+$$(v - \omega s)^2 = v^2 - 2\omega v_0 s,$$
+<p>amelynek a nem nulla megoldása</p>
+$$s_\text{max} = \frac{2\,(v - v_0)}{\omega} = \frac{2m\,(v - v_0)}{eB}.$$
+<p>Ugyanez adódik $v \lt v_0$-ra is, $v_0 - v$-vel. A proton akkor éri el a lemezt, ha $s_\text{max} = w$:</p>
+$$\begin{aligned}\Delta v &= \frac{eBw}{2m}\\ &= \frac{1{,}60\cdot 10^{-19}\cdot 0{,}10\cdot 2{,}0\cdot 10^{-3}}{2\cdot 1{,}67\cdot 10^{-27}}\unit{m/s}\\ &\approx 9{,}6\cdot 10^3\unit{m/s}.\end{aligned}$$
+<p>Mivel $v_0 = E/B = 2{,}0\cdot 10^5\unit{m/s}$, a szűrő kb. $\pm 4{,}8\,\%$-os sebességsávot enged át (a lemezbe nem csapódó protonok a tengely és a legnagyobb kitérés között hullámzó pályán haladnak). Élesebb szűréshez erősebb mező vagy szűkebb rés kell. (A pálya pontos alakját, egy cikloisszerű görbét, a <a href="../L4/L4-elek-05-reszecskek-em-mezoben.html">versenyszintű leckében</a> számoljuk ki; egy ilyen pályát a 11. ábra is mutat.)</p>
+</details>
+</div>
+
+<div class="exercise" data-key="15" data-difficulty="5" data-tag="klasszikus" data-title="Mágneses zár a diódában">
+<p>Egy síkdióda katódja és anódja két párhuzamos, $d = 5{,}0\unit{mm}$-re lévő lemez, köztük $U = 200\unit{V}$ a feszültség. A lemezekkel párhuzamos, homogén $B$ mágneses mezőt kapcsolunk be. A katódból nyugalomból induló elektronok egy bizonyos $B_\text{min}$ felett már nem érik el az anódot, és az áram megszűnik. Mekkora $B_\text{min}$?</p>
+<div class="check" data-answer="9.54e-3" data-tol="2%" data-unit="\mathrm{T}" data-label="B_\text{min} ="></div>
+<details class="hint"><p>Használd az előző feladat módszerét: a lemezekkel párhuzamos sebességkomponens a katódtól mért $y$ távolsággal arányosan nő, $v_x = \dfrac{eB}{m}\,y$. Az elektron mozgási energiája $y$ távolságban $eEy$.</p></details>
+<details class="solution">
+<p>A lemezek közti mező homogén, $E = U/d$. Legyen $y$ a katódtól mért távolság, $x$ a lemezekkel párhuzamos, $\vec B$-re merőleges irány. A mágneses erő $x$ komponense $e v_y B$ nagyságú; az előző feladathoz hasonlóan a kis változásokat összegezve $v_x = \dfrac{eB}{m}\,y$ (nyugalomból indul). Az elektromos mező munkája $eEy$, a mágneses erőé nulla:</p>
+$$\tfrac12 m\left(v_x^2 + v_y^2\right) = eEy .$$
+<p>Az elektron ott fordul vissza, ahol $v_y = 0$: $\tfrac12 m\left(\dfrac{eBy}{m}\right)^2 = eEy$, azaz</p>
+$$y_\text{max} = \frac{2mE}{eB^2} = \frac{2mU}{eB^2 d}.$$
+<p>Az anódot akkor nem éri el, ha $y_\text{max} \lt d$:</p>
+$$\begin{aligned}B \gt B_\text{min} &= \frac{1}{d}\sqrt{\frac{2mU}{e}}\\ &= 200\sqrt{\frac{2\cdot 9{,}11\cdot 10^{-31}\cdot 200}{1{,}60\cdot 10^{-19}}}\unit{T}\\ &\approx 9{,}5\cdot 10^{-3}\unit{T}.\end{aligned}$$
+<figure class="fig" id="f-dioda"><figcaption>11. ábra. Az elektron pályája a dióda lemezei között (a lemezek távolsága $d$, a mágneses mező a lap síkjába befelé mutat, $\otimes$). A katódból nyugalomból induló elektron a $v_x = (eB/m)\,y$ miatt egyre jobban jobbra fordul. $B \lt B_\text{min}$ esetén eléri az anódot, $B = B_\text{min}$-nél éppen súrolja, $B \gt B_\text{min}$-nél pedig $y_\text{max} = d\,(B_\text{min}/B)^2$ magasságban visszafordul, és ívek sorozatán halad a katód mentén.</figcaption></figure>
+<script>
+Fig.make('#f-dioda', { x: [-1.05, 4.65], y: [-0.6, 1.55], width: 540, alt: 'Az elektron pályája a mágneses mezőbe helyezett síkdiódában',
+  params: { b: { min: 0.6, max: 1.6, value: 1.0, step: 0.2, label: 'B/B_\\text{min}', format: v => huT(v, 1) } } }, (f, p) => {
+  const b = Math.round(p.b * 10) / 10, R = 1 / (2 * b * b), xEnd = 4.5;   // d = 1; a gördülő kör sugara R = y_max/2
+  f.rect([-0.6, -0.12], 5.1, 0.12, { fill: 'blue', fillOpacity: 0.3, width: 1.2 });
+  f.rect([-0.6, 1], 5.1, 0.12, { fill: 'red', fillOpacity: 0.3, width: 1.2 });
+  f.text([-0.6, -0.12], '\\text{katód } ({-})', { anchor: 'se', size: 14, color: 'blue' });
+  f.text([-0.6, 1.12], '\\text{anód } (+)', { anchor: 'ne', size: 14, color: 'red' });
+  f.fieldMark([4.35, 1.33], 'cross', { r: f.u(7) });
+  f.text([4.35, 1.33], '\\vec B', { anchor: 'w', size: 14, offset: 9 });
+  // pálya: x = R(φ − sin φ), y = R(1 − cos φ)
+  const pts = []; let hit = null;
+  for (let ph = 0; ph < 60; ph += 0.02) {
+    const q = [R * (ph - Math.sin(ph)), R * (1 - Math.cos(ph))];
+    if (q[1] >= 1) { hit = [q[0], 1]; pts.push(hit); break; }
+    if (q[0] > xEnd) break;
+    pts.push(q);
+  }
+  f.polyline(pts, { color: 'orange', width: 2.4 });
+  f.point([0, 0], { r: 3.5 });
+  let msg;
+  if (b < 0.95) { f.point(hit, { color: 'red', r: 4.5 }); msg = '\\text{az anódba csapódik}'; }
+  else if (b < 1.05) msg = '\\text{éppen súrolja az anódot}';
+  else {
+    f.line([0, 2 * R], [4.5, 2 * R], { color: 'muted', width: 1, dash: '4 4' });
+    f.text([-0.02, 2 * R], 'y_\\text{max}', { anchor: 'w', size: 14, bg: true, offset: 3 });
+    msg = '\\text{visszafordul}';
+  }
+  f.text([4.6, -0.14], 'B = ' + hu(b, 1) + '\\,B_\\text{min}:\\ ' + msg, { anchor: 'sw', size: 14, bg: true });
+});
+</script>
+<p>Hasonló „levágási” feltétel szabja meg a mikrohullámú sütők magnetroncsövének működését is. (Ellenőrzés: az anód felületén a teljes sebesség $\sqrt{2eU/m}$ lenne; ha ez kisebb, mint az ott szükséges $v_x = eBd/m$, az elektron nem érheti el – ugyanazt a feltételt kapjuk.)</p>
+</details>
+</div>
+</section>
+</article>
+</body>
+</html>

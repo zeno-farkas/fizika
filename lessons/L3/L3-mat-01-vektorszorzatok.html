@@ -1,0 +1,919 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skaláris, vektoriális és vegyes szorzat</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+</head>
+<body data-lesson="L3-mat-01-vektorszorzatok">
+<article class="lesson">
+
+<script>
+// ---- a lecke saját segédfüggvényei: térbeli vektorok és merőleges vetítés a rajz síkjára ----
+const T3 = (() => {
+  const R = Math.PI / 180;
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const len = a => Math.hypot(a[0], a[1], a[2]);
+  // nézet: psi – a néző vízszintes iránya az x tengelytől (fok), eps – a néző magassági szöge (fok).
+  // A z tengely a rajzon függőleges; a vetítés nem tükröz, így a jobbsodrású rendszer jobbsodrásúnak látszik.
+  function view(psi, eps) {
+    const c = Math.cos(psi * R), s = Math.sin(psi * R), ce = Math.cos(eps * R), se = Math.sin(eps * R);
+    const P = v => [-v[0] * s + v[1] * c, -(v[0] * c + v[1] * s) * se + v[2] * ce];
+    P.eye = [c * ce, s * ce, se];               // a néző felé mutató egységvektor
+    return P;
+  }
+  // a három tengely: a pozitív fél nyíl, a felirat a nyílhegyen túl; neg > 0: a negatív fél halványan
+  function axes(f, P, L, o = {}) {
+    const names = o.names || ['x', 'y', 'z'];
+    for (let i = 0; i < 3; i++) {
+      const e = [0, 0, 0]; e[i] = 1;
+      if (o.neg) f.line(P([0, 0, 0]), P(mul(e, -o.neg)), { color: 'muted', width: 1, dash: '3 4' });
+      const tip = P(mul(e, L[i]));
+      f.arrow(P([0, 0, 0]), tip, { color: o.color || 'muted', width: 1.3, head: 9 });
+      if (names[i]) f.text(tip, names[i], { anchor: Fig.V.norm(tip), color: o.color || 'muted', size: o.size || 16 });
+    }
+  }
+  // körív a térben: c középpont, u és w egymásra merőleges egységvektorok, a0 → a1 fokban
+  function arc(f, P, c, u, w, r, a0, a1, o = {}) {
+    const n = Math.max(6, Math.ceil(Math.abs(a1 - a0) / 4)), pts = [];
+    for (let i = 0; i <= n; i++) {
+      const t = (a0 + (a1 - a0) * i / n) * R;
+      pts.push(P(add(c, add(mul(u, r * Math.cos(t)), mul(w, r * Math.sin(t))))));
+    }
+    f.polyline(pts, { color: o.color || 'fg', width: o.width || 1.6, dash: o.dash });
+    if (o.arrow) f.arrow(pts[n - 1], pts[n], { color: o.color || 'fg', width: o.width || 1.6, head: o.head || 9 });
+    return pts;
+  }
+  return { R, add, sub, mul, dot, cross, len, view, axes, arc };
+})();
+</script>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miért kell vektorokat szorozni?</h2>
+<p>A <a href="../L2/L2-mat-06-vektorok.html">vektorokat</a> eddig összeadtuk, kivontuk és számmal szoroztuk. A fizikában azonban gyakran két vektorból kell egy harmadik mennyiséget képezni, és ez kétféleképpen fordul elő.</p>
+<ul>
+<li><strong>Két vektorból szám.</strong> A <a href="../L2/L2-mech-11-munka-energia.html">munka</a> $W = F\cdot s\cdot\cos\alpha$: az erő és az elmozdulás vektor, a munka viszont skalár. Csak az erőnek az elmozdulás irányába eső része számít.</li>
+<li><strong>Két vektorból vektor.</strong> A mágneses mezőben mozgó töltésre ható <a href="../L2/L2-elek-05-magneses-mezo.html">Lorentz-erő</a> merőleges a sebességre is és a $\vec B$ mágneses indukcióra is, nagysága pedig $|q|vB\sin\alpha$ ($\alpha$ a sebesség és a mágneses indukció szöge). Az erő nem esik a sebesség és a mágneses indukció síkjába: merőleges rá, kilép a térbe.</li>
+</ul>
+<p>Mindkét esetben a két vektor nagysága és a köztük lévő szög számít, csak egyszer a koszinusz, másszor a szinusz. Ebben a leckében ezt a két műveletet – a <strong>skaláris</strong> és a <strong>vektoriális szorzatot</strong> – általánosan definiáljuk, megtanuljuk koordinátákkal számolni őket, végül két összetett szorzatot is megismerünk (vegyes és kétszeres vektoriális szorzat). Mivel a vektoriális szorzat kilép a síkból, előbb a térbeli vektorokkal kell megismerkednünk.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Vektorok a térben</h2>
+<p>A síkban két, egymásra merőleges tengely ($x$ és $y$) elég volt. A térben harmadik tengely is kell: a $z$ tengely, amely mindkettőre merőleges, és a közös origón halad át. A tengelyek pozitív irányába mutató egységvektorok $\vec i$, $\vec j$ és $\vec k$. Minden térbeli vektor egyértelműen felírható így:</p>
+$$\vec a = a_x\,\vec i + a_y\,\vec j + a_z\,\vec k = (a_x;\, a_y;\, a_z).$$
+<p>A három előjeles szám a vektor három komponense: ennyit kell az $x$, az $y$ és a $z$ tengely mentén lépni a nyíl elejétől a végéig (1. ábra). A műveletek pontosan úgy mennek, mint a síkban, csak egy koordinátával több: az összeadás, a kivonás és a számmal szorzás komponensenként történik, például $(1;\,2;\,3) + (4;\,0;\,-1) = (5;\,2;\,2)$ és $2\cdot(1;\,-1;\,3) = (2;\,-2;\,6)$.</p>
+
+<figure class="fig" id="f-ter"><figcaption>1. ábra. Térbeli vektor a koordináta-rendszerben (a tengelyeken a beosztás egységnyi). Az $\vec a$ vektorhoz (kék) a komponensei mentén is eljuthatunk: $a_x$ (zöld), majd $a_y$ (lila), végül $a_z$ (narancs). A szaggatott szürke vonalak a komponensek által kifeszített téglatest élei, a szaggatott türkiz szakasz a téglatest alaplapjának átlója. A „nézet” csúszkával körbejárhatod a rajzot – a térbeli kép így jobban kirajzolódik.</figcaption></figure>
+<script>
+Fig.make('#f-ter', { x: [-5.2, 5.6], y: [-3.8, 5.1], width: 560, alt: 'Térbeli vektor és komponensei',
+  params: { ax: { min: -3, max: 4, value: 3, step: 1, label: 'a_x', format: v => Fig.huText(v) },
+            ay: { min: -3, max: 4, value: 4, step: 1, label: 'a_y', format: v => Fig.huText(v) },
+            az: { min: -1, max: 4, value: 3, step: 1, label: 'a_z', format: v => Fig.huText(v) },
+            psi: { min: 15, max: 75, value: 35, step: 5, label: '\\text{nézet}', unit: '°' } } }, (f, p) => {
+  const V = Fig.V, P = T3.view(p.psi, 22), O = [0, 0, 0];
+  const a = [p.ax, p.ay, p.az], A1 = [p.ax, 0, 0], A2 = [p.ax, p.ay, 0];
+  T3.axes(f, P, [4.6, 5, 4.6], { neg: 3 });
+  // egységnyi beosztás a tengelyeken (x: y irányú, y és z: függőleges, ill. vízszintes jelecskék)
+  const tk = [[0, 1, 0], [0, 0, 1], [0, 1, 0]];
+  for (let i = 0; i < 3; i++) for (let n = -3; n <= 4; n++) {
+    if (!n) continue;
+    const e = [0, 0, 0], d = T3.mul(tk[i], 0.13); e[i] = n;
+    f.line(P(T3.add(e, d)), P(T3.sub(e, d)), { color: 'muted', width: 1.2 });
+  }
+  // a téglatest élei (halványan)
+  const box = [[[0, p.ay, 0], A2], [[0, p.ay, 0], [0, p.ay, p.az]], [[0, 0, p.az], [0, p.ay, p.az]], [[0, 0, p.az], [p.ax, 0, p.az]],
+               [[p.ax, 0, p.az], a], [[0, p.ay, p.az], a], [A1, [p.ax, 0, p.az]]];
+  for (const [u, w] of box) if (T3.len(T3.sub(u, w)) > 1e-9) f.line(P(u), P(w), { color: 'muted', width: 1, dash: '4 3' });
+  if (p.ax && p.ay) f.line(P(O), P(A2), { color: 'teal', width: 1.6, dash: '6 4' });
+  // derékszög-jel az alaplap átlója és a függőleges él között
+  if ((p.ax || p.ay) && p.az) {
+    const u = T3.mul(A2, -0.32 / T3.len(A2)), w = [0, 0, 0.32 * Math.sign(p.az)];
+    f.polyline([P(T3.add(A2, u)), P(T3.add(A2, T3.add(u, w))), P(T3.add(A2, w))], { color: 'teal', width: 1.2 });
+  }
+  f.line(P(O), P(A1), { color: 'green', width: 4 });
+  f.line(P(A1), P(A2), { color: 'purple', width: 4 });
+  f.line(P(A2), P(a), { color: 'orange', width: 4 });
+  f.arrow(P(O), P(a), { color: 'blue', width: 3 });
+  const tip = P(a);
+  if (T3.len(a) > 0) f.text(tip, '\\vec a', { anchor: V.norm(V.len(tip) > 0.3 ? tip : [1, 1]), color: 'blue', size: 18, bg: true });
+  f.point(P(O), { r: 3 });
+  const L = T3.len(a);
+  f.text([-5.0, 4.85], '\\vec a = (' + Fig.hu(p.ax) + ';\\,' + Fig.hu(p.ay) + ';\\,' + Fig.hu(p.az) + ')', { anchor: 'se', offset: 0, size: 15, bg: true, color: 'blue' });
+  f.text([-5.0, 4.15], '|\\vec a| = \\sqrt{' + (p.ax * p.ax + p.ay * p.ay + p.az * p.az) + '} \\approx ' + Fig.hu(L, 2), { anchor: 'se', offset: 0, size: 15, bg: true });
+});
+</script>
+
+<p><strong>A vektor nagysága.</strong> Az 1. ábrán a komponensek egy téglatestet feszítenek ki, és $\vec a$ ennek a testátlója. Kétszer alkalmazzuk a <a href="../L2/L2-mat-05-derekszogu-trigonometria.html">Pitagorasz-tételt</a>. Az alaplap (türkiz) átlójának hossza $d = \sqrt{a_x^2 + a_y^2}$. Ez az átló merőleges a függőleges $a_z$ élre, így a testátló egy $d$ és $|a_z|$ befogójú derékszögű háromszög átfogója:</p>
+$$|\vec a| = \sqrt{d^2 + a_z^2} = \sqrt{a_x^2 + a_y^2 + a_z^2}.$$
+
+<div class="box example" data-title="A szoba átlója">
+<p>Egy szoba $5\unit{m}$ hosszú, $4\unit{m}$ széles és $3\unit{m}$ magas. Milyen hosszú a legrövidebb rúd, amely a padló egyik sarkától a mennyezet szemközti sarkáig ér?</p>
+<p><strong>Megoldás.</strong> Az origót a padló sarkába téve a szemközti mennyezeti sarok helyvektora $(5;\,4;\,3)\unit{m}$, így a keresett távolság $\sqrt{25 + 16 + 9}\unit{m} = \sqrt{50}\unit{m} \approx 7{,}07\unit{m}$. A padló átlója $\sqrt{41}\unit{m} \approx 6{,}40\unit{m}$; a rúd ennél csak kicsit hosszabb.</p>
+</div>
+
+<h3>Jobbsodrású koordináta-rendszer</h3>
+<p>A síkban már megszoktuk, hogy az $x$ tengely jobbra, az $y$ fölfelé mutat, és így a pozitív forgásirány az óramutató járásával ellentétes (ahogy az <a href="../L2/L2-mat-07-radian-egysegkor.html">egységkörön</a> a szögek nőnek). A térben a $z$ tengelyt kétféleképpen vehetjük fel az $x$ és az $y$ tengelyhez: az egyik irányba vagy az ellentétesbe. A két rendszer egymás tükörképe, és semmilyen forgatással nem vihető át egymásba – mint a jobb és a bal kéz. Megállapodás szerint mindig a <strong>jobbsodrású</strong> rendszert használjuk.</p>
+<div class="box def" data-title="Jobbsodrású rendszer">
+<p>Az $x$, $y$, $z$ tengely <strong>jobbsodrású</strong> rendszert alkot, ha a jobb kezed hüvelykujja az $x$, mutatóujja az $y$ tengely pozitív irányába mutat, és ekkor a rájuk merőlegesen kinyújtott középső ujjad mutat a $z$ tengely pozitív irányába (2. ábra).</p>
+<p>Ugyanezt mondja a <strong>csavarszabály</strong>: ha a jobb kezed behajlított ujjai az $x$ tengelyt a $90^\circ$-os, rövidebb úton az $y$ tengelybe forgatják, akkor a kinyújtott hüvelykujjad a $z$ tengely irányába mutat. Így halad előre a szokásos, jobbmenetes csavar is, ha ebben az irányban csavarjuk.</p>
+</div>
+
+<figure class="fig" id="f-jobbsodras"><figcaption>2. ábra. Jobbsodrású koordináta-rendszer és a jobb kéz (vázlat). A tenyér az $xy$ síkban fekszik és felfelé néz; a hüvelykujj az $x$, a mutatóujj az $y$ tengely irányába mutat, a tenyérből kihajló középső ujj a $z$ tengely irányába, a gyűrűs- és a kisujj behajlítva. Az $x$ tengelyt a rövidebb úton az $y$-ba forgató ív (piros) felülről nézve az óramutató járásával ellentétes; ebben az irányban forgatva (a $z$ tengely körüli kis piros ív) a jobbmenetes csavar a $z$ tengely irányába halad.</figcaption></figure>
+<script>
+Fig.make('#f-jobbsodras', { x: [-5.1, 5.0], y: [-2.5, 4.1], width: 520, alt: 'Jobbsodrású koordináta-rendszer és a jobb kéz' }, f => {
+  const P = T3.view(48, 30);
+  T3.axes(f, P, [3.6, 3.8, 3.4], { names: ['', '', ''], color: 'fg' });
+  // stilizált jobb kéz: a tenyér az xy síkban (felfelé néz), a hüvelyk- és a mutatóujj az x, ill. az y tengely
+  // mentén fekszik, a középső ujj a tenyérből függőlegesen kihajlik, a gyűrűs- és a kisujj behajlítva
+  const skin = (pts, W) => {
+    const q = pts.map(P);
+    f.polyline(q, { color: 'brown', width: W + 3 });
+    f.polyline(q, { color: 'fill', width: W });
+    f.polyline(q, { color: 'yellow', width: W, opacity: 0.4 });
+  };
+  skin([[-0.55, -1.75, 0], [-0.6, -2.7, 0]], 40);                                   // csukló
+  const palm = [[0.4, 0.1, 0], [-1.45, 0.1, 0], [-1.4, -1.9, 0], [0.3, -1.9, 0], [0.5, -1.1, 0]].map(P);
+  f.polygon(palm, { fill: 'fill', fillOpacity: 1, color: 'brown', width: 1.5 });
+  f.polygon(palm, { fill: 'yellow', fillOpacity: 0.4, color: 'none' });
+  skin([[-1.15, 0, 0], [-1.15, 0.15, 0.32], [-1.15, -0.3, 0.42]], 12);              // kisujj (behajlítva)
+  skin([[-0.75, 0, 0], [-0.75, 0.18, 0.38], [-0.75, -0.32, 0.5]], 13);              // gyűrűsujj (behajlítva)
+  skin([[0.1, -1.35, 0], [1.2, -0.95, 0], [1.9, -0.9, 0]], 17);                     // hüvelykujj
+  skin([[0.15, 0, 0], [0.15, 2.1, 0]], 15);                                         // mutatóujj
+  skin([[-0.3, 0.05, 0], [-0.3, 0.05, 1.9]], 15);                                   // középső ujj
+  f.text(P([-0.6, -2.7, 0]), '\\text{jobb kéz}', { anchor: 'w', offset: 24, size: 14, color: 'brown' });
+  const lab = (v, t) => { const q = P(v); f.text(q, t, { anchor: Fig.V.norm(q), size: 15 }); };
+  lab([3.6, 0, 0], 'x\\ \\text{(hüvelykujj)}');
+  lab([0, 3.8, 0], 'y\\ \\text{(mutatóujj)}');
+  lab([0, 0, 3.4], 'z\\ \\text{(középső ujj)}');
+  T3.arc(f, P, [0, 0, 0], [1, 0, 0], [0, 1, 0], 2.7, 12, 78, { color: 'red', width: 2.2, arrow: true });
+  T3.arc(f, P, [0, 0, 2.55], [1, 0, 0], [0, 1, 0], 0.55, 100, 385, { color: 'red', width: 1.6, arrow: true });
+  f.text(P([2.2, 2.2, 0]), '\\text{forgatás}', { anchor: 'se', color: 'red', size: 14 });
+});
+</script>
+
+<div class="box note"><p>Ha már tanultad a <a href="../L2/L2-elek-05-magneses-mezo.html">mágneses mezőt</a>: ott az áramjárta vezetőre ható erő irányát ugyanez a háromujj-szabály adta (hüvelykujj: áram, mutatóujj: a $\vec B$ mágneses indukció, középső ujj: erő). Hamarosan kiderül, hogy ez nem véletlen.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A skaláris szorzat</h2>
+<h3>Előkép: a munka</h3>
+<p>Az <a href="../L2/L2-mech-11-munka-energia.html">állandó erő munkája</a> egyenes vonalú elmozdulásnál $W = F\cdot s\cdot\cos\alpha$, ahol $\alpha$ az erő és az elmozdulás szöge. A képlet két vektorhoz – az erőhöz és az elmozduláshoz – egy számot rendel: a nagyságaik szorzatát, megszorozva a közbezárt szög koszinuszával. Ugyanez a szerkezet sok helyen előfordul (teljesítmény, fluxus, a mező munkája), ezért külön nevet kap.</p>
+<div class="box def" data-title="Skaláris szorzat">
+<p>Az $\vec a$ és $\vec b$ vektor <strong>skaláris szorzata</strong> a</p>
+$$\vec a\cdot\vec b = |\vec a|\cdot|\vec b|\cdot\cos\varphi$$
+<p>szám, ahol $\varphi$ a két vektor szöge ($0^\circ \le \varphi \le 180^\circ$; a két vektort közös kezdőpontból rajzoljuk fel). Ha valamelyik vektor a nullvektor, a szorzat $0$.</p>
+</div>
+<p>Ezzel a munka egyszerűen $W = \vec F\cdot\vec s$. A szorzás jele a pont, és fontos, hogy ki is írjuk: a skaláris szorzat eredménye <strong>szám</strong>, nem vektor. A <a href="../L2/L2-mat-07-radian-egysegkor.html">koszinusz előjele</a> szerint:</p>
+<ul>
+<li>hegyesszögnél ($\varphi \lt 90^\circ$) $\vec a\cdot\vec b \gt 0$;</li>
+<li>derékszögnél $\vec a\cdot\vec b = 0$;</li>
+<li>tompaszögnél ($\varphi \gt 90^\circ$) $\vec a\cdot\vec b \lt 0$.</li>
+</ul>
+<p>Ha a két vektor egyirányú, $\vec a\cdot\vec b = |\vec a||\vec b|$; ha ellentétes, $-|\vec a||\vec b|$. Speciálisan egy vektor önmagával vett skaláris szorzata a nagyságának négyzete: $\vec a\cdot\vec a = |\vec a|^2$.</p>
+
+<h3>Vetület</h3>
+<p>A $|\vec b|\cos\varphi$ szorzatnak szemléletes jelentése van: ez a $\vec b$ <strong>előjeles vetülete</strong> az $\vec a$ egyenesére (3. ábra). Ha a $\vec b$ végéből merőlegest bocsátunk az $\vec a$ egyenesére, a talppont és a közös kezdőpont távolsága $|\vec b||\cos\varphi|$; az előjel pozitív, ha a talppont az $\vec a$ irányában van, és negatív, ha ellentétes irányban. Jelöljük ezt $b_a$-val:</p>
+$$b_a = |\vec b|\cos\varphi, \qquad \vec a\cdot\vec b = |\vec a|\cdot b_a .$$
+<p>A skaláris szorzat tehát az egyik vektor nagysága szorozva a másik vektornak az első irányába eső vetületével – ahogy a munkánál az elmozdulás szorozva az erő elmozdulás irányú komponensével.</p>
+
+<figure class="fig" id="f-skalar"><figcaption>3. ábra. A skaláris szorzat mint vetület. Az $\vec a$ (kék) hossza 3 egység. A $\vec b$ (piros) vetülete az $\vec a$ egyenesére a zöld szakasz: $b_a = |\vec b|\cos\varphi$. A szorzat $\vec a\cdot\vec b = |\vec a|\,b_a$. Forgasd $\vec b$-t: $90^\circ$-nál a vetület eltűnik, tompaszögnél a talppont az $\vec a$-val ellentétes oldalra kerül, és a szorzat negatív.</figcaption></figure>
+<script>
+Fig.make('#f-skalar', { x: [-5.2, 5.4], y: [-1.3, 5.2], width: 560, alt: 'A skaláris szorzat mint vetület',
+  params: { phi: { min: 0, max: 180, value: 55, step: 5, label: '\\varphi', unit: '°' },
+            b: { min: 1, max: 4, value: 3, step: 0.5, label: '|\\vec b|', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const V = Fig.V, A = 3, r = p.phi * Math.PI / 180;
+  const B = [p.b * Math.cos(r), p.b * Math.sin(r)], foot = [B[0], 0];
+  f.line([-4.9, 0], [5.2, 0], { color: 'muted', width: 1, dash: '4 4' });
+  if (Math.abs(B[1]) > 0.05) {
+    f.line(B, foot, { color: 'muted', width: 1.2, dash: '5 4' });
+    if (Math.abs(B[0]) > 0.3) {
+      const sx = B[0] > 0 ? -1 : 1, q = 0.22;
+      f.polyline([[foot[0] + sx * q, 0], [foot[0] + sx * q, q], [foot[0], q]], { color: 'muted', width: 1 });
+    }
+  }
+  const proj = B[0];
+  if (Math.abs(proj) > 0.02) f.line([0, -0.16], [proj, -0.16], { color: 'green', width: 6, opacity: 0.8 });
+  f.arrow([0, 0], [A, 0], { color: 'blue', width: 3 });
+  f.arrow([0, 0], B, { color: 'red', width: 3 });
+  f.text([A, 0], '\\vec a', { anchor: p.phi < 12 && p.b > 2.6 ? 'se' : 'ne', color: 'blue', size: 18 });
+  f.text(B, '\\vec b', { anchor: p.phi < 12 ? 'ne' : p.phi > 168 ? 'n' : V.norm(B), color: 'red', size: 18 });
+  if (p.phi === 90) {
+    const q = 0.4;
+    f.polyline([[q, 0], [q, q], [0, q]], { color: 'fg', width: 1.3 });
+    f.text([q, q], '90^\\circ', { anchor: 'ne', size: 15, bg: true });
+  } else if (p.phi > 4 && p.phi < 176) {
+    f.arc([0, 0], 0.75, 0, p.phi, { color: 'fg', width: 1.3 });
+    f.text(V.polar(0.75, p.phi / 2), '\\varphi', { anchor: V.polar(1, p.phi / 2), size: 15, bg: true });
+  }
+  if (Math.abs(proj) > 0.25) f.text([proj / 2, -0.2], 'b_a', { anchor: 's', color: 'green', size: 16 });
+  f.point([0, 0], { r: 3 });
+  const dotv = A * proj;
+  const sign = Math.abs(dotv) < 1e-9 ? '\\text{nulla}' : dotv > 0 ? '\\text{pozitív}' : '\\text{negatív}';
+  f.text([-5.0, 5.0], 'b_a = ' + Fig.hu(p.b, 1) + '\\cdot\\cos ' + p.phi + '^\\circ = ' + Fig.hu(Math.abs(proj) < 1e-9 ? 0 : proj, 2), { anchor: 'se', offset: 0, size: 15, color: 'green', bg: true });
+  f.text([-5.0, 4.3], '\\vec a\\cdot\\vec b = 3\\cdot b_a = ' + Fig.hu(Math.abs(dotv) < 1e-9 ? 0 : dotv, 2), { anchor: 'se', offset: 0, size: 15, bg: true });
+  f.text([-5.0, 3.6], sign, { anchor: 'se', offset: 0, size: 15, color: dotv > 1e-9 ? 'green' : dotv < -1e-9 ? 'red' : 'muted', bg: true });
+});
+</script>
+
+<div class="box law" data-title="Merőlegesség feltétele" data-kind="Tétel">
+<p>Két, nullvektortól különböző vektor akkor és csak akkor merőleges egymásra, ha a skaláris szorzatuk nulla:</p>
+$$\vec a \perp \vec b \iff \vec a\cdot\vec b = 0 .$$
+</div>
+<p>Ez a skaláris szorzat legtöbbet használt tulajdonsága: merőlegességet sokkal könnyebb egy szorzattal ellenőrizni, mint szöget mérni. Fizikai tartalma ismerős: a mozgásra merőleges erő nem végez munkát (például a körpályán tartó kötélerő vagy a mozgó töltésre ható mágneses, ún. Lorentz-erő).</p>
+
+<h3>Műveleti szabályok</h3>
+<p>A definícióból azonnal látszik két szabály:</p>
+<ul>
+<li><strong>felcserélhető:</strong> $\vec a\cdot\vec b = \vec b\cdot\vec a$ (a szög ugyanaz);</li>
+<li><strong>számmal szorzás kiemelhető:</strong> $(k\vec a)\cdot\vec b = k\,(\vec a\cdot\vec b)$. Negatív $k$-nál a vektor megfordul, a szög $180^\circ - \varphi$ lesz, és $\cos(180^\circ - \varphi) = -\cos\varphi$ – az előjel így is stimmel.</li>
+</ul>
+<p>A harmadik, legfontosabb szabály a <strong>disztributivitás</strong> – ez teszi lehetővé, hogy a zárójeleket a szokásos módon felbontsuk:</p>
+$$\vec a\cdot(\vec b + \vec c) = \vec a\cdot\vec b + \vec a\cdot\vec c .$$
+<div class="box proof">
+<p>A vetületes alak szerint $\vec a\cdot\vec b = |\vec a|\,b_a$, ahol $b_a$ a $\vec b$ előjeles vetülete az $\vec a$ egyenesére. Illesszük a $\vec c$ nyilat a $\vec b$ végéhez: a $\vec b + \vec c$ az első nyíl elejétől a második végéig mutat. Vetítsük mindhárom nyilat az $\vec a$ egyenesére (4. ábra)! A $\vec b$ vetülete a kezdőponttól egy $P$ pontig tart, a $\vec c$ vetülete a $P$-től egy $Q$ pontig; a $\vec b + \vec c$ vetülete pedig a kezdőponttól $Q$-ig – a vetületek előjelesen összeadódnak: $(\vec b + \vec c)_a = b_a + c_a$. (Ez a térben is igaz: a merőleges vetítés a nyíl végpontját az $\vec a$-ra merőleges sík mentén viszi az egyenesre.) Ezt $|\vec a|$-val szorozva kapjuk az állítást.</p>
+<figure class="fig" id="f-disztr"><figcaption>4. ábra. A vetületek összeadódnak. A $\vec b$ (piros) végéhez illesztjük a $\vec c$-t (lila); a $\vec b + \vec c$ (zöld, szaggatott) az $O$-tól a $\vec c$ végéig mutat. A végpontokból merőlegest bocsátunk az $\vec a$ (kék) egyenesére: a talppontok $P$ és $Q$. Alul az előjeles vetületek: $b_a$ ($O \to P$), $c_a$ ($P \to Q$) és $(\vec b + \vec c)_a$ ($O \to Q$). Ha $\vec c$ tompaszöget zár be $\vec a$-val, a $c_a$ negatív (balra mutat), de az összeg így is stimmel.</figcaption></figure>
+<script>
+Fig.make('#f-disztr', { x: [-1.6, 5.0], y: [-1.7, 3.75], width: 480, alt: 'A vetületek összeadódnak',
+  params: { g: { min: 50, max: 170, value: 130, step: 20, label: '\\gamma', unit: '°' } } }, (f, p) => {
+  const V = Fig.V, O = [0, 0], B = [2.6, 1.5], c = V.polar(1.9, p.g), C = V.add(B, c);
+  const Pp = B[0], Qp = C[0];
+  f.line([-1.4, 0], [4.9, 0], { color: 'muted', width: 1, dash: '4 4' });
+  f.line(B, [Pp, 0], { color: 'muted', width: 1.2, dash: '5 4' });
+  f.line(C, [Qp, 0], { color: 'muted', width: 1.2, dash: '5 4' });
+  f.arrow(O, [0.9, 0], { color: 'blue', width: 3 });
+  f.text([0.45, 0], '\\vec a', { anchor: 's', color: 'blue', size: 17 });
+  f.arrow(O, C, { color: 'green', width: 2.2, dash: '6 4' });
+  f.arrow(O, B, { color: 'red', width: 3 });
+  f.arrow(B, C, { color: 'purple', width: 3 });
+  f.text(V.lerp(O, B, Qp < 1.6 ? 0.8 : 0.3), '\\vec b', { anchor: 'se', color: 'red', size: 17 });
+  f.text(V.mid(B, C), '\\vec c', { anchor: p.g < 90 ? 'se' : 'ne', color: 'purple', size: 17 });
+  f.text(V.lerp(O, C, 0.55), '\\vec b + \\vec c', { anchor: 'nw', color: 'green', size: 17, bg: true });
+  f.point(O, { r: 3 });
+  f.text(O, 'O', { anchor: 'nw', size: 15 });
+  const ql = Qp < 1.6 ? 'se' : Qp < Pp ? 'nw' : 'ne', pl = Qp < Pp ? 'ne' : 'nw';
+  f.point([Pp, 0], { r: 2.5 }); f.text([Pp, 0], 'P', { anchor: pl, size: 15 });
+  f.point([Qp, 0], { r: 2.5 }); f.text([Qp, 0], 'Q', { anchor: ql, size: 15 });
+  // előjeles vetületek egymás alatt
+  const rows = [[0, Pp, -0.55, 'red', 'b_a'], [Pp, Qp, -0.95, 'purple', 'c_a'], [0, Qp, -1.35, 'green', '(\\vec b + \\vec c)_a']];
+  for (const [x0, x1, y, col, lab] of rows) {
+    if (Math.abs(x1 - x0) < 0.05) { f.text([x0, y], lab + ' = 0', { anchor: 'w', color: col, size: 15 }); continue; }
+    f.arrow([x0, y], [x1, y], { color: col, width: 5, head: 11 });
+    f.text([Math.min(x0, x1), y], lab, { anchor: 'w', offset: 8, color: col, size: 15 });
+  }
+});
+</script>
+</div>
+
+<h3>Koordinátás alak</h3>
+<p>Most már bármely két vektor skaláris szorzatát kiszámíthatjuk a komponensekből. Először a bázisvektorok szorzatai: $\vec i$, $\vec j$, $\vec k$ egységnyi hosszúak és páronként merőlegesek, ezért</p>
+$$\begin{aligned} \vec i\cdot\vec i &amp;= \vec j\cdot\vec j = \vec k\cdot\vec k = 1,\\ \vec i\cdot\vec j &amp;= \vec j\cdot\vec k = \vec k\cdot\vec i = 0 . \end{aligned}$$
+<p>Bontsuk fel a zárójeleket a disztributivitás és a kiemelhetőség szerint:</p>
+$$\begin{aligned}
+\vec a\cdot\vec b &amp;= (a_x\vec i + a_y\vec j + a_z\vec k)\cdot(b_x\vec i + b_y\vec j + b_z\vec k)\\
+&amp;= a_x b_x\,\vec i\cdot\vec i + a_x b_y\,\vec i\cdot\vec j + \dots \;\text{(9 tag)}.
+\end{aligned}$$
+<p>A kilenc tag közül csak az a három marad meg, amelyben azonos bázisvektorok szorzódnak; a többi hat nulla.</p>
+<div class="box law" data-title="A skaláris szorzat koordinátákkal" data-kind="Összefüggés">
+$$\vec a\cdot\vec b = a_x b_x + a_y b_y + a_z b_z .$$
+</div>
+<p>Két ellenőrzés: $\vec a\cdot\vec a = a_x^2 + a_y^2 + a_z^2 = |\vec a|^2$, egyezésben a térbeli Pitagorasz-tétellel; és $\vec a\cdot\vec i = a_x$ – a vektor $x$ komponense nem más, mint a vetülete az $x$ tengelyre. Általában is: egy $\vec e$ egységvektor irányába eső vetület $b_e = \vec b\cdot\vec e$, egy tetszőleges $\vec a$ irányába eső pedig $b_a = \dfrac{\vec a\cdot\vec b}{|\vec a|}$.</p>
+
+<h3>Két vektor szöge</h3>
+<p>A két alak összevetéséből a szög koszinusza:</p>
+$$\cos\varphi = \frac{\vec a\cdot\vec b}{|\vec a||\vec b|} = \frac{a_x b_x + a_y b_y + a_z b_z}{|\vec a||\vec b|} .$$
+<p>A számológép $\cos^{-1}$ gombja $0^\circ$ és $180^\circ$ közötti szöget ad – éppen azt a tartományt, amelyben két vektor szöge lehet. Itt tehát nincs síknegyed-gond, mint a $\operatorname{tg}^{-1}$-nél.</p>
+
+<div class="box example" data-title="A metánmolekula kötésszöge">
+<p>A metán ($\mathrm{CH_4}$) molekulájában a szénatom egy kocka középpontjában ül, a négy hidrogénatom pedig a kocka négy olyan csúcsán, amelyek közül semelyik kettő nem szomszédos. Ha a kocka középpontja az origó és élei $2$ egységnyiek, két hidrogénatom helyvektora $\vec h_1 = (1;\,1;\,1)$ és $\vec h_2 = (1;\,-1;\,-1)$. Mekkora szöget zár be két C–H kötés?</p>
+<p><strong>Megoldás.</strong> $\vec h_1\cdot\vec h_2 = 1 - 1 - 1 = -1$, és $|\vec h_1| = |\vec h_2| = \sqrt3$. Így</p>
+$$\cos\varphi = \frac{-1}{\sqrt3\cdot\sqrt3} = -\frac13, \qquad \varphi \approx 109{,}47^\circ .$$
+<p>Ez a híres tetraéderes kötésszög. A negatív előjel már a szorzatból elárulta, hogy a szög tompaszög – a szögmérés nélkül.</p>
+</div>
+
+<div class="box example" data-title="Munka koordinátákkal">
+<p>Egy testre $\vec F = (20;\,10;\,5)\unit{N}$ állandó erő hat, miközben a test $\vec s = (3;\,0;\,-1)\unit{m}$-rel mozdul el. Mennyi munkát végez az erő?</p>
+<p><strong>Megoldás.</strong> $W = \vec F\cdot\vec s = (20\cdot 3 + 10\cdot 0 + 5\cdot(-1))\unit{J} = 55\unit{J}$. A szöget sem kellett kiszámolni: a koordinátás alak „magától” csak az elmozdulás irányú komponenst veszi figyelembe.</p>
+</div>
+
+<div class="box warn" data-title="A skaláris szorzat nem közönséges szorzás">
+<ul>
+<li><strong>Az eredmény szám.</strong> Az $\vec a\cdot\vec b$ szorzatnak nincs iránya; ezért $(\vec a\cdot\vec b)\,\vec c$ egy $\vec c$ irányú vektor, de $\vec a\cdot\vec b\cdot\vec c$ zárójel nélkül értelmetlen.</li>
+<li><strong>Nincs osztás.</strong> Az $\vec a\cdot\vec b = \vec a\cdot\vec c$ egyenlőségből nem következik $\vec b = \vec c$, csak az, hogy $\vec a\cdot(\vec b - \vec c) = 0$, vagyis a $\vec b - \vec c$ merőleges $\vec a$-ra. Vektorral osztani nem lehet.</li>
+<li><strong>A szorzat nulla, de egyik tényező sem az.</strong> Merőleges vektoroknál ez a természetes eset.</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A vektoriális szorzat</h2>
+<h3>Paralelogramma területe és egy merőleges irány</h3>
+<p>A két vektor által kifeszített paralelogramma területe: alap szorozva a magassággal. Az alap $|\vec a|$, a magasság a $\vec b$ végpontjának távolsága az $\vec a$ egyenesétől, $|\vec b|\sin\varphi$. A terület tehát $|\vec a||\vec b|\sin\varphi$ – a skaláris szorzat „szinuszos párja”. A térben egy síkidomot nemcsak a területe jellemez, hanem az is, hogyan áll: ezt a síkjára merőleges irány adja meg. Ebből a két adatból – nagyság és merőleges irány – készül a vektoriális szorzat.</p>
+<div class="box def" data-title="Vektoriális szorzat">
+<p>Az $\vec a$ és $\vec b$ vektor <strong>vektoriális szorzata</strong> (keresztszorzata) az az $\vec a\times\vec b$ vektor, amelynek</p>
+<ul>
+<li><strong>nagysága</strong> $|\vec a\times\vec b| = |\vec a|\cdot|\vec b|\cdot\sin\varphi$, vagyis a két vektor által kifeszített paralelogramma területe ($0^\circ \le \varphi \le 180^\circ$, így $\sin\varphi \ge 0$);</li>
+<li><strong>iránya</strong> merőleges $\vec a$-ra és $\vec b$-re is, és az $\vec a$, $\vec b$, $\vec a\times\vec b$ jobbsodrású hármast alkot: ha a jobb kezed hüvelykujja $\vec a$, mutatóujja $\vec b$ irányába mutat, a középső ujjad $\vec a\times\vec b$ irányába mutat.</li>
+</ul>
+<p>Párhuzamos (vagy ellentétes irányú) vektoroknál, illetve ha valamelyik tényező nullvektor, $\vec a\times\vec b = \vec 0$.</p>
+</div>
+<p>Az irányt a csavarszabállyal is megkaphatod: forgasd az $\vec a$-t a rövidebb úton (a $\varphi$ szöggel) a $\vec b$ irányába, és hajlítsd be a jobb kezed ujjait ebben az irányban – a hüvelykujjad mutatja $\vec a\times\vec b$ irányát. Az 5. ábrán a két vektor a vízszintes síkban fekszik. Ha felülről nézve az $\vec a$-ból $\vec b$-be vivő rövidebb forgatás az óramutató járásával ellentétes, a szorzat fölfelé mutat; ha azzal egyező, lefelé.</p>
+
+<figure class="fig" id="f-kereszt"><figcaption>5. ábra. A vektoriális szorzat. Az $\vec a$ (kék, 2,4 egység) és a $\vec b$ (piros, 2 egység) a vízszintes sík (szürke korong) egy darabjában fekszik, a sárga paralelogrammát feszítik ki. A szorzat (zöld) merőleges a síkra, hossza – itt felére kicsinyítve – a paralelogramma területe. A vékony, nyíllal ellátott ív az első tényezőt a rövidebb úton a másodikba forgatja; a csavarszabály szerint ehhez tartozik a zöld irány. Ha a szorzat lefelé mutat, a sík által takart része szaggatott. Állítsd a szöget $180^\circ$ fölé, vagy cseréld fel a tényezők sorrendjét!</figcaption></figure>
+<script>
+Fig.make('#f-kereszt', { x: [-5.0, 5.0], y: [-2.9, 3.5], width: 560, alt: 'A vektoriális szorzat térbeli ábrája',
+  params: { phi: { min: 0, max: 360, value: 70, step: 10, label: '\\varphi_{ab}', unit: '°' },
+            ord: { min: 0, max: 1, value: 0, step: 1, label: '\\text{sorrend}', format: v => v ? 'b × a' : 'a × b' } } }, (f, p) => {
+  const V = Fig.V, eps = 20, P = T3.view(35, eps), O = [0, 0, 0], k = 0.5, A = 2.4, B = 2;
+  const th = 75 * T3.R, ph = p.phi * T3.R;
+  const a = [A * Math.cos(th), A * Math.sin(th), 0], b = [B * Math.cos(th + ph), B * Math.sin(th + ph), 0];
+  // a vízszintes sík egy korong alakú darabja: minden állásban tartalmazza a paralelogrammát (|a + b| ≤ 4,4)
+  const Rd = 4.6, disc = [];
+  for (let i = 0; i < 72; i++) disc.push(P([Rd * Math.cos(i * 5 * T3.R), Rd * Math.sin(i * 5 * T3.R), 0]));
+  f.polygon(disc, { fill: 'gray', fillOpacity: 0.1, color: 'muted', width: 1 });
+  const s = Math.sin(ph), cphi = Math.cos(ph), flat = Math.abs(s) < 0.05;
+  if (!flat) {
+    f.polygon([P(O), P(a), P(T3.add(a, b)), P(b)], { fill: 'yellow', fillOpacity: 0.35, color: 'none' });
+    f.line(P(a), P(T3.add(a, b)), { color: 'muted', width: 1, dash: '4 3' });
+    f.line(P(b), P(T3.add(a, b)), { color: 'muted', width: 1, dash: '4 3' });
+  }
+  const first = p.ord ? b : a, second = p.ord ? a : b;
+  const c = T3.mul(T3.cross(first, second), k), up = c[2] > 0;
+  // forgatási ív az első tényezőtől a másodikig a rövidebb úton
+  if (!flat) {
+    const u = T3.mul(first, 1 / T3.len(first)), n = up ? [0, 0, 1] : [0, 0, -1], w = T3.cross(n, u);
+    const ang = Math.acos(Math.max(-1, Math.min(1, cphi))) / T3.R;
+    T3.arc(f, P, O, u, w, 0.95, 6, ang - 4, { color: 'fg', width: 1.6, arrow: true, head: 8 });
+  }
+  f.arrow(P(O), P(a), { color: 'blue', width: 3 });
+  f.arrow(P(O), P(b), { color: 'red', width: 3 });
+  f.text(P(a), '\\vec a', { anchor: V.norm(P(a)), color: 'blue', size: 18, bg: true });
+  // egyirányú állásban a b hegye az a nyilára esik: a felirat a nyíl mellé kerül
+  const bdir = V.norm(P(b)), bperp = V.perp(bdir);
+  const banch = flat && cphi > 0 ? (bperp[1] < 0 ? bperp : V.mul(bperp, -1)) : bdir;
+  f.text(P(b), '\\vec b', { anchor: banch, color: 'red', size: 18, bg: true });
+  const cl = T3.len(c);
+  if (cl > 0.05) {
+    if (up) f.arrow(P(O), P(c), { color: 'green', width: 3.2 });
+    else {
+      // a korong a rajzon az origó alatt Rd·sin(eps) mélységig takarja a lefelé mutató nyilat
+      const zh = Rd * Math.sin(eps * T3.R) / Math.cos(eps * T3.R);
+      if (cl > zh + 0.15) {
+        const ch = T3.mul(c, zh / cl);
+        f.line(P(O), P(ch), { color: 'green', width: 3.2, dash: '5 4' });
+        f.arrow(P(ch), P(c), { color: 'green', width: 3.2 });
+      } else f.arrow(P(O), P(c), { color: 'green', width: 3.2, dash: '5 4' });
+    }
+    f.text(P(c), p.ord ? '\\vec b\\times\\vec a' : '\\vec a\\times\\vec b', { anchor: 'e', color: 'green', size: 17, bg: true });
+  }
+  f.point(P(O), { r: 3 });
+  const area = A * B * Math.abs(s);
+  f.text([-4.8, 3.4], '|\\vec a\\times\\vec b| = 2{,}4\\cdot 2\\cdot|\\sin\\varphi_{ab}| = ' + Fig.hu(area, 2), { anchor: 'se', offset: 0, size: 15, bg: true });
+});
+</script>
+<p>A csúszkán $\varphi_{ab}$ az a szög, amellyel az $\vec a$-t felülről nézve az óramutató járásával ellentétesen el kell forgatni, hogy $\vec b$ irányába mutasson ($0^\circ$ és $360^\circ$ között). Ha ez $180^\circ$-nál nagyobb, a rövidebb forgatás az óramutatóval egyező irányú (szöge $360^\circ - \varphi_{ab}$), és a szorzat lefelé fordul.</p>
+
+<h3>Tulajdonságok</h3>
+<ul>
+<li><strong>Antikommutativitás:</strong> $\vec b\times\vec a = -\,\vec a\times\vec b$. A nagyság ugyanaz, de a $\vec b$-ből $\vec a$-ba forgatás ellentétes irányú, így a szorzat megfordul. A sorrend tehát számít!</li>
+<li><strong>Önmagával:</strong> $\vec a\times\vec a = \vec 0$ (a szög $0^\circ$, a paralelogramma elfajul). Két nem nulla vektor akkor és csak akkor párhuzamos, ha $\vec a\times\vec b = \vec 0$.</li>
+<li><strong>Számmal szorzás kiemelhető:</strong> $(k\vec a)\times\vec b = k\,(\vec a\times\vec b)$.</li>
+<li><strong>Disztributivitás:</strong> $\vec a\times(\vec b + \vec c) = \vec a\times\vec b + \vec a\times\vec c$ (a bizonyítás lent).</li>
+</ul>
+<div class="box proof">
+<p>Rögzítsük $\vec a$-t, és készítsük el $\vec a\times\vec b$-t a $\vec b$-ből három lépésben:</p>
+<ol>
+<li>vesszük $\vec b$-nek az $\vec a$-ra merőleges $\vec b_\perp$ összetevőjét (a $\vec b$ merőleges vetületét az $\vec a$-ra merőleges síkra); hossza $|\vec b|\sin\varphi$;</li>
+<li>a $\vec b_\perp$-t ebben a síkban, az $\vec a$ tengely körül $90^\circ$-kal elforgatjuk – úgy, ahogy a jobb kéz ujjai hajlanak, ha a hüvelykujj $\vec a$ irányába mutat;</li>
+<li>az eredményt megszorozzuk $|\vec a|$-val.</li>
+</ol>
+<p>Az eredmény hossza $|\vec a||\vec b|\sin\varphi$, merőleges $\vec a$-ra (az $\vec a$-ra merőleges síkban maradtunk) és $\vec b_\perp$-re is, tehát az $\vec a$ és $\vec b$ síkjára is; iránya a jobbkéz-szabály szerinti. Ez tehát éppen $\vec a\times\vec b$.</p>
+<p>Mindhárom lépés összegből összeget csinál: a síkra vetítés egy nyílláncot a vetületek nyílláncába visz (az árnyékok is egymáshoz illeszkednek); a forgatás egy paralelogrammát egybevágó paralelogrammába forgat; a számmal szorzás pedig a síkban is disztributív. Ezért $\vec b + \vec c$ képe a két kép összege: $\vec a\times(\vec b + \vec c) = \vec a\times\vec b + \vec a\times\vec c$.</p>
+</div>
+
+<h3>Koordinátás alak</h3>
+<p>Ismét a bázisvektorokkal kezdünk. Mivel $\vec i$, $\vec j$, $\vec k$ páronként merőleges egységvektorok, a szorzataik nagysága $1\cdot 1\cdot\sin 90^\circ = 1$, irányuk a jobbsodrás miatt a harmadik tengely:</p>
+$$\vec i\times\vec j = \vec k, \qquad \vec j\times\vec k = \vec i, \qquad \vec k\times\vec i = \vec j,$$
+<p>fordított sorrendben pedig a mínusz egyszeresük ($\vec j\times\vec i = -\vec k$ stb.), és $\vec i\times\vec i = \vec j\times\vec j = \vec k\times\vec k = \vec 0$. A 6. ábra segít megjegyezni.</p>
+
+<figure class="fig" id="f-ciklus"><figcaption>6. ábra. A bázisvektorok vektoriális szorzata. A nyilak irányában (körbe, $\vec i \to \vec j \to \vec k \to \vec i$) két szomszédos vektor szorzata a harmadik, pozitív előjellel: $\vec i\times\vec j = \vec k$. A nyilakkal szemben haladva negatív: $\vec j\times\vec i = -\vec k$.</figcaption></figure>
+<script>
+Fig.make('#f-ciklus', { x: [-2.6, 2.6], y: [-1.9, 2.2], width: 300, alt: 'A bázisvektorok ciklikus sorrendje' }, f => {
+  const V = Fig.V, R = 1.55, pos = [90, -30, 210], names = ['\\vec i', '\\vec j', '\\vec k'];
+  for (let i = 0; i < 3; i++) {
+    const a0 = pos[i] - 22, a1 = pos[i] - 120 + 22;
+    f.arc([0, 0], R, a0, a1, { color: 'blue', width: 2.2, arrow: true });
+  }
+  for (let i = 0; i < 3; i++) {
+    const q = V.polar(R, pos[i]);
+    f.circle(q, 0.36, { fill: 'fill', color: 'fg', width: 1.5 });
+    f.text(q, names[i], { anchor: 'c', size: 19 });
+  }
+  f.text([0, 0], '+', { anchor: 'c', size: 22, color: 'blue' });
+});
+</script>
+
+<p>Ezek után bontsuk fel a zárójeleket a disztributivitással – de vigyázzunk, hogy a tényezők sorrendje a felbontás közben se cserélődjön fel:</p>
+$$\begin{aligned}
+\vec a\times\vec b &amp;= (a_x\vec i + a_y\vec j + a_z\vec k)\times(b_x\vec i + b_y\vec j + b_z\vec k)\\
+&amp;= a_x b_y\,\vec k - a_x b_z\,\vec j - a_y b_x\,\vec k \\
+&amp;\quad + a_y b_z\,\vec i + a_z b_x\,\vec j - a_z b_y\,\vec i .
+\end{aligned}$$
+<p>(A kilenc tagból az azonos bázisvektorok szorzatai kiesnek, a maradék hat tag páronként egy-egy bázisvektort ad.) Bázisvektoronként csoportosítva:</p>
+<div class="box law" data-title="A vektoriális szorzat koordinátákkal" data-kind="Összefüggés">
+$$\begin{aligned}
+(\vec a\times\vec b)_x &amp;= a_y b_z - a_z b_y,\\
+(\vec a\times\vec b)_y &amp;= a_z b_x - a_x b_z,\\
+(\vec a\times\vec b)_z &amp;= a_x b_y - a_y b_x .
+\end{aligned}$$
+<p><strong>Megjegyezni így lehet:</strong> az $x$ komponensben az indexek sorrendje „$yz - zy$”. A többit ciklikus cserével kapjuk: $x \to y \to z \to x$, tehát az $y$ komponens „$zx - xz$”, a $z$ komponens „$xy - yx$”.</p>
+</div>
+<p>Az eredményt mindig érdemes ellenőrizni: a kapott vektornak merőlegesnek kell lennie mindkét tényezőre, azaz $(\vec a\times\vec b)\cdot\vec a = 0$ és $(\vec a\times\vec b)\cdot\vec b = 0$. Ez egy perc munka, és a legtöbb előjelhibát kiszűri.</p>
+
+<div class="box example" data-title="Háromszög területe a térben">
+<p>Mekkora annak a háromszögnek a területe, amelynek csúcsai $A(1;\,0;\,2)$, $B(3;\,1;\,2)$ és $C(1;\,2;\,4)$?</p>
+<p><strong>Megoldás.</strong> A háromszög az $\vec u = \overrightarrow{AB}$ és a $\vec w = \overrightarrow{AC}$ által kifeszített paralelogramma fele. A végpont helyvektorából a kezdőpontét kivonva $\vec u = (2;\,1;\,0)$ és $\vec w = (0;\,2;\,2)$. A szorzat:</p>
+$$\begin{aligned}
+(\vec u\times\vec w)_x &amp;= 1\cdot 2 - 0\cdot 2 = 2,\\
+(\vec u\times\vec w)_y &amp;= 0\cdot 0 - 2\cdot 2 = -4,\\
+(\vec u\times\vec w)_z &amp;= 2\cdot 2 - 1\cdot 0 = 4,
+\end{aligned}$$
+<p>tehát $\vec u\times\vec w = (2;\,-4;\,4)$.</p>
+<p>Ellenőrzés: $(2;\,-4;\,4)\cdot(2;\,1;\,0) = 4 - 4 = 0$ és $(2;\,-4;\,4)\cdot(0;\,2;\,2) = -8 + 8 = 0$. ✓ A paralelogramma területe $|\vec u\times\vec w| = \sqrt{4 + 16 + 16} = 6$, a háromszögé ennek fele: $T = 3$ területegység. Mellékesen a $(2;\,-4;\,4)$ vektor a háromszög síkjának egy normálvektora (a síkra merőleges vektor).</p>
+</div>
+
+<div class="box warn" data-title="Tipikus hibák a vektoriális szorzatnál">
+<ul>
+<li><strong>Felcserélt sorrend:</strong> $\vec b\times\vec a = -\vec a\times\vec b$. Ha a tényezőket elcseréled, az eredmény ellentétes irányú lesz – a Lorentz-erőnél ez az erő irányának megfordulását jelentené.</li>
+<li><strong>Bal kéz:</strong> rajzolás közben a jobb kézben a toll van, ezért sokan a bal kezükkel mutatják a szabályt, és ellentétes irányt kapnak.</li>
+<li><strong>Szinusz vagy koszinusz?</strong> A skaláris szorzatban koszinusz áll (párhuzamos vektoroknál maximális), a vektoriálisban szinusz (merőlegeseknél maximális, párhuzamosaknál nulla).</li>
+<li><strong>Előjelhiba a koordinátás alakban:</strong> leggyakrabban az $y$ komponensben ($a_z b_x - a_x b_z$, nem fordítva). Ellenőrizd a merőlegességet!</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Előkép: forgatónyomaték és Lorentz-erő</h2>
+<div class="box note"><p>Ez a szakasz kitekintés: megmutatja, hol kerül elő a vektoriális szorzat a fizikában. A két mennyiség részletes tárgyalása a <a href="L3-mech-06-forgas-dinamikaja.html">merev test forgásáról</a> és a <a href="L3-elek-05-mozgo-toltes-magneses-mezoben.html">mozgó töltésekről</a> szóló későbbi L3-as leckékben következik.</p></div>
+<p><strong>Forgatónyomaték.</strong> Az <a href="../L1/L1-mech-10-emelo-egyszeru-gepek.html">emelőknél</a> és a <a href="../L2/L2-mech-13-merev-test-egyensuly.html">merev testek egyensúlyánál</a> a forgatónyomaték nagysága $M = F\cdot k$ volt, ahol $k$ az erőkar: a tengely és az erő hatásvonalának távolsága. Legyen $\vec r$ a tengely egy $O$ pontjából az erő támadáspontjába mutató, a tengelyre merőleges vektor, és hasson az erő is a tengelyre merőleges síkban. Ekkor az erőkar $k = |\vec r|\sin\varphi$ ($\varphi$ az $\vec r$ és az $\vec F$ szöge). Így $M = |\vec r||\vec F|\sin\varphi = |\vec r\times\vec F|$. A vektoriális szorzat iránya ráadásul a forgástengely irányába mutat, és a csavarszabály szerint a forgatás irányát is megadja (7. ábra). Ezért a forgatónyomatékot vektornak tekintjük:</p>
+$$\vec M = \vec r\times\vec F .$$
+
+<figure class="fig" id="f-nyomatek"><figcaption>7. ábra. Csavarkulcs a vízszintes síkban. A csavar tengelyétől a kéz támadáspontjáig mutató $\vec r$ (kék) és a kézzel kifejtett $\vec F$ erő (piros) vízszintes; a $\vec M = \vec r\times\vec F$ forgatónyomaték (zöld) a csavar tengelyébe esik. Felülről nézve a kulcs az óramutató járásával ellentétesen fordul (vékony, nyíllal ellátott ív), és a jobbmenetes csavar ilyenkor éppen $\vec M$ irányába, felfelé halad – kicsavarodik.</figcaption></figure>
+<script>
+Fig.make('#f-nyomatek', { x: [-2.4, 4.7], y: [-1.8, 3.1], width: 520, alt: 'Csavarkulcs és a forgatónyomaték-vektor' }, f => {
+  const V = Fig.V, P = T3.view(35, 24), O = [0, 0, 0];
+  const r = [0, 3.4, 0], F = [-2.0, 0, 0];
+  // a csavar tengelye és szára
+  f.line(P([0, 0, -1.6]), P([0, 0, 3.0]), { color: 'muted', width: 1.2, dash: '6 4' });
+  f.line(P([0, 0, -0.1]), P([0, 0, -1.3]), { color: 'gray', width: 9, opacity: 0.6 });
+  // a kulcs nyele és feje
+  f.line(P([0, 0.45, 0]), P([0, 3.9, 0]), { color: 'gray', width: 13, opacity: 0.55, cap: 'round' });
+  T3.arc(f, P, O, [1, 0, 0], [0, 1, 0], 0.5, 0, 360, { color: 'gray', width: 7 });
+  f.arrow(P(O), P(r), { color: 'blue', width: 3 });
+  f.arrow(P(r), P(T3.add(r, F)), { color: 'red', width: 3 });
+  f.text(P(T3.mul(r, 0.62)), '\\vec r', { anchor: 's', color: 'blue', size: 18, offset: 10 });
+  f.text(P(T3.add(r, F)), '\\vec F', { anchor: 'e', color: 'red', size: 18 });
+  const M = [0, 0, 2.5];
+  f.arrow(P(O), P(M), { color: 'green', width: 3.4 });
+  f.text(P(M), '\\vec M = \\vec r\\times\\vec F', { anchor: 'e', color: 'green', size: 17, bg: true });
+  T3.arc(f, P, [0, 0, 1.5], [0, 1, 0], [-1, 0, 0], 0.75, 60, 330, { color: 'fg', width: 1.6, arrow: true });
+  f.point(P(O), { r: 3 });
+  f.text(P([0, -0.75, 0.15]), 'O', { anchor: 'w', size: 15, offset: 8 });
+});
+</script>
+
+<p><strong>Lorentz-erő.</strong> A mágneses mezőt a $\vec B$ mágneses indukció jellemzi (mértékegysége a tesla, $\mathrm{T}$). A mezőben $\vec v$ sebességgel mozgó $q$ töltésre ható erő nagysága $|q|vB\sin\alpha$, ahol $\alpha$ a sebesség és a mágneses indukció szöge; iránya merőleges mindkettőre, és pozitív töltésnél a <a href="../L2/L2-elek-05-magneses-mezo.html">háromujj-szabály</a> adja (hüvelykujj: $\vec v$, mutatóujj: $\vec B$, középső ujj: $\vec F$). Ez szóról szóra a vektoriális szorzat definíciója:</p>
+$$\vec F = q\,\vec v\times\vec B .$$
+<p>Negatív töltésnél a $q$ előjele magától megfordítja az erőt – külön szabály nem kell. Hasonlóan: homogén mágneses mezőben az $l$ hosszúságú, egyenes, $I$ áramú vezetőre ható erő $\vec F = I\,\vec l\times\vec B$, ahol $\vec l$ a vezető mentén az áram irányába mutató, $l$ hosszúságú vektor.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A vegyes szorzat</h2>
+<p>Három vektorból is képezhetünk számot: előbb két vektor vektoriális szorzatát, majd ennek a harmadikkal vett skaláris szorzatát. Ez a <strong>vegyes szorzat</strong>: $\vec a\cdot(\vec b\times\vec c)$. Jelentése a 8. ábráról olvasható le.</p>
+<p>A $\vec b$ és $\vec c$ által kifeszített paralelogramma legyen egy paralelepipedon (ferde hasáb) alaplapja, az $\vec a$ pedig a harmadik éle. Az alapterület $|\vec b\times\vec c|$, és a $\vec b\times\vec c$ merőleges az alaplapra. A test magassága az $\vec a$ vetülete erre a merőleges irányra:</p>
+$$m = |\vec a|\,|\cos\theta|,$$
+<p>ahol $\theta$ az $\vec a$ és a $\vec b\times\vec c$ szöge. A hasáb térfogata alapterület szorozva magassággal, ezért</p>
+$$|\vec a\cdot(\vec b\times\vec c)| = |\vec a|\,|\vec b\times\vec c|\,|\cos\theta| = V .$$
+
+<figure class="fig" id="f-vegyes" data-states='[{"t":-0.25,"h":1.25},{"t":0,"h":1},{"t":0.25,"h":2.5},{"t":-0.5,"h":1.5},{"t":1.5,"h":1}]'><figcaption>8. ábra. A vegyes szorzat mint térfogat. A $\vec b$ (piros) és a $\vec c$ (lila) a vízszintes alaplapot (sárga) feszíti ki; a $\vec b\times\vec c$ (zöld, az alaplap közepéből, 0,3-szeresre kicsinyítve) merőleges rá. A harmadik él az $\vec a$ (kék). A test magassága az $\vec a$ függőleges vetülete (szaggatott). Az „eltolás” csúszka az $\vec a$ végpontját vízszintesen, az $y$ tengely irányában tolja el, így változik az $\vec a$ és a függőleges $\vec b\times\vec c$ közötti $\theta$ szög. A test ferdül, de alapterülete és magassága – így a térfogata is – változatlan (<a href="../L2/L2-mat-04-geometria-hasonlosag-testek.html">Cavalieri-elv</a>).</figcaption></figure>
+<script>
+Fig.make('#f-vegyes', { x: [-3.0, 5.2], y: [-2.2, 3.7], width: 540, alt: 'Paralelepipedon három élvektorral',
+  params: { t: { min: -1.5, max: 1.5, value: 0.5, step: 0.25, label: '\\text{eltolás}', format: v => Fig.huText(v, 2) },
+            h: { min: 1, max: 2.5, value: 2, step: 0.25, label: 'm', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const V = Fig.V, P = T3.view(32, 24), O = [0, 0, 0], add = T3.add;
+  const b = [2.6, 0, 0], c = [0.5, 3, 0], a = [0.2, 0.7 + p.t, p.h];
+  const n = T3.cross(b, c);                                     // (0; 0; 7,8)
+  const Vx = [O, b, add(b, c), c, a, add(a, b), add(add(a, b), c), add(a, c)];
+  // lapok (csúcsindexek körbe); látható a lap, ha kifelé mutató normálisa a néző felé néz
+  const faces = [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [3, 2, 6, 7], [0, 3, 7, 4], [1, 2, 6, 5]];
+  const ctr = T3.mul(add(add(a, b), c), 0.5);
+  const vis = faces.map(fc => {
+    const q0 = Vx[fc[0]], nn = T3.cross(T3.sub(Vx[fc[1]], q0), T3.sub(Vx[fc[3]], q0));
+    const fm = T3.mul(add(add(Vx[fc[0]], Vx[fc[1]]), add(Vx[fc[2]], Vx[fc[3]])), 0.25);
+    const out = T3.dot(nn, T3.sub(fm, ctr)) > 0 ? nn : T3.mul(nn, -1);
+    return T3.dot(out, P.eye) > 0;
+  });
+  f.polygon([0, 1, 2, 3].map(i => P(Vx[i])), { fill: 'yellow', fillOpacity: 0.35, color: 'none' });
+  const edges = [[1, 2], [2, 3], [4, 5], [5, 6], [6, 7], [7, 4], [1, 5], [2, 6], [3, 7]];
+  for (const [i, j] of edges) {
+    const shown = faces.some((fc, k) => vis[k] && fc.includes(i) && fc.includes(j) && (Math.abs(fc.indexOf(i) - fc.indexOf(j)) % 2 === 1));
+    f.line(P(Vx[i]), P(Vx[j]), { color: 'fg', width: shown ? 1.4 : 1, dash: shown ? null : '4 3', opacity: shown ? 0.8 : 0.6 });
+  }
+  // a b × c normálvektor az alaplap közepéből (negyedelve)
+  const bc = T3.mul(add(b, c), 0.5), nd = add(bc, T3.mul(n, 0.3));
+  f.point(P(bc), { r: 2.5, color: 'green' });
+  f.arrow(P(bc), P(nd), { color: 'green', width: 3 });
+  f.text(P(nd), '\\vec b\\times\\vec c', { anchor: 'n', color: 'green', size: 16, bg: true });
+  // magasság: az a végpontjától függőlegesen az alaplap síkjáig
+  const foot = [a[0], a[1], 0];
+  f.line(P(a), P(foot), { color: 'blue', width: 1.4, dash: '5 4' });
+  f.point(P(foot), { r: 2.5, color: 'blue' });
+  f.text(P([a[0], a[1], p.h * 0.45]), 'm', { anchor: P(O)[0] < P(foot)[0] ? 'e' : 'w', color: 'blue', size: 16, bg: true });
+  // a dőlésszög: az a és a függőleges (a b × c iránya) között, az origónál
+  const axy = Math.hypot(a[0], a[1]), theta = Math.atan2(axy, p.h) / T3.R;
+  if (theta > 9) {
+    const w = [a[0] / axy, a[1] / axy, 0], pts = T3.arc(f, P, O, [0, 0, 1], w, 0.75, 0, theta, { color: 'fg', width: 1.2 });
+    f.line(P(O), P([0, 0, 1.05]), { color: 'muted', width: 1.2, dash: '3 3' });
+    f.text(pts[Math.floor(pts.length / 2)], '\\theta', { anchor: P(a)[0] > 0 ? 'nw' : 'ne', size: 15, bg: true });
+  }
+  f.arrow(P(O), P(b), { color: 'red', width: 3 });
+  f.arrow(P(O), P(c), { color: 'purple', width: 3 });
+  f.arrow(P(O), P(a), { color: 'blue', width: 3 });
+  f.text(P(b), '\\vec b', { anchor: 'sw', color: 'red', size: 18 });
+  f.text(P(c), '\\vec c', { anchor: 'se', color: 'purple', size: 18 });
+  f.text(P(a), '\\vec a', { anchor: P(a)[0] > P(nd)[0] - 0.1 ? 'ne' : 'nw', color: 'blue', size: 18, bg: true });
+  f.point(P(O), { r: 3 });
+  f.text([-2.8, 3.55], 'V = |\\vec b\\times\\vec c|\\cdot m = 7{,}8\\cdot ' + Fig.hu(p.h, 2) + ' = ' + Fig.hu(7.8 * p.h, 2), { anchor: 'se', offset: 0, size: 15, bg: true });
+});
+</script>
+
+<p>Az előjel a három vektor sodrását mutatja. A sodrást eddig csak egymásra merőleges vektorokra mondtuk ki; általánosan így definiáljuk:</p>
+<div class="box def" data-title="Jobbsodrású hármas">
+<p>Három, nem egy síkba eső $\vec a$, $\vec b$, $\vec c$ vektor (ebben a sorrendben) <strong>jobbsodrású hármas</strong>, ha $\vec c$ az $\vec a$, $\vec b$ sík azon oldalára mutat, amerre $\vec a\times\vec b$; ha a másik oldalra, <strong>balsodrású</strong>.</p>
+</div>
+<p>Például az $\vec i$, $\vec j$, $\vec k$ és az $\vec a$, $\vec b$, $\vec a\times\vec b$ hármas jobbsodrású, a definíció tehát az eddigiek általánosítása.</p>
+<div class="box law" data-title="A vegyes szorzat" data-kind="Tétel">
+<p>Az $\vec a\cdot(\vec b\times\vec c)$ vegyes szorzat abszolút értéke a három vektor által kifeszített paralelepipedon térfogata. Előjele pozitív, ha az $\vec a$ a $\vec b$, $\vec c$ sík $\vec b\times\vec c$ felőli oldalára mutat (vagyis $\vec b$, $\vec c$, $\vec a$ jobbsodrású hármas), és negatív, ha a másik oldalra. A ciklikus csere miatt (lásd lent) ez ugyanaz, mint hogy $\vec a$, $\vec b$, $\vec c$ ebben a sorrendben jobbsodrású, illetve balsodrású.</p>
+<p>Koordinátákkal:</p>
+$$\begin{aligned}
+\vec a\cdot(\vec b\times\vec c) = {}&amp;a_x(b_y c_z - b_z c_y)\\
+&amp;+ a_y(b_z c_x - b_x c_z)\\
+&amp;+ a_z(b_x c_y - b_y c_x).
+\end{aligned}$$
+</div>
+<p>Ebből több fontos következmény adódik:</p>
+<ul>
+<li><strong>Ciklikus csere.</strong> A zárójeleket felbontva a koordinátás alak hat tagból áll:
+$$\begin{aligned} &amp;a_x b_y c_z + a_y b_z c_x + a_z b_x c_y\\ &amp;- a_x b_z c_y - a_y b_x c_z - a_z b_y c_x . \end{aligned}$$
+Ha a betűket körbecseréljük ($\vec a \to \vec b \to \vec c \to \vec a$), ugyanez a hat tag jön ki, csak más sorrendben. Ezért $\vec a\cdot(\vec b\times\vec c) = \vec b\cdot(\vec c\times\vec a) = \vec c\cdot(\vec a\times\vec b)$: a térfogat nem függ attól, melyik lapot választjuk alaplapnak, és a ciklikus csere a sodrást sem változtatja meg. Két tényező felcserélése viszont előjelet vált (az antikommutativitás miatt).</li>
+<li><strong>Egy síkban fekvő vektorok.</strong> Három vektor akkor és csak akkor esik egy síkba (ha közös pontból rajzoljuk fel őket), ha a vegyes szorzatuk nulla – a „paralelepipedon” ilyenkor lapos, térfogata nulla.</li>
+<li><strong>Két egyforma tényező.</strong> $\vec a\cdot(\vec a\times\vec c) = 0$, mert $\vec a\times\vec c$ merőleges $\vec a$-ra.</li>
+</ul>
+<div class="box note"><p>A koordinátás képletet egy háromszor hármas számtáblázatba (a sorokba az $\vec a$, $\vec b$, $\vec c$ komponenseit írva) foglaló, <em>determinánsnak</em> nevezett kifejezés a <a href="../L5/L5-mat-02-linearis-rendszerek-numerika.html">lineáris egyenletrendszerekről szóló L5-ös leckében</a> kerül elő. Most nincs rá szükség: a fenti három sor elég.</p></div>
+
+<div class="box example" data-title="Ferde hasáb térfogata">
+<p>Mekkora a térfogata az $\vec a = (1;\,0;\,2)$, $\vec b = (2;\,1;\,0)$, $\vec c = (0;\,3;\,1)$ élvektorok által kifeszített paralelepipedonnak (a hosszak centiméterben)? Jobbsodrású-e a hármas?</p>
+<p><strong>Megoldás.</strong> Először $\vec b\times\vec c = (1\cdot 1 - 0\cdot 3;\ 0\cdot 0 - 2\cdot 1;\ 2\cdot 3 - 1\cdot 0) = (1;\,-2;\,6)$. Ezután</p>
+$$\vec a\cdot(\vec b\times\vec c) = 1\cdot 1 + 0\cdot(-2) + 2\cdot 6 = 13 .$$
+<p>A térfogat $V = 13\unit{cm^3}$, és mivel a vegyes szorzat pozitív, az $\vec a$, $\vec b$, $\vec c$ jobbsodrású hármas.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A kétszeres vektoriális szorzat</h2>
+<p>Ha a $\vec b\times\vec c$ vektort egy harmadik vektorral ismét vektoriálisan szorozzuk, vektort kapunk: $\vec a\times(\vec b\times\vec c)$. Előre látható, merre mutat: $\vec b\times\vec c$ merőleges a $\vec b$, $\vec c$ síkjára, és az $\vec a\times(\vec b\times\vec c)$ erre is merőleges – tehát visszafordul a $\vec b$, $\vec c$ síkjába. Így felírható $\vec b$ és $\vec c$ számszorosainak összegeként. A pontos szabály:</p>
+<div class="box law" data-title="Kifejtési szabály" data-kind="Tétel">
+$$\vec a\times(\vec b\times\vec c) = \vec b\,(\vec a\cdot\vec c) - \vec c\,(\vec a\cdot\vec b).$$
+<p>Emlékeztető: „<strong>BAC mínusz CAB</strong>” – a jobb oldal betűsorrendje $\vec b\,(\vec a\cdot\vec c) - \vec c\,(\vec a\cdot\vec b)$. A zárójelen kívüli vektor ($\vec a$) mindkét tagban a skaláris szorzatba kerül; a zárójelben a középső vektor ($\vec b$) kapja a pozitív előjelet.</p>
+</div>
+<div class="box proof">
+<p>Mindkét oldal geometriailag meghatározott vektor (nem függ attól, hogyan vesszük fel a koordináta-rendszert), ezért a tengelyeket választhatjuk ügyesen. Az $x$ tengely mutasson $\vec b$ irányába, és az $xy$ sík legyen a $\vec b$, $\vec c$ sík (a $z$ tengely a jobbsodrás szerint adódik). Ekkor</p>
+$$\begin{aligned} \vec b &amp;= (b_1;\,0;\,0),\\ \vec c &amp;= (c_1;\,c_2;\,0),\\ \vec a &amp;= (a_1;\,a_2;\,a_3). \end{aligned}$$
+<p>A bal oldal: $\vec b\times\vec c = (0;\,0;\,b_1 c_2)$, és</p>
+$$\vec a\times(\vec b\times\vec c) = (a_2 b_1 c_2;\ -a_1 b_1 c_2;\ 0).$$
+<p>A jobb oldal: $\vec a\cdot\vec c = a_1 c_1 + a_2 c_2$ és $\vec a\cdot\vec b = a_1 b_1$, így</p>
+$$\begin{aligned}
+&amp;\vec b\,(a_1 c_1 + a_2 c_2) - \vec c\,a_1 b_1\\
+&amp;= (b_1 a_1 c_1 + b_1 a_2 c_2 - c_1 a_1 b_1;\ \ -c_2 a_1 b_1;\ \ 0)\\
+&amp;= (a_2 b_1 c_2;\ -a_1 b_1 c_2;\ 0).
+\end{aligned}$$
+<p>A két oldal egyenlő. (Ha $\vec b$ és $\vec c$ párhuzamos, mindkét oldal nullvektor.)</p>
+</div>
+
+<div class="box warn" data-title="A vektoriális szorzás nem csoportosítható">
+<p>A zárójel helye számít: általában $\vec a\times(\vec b\times\vec c) \ne (\vec a\times\vec b)\times\vec c$. Egyszerű példa a bázisvektorokkal:</p>
+$$\begin{aligned}
+\vec i\times(\vec i\times\vec j) &amp;= \vec i\times\vec k = -\vec j,\\
+(\vec i\times\vec i)\times\vec j &amp;= \vec 0\times\vec j = \vec 0 .
+\end{aligned}$$
+<p>Az első eredményt a kifejtési szabály is megadja: $\vec i\,(\vec i\cdot\vec j) - \vec j\,(\vec i\cdot\vec i) = \vec 0 - \vec j = -\vec j$. ✓</p>
+</div>
+<p>A kifejtési szabály a fizikában ott hasznos, ahol ugyanaz a vektor kétszer szerepel egy vektoriális szorzatban. Ilyen a forgó test pontjainak gyorsulása: a gyakorló feladatok között megmutatjuk, hogy a $\vec\omega\times(\vec\omega\times\vec r)$ kifejezés éppen a forgástengely felé mutató, $\omega^2 R$ nagyságú <a href="../L2/L2-mech-08-korozgas-kinematika.html">centripetális gyorsulás</a> ($\omega$ a szögsebesség, $R$ a pont távolsága a tengelytől).</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li><strong>Térbeli vektor:</strong> $\vec a = a_x\vec i + a_y\vec j + a_z\vec k = (a_x;\,a_y;\,a_z)$, nagysága $|\vec a| = \sqrt{a_x^2 + a_y^2 + a_z^2}$. A koordináta-rendszer jobbsodrású (hüvelyk: $x$, mutató: $y$, középső: $z$).</li>
+<li><strong>Skaláris szorzat</strong> (szám): $\vec a\cdot\vec b = |\vec a||\vec b|\cos\varphi = a_x b_x + a_y b_y + a_z b_z$. Felcserélhető, disztributív. Vetület: $b_a = \vec a\cdot\vec b/|\vec a|$. Merőlegesség: $\vec a\cdot\vec b = 0$. Szög: $\cos\varphi = \dfrac{\vec a\cdot\vec b}{|\vec a||\vec b|}$. Munka: $W = \vec F\cdot\vec s$.</li>
+<li><strong>Vektoriális szorzat</strong> (vektor): nagysága $|\vec a||\vec b|\sin\varphi$ (a paralelogramma területe), iránya merőleges mindkettőre, jobbkéz-szabály szerint. $\vec b\times\vec a = -\vec a\times\vec b$, $\vec a\times\vec a = \vec 0$, disztributív. $\vec i\times\vec j = \vec k$ és ciklikusan.</li>
+<li><strong>Koordinátákkal</strong> (ellenőrzés merőlegességgel):
+$$\begin{aligned} (\vec a\times\vec b)_x &amp;= a_y b_z - a_z b_y,\\ (\vec a\times\vec b)_y &amp;= a_z b_x - a_x b_z,\\ (\vec a\times\vec b)_z &amp;= a_x b_y - a_y b_x. \end{aligned}$$</li>
+<li><strong>Fizikai előképek:</strong> $\vec M = \vec r\times\vec F$, $\vec F = q\,\vec v\times\vec B$.</li>
+<li><strong>Vegyes szorzat:</strong> $\vec a\cdot(\vec b\times\vec c)$ = a paralelepipedon előjeles térfogata; ciklikusan cserélhető; nulla, ha a három vektor egy síkban van.</li>
+<li><strong>Kétszeres vektoriális szorzat</strong> (a zárójel nem hagyható el):
+$$\vec a\times(\vec b\times\vec c) = \vec b\,(\vec a\cdot\vec c) - \vec c\,(\vec a\cdot\vec b).$$</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Merre mutat a z tengely?">
+<p>Egy térképasztalon az $x$ tengely kelet, az $y$ tengely észak felé mutat. Merre mutat a jobbsodrású rendszer $z$ tengelye?</p>
+<ul class="mc">
+<li data-correct>függőlegesen felfelé</li>
+<li data-why="Ez balsodrású rendszer lenne: a hüvelykujjad keletre, a mutatóujjad északra mutat – merre áll ekkor a középső ujjad?">függőlegesen lefelé</li>
+<li data-why="A $z$ tengely mindkét másik tengelyre merőleges, a nyugati irány pedig az $x$ tengely mentén van.">nyugat felé</li>
+</ul>
+<details class="hint"><p>Forgasd az $x$ tengelyt (kelet) a rövidebb úton az $y$ tengelybe (észak): felülről nézve ez az óramutató járásával ellentétes forgatás.</p></details>
+<details class="solution"><p>Kelettől északig a forgatás felülről nézve az óramutató járásával ellentétes. A csavarszabály szerint a jobb kéz ujjait így behajlítva a hüvelykujj <strong>felfelé</strong> mutat: a $z$ tengely függőlegesen felfelé áll. (A térképek, a földrajzi helymeghatározás és a mechanikai feladatok többsége is így veszi fel a tengelyeket.)</p></details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="1" data-title="Hossz és összeg a térben">
+<p>Legyen $\vec a = (2;\,-3;\,6)$ és $\vec b = (1;\,3;\,-2)$. a) Mekkora $|\vec a|$? b) Mekkora az $\vec a + \vec b$ vektor nagysága?</p>
+<div class="check" data-answer="7" data-tol="0.01" data-label="a)\ |\vec a| ="></div>
+<div class="check" data-answer="5" data-tol="0.01" data-label="b)\ |\vec a + \vec b| ="></div>
+<details class="hint"><p>$|\vec a| = \sqrt{a_x^2 + a_y^2 + a_z^2}$; az összeget komponensenként képezd.</p></details>
+<details class="solution"><p>a) $|\vec a| = \sqrt{4 + 9 + 36} = \sqrt{49} = 7$. b) $\vec a + \vec b = (3;\,0;\,4)$, nagysága $\sqrt{9 + 0 + 16} = 5$. Látszik, hogy az összeg nagysága nem a nagyságok összege: $|\vec b| = \sqrt{14} \approx 3{,}74$, és $7 + 3{,}74 \ne 5$.</p></details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Skaláris szorzat és szög">
+<p>Legyen $\vec a = (3;\,-2;\,1)$ és $\vec b = (1;\,4;\,2)$. a) Mennyi $\vec a\cdot\vec b$? b) Mekkora a két vektor szöge?</p>
+<div class="check" data-answer="-3" data-tol="0.01" data-label="a)\ \vec a\cdot\vec b ="></div>
+<div class="check" data-answer="100.08" data-tol="0.2" data-unit="^\circ" data-label="b)\ \varphi ="></div>
+<details class="hint"><p>A szorzat negatív lesz – mit jelent ez a szögre nézve?</p></details>
+<details class="solution"><p>a) $\vec a\cdot\vec b = 3\cdot 1 + (-2)\cdot 4 + 1\cdot 2 = 3 - 8 + 2 = -3$.</p>
+<p>b) $|\vec a| = \sqrt{9 + 4 + 1} = \sqrt{14}$, $|\vec b| = \sqrt{1 + 16 + 4} = \sqrt{21}$, így</p>
+$$\begin{aligned} \cos\varphi &amp;= \frac{-3}{\sqrt{14}\cdot\sqrt{21}} = \frac{-3}{\sqrt{294}} \approx -0{,}175,\\ \varphi &amp;\approx 100{,}1^\circ . \end{aligned}$$
+<p>A negatív szorzat tompaszöget jelez; a szög csak kicsit nagyobb a derékszögnél, mert a szorzat abszolút értéke kicsi a nagyságok szorzatához ($\approx 17{,}1$) képest.</p></details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Munka a térben">
+<p>Egy drónra a szél $\vec F = (3;\,4;\,-2)\unit{N}$ állandó erővel hat, miközben a drón $\vec s = (5;\,-1;\,2)\unit{m}$-rel mozdul el. a) Mennyi munkát végez a szél ereje? b) Mekkora szöget zár be az erő az elmozdulással?</p>
+<div class="check" data-answer="7" data-tol="0.01" data-unit="\mathrm{J}" data-label="a)\ W ="></div>
+<div class="check" data-answer="76.27" data-tol="0.2" data-unit="^\circ" data-label="b)\ \alpha ="></div>
+<details class="hint"><p>$W = \vec F\cdot\vec s$, és $\cos\alpha = W/(|\vec F||\vec s|)$.</p></details>
+<details class="solution"><p>a) $W = (3\cdot 5 + 4\cdot(-1) + (-2)\cdot 2)\unit{J} = (15 - 4 - 4)\unit{J} = 7\unit{J}$.</p>
+<p>b) $|\vec F| = \sqrt{29}\unit{N} \approx 5{,}39\unit{N}$, $|\vec s| = \sqrt{30}\unit{m} \approx 5{,}48\unit{m}$, így $\cos\alpha = 7/\sqrt{870} \approx 0{,}237$, $\alpha \approx 76{,}3^\circ$. Az erő nagy része az elmozdulásra merőleges, ezért kicsi a munka a $|\vec F||\vec s| \approx 29{,}5\unit{J}$-hoz képest.</p></details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="2" data-title="Merőlegessé tenni">
+<p>Milyen $\lambda$ értéknél merőleges egymásra az $\vec a = (2;\,\lambda;\,1)$ és a $\vec b = (\lambda;\,3;\,-4)$ vektor?</p>
+<div class="check" data-answer="0.8" data-tol="0.01" data-label="\lambda ="></div>
+<details class="hint"><p>A merőlegesség feltétele $\vec a\cdot\vec b = 0$.</p></details>
+<details class="solution"><p>$\vec a\cdot\vec b = 2\lambda + 3\lambda - 4 = 5\lambda - 4 = 0$, ebből $\lambda = 0{,}8$. Ellenőrzés: $\vec a = (2;\,0{,}8;\,1)$, $\vec b = (0{,}8;\,3;\,-4)$, $\vec a\cdot\vec b = 1{,}6 + 2{,}4 - 4 = 0$. ✓</p></details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="2" data-title="Bázisvektorok szorzata">
+<p>Mivel egyenlő a $\vec k\times\vec j$ vektoriális szorzat?</p>
+<ul class="mc">
+<li data-why="Ez $\vec j\times\vec k$ – a sorrend felcserélése előjelet vált.">$\vec i$</li>
+<li data-correct>$-\vec i$</li>
+<li data-why="A $\vec k$ és a $\vec j$ merőleges, így a szorzat nagysága $1\cdot 1\cdot\sin 90^\circ = 1$, nem nulla. Nullvektor csak párhuzamos tényezőknél jön ki.">$\vec 0$</li>
+<li data-why="A szorzat merőleges $\vec k$-ra, tehát nem lehet $\vec k$ irányú.">$-\vec k$</li>
+</ul>
+<details class="hint"><p>Nézd meg a 6. ábrát: $\vec k \to \vec j$ a nyilakkal szemben halad.</p></details>
+<details class="solution"><p>$\vec j\times\vec k = \vec i$ (a nyilak irányában), ezért az antikommutativitás miatt $\vec k\times\vec j = -\vec i$.</p></details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="2" data-title="Értelmes-e a kifejezés?">
+<p>Az alábbiak közül melyik kifejezésnek <strong>nincs</strong> értelme (ha $\vec a$, $\vec b$, $\vec c$ vektorok)?</p>
+<ul class="mc">
+<li data-why="Az $\vec a\cdot\vec b$ szám, ezzel szorozzuk a $\vec c$ vektort: az eredmény egy $\vec c$-vel párhuzamos vektor.">$(\vec a\cdot\vec b)\,\vec c$</li>
+<li data-correct>$\vec a\times(\vec b\cdot\vec c)$</li>
+<li data-why="Ez a vegyes szorzat, egy szám.">$\vec a\cdot(\vec b\times\vec c)$</li>
+<li data-why="Két vektor vektoriális szorzata vektor, ezt szorozzuk vektoriálisan $\vec c$-vel – értelmes (bár nem egyenlő $\vec a\times(\vec b\times\vec c)$-vel).">$(\vec a\times\vec b)\times\vec c$</li>
+</ul>
+<details class="hint"><p>Minden szorzásnál nézd meg, szám vagy vektor áll-e a két oldalán.</p></details>
+<details class="solution"><p>A $\vec b\cdot\vec c$ szám, és vektoriális szorzatot csak két vektor között képezhetünk – vektor és szám „keresztszorzata” nincs értelmezve. A többi kifejezés értelmes: $(\vec a\cdot\vec b)\,\vec c$ vektor, $\vec a\cdot(\vec b\times\vec c)$ szám, $(\vec a\times\vec b)\times\vec c$ vektor.</p></details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="3" data-title="Vektoriális szorzat koordinátákkal">
+<p>Legyen $\vec a = (1;\,2;\,0)$ és $\vec b = (3;\,-1;\,2)$. a) Számítsd ki az $\vec a\times\vec b$ komponenseit! b) Mekkora a $\vec a$ és $\vec b$ által kifeszített háromszög területe?</p>
+<div class="check" data-answer="4" data-tol="0.01" data-label="a)\ (\vec a\times\vec b)_x ="></div>
+<div class="check" data-answer="-2" data-tol="0.01" data-label="(\vec a\times\vec b)_y ="></div>
+<div class="check" data-answer="-7" data-tol="0.01" data-label="(\vec a\times\vec b)_z ="></div>
+<div class="check" data-answer="4.153" data-tol="0.5%" data-label="b)\ T ="></div>
+<details class="hint"><p>$x$: $a_y b_z - a_z b_y$; $y$: $a_z b_x - a_x b_z$; $z$: $a_x b_y - a_y b_x$. A háromszög a paralelogramma fele.</p></details>
+<details class="solution"><p>a)</p>
+$$\begin{aligned}
+(\vec a\times\vec b)_x &amp;= 2\cdot 2 - 0\cdot(-1) = 4,\\
+(\vec a\times\vec b)_y &amp;= 0\cdot 3 - 1\cdot 2 = -2,\\
+(\vec a\times\vec b)_z &amp;= 1\cdot(-1) - 2\cdot 3 = -7.
+\end{aligned}$$
+<p>Ellenőrzés: $(4;\,-2;\,-7)\cdot(1;\,2;\,0) = 4 - 4 = 0$ és $(4;\,-2;\,-7)\cdot(3;\,-1;\,2) = 12 + 2 - 14 = 0$. ✓</p>
+<p>b) $|\vec a\times\vec b| = \sqrt{16 + 4 + 49} = \sqrt{69} \approx 8{,}31$, ez a paralelogramma területe; a háromszögé $T = \sqrt{69}/2 \approx 4{,}15$ területegység.</p></details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="3" data-title="Egy síkban vannak-e?">
+<p>Milyen $t$ értéknél esik egy síkba (közös kezdőpontból felrajzolva) az $\vec a = (1;\,2;\,3)$, a $\vec b = (2;\,t;\,1)$ és a $\vec c = (0;\,1;\,1)$ vektor?</p>
+<div class="check" data-answer="-1" data-tol="0.01" data-label="t ="></div>
+<details class="hint"><p>Egy síkban fekvő vektorok vegyes szorzata nulla.</p></details>
+<details class="solution"><p>$\vec b\times\vec c = (t\cdot 1 - 1\cdot 1;\ 1\cdot 0 - 2\cdot 1;\ 2\cdot 1 - t\cdot 0) = (t - 1;\,-2;\,2)$. A vegyes szorzat</p>
+$$\vec a\cdot(\vec b\times\vec c) = (t - 1) - 4 + 6 = t + 1 .$$
+<p>Ez akkor nulla, ha $t = -1$. Ellenőrzés: ekkor $\vec b = (2;\,-1;\,1)$, és ez valóban kifejezhető a másik kettővel: $2\vec a - 5\vec c = (2;\,4;\,6) - (0;\,5;\,5) = (2;\,-1;\,1)$. A $\vec b$ tehát az $\vec a$ és $\vec c$ síkjában fekszik. ✓</p></details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="3" data-title="Kétszeres vektoriális szorzat">
+<p>Legyen $\vec a = (1;\,1;\,0)$, $\vec b = (0;\,1;\,1)$ és $\vec c = (1;\,0;\,1)$. a) Számítsd ki az $\vec a\times(\vec b\times\vec c)$ vektort közvetlenül és a kifejtési szabállyal is! b) Egyenlő-e vele $(\vec a\times\vec b)\times\vec c$?</p>
+<div class="check" data-answer="-1" data-tol="0.01" data-label="a)\ x\text{ komponens:}"></div>
+<div class="check" data-answer="1" data-tol="0.01" data-label="y\text{ komponens:}"></div>
+<div class="check" data-answer="0" data-tol="0.01" data-label="z\text{ komponens:}"></div>
+<ul class="mc">
+<li data-why="Számold ki: $\vec a\times\vec b = (1;\,-1;\,1)$, és ezt szorozd $\vec c$-vel.">igen, a két vektor egyenlő</li>
+<li data-correct>nem, a két vektor különböző</li>
+</ul>
+<details class="hint"><p>Kifejtési szabály: $\vec b\,(\vec a\cdot\vec c) - \vec c\,(\vec a\cdot\vec b)$.</p></details>
+<details class="solution"><p>a) Közvetlenül: $\vec b\times\vec c = (1\cdot 1 - 1\cdot 0;\ 1\cdot 1 - 0\cdot 1;\ 0\cdot 0 - 1\cdot 1) = (1;\,1;\,-1)$. Ezt balról $\vec a = (1;\,1;\,0)$-val szorozva a komponensek:</p>
+$$\begin{aligned}
+x&amp;:\ 1\cdot(-1) - 0\cdot 1 = -1,\\
+y&amp;:\ 0\cdot 1 - 1\cdot(-1) = 1,\\
+z&amp;:\ 1\cdot 1 - 1\cdot 1 = 0,
+\end{aligned}$$
+<p>tehát $\vec a\times(\vec b\times\vec c) = (-1;\,1;\,0)$.</p>
+<p>Kifejtési szabállyal: $\vec a\cdot\vec c = 1$, $\vec a\cdot\vec b = 1$, így $\vec b - \vec c = (-1;\,1;\,0)$. ✓ (Sokkal gyorsabb!)</p>
+<p>b) $\vec a\times\vec b = (1\cdot 1 - 0\cdot 1;\ 0\cdot 0 - 1\cdot 1;\ 1\cdot 1 - 1\cdot 0) = (1;\,-1;\,1)$, és ezt jobbról $\vec c$-vel szorozva:</p>
+$$\begin{aligned}
+x&amp;:\ (-1)\cdot 1 - 1\cdot 0 = -1,\\
+y&amp;:\ 1\cdot 1 - 1\cdot 1 = 0,\\
+z&amp;:\ 1\cdot 0 - (-1)\cdot 1 = 1,
+\end{aligned}$$
+<p>tehát $(\vec a\times\vec b)\times\vec c = (-1;\,0;\,1)$. Ez más vektor: a zárójel helye számít. A kifejtési szabállyal is ellenőrizhetjük, ha előbb a tényezőket felcseréljük:</p>
+$$\begin{aligned}
+(\vec a\times\vec b)\times\vec c &amp;= -\,\vec c\times(\vec a\times\vec b)\\
+&amp;= -\bigl[\vec a\,(\vec c\cdot\vec b) - \vec b\,(\vec c\cdot\vec a)\bigr]\\
+&amp;= \vec b - \vec a = (-1;\,0;\,1).
+\end{aligned}$$</details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="3" data-title="Csavarkulcs" data-tag="kitekintés">
+<p>Egy csavar tengelye a $z$ tengely. A csavarkulcsot a tengelytől $\vec r = (0{,}3;\,0;\,0)\unit{m}$ helyvektorú pontban $\vec F = (0;\,40;\,-30)\unit{N}$ erővel húzzuk. a) Számítsd ki az $\vec M = \vec r\times\vec F$ forgatónyomaték-vektor komponenseit! b) Mekkora a nyomaték nagysága? Vesd össze az $M = F\cdot k$ képlettel!</p>
+<div class="check" data-answer="0" data-tol="0.01" data-unit="\unit{N\cdot m}" data-label="a)\ M_x ="></div>
+<div class="check" data-answer="9" data-tol="0.01" data-unit="\unit{N\cdot m}" data-label="M_y ="></div>
+<div class="check" data-answer="12" data-tol="0.01" data-unit="\unit{N\cdot m}" data-label="M_z ="></div>
+<div class="check" data-answer="15" data-tol="0.01" data-unit="\unit{N\cdot m}" data-label="b)\ |\vec M| ="></div>
+<details class="hint"><p>Koordinátás alak; $|\vec F| = 50\unit{N}$, és $\vec F\cdot\vec r = 0$.</p></details>
+<details class="solution"><p>a) $\vec M = (0\cdot(-30) - 0\cdot 40;\ 0\cdot 0 - 0{,}3\cdot(-30);\ 0{,}3\cdot 40 - 0\cdot 0)\unit{N\cdot m} = (0;\,9;\,12)\unit{N\cdot m}$.</p>
+<p>b) $|\vec M| = \sqrt{81 + 144}\unit{N\cdot m} = 15\unit{N\cdot m}$. Az erő merőleges $\vec r$-re ($\vec F\cdot\vec r = 0$), ezért az erőkar a teljes $0{,}3\unit{m}$, és $F\cdot k = 50\unit{N}\cdot 0{,}3\unit{m} = 15\unit{N\cdot m}$ – egyezik. A csavart azonban csak az $M_z = 12\unit{N\cdot m}$ komponens forgatja; az $M_y$ komponens a tengelyt próbálja kibillenteni (a $-30\unit{N}$-os $z$ irányú erőkomponens hajlítja a csavart).</p></details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="3" data-title="Elektron mágneses mezőben" data-tag="kitekintés">
+<p>Egy elektron az $x$ tengely pozitív irányában halad, a mágneses indukció a $z$ tengely pozitív irányába mutat. Az $\vec F = q\,\vec v\times\vec B$ képlet alapján merre mutat az elektronra ható mágneses erő? (Az elektron töltése $q = -e$.)</p>
+<ul class="mc">
+<li data-why="Ez pozitív töltésre volna igaz: $\vec i\times\vec k = -\vec j$. A negatív töltés megfordítja.">a $-y$ irányba</li>
+<li data-correct>a $+y$ irányba</li>
+<li data-why="Az erő merőleges a mágneses indukcióra, tehát nem lehet $z$ irányú.">a $+z$ irányba</li>
+<li data-why="Az erő merőleges a sebességre, tehát nem lehet $x$ irányú.">a $-x$ irányba</li>
+</ul>
+<details class="hint"><p>$\vec v\times\vec B = vB\,(\vec i\times\vec k)$. Mennyi $\vec i\times\vec k$?</p></details>
+<details class="solution"><p>$\vec i\times\vec k = -(\vec k\times\vec i) = -\vec j$, így $\vec v\times\vec B = -vB\,\vec j$, és $\vec F = (-e)(-vB\,\vec j) = evB\,\vec j$: az erő a $+y$ irányba mutat. A két mínuszjel kioltja egymást – ezért kell a képletben a töltés előjelével számolni.</p></details>
+</div>
+
+<div class="exercise" data-key="13" data-difficulty="4" data-title="Gúla a koordinátatengelyeken">
+<p>Az $A(1;\,0;\,0)$, $B(0;\,2;\,0)$, $C(0;\,0;\,3)$ pontok és az origó egy háromoldalú gúlát (tetraédert) határoznak meg (a hosszak méterben). a) Mekkora az $ABC$ háromszög területe? b) Mekkora a gúla térfogata? c) Milyen messze van az origó az $ABC$ síktól?</p>
+<div class="check" data-answer="3.5" data-tol="0.5%" data-unit="\mathrm{m^2}" data-label="a)\ T ="></div>
+<div class="check" data-answer="1" data-tol="0.5%" data-unit="\mathrm{m^3}" data-label="b)\ V ="></div>
+<div class="check" data-answer="0.857" data-tol="0.5%" data-unit="\mathrm{m}" data-label="c)\ d ="></div>
+<details class="hint"><p>a) $\overrightarrow{AB}\times\overrightarrow{AC}$. b) A <a href="../L2/L2-mat-04-geometria-hasonlosag-testek.html">gúla térfogata</a> $\tfrac13\cdot$ alapterület $\cdot$ magasság; az alap fele a paralelogrammának – hányad része tehát a gúla a paralelepipedonnak? c) Írd fel a térfogatot az $ABC$ lappal mint alaplappal.</p></details>
+<details class="solution"><p>a) $\overrightarrow{AB} = (-1;\,2;\,0)$, $\overrightarrow{AC} = (-1;\,0;\,3)$, a szorzatuk $(2\cdot 3 - 0\cdot 0;\ 0\cdot(-1) - (-1)\cdot 3;\ (-1)\cdot 0 - 2\cdot(-1)) = (6;\,3;\,2)$, nagysága $\sqrt{36 + 9 + 4} = 7$. A háromszög területe $T = 3{,}5\unit{m^2}$.</p>
+<p>b) A gúla alapja (például az $OAB$ háromszög) a paralelogramma fele, a térfogata alapterület·magasság harmada, így a gúla a három élvektor által kifeszített paralelepipedon $\tfrac12\cdot\tfrac13 = \tfrac16$ része. A vegyes szorzat: $\overrightarrow{OA}\cdot(\overrightarrow{OB}\times\overrightarrow{OC}) = (1;\,0;\,0)\cdot(6;\,0;\,0) = 6$, tehát $V = 6/6 = 1\unit{m^3}$. (Ellenőrzés: derékszögű „sarok”, $V = \tfrac13\cdot\tfrac{1\cdot 2}{2}\cdot 3 = 1$.)</p>
+<p>c) Az $ABC$ lapot alapnak véve $V = \tfrac13\,T\,d$, így $d = 3V/T = 3/3{,}5 = 6/7 \approx 0{,}857\unit{m}$. Mellékesen a $(6;\,3;\,2)$ a sík normálvektora, és az origóból a síkra bocsátott merőleges talppontja e vektor irányában van.</p></details>
+</div>
+
+<div class="exercise" data-key="14" data-difficulty="4" data-title="Centripetális gyorsulás vektorokkal">
+<p>Emlékeztető: az <a href="../L2/L2-mech-08-korozgas-kinematika.html">egyenletes körmozgásnál</a> a szögsebesség $\omega = \Delta\varphi/\Delta t$ (radián per másodperc), az $r$ sugarú körpályán a kerületi sebesség $v = \omega r$, a gyorsulás $a_\text{cp} = \omega^2 r$ nagyságú, és a kör középpontja felé mutat.</p>
+<p>Egy merev test a $z$ tengely körül forog $\omega = 2\unit{rad/s}$ szögsebességgel. Vezessük be a <strong>szögsebesség-vektort</strong>: $\vec\omega$ a forgástengely irányába mutat, nagysága $\omega$, és iránya olyan, hogy a jobb kéz behajlított ujjai a forgás irányába mutatnak, amikor a hüvelykujj $\vec\omega$ irányába. Most $\vec\omega = (0;\,0;\,2)\unit{1/s}$. A test egy pontjának helyvektora (a tengely egy pontjából, az origóból mérve) $\vec r = (0{,}3;\,0{,}4;\,1{,}2)\unit{m}$.</p>
+<p>a) Mutasd meg, hogy $\vec v = \vec\omega\times\vec r$ nagysága megegyezik a <a href="../L2/L2-mech-08-korozgas-kinematika.html">körmozgásból</a> ismert $v = \omega R$ értékkel, ahol $R$ a pont távolsága a tengelytől! Mekkora $v$? b) Számítsd ki az $\vec a = \vec\omega\times(\vec\omega\times\vec r)$ vektort a kifejtési szabállyal! Mekkora a nagysága, és merre mutat?</p>
+<div class="check" data-answer="1" data-tol="0.5%" data-unit="\mathrm{m/s}" data-label="a)\ v ="></div>
+<div class="check" data-answer="2" data-tol="0.5%" data-unit="\mathrm{m/s^2}" data-label="b)\ |\vec a| ="></div>
+<details class="hint"><p>a) $|\vec\omega\times\vec r| = \omega\,|\vec r|\sin\theta$, és $|\vec r|\sin\theta$ éppen a tengelytől mért távolság. b) $\vec\omega\,(\vec\omega\cdot\vec r) - \vec r\,(\vec\omega\cdot\vec\omega)$.</p></details>
+<details class="solution"><p>a) Ha $\theta$ az $\vec r$ és a tengely szöge, akkor a pont tengelytől mért távolsága $R = |\vec r|\sin\theta$, így $|\vec\omega\times\vec r| = \omega|\vec r|\sin\theta = \omega R$. Az irány merőleges a tengelyre és $\vec r$-re is: érintője a pont körpályájának, a forgás irányában. Koordinátákkal:</p>
+$$\begin{aligned}
+v_x &amp;= 0\cdot 1{,}2 - 2\cdot 0{,}4 = -0{,}8,\\
+v_y &amp;= 2\cdot 0{,}3 - 0\cdot 1{,}2 = 0{,}6,\\
+v_z &amp;= 0\cdot 0{,}4 - 0\cdot 0{,}3 = 0
+\end{aligned}$$
+<p>(m/s-ban), tehát $\vec v = (-0{,}8;\,0{,}6;\,0)\unit{m/s}$, nagysága $1\unit{m/s}$. Valóban $R = \sqrt{0{,}3^2 + 0{,}4^2}\unit{m} = 0{,}5\unit{m}$ és $\omega R = 1\unit{m/s}$.</p>
+<p>b) $\vec\omega\cdot\vec r = 2\cdot 1{,}2 = 2{,}4\unit{m/s}$ és $\vec\omega\cdot\vec\omega = \omega^2 = 4\unit{1/s^2}$, így</p>
+$$\begin{aligned}
+\vec a &amp;= \vec\omega\,(\vec\omega\cdot\vec r) - \omega^2\,\vec r\\
+&amp;= (0;\,0;\,4{,}8) - (1{,}2;\,1{,}6;\,4{,}8)\\
+&amp;= (-1{,}2;\,-1{,}6;\,0)\unit{m/s^2}.
+\end{aligned}$$
+<p>Nagysága $2\unit{m/s^2} = \omega^2 R$, és $\vec a = -\omega^2\,(0{,}3;\,0{,}4;\,0)$: a pontból vízszintesen a tengely felé mutat (9. ábra). Általában is: az $\vec r$-t felbontva a tengellyel párhuzamos $\vec r_\parallel$ és rá merőleges $\vec r_\perp$ részre, $\vec\omega\,(\vec\omega\cdot\vec r) = \omega^2\vec r_\parallel$, így $\vec\omega\times(\vec\omega\times\vec r) = -\omega^2\,\vec r_\perp$ – ez a befelé mutató centripetális gyorsulás. A forgó testek gyorsulását és a forgó vonatkoztatási rendszereket a későbbi leckékben ezzel a képlettel tárgyaljuk.</p>
+<figure class="fig" id="f-centr"><figcaption>9. ábra. A $z$ tengely körül forgó test egy pontja (a tengelytől $R = 0{,}5\unit{m}$-re). A $\vec\omega$ (zöld) a tengelyen felfelé mutat; a pont körpályája szaggatott. A $\vec v = \vec\omega\times\vec r$ (kék) érintőirányú, az $\vec a = \vec\omega\times(\vec\omega\times\vec r)$ (narancs) a tengely felé mutat.</figcaption></figure>
+<script>
+Fig.make('#f-centr', { x: [-2.3, 3.4], y: [-0.8, 4.5], width: 440, alt: 'Forgó test pontjának sebessége és gyorsulása' }, f => {
+  const V = Fig.V, P = T3.view(8, 32), O = [0, 0, 0], k = 3.2;
+  const r = [0.3 * k, 0.4 * k, 2.4], C = [0, 0, r[2]];
+  f.line(P([0, 0, -0.5]), P([0, 0, 4.9]), { color: 'muted', width: 1.2, dash: '6 4' });
+  T3.arc(f, P, C, [1, 0, 0], [0, 1, 0], 0.5 * k, 0, 360, { color: 'muted', width: 1.3, dash: '5 4' });
+  f.arrow(P(O), P([0, 0, 1.5]), { color: 'green', width: 3.4 });
+  f.text(P([0, 0, 0.9]), '\\vec\\omega', { anchor: 'w', color: 'green', size: 18 });
+  f.arrow(P(O), P(r), { color: 'fg', width: 2 });
+  f.text(P(T3.mul(r, 0.45)), '\\vec r', { anchor: 'e', size: 17 });
+  f.line(P(C), P(r), { color: 'muted', width: 1.2 });
+  f.point(P(C), { r: 2.5, color: 'muted' });
+  const v = [-0.8, 0.6, 0], acc = [-1.2, -1.6, 0];
+  const vt = T3.add(r, T3.mul(v, 1.9)), at = T3.add(r, T3.mul(acc, 0.5));
+  f.arrow(P(r), P(vt), { color: 'blue', width: 3 });
+  f.text(P(vt), '\\vec v', { anchor: 'e', color: 'blue', size: 18 });
+  f.arrow(P(r), P(at), { color: 'orange', width: 3 });
+  f.text(P(at), '\\vec a', { anchor: 'n', color: 'orange', size: 18, bg: true });
+  f.text(P(T3.mul(T3.add(C, r), 0.5)), 'R', { anchor: 's', size: 15, color: 'muted', offset: 9 });
+  f.point(P(r), { r: 4 });
+  f.point(P(O), { r: 3 });
+});
+</script></details>
+</div>
+
+<div class="exercise" data-key="15" data-difficulty="4" data-title="Terület és szög egy azonossága">
+<p>a) Mutasd meg, hogy bármely két vektorra $|\vec a\times\vec b|^2 + (\vec a\cdot\vec b)^2 = |\vec a|^2|\vec b|^2$. b) Ennek alapján – a vektoriális szorzat kiszámítása nélkül – mennyi $|\vec a\times\vec b|^2$, ha $\vec a = (1;\,2;\,0)$ és $\vec b = (3;\,-1;\,2)$? Vesd össze a 8. feladattal!</p>
+<div class="check" data-answer="69" data-tol="0.01" data-label="b)\ |\vec a\times\vec b|^2 ="></div>
+<details class="hint"><p>a) Írd fel mindkét szorzatot a nagyságokkal és a szöggel, és használd a $\sin^2\varphi + \cos^2\varphi = 1$ összefüggést.</p></details>
+<details class="solution"><p>a) $|\vec a\times\vec b|^2 + (\vec a\cdot\vec b)^2 = |\vec a|^2|\vec b|^2\sin^2\varphi + |\vec a|^2|\vec b|^2\cos^2\varphi = |\vec a|^2|\vec b|^2$, mert $\sin^2\varphi + \cos^2\varphi = 1$.</p>
+<p>b) $|\vec a|^2 = 5$, $|\vec b|^2 = 14$, $\vec a\cdot\vec b = 3 - 2 + 0 = 1$, így $|\vec a\times\vec b|^2 = 5\cdot 14 - 1^2 = 69$. A 8. feladatban valóban $|(4;\,-2;\,-7)|^2 = 16 + 4 + 49 = 69$. Az azonosság tehát jó ellenőrzés: a kiszámolt vektoriális szorzat hossza megfelel-e a skaláris szorzatból várhatónak.</p></details>
+</div>
+
+<div class="exercise" data-key="16" data-difficulty="5" data-title="Kitérő egyenesek a kockában">
+<p>Egy $6\unit{cm}$ élű kocka egyik testátlója és egy lapátlója kitérő egyenesek (nem metszik egymást, és nem párhuzamosak). Helyezzük a kockát úgy, hogy egyik csúcsa az origóba kerüljön, élei a tengelyekre essenek, és legyen az élhossz az egység. A testátló az origón át $\vec u_1 = (1;\,1;\,1)$ irányú; a lapátló az $(1;\,0;\,0)$ ponton át $\vec u_2 = (-1;\,1;\,0)$ irányú. Mekkora a két egyenes távolsága centiméterben?</p>
+<div class="check" data-answer="2.449" data-tol="0.5%" data-unit="\mathrm{cm}" data-label="d ="></div>
+<details class="hint"><p>A két egyenest összekötő legrövidebb szakasz mindkét egyenesre merőleges, tehát $\vec n = \vec u_1\times\vec u_2$ irányú. A távolság bármely, a két egyenest összekötő vektor vetülete $\vec n$ irányára.</p></details>
+<details class="solution"><p>A közös merőleges iránya:</p>
+$$\begin{aligned}
+n_x &amp;= 1\cdot 0 - 1\cdot 1 = -1,\\
+n_y &amp;= 1\cdot(-1) - 1\cdot 0 = -1,\\
+n_z &amp;= 1\cdot 1 - 1\cdot(-1) = 2,
+\end{aligned}$$
+<p>tehát $\vec n = \vec u_1\times\vec u_2 = (-1;\,-1;\,2)$, és $|\vec n| = \sqrt6$. Ellenőrzés: $\vec n\cdot\vec u_1 = -1 - 1 + 2 = 0$, $\vec n\cdot\vec u_2 = 1 - 1 + 0 = 0$. ✓</p>
+<p>Egy összekötő vektor: az első egyenes origójától a második egyenes $(1;\,0;\,0)$ pontjáig, $\vec w = (1;\,0;\,0)$. Ha a közös merőleges két végpontja $X$ és $Y$, akkor $\vec w$ felbontható: az egyik egyenes mentén $X$-ig, onnan $\overrightarrow{XY}$, végül a másik egyenes mentén. Az egyenesek irányára merőleges $\vec n$-re vetítve csak az $\overrightarrow{XY}$ marad meg, így</p>
+$$d = \frac{|\vec w\cdot\vec n|}{|\vec n|} = \frac{|-1|}{\sqrt6} \approx 0{,}408\ \text{él}.$$
+<p>A $6\unit{cm}$-es kockában $d = 6/\sqrt6\unit{cm} = \sqrt6\unit{cm} \approx 2{,}45\unit{cm}$. Figyeld meg, hogy a számláló a $\vec w\cdot(\vec u_1\times\vec u_2)$ vegyes szorzat: ha ez nulla, a két egyenes egy síkban van (metszik egymást vagy párhuzamosak).</p>
+<p>A közös merőleges talppontjai is kijönnek: a testátló $\tfrac13$-ánál lévő $X(\tfrac13;\,\tfrac13;\,\tfrac13)$ és a lapátló felezőpontja, $Y(\tfrac12;\,\tfrac12;\,0)$. Valóban $\overrightarrow{XY} = (\tfrac16;\,\tfrac16;\,-\tfrac13) = -\tfrac16\,\vec n$, hossza $\sqrt6/6 \approx 0{,}408$ él (10. ábra).</p>
+<figure class="fig" id="f-kocka"><figcaption>10. ábra. Az egységnyi élű kocka (a takart élek szaggatottak). A testátló (kék) az origón át $\vec u_1 = (1;\,1;\,1)$ irányú, a kitérő lapátló (piros) az alaplapon fekszik, $\vec u_2 = (-1;\,1;\,0)$ irányú. A $\vec w$ (narancs) összeköti a két egyenest; a közös merőleges $XY$ szakasz (zöld) $\vec n = \vec u_1\times\vec u_2$ irányú, hossza a keresett $d$.</figcaption></figure>
+<script>
+Fig.make('#f-kocka', { x: [-1.7, 4.9], y: [-1.6, 3.4], width: 440, alt: 'Testátló és kitérő lapátló a kockában' }, f => {
+  const P0 = T3.view(-30, 20), L = 2.6, P = v => P0(T3.mul(v, L));
+  const Vx = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]];
+  const edges = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
+  // a nézőtől legtávolabbi csúcsba futó élek takartak
+  const far = Vx.reduce((m, v, i) => T3.dot(v, P0.eye) < T3.dot(Vx[m], P0.eye) ? i : m, 0);
+  for (const [i, j] of edges) {
+    const hidden = i === far || j === far;
+    f.line(P(Vx[i]), P(Vx[j]), { color: 'fg', width: hidden ? 1 : 1.4, dash: hidden ? '4 3' : null, opacity: hidden ? 0.6 : 0.85 });
+  }
+  const X = [1 / 3, 1 / 3, 1 / 3], Y = [0.5, 0.5, 0];
+  f.line(P([0, 0, 0]), P([1, 1, 1]), { color: 'blue', width: 3 });
+  f.line(P([1, 0, 0]), P([0, 1, 0]), { color: 'red', width: 3 });
+  f.arrow(P([0, 0, 0]), P([1, 0, 0]), { color: 'orange', width: 2.4 });
+  f.line(P(X), P(Y), { color: 'green', width: 3 });
+  f.point(P(X), { r: 3, color: 'green' }); f.point(P(Y), { r: 3, color: 'green' });
+  f.text(P(X), 'X', { anchor: 'nw', size: 15, color: 'green', bg: true });
+  f.text(P(Y), 'Y', { anchor: 'se', size: 15, color: 'green', bg: true });
+  f.text(P(T3.mul(T3.add(X, Y), 0.5)), 'd', { anchor: 'e', size: 15, color: 'green', bg: true });
+  f.text(P([1, 1, 1]), '\\vec u_1', { anchor: 'n', size: 16, color: 'blue', bg: true });
+  f.text(P([0.75, 0.25, 0]), '\\vec u_2', { anchor: 'se', size: 16, color: 'red', bg: true });
+  f.text(P([0.55, 0, 0]), '\\vec w', { anchor: 'sw', size: 16, color: 'orange', bg: true });
+  f.point(P([0, 0, 0]), { r: 3 });
+  f.text(P([0, 0, 0]), 'O', { anchor: 'n', size: 15, bg: true });
+  f.text(P([1, 0, 0]), '(1;\\,0;\\,0)', { anchor: 's', size: 14, color: 'muted' });
+  f.text(P([0, 1, 0]), '(0;\\,1;\\,0)', { anchor: 'ne', size: 14, color: 'muted', bg: true });
+});
+</script></details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

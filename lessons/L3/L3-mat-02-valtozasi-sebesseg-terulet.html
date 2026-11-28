@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Változási sebesség és görbe alatti terület szemléletesen</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös mozgás a 2–3. és a 7–8. ábrához: x(t) = t³/3 − 2t² + 3t + 1 (méter, másodperc),
+// sebessége v(t) = t² − 4t + 3, a 0 és t közötti elmozdulás S(t) = x(t) − 1.
+window.MOZ = {
+  x: t => t * t * t / 3 - 2 * t * t + 3 * t + 1,
+  v: t => t * t - 4 * t + 3,
+  S: t => t * t * t / 3 - 2 * t * t + 3 * t,
+  // érintőszakasz a P pontban k meredekséggel, félhossza L px (eltérő x/y léptéknél is),
+  // a box = [t0, t1, y0, y1] rajzterületre vágva
+  tangent: (f, P, k, L, o, box) => {
+    const h = L / Math.hypot(f.s, k * f.sy);
+    let lo = Math.max(-h, box[0] - P[0]), hi = Math.min(h, box[1] - P[0]);
+    if (Math.abs(k) > 1e-9) {
+      const a = (box[2] - P[1]) / k, b = (box[3] - P[1]) / k;
+      lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b));
+    }
+    if (hi > lo) f.line([P[0] + lo, P[1] + k * lo], [P[0] + hi, P[1] + k * hi], o);
+  }
+};
+</script>
+</head>
+<body data-lesson="L3-mat-02-valtozasi-sebesseg-terulet">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Két kérdés: milyen gyorsan, és mennyi?</h2>
+<p>Az autó műszerfalán két számláló dolgozik egymás mellett. A <strong>sebességmérő</strong> azt mutatja, <em>milyen gyorsan</em> változik az autó helye éppen most. A <strong>kilométer-számláló</strong> azt, hogy <em>mennyi</em> utat gyűjtött össze az autó az út során. A két kijelző nem független: ha egész úton figyelnéd a sebességmérőt, a kilométer-számláló nélkül is ki tudnád számolni a megtett utat – és fordítva, a kilométer-számláló két közeli leolvasásából megkapnád a sebességet.</p>
+<p>Ez a két kérdés a fizika szinte minden területén előkerül:</p>
+<ul>
+  <li><strong>Milyen gyorsan változik valami egy adott pillanatban?</strong> Pillanatnyi sebesség, gyorsulás, áramerősség, teljesítmény, egy tea hűlésének üteme.</li>
+  <li><strong>Mennyi gyűlik össze, ha a változás üteme közben változik?</strong> Az út változó sebességnél, a töltés változó áramnál, a munka változó erőnél.</li>
+</ul>
+<p>Egyenletes változásnál mindkét kérdés egyszerű: a grafikon egyenes, az ütem a <a href="../L2/L2-mat-02-linearis-fuggveny-egyenletrendszer.html">meredekség</a>, az összegyűlt mennyiség egy téglalap vagy trapéz területe. Ebben a leckében megtanulod, mit kezdjünk a <strong>görbe</strong> grafikonokkal: az első kérdésre az <strong>érintő meredeksége</strong>, a másodikra a <strong>keskeny csíkokra bontott terület</strong> a válasz. A végén kiderül, hogy a két művelet egymás megfordítása.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Átlagos változási sebesség: a húr meredeksége</h2>
+<p>Legyen $y$ valamilyen mennyiség, amely egy másik mennyiségtől, $x$-től függ. (A mozgástanban a független mennyiség általában az idő, $t$, a függő pedig például az $x$ hely: ott $y$ szerepét $x$, $x$ szerepét $t$ játssza.) Ha $x$ az $x_1$ értékről $x_2$-re nő, $y$ pedig $y_1$-ről $y_2$-re változik, akkor a változás „üteme” ezen a szakaszon:</p>
+
+<div class="box def" data-title="Átlagos változási sebesség">
+<p>Az $y$ mennyiség átlagos változási sebessége az $[x_1;\ x_2]$ szakaszon</p>
+$$\frac{\Delta y}{\Delta x} = \frac{y_2 - y_1}{x_2 - x_1}.$$
+<p>Mértékegysége: $y$ egysége osztva $x$ egységével. A grafikonon ez a két pontot összekötő szakasz, a <strong>húr</strong> meredeksége.</p>
+</div>
+
+<p>Néhány példa: egy test helykoordinátájának átlagos változási sebessége az idő szerint az <a href="../L2/L2-mech-01-egyenes-vonalu-mozgas.html">átlagsebesség</a> ($\mathrm{m/s}$); a sebességé az átlagos gyorsulás ($\mathrm{m/s^2}$); egy hűlő tea hőmérsékletéé például $-3\,{}^\circ\mathrm{C/min}$ (a negatív előjel csökkenést jelent). Nem csak idő szerinti változás létezik: a hegyi út magasságának változási sebessége a vízszintes távolság szerint az út lejtése, a rugó erejének változási sebessége a megnyúlás szerint a <a href="../L2/L2-mech-06-erotorvenyek-newton-3.html">rugóállandó</a> ($\mathrm{N/m}$).</p>
+<p>Ha a grafikon egyenes, minden húr meredeksége ugyanannyi – ezért mondhattuk az egyenletes mozgásnál, hogy a sebesség „a” meredekség. Görbe grafikonnál viszont a húr meredeksége attól függ, melyik szakaszt nézzük.</p>
+
+<div class="box example" data-title="Húrok az x = t² parabolán">
+<p>Egy test álló helyzetből indulva egyenletesen gyorsul; a helye $x = t^2$ ($x$ méterben, $t$ másodpercben – a <a href="../L2/L2-mech-02-egyenletesen-gyorsulo-mozgas.html">képlet</a> szerint ez $a = 2\unit{m/s^2}$). Mekkora az átlagsebesség a $[1\unit{s};\ 1\unit{s} + \Delta t]$ időtartamra, ha $\Delta t = 1\unit{s}$, $0{,}1\unit{s}$, $0{,}01\unit{s}$, $0{,}001\unit{s}$?</p>
+<p><strong>Megoldás.</strong> $\Delta t = 1\unit{s}$-nál: $\dfrac{2^2 - 1^2}{1} = 3\unit{m/s}$. $\Delta t = 0{,}1\unit{s}$-nál: $\dfrac{1{,}21 - 1}{0{,}1} = 2{,}1\unit{m/s}$. A többit ugyanígy számolva:</p>
+<table class="compact">
+<tr><th>$\Delta t$ (s)</th><th>$1$</th><th>$0{,}1$</th><th>$0{,}01$</th><th>$0{,}001$</th></tr>
+<tr><td>$\Delta x/\Delta t$ (m/s)</td><td>$3$</td><td>$2{,}1$</td><td>$2{,}01$</td><td>$2{,}001$</td></tr>
+</table>
+<p>Az átlagsebesség egyre közelebb kerül a $2\unit{m/s}$-hoz. Ezt az értéket fogjuk a $t = 1\unit{s}$ pillanatbeli sebességnek nevezni.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Pillanatnyi változási sebesség: az érintő</h2>
+
+<h3>Húrokból érintő</h3>
+<p>A <a href="../L2/L2-mech-02-egyenletesen-gyorsulo-mozgas.html">egyenletesen változó mozgásról szóló leckében</a> már láttuk az ötletet: ha a húr egyik végpontját, $P$-t rögzítjük, a másikat, $Q$-t pedig egyre közelebb visszük hozzá, a húrok egy határhelyzetbe fordulnak be. Ez a határhelyzetű egyenes a görbe <strong>érintője</strong> a $P$ pontban. Az 1. ábrán ezt kipróbálhatod.</p>
+
+<figure class="fig" id="f-hur"><figcaption>1. ábra. Az $x = t^2$ hely–idő grafikon (méterben, másodpercben). A zöld húr a $[t_0;\ t_0 + \Delta t]$ időtartam átlagsebességét mutatja. Csökkentsd $\Delta t$-t: a húr a narancs szaggatott érintőhöz simul, a meredeksége $2t_0$-hoz közelít. A $t_0$ csúszkával a pontot is mozgathatod.</figcaption></figure>
+<script>
+Fig.make('#f-hur', { x: [-0.75, 4.75], y: [-1.7, 17.6], width: 520, height: 400, alt: 'Az x = t² parabola, egy húr és az érintő a t0 pontban',
+  params: { t0: { min: 0.5, max: 2.5, value: 1, step: 0.5, label: 't_0', unit: 's', format: v => Fig.huText(v, 1) },
+            dt: { min: 0.05, max: 1.5, value: 1.5, step: 0.05, label: '\\Delta t', unit: 's', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const x = t => t * t, t0 = p.t0, dt = Math.round(p.dt * 100) / 100, t1 = t0 + dt;
+  const P = [t0, x(t0)], Q = [t1, x(t1)], m = (x(t1) - x(t0)) / dt, mt = 2 * t0, YM = 17;
+  f.axes({ xticks: 1, yticks: 2, grid: true, xrange: [0, 4.35], yrange: [0, YM], xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: 'x\\,(\\mathrm{m})' });
+  // egyenes a P ponton át k meredekséggel, a rajzterületre vágva
+  const seg = (A, k, ta, tb, o) => {
+    const lo = Math.max(ta, A[0] - A[1] / k, 0), hi = Math.min(tb, A[0] + (YM - A[1]) / k);
+    if (hi > lo) f.line([lo, A[1] + k * (lo - A[0])], [hi, A[1] + k * (hi - A[0])], o);
+  };
+  f.plot(x, { domain: [0, 4.1], color: 'blue', width: 2.6 });
+  seg(P, mt, t0 - 1.3, t0 + 1.3, { color: 'orange', width: 2, dash: '6 4' });
+  seg(P, m, t0 - 0.5, t1 + 0.5, { color: 'green', width: 2.2 });
+  if (dt >= 0.4) {
+    f.polyline([P, [t1, x(t0)], Q], { color: 'green', width: 1.2, dash: '4 3' });
+    // ha P alacsonyan van, a Δt a befogó fölé kerül, oda, ahol az érintő már elég magasan halad
+    // (különben a felirat háttere eltakarná); ha ott nem fér el a befogón, elmarad
+    const lo = x(t0) < 2, xc = lo ? Math.max((t0 + t1) / 2, t0 + 0.5 / t0 + 0.25) : (t0 + t1) / 2;
+    if (!lo || xc + 0.25 <= t1) f.text([xc, x(t0)], '\\Delta t', { anchor: lo ? 'n' : 's', size: 14, color: 'green', bg: true });
+    f.text([t1, (x(t0) + x(t1)) / 2], '\\Delta x', { anchor: 'e', size: 14, color: 'green', bg: true });
+  }
+  f.point(P, { color: 'red', r: 5 });
+  f.point(Q, { color: 'green', r: 4.5 });
+  f.text([0.4, 16.0], '\\text{húr: } \\Delta x/\\Delta t = ' + Fig.hu(m, 2) + '\\,\\mathrm{m/s}', { anchor: 'e', size: 15, color: 'green', bg: true });
+  f.text([0.4, 14.0], '\\text{érintő: } 2t_0 = ' + Fig.hu(mt, 1) + '\\,\\mathrm{m/s}', { anchor: 'e', size: 15, color: 'orange', bg: true });
+});
+</script>
+
+<div class="box def" data-title="Pillanatnyi változási sebesség">
+<p>Az $y$ mennyiség pillanatnyi változási sebessége az $x_0$ helyen az a szám, amelyhez a $\dfrac{\Delta y}{\Delta x}$ átlagos változási sebesség közelít, ha a $\Delta x$ szakaszhosszt egyre kisebbre vesszük ($\Delta x \to 0$, olvasd: „$\Delta x$ tart a nullához”). Ezt a számot a hányados <strong>határértékének</strong> nevezzük.</p>
+<p>A grafikonon ez a görbe $x_0$-beli <strong>érintőjének meredeksége</strong>. Az érintő az egyre rövidebb húrok határhelyzete.</p>
+</div>
+<p>A fizikában a legfontosabb példa a <a href="../L1/L1-mech-03-valtozo-mozgas.html">pillanatnyi sebesség</a>:</p>
+$$v = \frac{\Delta x}{\Delta t}, \quad\text{ahol}\quad \Delta t \to 0 .$$
+<p>Ugyanígy a pillanatnyi gyorsulás a $\Delta v/\Delta t$, a pillanatnyi áramerősség a <a href="../L2/L2-elek-04-egyenaramu-halozatok.html">$\Delta Q/\Delta t$</a>, a pillanatnyi teljesítmény a $\Delta W/\Delta t$ hányados határértéke, ha $\Delta t \to 0$.</p>
+
+<div class="box warn"><p><strong>„$\Delta t \to 0$” nem azt jelenti, hogy $\Delta t = 0$.</strong> Ha $\Delta t = 0$-t írnánk be, $\frac{0}{0}$ értelmetlen kifejezést kapnánk. A pillanatnyi sebességnél a hányadost $\Delta t \ne 0$-ra kiszámoljuk, egyszerűsítjük, és utána nézzük meg, milyen értékhez közelít, ha $\Delta t$ egyre kisebb. A következő pontban pontosan így járunk el.</p></div>
+
+<h3>Az x = t² érintőjének meredeksége számolva</h3>
+<p>A táblázat és az ábra azt sugallja, hogy az $x = t^2$ grafikon érintőjének meredeksége a $t$ pontban $2t$. Számoljuk ki általánosan! A húr a $[t;\ t + \Delta t]$ szakaszon (a <a href="../L2/L2-mat-03-masodfoku-fuggveny.html">kéttagú összeg négyzetével</a>):</p>
+$$\begin{aligned}
+\frac{\Delta x}{\Delta t} &amp;= \frac{(t + \Delta t)^2 - t^2}{\Delta t} \\
+&amp;= \frac{t^2 + 2t\,\Delta t + \Delta t^2 - t^2}{\Delta t} \\
+&amp;= 2t + \Delta t .
+\end{aligned}$$
+<p>(Itt $\Delta t^2$ a $(\Delta t)^2$ rövidítése.) Az egyszerűsítés $\Delta t \ne 0$ mellett jogos. Ha most $\Delta t$ egyre kisebb, a $2t + \Delta t$ kifejezés $2t$-hez közelít. Ez egybevág a táblázattal: $t = 1\unit{s}$-nál a húrmeredekség $2 + \Delta t$, azaz $3$; $2{,}1$; $2{,}01$; $2{,}001$.</p>
+
+<div class="box law" data-title="Az x = t² érintőjének meredeksége">
+<p>Az $x = t^2$ grafikon érintőjének meredeksége a $t$ pontban $2t$. Általánosabban, az $x = A t^2 + B t + C$ parabola érintőjének meredeksége a $t$ pontban</p>
+$$2A\,t + B .$$
+</div>
+<p>Az általános alakot ugyanígy kapjuk: a húr meredeksége $\dfrac{A(2t\,\Delta t + \Delta t^2) + B\,\Delta t}{\Delta t} = 2At + B + A\,\Delta t$, ami $2At + B$-hez közelít. A $C$ állandó kiesik: a grafikon függőleges eltolása a meredekséget nem változtatja meg.</p>
+<p><strong>Ellenőrzés a mozgástanból.</strong> Egyenletesen változó mozgásnál $x = x_0 + v_0 t + \frac{a}{2}t^2$, vagyis $A = \frac{a}{2}$, $B = v_0$. Az érintő meredeksége $2\cdot\frac{a}{2}\,t + v_0 = v_0 + a\,t$ – pontosan a <a href="../L2/L2-mech-02-egyenletesen-gyorsulo-mozgas.html">jól ismert sebesség–idő összefüggés</a>. Ott a trapézterületből jutottunk az $x(t)$ parabolához, most az érintőből visszakaptuk $v(t)$-t. Ez már előrevetíti a lecke végének fő gondolatát.</p>
+
+<div class="box note" data-title="Mérési tipp: a szimmetrikus húr">
+<p>Ha a helyet csak bizonyos pillanatokban mérjük (fényképsorozat, fénykapu), a $t$ pillanatbeli sebességet a legjobban a $t$ körül <em>szimmetrikus</em> húr adja. Az $x = t^2$ mozgásnál például $t = 2\unit{s}$ körül: $x(1{,}9) = 3{,}61\unit{m}$, $x(2) = 4\unit{m}$, $x(2{,}1) = 4{,}41\unit{m}$. Az előre mutató húr $4{,}1\unit{m/s}$-ot, a hátra mutató $3{,}9\unit{m/s}$-ot ad, a szimmetrikus pedig</p>
+$$\frac{4{,}41 - 3{,}61}{0{,}2} = 4{,}0\unit{m/s},$$
+<p>ami pontosan $2t$. Parabolánál ez nem véletlen: $\dfrac{(t + h)^2 - (t - h)^2}{2h} = \dfrac{4th}{2h} = 2t$ bármilyen $h$-ra. Más görbéknél nem pontos, de általában sokkal jobb, mint az egyoldali húr.</p>
+</div>
+
+<h3>Érintő a grafikonról</h3>
+<p>Mérési grafikonhoz gyakran nincs képlet. Ilyenkor az érintőt megrajzoljuk, és a meredekségét leolvassuk.</p>
+<div class="box method" data-title="Érintő meredeksége grafikonról">
+<ol>
+  <li>A ponton át vonalzóval húzz olyan egyenest, amely a pont közvetlen közelében a lehető legjobban „hozzásimul” a görbéhez (ott, ahol a görbe hajlása megfordul, az érintő át is mehet rajta).</li>
+  <li>Válassz az <em>egyenesen</em> két, egymástól minél távolabbi, jól leolvasható pontot (nem a görbén!).</li>
+  <li>Olvasd le a koordinátáikat a tengelyek beosztásáról, mértékegységgel.</li>
+  <li>A meredekség $\Delta y/\Delta x$, a tengelyek egységeinek hányadosával.</li>
+</ol>
+</div>
+<div class="box warn"><p><strong>A meredekség nem a vonal dőlésszöge.</strong> Ugyanaz a mozgás más tengelybeosztással rajzolva más szögű grafikont ad. Szögmérővel mért szögből a sebesség nem számolható; csak a tengelyekről leolvasott $\Delta y$ és $\Delta x$ hányadosából.</p></div>
+<div class="box warn"><p><strong>Az érintő nem az az egyenes, amelynek egy közös pontja van a görbével.</strong> A $t = t_0$ függőleges egyenesnek is egyetlen közös pontja van a parabolával, mégsem érintő. Más görbéknél pedig az érintő a görbét az érintési ponton kívül máshol is metszheti, sőt az érintési pontban át is mehet rajta (a 2. ábrán a $t = 2\unit{s}$ pillanatnál ezt láthatod). Az érintő meghatározása mindig: az egyre rövidebb húrok határhelyzete.</p></div>
+
+<h3>A meredekség grafikonja</h3>
+<p>Ha a görbe minden pontjában leolvassuk az érintő meredekségét, és ezeket egy új grafikonon ábrázoljuk, a <strong>változási sebesség grafikonját</strong> kapjuk. A 2. ábrán egy előre-hátra mozgó test hely–idő grafikonja látható, a 3. ábra ugyanennek a testnek a sebességét mutatja: minden pillanatban a 2. ábra érintőjének meredekségét.</p>
+
+<figure class="fig" id="f-merx"><figcaption>2. ábra. Egy test hely–idő grafikonja. A narancs szakasz a $t$ pillanatbeli érintő. Indítsd el a lejátszást, és figyeld, hogyan fordul az érintő!</figcaption></figure>
+<script>
+Fig.make('#f-merx', { x: [-0.9, 5.3], y: [-0.7, 5.0], width: 520, height: 260, share: 'meredek', alt: 'Előre-hátra mozgó test hely–idő grafikonja érintővel a t pillanatban',
+  params: { t: { min: 0, max: 4.2, value: 0.5, step: 0.05, label: 't', unit: 's', animate: true, speed: 0.5, format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const M = window.MOZ, T = p.t, P = [T, M.x(T)];
+  f.axes({ xticks: 1, yticks: 1, grid: true, xrange: [0, 4.75], yrange: [0, 4.6], xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: 'x\\,(\\mathrm{m})' });
+  f.plot(M.x, { domain: [0, 4.2], color: 'blue', width: 2.6 });
+  M.tangent(f, P, M.v(T), 60, { color: 'orange', width: 2.4 }, [0, 4.75, 0, 4.6]);
+  f.point(P, { color: 'red', r: 5 });
+  f.text([2.4, 4.2], '\\text{az érintő meredeksége: } ' + Fig.hu(M.v(T), 2) + '\\,\\mathrm{m/s}', { anchor: 'c', size: 14, color: 'orange', bg: true });
+});
+</script>
+<figure class="fig" id="f-merv"><figcaption>3. ábra. Ugyanennek a testnek a sebesség–idő grafikonja (a 2. ábra csúszkája mozgatja). A pont magassága a 2. ábra érintőjének meredeksége; a kék vonal az eddig felrajzolt meredekségértékeket mutatja.</figcaption></figure>
+<script>
+Fig.make('#f-merv', { x: [-0.9, 5.3], y: [-1.9, 4.7], width: 520, height: 300, share: 'meredek', alt: 'Ugyanennek a testnek a sebesség–idő grafikonja' }, (f, p) => {
+  const M = window.MOZ, T = p.t;
+  f.axes({ xticks: 1, yticks: 1, grid: true, xrange: [0, 4.75], yrange: [-1.5, 4.3], xtickLabels: 'bottom', xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: 'v\\,(\\mathrm{m/s})' });
+  f.plot(M.v, { domain: [0, 4.2], color: 'gray', width: 1.4, dash: '5 4' });
+  if (T > 0.02) f.plot(M.v, { domain: [0, T], color: 'blue', width: 2.6 });
+  f.point([T, M.v(T)], { color: 'red', r: 5 });
+  f.text([2.4, 3.9], 'v(t) = ' + Fig.hu(M.v(T), 2) + '\\,\\mathrm{m/s}', { anchor: 'c', size: 14, color: 'red', bg: true });
+});
+</script>
+
+<p>A két grafikonról a következő összefüggések olvashatók le:</p>
+<ul>
+  <li>Ahol az $x$–$t$ görbe <strong>emelkedik</strong> ($0 \lt t \lt 1\unit{s}$ és $t \gt 3\unit{s}$), ott a meredekség, vagyis a sebesség <strong>pozitív</strong>; ahol <strong>süllyed</strong>, ott negatív: a test visszafelé halad.</li>
+  <li>A görbe <strong>csúcsán</strong> és <strong>völgyében</strong> ($t = 1\unit{s}$ és $t = 3\unit{s}$) az érintő vízszintes, a sebesség nulla: itt fordul meg a test. A sebesség-grafikon itt metszi az időtengelyt.</li>
+  <li>Ahol az $x$–$t$ görbe a <strong>legmeredekebben</strong> süllyed ($t = 2\unit{s}$), ott a legkisebb (legnegatívabb) a sebesség. A görbe itt vált át lefelé hajlóból felfelé hajlóba.</li>
+  <li>A <strong>magasság</strong> önmagában nem árul el semmit a meredekségről: $t = 0$-ban és $t = 3\unit{s}$-ban a test ugyanott van ($x = 1\unit{m}$), a sebessége mégis $3\unit{m/s}$, illetve $0$.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Görbe alatti terület: keskeny csíkok</h2>
+
+<h3>Amit már tudunk</h3>
+<p>Az <a href="../L2/L2-mech-01-egyenes-vonalu-mozgas.html">L2-ben</a> megtanultuk, hogy a sebesség–idő grafikon alatti (előjeles) terület az elmozdulás; a <a href="../L2/L2-mech-11-munka-energia.html">munkánál</a>, hogy az erő–elmozdulás grafikon alatti terület a munka. Ott a grafikonok egyenesek voltak, a területek téglalapok, háromszögek, trapézok. A rugó megnyújtásánál azt is láttuk, hogy a háromszög területe keskeny téglalapok összegével közelíthető. Most ezt a csíkozást <em>görbe</em> grafikonra alkalmazzuk.</p>
+
+<h3>Változó magasságú csíkok</h3>
+<p>Mekkora az $y = x^2$ parabola alatti terület a $0$ és a $3$ között? A területet függőleges csíkokra vágjuk. Ha $n$ egyforma csíkot veszünk, mindegyik szélessége $\Delta x = 3/n$. Egy keskeny csíkon a görbe alig változik, ezért a csíkot olyan téglalappal helyettesítjük, amelynek magassága a görbe értéke a csík valamelyik pontjában: a bal szélén, a jobb szélén vagy a közepén. A téglalapok területének összege a terület közelítése:</p>
+$$S_n = y_1\,\Delta x + y_2\,\Delta x + \dots + y_n\,\Delta x = \sum y_k\,\Delta x .$$
+<p>A $\sum$ („szumma”, nagy görög szigma) jel összegzést jelent: a mögötte álló $y_k\,\Delta x$ szorzatokat minden csíkra ($k = 1, 2, \dots, n$) összeadjuk.</p>
+
+<figure class="fig" id="f-csik"><figcaption>4. ábra. Az $y = x^2$ parabola alatti terület közelítése $n$ téglalappal a $[0;\ 3]$ szakaszon. A téglalapok magassága a csík bal szélén, közepén vagy jobb szélén felvett érték. Növeld $n$-et: mindhárom összeg a pontos $9$-hez közelít, a középső a leggyorsabban.</figcaption></figure>
+<script>
+Fig.make('#f-csik', { x: [-0.6, 3.85], y: [-1.2, 10.6], width: 520, height: 380, alt: 'Az y = x² parabola alatti terület közelítése n téglalappal',
+  params: { n: { min: 1, max: 30, value: 6, step: 1, label: 'n' },
+            m: { min: 0, max: 2, value: 0, step: 1, label: '\\text{magasság}', format: v => ['bal szél', 'közép', 'jobb szél'][Math.round(v)] } } }, (f, p) => {
+  const y = x => x * x, n = Math.round(p.n), mode = Math.round(p.m), d = 3 / n;
+  f.axes({ xticks: 1, yticks: 1, grid: true, xrange: [0, 3.45], yrange: [0, 10.1], xlabel: 'x', xlabelAt: 'end', ylabel: 'y' });
+  let S = 0;
+  for (let k = 0; k < n; k++) {
+    const h = y((k + mode / 2) * d);
+    S += h * d;
+    f.rect([k * d, 0], d, h, { fill: 'orange', fillOpacity: 0.3, color: 'orange', width: 1 });
+  }
+  f.line([3, 0], [3, 10.1], { color: 'muted', width: 1.2, dash: '5 4' });   // a terület jobb határa
+  f.plot(y, { domain: [0, 3.17], color: 'blue', width: 2.6 });
+  f.text([3.05, 6.3], 'y = x^2', { anchor: 'e', size: 15, color: 'blue' });
+  f.text([0.45, 9.8], 'S_{' + n + '} = ' + Fig.hu(S, 4) + '\\quad (\\text{pontos: } 9)', { anchor: 'e', size: 15, bg: true });
+});
+</script>
+
+<p>Néhány érték (a csúszkával ellenőrizheted):</p>
+<table class="compact">
+<tr><th>$n$</th><th>bal szél</th><th>közép</th><th>jobb szél</th></tr>
+<tr><td>$3$</td><td>$5$</td><td>$8{,}75$</td><td>$14$</td></tr>
+<tr><td>$6$</td><td>$6{,}875$</td><td>$8{,}9375$</td><td>$11{,}375$</td></tr>
+<tr><td>$30$</td><td>$8{,}555$</td><td>$8{,}9975$</td><td>$9{,}455$</td></tr>
+<tr><td>$300$</td><td>$8{,}955$</td><td>$8{,}99998$</td><td>$9{,}045$</td></tr>
+</table>
+<p>Mivel a parabola itt emelkedik, a bal szélről vett téglalapok a görbe alatt maradnak (az összegük kisebb a területnél), a jobb szélről vettek kilógnak fölé (az összegük nagyobb). A valódi terület tehát mindig a két összeg között van. A kettő különbsége ráadásul könnyen kiszámolható: a jobb oldali összeg ugyanazokat a téglalapokat tartalmazza, mint a bal oldali, csak eggyel elcsúsztatva, így a különbség az utolsó és az első magasság különbségének és $\Delta x$-nek a szorzata:</p>
+$$S_\text{jobb} - S_\text{bal} = \bigl(y(3) - y(0)\bigr)\cdot\Delta x = 9\cdot\frac{3}{n} = \frac{27}{n}.$$
+<p>Ez $n$ növelésével tetszőlegesen kicsi lesz: a két közelítés közrefogja a területet, és egyre szorosabban. A táblázat szerint a közös érték $9$. Ez a $3 \times 9$-es befoglaló téglalap területének (27) éppen <strong>harmada</strong>.</p>
+
+<div class="box law" data-title="A parabola alatti terület">
+<p>Az $y = x^2$ grafikon alatti terület a $0$ és a $b$ között</p>
+$$\frac{b^3}{3},$$
+<p>vagyis a $b$ széles, $b^2$ magas befoglaló téglalap területének harmada.</p>
+</div>
+
+<div class="box proof">
+<p><strong>Miért pontosan a harmada?</strong> Felhasználjuk az első $n$ négyzetszám összegét:</p>
+$$1^2 + 2^2 + \dots + n^2 = \frac{n(n+1)(2n+1)}{6}.$$
+<p>Ellenőrizd kis $n$-re: $n = 2$-re $5$, $n = 3$-ra $14$. <em>Bizonyítás:</em> a $(k+1)^3 - k^3 = 3k^2 + 3k + 1$ azonosságot $k = 1, 2, \dots, n$-re felírjuk és összeadjuk. A bal oldalon minden köb kiesik, csak $(n+1)^3 - 1$ marad. A jobb oldalon a $3k$ tagok összege $3\cdot\frac{n(n+1)}{2}$ – az $1 + 2 + \dots + n$ összeg ugyanis $\frac{n(n+1)}{2}$: ha egyszer előre, egyszer visszafelé leírjuk, és a két sort tagonként összeadjuk, $n$ darab $(n + 1)$-et kapunk, ami az összeg kétszerese –, az $1$-esek összege $n$. Ha a négyzetek keresett összegét $N$-nel jelöljük, akkor $(n+1)^3 - 1 = 3N + \frac32 n(n+1) + n$, és ezt $3N$-re rendezve, majd $(n+1)$-et kiemelve (közben $-1 - n = -(n+1)$):</p>
+$$\begin{aligned}
+3N &amp;= (n+1)^3 - (n+1) - \tfrac32 n(n+1) \\
+&amp;= (n+1)\bigl(n^2 + 2n - \tfrac32 n\bigr) \\
+&amp;= (n+1)\bigl(n^2 + \tfrac{n}{2}\bigr) \\
+&amp;= \tfrac12 n(n+1)(2n+1),
+\end{aligned}$$
+<p>tehát $N = \frac16 n(n+1)(2n+1)$.</p>
+<p>A jobb szélről vett téglalapok magassága $\left(k\,\frac{b}{n}\right)^2$, szélessége $\frac{b}{n}$, így</p>
+$$\begin{aligned}
+S_\text{jobb} &amp;= \frac{b}{n}\cdot\frac{b^2}{n^2}\,(1^2 + 2^2 + \dots + n^2) \\
+&amp;= \frac{b^3}{n^3}\cdot\frac{n(n+1)(2n+1)}{6} \\
+&amp;= \frac{b^3}{3}\cdot\left(1 + \frac1n\right)\left(1 + \frac{1}{2n}\right).
+\end{aligned}$$
+<p>Ha $n$ egyre nagyobb, a két zárójel $1$-hez közelít, így a terület $\frac{b^3}{3}$.</p>
+</div>
+
+<div class="box history"><p>A parabola alatti területet már <strong>Arkhimédész</strong> (Kr. e. 3. század) kiszámolta – egyre finomabb, háromszögekből álló felosztással (a „kimerítés módszerével”); <em>A módszer</em> című írásában pedig a csíkozáshoz hasonló szeletelést használt. A módszert csak a 17. században fejlesztették általános eljárássá, amikor Newton és Leibniz felismerte a lecke utolsó szakaszában tárgyalt összefüggést.</p></div>
+
+<h3>Számolás területekkel</h3>
+<p>A csíkokból három egyszerű szabály következik, amelyeket gyakran használunk:</p>
+<ul>
+  <li><strong>Nyújtás:</strong> ha a grafikont függőlegesen $k$-szorosára nyújtjuk, minden csík és így a terület is $k$-szoros lesz. Például az $y = c\,x^2$ alatti terület $0$ és $b$ között $c\,\frac{b^3}{3}$.</li>
+  <li><strong>Összeg:</strong> két függvény összegének grafikonja alatti terület a két terület összege (mert minden csík magassága a két magasság összege). Különbségre ugyanígy.</li>
+  <li><strong>Szakaszok:</strong> az $[a;\ b]$ szakasz feletti terület a $[0;\ b]$ és a $[0;\ a]$ feletti terület különbsége. Például az $y = x^2$ alatt $1$ és $2$ között: $\frac{8}{3} - \frac{1}{3} = \frac{7}{3}$.</li>
+</ul>
+<div class="box warn"><p><strong>A „terület” fizikai mennyiség, nem papíron mért $\mathrm{cm^2}$.</strong> A grafikon alatti terület mértékegysége a két tengely egységének szorzata: $v$–$t$ grafikonon $\mathrm{m/s}\cdot\mathrm{s} = \mathrm{m}$, $I$–$t$ grafikonon $\mathrm{A}\cdot\mathrm{s} = \mathrm{C}$. Rácsnégyzetek számolásakor egy négyzet „értékét” a beosztásokból kell kiszámolni. A tengely alatti rész negatívan számít (ha a függőleges mennyiség negatív).</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Mire jó a fizikában?</h2>
+<p>Ugyanaz a két művelet sokféle fizikai mennyiségpárt köt össze. A bal oldali mennyiség a jobb oldali változási sebessége (a grafikon meredeksége), a jobb oldali megváltozása pedig a bal oldali grafikonja alatti terület:</p>
+<table>
+<tr><th>Változási sebesség</th><th>Összegzés (terület)</th></tr>
+<tr><td>sebesség<br>$v = \Delta x/\Delta t$</td><td>elmozdulás<br>$\Delta x \approx \sum v\,\Delta t$</td></tr>
+<tr><td>gyorsulás<br>$a = \Delta v/\Delta t$</td><td>sebességváltozás<br>$\Delta v \approx \sum a\,\Delta t$</td></tr>
+<tr><td>áramerősség<br>$I = \Delta Q/\Delta t$</td><td>töltés<br>$Q \approx \sum I\,\Delta t$</td></tr>
+<tr><td>teljesítmény<br>$P = \Delta W/\Delta t$</td><td>munka, energia<br>$W \approx \sum P\,\Delta t$</td></tr>
+<tr><td>erő<br>$F = \Delta W/\Delta s$</td><td>munka<br>$W \approx \sum F\,\Delta s$</td></tr>
+</table>
+<p>A bal oszlopban mindenhol $\Delta t \to 0$ (illetve $\Delta s \to 0$) értendő; a jobb oszlopban a „$\approx$” annál pontosabb, minél keskenyebbek a csíkok. (Az utolsó sorban $F$ az erő elmozdulás irányú összetevője.) A villanyóra például a pillanatnyi teljesítményt összegzi, és az elfogyasztott energiát mutatja kilowattórában.</p>
+
+<h3>Változó áram töltése</h3>
+<div class="box example" data-title="Telefon töltése">
+<p>Egy telefon töltésekor 15 percenként leolvastuk a töltőáramot:</p>
+<table class="compact">
+<tr><th>$t$ (min)</th><td>0</td><td>15</td><td>30</td><td>45</td><td>60</td></tr>
+<tr><th>$I$ (A)</th><td>2,0</td><td>2,0</td><td>2,0</td><td>1,8</td><td>1,4</td></tr>
+<tr><th>$t$ (min)</th><td>75</td><td>90</td><td>105</td><td>120</td><td></td></tr>
+<tr><th>$I$ (A)</th><td>0,9</td><td>0,5</td><td>0,2</td><td>0</td><td></td></tr>
+</table>
+<p>Mennyi töltés áramlott az akkumulátorba? Add meg coulombban és milliamperórában ($\mathrm{mAh}$) is!</p>
+<figure class="fig" id="f-telefon"><figcaption>5. ábra. A töltőáram a mért pontokkal. A színezett trapézok területének összege közelíti a töltést.</figcaption></figure>
+<script>
+Fig.make('#f-telefon', { x: [-1.3, 9.9], y: [-0.5, 2.75], width: 520, height: 290, alt: 'A telefon töltőárama az idő függvényében, a mért pontok közt trapézokkal' }, f => {
+  const I = [2, 2, 2, 1.8, 1.4, 0.9, 0.5, 0.2, 0];
+  f.axes({ xscale: 15, xticks: 15, yticks: 0.5, grid: true, xrange: [0, 8.5], yrange: [0, 2.5], xlabel: 't\\,(\\mathrm{min})', xlabelAt: 'end', ylabel: 'I\\,(\\mathrm{A})' });
+  for (let k = 0; k < 8; k++)
+    f.polygon([[k, 0], [k, I[k]], [k + 1, I[k + 1]], [k + 1, 0]], { fill: k % 2 ? 'teal' : 'blue', fillOpacity: 0.22, color: 'none' });
+  f.polyline(I.map((v, k) => [k, v]), { color: 'blue', width: 2 });
+  I.forEach((v, k) => f.point([k, v], { color: 'red', r: 4 }));
+});
+</script>
+<p><strong>Megoldás.</strong> Két mérés között az áramot az átlagukkal közelítjük: ez a csík helyett egy trapéz (5. ábra). Egy-egy trapéz területe $\frac{I_k + I_{k+1}}{2}\cdot 15\unit{min}$. Az első két szakaszban $2{,}0\unit{A}\cdot 15\unit{min} = 30\unit{A\cdot min}$, utána $28{,}5$; $24$; $17{,}25$; $10{,}5$; $5{,}25$; $1{,}5\unit{A\cdot min}$. Az összeg:</p>
+$$Q \approx 147\unit{A\cdot min} = 2{,}45\unit{A\cdot h} = 2450\unit{mAh}.$$
+<p>Coulombban: $147\unit{A}\cdot 60\unit{s} = 8820\unit{C}$. (A telefonakkumulátorok „kapacitását” éppen mAh-ban adják meg: ez töltés, nem energia.)</p>
+<p><strong>Rövidítés:</strong> a trapézok összegében minden belső mérés két szomszédos trapézban szerepel fél súllyal (összesen tehát egész súllyal), a két szélső csak egyben, fél súllyal: $Q \approx \Delta t\cdot\left(\frac{I_0}{2} + I_1 + \dots + I_7 + \frac{I_8}{2}\right) = 15\cdot 9{,}8 = 147\unit{A\cdot min}$.</p>
+</div>
+
+<h3>Változó erő munkája</h3>
+<div class="box example" data-title="Az íj megfeszítése">
+<p>Egy íj húrját $50\unit{cm}$-re húzzuk hátra. A szükséges erőt $10\unit{cm}$-enként mértük:</p>
+<table class="compact">
+<tr><th>$s$ (cm)</th><td>0</td><td>10</td><td>20</td><td>30</td><td>40</td><td>50</td></tr>
+<tr><th>$F$ (N)</th><td>0</td><td>60</td><td>110</td><td>150</td><td>180</td><td>200</td></tr>
+</table>
+<p>Mennyi munkát végzünk? Mekkora sebességgel indul a $25\unit{g}$-os vessző, ha a tárolt energia $80\%$-át kapja meg?</p>
+<p><strong>Megoldás.</strong> Trapézokkal, $\Delta s = 0{,}1\unit{m}$ szakaszokkal:</p>
+$$\begin{aligned}
+W &amp;\approx 0{,}1\unit{m}\cdot\Bigl(\tfrac{0}{2} + 60 + 110 + 150 \\
+&amp;\qquad + 180 + \tfrac{200}{2}\Bigr)\unit{N} \\
+&amp;= 0{,}1 \cdot 600\unit{J} = 60\unit{J}.
+\end{aligned}$$
+<p>A vessző mozgási energiája $0{,}8\cdot 60 = 48\unit{J}$, így a <a href="../L2/L2-mech-11-munka-energia.html">munkatétel</a> szerint</p>
+$$v = \sqrt{\frac{2\cdot 48\unit{J}}{0{,}025\unit{kg}}} \approx 62\unit{m/s}.$$
+<p>Ha az íj rugóként viselkedne (az erő egyenletesen nőne $200\unit{N}$-ig), a munka csak a háromszög területe, $\frac12\cdot 200\cdot 0{,}5 = 50\unit{J}$ lenne. Az íj erő–út grafikonja a háromszög fölé domborodik (6. ábra), ezért ugyanakkora végső erőnél több energiát tárol.</p>
+<figure class="fig" id="f-ij"><figcaption>6. ábra. Az íj mért erő–út pontjai (kék törött vonal) és a rugó egyenese (szaggatott) ugyanarra a végső erőre. A kék háromszög a rugó munkája, $50\unit{J}$; a narancs sáv az, amennyivel az íj trapézokból összerakott területe ennél nagyobb, $10\unit{J}$. A kettő együtt az íj $60\unit{J}$-ja.</figcaption></figure>
+<script>
+Fig.make('#f-ij', { x: [-1.2, 6.6], y: [-0.6, 4.75], width: 520, height: 300, alt: 'Az íj erő–út grafikonja a rugó egyenesével összehasonlítva' }, f => {
+  const F = [0, 1.2, 2.2, 3, 3.6, 4];            // ábraegység: 1 = 10 cm, ill. 50 N
+  const pts = F.map((v, k) => [k, v]);
+  f.axes({ xscale: 10, xticks: 10, yscale: 50, yticks: 50, grid: true, xrange: [0, 5.6], yrange: [0, 4.4], xlabel: 's\\,(\\mathrm{cm})', xlabelAt: 'end', ylabel: 'F\\,(\\mathrm{N})' });
+  f.polygon([[0, 0], [5, 4], [5, 0]], { fill: 'blue', fillOpacity: 0.22, color: 'none' });
+  f.polygon(pts, { fill: 'orange', fillOpacity: 0.45, color: 'none' });
+  for (let k = 1; k < 5; k++) f.line([k, 0], [k, F[k]], { color: 'muted', width: 0.8 });   // trapézhatárok
+  f.line([0, 0], [5, 4], { color: 'muted', width: 1.6, dash: '6 4' });
+  f.polyline(pts, { color: 'blue', width: 2 });
+  pts.forEach(q => f.point(q, { color: 'red', r: 4 }));
+  f.text([2.5, 0.75], '50\\,\\mathrm{J}', { anchor: 'c', size: 15, color: 'blue' });
+  f.arrow([1.2, 2.75], [1.85, 1.85], { color: 'orange', width: 1.4, head: 8 });
+  f.text([1.2, 2.75], '10\\,\\mathrm{J}', { anchor: 'nw', size: 15, color: 'orange' });
+  f.text([4.25, 3.75], '\\text{íj}', { anchor: 'nw', size: 15, color: 'blue' });
+});
+</script>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A két kérdés kapcsolata</h2>
+<p>Láttuk, hogy az $x$–$t$ grafikon meredeksége a sebesség, a $v$–$t$ grafikon alatti terület pedig az elmozdulás. Az egyik művelet a helyből sebességet, a másik a sebességből (elmozdulást, és a kezdőhely ismeretében) helyet csinál. Most megmutatjuk, hogy ez nem két külön szabály, hanem <strong>egymás megfordításai</strong>.</p>
+
+<h3>A terület változási sebessége a görbe magassága</h3>
+<p>Jelölje $S(t)$ a $v$–$t$ grafikon alatti előjeles területet $0$ és $t$ között – ez az elmozdulás a $t$ pillanatig. Hogyan változik $S(t)$, ha $t$-t egy kicsivel, $\Delta t$-vel megnöveljük? A terület egy keskeny csíkkal változik (7. ábra, zöld csík), amelynek magassága közel $v(t)$, szélessége $\Delta t$; ha $v(t) \gt 0$, a terület nő, ha $v(t) \lt 0$, a csík a tengely alatt van, negatívan számít, és a terület csökken:</p>
+$$\Delta S \approx v(t)\cdot\Delta t, \qquad\text{azaz}\qquad \frac{\Delta S}{\Delta t} \approx v(t).$$
+<p>Minél keskenyebb a csík, annál pontosabb a közelítés. Tehát: <strong>a területfüggvény pillanatnyi változási sebessége a görbe magassága</strong>. A 8. ábrán a területfüggvény grafikonja látható; érintőjének meredeksége minden pillanatban a 7. ábra görbéjének magassága.</p>
+
+<figure class="fig" id="f-terv"><figcaption>7. ábra. A 3. ábra sebesség–idő grafikonja. A színezett terület a $0$ és $t$ közötti elmozdulás (a kék rész pozitív, a piros negatív). A zöld, $0{,}2\unit{s}$ széles, $v(t)$ magas csík közelítőleg az, amennyivel az elmozdulás a következő $0{,}2\unit{s}$ alatt megváltozik: $v \gt 0$-nál nő, $v \lt 0$-nál (mint az alapállásban, $t = 2\unit{s}$-nál) csökken.</figcaption></figure>
+<script>
+Fig.make('#f-terv', { x: [-0.9, 5.3], y: [-1.9, 4.7], width: 520, height: 300, share: 'terulet', alt: 'A sebesség–idő grafikon alatti előjeles terület 0 és t között',
+  params: { t: { min: 0, max: 4.2, value: 2, step: 0.05, label: 't', unit: 's', animate: true, speed: 0.4, format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const M = window.MOZ, T = p.t, w = 0.2;
+  f.axes({ xticks: 1, yticks: 1, grid: true, xrange: [0, 4.75], yrange: [-1.5, 4.3], xtickLabels: 'bottom', xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: 'v\\,(\\mathrm{m/s})' });
+  // előjeles terület 0 és T között, a gyököknél (1 s, 3 s) szétvágva
+  const cuts = [0, ...[1, 3].filter(r => r < T), T];
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const a = cuts[i], b = cuts[i + 1];
+    if (b - a < 1e-6) continue;
+    const pts = [[a, 0]];
+    for (let j = 0; j <= 40; j++) { const t = a + (b - a) * j / 40; pts.push([t, M.v(t)]); }
+    pts.push([b, 0]);
+    f.polygon(pts, { fill: M.v((a + b) / 2) >= 0 ? 'blue' : 'red', fillOpacity: 0.25, color: 'none' });
+  }
+  if (T + w <= 4.2 + 1e-9) f.rect([T, 0], w, M.v(T), { fill: 'green', fillOpacity: 0.55, color: 'green', width: 1.2 });
+  f.plot(M.v, { domain: [0, 4.2], color: 'blue', width: 2.6 });
+  f.point([T, M.v(T)], { color: 'red', r: 5 });
+  f.text([2.1, 3.7], '\\text{előjeles terület: } ' + Fig.hu(M.S(T), 2) + '\\,\\mathrm{m}', { anchor: 'c', size: 14, bg: true });
+});
+</script>
+<figure class="fig" id="f-tera"><figcaption>8. ábra. A 7. ábra színezett területe, $S$, a $t$ függvényében (a 7. ábra csúszkája mozgatja). A narancs érintő meredeksége minden pillanatban a 7. ábra görbéjének magassága, $v(t)$. A görbe ugyanaz, mint a 2. ábrán, csak $1\unit{m}$-rel lejjebb tolva: a területből a kezdőhely nem derül ki.</figcaption></figure>
+<script>
+Fig.make('#f-tera', { x: [-0.9, 5.3], y: [-0.55, 2.9], width: 520, height: 230, share: 'terulet', alt: 'A területfüggvény grafikonja érintővel a t pillanatban' }, (f, p) => {
+  const M = window.MOZ, T = p.t, P = [T, M.S(T)];
+  f.axes({ xticks: 1, yticks: 0.5, grid: true, xrange: [0, 4.75], yrange: [0, 2.5], xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: 'S\\,(\\mathrm{m})' });
+  f.plot(M.S, { domain: [0, 4.2], color: 'gray', width: 1.4, dash: '5 4' });
+  if (T > 0.02) f.plot(M.S, { domain: [0, T], color: 'blue', width: 2.6 });
+  M.tangent(f, P, M.v(T), 55, { color: 'orange', width: 2.4 }, [0, 4.75, 0, 2.5]);
+  f.point(P, { color: 'red', r: 5 });
+  f.text([2.4, 2.25], '\\text{az érintő meredeksége: } ' + Fig.hu(M.v(T), 2) + '\\,\\mathrm{m/s}', { anchor: 'c', size: 14, color: 'orange', bg: true });
+});
+</script>
+
+<h3>A változási sebesség alatti terület a teljes megváltozás</h3>
+<p>Fordítva: tegyük fel, hogy egy mennyiség (például a hely) változási sebességét minden pillanatban ismerjük. Vágjuk az időtartamot rövid $\Delta t$ szakaszokra! Egy-egy szakaszon a mennyiség megváltozása közelítőleg „sebesség × $\Delta t$” – ez éppen egy csík területe a változási sebesség grafikonja alatt. A kis megváltozások összege a teljes megváltozás, a csíkok összege a terület. Tehát:</p>
+
+<div class="box law" data-title="A két művelet kapcsolata">
+<ul>
+  <li>Ha egy mennyiség grafikonjának minden pontjában vesszük az érintő meredekségét, a <strong>változási sebesség</strong> grafikonját kapjuk.</li>
+  <li>A változási sebesség grafikonja alatti (előjeles) terület két pillanat között a mennyiség <strong>teljes megváltozása</strong> ezalatt.</li>
+  <li>Egy görbe alatti terület – a kezdőponttól mérve, a végpont függvényében – úgy változik, hogy pillanatnyi változási sebessége a görbe magassága.</li>
+</ul>
+<p>A két művelet egymás megfordítása. A területből csak a <em>megváltozás</em> derül ki, a kezdőértéket külön kell ismerni.</p>
+</div>
+
+<div class="box example" data-title="Ellenőrzés a parabolán">
+<p>Az $y = x^2$ alatti terület $0$ és $b$ között $S(b) = \frac{b^3}{3}$. Ha a kapcsolat igaz, akkor $S(b)$ változási sebességének (a felső határ, $b$ szerint) $b^2$-nek kell lennie. Számoljuk ki a húr meredekségét! A $(b + h)^3$ köböt a $(b + h)^2 = b^2 + 2bh + h^2$ négyzet $(b + h)$-val való szorzásával bontjuk ki: $(b + h)^3 = b^3 + 3b^2 h + 3b h^2 + h^3$. Így</p>
+$$\begin{aligned}
+\frac{S(b + h) - S(b)}{h} &amp;= \frac{3b^2 h + 3b h^2 + h^3}{3h} \\
+&amp;= b^2 + b\,h + \frac{h^2}{3}.
+\end{aligned}$$
+<p>Ha $h \to 0$, ez valóban $b^2$-hez közelít: a terület változási sebessége a parabola magassága. Ugyanez a kapcsolat egy egyszerűbb esetben: az $y = 2x$ egyenes alatti háromszög területe $0$ és $b$ között $b^2$, és a $b^2$ változási sebessége – ahogy kiszámoltuk – $2b$.</p>
+</div>
+
+<div class="box warn"><p><strong>Meredekség vagy magasság?</strong> A $v$–$t$ grafikonról a gyorsulás a <em>meredekségből</em>, az elmozdulás a <em>területből</em> olvasható le, a sebesség pedig a <em>magasságból</em>. Az $x$–$t$ grafikonon a sebesség a meredekség, nem a magasság. Mielőtt leolvasol valamit, mindig nézd meg, milyen grafikonról van szó!</p></div>
+
+<details class="more"><summary>Kitekintés: a differenciál- és az integrálszámítás</summary>
+<p>A pillanatnyi változási sebesség és a görbe alatti terület kiszámítása a matematika két nagy fejezetének, a <strong>differenciálszámításnak</strong> és az <strong>integrálszámításnak</strong> az alapja. A <a href="../L4/L4-mat-01-derivalt.html">derivált</a> és az <a href="../L4/L4-mat-02-integral.html">integrál</a> pontos fogalmát, jelölését és a számolási szabályokat a 4. szinten tanuljuk meg; a fenti kapcsolat ott „a differenciál- és integrálszámítás alaptétele” néven szerepel. Addig a húrokkal és a csíkokkal mindent ki tudunk számolni, amire szükségünk lesz.</p>
+</details>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Átlagos változási sebesség:</strong> $\dfrac{\Delta y}{\Delta x} = \dfrac{y_2 - y_1}{x_2 - x_1}$, a grafikon húrjának meredeksége; egysége $y$ egysége osztva $x$ egységével.</li>
+  <li><strong>Pillanatnyi változási sebesség:</strong> az átlagos változási sebesség határértéke, ha $\Delta x \to 0$; a grafikonon az <strong>érintő meredeksége</strong>. Az érintő az egyre rövidebb húrok határhelyzete. Példa: $v = \Delta x/\Delta t$, $\Delta t \to 0$.</li>
+  <li>Az $x = t^2$ érintőjének meredeksége $2t$; az $x = At^2 + Bt + C$ paraboláé $2At + B$ (egyenletesen gyorsuló mozgásnál: $v = v_0 + a t$).</li>
+  <li><strong>Görbe alatti terület:</strong> keskeny téglalapok (vagy trapézok) összegével közelítjük, $S \approx \sum y_k\,\Delta x$; a csíkok finomításával a közelítés a pontos területhez tart. Az $y = x^2$ alatt $0$ és $b$ között a terület $\frac{b^3}{3}$.</li>
+  <li><strong>Fizikai jelentés:</strong> $\Delta x \approx \sum v\,\Delta t$, $\Delta v \approx \sum a\,\Delta t$, $Q \approx \sum I\,\Delta t$, $W \approx \sum P\,\Delta t$, $W \approx \sum F\,\Delta s$ (a csíkok finomításával pontosan); a terület mértékegysége a két tengely egységének szorzata.</li>
+  <li><strong>A kapcsolat:</strong> a változási sebesség grafikonja alatti terület a teljes megváltozás; a területfüggvény változási sebessége a görbe magassága. A két művelet egymás megfordítása; a kezdőértéket a terület nem adja meg.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>Ahol a feladat mást nem mond, a képletekben az idő másodpercben, a hely méterben értendő.</p>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Átlagos és pillanatnyi sebesség">
+  <p>Egy test helye $x = 5t^2$. a) Mekkora az átlagsebessége a $[1\unit{s};\ 3\unit{s}]$ időtartamban? b) És a $[2\unit{s};\ 2{,}1\unit{s}]$ időtartamban? c) Mekkora a pillanatnyi sebessége $t = 2\unit{s}$-kor?</p>
+  <div class="check" data-answer="20" data-tol="1%" data-unit="\mathrm{m/s}" data-label="a)\ \bar v ="></div>
+  <div class="check" data-answer="20.5" data-tol="0.5%" data-unit="\mathrm{m/s}" data-label="b)\ \bar v ="></div>
+  <div class="check" data-answer="20" data-tol="1%" data-unit="\mathrm{m/s}" data-label="c)\ v ="></div>
+  <details class="hint"><p>Átlagsebesség: $\Delta x/\Delta t$. A pillanatnyi sebességhez használd a parabola érintőjének meredekségét: $x = At^2$ esetén $2At$.</p></details>
+  <details class="solution"><p>a) $x(1) = 5\unit{m}$, $x(3) = 45\unit{m}$, $\bar v = \dfrac{40\unit{m}}{2\unit{s}} = 20\unit{m/s}$. b) $x(2) = 20\unit{m}$, $x(2{,}1) = 5\cdot 4{,}41 = 22{,}05\unit{m}$, $\bar v = \dfrac{2{,}05}{0{,}1} = 20{,}5\unit{m/s}$. c) $A = 5$, így $v = 2\cdot 5\cdot t = 10t$, $t = 2\unit{s}$-kor $20\unit{m/s}$.</p>
+  <p>Az a) és a c) eredmény nem véletlenül egyezik: a $[1;\ 3]$ időtartam a $t = 2$ körül szimmetrikus, és parabolánál a szimmetrikus húr meredeksége pontosan a középső pont érintőjének meredeksége (lásd a „Mérési tipp” dobozt). A b) egyoldali húrja $20{,}5$-öt ad: $2At + A\,\Delta t = 20 + 0{,}5$.</p></details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="1" data-title="Telő kád">
+  <p>Egy kádba folyó víz térfogatárama (a kádba másodpercenként befolyó víz térfogata) a csap lassú elzárása közben egyenletesen csökken, de a csap teljes elzárásáig pozitív. Mit csinál ezalatt a kádban lévő víz térfogata? (A lefolyó zárva van.)</p>
+  <ul class="mc">
+    <li data-why="A térfogat csak akkor csökkenne, ha a változási sebessége (a térfogatáram) negatív lenne – de az végig pozitív.">Csökken, mert a térfogatáram csökken.</li>
+    <li data-correct>Nő, de egyre lassabban.</li>
+    <li data-why="Egyenletesen akkor nőne, ha a térfogatáram állandó lenne.">Egyenletesen nő.</li>
+    <li data-why="A térfogat változási sebessége a térfogatáram, és ez pozitív: a térfogat nem állandó.">Állandó marad.</li>
+  </ul>
+  <details class="hint"><p>A térfogatáram a víztérfogat változási sebessége. Mit jelent a változási sebesség előjele és nagysága?</p></details>
+  <details class="solution"><p>A térfogatáram a kádbeli térfogat változási sebessége. Amíg pozitív, a térfogat nő; mivel egyre kisebb, a növekedés üteme csökken: a térfogat–idő grafikon emelkedik, de egyre laposabban. Amikor a csap elzáródik, a grafikon vízszintessé válik. (A térfogatáram lineárisan csökkenő grafikonja alatti háromszög területe adja a beömlő víz teljes térfogatát.)</p></details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Grafikonolvasás">
+  <p>Az ábra egy test hely–idő grafikonja; az A–E pontok öt pillanatot jelölnek.</p>
+  <figure class="fig" id="f-pontok"><figcaption>9. ábra. Egy egyenes mentén mozgó test hely–idő grafikonja.</figcaption></figure>
+  <script>
+  Fig.make('#f-pontok', { x: [-0.8, 5.0], y: [-0.8, 7.9], width: 460, height: 290, alt: 'Hely–idő grafikon öt megjelölt ponttal (A–E)' }, f => {
+    const x = t => t * t * t - 6 * t * t + 9 * t + 1;
+    f.axes({ xticks: 1, yticks: 1, grid: true, xrange: [0, 4.55], yrange: [0, 7.5], xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: 'x\\,(\\mathrm{m})' });
+    f.plot(x, { domain: [0, 4.2], color: 'blue', width: 2.6 });
+    const pts = [[0.25, 'A', 'se'], [1, 'B', 'n'], [2, 'C', 'ne'], [3, 'D', 's'], [3.4, 'E', 'se']];
+    for (const [t, L, at] of pts) f.point([t, x(t)], { color: 'red', r: 4.5, label: '\\text{' + L + '}', at });
+  });
+  </script>
+  <p>a) Az A–E pillanatok közül melyikben a legnagyobb a test sebessége?</p>
+  <ul class="mc">
+    <li data-correct>A</li>
+    <li data-why="B-ben a görbe csúcsa van: az érintő vízszintes, a sebesség nulla.">B</li>
+    <li data-why="C-ben a görbe meredeken süllyed: a sebesség negatív, tehát a legkisebb.">C</li>
+    <li data-why="E-ben a görbe emelkedik, de kevésbé meredeken, mint A-ban.">E</li>
+  </ul>
+  <p>b) Melyik pillanatokban nulla a sebesség?</p>
+  <ul class="mc">
+    <li data-why="A magasság nem a sebesség: a nulla sebesség vízszintes érintőt jelent, nem kis x-et.">D-ben és E-ben, mert ott van a test legközelebb az origóhoz.</li>
+    <li data-correct>B-ben és D-ben.</li>
+    <li data-why="C-ben a görbe a legmeredekebben süllyed, ott a sebesség a legnegatívabb.">Csak C-ben.</li>
+  </ul>
+  <details class="hint"><p>A sebesség az érintő meredeksége. Képzeld el (vagy rajzold be) az érintőt minden pontban.</p></details>
+  <details class="solution"><p>a) A-ban a görbe a legmeredekebben emelkedik, ott a legnagyobb a (pozitív) sebesség. C-ben a görbe meredeken süllyed: a sebesség negatív. b) A görbe csúcsán (B) és völgyében (D) az érintő vízszintes, a sebesség nulla; itt fordul meg a test. A $t = 1\unit{s}$ és a $t = 3\unit{s}$ pillanat között a test visszafelé halad.</p></details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Hűlő tea">
+  <p>Az ábra egy bögre tea hőmérsékletét mutatja az idő függvényében; a narancs egyenes a görbe érintője a $t = 4\unit{min}$ pillanatban. Milyen gyorsan változik ekkor a tea hőmérséklete, vagyis mekkora a hőmérséklet $m$ változási sebessége?</p>
+  <figure class="fig" id="f-tea"><figcaption>10. ábra. A tea hőmérséklete ($T$, Celsius-fokban) az idő függvényében, és a $t = 4\unit{min}$-beli érintő.</figcaption></figure>
+  <script>
+  Fig.make('#f-tea', { x: [-2.6, 20.2], y: [-1.0, 9.5], width: 500, height: 300, alt: 'A tea hőmérséklete az idő függvényében, érintővel a 4. percben' }, f => {
+    const T = t => (20 + 61.978 * Math.exp(-t / 7)) / 10;
+    f.axes({ xticks: 2, yscale: 10, yticks: 10, grid: [1, 10], xrange: [0, 16.8], yrange: [0, 9.1], xlabel: 't\\,(\\mathrm{min})', xlabelAt: 'end', ylabel: 'T\\,({}^\\circ\\mathrm{C})' });
+    f.plot(T, { domain: [0, 16.5], color: 'red', width: 2.6 });
+    f.line([0, 7.5], [13, 1.0], { color: 'orange', width: 2 });
+    f.point([4, 5.5], { color: 'fg', r: 4.5 });
+    f.text([10, 2.5], '\\text{érintő}', { anchor: 'sw', size: 14, color: 'orange' });
+  });
+  </script>
+  <div class="check" data-answer="-5" data-tol="0.6" data-unit="{}^\circ\mathrm{C/min}" data-label="m ="></div>
+  <details class="hint"><p>Olvass le az <em>egyenesen</em> két távoli, rácsponton lévő pontot. Vigyázz az előjelre!</p></details>
+  <details class="solution"><p>Az érintő például az $(1\unit{min};\ 70\,{}^\circ\mathrm{C})$ és a $(13\unit{min};\ 10\,{}^\circ\mathrm{C})$ rácsponton megy át. A meredeksége
+  $$\frac{10 - 70}{13 - 1}\,{}^\circ\mathrm{C/min} = -5\,{}^\circ\mathrm{C/min}.$$</p>
+  <p>A tea ekkor percenként kb. $5\,{}^\circ\mathrm{C}$-ot hűl. (A $t = 4\unit{min}$-beli $55\,{}^\circ\mathrm{C}$-ból NEM következik a változási sebesség – azt az érintő adja.) Később a görbe laposabb: a hűlés lelassul, ahogy a tea hőmérséklete közeledik a szobáéhoz.</p></details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="2" data-title="Húr algebrával">
+  <p>Egy test helye $x(t) = 4t - t^2$. a) Írd fel a $[t;\ t + \Delta t]$ időtartam átlagsebességét, és ebből add meg a pillanatnyi sebességet $t = 1{,}5\unit{s}$-kor és $t = 3\unit{s}$-kor! b) Mikor fordul meg a test?</p>
+  <div class="check" data-answer="1" data-tol="0.01" data-unit="\mathrm{m/s}" data-label="a)\ v(1{,}5\,\mathrm{s}) ="></div>
+  <div class="check" data-answer="-2" data-tol="0.01" data-unit="\mathrm{m/s}" data-label="v(3\,\mathrm{s}) ="></div>
+  <div class="check" data-answer="2" data-tol="0.01" data-unit="\mathrm{s}" data-label="b)\ t ="></div>
+  <details class="hint"><p>$\dfrac{x(t + \Delta t) - x(t)}{\Delta t}$-t bontsd ki és egyszerűsítsd $\Delta t$-vel. A test ott fordul meg, ahol a sebessége nulla.</p></details>
+  <details class="solution"><p>a) A hely megváltozása a $[t;\ t + \Delta t]$ időtartamban
+  $$\begin{aligned}
+  \Delta x &amp;= 4(t + \Delta t) - (t + \Delta t)^2 - (4t - t^2) \\
+  &amp;= 4\Delta t - 2t\,\Delta t - \Delta t^2 ,
+  \end{aligned}$$
+  így a húr meredeksége
+  $$\frac{\Delta x}{\Delta t} = 4 - 2t - \Delta t .$$</p>
+  <p>Ha $\Delta t \to 0$: $v(t) = 4 - 2t$. Így $v(1{,}5) = 1\unit{m/s}$, $v(3) = -2\unit{m/s}$ (a test ekkor már visszafelé halad). b) $4 - 2t = 0$, tehát $t = 2\unit{s}$; ez a parabola csúcsa ($x = 4\unit{m}$). A képlet a $2At + B$ szabállyal is adódik ($A = -1$, $B = 4$).</p></details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="2" data-title="Csíkok a parabola alatt">
+  <p>Közelítsd az $y = x^2$ grafikon alatti területet a $[0;\ 2]$ szakaszon $4$ egyforma csíkkal! a) Mekkora a bal szélről vett téglalapok összege? b) És a jobb szélről vetteké? c) Mekkora a két összeg átlaga (ez a trapézos közelítés)? Hasonlítsd össze a pontos értékkel!</p>
+  <div class="check" data-answer="1.75" data-tol="0.5%" data-label="a)\ S_\text{bal} ="></div>
+  <div class="check" data-answer="3.75" data-tol="0.5%" data-label="b)\ S_\text{jobb} ="></div>
+  <div class="check" data-answer="2.75" data-tol="0.5%" data-label="c)\ S_\text{trapéz} ="></div>
+  <details class="hint"><p>$\Delta x = 0{,}5$. A csíkhatárok: $0$; $0{,}5$; $1$; $1{,}5$; $2$. A pontos terület $b^3/3$ a $b = 2$ felső határra.</p></details>
+  <details class="solution"><p>A magasságok a csíkhatárokon: $0$; $0{,}25$; $1$; $2{,}25$; $4$. a) $S_\text{bal} = 0{,}5\cdot(0 + 0{,}25 + 1 + 2{,}25) = 1{,}75$. b) $S_\text{jobb} = 0{,}5\cdot(0{,}25 + 1 + 2{,}25 + 4) = 3{,}75$. c) Az átlag $2{,}75$. A pontos érték $\frac{2^3}{3} = \frac{8}{3} \approx 2{,}667$. A két szélső összeg különbsége $(4 - 0)\cdot 0{,}5 = 2$, ennyire „bizonytalan” a durva felosztás. A trapézos közelítés kicsit nagyobb a pontosnál, mert a parabola felfelé hajlik, így a trapézok teteje a görbe fölött halad.</p></details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="2" data-title="Kondenzátor kisütése">
+  <p>Egy <a href="../L2/L2-elek-03-kondenzator.html">kondenzátor</a> kisütésekor $2\unit{s}$-onként megmértük az áramerősséget:</p>
+  <table class="compact">
+  <tr><th>$t$ (s)</th><td>0</td><td>2</td><td>4</td><td>6</td><td>8</td></tr>
+  <tr><th>$I$ (mA)</th><td>40</td><td>27</td><td>18</td><td>12</td><td>8,0</td></tr>
+  <tr><th>$t$ (s)</th><td>10</td><td>12</td><td>14</td><td>16</td><td></td></tr>
+  <tr><th>$I$ (mA)</th><td>5,4</td><td>3,6</td><td>2,4</td><td>1,6</td><td></td></tr>
+  </table>
+  <p>Becsüld trapézokkal, mennyi töltés áramlott ki a kondenzátorból az első $16\unit{s}$ alatt!</p>
+  <div class="check" data-answer="194.4" data-tol="1.5%" data-unit="\mathrm{mC}" data-label="Q \approx"></div>
+  <details class="hint"><p>$Q \approx \Delta t\cdot\left(\frac{I_0}{2} + I_1 + \dots + \frac{I_8}{2}\right)$, $\Delta t = 2\unit{s}$. Az $\mathrm{mA}\cdot\mathrm{s}$ = $\mathrm{mC}$.</p></details>
+  <details class="solution"><p>A belső értékek összege $27 + 18 + 12 + 8 + 5{,}4 + 3{,}6 + 2{,}4 = 76{,}4\unit{mA}$, a két szélső fele $20 + 0{,}8 = 20{,}8\unit{mA}$. Így
+  $$Q \approx 2\unit{s}\cdot 97{,}2\unit{mA} = 194{,}4\unit{mC}.$$</p>
+  <p>Az áram ezután is folyik még egy kicsit (a görbe lassan simul a nullához), ezért a teljes kiáramlott töltés valamivel több, kb. $200\unit{mC}$. A görbe itt felfelé hajlik (a mérési pontokat összekötő szakaszok a görbe fölött haladnak), így a trapézok kissé túlbecsülnek; a $16\unit{s}$ utáni elhagyott rész viszont hiányzik az összegből.</p></details>
+</div>
+
+<div class="exercise" data-key="13" data-difficulty="2" data-title="Csúzli gumija">
+  <p>Egy csúzli gumiját $40\unit{cm}$-rel nyújtjuk meg. A szükséges erőt a megnyúlás függvényében az ábra mutatja (egy rácsnégyzet $5\unit{cm}$ széles és $2\unit{N}$ magas). a) Mekkora munkának felel meg egy rácsnégyzet? b) Becsüld meg a rácsnégyzetek megszámolásával, mennyi munkát végzünk a nyújtás közben! c) Mennyi lenne a munka, ha az erő egyenletesen nőne $0$-ról $20\unit{N}$-ra?</p>
+  <figure class="fig" id="f-gumi"><figcaption>11. ábra. A csúzli gumijának erő–megnyúlás grafikonja.</figcaption></figure>
+  <script>
+  Fig.make('#f-gumi', { x: [-1.5, 10.4], y: [-1.1, 11.4], width: 500, height: 380, alt: 'A csúzli gumijának erő–megnyúlás grafikonja rácsnégyzetekkel' }, f => {
+    const F = X => 10 * (2 * X / 8 - (X / 8) * (X / 8));     // ábraegység: 1 = 5 cm, ill. 2 N
+    f.axes({ xscale: 5, xticks: 10, yscale: 2, yticks: 4, grid: [5, 2], xrange: [0, 8.8], yrange: [0, 10.8], xlabel: 's\\,(\\mathrm{cm})', xlabelAt: 'end', ylabel: 'F\\,(\\mathrm{N})' });
+    f.plot(F, { domain: [0, 8], color: 'blue', width: 2.6 });
+    f.point([8, 10], { color: 'red', r: 4 });
+  });
+  </script>
+  <div class="check" data-answer="0.1" data-tol="1%" data-unit="\mathrm{J}" data-label="a)\ \text{egy négyzet:}"></div>
+  <div class="check" data-answer="5.3" data-tol="0.3" data-unit="\mathrm{J}" data-label="b)\ W \approx"></div>
+  <div class="check" data-answer="4" data-tol="1%" data-unit="\mathrm{J}" data-label="c)\ W' ="></div>
+  <details class="hint"><p>A terület mértékegysége a két tengely egységének szorzata: $\mathrm{N}\cdot\mathrm{m} = \mathrm{J}$ (a centimétert váltsd méterre!). Számold meg oszloponként a teljesen a görbe alatt lévő négyzeteket, a görbe által kettévágott négyzeteket pedig számold átlagosan félnek.</p></details>
+  <details class="solution"><p>a) Egy négyzet $0{,}05\unit{m}\cdot 2\unit{N} = 0{,}1\unit{J}$.</p>
+  <p>b) A nyolc $5\unit{cm}$-es oszlopban a teljesen a görbe alatt lévő négyzetek száma balról jobbra $0$, $2$, $4$, $6$, $7$, $8$, $9$, $9$, összesen $45$. A görbe további $17$ négyzeten halad át ($3$, $3$, $3$, $2$, $2$, $2$, $1$, $1$ oszloponként); ezeket átlagosan félnek számolva ez $8{,}5$ négyzet. A görbe alatt tehát kb. $53{,}5$ négyzet van, így
+  $$W \approx 53{,}5\cdot 0{,}1\unit{J} \approx 5{,}3\unit{J}.$$</p>
+  <p>(A grafikon pontos képlete $F = s - \frac{s^2}{80}$, $F$ newtonban, $s$ centiméterben. Az összeg- és a nyújtási szabállyal a terület $0$ és $40\unit{cm}$ között $\frac{40^2}{2} - \frac{1}{80}\cdot\frac{40^3}{3} \approx 533\unit{N\cdot cm}$, vagyis pontosan $5{,}33\unit{J}$.)</p>
+  <p>c) Egyenletesen növő erőnél a terület háromszög: $W' = \frac12\cdot 20\unit{N}\cdot 0{,}4\unit{m} = 4\unit{J}$. A csúzli gumija ennél többet, kb. $5{,}3\unit{J}$-t tárol, mert a grafikonja a háromszög fölé domborodik – mint az íjé a 6. ábrán.</p></details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="3" data-title="Vonat a fényképeken">
+  <p>Egy egyenletesen gyorsuló vonat elejének helyét $10\unit{s}$-onként rögzítették: $t = 0$-kor $x = 0$, $t = 10\unit{s}$-kor $150\unit{m}$, $t = 20\unit{s}$-kor $400\unit{m}$. Mekkora a vonat gyorsulása, és mekkora a sebessége $t = 20\unit{s}$-kor?</p>
+  <div class="check" data-answer="1" data-tol="1%" data-unit="\mathrm{m/s^2}" data-label="a ="></div>
+  <div class="check" data-answer="30" data-tol="1%" data-unit="\mathrm{m/s}" data-label="v(20\,\mathrm{s}) ="></div>
+  <details class="hint"><p>Parabolánál egy időtartam átlagsebessége pontosan az időtartam közepén mért pillanatnyi sebesség (szimmetrikus húr).</p></details>
+  <details class="solution"><p>Az első $10\unit{s}$ átlagsebessége $15\unit{m/s}$: ez a $t = 5\unit{s}$-beli sebesség. A második $10\unit{s}$ átlagsebessége $25\unit{m/s}$: ez a $t = 15\unit{s}$-beli. A gyorsulás tehát
+  $$a = \frac{25 - 15}{15 - 5}\unit{m/s^2} = 1\unit{m/s^2}.$$</p>
+  <p>A $t = 20\unit{s}$-beli sebesség: $v = 25 + 1\cdot 5 = 30\unit{m/s}$. (Ellenőrzés: $v_0 = 15 - 5 = 10\unit{m/s}$, és $x(t) = 10t + 0{,}5t^2$ valóban $150$-et és $400$-at ad.)</p></details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="3" data-title="Fogyó gyorsulás">
+  <p>Egy autó álló helyzetből indul. A gyorsulása $10\unit{s}$ alatt egyenletesen csökken $3\unit{m/s^2}$-ről nullára. a) Mekkora a sebessége a $10\unit{s}$ végén? b) Mekkora utat tesz meg ezalatt?</p>
+  <div class="check" data-answer="15" data-tol="1%" data-unit="\mathrm{m/s}" data-label="a)\ v ="></div>
+  <div class="check" data-answer="100" data-tol="1%" data-unit="\mathrm{m}" data-label="b)\ s ="></div>
+  <details class="hint"><p>A sebességváltozás az $a$–$t$ grafikon alatti terület. A b) részhez írd fel $v(t)$-t (ez is terület: trapéz $0$ és $t$ között), és használd a parabola alatti területet.</p></details>
+  <details class="solution"><p>a) $a(t) = 3 - 0{,}3t$. Az $a$–$t$ grafikon alatti háromszög területe $\frac12\cdot 10\unit{s}\cdot 3\unit{m/s^2} = 15\unit{m/s}$, ennyi a sebesség ($54\unit{km/h}$).</p>
+  <p>b) A $0$ és $t$ közötti trapéz területe adja a $t$ pillanatbeli sebességet:
+  $$v(t) = \frac{3 + (3 - 0{,}3t)}{2}\cdot t = 3t - 0{,}15\,t^2 .$$</p>
+  <p>Az út a $v$–$t$ grafikon alatti terület $0$ és $10\unit{s}$ között. A $3t$ alatti háromszög területe $\frac12\cdot 10\cdot 30 = 150\unit{m}$, a $0{,}15\,t^2$ alattié $0{,}15\cdot\frac{10^3}{3} = 50\unit{m}$. A különbség: $s = 150 - 50 = 100\unit{m}$. (Állandó $1{,}5\unit{m/s^2}$ gyorsulással ugyanekkora végsebességig csak $75\unit{m}$-t tenne meg: az autó itt az elején gyorsul jobban, ezért többet halad.)</p></details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="3" data-title="Felfújt gömb">
+  <p>Egy gömb sugara $r = 10\unit{cm}$-ről $10{,}1\unit{cm}$-re nő. a) Mekkora a térfogat átlagos változási sebessége a sugár szerint ($\Delta V/\Delta r$) ezen a szakaszon? b) Mekkora a pillanatnyi változási sebesség $r = 10\unit{cm}$-nél? Mit veszel észre?</p>
+  <div class="check" data-answer="1269.2" data-tol="0.3%" data-unit="\mathrm{cm^2}" data-label="a)\ \Delta V/\Delta r ="></div>
+  <div class="check" data-answer="1256.6" data-tol="0.3%" data-unit="\mathrm{cm^2}" data-label="b)\ \text{pillanatnyi } \Delta V/\Delta r ="></div>
+  <details class="hint"><p>$V = \frac43\pi r^3$, és $(r + h)^3 = r^3 + 3r^2 h + 3r h^2 + h^3$.</p></details>
+  <details class="solution"><p>a) $\dfrac{\Delta V}{\Delta r} = \dfrac43\pi\cdot\dfrac{10{,}1^3 - 10^3}{0{,}1} = \dfrac43\pi\cdot 303{,}01 \approx 1269{,}2\unit{cm^2}$.</p>
+  <p>b) Általánosan
+  $$\begin{aligned}
+\frac{\Delta V}{\Delta r} &amp;= \frac43\pi\cdot\frac{3r^2 h + 3r h^2 + h^3}{h} \\
+&amp;= \frac43\pi\,(3r^2 + 3rh + h^2),
+\end{aligned}$$</p>
+  <p>ami $h \to 0$ esetén $4\pi r^2$-hez közelít: $4\pi\cdot 100 \approx 1256{,}6\unit{cm^2}$. Ez éppen a gömb <a href="../L2/L2-mat-04-geometria-hasonlosag-testek.html">felszíne</a>! Szemléletesen: ha a sugár kicsit nő, a térfogat egy vékony héjjal gyarapszik, amelynek térfogata ≈ felszín × vastagság. (Ugyanígy a kör területének változási sebessége a sugár szerint a kerület, $2\pi r$.)</p></details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="4" data-title="Egyenletesen növekvő áram hője">
+  <p>Egy $R = 10\unit{\Omega}$-os ellenálláson az áram $60\unit{s}$ alatt egyenletesen nő $0$-ról $3\unit{A}$-re. a) Mennyi töltés halad át az ellenálláson? b) Mennyi <a href="../L2/L2-elek-04-egyenaramu-halozatok.html">Joule-hő</a> fejlődik? c) Mennyi hő fejlődne, ha ugyanennyi töltés állandó árammal haladna át ugyanennyi idő alatt?</p>
+  <div class="check" data-answer="90" data-tol="1%" data-unit="\mathrm{C}" data-label="a)\ Q ="></div>
+  <div class="check" data-answer="1800" data-tol="1%" data-unit="\mathrm{J}" data-label="b)\ E ="></div>
+  <div class="check" data-answer="1350" data-tol="1%" data-unit="\mathrm{J}" data-label="c)\ E' ="></div>
+  <details class="hint"><p>A töltés az $I$–$t$ grafikon alatti terület. A hőhöz a teljesítmény, $P = I^2 R$ grafikonja alatti területet kell kiszámolni: ez parabola.</p></details>
+  <details class="solution"><p>a) $I(t) = 0{,}05\,t$ (amperben). Az $I$–$t$ háromszög területe $Q = \frac12\cdot 60\cdot 3 = 90\unit{C}$.</p>
+  <p>b) A pillanatnyi teljesítmény $P = I^2 R = 10\cdot 0{,}0025\,t^2 = 0{,}025\,t^2$ (wattban). A hő a $P$–$t$ grafikon alatti terület:
+  $$\begin{aligned}
+E &amp;= 0{,}025\cdot\frac{60^3}{3}\unit{J} \\
+&amp;= 0{,}025\cdot 72\,000\unit{J} = 1800\unit{J}.
+\end{aligned}$$</p>
+  <p>Általánosan $E = \frac13 I_\text{max}^2 R\,t$, és nem $\frac12 I_\text{max}^2 R\,t$: a teljesítmény az áram <em>négyzetével</em> nő, a grafikonja parabola, nem egyenes.</p>
+  <p>c) Ugyanannyi töltés $60\unit{s}$ alatt állandó $1{,}5\unit{A}$-rel: $E' = 1{,}5^2\cdot 10\cdot 60 = 1350\unit{J}$. A változó áram több hőt fejleszt, mert a nagy áramú időszakok négyzetesen többet számítanak.</p></details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="4" data-title="Hagymahéjak">
+  <p>a) Rakjunk össze egy $R$ sugarú gömböt vékony, $\Delta r$ vastagságú gömbhéjakból! Egy $r$ sugarú héj térfogata közelítőleg felszín × vastagság. Ebből a csíkozás módszerével add meg a gömb térfogatát $V = k\cdot\pi R^3$ alakban: mekkora $k$? b) Egy $h$ magas, $r$ alapkör-sugarú kúpot a csúcsától $y$ távolságban vett, $\Delta y$ vastag korongokra vágunk. Add meg a kúp térfogatát $V = k\cdot\pi r^2 h$ alakban: mekkora $k$?</p>
+  <div class="check" data-answer="1.3333" data-tol="0.5%" data-label="a)\ k ="></div>
+  <div class="check" data-answer="0.33333" data-tol="0.5%" data-label="b)\ k ="></div>
+  <details class="hint"><p>a) A héjak térfogatának összege $\sum 4\pi r^2\,\Delta r$: ez a $4\pi r^2$ függvény grafikonja alatti terület $0$ és $R$ között. b) A csúcstól $y$ távolságban a korong sugara (hasonlóság miatt) $r\,\frac{y}{h}$.</p></details>
+  <details class="solution"><p>a) $V \approx \sum 4\pi r_k^2\,\Delta r$, ami a héjak elvékonyításával a $4\pi r^2$ grafikon alatti területhez tart $0$ és $R$ között. A nyújtási szabály és a parabola alatti terület szerint ez
+  $$V = 4\pi\cdot\frac{R^3}{3} = \frac43\pi R^3,\qquad k = \frac43 .$$</p>
+  <p>Ez a <a href="../L2/L2-mat-04-geometria-hasonlosag-testek.html">jól ismert képlet</a>; az előző feladat ennek a fordítottját mutatta: a térfogat sugár szerinti változási sebessége a felszín.</p>
+  <p>b) A korong területe $\pi\left(\frac{r\,y}{h}\right)^2 = \frac{\pi r^2}{h^2}\,y^2$, térfogata ennek $\Delta y$-szorosa. Az összeg az $\frac{\pi r^2}{h^2}\,y^2$ grafikon alatti terület $0$ és $h$ között:
+  $$V = \frac{\pi r^2}{h^2}\cdot\frac{h^3}{3} = \frac13\pi r^2 h,\qquad k = \frac13 .$$</p>
+  <p>Az $\frac13$ tehát ugyanonnan jön, mint a parabola alatti terület harmada.</p></details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

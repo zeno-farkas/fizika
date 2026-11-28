@@ -3040,8 +3040,9 @@ window.CURRICULUM = {
     "Vegyes szorzat és kétszeres vektoriális szorzat; gyakorló feladat: ω × (ω × r) a befelé mutató centripetális gyorsulás",
     "Gyakorlás megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 16
   },
   {
    "id": "L3-mech-01-relativ-mozgas",
@@ -3077,8 +3078,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással (két hajó legkisebb távolsága relatív sebességgel)",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 16
   },
   {
    "id": "L3-mech-02-dinamika-halado",
@@ -3115,8 +3117,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 15
   },
   {
    "id": "L3-mech-03-gyorsulo-rendszerek",
@@ -3154,8 +3157,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 18
   },
   {
    "id": "L3-mat-02-valtozasi-sebesseg-terulet",
@@ -3193,8 +3197,9 @@ window.CURRICULUM = {
     "Hatókör: a grafikon alatti terület fizikai jelentését az L2 már használta (v–t grafikon: L2-mech-01, F–s grafikon: L2-mech-11), erre építünk; új a változó magasságú csíkokra bontás és a pillanatnyi változási sebesség. A derivált és az integrál jele, a deriválási szabályok még NEM (L4-mat-01, L4-mat-02)",
     "Gyakorlás grafikonokon, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 13
   },
   {
    "id": "L3-mech-04-munka-energia-halado",
@@ -3232,8 +3237,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 16
   },
   {
    "id": "L3-mech-05-utkozesek-tomegkozeppont",
@@ -3270,8 +3276,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 14
   },
   {
    "id": "L3-mech-06-forgas-dinamikaja",
@@ -3309,8 +3316,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 15
   },
   {
    "id": "L3-mech-07-perdulet-gordules",
@@ -3385,8 +3393,9 @@ window.CURRICULUM = {
     "Viszkozitás és felületi feszültség jelenségei; gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 15
   },
   {
    "id": "L3-csill-01-gravitacios-energia-palyak",
@@ -3463,8 +3472,9 @@ window.CURRICULUM = {
     "Logaritmikus skálák: Richter, decibel (az L2-rezg-02 tízszerezési szabálya most képlettel: 10·lg(I/I₀)), pH; linearizálás log-skálán",
     "Gyakorlás megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 18
   },
   {
    "id": "L3-meres-01-adatelemzes-linearizalas",
@@ -3500,8 +3510,9 @@ window.CURRICULUM = {
     "Hatványfüggvény log-log ábrán, kitevő leolvasása; exponenciális fél-log ábrán",
     "Kiértékelési gyakorló feladatok valós adatsorokkal, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 10
   },
   {
    "id": "L3-hotan-01-idealis-gaz-folyamatok",
@@ -3538,8 +3549,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 14
   },
   {
    "id": "L3-hotan-02-korfolyamatok-entropia",
@@ -3616,8 +3628,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 15
   },
   {
    "id": "L3-hotan-04-hoterjedes",
@@ -3657,8 +3670,9 @@ window.CURRICULUM = {
     "Lehűlő tea; gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 17
   },
   {
    "id": "L3-elek-01-gauss-potencial",
@@ -3853,8 +3867,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 15
   },
   {
    "id": "L3-elek-06-magneses-mezo-forrasai",
@@ -3889,8 +3904,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 17
   },
   {
    "id": "L3-elek-07-indukcio-onindukcio",
@@ -3967,8 +3983,9 @@ window.CURRICULUM = {
     "Az (1 + x)ⁿ közelítés egész kitevőre zárójelbontással; negatív és tört kitevőre: (1 + x)^(−1) ≈ 1 − x szorzással, (1 + x)^(1/2) ≈ 1 + x/2 négyzetre emeléssel ellenőrizve, ebből (1 + x)^(−1/2) ≈ 1 − x/2; a hiba számpéldákon",
     "Gyakorlás megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 15
   },
   {
    "id": "L3-rezg-01-rezgesek-dinamikaja",
@@ -4165,8 +4182,9 @@ window.CURRICULUM = {
     "Prizma, szivárvány, kromatikus hiba",
     "Gyakorló feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 15
   },
   {
    "id": "L3-opt-02-hullamoptika",

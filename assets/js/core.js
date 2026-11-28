@@ -477,7 +477,7 @@
     '\\dd': '\\mathrm{d}',
     '\\e': '\\mathrm{e}',
     '\\vv': '\\vec{#1}',
-    '\\abs': '\\left|#1\\right|',
+    '\\abs': '\\lvert #1\\rvert',    // egyforma magas szárak (a \\left|…\\right| a tartalomhoz igazodna: |a|·|\\vec b| eltérő)
     '\\avg': '\\langle #1\\rangle',
   };
   window.FIZ_MACROS = MACROS;
@@ -631,8 +631,15 @@
     decorateExercises(art, id);
     setupChecks(art);
     setupMC(art);
-    // interaktív (csúszkás / gombos) ábra: keretet kap (style.css: figure.fig.has-params)
-    art.querySelectorAll('figure.fig').forEach(f => { if (f.querySelector('.fig-controls')) f.classList.add('has-params'); });
+    // interaktív (csúszkás / gombos) ábra: keretet kap (style.css: figure.fig.has-params); a közös állapotú
+    // (Fig.make share: …) csúszka nélküli társábra is, hogy a párok egyformán nézzenek ki
+    {
+      const figs = [...art.querySelectorAll('figure.fig')];
+      const shareOf = f => [...f.querySelectorAll('.fig-canvas[data-share]')].map(c => c.dataset.share);
+      const live = new Set();
+      figs.forEach(f => { if (f.querySelector('.fig-controls')) shareOf(f).forEach(k => live.add(k)); });
+      figs.forEach(f => { if (f.querySelector('.fig-controls') || shareOf(f).some(k => live.has(k))) f.classList.add('has-params'); });
+    }
 
     // tartalomjegyzék
     const hs = [...art.querySelectorAll('h2')];

@@ -7,8 +7,9 @@
 //          minden <details> kinyitva, hogy a megoldásokban lévő ábrák is látszódjanak)
 //   node tools/check.mjs --figs lessons/L1/x.html
 //        → ábránként külön kép: tmp/shots/<id>/fig-NN-<ábra-id>.{desktop,mobile}.png; csúszkás ábráknál
-//          minden vizsgált csúszkaállásban is (….min.png, ….max.png, ….<param>=<érték>.png, ….sN.png),
-//          és sötét témában is (….desktop.dark.png – ezt a --figs magától elkészíti)
+//          minden vizsgált csúszkaállásban is (….min.png, ….max.png, ….<param>=<érték>.png, ….sN.png; a csúszka
+//          nélküli share-társábráról is, a csúszkás ábra állásaiban), és sötét témában is (….desktop.dark.png);
+//          minden kép előtt megvárja, hogy a nézetbe görgetett ábra kirajzolódjon (settle)
 //   --dark                                       csak a sötét témájú ábraképek (desktop, alapállás)
 //   --json                                       gépi feldolgozásra alkalmas kimenet
 //
@@ -16,14 +17,14 @@
 // Leckén kívüli fájlnál (nem lessons/L*/ alatt, pl. tmp/<id>/próba.html) a leckeszabályok
 // (data-lesson = fájlnév, feladat/megoldás, lesson-head) kimaradnak, a képek: tmp/shots/<fájlnév>/.
 //
-// Hibát jelez (✗): KaTeX-hibák, ábrahibák és JS-/konzolhibák (minden csúszkaállásban), renderelatlan $ jelek,
+// Hibát jelez (✗): KaTeX-hibák (ábrafeliratban minden csúszkaállásban), ábrahibák és JS-/konzolhibák (minden csúszkaállásban), renderelatlan $ jelek,
 // hiányzó szerkezeti elemek, hibás belső linkek és horgonyok (#id; a futáskor keletkező #sN fejezet- és
 // #f<data-key> feladat-azonosítókat is ismeri), vízszintes túlcsordulás mobilon,
 // kilógó és egymást takaró ábrafeliratok (MINDEN vizsgált csúszkaállásban), hibás data-states,
 // feladatok: hiányzó / hibás (nem 1–64 közötti egész) / ismétlődő data-key (dataKey; csak leckefájlban),
 // .check data-answer nélkül, számmezőnél nem ponttal írt számmal, ill. hibás data-tol (checkAnswer), .check vagy ul.mc feladaton kívül (outsideExercise),
 // ul.mc 2-nél kevesebb válasszal vagy nem pontosan 1 li[data-correct]-tel (mcSpec).
-// Figyelmeztet: görgetendő táblázatok, vonallal áthúzott feliratok (labelOnLine), csonkolódó
+// Figyelmeztet: görgetendő táblázatok, vonallal áthúzott feliratok (labelOnLine; a vágott – clip – vonalnak csak a látható része számít), csonkolódó
 // csúszkafeliratok, sortörésnél kettévágott rövid szövegközi képletek, KaTeX betűmetrika-hiány,
 // link még nem kész (planned) leckére (plannedLink), a szintminimumnál kevesebb feladat (fewExercises),
 // backslash nélküli TeX-parancs gyanúja képletben, pl. «frac12», «x gt 2» (texBackslash),
@@ -286,15 +287,24 @@ function strokeItems(svg) {
     const ctm = e.getScreenCTM(); if (!ctm) continue;
     const r = e.getBoundingClientRect(), pad = sw * Math.hypot(ctm.a, ctm.b) / 2 + 1;
     const cm = st.match(/stroke:\s*var\(--fig-([a-z]+)\)/);
-    items.push({ e, inv: ctm.inverse(), swPx: sw * Math.hypot(ctm.a, ctm.b), l: r.left - pad, r: r.right + pad, t: r.top - pad, b: r.bottom + pad,
+    // vágás (fig.js group({clip}) / clip()): a vonal csak a vágóalakzaton belül látszik
+    const clips = [];
+    for (let a = e; a && a !== svg; a = a.parentElement) {
+      const cp = a.getAttribute('clip-path'), m = cp && cp.match(/url\(["']?#([^"')]+)["']?\)/);
+      const node = m && svg.querySelector('[id="' + m[1] + '"]');
+      const am = node && a.getScreenCTM();
+      if (node && am) clips.push({ inv: am.inverse(), shapes: [...node.children].filter(s => typeof s.isPointInFill === 'function') });
+    }
+    items.push({ e, clips, inv: ctm.inverse(), swPx: sw * Math.hypot(ctm.a, ctm.b), l: r.left - pad, r: r.right + pad, t: r.top - pad, b: r.bottom + pad,
       what: (cs.strokeDasharray && cs.strokeDasharray !== 'none' ? 'szaggatott ' : '') + 'vonal' + (cm && cm[1] !== 'fg' ? ' (' + cm[1] + ')' : '') });
   }
   return items;
 }
 function checkUnit(u, withOthers) {
-  const res = { out: [], overlap: [], online: [], ferr: [] };
+  const res = { out: [], overlap: [], online: [], ferr: [], kerr: [] };
   for (const { cv, fid } of u.canvases.map(c => ({ cv: c, fid: '' })).concat(withOthers ? u.others.map(o => ({ cv: o.cv, fid: o.id })) : [])) {
     for (const e of cv.querySelectorAll(':scope > .fig-error')) res.ferr.push({ fid, t: T(e.textContent).slice(0, 200) });
+    for (const e of cv.querySelectorAll('.katex-error')) res.kerr.push({ fid, t: T((e.getAttribute('title') || '') + ' ⟨' + e.textContent.slice(0, 80) + '⟩') });
     const R = cv.getBoundingClientRect(); if (R.width < 2) continue;
     const V = visBox(cv);
     const ls = [...cv.querySelectorAll(':scope > .fig-label')].map(l => ({ l, r: textRect(l), d: l.getBoundingClientRect(), t: labText(l) })).filter(x => x.r.width > 0);
@@ -328,7 +338,14 @@ function checkUnit(u, withOthers) {
       for (const it of items) {
         if (it.r < cx - ex || it.l > cx + ex || it.b < cy - ey || it.t > cy + ey) continue;
         if (it.swPx > 0.5 * fr.h) continue;      // vastag sáv (pl. cső): a felirat rajta ül, nem áthúzza
-        const hit = (u, v) => { const [sx, sy] = scr(u, v); if (sx < it.l || sx > it.r || sy < it.t || sy > it.b) return false; pt.x = sx; pt.y = sy; try { return it.e.isPointInStroke(pt.matrixTransform(it.inv)); } catch (e) { return false; } };
+        const hit = (u, v) => {
+          const [sx, sy] = scr(u, v); if (sx < it.l || sx > it.r || sy < it.t || sy > it.b) return false; pt.x = sx; pt.y = sy;
+          try {
+            if (!it.e.isPointInStroke(pt.matrixTransform(it.inv))) return false;
+            for (const c of it.clips) { const q = pt.matrixTransform(c.inv); if (!c.shapes.some(s => s.isPointInFill(q))) return false; }
+            return true;
+          } catch (e) { return false; }
+        };
         let rows = 0, cols = 0;
         for (let j = 0; j < ny; j++) { const v = -ih / 2 + ih * (j + 0.5) / ny; for (let u = -iw / 2; u <= iw / 2; u += 1) if (hit(u, v)) { rows++; break; } }
         for (let i = 0; i < nx; i++) { const u = -iw / 2 + iw * (i + 0.5) / nx; for (let v = -ih / 2; v <= ih / 2; v += 1) if (hit(u, v)) { cols++; break; } }
@@ -491,7 +508,24 @@ function page() {
 function prepare() { document.querySelectorAll('details').forEach(d => d.open = true); document.body.classList.remove('toc-open'); units(); }
 function figRect(fi, pad) { const f = document.querySelectorAll('figure.fig')[fi]; let r = f.getBoundingClientRect();
   if (pad != null && (r.top < pad || r.bottom > innerHeight - pad)) { scrollTo(scrollX, Math.max(0, r.top + scrollY - pad - 4)); r = f.getBoundingClientRect(); } return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height, id: f.id || '' }; }
-const plans = () => units().map(u => Object.assign({ id: u.id, fi: u.fi }, plan(u)));
+// képkészítés előtt: a nézetbe görgetett ábra legyen kirajzolva. A görgetés után a böngésző a következő képkockáig
+// nem raszterizálja az új területet, és a Page.captureScreenshot (optimizeForSpeed) addig üres / félig rajzolt
+// képet ad (vászon, kártyaháttér, KaTeX nélkül) – ezért két requestAnimationFrame-et várunk, és ellenőrizzük,
+// hogy a vásznakon van-e SVG-tartalom, és az ábraaláírás KaTeX-e elkészült-e (különben újra várunk, max. ~1 s).
+function figReady(fi) {
+  const f = document.querySelectorAll('figure.fig')[fi]; if (!f) return true;
+  for (const cv of f.querySelectorAll('.fig-canvas')) { const s = cv.querySelector(':scope > svg'); if (!s && !cv.querySelector('.fig-error')) return false; if (s && !s.querySelector('g') ) return false; }
+  const cap = f.querySelector('figcaption');
+  if (cap) { const w = document.createTreeWalker(cap, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest('.katex') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT }); let n; while ((n = w.nextNode())) if (/\$|\\\(/.test(n.textContent)) return false; }
+  return true;
+}
+const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+async function settle(fi) {
+  if (document.fonts) await document.fonts.ready;
+  for (let i = 0; i < 20; i++) { await frame(); if (figReady(fi)) return true; await new Promise(r => setTimeout(r, 50)); }
+  return false;
+}
+const plans = () => units().map(u => Object.assign({ id: u.id, fi: u.fi, others: [...new Set(u.others.map(o => { const f = o.cv.closest('figure.fig'); return f ? [...document.querySelectorAll('figure.fig')].indexOf(f) : -1; }).filter(i => i >= 0 && i !== u.fi))] }, plan(u)));
 function runState(ui, si) { const u = units()[ui], s = plan(u).states[si]; apply(u, s.vals); return checkUnit(u, si > 0); }
 function runAll() { return units().map((u, ui) => { const p = plan(u); const r = p.states.map((s, si) => runState(ui, si)); apply(u, p.states[0].vals); return r; }); }
 function reset(ui) { const u = units()[ui]; apply(u, plan(u).states[0].vals); }
@@ -500,7 +534,7 @@ function shotMode(on) {   // képkészítés közben a ragadós fejléc ne takar
   if (on && !shotCss) { shotCss = document.createElement('style'); shotCss.textContent = '.site-header{visibility:hidden !important}'; document.head.appendChild(shotCss); }
   if (!on && shotCss) { shotCss.remove(); shotCss = null; scrollTo(0, 0); }
 }
-window.__fizchk = { shotMode, prepare, page, plans, runState, runAll, reset, figRect };
+window.__fizchk = { shotMode, prepare, page, plans, runState, runAll, reset, figRect, settle };
 })()`;
 
 // ---------------- statikus (forrásszöveg-alapú) vizsgálatok ----------------
@@ -717,6 +751,7 @@ function aggregate(plan, results) {
     r.overlap.forEach(o => put('labelOverlap', o.a + '\u0000' + o.b, () => `«${o.a}» és «${o.b}»`, st, 0, o.fid));
     r.online.forEach(o => put('labelOnLine', o.t, () => `«${o.t}» feliratot ${o.what} húzza át`, st, 0, o.fid));
     if (si > 0) (r.ferr || []).forEach(o => put('figError', o.t, () => o.t, st, 0, o.fid));   // alapállásban a page() már jelzi
+    if (si > 0) (r.kerr || []).forEach(o => put('katexState', o.t, () => o.t, st, 0, o.fid));
   });
   const n = plan.states.length;
   return [...groups.values()].map(g => {
@@ -808,6 +843,9 @@ async function checkFile(browser, abs) {
           // az ábrát a nézetbe görgetjük: így nem kell az egész oldalt újrarajzolni (captureBeyondViewport lassú)
           const r = await evalJSON(page, `JSON.stringify(__fizchk.figRect(${fi}, ${pad}))`);
           if (r.w < 2 || r.h < 2) return;
+          // a görgetés / állásváltás után megvárjuk a kirajzolást (lásd settle: különben üres vagy félig rajzolt kép)
+          const ready = await page.send('Runtime.evaluate', { expression: `__fizchk.settle(${fi})`, awaitPromise: true, returnByValue: true });
+          if (ready.result && ready.result.value === false) notes.push(`${r.id || 'ábra ' + (fi + 1)}${suffix ? ' [' + suffix + ']' : ''} (${mode}): a kép készítésekor az ábra még nem volt kész (üres vászon vagy renderelatlan aláírás) – nézd meg a képet`);
           const shot = await page.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, captureBeyondViewport: r.h + 2 * pad > h, clip: { x: Math.max(0, r.x - pad), y: Math.max(0, r.y - pad), width: r.w + 2 * pad, height: r.h + 2 * pad, scale: mode === 'mobile' ? 2 : 1 } });
           const out = path.join(outDir, `fig-${String(fi + 1).padStart(2, '0')}-${r.id || 'nn'}.${mode}${suffix ? '.' + suffix : ''}.png`);
           fs.writeFileSync(out, Buffer.from(shot.data, 'base64')); shots.push(path.relative(root, out));
@@ -819,6 +857,8 @@ async function checkFile(browser, abs) {
             for (let si = 0; si < plans[ui].states.length; si++) {
               all[ui].push(await evalJSON(page, `JSON.stringify(__fizchk.runState(${ui}, ${si}))`));
               if (plans[ui].fi >= 0) { await shoot(plans[ui].fi, plans[ui].states[si].suffix); }
+              // a közös állapotú (share) társábrák képe is, minden nem alapállásban (az alapállásút a saját egysége adja)
+              if (si > 0) for (const ofi of plans[ui].others || []) await shoot(ofi, plans[ui].states[si].suffix);
             }
             await page.send('Runtime.evaluate', { expression: `__fizchk.reset(${ui})` });
           }
@@ -833,7 +873,7 @@ async function checkFile(browser, abs) {
         }
         if (FIGS || DARK) { await page.send('Runtime.evaluate', { expression: '__fizchk.shotMode(false)' }); await sleep(100); }
         plans.forEach((p, ui) => aggregate(p, all[ui]).forEach(a => {
-          const lab = { labelOut: `Ábrafelirat (${M}): `, labelOverlap: `Ábrafeliratok átfedése (${M}): `, labelOnLine: `Ábrafeliratot vonal húzza át (${M}): `, figError: `Ábrahiba csúszkaállásban (${M}): ` }[a.kind];
+          const lab = { labelOut: `Ábrafelirat (${M}): `, labelOverlap: `Ábrafeliratok átfedése (${M}): `, labelOnLine: `Ábrafeliratot vonal húzza át (${M}): `, figError: `Ábrahiba csúszkaállásban (${M}): `, katexState: `KaTeX-hiba ábrafeliratban csúszkaállásban (${M}): ` }[a.kind];
           if (a.kind === 'labelOnLine') addW(a.kind, lab + a.text); else addI(a.kind, lab + a.text);
         }));
         // JS-/konzolhibák: a csúszkaállások bejárása UTÁN, hogy a nem alapállásban keletkezők is látsszanak.

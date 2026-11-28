@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hullámok leírása, interferencia, Doppler-jelenség</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Hullámtér rajza felülnézetben: a cellák színének mélysége a pillanatnyi kitérés (−1 … 1).
+// A cellákat 12 árnyalatba soroljuk, árnyalatonként egyetlen <path> (gyors újrarajzolás animációnál).
+function waveMap(f, xr, yr, cellPx, fn) {
+  const levels = 12, paths = Array.from({ length: levels }, () => []), du = f.u(cellPx);
+  for (let x = xr[0]; x < xr[1] - 1e-9; x += du) {
+    const x2 = Math.min(x + du, xr[1]);
+    for (let y = yr[0]; y < yr[1] - 1e-9; y += du) {
+      const y2 = Math.min(y + du, yr[1]);
+      const v = Math.max(-1, Math.min(1, fn((x + x2) / 2, (y + y2) / 2)));
+      const L = Math.round((v + 1) / 2 * (levels - 1));
+      const X = f.X(x), Y = f.Y(y2), w = f.X(x2) - X, h = f.Y(y) - Y;
+      paths[L].push('M' + X.toFixed(1) + ' ' + Y.toFixed(1) + 'h' + w.toFixed(1) + 'v' + h.toFixed(1) + 'h' + (-w).toFixed(1) + 'z');
+    }
+  }
+  paths.forEach((p, L) => {
+    if (!p.length) return;
+    const e = f.path(p.join(''), { color: 'none', fill: 'blue', fillOpacity: 0.04 + 0.78 * L / (levels - 1) });
+    e.setAttribute('shape-rendering', 'crispEdges');
+  });
+}
+</script>
+</head>
+<body data-lesson="L3-rezg-02-hullamok-doppler">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>Ha melletted elszáguld egy mentőautó, a sziréna hangja abban a pillanatban hirtelen mélyebb lesz. A sofőr ebből semmit sem hall: neki a sziréna végig ugyanolyan magas. A rendőrségi traffipax ugyanezt a jelenséget használja, a csillagászok pedig ebből tudják, hogy egy csillag közeledik-e hozzánk vagy távolodik. Ez a <strong>Doppler-jelenség</strong>, a lecke egyik fő témája.</p>
+<p>Az <a href="../L2/L2-rezg-02-mechanikai-hullamok-hang.html">L2-ben</a> a hullámokat szemléletesen ismerted meg: hullámhossz, $c = \lambda f$, interferencia, Huygens-elv, állóhullám. Most <strong>képlettel</strong> írjuk le a haladó hullámot, és ebből számoljuk ki az interferencia feltételeit és az állóhullám alakját. A számolásokhoz az <a href="L3-mat-04-trigonometria-kozelitesek.html">addíciós tételeket és a szinuszok összegének képletét</a>, a Doppler-jelenséghez a <a href="L3-mech-01-relativ-mozgas.html">relatív sebességet</a> használjuk.</p>
+<div class="box note" data-title="Jelölések"><p>A hullám terjedési sebessége $c$ (a közeghez képest), a közeg egy pontjának kitérése $y$, a rezgő pont sebessége $v$. A hullámhossz $\lambda$, a frekvencia $f$, a periódusidő $T$, a körfrekvencia $\omega = 2\pi f$. <strong>Új:</strong> a $k$ betű ebben a leckében a <em>hullámszám</em> ($k = 2\pi/\lambda$). Ezért az interferencia rendjét, amelyet az L2 $k$-val jelölt, itt $n$-nel jelöljük ($n = 0, 1, 2, \dots$).</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A haladó hullám egyenlete</h2>
+<p>Egy hosszú, kifeszített kötél bal végét ($x = 0$) harmonikus rezgésbe hozzuk: $y(0, t) = A\sin\omega t$. A rezgés $c$ sebességgel halad jobbra, ezért a forrástól $x$ távolságra levő pont <strong>ugyanezt a rezgést</strong> végzi, csak $x/c$ idővel később. Amit ez a pont a $t$ pillanatban csinál, azt a forrás a $t - x/c$ pillanatban csinálta:</p>
+$$\begin{aligned}y(x, t) &amp;= A\sin\left(\omega\left(t - \frac{x}{c}\right)\right)\\ &amp;= A\sin\left(\omega t - \frac{\omega}{c}\,x\right).\end{aligned}$$
+<p>Az $\omega/c$ hányados neve hullámszám. Mivel $\omega = 2\pi/T$ és $cT = \lambda$, ez $\omega/c = 2\pi/(cT) = 2\pi/\lambda$.</p>
+
+<div class="box def" data-title="Haladó hullám, hullámszám">
+<p>A $+x$ irányban $c$ sebességgel haladó harmonikus hullám egyenlete</p>
+$$y(x, t) = A\sin(\omega t - kx), \qquad k = \frac{2\pi}{\lambda} = \frac{\omega}{c}.$$
+<p>A $k$ hullámszám mértékegysége $1/\mathrm{m}$ (radián per méter): azt adja meg, hány radiánnal késik a fázis méterenként. A szinusz argumentuma, $\varphi = \omega t - kx$, a <strong>fázis</strong>. A $-x$ irányban haladó hullám egyenlete $y = A\sin(\omega t + kx)$.</p>
+</div>
+
+<h3>Két nézőpont: pillanatkép és egy pont mozgása</h3>
+<p>Az $y(x, t)$ függvény két változótól függ, ezért kétféleképpen nézhetjük:</p>
+<ul>
+  <li><strong>Rögzített $t$</strong> (pillanatfelvétel): $y$ az $x$ szinuszfüggvénye, amely $\lambda$ hosszanként ismétlődik, mert $x \to x + \lambda$ esetén a fázis $k\lambda = 2\pi$-vel változik. Ezt mutatja az 1. ábra.</li>
+  <li><strong>Rögzített $x$</strong> (egy pont mozgása): $y$ a $t$ szinuszfüggvénye, a pont $T$ periódusú harmonikus rezgést végez, a fázisa $kx$-szel késik a forráséhoz képest. Ezt mutatja a 2. ábra.</li>
+</ul>
+
+<figure class="fig" id="f-hullam"><figcaption>1. ábra. Haladó hullám pillanatképe ($A = 2\unit{cm}$, $\lambda = 4\unit{m}$, $T = 2\unit{s}$, tehát $c = 2\unit{m/s}$; a kitérés nem méretarányos). Indítsd el az animációt! A zöld hullámhegy $c$ sebességgel jobbra halad, a piros $P$ pont csak fel-le mozog; a kék nyíl a pont pillanatnyi sebessége. Az $x_P$ csúszkával a pontot választhatod ki.</figcaption></figure>
+<script>
+Fig.make('#f-hullam', { alt: 'Haladó szinuszhullám pillanatképe egy kijelölt ponttal és egy követett hullámheggyel', x: [-0.9, 14.3], y: [-4.0, 3.9], width: 560, height: 270, share: 'halado',
+  params: { t: { min: 0, max: 8, value: 1.2, step: 0.05, label: 't', unit: 's', animate: true, speed: 1, format: v => Fig.huText(v, 2) },
+            xp: { min: 0, max: 10, value: 3, step: 0.5, label: 'x_P', unit: 'm', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const A = 2, lam = 4, T = 2, c = lam / T, w = 2 * Math.PI / T, k = 2 * Math.PI / lam;
+  const y = x => A * Math.sin(w * p.t - k * x);
+  f.axes({ xticks: 1, xlabel: 'x\\,(\\mathrm{m})', xlabelAt: 'end', ylabel: 'y\\,(\\mathrm{cm})', yticks: 1, xtickLabels: 'bottom', xrange: [0, 12.7], yrange: [-3.0, 3.6] });
+  f.plot(y, { domain: [0, 12], color: 'brown', width: 2.4 });
+  // hegyek: w t − k x = π/2 + 2πm
+  const x0 = (w * p.t - Math.PI / 2) / k, mod = (a, b) => ((a % b) + b) % b;
+  const xa = 0.4 + mod(x0 - 0.4, lam);
+  f.dim([xa, 2.95], [xa + lam, 2.95], '\\lambda', { offset: 0 });
+  const xh = 6 + mod(x0 - 6, lam);
+  if (xh < 9.6) {
+    f.point([xh, A], { r: 5.5, color: 'green' });
+    f.arrow([xh + 0.25, A + 0.1], [xh + 1.6, A + 0.1], { color: 'green', width: 2.2, label: 'c', labelAt: 'e' });
+  }
+  const yp = y(p.xp), vp = A * w * Math.cos(w * p.t - k * p.xp);
+  f.line([p.xp, -A], [p.xp, A], { color: 'red', width: 1, dash: '3 3', opacity: 0.6 });
+  if (Math.abs(vp) > 0.3) f.arrow([p.xp, yp], [p.xp, yp + 0.2 * vp], { color: 'blue', width: 2.4, head: 'fit' });
+  f.point([p.xp, yp], { r: 5.5, color: 'red' });
+  f.text([p.xp, yp], 'P', { anchor: (yp >= 0 ? 'n' : 's') + (p.xp < 1 ? 'e' : 'w'), offset: 7, color: 'red', bg: true });
+});
+</script>
+
+<figure class="fig" id="f-pont"><figcaption>2. ábra. Ugyanennek a hullámnak két pontja: a piros görbe a $P$ pont kitérése az idő függvényében, a szürke szaggatott görbe a forrásé ($x = 0$). A függőleges vonal az 1. ábra pillanatát jelöli. A $P$ pont ugyanazt a rezgést végzi, mint a forrás, csak $x_P/c$ idővel később (az egész periódusnyi késés nem látszik a görbén).</figcaption></figure>
+<script>
+Fig.make('#f-pont', { alt: 'A kijelölt pont és a forrás kitérés–idő grafikonja, a pont rezgése késik', x: [-0.9, 14.3], y: [-3.6, 3.6], width: 560, height: 250, share: 'halado' }, (f, p) => {
+  const A = 2, T = 2, c = 2, w = 2 * Math.PI / T, k = Math.PI / 2, sc = 1.5;   // 1 s = 1,5 ábra-egység
+  f.axes({ xscale: 1 / sc, xticks: 1, xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: 'y\\,(\\mathrm{cm})', yticks: 1, xtickLabels: 'bottom', xrange: [0, 12.7], yrange: [-2.7, 3.0] });
+  f.plot(X => A * Math.sin(w * X / sc), { domain: [0, 12], color: 'gray', width: 1.6, dash: '6 4' });
+  f.plot(X => A * Math.sin(w * X / sc - k * p.xp), { domain: [0, 12], color: 'red', width: 2.4 });
+  const X = p.t * sc;
+  f.line([X, -2.4], [X, 2.4], { color: 'muted', width: 1.2 });
+  f.point([X, A * Math.sin(w * p.t - k * p.xp)], { r: 5.5, color: 'red' });
+  // késés: a forrás 2,5 s-os hegye után a P pont következő hegye
+  const lag = (((p.xp / c) % T) + T) % T, t1 = 2.5;
+  if (lag > 0.15) {
+    f.line([t1 * sc, A + 0.08], [t1 * sc, A + 0.6], { color: 'gray', width: 1.6 });
+    f.line([(t1 + lag) * sc, A + 0.08], [(t1 + lag) * sc, A + 0.6], { color: 'red', width: 1.6 });
+    f.arrow([t1 * sc, A + 0.35], [(t1 + lag) * sc, A + 0.35], { color: 'purple', width: 1.8, head: 'fit' });
+    f.text([(t1 + lag / 2) * sc, A + 0.6], '\\text{késés}', { anchor: 'n', color: 'purple', size: 14, offset: 3 });
+  }
+  f.text([12.6, 3.25], '\\text{forrás } (x = 0)', { anchor: 'w', color: 'gray', size: 14 });
+  f.text([12.6, 2.75], 'P\\text{ pont } (x = x_P)', { anchor: 'w', color: 'red', size: 14 });
+});
+</script>
+
+<h3>A terjedés iránya</h3>
+<p>Honnan látszik az egyenletből, merre halad a hullám? Kövessünk egy hullámhegyet, vagyis egy állandó fázisú helyet: $\omega t - kx = \text{állandó}$. Ha $t$ nő, akkor $kx$-nek is ugyanannyival kell nőnie: $x = \frac{\omega}{k}\,t + \text{áll.} = ct + \text{áll.}$ A hegy tehát $c$ sebességgel $+x$ felé halad. Az $\omega t + kx$ fázisnál $x$-nek csökkennie kell: az a hullám $-x$ felé halad. <strong>Szabály:</strong> ha $\omega t$ és $kx$ előjele különböző, a hullám $+x$ felé, ha azonos, $-x$ felé halad. (Ha a forrás $t = 0$-ban nem az egyensúlyi helyzeten megy át, egy kezdőfázis is kerül a szinuszba: $A\sin(\omega t - kx + \varphi_0)$.)</p>
+
+<h3>A pont sebessége és a hullám sebessége</h3>
+<p>A $P$ pont harmonikus rezgést végez, ezért – ahogy a <a href="../L2/L2-rezg-01-harmonikus-rezges.html">harmonikus rezgésnél</a> láttuk – a sebessége $v = A\omega\cos(\omega t - kx)$, a legnagyobb értéke $v_\text{max} = A\omega$. Ennek <strong>semmi köze</strong> a $c$ terjedési sebességhez: $v_\text{max}$ az amplitúdótól és a frekvenciától függ, $c$ pedig a közegtől.</p>
+
+<div class="box warn" data-title="Gyakori hibák">
+<ul>
+  <li>„A hegyen levő pont a leggyorsabb.” Nem: a hegyen (és a völgyben) a pont éppen megáll, a leggyorsabb az egyensúlyi helyzeten áthaladó pont (1. ábra, kék nyíl).</li>
+  <li>A $k$ hullámszám nem a hullámok száma, és nem $1/\lambda$, hanem $2\pi/\lambda$; ugyanígy $\omega = 2\pi f$, nem $f$.</li>
+  <li>Az $A\sin(\omega t - kx)$ és az $A\sin(kx - \omega t)$ ugyanabba az irányba haladó hullám (csak ellentétes előjellel, vagyis félperiódusnyi fáziseltolással): az irányt a két tag <em>egymáshoz viszonyított</em> előjele dönti el.</li>
+</ul>
+</div>
+
+<div class="box example" data-title="Hullám a kötélen">
+<p>Egy kötélen a hullám egyenlete $y = 0{,}05\unit{m}\cdot\sin(8\pi t - 0{,}5\pi x)$, ahol $t$ másodpercben, $x$ méterben értendő. Mekkora a frekvencia, a hullámhossz, a terjedési sebesség és a kötél pontjainak legnagyobb sebessége? Merre halad a hullám?</p>
+<p><strong>Megoldás.</strong> Összevetve az $A\sin(\omega t - kx)$ alakkal: $A = 0{,}05\unit{m}$, $\omega = 8\pi\unit{1/s}$, $k = 0{,}5\pi\unit{1/m}$. Ebből
+$$f = \frac{\omega}{2\pi} = 4\unit{Hz}, \qquad \lambda = \frac{2\pi}{k} = 4\unit{m},$$ $$c = \frac{\omega}{k} = 16\unit{m/s}.$$
+Ellenőrzés: $\lambda f = 16\unit{m/s}$. A pontok legnagyobb sebessége $A\omega = 0{,}05\cdot 8\pi\unit{m/s} \approx 1{,}26\unit{m/s}$, jóval kisebb $c$-nél. A két tag előjele különböző, ezért a hullám $+x$ irányba halad.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Útkülönbség és fáziskülönbség</h2>
+<p>Az egyenletből pontosan kiolvasható, amit az L2-ben szemléletesen láttunk: két pont fázisa annál jobban eltér, minél messzebb vannak egymástól a terjedés irányában. Az $x_1$ és az $x_2$ helyen levő pont fázisának különbsége</p>
+$$\begin{aligned}\Delta\varphi &amp;= (\omega t - kx_1) - (\omega t - kx_2)\\ &amp;= k\,(x_2 - x_1) = 2\pi\,\frac{\Delta x}{\lambda}.\end{aligned}$$
+<p>Egy hullámhossznyi távolság $2\pi$ fáziskülönbség (azonos fázis), fél hullámhossz $\pi$ (ellentétes fázis), negyed hullámhossz $\pi/2$.</p>
+
+<h3>Két forrás: mekkora az eredő amplitúdó?</h3>
+<p>Két azonos frekvenciájú, azonos fázisban rezgő forrás hullámai egy $P$ pontba $s_1$, illetve $s_2$ utat tesznek meg. Ha az amplitúdójuk a $P$ pontban egyforma ($A$), a pont kitérése a két hullám összege. A <a href="L3-mat-04-trigonometria-kozelitesek.html">szinuszok összegének képletével</a>, $\sin a + \sin b = 2\sin\frac{a + b}{2}\cos\frac{a - b}{2}$:</p>
+$$\begin{aligned}
+y &amp;= A\sin(\omega t - ks_1) + A\sin(\omega t - ks_2)\\
+&amp;= 2A\cos\frac{k(s_2 - s_1)}{2}\cdot\sin\left(\omega t - k\,\frac{s_1 + s_2}{2}\right).
+\end{aligned}$$
+<p>A $P$ pont tehát harmonikus rezgést végez, amelynek amplitúdója</p>
+$$A_P = 2A\left|\cos\frac{\Delta\varphi}{2}\right|, \qquad \Delta\varphi = k\,\Delta s = 2\pi\,\frac{\Delta s}{\lambda},$$
+<p>ahol $\Delta s = \abs{s_1 - s_2}$ az <strong>útkülönbség</strong>. (Ugyanezt adja a <a href="L3-mat-04-trigonometria-kozelitesek.html">forgó vektoros</a> képlet is: $A_P^2 = 2A^2 + 2A^2\cos\Delta\varphi = 4A^2\cos^2\frac{\Delta\varphi}{2}$.)</p>
+
+<div class="box law" data-title="Két azonos fázisú forrás interferenciája">
+<p>A fáziskülönbség az útkülönbségből: $\Delta\varphi = 2\pi\,\dfrac{\Delta s}{\lambda}$.</p>
+$$\begin{aligned}
+\text{erősítés } (A_P = 2A):\quad \Delta s &amp;= n\cdot\lambda,\\
+\text{gyengítés } (A_P = 0):\quad \Delta s &amp;= \left(n + \tfrac12\right)\lambda,
+\end{aligned}$$
+<p>ahol $n = 0, 1, 2, \dots$ Ha a két forrás ellentétes fázisban rezeg, a két feltétel szerepet cserél.</p>
+</div>
+<p>Mivel a hullám által szállított energia az amplitúdó négyzetével arányos, az erősítés helyén a hullám intenzitása (itt $I$, nem az áramerősség) <strong>négyszerese</strong> az egy forrásénak, a gyengítés helyén nulla, átlagosan kétszerese. Az interferencia tehát nem kelt és nem semmisít meg energiát, csak <em>átrendezi</em>.</p>
+<p>Tartós mintázat csak <a href="../L2/L2-opt-02-feny-hullamtermeszete.html">koherens</a> forrásoktól jön létre: azonos frekvencia és időben állandó fáziskülönbség kell hozzá. Különböző frekvenciáknál a fáziskülönbség folyton változik – ebből lesz a <a href="L3-mat-04-trigonometria-kozelitesek.html">lebegés</a>.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Két pontforrás interferenciája a hullámkádban</h2>
+<p>A hullámkádban két, egy rúdra szerelt tű egyszerre üti a víz felszínét: ez két koherens, azonos fázisú pontforrás. A 3. ábra a víz felszínét mutatja felülnézetben; ezt nem körívekkel rajzoltuk, hanem minden pontban kiszámoltuk a két hullám kitérésének összegét.</p>
+
+<figure class="fig" id="f-kad"><figcaption>3. ábra. Két azonos fázisú pontforrás ($S_1$, $S_2$, távolságuk $d$) hulláma a hullámkádban, felülnézetben. Telt kék: hullámhegy, halvány: hullámvölgy (a hullámok gyengülését a távolsággal kisebbnek rajzoltuk, mint a valóságban). Indítsd el az animációt: a sugarak mentén haladó hegysorok között a víz szinte nyugalomban marad. A „vonalak” csúszkával (ki/be) a gyengítés ($\Delta s = (n + \frac12)\lambda$, piros szaggatott) és az erősítés ($\Delta s = n\lambda$, zöld) vonalai is látszanak. Növeld $d$-t, vagy csökkentsd $\lambda$-t: több vonal fér el.</figcaption></figure>
+<script>
+Fig.make('#f-kad', { alt: 'Két pontforrás interferenciamintázata a hullámkádban, felülnézetben, erősítési és gyengítési vonalakkal', x: [-6, 6], y: [-0.9, 7.3], width: 520,
+  params: { d: { min: 1, max: 6, value: 4, step: 0.5, label: 'd', unit: 'cm', format: v => Fig.huText(v, 1) },
+            lam: { min: 0.8, max: 2, value: 1.2, step: 0.1, label: '\\lambda', unit: 'cm', format: v => Fig.huText(v, 1) },
+            m: { min: 0, max: 1, value: 0, step: 1, label: '\\text{vonalak}', format: v => (v ? 'be' : 'ki') },
+            t: { min: 0, max: 1, value: 0, step: 0.01, label: 't/T', animate: true, speed: 0.5, format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const h = p.d / 2, S1 = [-h, 0], S2 = [h, 0], TP = 2 * Math.PI;
+  const amp = r => 1 / Math.sqrt(1 + r / 3);
+  waveMap(f, [-6, 6], [-0.9, 7.3], 4, (x, y) => {
+    const r1 = Math.hypot(x + h, y), r2 = Math.hypot(x - h, y);
+    return 0.62 * (amp(r1) * Math.sin(TP * (p.t - r1 / p.lam)) + amp(r2) * Math.sin(TP * (p.t - r2 / p.lam)));
+  });
+  if (p.m) f.clip({ rect: [[-6, -0.9], 12, 8.2] }, () => {
+    const hyp = (D, o) => {                    // |s1 − s2| = D hiperbola két ága
+      const a = D / 2, b = Math.sqrt(h * h - a * a);
+      for (const s of [1, -1]) {
+        const pts = [];
+        for (let i = 0; i <= 60; i++) { const yy = -0.9 + 8.2 * i / 60; pts.push([s * a * Math.sqrt(1 + yy * yy / (b * b)), yy]); }
+        f.polyline(pts, o);
+      }
+    };
+    for (let n = 0; (n + 0.5) * p.lam < p.d - 1e-6; n++) hyp((n + 0.5) * p.lam, { color: 'red', width: 2.2, dash: '7 4' });
+    f.line([0, -0.9], [0, 7.3], { color: 'green', width: 2 });
+    for (let n = 1; n * p.lam < p.d - 1e-6; n++) hyp(n * p.lam, { color: 'green', width: 2 });
+  });
+  f.point(S1, { r: 5, color: 'fg' });
+  f.point(S2, { r: 5, color: 'fg' });
+  f.text(S1, 'S_1', { anchor: 'sw', offset: 8, bg: true });
+  f.text(S2, 'S_2', { anchor: 'se', offset: 8, bg: true });
+});
+</script>
+
+<p>A gyengítés helyei azok a pontok, amelyekre $\abs{s_1 - s_2} = (n + \frac12)\lambda$. Az olyan pontok halmaza, amelyeknek két rögzített ponttól mért távolságkülönbsége állandó, <strong>hiperbola</strong>. Ezek a csomóvonalak. Mivel egy háromszögben két oldal különbsége legfeljebb a harmadik oldal, $\Delta s \le d$ (egyenlőség csak a két forrást összekötő egyenesen, a forrásokon túl áll fenn): <strong>véges számú</strong> vonal van, annál több, minél nagyobb a $d/\lambda$ arány.</p>
+<p><strong>Messze a forrásoktól</strong> ($s_1, s_2 \gg d$) a két forrásból a $P$ pontba mutató irány gyakorlatilag párhuzamos, és – ahogy a <a href="../L2/L2-opt-02-feny-hullamtermeszete.html">Young-kísérletnél</a> láttuk – az útkülönbség $\Delta s = d\sin\alpha$, ahol $\alpha$ a két forrás felezőmerőlegesétől mért szög (4. ábra). A hiperbolák messze egyenesnek látszanak, és az erősítés irányai:</p>
+$$d\sin\alpha = n\lambda, \qquad n = 0, 1, 2, \dots$$
+
+<figure class="fig" id="f-tavoli"><figcaption>4. ábra. Messze a forrásoktól a $P$ pont felé induló két sugár gyakorlatilag párhuzamos. Az $S_2$-ből a másik sugárra bocsátott merőleges levágja az útkülönbséget (piros): $\Delta s = d\sin\alpha$. A kis derékszögű háromszög $S_2$-nél levő szöge is $\alpha$ (merőleges szárú szögek).</figcaption></figure>
+<script>
+Fig.make('#f-tavoli', { alt: 'Két forrásból egy távoli pont felé induló párhuzamos sugarak, az útkülönbség d szorozva szinusz alfa', x: [-3.9, 4.5], y: [-1.0, 5.0], width: 440 }, f => {
+  const V = Fig.V, al = 30 * Math.PI / 180, u = [Math.sin(al), Math.cos(al)];
+  const S1 = [-1.2, 0], S2 = [1.2, 0], M = [0, 0], d = 2.4;
+  const F = V.add(S1, V.mul(u, d * Math.sin(al)));
+  f.line([0, -0.1], [0, 4.2], { color: 'muted', width: 1, dash: '5 4' });
+  f.line(M, V.add(M, V.mul(u, 3.4)), { color: 'muted', width: 1, dash: '2 3' });
+  f.angle(M, [0, 1], u, { r: 1.5, label: '\\alpha', labelR: 1.85 });
+  f.arrow(S1, V.add(S1, V.mul(u, 4.6)), { color: 'orange', width: 2 });
+  f.arrow(S2, V.add(S2, V.mul(u, 4.6)), { color: 'orange', width: 2 });
+  f.text(V.add(S2, V.mul(u, 4.6)), '\\text{a távoli }P\\text{ felé}', { anchor: 'n', offset: 6 });
+  f.line(S2, F, { color: 'fg', width: 1.2, dash: '4 3' });
+  f.rightAngle(F, S2, S1);
+  f.line(S1, F, { color: 'red', width: 3.5 });
+  f.text(V.mid(S1, F), '\\Delta s = d\\sin\\alpha', { anchor: 'w', offset: 8, color: 'red', bg: true });
+  f.angle(S2, S1, F, { r: 0.75, label: '\\alpha', labelR: 1.05, bg: true });
+  f.dim(S1, S2, 'd', { offset: -0.45 });
+  f.point(S1, { r: 4.5, color: 'fg' });
+  f.point(S2, { r: 4.5, color: 'fg' });
+  f.text(S1, 'S_1', { anchor: 'w', offset: 8 });
+  f.text(S2, 'S_2', { anchor: 'e', offset: 8 });
+});
+</script>
+
+<div class="box example" data-title="Két hangszóró a szabadban">
+<p>Két hangszóró egymástól $d = 1{,}5\unit{m}$-re azonos fázisban $680\unit{Hz}$-es hangot ad ($c = 340\unit{m/s}$). Messziről körbesétálva milyen irányokban hallunk erős, és milyenekben gyenge hangot?</p>
+<p><strong>Megoldás.</strong> $\lambda = c/f = 0{,}5\unit{m}$, tehát $\lambda/d = 1/3$. Erősítés: $\sin\alpha = n/3$, azaz $\alpha = 0^\circ$, $19{,}5^\circ$, $41{,}8^\circ$ és $90^\circ$ (ez utóbbi a két hangszórót összekötő egyenes iránya, ott $\Delta s = d = 3\lambda$). Gyengítés: $\sin\alpha = (n + \frac12)/3$, azaz $\alpha = 9{,}6^\circ$, $30^\circ$, $56{,}4^\circ$. Mindez a felezőmerőleges mindkét oldalán, és mindkét irányban (előre és hátra) is így van. A szobában a falakról visszavert hang miatt a mintázat kevésbé éles.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Huygens–Fresnel-elv: elhajlás és törés</h2>
+<p>Az L2-ben a <a href="../L2/L2-rezg-02-mechanikai-hullamok-hang.html">Huygens-elvvel</a> szerkesztettük meg a hullámfrontot: a front minden pontja elemi hullámok forrása, az új front ezek burkolója. A szerkesztés két kérdést nyitva hagy. Az elemi hullámok hátrafelé is terjednek – miért nem fut vissza a hullám? És mekkora a hullám a geometriai árnyékban, egy rés mögött: hol lesz erős, hol gyenge? Augustin Fresnel 1818-ban válaszolt mindkettőre: az elemi hullámok egy forrásból, a beérkező frontból származnak, tehát <strong>koherensek</strong>, és ezért <strong>interferálnak</strong>.</p>
+
+<div class="box law" data-title="Huygens–Fresnel-elv">
+<p>A hullámfront minden pontja koherens elemi hullámok forrása. A front előtti bármely pontban a hullám kitérése ezeknek az elemi hullámoknak – fázisukkal együtt vett – összege (szuperpozíciója).</p>
+</div>
+<p>A burkoló azért különleges hely, mert oda a szomszédos elemi hullámok közel azonos fázisban érkeznek, és erősítik egymást; máshol a sok, különböző fázisú elemi hullám nagyrészt kioltja egymást. Fresnel azt is feltette, hogy az elemi hullám előre a legerősebb, hátrafelé nem sugároz – ezért nincs visszafutó hullám.</p>
+
+<h3>Elhajlás résen: az elemi hullámok összege</h3>
+<p>A 5. ábrát a Huygens–Fresnel-elv szó szerinti alkalmazásával számoltuk: a résben sok egyforma, azonos fázisú pontforrást vettünk fel, és minden pontban összeadtuk a hullámaikat. Keskeny résnél ($b \lesssim \lambda$) a rés mögött körhullám terjed; széles résnél a hullám nagyrészt egyenesen halad tovább, és csak kevéssé hajlik be az árnyékba – ahogy az L2-ben láttuk. Az összegzés azonban az irányokat is megadja: bizonyos irányokban a rés hulláma <strong>kioltódik</strong>.</p>
+
+<figure class="fig" id="f-res"><figcaption>5. ábra. Alulról érkező síkhullám egy $b$ szélességű résen, felülnézetben. A rés mögötti hullámteret a résben felvett, azonos fázisú pontforrások (narancs pontok) elemi hullámainak összegeként számoltuk. A szaggatott vonalak az első kioltás irányai ($b\sin\alpha_1 = \lambda$); ezek mentén a víz szinte nyugalomban marad. (Széles résnél a hullám a rajzolt tartományban még nyalábként halad, a kioltás iránya csak sokkal messzebb rajzolódik ki, ezért ott nem jelöltük.) Állítsd a rés szélességét a hullámhossz többszörösére, és indítsd el az animációt!</figcaption></figure>
+<script>
+Fig.make('#f-res', { alt: 'Síkhullám elhajlása résen, a rés mögötti hullámtér az elemi hullámok összegeként', x: [-6, 6], y: [-1.6, 7.4], width: 520,
+  params: { b: { min: 0.5, max: 6, value: 3, step: 0.5, label: 'b/\\lambda', format: v => Fig.huText(v, 1) },
+            t: { min: 0, max: 1, value: 0, step: 0.01, label: 't/T', animate: true, speed: 0.5, format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const TP = 2 * Math.PI, b = p.b, wy = 0.28;               // hullámhossz = 1 egység
+  const n = Math.max(4, Math.ceil(b * 6)), dx = b / n, xs = [];
+  for (let j = 0; j < n; j++) xs.push(-b / 2 + (j + 0.5) * dx);
+  waveMap(f, [-6, 6], [-1.6, 7.4], 4, (x, y) => {
+    if (y < -wy) return 0.85 * Math.sin(TP * (p.t - (y + wy)));
+    if (y < 0) return 0;
+    let s = 0;
+    for (const xj of xs) { const r = Math.max(0.25, Math.hypot(x - xj, y)); s += dx / Math.sqrt(r) * Math.sin(TP * (p.t - r) + Math.PI / 4); }
+    return 0.85 * s;
+  });
+  // fal a réssel
+  for (const [a, c] of [[-6, -b / 2], [b / 2, 6]]) f.rect([a, -wy], c - a, wy, { fill: 'hatch', color: 'fg', width: 1.5 });
+  const shown = Math.min(n, 7);
+  for (let j = 0; j < shown; j++) f.point([-b / 2 + b * (j + 0.5) / shown, -wy / 2], { r: 3, color: 'orange' });
+  if (b > 1 && b < 3.6) {
+    const s = 1 / b, a = Math.asin(s) * 180 / Math.PI;
+    f.clip({ rect: [[-6, 0], 12, 7.4] }, () => {
+      for (const sg of [1, -1]) f.line([0, 0], [sg * 9 * s, 9 * Math.sqrt(1 - s * s)], { color: 'red', width: 2, dash: '7 4' });
+    });
+    f.line([0, 0], [0, 2.6], { color: 'muted', width: 1, dash: '3 3' });
+    f.angle([0, 0], [0, 1], [s, Math.sqrt(1 - s * s)], { r: 1.9, label: '\\alpha_1', labelR: 2.5, bg: true, color: 'red' });
+  }
+  f.text([-5.85, 0.02], '\\text{fal}', { anchor: 'ne', bg: true, size: 14, offset: 3 });
+});
+</script>
+
+<p>Az első kioltás irányát az <a href="../L2/L2-opt-02-feny-hullamtermeszete.html">L2 optikai leckéjében</a> már kiszámoltuk, éppen Fresnel gondolatával: a rést két félre osztjuk, és a bal fél minden pontjához párt rendelünk a jobb félben, $b/2$-vel odébb. Ha egy pár útkülönbsége $\frac{b}{2}\sin\alpha = \frac{\lambda}{2}$, minden pár kioltja egymást: ebben az irányban nincs hullám. Ez a $b\sin\alpha_1 = \lambda$ feltétel. Keskenyebb résnél $\alpha_1$ nagyobb – erősebb az elhajlás; ha $b \lt \lambda$, kioltási irány nincs is, a rés mögött mindenfelé terjed a hullám.</p>
+
+<div class="box history"><p><strong>A Poisson-folt.</strong> Fresnel 1818-ban beadott pályamunkáját 1819-ben bírálta a francia Akadémia bizottsága. Siméon Denis Poisson kiszámolta belőle, hogy egy kis, kerek korong árnyékának közepén <em>világos foltnak</em> kell lennie, mert a korong pereméről oda minden elemi hullám azonos úton, tehát azonos fázisban érkezik – és ezt képtelenségnek tartotta. François Arago elvégezte a kísérletet, és megtalálta a foltot. Fresnel megnyerte a pályázatot, a fény hullámelmélete pedig általánosan elfogadottá vált.</p></div>
+
+<h3>A törési törvény a hullámfrontokból</h3>
+<p>Az L2-ben a <a href="../L2/L2-rezg-02-mechanikai-hullamok-hang.html">Huygens-szerkesztésből</a> megkaptuk a törés törvényét. Most a hullámhegyek illeszkedéséből a határon (a két oldalon a fázis ugyanaz) egy másik úton is levezetjük, amely a visszaverődésre és a teljes visszaverődésre is választ ad. A kiindulópont: a határfelület pontjai mindkét közeghez hozzátartoznak, ezért a határ minden pontjában a két oldal hulláma <strong>együtt rezeg</strong>. Ebből két dolog következik:</p>
+<ul>
+  <li>a frekvencia a két közegben ugyanaz (ezt már az L2-ből tudjuk), ezért $\lambda_1/\lambda_2 = c_1/c_2$;</li>
+  <li>a hullámhegyek a határon „összeérnek”: ahol egy beérkező hegy éri a határt, onnan egy megtört hegy indul. A határ mentén mért hegytávolság ($\ell$) tehát a két oldalon egyenlő.</li>
+</ul>
+
+<figure class="fig" id="f-tores"><figcaption>6. ábra. Síkhullám törése két közeg határán (a vonalak a hullámhegyek; a visszavert hullámot csak teljes visszaverődéskor rajzoltuk, halványan). A hegyek a határon összeérnek: a határ mentén két szomszédos hegy távolsága, $\ell$, mindkét oldalon ugyanaz. A két kis derékszögű háromszögből $\ell = \lambda_1/\sin\alpha = \lambda_2/\sin\beta$. Ha $c_2 \gt c_1$, nagy beesési szögnél nincs olyan $\beta$, amely ezt teljesítené: ekkor teljes visszaverődés történik. Nagyon kis beesési szögnél $\ell$ olyan hosszú, hogy a háromszögek nem férnek az ábrára.</figcaption></figure>
+<script>
+Fig.make('#f-tores', { alt: 'Síkhullám hullámhegyei két közeg határán, a határ mentén összeérve; beesési és törési szög', x: [-4.6, 4.6], y: [-3.7, 3.7], width: 520,
+  params: { al: { min: 20, max: 80, value: 40, step: 10, label: '\\alpha', unit: '°' },
+            q: { min: 0.5, max: 1.5, value: 0.7, step: 0.1, label: 'c_2/c_1', format: v => Fig.huText(v, 1) },
+            t: { min: 0, max: 1, value: 0, step: 0.01, label: 't/T', animate: true, speed: 0.4, format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const V = Fig.V, D = Math.PI / 180, al = p.al * D, sa = Math.sin(al), lam1 = 1.3;
+  const sb = p.q * sa, ok = sb < 0.999, be = ok ? Math.asin(sb) : 0;
+  const X0 = -4.6, X1 = 4.6, Yt = 3.7, Yb = -3.7;
+  f.rect([X0, Yb], X1 - X0, -Yb, { fill: 'blue', fillOpacity: 0.1, color: 'none' });
+  const ell = lam1 / sa, e1 = [Math.cos(al), sa], e2 = [Math.cos(be), Math.sin(be)];
+  const xm = m => (m + p.t) * ell;
+  const m0 = Math.floor((X0 - Yt / Math.tan(al)) / ell) - 1, m1 = Math.ceil(X1 / ell) + 1;
+  f.clip({ rect: [[X0, 0], X1 - X0, Yt] }, () => {
+    for (let m = m0; m <= m1; m++) f.line([xm(m), 0], V.add([xm(m), 0], V.mul(e1, 40)), { color: 'blue', width: 2 });
+    if (!ok) for (let m = Math.floor(X0 / ell) - 1; m <= Math.ceil((X1 + Yt / Math.tan(al)) / ell) + 1; m++) f.line([xm(m), 0], V.add([xm(m), 0], V.mul([-e1[0], e1[1]], 40)), { color: 'blue', width: 1.6, opacity: 0.4 });
+  });
+  if (ok) f.clip({ rect: [[X0, Yb], X1 - X0, -Yb] }, () => {
+    const mb0 = Math.floor(X0 / ell) - 1, mb1 = Math.ceil((X1 + (-Yb) / Math.max(0.05, Math.tan(be))) / ell) + 1;
+    for (let m = mb0; m <= mb1; m++) f.line([xm(m), 0], V.sub([xm(m), 0], V.mul(e2, 40)), { color: 'blue', width: 2 });
+  });
+  f.line([X0, 0], [X1, 0], { width: 2 });
+  // sugár és szögek a bal oldalon
+  const O = [-3.1, 0], d1 = [sa, -Math.cos(al)];
+  f.line([O[0], 2.6], [O[0], -2.6], { color: 'muted', width: 1, dash: '5 4' });
+  f.arrow(V.sub(O, V.mul(d1, Math.min(2.5, (O[0] - X0 - 0.1) / sa))), O, { color: 'orange', width: 2.6 });
+  if (!ok) f.arrow(O, V.add(O, V.mul([sa, Math.cos(al)], 2.3)), { color: 'orange', width: 2.2, opacity: 0.55 });
+  f.angle(O, [O[0], 1], V.sub(O, d1), { label: '\\alpha', r: 0.8, labelR: p.al <= 20 ? 1.75 : 1.2, bg: true });
+  if (ok) {
+    const d2 = [sb, -Math.cos(be)];
+    f.arrow(O, V.add(O, V.mul(d2, 2.5)), { color: 'orange', width: 2.6 });
+    f.angle(O, [O[0], -1], V.add(O, d2), { label: '\\beta', r: 0.8, labelR: be < 22 * D ? 1.75 : 1.2, bg: true });
+  }
+  // a határ mentén két szomszédos hegy (P, Q), a szakasz közepe 1,4 körül
+  const mP = Math.round((1.4 - ell / 2) / ell - p.t), P = [xm(mP), 0], Q = [xm(mP) + ell, 0];
+  if (P[0] > -2.3 && Q[0] < X1 - 0.15) {
+    f.line(P, Q, { color: 'purple', width: 5, opacity: 0.5 });
+    const F1 = V.add(P, V.mul(e1, ell * Math.cos(al)));
+    f.line(Q, F1, { color: 'red', width: 2 });
+    f.rightAngle(F1, Q, P);
+    f.text(V.mid(Q, F1), '\\lambda_1', { anchor: e1, color: 'red', bg: true });
+    if (ok) {
+      const F2 = V.sub(Q, V.mul(e2, ell * Math.cos(be)));
+      f.line(P, F2, { color: 'red', width: 2 });
+      f.rightAngle(F2, P, Q);
+      f.text(V.mid(P, F2), '\\lambda_2', { anchor: [-e2[0], -e2[1]], color: 'red', bg: true });
+    }
+    if (p.al >= 60) f.text(Q, '\\ell', { anchor: 'se', offset: 4, color: 'purple', bg: true });
+    else f.text(V.mid(P, Q), '\\ell', { anchor: 'n', offset: 6, color: 'purple', bg: true });
+  }
+  f.text([X0 + 0.15, 3.35], '1.\\ \\text{közeg},\\ c_1', { anchor: 'e', bg: true, size: 15 });
+  f.text([X0 + 0.15, -3.35], '2.\\ \\text{közeg},\\ c_2', { anchor: 'e', bg: true, size: 15 });
+  if (!ok) f.text([1.2, -1.9], '\\text{nincs megtört hullám:}\\ \\text{teljes visszaverődés}', { anchor: 'c', bg: true, size: 15, color: 'red' });
+});
+</script>
+
+<p>Az 6. ábra két kis derékszögű háromszögének átfogója a határ $\ell$ hosszú darabja, a befogója az 1. közegben $\lambda_1$ (két szomszédos hegy merőleges távolsága), a 2. közegben $\lambda_2$. A front és a határ szöge az 1. közegben $\alpha$, a 2.-ban $\beta$ (merőleges szárú szögek: a front merőleges a sugárra, a határ a beesési merőlegesre). Így</p>
+$$\ell = \frac{\lambda_1}{\sin\alpha} = \frac{\lambda_2}{\sin\beta} \quad\Longrightarrow\quad \frac{\sin\alpha}{\sin\beta} = \frac{\lambda_1}{\lambda_2} = \frac{c_1}{c_2}.$$
+
+<div class="box law" data-title="A törés és a visszaverődés törvénye hullámképben">
+<p>$$\frac{\sin\alpha}{\sin\beta} = \frac{c_1}{c_2}.$$ A visszavert hullám ugyanabban a közegben halad ($\lambda$ ugyanaz), ezért a visszaverődési szög egyenlő a beesési szöggel. Ha $c_2 \gt c_1$ és $\sin\alpha \gt c_1/c_2$, a $\sin\beta = \frac{c_2}{c_1}\sin\alpha$ egynél nagyobb lenne: megtört hullám nincs, a hullám <strong>teljesen visszaverődik</strong>.</p>
+</div>
+<p>A fénynél a törésmutató <a href="../L2/L2-opt-01-geometriai-optika.html">$n = c/v$</a> (itt $n$ a törésmutató, nem az interferencia rendje; $c$ a vákuumbeli fénysebesség, $v$ a közegbeli), és a képlet éppen a Snellius–Descartes-törvény: $n_1\sin\alpha = n_2\sin\beta$. A hullámelmélet szerint tehát a fény az optikailag sűrűbb közegben <em>lassabb</em> – Newton részecskeelmélete szerint gyorsabb volna. Léon Foucault 1850-ben megmérte: a fény vízben lassabb.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az állóhullám levezetése</h2>
+<p>Az L2-ben az <a href="../L2/L2-rezg-02-mechanikai-hullamok-hang.html">állóhullámot</a> két szembehaladó hullám szuperpozíciójaként írtuk le. Most ki is számoljuk. Egy kötél az $x = 0$ helyen falhoz van kötve; jobbról a $-x$ irányba haladó $y_1 = A\sin(\omega t + kx)$ hullám érkezik. A rögzített végen a hullám ellentétes fázisban verődik vissza, a visszavert hullám tehát $y_2 = -A\sin(\omega t - kx)$, és $+x$ irányba halad. A kötél kitérése a kettő összege; a $\sin a - \sin b = 2\cos\frac{a + b}{2}\sin\frac{a - b}{2}$ képlettel (ez a szinuszok összegének képlete $-b$-re felírva):</p>
+$$\begin{aligned}
+y &amp;= A\sin(\omega t + kx) - A\sin(\omega t - kx)\\
+&amp;= 2A\sin(kx)\cdot\cos(\omega t).
+\end{aligned}$$
+<p>Ellenőrzés: $x = 0$-nál $y = 0$ minden pillanatban – a rögzített vég valóban nem mozdul.</p>
+
+<figure class="fig" id="f-allo"><figcaption>7. ábra. Állóhullám a bal végén rögzített kötélen ($\lambda = 4\unit{m}$). A lila vonal a kötél alakja, a szürke szaggatott vonal a $\pm 2A\abs{\sin kx}$ burkoló, a piros pontok a csomópontok, a szürke kettős nyíl egy duzzadóhely rezgésének terjedelme. Az „összetevők” csúszkával (be/ki) a beérkező (kék, balra halad) és a visszavert (narancs, jobbra halad) hullám el is rejthető. Indítsd el az animációt: az összetevők haladnak, az összegük nem.</figcaption></figure>
+<script>
+Fig.make('#f-allo', { alt: 'Állóhullám a rögzített végű kötélen, két szembehaladó hullám összegeként, csomópontokkal', x: [-0.9, 12.0], y: [-3.6, 3.0], width: 560, height: 290,
+  params: { t: { min: 0, max: 2, value: 0.1, step: 0.02, label: 't', unit: 's', animate: true, speed: 0.25, format: v => Fig.huText(v, 2) },
+            o: { min: 0, max: 1, value: 1, step: 1, label: '\\text{összetevők}', format: v => (v ? 'be' : 'ki') } } }, (f, p) => {
+  const k = Math.PI / 2, w = 2 * Math.PI, A = 1;              // λ = 4 m, T = 1 s
+  f.axes({ xticks: 1, xlabel: 'x\\,(\\mathrm{m})', xlabelAt: 'end', ylabel: 'y', yticks: [], xtickLabels: 'bottom', xrange: [0, 10.6], yrange: [-2.9, 2.7] });
+  f.ground([0, -2.3], [0, 2.3], { side: 'left' });
+  f.plot(x => 2 * A * Math.abs(Math.sin(k * x)), { domain: [0, 10], color: 'gray', width: 1, dash: '4 4' });
+  f.plot(x => -2 * A * Math.abs(Math.sin(k * x)), { domain: [0, 10], color: 'gray', width: 1, dash: '4 4' });
+  if (p.o) {
+    f.plot(x => A * Math.sin(w * p.t + k * x), { domain: [0, 10], color: 'blue', width: 1.6, dash: '6 4' });
+    f.plot(x => -A * Math.sin(w * p.t - k * x), { domain: [0, 10], color: 'orange', width: 1.6, dash: '6 4' });
+  }
+  f.plot(x => 2 * A * Math.sin(k * x) * Math.cos(w * p.t), { domain: [0, 10], color: 'purple', width: 2.8 });
+  for (let x = 0; x <= 10; x += 2) f.point([x, 0], { r: 4.5, color: 'red' });
+  f.arrow([3, -2], [3, 2], { color: 'muted', width: 1, double: true, head: 7 });
+  f.text([3, 2.05], '\\text{duzzadóhely}', { anchor: 'n', size: 14, color: 'muted', offset: 4 });
+  f.line([4, -0.2], [4, -2.05], { color: 'red', width: 1 });
+  f.text([4, -2.05], '\\text{csomópont}', { anchor: 's', size: 14, color: 'red', offset: 3 });
+});
+</script>
+
+<p>Az eredmény szerkezete egészen más, mint a haladó hullámé: a hely és az idő <strong>külön tényezőben</strong> szerepel. Minden pont $\cos\omega t$ szerint, egyszerre rezeg, csak a rezgés amplitúdója függ a helytől: $A(x) = 2A\abs{\sin kx}$.</p>
+<ul>
+  <li><strong>Csomópontok</strong>: $\sin kx = 0$, azaz $kx = n\pi$, $x = n\cdot\frac{\lambda}{2}$. Két szomszédos csomópont távolsága $\lambda/2$.</li>
+  <li><strong>Duzzadóhelyek</strong>: $\abs{\sin kx} = 1$, $x = \frac{\lambda}{4} + n\cdot\frac{\lambda}{2}$; itt az amplitúdó $2A$.</li>
+  <li>Egy hurkon belül $\sin kx$ előjele állandó: a pontok <strong>azonos fázisban</strong> rezegnek; a szomszédos hurokban az előjel ellentétes, ott <strong>ellentétes fázisban</strong>.</li>
+  <li>Ha a kötél $x = L$-ben is rögzített, ott is csomópont kell: $\sin kL = 0$, $kL = n\pi$, azaz $L = n\cdot\frac{\lambda}{2}$ – ez a húr sajátrezgéseinek L2-ből ismert feltétele.</li>
+</ul>
+
+<table class="compact">
+<tr><th></th><th>haladó hullám</th><th>állóhullám</th></tr>
+<tr><td>egyenlet</td><td>$A\sin(\omega t - kx)$</td><td>$2A\sin kx\cdot\cos\omega t$</td></tr>
+<tr><td>amplitúdó</td><td>minden pontban $A$</td><td>helyről helyre más</td></tr>
+<tr><td>fázis</td><td>helyről helyre késik</td><td>hurkonként azonos</td></tr>
+<tr><td>energia</td><td>szállít</td><td>nem szállít</td></tr>
+</table>
+
+<div class="box example" data-title="Kötél a falnál">
+<p>A falhoz kötött kötélen a beérkező hullám amplitúdója $1{,}5\unit{cm}$, frekvenciája $5\unit{Hz}$, sebessége $4\unit{m/s}$. Hol vannak a csomópontok, és mekkora amplitúdóval rezeg a faltól $10\unit{cm}$-re levő pont?</p>
+<p><strong>Megoldás.</strong> $\lambda = c/f = 0{,}8\unit{m}$, $k = 2\pi/\lambda = 2{,}5\pi\unit{1/m}$. A csomópontok a faltól $0$, $0{,}4\unit{m}$, $0{,}8\unit{m}$, … távolságra vannak. A $10\unit{cm}$-es pontban
+$$\begin{aligned}A(x) &amp;= 2A\abs{\sin kx} = 3\unit{cm}\cdot\sin\frac{\pi}{4}\\ &amp;\approx 2{,}12\unit{cm}.\end{aligned}$$</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A Doppler-jelenség</h2>
+<p>Christian Doppler 1842-ben jósolta meg, hogy a hullámforrás és a megfigyelő mozgása megváltoztatja az észlelt frekvenciát; 1845-ben Hollandiában egy mozdony nyitott kocsiján trombitásokat utaztattak, és a peronon álló zenészek fülükkel igazolták a jóslatot. Hogy hogyan változik a frekvencia, azt a közegből nézve érthetjük meg.</p>
+<div class="box note" data-title="Megállapodások"><p>A hang a levegőhöz (a közeghez) képest $c$ sebességgel terjed. A forrás frekvenciája $f$ (a vele együtt mozgó megfigyelő ezt hallja), a megfigyelő által észlelt frekvencia $f'$. A forrás sebességének nagysága a levegőhöz képest $v_\text{f}$, a megfigyelőé $v_\text{m}$; mindkettő a kettejüket összekötő egyenes mentén mozog, és mindkét sebesség kisebb $c$-nél. (A ferde mozgást a későbbi <a href="../L4/L4-rezg-02-hullamegyenlet.html">hullámegyenletes leckében</a> nézzük meg.)</p></div>
+
+<h3>Mozgó megfigyelő, álló forrás</h3>
+<p>Az álló forrás körül a hullámhegyek távolsága $\lambda = c/f$. A megfigyelő $v_\text{m}$ sebességgel közeledik a forráshoz. A hozzá rögzített $S'$ rendszerben a hegyek a <a href="L3-mech-01-relativ-mozgas.html">sebességösszeadás</a> szerint $c + v_\text{m}$ sebességgel érkeznek, a távolságuk pedig ugyanúgy $\lambda$ (a távolság a Galilei-transzformációnál nem változik). Másodpercenként tehát $(c + v_\text{m})/\lambda$ hegy éri el:</p>
+$$\begin{aligned}\text{közeledés:}\quad f' &amp;= \frac{c + v_\text{m}}{\lambda} = f\cdot\frac{c + v_\text{m}}{c},\\ \text{távolodás:}\quad f' &amp;= f\cdot\frac{c - v_\text{m}}{c}.\end{aligned}$$
+
+<h3>Mozgó forrás, álló megfigyelő</h3>
+<p>Most a forrás mozog $v_\text{f}$ sebességgel, a megfigyelő áll. Egy hegy kibocsátása után $T$ idő alatt ez a hegy $cT$ utat tesz meg, a forrás pedig $v_\text{f}T$-t utána, és ott bocsátja ki a következő hegyet. A forrás <strong>előtt</strong> a hegyek távolsága ezért kisebb, mögötte nagyobb (8. ábra):</p>
+$$\lambda_\text{elöl} = (c - v_\text{f})\,T, \qquad \lambda_\text{hátul} = (c + v_\text{f})\,T.$$
+<p>A hegyek a levegőhöz képest – így az álló megfigyelőhöz képest is – $c$ sebességgel haladnak, ezért $f' = c/\lambda'$:</p>
+$$\begin{aligned}\text{közeledés:}\quad f' &amp;= f\cdot\frac{c}{c - v_\text{f}},\\ \text{távolodás:}\quad f' &amp;= f\cdot\frac{c}{c + v_\text{f}}.\end{aligned}$$
+
+<figure class="fig" id="f-doppler" data-states='[{"u":1},{"u":0.9,"t":1.5}]'><figcaption>8. ábra. Mozgó hangforrás (piros pont) hullámhegyei a levegőben, felülnézetben. Minden kör egy-egy hegy, amelyet a forrás akkor bocsátott ki, amikor a kör középpontjában járt. A forrás előtt a hegyek sűrűbbek: az ott álló megfigyelő nagyobb frekvenciát hall, a mögötte álló kisebbet (a felső sarkokban az $f'/f$ arány). Állítsd $v_\text{f}/c$-t $1$ fölé: a forrás megelőzi a saját hullámait, és a hegyek egy kúp mentén torlódnak össze.</figcaption></figure>
+<script>
+Fig.make('#f-doppler', { alt: 'Mozgó hangforrás hullámfrontjai: elöl sűrűbbek, hátul ritkábbak; hangsebesség fölött Mach-kúp', x: [-7, 7], y: [-3.7, 4.7], width: 560,
+  params: { u: { min: 0, max: 1.6, value: 0.5, step: 0.1, label: 'v_\\text{f}/c', format: v => Fig.huText(v, 1) },
+            t: { min: 0, max: 6, value: 3, step: 0.02, label: 't', animate: true, speed: 0.6, format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const V = Fig.V, T = 1, u = p.u, xs = te => u * (te - 3);
+  const S = [xs(p.t), 0];
+  f.clip({ rect: [[-7, -3.7], 14, 7.6] }, () => {
+    for (let m = Math.floor((p.t - 10) / T); m * T <= p.t + 1e-9; m++) {
+      const te = m * T, r = p.t - te;
+      if (r > 0.03) f.circle([xs(te), 0], r, { color: 'blue', width: 1.5, opacity: Math.max(0.25, 1 - r / 11) });
+    }
+    if (u > 1.001) {
+      const th = Math.asin(1 / u);
+      for (const sg of [1, -1]) f.line(S, V.add(S, V.mul([-Math.cos(th), sg * Math.sin(th)], 20)), { color: 'red', width: 2, dash: '7 4' });
+    }
+  });
+  if (u > 0) f.arrow(S, V.add(S, [0.9 + 0.6 * u, 0]), { color: 'red', width: 2.4 });
+  f.point(S, { r: 6, color: 'red' });
+  const fr = x => Fig.hu(x, 2);
+  const front = u < 0.999 ? "f'/f = " + fr(1 / (1 - u)) : (u < 1.001 ? '\\text{a hegyek összetorlódnak}' : '\\text{nincs hang}');
+  f.text([6.85, 4.3], '\\text{elöl: }' + front, { anchor: 'w', bg: true, size: 15 });
+  f.text([-6.85, 4.3], "\\text{hátul: } f'/f = " + fr(1 / (1 + u)), { anchor: 'e', bg: true, size: 15 });
+  if (u > 1.001) { const th = Math.asin(1 / u);
+    f.text(V.add(S, V.mul([-Math.cos(th), Math.sin(th)], 3.4)), '\\text{Mach-kúp}', { anchor: [Math.sin(th), Math.cos(th)], color: 'red', size: 14, offset: 10 }); }
+});
+</script>
+
+<h3>A közös képlet</h3>
+<p>Ha a forrás és a megfigyelő is mozog, a két hatás egymás után érvényesül: a forrás mozgása megszabja a levegőben a hullámhosszat, a megfigyelő mozgása pedig azt, milyen gyorsan érkeznek hozzá a hegyek. A levegőben a hullámhossz $\lambda' = (c \mp v_\text{f})/f$, a megfigyelőhöz a hegyek $c \pm v_\text{m}$ sebességgel érkeznek, így</p>
+$$f' = \frac{c \pm v_\text{m}}{\lambda'} = f\cdot\frac{c \pm v_\text{m}}{c \mp v_\text{f}}.$$
+<div class="box law" data-title="Doppler-jelenség (egy egyenes mentén)">
+$$f' = f\cdot\frac{c \pm v_\text{m}}{c \mp v_\text{f}}$$
+<p>A felső előjel érvényes, ha a megfigyelő a forrás <em>felé</em> mozog (számláló), illetve ha a forrás a megfigyelő <em>felé</em> mozog (nevező); az alsó, ha távolodnak. A sebességeket a közeghez (a levegőhöz) képest kell venni.</p>
+</div>
+<div class="box method" data-title="Az előjelek ellenőrzése">
+<p>A képletet nem érdemes bemagolni az előjelekkel együtt. Elég ennyit megjegyezni: <strong>közeledés növeli, távolodás csökkenti a frekvenciát</strong>. A megfigyelő sebessége a számlálóban, a forrásé a nevezőben áll; mindkét tagnál azt az előjelet válaszd, amely a fenti szabálynak megfelelően növeli vagy csökkenti a törtet.</p>
+</div>
+
+<h3>Kis sebességeknél: csak a relatív sebesség számít</h3>
+<p>Ugyanakkora sebességnél a mozgó forrás és a mozgó megfigyelő nem ugyanazt a frekvenciát adja, mert a közeghez képest más mozog (9. ábra). Ha azonban $v \ll c$, a <a href="L3-mat-04-trigonometria-kozelitesek.html">$(1 + x)^n \approx 1 + nx$ közelítéssel</a> ($n = -1$):</p>
+$$\frac{c}{c - v} = \left(1 - \frac{v}{c}\right)^{-1} \approx 1 + \frac{v}{c},$$
+<p>ugyanannyi, mint a mozgó megfigyelőnél. Kis sebességeknél tehát a relatív frekvenciaváltozás egyszerűen</p>
+$$\frac{\Delta f}{f} \approx \frac{v}{c},$$
+<p>ahol $v$ a közeledés sebessége (távolodásnál negatív). Ez csak a két test <strong>relatív</strong> sebességétől függ.</p>
+
+<figure class="fig" id="f-dopgraf"><figcaption>9. ábra. Az észlelt és a kibocsátott frekvencia aránya a sebesség függvényében, ha csak a forrás (piros) vagy csak a megfigyelő (kék) mozog; folytonos vonal: közeledés, szaggatott: távolodás. Kis sebességnél a piros és a kék görbe szinte egybeesik. A közeledő forrás görbéje a $v = c$ (szaggatott függőleges vonal) felé haladva minden határon túl nő.</figcaption></figure>
+<script>
+Fig.make('#f-dopgraf', { alt: 'Az észlelt frekvencia aránya a sebesség függvényében mozgó forrásnál és mozgó megfigyelőnél', x: [-0.1, 1.2], y: [-0.3, 3.45], width: 520, height: 320 }, (f, p) => {
+  f.axes({ xticks: 0.2, yticks: 0.5, xlabel: 'v/c', xlabelAt: 'end', ylabel: "f'/f", ylabelAt: 'end', grid: true, xrange: [0, 1.08], yrange: [0, 3.25] });
+  f.line([1, 0], [1, 3.25], { color: 'muted', width: 1.4, dash: '5 4' });
+  f.text([1, 2.75], 'v = c', { anchor: 'e', offset: 5, bg: true, size: 14 });
+  f.plot(u => 1 / (1 - u), { domain: [0, 0.69], color: 'red', width: 2.6 });
+  f.plot(u => 1 + u, { domain: [0, 0.95], color: 'blue', width: 2.6 });
+  f.plot(u => 1 / (1 + u), { domain: [0, 0.95], color: 'red', width: 2.6, dash: '7 4' });
+  f.plot(u => 1 - u, { domain: [0, 0.95], color: 'blue', width: 2.6, dash: '7 4' });
+  f.text([0.69, 3.2], '\\text{forrás közeledik}', { anchor: 'w', color: 'red', bg: true, size: 14, offset: 8 });
+  f.text([0.95, 1.95], '\\text{megfigyelő}\\\\\\text{közeledik}', { anchor: 'n', color: 'blue', bg: true, size: 14, offset: 8 });
+  f.text([0.95, 0.513], '\\text{forrás távolodik}', { anchor: 'n', color: 'red', bg: true, size: 14, offset: 8 });
+  f.text([0.62, 0.38], '\\text{megfigyelő távolodik}', { anchor: 'sw', color: 'blue', bg: true, size: 14, offset: 6 });
+});
+</script>
+
+<div class="box example" data-title="A mentőautó">
+<p>A mentőautó szirénája $700\unit{Hz}$-es, az autó $25\unit{m/s}$-mal ($90\unit{km/h}$) halad, a hang sebessége $340\unit{m/s}$. Milyen magasnak hallja a járdán álló gyalogos a szirénát, amíg az autó közeledik, és amikor már távolodik? És ha az autó áll, és mi közeledünk felé $25\unit{m/s}$-mal?</p>
+<p><strong>Megoldás.</strong> Mozgó forrás, álló megfigyelő:
+$$\begin{aligned}f'_\text{köz} &amp;= 700\unit{Hz}\cdot\frac{340}{340 - 25} \approx 755{,}6\unit{Hz},\\ f'_\text{táv} &amp;= 700\unit{Hz}\cdot\frac{340}{340 + 25} \approx 652{,}1\unit{Hz}.\end{aligned}$$
+Az elhaladás pillanatában a hang kb. $104\unit{Hz}$-cel, mintegy $14\,\%$-kal mélyül. Ha az autó áll és mi mozgunk: $f' = 700\unit{Hz}\cdot\dfrac{340 + 25}{340} \approx 751{,}5\unit{Hz}$ – kicsit kevesebb, mint az előbb. A kis eltérés oka, hogy a két eset a levegőhöz képest nem egyforma; a $\Delta f/f \approx v/c$ közelítés mindkettőre $751\unit{Hz}$ körüli értéket ad.</p>
+</div>
+
+<div class="box warn" data-title="Gyakori tévedések a Doppler-jelenségnél">
+<ul>
+  <li>„Ahogy közeledik a mentő, a hangja egyre magasabb.” Nem: egyenletes közeledésnél $f'$ <em>állandó</em> (csak a hangerő nő). A hangmagasság az elhaladáskor változik meg. (Ha az út nem rajtunk át vezet, a változás az elhaladás körül fokozatos.)</li>
+  <li>A Doppler-jelenséget nem a távolság, hanem a <strong>sebesség</strong> okozza: álló forrás közelebbről is ugyanolyan magas.</li>
+  <li>Ha forrás és megfigyelő is áll, de fúj a szél, az észlelt frekvencia nem változik (lásd a <a href="#f17">20. feladatot</a>): a frekvenciát a forrás és a megfigyelő mozgása szabja meg, a közeg egyenletes mozgása mindkettőre egyformán hat.</li>
+</ul>
+</div>
+
+<h3>Radar: visszaverődés mozgó tárgyról</h3>
+<p>A traffipax rádióhullámot (elektromágneses hullámot, amely $c = 3\cdot 10^8\unit{m/s}$ fénysebességgel terjed) küld a közeledő autóra, és a visszavert hullám frekvenciáját méri. Két Doppler-eltolódás történik egymás után. Először az autó <em>megfigyelőként</em> fogja a hullámot: $f_1 \approx f\,(1 + v/c)$. Utána a visszavert hullám <em>forrásaként</em> mozog a radar felé: $f_2 \approx f_1(1 + v/c) \approx f\,(1 + 2v/c)$ (a $v^2/c^2$-es tagot elhagytuk). (A rádióhullámnak nincs közege – lásd lent –, de $v \ll c$ esetén a mozgó forrás és a mozgó megfigyelő képlete is ugyanazt az $1 + v/c$ szorzót adja.) A frekvenciaváltozás tehát</p>
+$$\Delta f \approx 2f\,\frac{v}{c}.$$
+<p>A készülék a kibocsátott és a visszavert hullámot összekeveri, és a kettő <a href="L3-mat-04-trigonometria-kozelitesek.html">lebegésének</a> frekvenciáját méri, amely éppen $\Delta f$. Ugyanezen az elven működik az időjárási radar és az orvosi Doppler-ultrahang, amely a vér áramlási sebességét méri.</p>
+<div class="box example" data-title="Traffipax">
+<p>Egy $24{,}0\unit{GHz}$-es radar felé $30\unit{m/s}$-mal ($108\unit{km/h}$) közeledik egy autó. Mekkora a lebegés frekvenciája?</p>
+<p><strong>Megoldás.</strong> $\Delta f \approx 2\cdot 24{,}0\cdot 10^9\unit{Hz}\cdot\dfrac{30\unit{m/s}}{3{,}0\cdot 10^8\unit{m/s}} = 4800\unit{Hz}$. A $24$ milliárd hertzes frekvencia csak kb. $2\cdot 10^{-7}$-szeresével (két tízmilliomodával) változik – ezt közvetlenül nehéz lenne mérni, a lebegés frekvenciáját viszont könnyű.</p>
+</div>
+
+<h3>A csillagok fénye</h3>
+<p>A fénynek nincs szüksége közegre: vákuumban is halad. A relativitáselmélet szerint (lásd a <a href="L3-modern-01-specialis-relativitas.html">speciális relativitáselmélet leckéjét</a>) minden megfigyelő ugyanakkora sebességűnek méri, ezért a fénynél csak a forrás és a megfigyelő relatív sebessége számít; a pontos képlet a későbbiekben jön. Kis sebességeknél viszont a fenti $\Delta f/f \approx v/c$ közelítés érvényes. Hullámhosszal kifejezve: távolodó forrásnál a hullámhossz megnő,</p>
+$$\frac{\Delta\lambda}{\lambda} \approx \frac{v}{c},$$
+<p>ahol $v$ a látóirányú távolodási sebesség (közeledésnél negatív, ekkor $\Delta\lambda \lt 0$: kékeltolódás). A csillagok színképvonalainak hullámhosszát nagyon pontosan ismerjük a laboratóriumi mérésekből. Ha egy csillag vonalai a vörös felé tolódnak (<strong>vöröseltolódás</strong>), a csillag távolodik, ha a kék felé, közeledik. Már a Föld keringése is látszik: $30\unit{km/s}$-os keringési sebességnél egy az ekliptika síkjában (a Föld pályasíkjában) látszó csillag $656{,}3\unit{nm}$-es vörös hidrogénvonala fél év alatt $\pm 0{,}066\unit{nm}$-rel mozdul el. A kettőscsillagok vonalai a keringéssel periodikusan ide-oda tolódnak; a csillag apró, $\mathrm{m/s}$-os „imbolygásából” bolygókat is felfedeztek; a távoli galaxisok vöröseltolódása pedig a <a href="../L2/L2-csill-02-csillagok-univerzum.html">Világegyetem tágulását</a> mutatja (erről az <a href="L3-csill-02-asztrofizika.html">asztrofizika</a> leckében lesz szó).</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Lökéshullám és Mach-kúp</h2>
+<p>Mi történik, ha a forrás sebessége eléri a hangsebességet? A 8. ábrán $v_\text{f}/c = 1$-nél a forrás előtti hegyek egymásra torlódnak: a $\lambda_\text{elöl} = (c - v_\text{f})T$ hullámhossz nullává válik. A sok összetorlódó hegy szuperpozíciója a forrás előtt erős nyomásfalat, a <strong>„hangfalat”</strong> hozza létre; az első hangsebesség feletti repülésekkor ezt kellett áttörni.</p>
+<p>Ha $v_\text{f} \gt c$, a forrás megelőzi a saját hullámait, előtte nincs hang. Az egymás után kibocsátott gömbhullámok a forrás mögött egy <strong>kúp</strong> palástja mentén érnek össze (a 8. ábrán a két piros szaggatott egyenes): ez a <strong>Mach-kúp</strong>. A palást mentén a hullámok erősítik egymást, a nyomás hirtelen, ugrásszerűen megváltozik – ez a <strong>lökéshullám</strong>. Minél gyorsabb a forrás, annál keskenyebb a kúp; a nyílásszögét a későbbi <a href="../L4/L4-rezg-02-hullamegyenlet.html">hullámegyenletes leckében</a> számoljuk ki. A $v_\text{f}/c$ arány neve <strong>Mach-szám</strong>: a „Mach 2” kétszeres hangsebesség.</p>
+<ul>
+  <li><strong>Hangrobbanás:</strong> a hangsebességnél gyorsabb repülőgép kúpja maga után húzódik a talajon; ahol átsöpör, ott durranást hallanak. A durranás tehát nem csak a „hangfal áttörésének” pillanatában szól: a gép a hangsebesség feletti repülés egész ideje alatt maga után húzza a kúpot, és mindenütt hallják, ahol a kúp átsöpör.</li>
+  <li><strong>Orrhullám:</strong> a vízen a hajónál lassabban terjedő hullámok a hajó orránál V alakú hullámot rajzolnak – ez a Mach-kúphoz hasonló jelenség. (Mély vízben azonban a V nyílásszöge nem függ a hajó sebességétől, mert a vízhullámok sebessége a hullámhossztól is függ.)</li>
+  <li>Az ostor csattanása is kis hangrobbanás: az ostor vége a hangsebességnél gyorsabban mozog. A puskagolyó röptét is lökéshullám kíséri.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Haladó hullám:</strong> $y = A\sin(\omega t - kx)$ ($+x$ irányba), $y = A\sin(\omega t + kx)$ ($-x$ irányba); hullámszám $k = 2\pi/\lambda$, $c = \omega/k = \lambda f$. A pont legnagyobb sebessége $A\omega$, ez nem a terjedési sebesség.</li>
+  <li><strong>Fáziskülönbség</strong> két pont között: $\Delta\varphi = 2\pi\,\Delta x/\lambda$; két forrásnál az útkülönbségből: $\Delta\varphi = 2\pi\,\Delta s/\lambda$. Két egyforma hullám összegének amplitúdója $2A\abs{\cos(\Delta\varphi/2)}$.</li>
+  <li><strong>Interferencia</strong> két azonos fázisú forrásnál: erősítés $\Delta s = n\lambda$, gyengítés $\Delta s = (n + \frac12)\lambda$; a vonalak hiperbolák, messze $d\sin\alpha = n\lambda$.</li>
+  <li><strong>Huygens–Fresnel-elv:</strong> a front pontjai koherens elemi hullámok forrásai, ezek interferálnak. Rés: első kioltás $b\sin\alpha_1 = \lambda$. Törés: a hegyek a határon összeérnek, $\sin\alpha/\sin\beta = c_1/c_2$; ha $\sin\alpha \gt c_1/c_2$, teljes visszaverődés.</li>
+  <li><strong>Állóhullám:</strong> $y = 2A\sin kx\cdot\cos\omega t$; csomópontok $\lambda/2$-enként, egy hurkon belül azonos fázis.</li>
+  <li><strong>Doppler-jelenség:</strong> $f' = f\,\dfrac{c \pm v_\text{m}}{c \mp v_\text{f}}$ (közeledés: nő); kis sebességnél $\Delta f/f \approx v/c$; radar: $\Delta f \approx 2fv/c$; fény: $\Delta\lambda/\lambda \approx v/c$ (vöröseltolódás: távolodás).</li>
+  <li><strong>Lökéshullám:</strong> $v_\text{f} \gt c$ esetén a hullámok a Mach-kúp mentén torlódnak össze; gyorsabb forrás – keskenyebb kúp.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>Ahol mást nem mondunk, a hang sebessége levegőben $c = 340\unit{m/s}$, a fénysebesség $3{,}00\cdot 10^8\unit{m/s}$.</p>
+<h3>Emelt érettségi szint</h3>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Mit mond a hullámfüggvény?">
+  <p>Egy hullám egyenlete $y = 0{,}02\unit{m}\cdot\sin(30t + 6x)$, ahol $t$ másodpercben, $x$ méterben értendő. a) Mekkora a hullámhossz? b) Mekkora a terjedési sebesség? c) Merre halad a hullám?</p>
+  <div class="check" data-answer="1.047" data-tol="1%" data-unit="\mathrm{m}" data-label="a)\ \lambda ="></div>
+  <div class="check" data-answer="5" data-tol="1%" data-unit="\mathrm{m/s}" data-label="b)\ c ="></div>
+  <ul class="mc">
+    <li data-why="A $+x$ irányú hullámban $\omega t$ és $kx$ előjele különböző.">$+x$ irányba</li>
+    <li data-correct>$-x$ irányba</li>
+    <li data-why="Az $y$ a kitérés, nem a terjedés iránya; ez egy $x$ mentén haladó hullám.">$+y$ irányba</li>
+  </ul>
+  <details class="hint"><p>Vesd össze az $A\sin(\omega t \pm kx)$ alakkal: $\omega = 30\unit{1/s}$, $k = 6\unit{1/m}$.</p></details>
+  <details class="solution"><p>a) $\lambda = 2\pi/k = 2\pi/6\unit{m} \approx 1{,}05\unit{m}$. b) $c = \omega/k = 30/6\unit{m/s} = 5\unit{m/s}$. c) $\omega t$ és $kx$ előjele azonos, ezért egy állandó fázisú helynek $t$ növekedésekor csökkenő $x$ felé kell mozdulnia: a hullám $-x$ irányba halad.</p></details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="1" data-title="Írd fel a hullámot!">
+  <p>Egy kötélen $3\unit{cm}$ amplitúdójú, $50\unit{Hz}$-es hullám halad $+x$ irányba $20\unit{m/s}$-mal. Mekkora a hullámszám? Írd fel a hullám egyenletét, ha az $x = 0$ pont $t = 0$-ban felfelé halad át az egyensúlyi helyzeten!</p>
+  <div class="check" data-answer="15.71" data-tol="1%" data-unit="\mathrm{1/m}" data-label="k ="></div>
+  <details class="hint"><p>$\lambda = c/f$, $k = 2\pi/\lambda$, $\omega = 2\pi f$.</p></details>
+  <details class="solution"><p>$\lambda = 20/50\unit{m} = 0{,}4\unit{m}$, $k = 2\pi/0{,}4\unit{1/m} = 5\pi\unit{1/m} \approx 15{,}7\unit{1/m}$, $\omega = 2\pi\cdot 50\unit{1/s} = 100\pi\unit{1/s}$. Az egyenlet:
+  $$y = 0{,}03\unit{m}\cdot\sin(100\pi t - 5\pi x).$$
+  Ellenőrzés: $\omega/k = 20\unit{m/s}$; $x = 0$-ban $y = 0{,}03\sin(100\pi t)$, ez $t = 0$-ban nulla és növekszik.</p></details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Fáziskülönbség">
+  <p>Egy $680\unit{Hz}$-es hanghullám terjedési irányában két pont egymástól $12{,}5\unit{cm}$-re van. a) Mekkora a rezgésük fáziskülönbsége? b) Legalább milyen messze kell lenniük egymástól, hogy ellentétes fázisban rezegjenek?</p>
+  <div class="check" data-answer="1.571" data-tol="1%" data-unit="\mathrm{rad}" data-label="a)\ \Delta\varphi ="></div>
+  <div class="check" data-answer="0.25" data-tol="1%" data-unit="\mathrm{m}" data-label="b)\ \Delta x ="></div>
+  <details class="hint"><p>$\Delta\varphi = 2\pi\,\Delta x/\lambda$; ellentétes fázis: $\Delta\varphi = \pi$.</p></details>
+  <details class="solution"><p>$\lambda = 340/680\unit{m} = 0{,}5\unit{m}$. a) $\Delta\varphi = 2\pi\cdot 0{,}125/0{,}5 = \pi/2 \approx 1{,}57\unit{rad}$ (negyed periódus). b) $\Delta\varphi = \pi$-hez $\Delta x = \lambda/2 = 0{,}25\unit{m}$.</p></details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Mekkora a hang a P pontban?">
+  <p>Két azonos fázisban szóló hangszóró közül az egyik $3{,}00\unit{m}$-re, a másik $3{,}60\unit{m}$-re van a $P$ ponttól. a) A hangszórók frekvenciája $425\unit{Hz}$. Mekkora a két hullám fáziskülönbsége $P$-ben? b) Hányszorosa a $P$ pont rezgésének amplitúdója az egy hangszóróénak, ha a két hullám amplitúdója $P$-ben egyforma? c) A frekvenciát lassan csökkentjük. Melyik az a legnagyobb frekvencia $425\unit{Hz}$ alatt, amelynél $P$-ben hangminimum (gyengítés) van?</p>
+  <div class="check" data-answer="4.712" data-tol="1%" data-unit="\mathrm{rad}" data-label="a)\ \Delta\varphi ="></div>
+  <div class="check" data-answer="1.414" data-tol="1%" data-label="b)\ A_P/A ="></div>
+  <div class="check" data-answer="283.3" data-tol="1%" data-unit="\mathrm{Hz}" data-label="c)\ f ="></div>
+  <details class="hint"><p>Az útkülönbség $\Delta s = 0{,}60\unit{m}$, a fáziskülönbség $\Delta\varphi = 2\pi\,\Delta s/\lambda$, az eredő amplitúdó $A_P = 2A\left|\cos\frac{\Delta\varphi}{2}\right|$. Gyengítés: $\Delta s = (n + \frac12)\lambda$.</p></details>
+  <details class="solution"><p>a) $\lambda = c/f = 340/425\unit{m} = 0{,}80\unit{m}$, így $\Delta\varphi = 2\pi\cdot 0{,}60/0{,}80 = 1{,}5\pi \approx 4{,}71\unit{rad}$. b) $A_P = 2A\,\abs{\cos(0{,}75\pi)} = 2A\cdot 0{,}707 \approx 1{,}41\,A$: se nem teljes erősítés ($2A$), se nem gyengítés. c) Gyengítés: $\Delta s = (n + \tfrac12)\,c/f$, azaz $f = (n + \tfrac12)\,c/\Delta s = (n + \tfrac12)\cdot 566{,}7\unit{Hz}$. Ez $n = 0$-ra $283{,}3\unit{Hz}$, $n = 1$-re $850\unit{Hz}$; $425\unit{Hz}$ alatt a legnagyobb tehát $283\unit{Hz}$ (ekkor $\Delta s = \lambda/2$). A valóságban a távolabbi hangszóró hangja $P$-ben kicsit gyengébb, ezért a kioltás nem teljes, csak hangminimum van.</p></details>
+</div>
+
+<div class="exercise" data-key="20" data-difficulty="2" data-title="Erősítési irányok">
+  <p>Két hangszóró egymástól $2{,}0\unit{m}$-re, azonos fázisban $400\unit{Hz}$-es hangot ad. A hangszórók előtti térrészben, tőlük messze egy nagy félkörön sétálunk végig. a) Hány irányban hallunk erősítést? b) Mekkora szöget zár be a felezőmerőlegessel a legnagyobb szögű erősítési irány?</p>
+  <div class="check" data-answer="5" data-tol="0.1" data-label="a)\ \text{irányok száma:}"></div>
+  <div class="check" data-answer="58.2" data-tol="1%" data-unit="^\circ" data-label="b)\ \alpha ="></div>
+  <details class="hint"><p>Messze a forrásoktól az erősítés feltétele $d\sin\alpha = n\lambda$, és $\abs{\sin\alpha} \le 1$. Az $\alpha$ a felezőmerőleges mindkét oldalán lehet.</p></details>
+  <details class="solution"><p>$\lambda = c/f = 340/400\unit{m} = 0{,}85\unit{m}$, $d/\lambda \approx 2{,}35$. a) $\sin\alpha = n\lambda/d = n\cdot 0{,}425$; ez $n = 0, 1, 2$-re lehetséges ($n = 3$-ra $1{,}275 \gt 1$). Az $n = 0$ a felezőmerőleges iránya, az $n = 1$ és $n = 2$ annak mindkét oldalán előfordul: $1 + 2 + 2 = 5$ irány. b) $n = 2$: $\sin\alpha = 0{,}85$, $\alpha \approx 58{,}2^\circ$ (az $n = 1$ iránya $25{,}2^\circ$).</p></details>
+</div>
+
+<div class="exercise" data-key="19" data-difficulty="2" data-title="Elhajlás a hullámkádban">
+  <p>A hullámkádban a $\lambda = 1{,}5\unit{cm}$ hullámhosszú síkhullám egy $4{,}0\unit{cm}$ széles résen halad át. a) Mekkora szöget zár be az első kioltás iránya az eredeti terjedési iránnyal? b) Legfeljebb mekkora lehet a rés, hogy mögötte ne legyen kioltási irány? c) Hogyan változik az a) rész szöge, ha a hullámkeltő frekvenciáját növeljük (a hullám sebessége nem változik)?</p>
+  <div class="check" data-answer="22.0" data-tol="1%" data-unit="^\circ" data-label="a)\ \alpha_1 ="></div>
+  <div class="check" data-answer="1.5" data-tol="2%" data-unit="\mathrm{cm}" data-label="b)\ b_\text{max} ="></div>
+  <div class="check" data-type="text" data-answer="csökken|kisebb lesz|kisebb|csökken a szög" data-label="c)"></div>
+  <details class="hint"><p>Az első kioltás iránya: $b\sin\alpha_1 = \lambda$. Mi történik, ha $\lambda/b \gt 1$?</p></details>
+  <details class="solution"><p>a) $\sin\alpha_1 = \lambda/b = 1{,}5/4{,}0 = 0{,}375$, $\alpha_1 \approx 22{,}0^\circ$. b) $\sin\alpha_1 = \lambda/b$ csak $\lambda/b \le 1$ esetén teljesülhet; ha $b \lt \lambda = 1{,}5\unit{cm}$, kioltási irány nincs, a rés mögött mindenfelé terjed a hullám. c) Nagyobb frekvenciánál kisebb a $\lambda$, így $\alpha_1$ <strong>csökken</strong>: a hullám kevésbé hajlik el.</p></details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="2" data-title="Az állóhullám egyenlete">
+  <p>Egy húron az állóhullám egyenlete $y = 0{,}05\unit{m}\cdot\sin(5x)\cdot\cos(150t)$ (SI-egységekben). a) Mekkora a két összetevő hullám sebessége? b) Milyen messze van egymástól két szomszédos csomópont? c) Mekkora amplitúdóval rezeg az $x = 0{,}2\unit{m}$-es pont?</p>
+  <div class="check" data-answer="30" data-tol="1%" data-unit="\mathrm{m/s}" data-label="a)\ c ="></div>
+  <div class="check" data-answer="0.628" data-tol="1%" data-unit="\mathrm{m}" data-label="b)\ d ="></div>
+  <div class="check" data-answer="4.21" data-tol="1%" data-unit="\mathrm{cm}" data-label="c)\ A ="></div>
+  <details class="hint"><p>Vesd össze a $2A\sin kx\cdot\cos\omega t$ alakkal: $k = 5\unit{1/m}$, $\omega = 150\unit{1/s}$. Az összetevők sebessége $\omega/k$.</p></details>
+  <details class="solution"><p>a) $c = \omega/k = 150/5\unit{m/s} = 30\unit{m/s}$. b) $\lambda = 2\pi/k \approx 1{,}257\unit{m}$, a csomópontok távolsága $\lambda/2 = \pi/5\unit{m} \approx 0{,}628\unit{m}$. c) $A(x) = 0{,}05\unit{m}\cdot\abs{\sin(5\cdot 0{,}2)} = 0{,}05\unit{m}\cdot\sin 1 \approx 0{,}0421\unit{m} = 4{,}21\unit{cm}$ (a szög radiánban). Az összetevő hullámok amplitúdója ennek a $0{,}05\unit{m}$-es szorzónak a fele, $2{,}5\unit{cm}$.</p></details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="2" data-title="Melyik igaz az állóhullámra?">
+  <p>Egy két végén rögzített húron három hurokból álló állóhullám alakult ki. Melyik állítás igaz?</p>
+  <ul class="mc">
+    <li data-why="A $\sin kx$ előjele hurokról hurokra vált: a szomszédos hurkok ellentétes fázisban rezegnek.">A szomszédos hurkok pontjai azonos fázisban rezegnek.</li>
+    <li data-why="Ez a haladó hullámra igaz. Az állóhullám amplitúdója $2A\abs{\sin kx}$, helyről helyre változik.">A húr minden pontja ugyanakkora amplitúdóval rezeg.</li>
+    <li data-correct>Egy hurkon belül minden pont egyszerre halad át az egyensúlyi helyzetén.</li>
+    <li data-why="A két összetevő ellentétes irányba ugyanannyi energiát visz: az állóhullám nem szállít energiát.">Az állóhullám energiát szállít a húr egyik végétől a másikig.</li>
+  </ul>
+  <details class="hint"><p>Nézd meg az $y = 2A\sin kx\cdot\cos\omega t$ képletet: melyik tényező függ az időtől?</p></details>
+  <details class="solution"><p>Az időfüggést a $\cos\omega t$ tényező adja, amely minden pontra ugyanaz: amikor $\cos\omega t = 0$, a húr minden pontja egyszerre van az egyensúlyi helyzetben (a húr egy pillanatra egyenes). Egy hurkon belül a pontok azonos fázisban rezegnek, a szomszédos hurkok ellentétes fázisban; az amplitúdó a duzzadóhelyen $2A$, a csomópontban $0$.</p></details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="2" data-title="Elhaladó mentő">
+  <p>Az út szélén állva egy közeledő mentőautó szirénáját $850\unit{Hz}$-esnek, a távolodóét $750\unit{Hz}$-esnek halljuk. Mekkora az autó sebessége, és mekkora a sziréna valódi frekvenciája?</p>
+  <div class="check" data-answer="21.25" data-tol="1%" data-unit="\mathrm{m/s}" data-label="v_\text{f} ="></div>
+  <div class="check" data-answer="796.9" data-tol="0.5%" data-unit="\mathrm{Hz}" data-label="f ="></div>
+  <details class="hint"><p>Írd fel mindkét esetre a mozgó forrás képletét, és oszd el egymással a két egyenletet: $f$ kiesik.</p></details>
+  <details class="solution"><p>$850 = f\,\dfrac{c}{c - v_\text{f}}$ és $750 = f\,\dfrac{c}{c + v_\text{f}}$. Osztva: $\dfrac{850}{750} = \dfrac{c + v_\text{f}}{c - v_\text{f}}$, ebből
+  $$\begin{aligned}v_\text{f} &amp;= c\cdot\frac{850 - 750}{850 + 750} = 340\unit{m/s}\cdot\frac{100}{1600}\\ &amp;= 21{,}25\unit{m/s} \approx 76{,}5\unit{km/h}.\end{aligned}$$
+  A frekvencia: $f = 850\unit{Hz}\cdot\dfrac{c - v_\text{f}}{c} = 850\cdot\dfrac{318{,}75}{340}\unit{Hz} \approx 797\unit{Hz}$. (Nem pontosan a két érték átlaga, a $800\unit{Hz}$!)</p></details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="2" data-title="A vonat a gyár mellett">
+  <p>Egy gyár $600\unit{Hz}$-es szirénája szól. Egy vonat $30\unit{m/s}$-mal elhalad mellette (a sínek közvetlenül a sziréna mellett futnak). a) Hogyan változik az utas által hallott hangmagasság, amíg a vonat egyenletesen közeledik? b) Mennyivel csökken a hallott frekvencia, amikor a vonat elhalad a sziréna mellett?</p>
+  <p>a) A hangmagasság közeledés közben:</p>
+  <ul class="mc">
+    <li data-why="A frekvenciát a sebesség szabja meg, nem a távolság; állandó sebességnél állandó.">egyre magasabb</li>
+    <li data-correct>nem változik (csak a hangerő nő)</li>
+    <li data-why="Közeledéskor a frekvencia nagyobb a $600\unit{Hz}$-nél, és nem csökken.">egyre mélyebb</li>
+  </ul>
+  <div class="check" data-answer="105.9" data-tol="1%" data-unit="\mathrm{Hz}" data-label="b)\ \Delta f ="></div>
+  <details class="hint"><p>Mozgó megfigyelő, álló forrás: $f' = f\,(c \pm v_\text{m})/c$.</p></details>
+  <details class="solution"><p>a) Egyenletes közeledésnél $f' = f\,(c + v_\text{m})/c$ állandó. b) Közeledve $f' = 600\cdot 370/340\unit{Hz} \approx 652{,}9\unit{Hz}$, távolodva $600\cdot 310/340\unit{Hz} \approx 547{,}1\unit{Hz}$. A különbség $\Delta f = f\cdot 2v_\text{m}/c = 600\cdot 60/340\unit{Hz} \approx 105{,}9\unit{Hz}$.</p></details>
+</div>
+
+<div class="exercise" data-key="18" data-difficulty="1" data-title="Hangrobbanás">
+  <p>Egy vadászgép a hangsebesség kétszeresével, egyenletes sebességgel repül el magasan egy város fölött. Mikor hallják a város lakói a hangrobbanást?</p>
+  <ul class="mc">
+    <li data-why="A lökéshullám nem egyszeri esemény: a kúpot a gép a hangsebesség feletti repülés egész ideje alatt maga után húzza.">Csak abban a pillanatban, amikor a gép eléri a hangsebességet („áttöri a hangfalat”).</li>
+    <li data-why="A gép megelőzi a saját hangját: amikor éppen a fejünk fölött van, a hangja még nem ért le hozzánk.">Akkor, amikor a gép éppen a fejük fölött van.</li>
+    <li data-correct>Mindenki akkor, amikor a gép mögött húzódó Mach-kúp palástja átsöpör rajta – ekkor a gép már elhaladt felette.</li>
+    <li data-why="A gép előtt valóban nincs hang, de a mögötte húzódó kúp a talajt is eléri.">Sehol: a gép előtt nincs hang, ezért a földön semmit sem hallanak.</li>
+  </ul>
+  <details class="hint"><p>Nézd meg a 8. ábrát $v_\text{f}/c \gt 1$-nél: hol vannak a forrás hullámai a forráshoz képest?</p></details>
+  <details class="solution"><p>A forrás megelőzi a saját hullámait, ezek a mögötte húzódó Mach-kúp palástján torlódnak össze. A kúp a géppel együtt halad, és a talajon végigsöpör: mindenki akkor hallja a durranást, amikor a palást eléri – a gép addigra már elhaladt felette.</p></details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="3" data-title="Motoros az autó mögött">
+  <p>Egy autó $20\unit{m/s}$-mal halad kelet felé, és $400\unit{Hz}$-es hangon dudál. Mögötte egy motoros $30\unit{m/s}$-mal halad, szintén kelet felé. Milyen frekvenciájú dudaszót hall a motoros? (Szélcsend van.)</p>
+  <div class="check" data-answer="411.1" data-tol="0.3%" data-unit="\mathrm{Hz}" data-label="f' ="></div>
+  <details class="hint"><p>A motoros a forrás felé mozog (számláló: $+$), az autó a motorostól távolodik (nevező: $+$).</p></details>
+  <details class="solution"><p>A motoros közeledik a forráshoz, ez növeli a frekvenciát: a számlálóban $c + v_\text{m}$. Az autó a megfigyelőtől elfelé halad, ez csökkenti: a nevezőben $c + v_\text{f}$.
+  $$\begin{aligned}f' &amp;= 400\unit{Hz}\cdot\frac{340 + 30}{340 + 20}\\ &amp;= 400\cdot\frac{370}{360}\unit{Hz} \approx 411{,}1\unit{Hz}.\end{aligned}$$
+  A relatív sebesség $10\unit{m/s}$ (közelednek), és valóban $f' \approx f\,(1 + 10/340) \approx 411{,}8\unit{Hz}$ – a közelítés itt is jó.</p></details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="3" data-title="Traffipax">
+  <p>Egy $24{,}0\unit{GHz}$-es traffipax a felé közeledő autóról visszavert és a kibocsátott hullám lebegésének frekvenciáját $3{,}60\unit{kHz}$-nek méri. Mekkora az autó sebessége km/h-ban?</p>
+  <div class="check" data-answer="81" data-tol="1%" data-unit="\mathrm{km/h}" data-label="v ="></div>
+  <details class="hint"><p>A visszaverődés miatt kétszeres az eltolódás: $\Delta f \approx 2fv/c$.</p></details>
+  <details class="solution"><p>$v = \dfrac{c\,\Delta f}{2f} = \dfrac{3{,}00\cdot 10^8\unit{m/s}\cdot 3600\unit{Hz}}{2\cdot 24{,}0\cdot 10^9\unit{Hz}} = 22{,}5\unit{m/s} = 81\unit{km/h}$. (Az autó előbb megfigyelő, aztán forrás – ezért a kettes szorzó.)</p></details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="3" data-title="Egy csillag színképe">
+  <p>A hidrogén vörös színképvonalának hullámhossza a laboratóriumban $656{,}30\unit{nm}$. Egy csillag színképében ugyanez a vonal $656{,}52\unit{nm}$-nél látszik. Közeledik vagy távolodik a csillag? Mekkora a látóirányú sebessége km/s-ban?</p>
+  <ul class="mc">
+    <li data-why="Közeledéskor a hullámok összetorlódnak, a hullámhossz rövidebb lenne.">közeledik</li>
+    <li data-correct>távolodik</li>
+  </ul>
+  <div class="check" data-answer="100.6" data-tol="1.5%" data-unit="\mathrm{km/s}" data-label="v ="></div>
+  <details class="hint"><p>$\Delta\lambda/\lambda \approx v/c$; a hullámhossz nőtt (vöröseltolódás).</p></details>
+  <details class="solution"><p>A hullámhossz nőtt, $\Delta\lambda = 0{,}22\unit{nm}$: vöröseltolódás, a csillag távolodik.
+  $$\begin{aligned}v &amp;\approx c\,\frac{\Delta\lambda}{\lambda} = 3{,}00\cdot 10^5\unit{km/s}\cdot\frac{0{,}22}{656{,}30}\\ &amp;\approx 101\unit{km/s}.\end{aligned}$$
+  Ez a fénysebesség három tízezred része: a közelítés nagyon pontos.</p></details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="3" data-title="Csomóvonalak a hullámkádban">
+  <p>A hullámkádban két azonos fázisú pontforrás távolsága $5{,}0\unit{cm}$, a hullámhossz $1{,}2\unit{cm}$. a) Hány gyengítési (csomó-) vonal metszi a két forrást összekötő szakaszt? b) Hány erősítési vonal? c) Milyen messze van egymástól a szakaszon két szomszédos csomópont?</p>
+  <div class="check" data-answer="8" data-tol="0.1" data-label="a)\ \text{gyengítési vonalak:}"></div>
+  <div class="check" data-answer="9" data-tol="0.1" data-label="b)\ \text{erősítési vonalak:}"></div>
+  <div class="check" data-answer="0.6" data-tol="1%" data-unit="\mathrm{cm}" data-label="c)\ \Delta x ="></div>
+  <details class="hint"><p>A szakaszon az útkülönbség $0$ és $d$ között bármekkora lehet, a felezőmerőleges mindkét oldalán. Melyik $(n + \frac12)\lambda$ kisebb $d$-nél? A szakaszon $x$-szel odébb lépve $\Delta s$ $2x$-szel változik.</p></details>
+  <details class="solution"><p>a) Gyengítés: $(n + \tfrac12)\cdot 1{,}2\unit{cm} \lt 5{,}0\unit{cm}$, ez $n = 0, 1, 2, 3$-ra teljesül ($\Delta s = 0{,}6$; $1{,}8$; $3{,}0$; $4{,}2\unit{cm}$). Mindegyik a felezőmerőleges mindkét oldalán előfordul: $8$ vonal. b) Erősítés: $n\cdot 1{,}2 \lt 5{,}0$, ha $n = 0, \dots, 4$; az $n = 0$ a felezőmerőleges (egy vonal), a többi kétszer: $1 + 2\cdot 4 = 9$ vonal. c) A szakaszon $x$-szel elmozdulva az egyik távolság $x$-szel nő, a másik $x$-szel csökken, $\Delta s$ tehát $2x$-szel változik. Két szomszédos csomópont között $\Delta s$ $\lambda$-val változik, így a távolságuk $\lambda/2 = 0{,}6\unit{cm}$.</p></details>
+</div>
+
+<div class="exercise" data-key="13" data-difficulty="3" data-title="Törés a sekély vízben és a tó felszínén">
+  <p>a) A hullámkád mély részén a hullám sebessége $0{,}40\unit{m/s}$, a sekély részén $0{,}25\unit{m/s}$, a frekvencia $5{,}0\unit{Hz}$. A síkhullám $35^\circ$-os beesési szöggel éri el a határt. Mekkora a törési szög, és milyen messze vannak egymástól a hullámhegyek a határ mentén? b) A hang levegőben $340\unit{m/s}$-mal, vízben $1480\unit{m/s}$-mal terjed. A levegőből a vízfelszínre érkező hang milyen beesési szög fölött nem jut be egyáltalán a vízbe?</p>
+  <div class="check" data-answer="21.0" data-tol="1%" data-unit="^\circ" data-label="a)\ \beta ="></div>
+  <div class="check" data-answer="13.95" data-tol="1%" data-unit="\mathrm{cm}" data-label="a)\ \ell ="></div>
+  <div class="check" data-answer="13.3" data-tol="1%" data-unit="^\circ" data-label="b)\ \alpha_\text{h} ="></div>
+  <details class="hint"><p>$\sin\alpha/\sin\beta = c_1/c_2$, és a határ mentén $\ell = \lambda_1/\sin\alpha = \lambda_2/\sin\beta$. A b) részben a hang a gyorsabb közegbe lép: keresd azt a beesési szöget, amelyhez $\beta = 90^\circ$ tartozik.</p></details>
+  <details class="solution"><p>a) $\sin\beta = \dfrac{c_2}{c_1}\sin\alpha = \dfrac{0{,}25}{0{,}40}\cdot\sin 35^\circ \approx 0{,}358$, $\beta \approx 21{,}0^\circ$. A hullámhosszak $\lambda_1 = c_1/f = 8{,}0\unit{cm}$ és $\lambda_2 = c_2/f = 5{,}0\unit{cm}$, a határ menti hegytávolság
+  $$\ell = \frac{\lambda_1}{\sin\alpha} = \frac{8{,}0\unit{cm}}{0{,}574} \approx 13{,}9\unit{cm}.$$
+  Ellenőrzés a másik oldalról: $\lambda_2/\sin\beta = 5{,}0\unit{cm}/0{,}358 \approx 13{,}9\unit{cm}$ – a hegyek valóban összeérnek.<br>
+  b) $\beta = 90^\circ$-hoz $\sin\alpha_\text{h} = c_1/c_2 = 340/1480 \approx 0{,}230$, $\alpha_\text{h} \approx 13{,}3^\circ$. Ennél nagyobb beesési szögnél a határ menti hegytávolság, $\lambda_1/\sin\alpha$, kisebb a vízbeli $\lambda_2$-nél, így egyetlen vízbeli hullám hegyei sem illeszkedhetnek hozzá: a hang teljesen visszaverődik.</p></details>
+</div>
+
+<div class="exercise" data-key="14" data-difficulty="3" data-title="Hangszóró a fal előtt">
+  <p>Egy hangszóró merőlegesen egy sima fal felé szól. A hangszóró és a fal között egy mikrofont mozgatunk, és azt tapasztaljuk, hogy a hangerő $17\unit{cm}$-enként minimális. Mekkora a hang frekvenciája? Miért nem nulla a hangerő a minimumhelyeken?</p>
+  <div class="check" data-answer="1000" data-tol="1%" data-unit="\mathrm{Hz}" data-label="f ="></div>
+  <p>A minimum azért nem nulla, mert</p>
+  <ul class="mc">
+    <li data-correct>a beérkező és a visszavert hullám amplitúdója különböző.</li>
+    <li data-why="A falról visszavert hang frekvenciája ugyanaz, mint a beérkezőé: az álló fal nem okoz Doppler-eltolódást.">a visszavert hang frekvenciája kissé eltér a beérkezőétől.</li>
+    <li data-why="Egy néhány milliméteres mikrofon a $17\unit{cm}$-enként ismétlődő mintázatban gyakorlatilag egy pontban mér; a fő ok az amplitúdók különbsége.">a mikrofon túl nagy ahhoz, hogy egyetlen pontban mérjen.</li>
+  </ul>
+  <details class="hint"><p>A beérkező és a visszavert hang állóhullámot alkot. Milyen messze vannak egymástól a csomópontok?</p></details>
+  <details class="solution"><p>Az egymással szembe haladó beérkező és visszavert hullám állóhullámot alkot; a szomszédos minimumok távolsága $\lambda/2$. Így $\lambda = 0{,}34\unit{m}$ és $f = c/\lambda = 340/0{,}34\unit{Hz} = 1000\unit{Hz}$. A minimum nem nulla, mert a két hullám amplitúdója nem egyforma: a hangszóróból kiinduló hang a távolsággal gyengül, és a fal sem veri vissza tökéletesen; így a két hullám nem oltja ki egymást teljesen.</p></details>
+</div>
+
+<h3>Nem kötelező versenyrész</h3>
+
+<div class="exercise" data-key="15" data-difficulty="4" data-title="Hangvillával a fal felé" data-tag="klasszikus">
+  <p>Egy ember egy $440\unit{Hz}$-es megszólaltatott hangvillát tartva egyenletes sebességgel sétál egy nagy fal felé. A hangvilla közvetlen hangja és a falról visszavert hang együtt másodpercenként $4$ lebegést ad. Milyen gyorsan sétál?</p>
+  <div class="check" data-answer="1.538" data-tol="1%" data-unit="\mathrm{m/s}" data-label="v ="></div>
+  <details class="hint"><p>A közvetlen hangnál a forrás és a fül együtt mozog. A visszavert hangnál a fal előbb megfigyelő (a forrás közeledik hozzá), aztán álló forrás, amelyhez a fül közeledik.</p></details>
+  <details class="solution"><p>A közvetlen hangot az ember $f = 440\unit{Hz}$-esnek hallja: a fül és a hangvilla együtt mozog, a képletben a számláló és a nevező ugyanannyival változik. A falhoz a közeledő forrás hangja $f_1 = f\,\dfrac{c}{c - v}$ frekvenciával érkezik; a fal ezt a frekvenciát veri vissza, mint egy álló forrás, amelyhez az ember $v$ sebességgel közeledik:
+  $$f_2 = f_1\cdot\frac{c + v}{c} = f\cdot\frac{c + v}{c - v}.$$
+  A lebegés frekvenciája $f_2 - f = f\cdot\dfrac{2v}{c - v} = 4\unit{Hz}$, ebből
+  $$v = \frac{4c}{2f + 4} = \frac{4\cdot 340}{884}\unit{m/s} \approx 1{,}54\unit{m/s}.$$
+  A $\Delta f \approx 2fv/c$ közelítés ugyanezt adja: $v \approx 4\cdot 340/880\unit{m/s} \approx 1{,}55\unit{m/s}$.</p></details>
+</div>
+
+<div class="exercise" data-key="16" data-difficulty="4" data-title="Séta két hangszóró között" data-tag="klasszikus">
+  <p>Két hangszóró azonos fázisban $680\unit{Hz}$-es hangot ad. A két hangszórót összekötő egyenesen, közöttük $1{,}5\unit{m/s}$-mal sétálunk az egyik felé. Hányszor erősödik fel másodpercenként a hallott hang? Oldd meg kétféleképpen: a Doppler-jelenséggel és az interferenciával!</p>
+  <div class="check" data-answer="6" data-tol="1%" data-unit="\mathrm{1/s}" data-label="f_\text{leb} ="></div>
+  <details class="hint"><p>Az egyik hangszóróhoz közeledünk, a másiktól távolodunk: két különböző frekvenciát hallunk. Másrészt a szakaszon az erősítési helyek $\lambda/2$-enként követik egymást.</p></details>
+  <details class="solution"><p><strong>Doppler-jelenséggel.</strong> Az egyik hangszóró hangját $f\,(c + v)/c$, a másikét $f\,(c - v)/c$ frekvenciájúnak halljuk. A kettő lebegést ad, amelynek frekvenciája a különbségük:
+  $$f_\text{leb} = f\cdot\frac{2v}{c} = 680\cdot\frac{3}{340}\unit{Hz} = 6\unit{Hz}.$$
+  <strong>Interferenciával.</strong> A két hangszóró között az erősítési helyek $\lambda/2 = 0{,}25\unit{m}$-enként követik egymást (lásd a <a href="#f12">15. feladat</a> c) részét). $1{,}5\unit{m/s}$-mal másodpercenként $1{,}5/0{,}25 = 6$ ilyen helyen haladunk át. A két gondolatmenet ugyanazt adja – ugyanannak a jelenségnek két leírása: a hangszórókhoz kötött rendszerben álló mintázaton haladunk át, a hozzánk kötött rendszerben két különböző frekvenciájú hangot hallunk.</p></details>
+</div>
+
+<div class="exercise" data-key="17" data-difficulty="4" data-title="Hang a szélben" data-tag="klasszikus">
+  <p>Egy álló sziréna $500\unit{Hz}$-es hangot ad; a tőle keletre álló megfigyelő felé nyugati szél fúj, $20\unit{m/s}$-mal. (A hang a levegőhöz képest $340\unit{m/s}$-mal terjed.) a) Milyen frekvenciát hall a megfigyelő? b) Mekkora a hullámhossz a sziréna és a megfigyelő között?</p>
+  <div class="check" data-answer="500" data-tol="0.5%" data-unit="\mathrm{Hz}" data-label="a)\ f' ="></div>
+  <div class="check" data-answer="0.72" data-tol="1%" data-unit="\mathrm{m}" data-label="b)\ \lambda ="></div>
+  <details class="hint"><p>Dolgozz a levegőhöz rögzített rendszerben! Ebben a sziréna és a megfigyelő is $20\unit{m/s}$-mal mozog nyugat felé.</p></details>
+  <details class="solution"><p>a) A levegő rendszerében mindkettő $20\unit{m/s}$-mal halad nyugatra. A sziréna távolodik a tőle keletre levő megfigyelőtől (nevező: $c + 20$), a megfigyelő közeledik a szirénához (számláló: $c + 20$):
+  $$f' = f\cdot\frac{c + 20}{c + 20} = 500\unit{Hz}.$$
+  A szél nem változtat a frekvencián: amennyi hegy másodpercenként elindul, annyi érkezik is meg.<br>
+  b) A levegő rendszerében a távolodó forrás mögött $\lambda = (c + 20)/f = 360/500\unit{m} = 0{,}72\unit{m}$. A távolság a talaj rendszerében ugyanennyi. Ellenőrzés a talaj rendszerében: a hang ott $c + 20 = 360\unit{m/s}$-mal halad keletre, és $360/0{,}72 = 500$ hegy érkezik másodpercenként.</p></details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

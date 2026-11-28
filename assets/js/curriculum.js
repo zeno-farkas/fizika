@@ -3363,8 +3363,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 18
   },
   {
    "id": "L3-mech-08-aramlasok",
@@ -3440,8 +3441,9 @@ window.CURRICULUM = {
     "Körpálya energiája, pályaemelés („gyorsítani kell, mégis lassabb lesz”)",
     "Kepler II. a perdületből; gyakorló feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 13
   },
   {
    "id": "L3-mat-03-exponencialis-logaritmus",
@@ -3726,8 +3728,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 16
   },
   {
    "id": "L3-elek-02-kondenzatorok-rc-kor",
@@ -3764,8 +3767,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 16
   },
   {
    "id": "L3-elek-03-halozatok-meromuszerek",
@@ -3804,8 +3808,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 16
   },
   {
    "id": "L3-elek-04-elektrolitok-gazkisules",
@@ -3841,8 +3846,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 17
   },
   {
    "id": "L3-elek-05-mozgo-toltes-magneses-mezoben",
@@ -3959,8 +3965,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 16
   },
   {
    "id": "L3-mat-04-trigonometria-kozelitesek",
@@ -4041,8 +4048,9 @@ window.CURRICULUM = {
     "Kényszerrezgés és rezonancia: Tacoma-híd, hangvilla (interaktív rezonanciagörbe)",
     "Lissajous-görbék; gyakorló feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 15
   },
   {
    "id": "L3-elek-08-valtakozo-aram",
@@ -4085,8 +4093,9 @@ window.CURRICULUM = {
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 21
   },
   {
    "id": "L3-elek-09-rezgokor-em-hullamok",
@@ -4124,8 +4133,9 @@ window.CURRICULUM = {
     "A spektrum és az egészségügyi hatások csak röviden, linkkel (ismétlés: L2-elek-08); gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 16
   },
   {
    "id": "L3-rezg-02-hullamok-doppler",
@@ -4162,8 +4172,9 @@ window.CURRICULUM = {
     "Doppler-jelenség: mentőautó, radar, csillagok (animált hullámfrontok); Mach-kúp",
     "Gyakorló feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 20
   },
   {
    "id": "L3-opt-01-lekepezes-optikai-eszkozok",
@@ -4239,8 +4250,9 @@ window.CURRICULUM = {
     "Polarizáció: polárszűrő, napszemüveg, LCD",
     "Gyakorló feladatok megoldással (lézer hullámhosszának mérése vonalzóval)"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 19
   },
   {
    "id": "L3-modern-01-specialis-relativitas",
@@ -4280,8 +4292,9 @@ window.CURRICULUM = {
     "Energia és lendület, E = m·c², a kis sebességek közelítése",
     "Gyakorló feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 14
   },
   {
    "id": "L3-modern-02-kvantumfizika-alapjai",
@@ -4318,8 +4331,9 @@ window.CURRICULUM = {
     "Határozatlansági reláció és a mérés",
     "Gyakorló feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 16
   },
   {
    "id": "L3-modern-03-atomfizika",
@@ -4357,8 +4371,9 @@ window.CURRICULUM = {
     "Röntgencső: fékezési és karakterisztikus sugárzás, a rövidhullámú határ (SVG spektrum)",
     "Lézer: populációinverzió, alkalmazások; gyakorló feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 18
   },
   {
    "id": "L3-elek-10-felvezetok",
@@ -4395,8 +4410,9 @@ window.CURRICULUM = {
     "Nemlineáris elem munkapontja grafikus módszerrel; gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 16
   },
   {
    "id": "L3-modern-04-magfizika",
@@ -4435,8 +4451,9 @@ window.CURRICULUM = {
     "Magreakciók Q-értéke, neutronbefogás és aktiválás; a Nap proton–proton ciklusa",
     "Reaktorfizika alapjai a paksi atomerőmű példáján; gyakorló feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 15
   },
   {
    "id": "L3-csill-02-asztrofizika",
@@ -4478,8 +4495,9 @@ window.CURRICULUM = {
     "Galaxisok vöröseltolódása, Hubble-idő",
     "Háttérsugárzás, sötét anyag; gyakorló feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 17
   },
   {
    "id": "L4-meres-01-dimenzioanalizis-becsles",

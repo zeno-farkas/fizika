@@ -1,0 +1,818 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asztrofizika: csillagok fizikája és kozmológia</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Izzó felület színe a hőmérséklet (K) függvényében, közelítő RGB (fizikai szín, témától független).
+window.bbRGB = T => {
+  const t = T / 100, cl = v => Math.round(Math.max(0, Math.min(255, v)));
+  const r = t <= 66 ? 255 : 329.7 * Math.pow(t - 60, -0.1332);
+  const g = t <= 66 ? 99.47 * Math.log(t) - 161.12 : 288.12 * Math.pow(t - 60, -0.0755);
+  const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.52 * Math.log(t - 10) - 305.04;
+  return `rgb(${cl(r)},${cl(g)},${cl(b)})`;
+};
+// Spektrumszín a hullámhossz (nm) függvényében, közelítő RGB (fizikai szín, témától független).
+window.wlRGB = w => {
+  let r = 0, g = 0, b = 0;
+  if (w < 440) { r = (440 - w) / 60; b = 1; } else if (w < 490) { g = (w - 440) / 50; b = 1; }
+  else if (w < 510) { g = 1; b = (510 - w) / 20; } else if (w < 580) { r = (w - 510) / 70; g = 1; }
+  else if (w < 645) { r = 1; g = (645 - w) / 65; } else r = 1;
+  const k = w < 420 ? 0.3 + 0.7 * (w - 380) / 40 : w > 700 ? 0.3 + 0.7 * (780 - w) / 80 : 1;
+  const c = v => Math.round(255 * Math.pow(Math.max(0, v * k), 0.8));
+  return `rgb(${c(r)},${c(g)},${c(b)})`;
+};
+// x n értékes jeggyel; tex = true: TeX (tizedesvessző, \cdot 10^{k}), különben sima szöveg (csúszka-kijelző).
+// 10^5 fölött és 10^-4 alatt normálalakban; ötjegyű egész számoktól ezres tagolással.
+window.sigFmt = (x, n = 2, tex = true) => {
+  if (!(x > 0)) return '0';
+  let e = Math.floor(Math.log10(x) + 1e-12), m = Number((x / Math.pow(10, e)).toPrecision(n));
+  if (m >= 10) { m /= 10; e += 1; }
+  const comma = s => s.replace('.', tex ? '{,}' : ',');
+  if (e >= 5 || e <= -4) {
+    const ms = comma(m.toFixed(n - 1));
+    if (tex) return ms + '\\cdot 10^{' + e + '}';
+    const sup = String(e).split('').map(ch => '⁻⁰¹²³⁴⁵⁶⁷⁸⁹'['-0123456789'.indexOf(ch)]).join('');
+    return ms + '·10' + sup;
+  }
+  const d = Math.max(0, n - 1 - e), s = (m * Math.pow(10, e)).toFixed(d);
+  const [ip, fp] = s.split('.');
+  const g = ip.length > 4 ? ip.replace(/\B(?=(\d{3})+(?!\d))/g, tex ? '\\,' : ' ') : ip;
+  return fp ? g + (tex ? '{,}' : ',') + fp : g;
+};
+</script>
+</head>
+<body data-lesson="L3-csill-02-asztrofizika">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>Egy csillagból csak a fénye jut el hozzánk. Ebből mégis kiderül, milyen messze van, mekkora a teljesítménye, milyen forró a felszíne, mekkora a sugara, sőt az is, hogy meddig fog még világítani. A távoli galaxisok fényéből pedig a Világegyetem korát is megbecsülhetjük.</p>
+<p>Az <a href="../L2/L2-csill-02-csillagok-univerzum.html">L2-es csillagászati leckében</a> mindezt leíró módon ismerted meg: a négyzetes fényességcsökkenést, a csillagok színét, az életutakat és a Hubble-törvényt. Most számolunk is. Bevezetjük a csillagászok fényességskáláját, a magnitúdót. A <a href="L3-hotan-04-hoterjedes.html">sugárzási törvényekből</a> kiszámoljuk a csillagok sugarát. Megtanuljuk olvasni a csillagászat legfontosabb grafikonját, a Hertzsprung–Russell-diagramot. A <a href="L3-rezg-02-hullamok-doppler.html">Doppler-jelenségből</a> a galaxisok sebességét, a Hubble-törvényből a Világegyetem korát becsüljük meg. Végül két olyan megfigyelésről lesz szó, amely ma is a kutatás középpontjában áll: a kozmikus háttérsugárzásról és a sötét anyagról.</p>
+<div class="box note"><p><strong>Jelölések és adatok.</strong> A csillag <strong>luminozitása</strong> $L$ (az L2-ben a csillag teljesítménye, $P$), a hozzánk érkező <strong>fluxus</strong> $I$ (az L2-ben intenzitás; a csillagászati irodalom gyakran $F$-fel jelöli, de nálunk az $F$ az erőé). A távolság $d$, a csillag sugara $R$, felszíni hőmérséklete $T$ (mindig kelvinben), tömege $M$. A kis $m$ ebben a leckében a <strong>látszó magnitúdó</strong>, nem tömeg; az abszolút magnitúdó $M_\text{abs}$ (a csillagászati irodalomban $M$, de nálunk az $M$ a tömegé). A $\lambda$ mindig hullámhossz. A Nap adatai: $L_\text{Nap} = 3{,}83\cdot 10^{26}\unit{W}$, $R_\text{Nap} = 6{,}96\cdot 10^{8}\unit{m}$, $T_\text{Nap} = 5770\unit{K}$, $M_\text{Nap} = 1{,}99\cdot 10^{30}\unit{kg}$. Állandók: $\sigma = 5{,}67\cdot 10^{-8}\unit{W/(m^2\,K^4)}$, a Wien-állandó $b = 2{,}898\cdot 10^{-3}\unit{m\,K}$, $c = 3{,}00\cdot 10^{8}\unit{m/s}$, $\gamma = 6{,}67\cdot 10^{-11}\unit{N\,m^2/kg^2}$. Hosszak: $1\unit{CSE} = 1{,}496\cdot 10^{11}\unit{m}$, $1\unit{pc} = 3{,}086\cdot 10^{16}\unit{m} = 3{,}26$ fényév, $1$ fényév $= 9{,}46\cdot 10^{15}\unit{m}$, $1\unit{Mpc} = 10^6\unit{pc}$; egy év $3{,}156\cdot 10^{7}\unit{s}$.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Fényesség és távolság</h2>
+<p>Két mennyiséget kell gondosan megkülönböztetni. Az egyik a csillagé, a másik a megfigyelőé.</p>
+<div class="box def" data-title="Luminozitás és fluxus">
+<p>A csillag <strong>luminozitása</strong> ($L$) az a teljesítmény, amelyet minden irányba, minden hullámhosszon összesen kisugároz. Mértékegysége a watt. A Napé $L_\text{Nap} = 3{,}83\cdot 10^{26}\unit{W}$.</p>
+<p>A <strong>fluxus</strong> ($I$) a megfigyelő helyén a sugárzás irányára merőleges $1\unit{m^2}$ felületen másodpercenként átáramló energia, mértékegysége $\mathrm{W/m^2}$. Ezt méri a távcső: ez a csillag <strong>látszó fényessége</strong>.</p>
+</div>
+<p>Ha útközben semmi sem nyeli el a fényt, a csillag teljes $L$ teljesítménye átáramlik minden őt körülvevő gömbhéjon (1. ábra). A $d$ sugarú gömb felszíne $4\pi d^2$ (<a href="../L2/L2-mat-04-geometria-hasonlosag-testek.html">L2-mat-04</a>), ezen egyenletesen oszlik el a sugárzás:</p>
+$$I = \frac{L}{4\pi d^2}.$$
+<p>Ez az <a href="../L2/L2-csill-02-csillagok-univerzum.html">L2-ből</a> ismert négyzetes fényességcsökkenés, csak most a csillagászati nevekkel. Kétszer messzebbről negyedannyi, tízszer messzebbről századannyi fluxus érkezik.</p>
+
+<figure class="fig" id="f-gombhej"><figcaption>1. ábra. A csillag fénye egyre nagyobb gömbhéjakon halad át (a sárga kúp a gömbhéjak egy kis darabját mutatja). Minden héjon ugyanaz az $L$ teljesítmény áramlik át, de a felszín $d^2$-tel arányosan nő, ezért a héjak egy-egy négyzetméterére egyre kevesebb jut (a kifelé egyre halványabb ívek). A piros héj a kiválasztott $d$ távolság. Lent: a fluxus a $10\unit{pc}$-nél mért $I_{10}$-hez viszonyítva, és a magnitúdókülönbség, amelyet a következő szakaszban vezetünk be. Változtasd a $d$ távolságot!</figcaption></figure>
+<script>
+Fig.make('#f-gombhej', { alt: 'Egy csillag fénye egymásba ágyazott gömbhéjakon halad át; a kiválasztott távolságban a fluxus és a távolságmodulus értéke látszik.',
+  x: [-2.5, 11.4], y: [-8.1, 5.0], width: 560,
+  params: { d: { min: 10, max: 100, value: 20, step: 10, label: 'd', unit: 'pc', format: v => Fig.huText(v, 0) } } }, (f, p) => {
+  const V = Fig.V, A = 22, r = p.d / 10;
+  const e1 = V.polar(10.3, A), e2 = V.polar(10.3, -A), sec = [[0, 0]];
+  for (let a = -A; a <= A + 1e-9; a += 2) sec.push(V.polar(10.3, a));
+  f.polygon(sec, { fill: 'yellow', fillOpacity: 0.14, color: 'none' });
+  f.line([0, 0], e1, { color: 'orange', width: 1, opacity: 0.7 });
+  f.line([0, 0], e2, { color: 'orange', width: 1, opacity: 0.7 });
+  for (let k = 1; k <= 10; k++) if (k !== r) f.arc([0, 0], k, -A, A, { color: 'orange', width: 1.8, opacity: 0.2 + 0.65 / k });
+  f.arc([0, 0], r, -A, A, { color: 'red', width: 3.2 });
+  f.circle([0, 0], 0.3, { fill: bbRGB(5800), color: 'orange', width: 1.5 });
+  f.text([-0.3, 0], '\\text{csillag}', { anchor: 'w', offset: 6, size: 13 });
+  f.text(V.polar(r, A), '4\\pi d^2', { anchor: 'n', offset: 4, color: 'red' });
+  // távolságskála
+  f.line([0, -4.6], [10, -4.6], { color: 'muted', width: 1 });
+  for (let k = 0; k <= 10; k++) {
+    f.line([k, -4.45], [k, -4.75], { width: 1 });
+    if (k % 2 === 0) f.text([k, -4.75], String(10 * k), { anchor: 's', offset: 3, size: 12 });
+  }
+  f.text([-0.3, -4.6], 'd\\ (\\mathrm{pc})', { anchor: 'w', offset: 4, size: 13 });
+  f.point([r, -4.6], { r: 4.5, color: 'red' });
+  // fluxus-sáv és távolságmodulus
+  const q = 1 / (r * r);
+  f.rect([0, -6.75], 10, 0.4, { fill: 'none', color: 'muted', width: 1 });
+  f.rect([0, -6.75], 10 * q, 0.4, { fill: 'orange', fillOpacity: 0.85, color: 'none' });
+  f.text([0, -6.35], 'I/I_{10} = (10\\,\\text{pc}/d)^{2} = ' + Fig.hu(q, q >= 0.1 ? 2 : 3), { anchor: 'ne', offset: 4, size: 14 });
+  f.text([0, -7.5], 'm - M_\\text{abs} = 5\\lg\\tfrac{d}{10\\,\\text{pc}} = ' + Fig.hu(5 * Math.log10(r), 2), { anchor: 'e', offset: 0, size: 14, color: 'blue' });
+});
+</script>
+
+<p>A képlet két irányban használható. Ha a távolságot tudjuk (például a <a href="../L2/L2-csill-02-csillagok-univerzum.html">parallaxisból</a>), a mért fluxusból a luminozitás jön ki: $L = 4\pi d^2 I$. Ha pedig a luminozitást tudjuk más úton (az ilyen csillag a <strong>standard gyertya</strong>), a fluxusból a távolság: $d = \sqrt{L/(4\pi I)}$.</p>
+<div class="box note"><p><strong>Elnyelés.</strong> A csillagközi por a fény egy részét elnyeli és szórja, a kéket jobban, mint a vöröset. Ilyenkor a csillag halványabbnak és vörösebbnek látszik, és ha erről megfeledkezünk, messzebbinek gondoljuk. A Tejútrendszer síkjában ez jelentős hatás, a feladatokban viszont mindig elhanyagoljuk.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A magnitúdóskála</h2>
+<h3>Hipparkhosztól Pogsonig</h3>
+<p>A görög Hipparkhosz a Kr. e. 2. században a szabad szemmel látható csillagokat hat fényességosztályba sorolta: a legfényesebbek lettek „első nagyságúak”, a még éppen láthatók „hatodik nagyságúak”. A latin <em>magnitudo</em> (nagyság) szóból lett a mai <strong>magnitúdó</strong>. A szemünk, ahogy a hangerősségnél a fülünk, nem a különbségeket, hanem az arányokat érzékeli: az egyenlő lépcsőknek nagyjából egyenlő <em>szorzók</em> felelnek meg. A skála tehát logaritmikus, mint a <a href="L3-mat-03-exponencialis-logaritmus.html">decibel</a>.</p>
+<p>Norman Pogson 1856-ban pontosította: <strong>5 magnitúdó különbség pontosan 100-szoros fluxusaránynak felel meg</strong>. Egy magnitúdó így $100^{1/5} = 10^{0{,}4} \approx 2{,}512$-szeres arány. Ha az 1. csillag $\Delta m = m_1 - m_2$ magnitúdóval halványabb, akkor fluxusa $10^{0{,}4\,\Delta m}$-ed része a 2. csillagénak: $I_1/I_2 = 10^{-0{,}4\,(m_1 - m_2)}$. Mindkét oldal tízes alapú logaritmusát véve:</p>
+<div class="box law" data-title="Látszó magnitúdó">
+$$m_1 - m_2 = -2{,}5\,\lg\frac{I_1}{I_2},$$
+$$\frac{I_1}{I_2} = 10^{-0{,}4\,(m_1 - m_2)}.$$
+<p>A <strong>nagyobb</strong> magnitúdó a <strong>halványabb</strong> csillagé (a negatív előjel ezt fejezi ki). A nullpontot megállapodás rögzíti: nagyjából a Vega fényessége $m = 0$. A nagyon fényes égitestek magnitúdója negatív.</p>
+</div>
+<p>A 2. ábra a skálát mutatja. A szomszédos jelölések között 5 magnitúdó, vagyis 100-szoros fluxusarány van: a Nap és a leghalványabb, a Hubble-űrtávcsővel még látott galaxisok között kb. 58 magnitúdó, azaz $10^{23}$-szoros arány.</p>
+
+<figure class="fig" id="f-magnitudo"><figcaption>2. ábra. A látszó magnitúdók skálája. Bal oldalon a magnitúdó és a fluxus aránya az $m = 0$ fényességű csillagéhoz (kb. a Vegáéhoz), $I_0$-hoz képest: 5 magnitúdónként 100-szoros. Felfelé a fényesebb, lefelé a halványabb égitestek.</figcaption></figure>
+<script>
+Fig.make('#f-magnitudo', { alt: 'Függőleges magnitúdóskála a Naptól a Hubble-űrtávcső határáig, mellette a fluxusaránnyal.',
+  x: [0, 11], y: [-33.5, 31.5], width: 430, height: 560 }, f => {
+  const Y = m => -m, X0 = 4.3;
+  for (let m = -28; m < 32; m++) f.rect([X0 - 0.2, Y(m + 1)], 0.4, 1, { fill: 'orange', fillOpacity: 0.95 - 0.88 * (m + 28) / 60, color: 'none' });
+  f.rect([X0 - 0.2, Y(32)], 0.4, 60, { fill: 'none', color: 'muted', width: 1 });
+  for (let m = -25; m <= 30; m += 5) {
+    f.line([X0 - 0.35, Y(m)], [X0 - 0.2, Y(m)], { width: 1 });
+    f.text([X0 - 0.35, Y(m)], Fig.hu(m, 0), { anchor: 'w', offset: 4, size: 13 });
+    const k = -0.4 * m;
+    f.text([2.2, Y(m)], k === 0 ? '1' : '10^{' + Fig.hu(k, 0) + '}', { anchor: 'w', offset: 0, size: 13, color: 'muted' });
+  }
+  f.text([X0 - 0.6, Y(-29.6)], 'm', { anchor: 'c', size: 14 });
+  f.text([1.75, Y(-29.6)], 'I/I_0', { anchor: 'c', size: 14, color: 'muted' });
+  const obj = [[-26.7, '\\text{Nap}'], [-12.7, '\\text{telihold}'], [-4.6, '\\text{Vénusz}'], [-1.46, '\\text{Szíriusz}'],
+    [1.98, '\\text{Sarkcsillag}'], [6, '\\text{szabad szem határa}'], [14.4, '\\text{Plútó}'], [31, '\\text{Hubble-űrtávcső határa}']];
+  for (const [m, t] of obj) {
+    f.line([X0 + 0.2, Y(m)], [X0 + 0.65, Y(m)], { color: 'fg', width: 1.2 });
+    f.point([X0 + 0.65, Y(m)], { r: 3, color: 'fg' });
+    f.text([X0 + 0.65, Y(m)], t + '\\ \\ ' + Fig.hu(m, Number.isInteger(m) ? 0 : m * 10 % 1 === 0 ? 1 : 2), { anchor: 'e', offset: 6, size: 13 });
+  }
+  f.arrow([0.55, Y(8)], [0.55, Y(-22)], { color: 'muted', width: 1.4, head: 8 });
+  f.text([1.05, Y(-7)], '\\text{fényesebb}', { anchor: 'c', rotate: 90, size: 13, color: 'muted' });
+});
+</script>
+
+<div class="box example" data-title="A Nap és a telihold">
+<p>A Nap látszó magnitúdója $-26{,}7$, a teliholdé $-12{,}7$. Hányszor nagyobb a Napból érkező fluxus?</p>
+<p><strong>Megoldás.</strong> A Hold $\Delta m = -12{,}7 - (-26{,}7) = 14{,}0$ magnitúdóval halványabb, így</p>
+$$\frac{I_\text{Nap}}{I_\text{Hold}} = 10^{0{,}4\cdot 14{,}0} = 10^{5{,}6} \approx 4\cdot 10^{5}.$$
+<p>A Nap négyszázezerszer fényesebb a teliholdnál. Mivel 14 magnitúdó $5 + 5 + 4$, ugyanez fejben: $100\cdot 100\cdot 2{,}512^4 \approx 10^4\cdot 40$.</p>
+</div>
+
+<div class="box warn" data-title="Gyakori hibák a magnitúdóval">
+<ul>
+  <li><strong>„A nagyobb magnitúdó a fényesebb.”</strong> Fordítva: a $-1{,}5$ magnitúdós Szíriusz a legfényesebb csillag az éjszakai égen, a $6$-os éppen hogy látszik.</li>
+  <li><strong>„A magnitúdók összeadódnak.”</strong> Nem: a fluxusok adódnak össze. Két egyenként $1{,}0$ magnitúdós csillag együttes fluxusa kétszeres, ezért a közös fényük magnitúdója $1{,}0 - 2{,}5\lg 2 \approx 0{,}25$, nem $2{,}0$.</li>
+  <li><strong>„Egy magnitúdó kétszeres fényesség.”</strong> Nem, hanem $2{,}512$-szeres; a decibelhez hasonlítva 1 magnitúdó $4\unit{dB}$, mert $10\lg 2{,}512 = 4$.</li>
+</ul>
+</div>
+
+<h3>Abszolút magnitúdó és távolságmodulus</h3>
+<p>A látszó magnitúdó a csillagról és a távolságáról együtt mond valamit. Ahhoz, hogy magukat a csillagokat hasonlítsuk össze, képzeletben mindegyiket ugyanabba a távolságba helyezzük.</p>
+<div class="box def" data-title="Abszolút magnitúdó">
+<p>A csillag <strong>abszolút magnitúdója</strong> ($M_\text{abs}$) az a látszó magnitúdó, amelyet $10\unit{pc}$ távolságból mérnénk. Ez a csillag saját jellemzője, a luminozitás logaritmikus mértéke: két csillagra $M_{\text{abs},1} - M_{\text{abs},2} = -2{,}5\lg(L_1/L_2)$.</p>
+</div>
+<p>A $d$ távolságban mért és a $10\unit{pc}$-ről mért fluxus aránya a négyzetes csökkenés szerint $I(d)/I_{10} = (10\unit{pc}/d)^2$. A magnitúdó képletébe téve:</p>
+$$\begin{aligned} m - M_\text{abs} &amp;= -2{,}5\lg\left(\frac{10\unit{pc}}{d}\right)^{2}\\ &amp;= 5\lg\frac{d}{10\unit{pc}}. \end{aligned}$$
+<div class="box law" data-title="Távolságmodulus">
+$$m - M_\text{abs} = 5\lg\frac{d}{10\unit{pc}},$$
+$$d = 10^{\,(m - M_\text{abs} + 5)/5}\unit{pc}.$$
+<p>Az $m - M_\text{abs}$ különbség neve <strong>távolságmodulus</strong>. Tízszeres távolság $5$ magnitúdóval nagyobb modulust jelent (1. ábra, kék felirat).</p>
+</div>
+
+<div class="box example" data-title="A Szíriusz abszolút magnitúdója">
+<p>A Szíriusz látszó magnitúdója $-1{,}46$, távolsága a parallaxisából $2{,}64\unit{pc}$. Mekkora az abszolút magnitúdója? A Nap abszolút magnitúdója ugyanabban a színtartományban $4{,}83$. Hányszor sugároz többet a Szíriusz ebben a tartományban, mint a Nap?</p>
+<p><strong>Megoldás.</strong> $5\lg(2{,}64/10) = 5\cdot(-0{,}578) = -2{,}89$, tehát</p>
+$$\begin{aligned} M_\text{abs} &amp;= m - 5\lg\frac{d}{10\unit{pc}}\\ &amp;= -1{,}46 + 2{,}89 = 1{,}43. \end{aligned}$$
+<p>A Szíriusz közelebb van 10 parszeknél, ezért 10 parszekről halványabbnak látnánk. A Nappal összevetve:</p>
+$$\frac{L_\text{Szíriusz}}{L_\text{Nap}} = 10^{0{,}4\,(4{,}83 - 1{,}43)} = 10^{1{,}36} \approx 23.$$
+</div>
+<div class="box note"><p><strong>Melyik magnitúdó?</strong> A csillagászok színszűrőkön át mérnek. A „vizuális” magnitúdó (mint a fenti példában) csak a látható tartományt veszi figyelembe; a forró csillagok sugárzásának jelentős része azonban ultraibolya, a hidegekének infravörös. A <strong>teljes</strong> luminozitáshoz az összes hullámhosszra összegzett, ún. bolometrikus magnitúdó kell; a Napé $M_\text{abs} = 4{,}74$. A Szíriusz teljes luminozitása így nem 23, hanem 25 napluminozitás. A feladatokban, ahol luminozitást számolunk, mindig a teljes (bolometrikus) magnitúdót adjuk meg.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A csillagok sugara</h2>
+<p>A csillagok olyan messze vannak, hogy a legnagyobb távcsövekben is szinte pontnak látszanak. A sugarukat mégis meg tudjuk határozni, ha tudjuk a luminozitásukat és a felszíni hőmérsékletüket. Ehhez az <a href="L3-hotan-04-hoterjedes.html">L3-hotan-04-ben</a> tanult két sugárzási törvény kell. A csillag felszíne jó közelítéssel abszolút fekete testként sugároz.</p>
+<ul>
+  <li><strong>Wien eltolódási törvénye:</strong> $\lambda_\text{max}\cdot T = b = 2{,}898\cdot 10^{-3}\unit{m\,K}$. A színkép csúcsának helyéből (a gyakorlatban a csillag színéből) a felszíni hőmérséklet jön ki.</li>
+  <li><strong>Stefan–Boltzmann-törvény:</strong> az $A$ felületű, $T$ hőmérsékletű fekete test $P = \sigma A T^4$ teljesítményt sugároz. Ugyanott a Nap felszíni hőmérsékletét ki is számoltuk: kb. $5770\unit{K}$.</li>
+</ul>
+<p>A gömb alakú csillag felszíne $A = 4\pi R^2$, a kisugárzott teljesítménye a luminozitás. Ez a csillagfizika egyik legtöbbet használt összefüggése:</p>
+<div class="box law" data-title="A csillag luminozitása, sugara és hőmérséklete">
+$$L = 4\pi R^2\,\sigma T^4, \qquad R = \sqrt{\frac{L}{4\pi\sigma T^4}}.$$
+<p>A Naphoz viszonyítva az állandók kiesnek:</p>
+$$\frac{L}{L_\text{Nap}} = \left(\frac{R}{R_\text{Nap}}\right)^{2}\left(\frac{T}{T_\text{Nap}}\right)^{4},$$
+$$\frac{R}{R_\text{Nap}} = \sqrt{\frac{L}{L_\text{Nap}}}\cdot\left(\frac{T_\text{Nap}}{T}\right)^{2}.$$
+</div>
+<div class="box method" data-title="Egy csillag adatai a fényéből">
+<ol>
+  <li><strong>Távolság:</strong> a <a href="../L2/L2-csill-02-csillagok-univerzum.html#f-parallaxis">parallaxisból</a>: $d = 1/p$, ahol $d$ parszekben, $p$ ívmásodpercben van; messzebb standard gyertyákkal.</li>
+  <li><strong>Luminozitás:</strong> a látszó magnitúdóból és a távolságból $M_\text{abs}$, ebből $L$; vagy közvetlenül $L = 4\pi d^2 I$.</li>
+  <li><strong>Hőmérséklet:</strong> a színkép csúcsából vagy a színből, Wien törvényével.</li>
+  <li><strong>Sugár:</strong> $L$-ből és $T$-ből a Stefan–Boltzmann-törvénnyel.</li>
+  <li><strong>Tömeg:</strong> csak akkor mérhető közvetlenül, ha a csillagnak kísérője van: a kettőscsillag keringéséből <a href="../L2/L2-csill-01-gravitacio-kepler.html">Kepler III. törvényével</a>.</li>
+</ol>
+</div>
+
+<div class="box example" data-title="Mekkora a Betelgeuze?">
+<p>Az Orion vörös szuperóriása, a Betelgeuze felszíni hőmérséklete kb. $3600\unit{K}$, luminozitása kb. $1{,}0\cdot 10^5\,L_\text{Nap}$. Mekkora a sugara? Hová érne el a Naprendszerben, ha a Nap helyén volna?</p>
+<p><strong>Megoldás.</strong></p>
+$$\begin{aligned} \frac{R}{R_\text{Nap}} &amp;= \sqrt{1{,}0\cdot 10^{5}}\cdot\left(\frac{5770}{3600}\right)^{2}\\ &amp;= 316\cdot 2{,}57 \approx 810. \end{aligned}$$
+<p>$R \approx 810\cdot 6{,}96\cdot 10^{8}\unit{m} \approx 5{,}7\cdot 10^{11}\unit{m} \approx 3{,}8\unit{CSE}$: a felszíne a Mars pályáján ($1{,}5\unit{CSE}$) is túl, a kisbolygóövben volna. A hideg felszín ellenére azért ilyen fényes, mert a felülete hatszázezerszer akkora, mint a Napé. (A Betelgeuze volt az első csillag, amelynek átmérőjét – 1920-ban, interferenciás módszerrel – közvetlenül is megmérték; az eredmény egyezett a számolással.)</p>
+</div>
+
+<div class="box example" data-title="Forró, mégis halvány: a Szíriusz B">
+<p>A Szíriusz halvány kísérőjének, a Szíriusz B-nek a luminozitása mindössze $0{,}025\,L_\text{Nap}$, a felszíni hőmérséklete viszont $25\,000\unit{K}$. A két csillag keringéséből a tömege $1{,}0\,M_\text{Nap}$. Mekkora a sugara és az átlagsűrűsége?</p>
+<p><strong>Megoldás.</strong></p>
+$$\begin{aligned} \frac{R}{R_\text{Nap}} &amp;= \sqrt{0{,}025}\cdot\left(\frac{5770}{25\,000}\right)^{2}\\ &amp;= 0{,}158\cdot 0{,}0533 \approx 0{,}0084, \end{aligned}$$
+<p>vagyis $R \approx 5900\unit{km}$, kisebb a Földnél. A sűrűsége</p>
+$$\begin{aligned} \rho &amp;= \frac{M}{\frac43\pi R^3} = \frac{2{,}0\cdot 10^{30}\unit{kg}}{\frac43\pi\,(5{,}9\cdot 10^{6}\unit{m})^{3}}\\ &amp;\approx 2\cdot 10^{9}\unit{kg/m^3}. \end{aligned}$$
+<p>Egy köbcentiméter anyaga két tonna. A Szíriusz B <strong>fehér törpe</strong>: forró, ezért négyzetméterenként sokat sugároz, de a felülete olyan kicsi, hogy a teljes luminozitása parányi.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A Hertzsprung–Russell-diagram</h2>
+<p>Ejnar Hertzsprung (1911) és Henry Norris Russell (1913) egymástól függetlenül ábrázolta a csillagokat egy olyan grafikonon, amelynek egyik tengelyén a felszíni hőmérséklet (vagy a vele egyenértékű szín, illetve színképosztály), a másikon a luminozitás (vagy az abszolút magnitúdó) áll. Ez a <strong>Hertzsprung–Russell-diagram</strong>, röviden HR-diagram (3. ábra). Két szokatlan vonása van:</p>
+<ul>
+  <li>a hőmérséklet <strong>jobbról balra nő</strong> (a forró, kék csillagok vannak bal oldalon) – ez a színképosztályok történeti sorrendjéből maradt meg;</li>
+  <li>mindkét tengely <strong>logaritmikus</strong>, mert a luminozitás tíz nagyságrendet fog át: egyenlő lépések egyenlő szorzókat jelentenek.</li>
+</ul>
+
+<figure class="fig" id="f-hr"><figcaption>3. ábra. A Hertzsprung–Russell-diagram. Vízszintesen a felszíni hőmérséklet (balra nő, logaritmikus beosztás), függőlegesen a luminozitás a Napéhoz viszonyítva. A pontok színe a csillag színe. A széles zöldes sáv a fősorozat. A szürke szaggatott egyenesek mentén a csillag sugara állandó (a jobb szélen olvasható). Fent a színképosztályok betűjele. A $T$ és $L$ csúszkával egy képzeletbeli csillagot (lila kör) mozgathatsz; fent a sugara. „A Nap útja” csúszka szakaszonként mutatja a Nap várható fejlődését (az éppen kiválasztott szakasz erős lila vonal, a korábbiak halványak): 1. a fősorozatról vörös óriás lesz; 2. a héliumfúzió beindulásakor gyorsan (pontozott szakasz) kisebb és forróbb lesz, és a magjában nyugodtan égeti a héliumot; 3. újra óriássá fúvódik fel, majd ledobja a külső rétegeit, a magja pedig a rajz bal szélén túl, $100\,000\unit{K}$ fölé forrósodik; 4. fehér törpeként hűl ki.</figcaption></figure>
+<script>
+Fig.make('#f-hr', { alt: 'Hertzsprung–Russell-diagram ismert csillagokkal, a fősorozattal és az állandó sugarú egyenesekkel; csúszkákkal mozgatható csillag.',
+  x: [-2.0, 15.3], y: [-6.0, 8.3], width: 600, height: 500,
+  params: {
+    t: { min: 3.4, max: 4.6, value: 4.0, step: 0.02, label: 'T', format: v => sigFmt(Math.round(Math.pow(10, v) / 10) * 10, 3, false) + ' K' },
+    l: { min: -4, max: 6, value: 3, step: 0.1, label: 'L/L_\\text{Nap}', format: v => sigFmt(Math.pow(10, v), 2, false) },
+    ut: { min: 0, max: 4, value: 0, step: 1, label: '\\text{a Nap útja}', format: v => ['rejtve', '1. vörös óriás', '2. héliumfúzió', '3. újra óriás', '4. fehér törpe'][v] } } }, (f, p) => {
+  const V = Fig.V, lg = Math.log10, X = T => 10 * (4.65 - lg(T)), Y = L => lg(L);
+  const x0 = 0, x1 = 12.7, y0 = -4.4, y1 = 6.4, lgTs = lg(5770);
+  const rLine = lr => x => 2 * lr + 4 * (4.65 - x / 10 - lgTs);
+  f.clip({ rect: [[x0, y0], x1 - x0, y1 - y0] }, () => {
+    // fősorozat
+    const MS = [[45000, 4e5], [30000, 4e4], [20000, 2500], [15000, 400], [10000, 40], [8500, 15], [7500, 6], [6500, 2.5], [5770, 1],
+      [5200, 0.45], [4400, 0.18], [3900, 0.07], [3400, 0.02], [3000, 0.002], [2600, 0.0003]];
+    f.curve(MS.map(([T, L]) => [X(T), Y(L)]), { color: 'teal', width: 18, opacity: 0.2 });
+    // állandó sugarú egyenesek
+    for (const lr of [-2, -1, 0, 1, 2, 3]) f.line([x0, rLine(lr)(x0)], [x1, rLine(lr)(x1)], { color: 'gray', dash: '5 4', width: 1 });
+    // névtelen csillagok
+    let s = 5; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    const dots = [];
+    for (let i = 0; i < 26; i++) { const k = 1 + rnd() * (MS.length - 3); const j = Math.floor(k), u = k - j;
+      const T = Math.pow(10, lg(MS[j][0]) * (1 - u) + lg(MS[j + 1][0]) * u), L = Math.pow(10, lg(MS[j][1]) * (1 - u) + lg(MS[j + 1][1]) * u + (rnd() - 0.5) * 0.6);
+      dots.push([T, L]); }
+    dots.push([5000, 40], [4700, 70], [4500, 150], [4250, 250], [4000, 700], [4900, 25], [3600, 2000], [5200, 20],
+      [20000, 2e5], [6500, 8e4], [4500, 3e4], [16500, 0.013], [7740, 0.00049], [12000, 0.004], [10000, 0.0012], [40000, 0.3]);
+    for (const [T, L] of dots) f.circle([X(T), Y(L)], 3.2, { px: true, fill: bbRGB(T), color: 'gray', width: 0.8 });
+    // a Nap útja, szakaszonként: az aktuális szakasz erős, a korábbiak halványak
+    if (p.ut) {
+      const A = [[5772, 1], [5850, 1.7], [5300, 2.3], [4800, 2.6], [4600, 6], [4300, 30], [4000, 150], [3600, 900], [3150, 2600]];
+      const B = [[3150, 2600], [4800, 45]];
+      const C = [[4800, 45], [4600, 50], [4300, 110], [3800, 600], [3300, 3000], [3050, 5000], [5000, 5200], [12000, 5200], [40000, 5000], [120000, 3500]];
+      const D = [[120000, 30], [60000, 2], [30000, 0.12], [18000, 0.016], [11000, 0.0022]];
+      const P = a => a.map(([T, L]) => [X(T), Y(L)]);
+      const seg = [A, B, C, D].map(P);
+      const arw = { 1: [[0, 4, 0.3, 0.75], [0, 7, 0.2, 0.65]], 2: [[1, 0, 0.35, 0.65]], 3: [[2, 2, 0.3, 0.75], [2, 6, 0.3, 0.7]], 4: [[3, 3, 0.15, 0.7]] };
+      seg.forEach((g, i) => {
+        if (i + 1 > p.ut) return;
+        const cur = i + 1 === p.ut;
+        f.polyline(g, { color: 'purple', width: cur ? 2.6 : 1.6, opacity: cur ? 1 : 0.4, dash: i === 1 ? '1.5 3.5' : cur ? undefined : '6 3' });
+      });
+      for (const [k, n, t0, t1] of arw[p.ut]) f.arrow(V.lerp(seg[k][n], seg[k][n + 1], t0), V.lerp(seg[k][n], seg[k][n + 1], t1), { color: 'purple', width: 2, head: 9 });
+    }
+  });
+  // keret és beosztás
+  f.rect([x0, y0], x1 - x0, y1 - y0, { fill: 'none', color: 'fg', width: 1.3 });
+  for (const T of [40000, 20000, 10000, 5000, 3000]) {
+    f.line([X(T), y0], [X(T), y0 + 0.2], { width: 1.2 });
+    f.text([X(T), y0], sigFmt(T, 2), { anchor: 's', offset: 5, size: 13 });
+  }
+  for (const T of [30000, 7000, 4000]) f.line([X(T), y0], [X(T), y0 + 0.12], { width: 1 });
+  for (let k = -4; k <= 6; k++) {
+    f.line([x0, k], [x0 + (k % 2 === 0 ? 0.3 : 0.18), k], { width: 1.2 });
+    if (k % 2 === 0) f.text([x0, k], k === 0 ? '1' : '10^{' + k + '}', { anchor: 'w', offset: 6, size: 13 });
+  }
+  f.text([(x0 + x1) / 2, -5.5], '\\text{felszíni hőmérséklet, } T\\ (\\mathrm{K})', { anchor: 'c', size: 14 });
+  f.text([-1.6, 1], 'L/L_\\text{Nap}', { anchor: 'c', rotate: 90, size: 14 });
+  // színképosztályok
+  for (const T of [30000, 10000, 7500, 6000, 5200, 3700]) f.line([X(T), y1], [X(T), y1 + 0.25], { color: 'muted', width: 1 });
+  for (const [T, c] of [[36000, 'O'], [17500, 'B'], [8700, 'A'], [6700, 'F'], [5600, 'G'], [4400, 'K'], [3100, 'M']])
+    f.text([X(T), y1], '\\mathrm{' + c + '}', { anchor: 'n', offset: 5, size: 14, color: 'muted' });
+  // az állandó sugarú egyenesek felirata
+  for (const lr of [-1, 0, 1, 2, 3]) f.text([x1, rLine(lr)(x1)], (lr < 0 ? '0{,}1' : String(Math.pow(10, lr))) + '\\,R_\\text{Nap}', { anchor: 'e', offset: 5, size: 12, color: 'muted' });
+  f.text([8.4, rLine(-2)(8.4)], '0{,}01\\,R_\\text{Nap}', { anchor: 'c', size: 12, color: 'muted', rotate: -22, bg: true });
+  // tartományok
+  f.text([3.6, 1.5], '\\text{fősorozat}', { anchor: 'c', size: 14, color: 'teal', rotate: -38, bg: true });
+  if (!p.ut) f.text([11.7, 2.2], '\\text{óriások}', { anchor: 'c', size: 13, color: 'muted', bg: true });
+  f.text([3.6, 5.8], '\\text{szuperóriások}', { anchor: 'c', size: 13, color: 'muted', bg: true });
+  f.text([4.6, -3.2], '\\text{fehér törpék}', { anchor: 'c', size: 13, color: 'muted' });
+  // a héliumfúziós szakasz két vége (a szakaszok nevét a csúszka kijelzője adja)
+  const PP = (T, L) => [X(T), Y(L)];
+  if (p.ut === 2) {
+    f.point(PP(3150, 2600), { r: 3.5, color: 'purple' });
+    f.point(PP(4800, 45), { r: 3.5, color: 'purple' });
+    f.text(PP(3150, 2600), '\\text{héliumfúzió indul}', { anchor: 'n', offset: 3, size: 12, color: 'purple', bg: true });
+    f.text(PP(4800, 45), '\\text{héliumégetés}', { anchor: 'se', offset: 6, size: 12, color: 'purple', bg: true });
+  }
+  // nevezetes csillagok
+  const S = [[5772, 1, 'Nap', 'sw'], [9940, 25.4, 'Szíriusz A', 'e'], [25000, 0.025, 'Szíriusz B', 'sw'], [3600, 1e5, 'Betelgeuze', 's'],
+    [12100, 1.2e5, 'Rigel', 's'], [3900, 440, 'Aldebaran', 'w'], [3040, 0.0016, 'Proxima Centauri', 'n'], [25300, 2.05e4, 'Spica', 'w']];
+  for (const [T, L, n, a] of S) {
+    f.circle([X(T), Y(L)], 5.5, { px: true, fill: bbRGB(T), color: 'fg', width: 1.2 });
+    f.text([X(T), Y(L)], '\\text{' + n + '}', { anchor: a, offset: 7, size: 13, bg: true });
+  }
+  // a csúszkás csillag
+  const cx = 10 * (4.65 - p.t), cy = p.l, R = Math.sqrt(Math.pow(10, p.l)) * Math.pow(5770 / Math.pow(10, p.t), 2);
+  f.circle([cx, cy], 10, { px: true, color: 'purple', width: 2.4 });
+  f.text([x0, 7.75], 'R = \\sqrt{\\tfrac{L}{L_\\text{Nap}}}\\cdot\\left(\\tfrac{T_\\text{Nap}}{T}\\right)^{2} R_\\text{Nap} \\approx ' + sigFmt(R, 2) + '\\,R_\\text{Nap}', { anchor: 'e', offset: 0, size: 14, color: 'purple' });
+});
+</script>
+
+<h3>Az állandó sugarú egyenesek</h3>
+<p>Miért egyenesek a 3. ábrán az állandó sugarú vonalak? Vegyük az $L/L_\text{Nap} = (R/R_\text{Nap})^2(T/T_\text{Nap})^4$ összefüggés tízes alapú logaritmusát:</p>
+$$\lg\frac{L}{L_\text{Nap}} = 2\lg\frac{R}{R_\text{Nap}} + 4\lg\frac{T}{T_\text{Nap}}.$$
+<p>Rögzített $R$ mellett ez $\lg L$ és $\lg T$ között lineáris kapcsolat (4-es meredekséggel), és a diagram két tengelyén éppen ez a két logaritmus áll. A tízszeres sugár $\lg L$-et 2-vel növeli: az egyenesek egymás felett két nagyságrendenként követik egymást. A diagram így a sugarat is megmutatja: <strong>jobbra fent a nagy, balra lent a kicsi csillagok</strong> vannak.</p>
+
+<h3>Mit látunk a diagramon?</h3>
+<ul>
+  <li><strong>Fősorozat.</strong> A csillagok kb. 90%-a a balra fentről jobbra lefelé húzódó sávban van. Ezek a csillagok a magjukban hidrogént alakítanak héliummá, mint a Nap. A fősorozaton a helyet a csillag <strong>tömege</strong> szabja meg: fent a nagy tömegű, forró, kék csillagok (Spica, Rigel elődje), lent a kis tömegű, hideg vörös törpék (Proxima Centauri).</li>
+  <li><strong>Óriások és szuperóriások</strong> (jobbra fent). Hideg felszínűek, mégis nagyon fényesek, tehát hatalmasak: tíz-, száz-, sőt ezerszer nagyobbak a Napnál (Aldebaran, Betelgeuze). Ezek a csillagok már kifogytak a magjukban lévő hidrogénből.</li>
+  <li><strong>Fehér törpék</strong> (balra lent). Forrók, de halványak, tehát Föld méretűek (Szíriusz B). Ezek kihunyt csillagok forró, összezsugorodott magjai.</li>
+</ul>
+<p>A színképosztályok (O, B, A, F, G, K, M) a csillagok színképvonalai alapján, kb. $40\,000\unit{K}$-től $2500\unit{K}$-ig, csökkenő hőmérséklet szerint sorakoznak. A Nap G színképosztályú. A vonalak erőssége azért függ a hőmérséklettől, mert az atomok gerjesztett és ionizált állapotainak aránya a hőmérséklettől függ (az energiaszintekről lásd az <a href="L3-modern-03-atomfizika.html">atomfizikai leckét</a>).</p>
+<div class="box law" data-title="Tömeg–luminozitás összefüggés (tapasztalati)">
+<p>A fősorozati csillagok luminozitása a tömegük erősen növekvő függvénye. A kettőscsillagokból mért tömegek szerint kb. $0{,}5$ és $20$ naptömeg között jó közelítéssel</p>
+$$\frac{L}{L_\text{Nap}} \approx \left(\frac{M}{M_\text{Nap}}\right)^{3{,}5}.$$
+</div>
+<p>Egy kétszer akkora tömegű csillag luminozitása kb. $2^{3{,}5} \approx 11$-szer nagyobb. Az ok szemléletesen: a nagyobb tömegű csillag saját gravitációja erősebb, ezért a belseje forróbb, és a több, forróbb anyagból a sugárzás sokkal nagyobb teljesítménnyel szivárog ki. A fúzió ehhez igazodik: a mag éppen annyira melegszik fel, hogy a termelés pótolja a kisugárzott energiát. (A tömeg–luminozitás összefüggést Eddington még a magfúzió ismerete előtt levezette.)</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Csillagfejlődés és a Nap élettartama</h2>
+<h3>Mennyi energia szabadul fel?</h3>
+<p><em>Ismétlés: a Q-értéket az <a href="L3-modern-04-magfizika.html">L3-modern-04</a>, a Nap élettartamát az <a href="../L2/L2-csill-02-csillagok-univerzum.html">L2-csill-02</a> számolta ki.</em> A fősorozati csillagok energiaforrása a magfúzió: négy hidrogénmagból több lépésben egy hélium-4 mag lesz. Ez $26{,}7\unit{MeV}$ energiát szabadít fel, a kiinduló tömeg kb. $0{,}71\%$-át (ennek kb. 2%-át a neutrínók viszik el).</p>
+<div class="box example" data-title="Meddig világít a Nap?">
+<p>A Nap tömegének csak a magban lévő kb. 10%-a ég el, mielőtt a Nap elhagyja a fősorozatot. A <a href="L3-modern-01-specialis-relativitas.html">tömeg–energia egyenértékűség</a> ($E = mc^2$) szerint ez $E = 0{,}10\cdot 0{,}0071\cdot M_\text{Nap}c^2 \approx 1{,}3\cdot 10^{44}\unit{J}$, és a mai luminozitással</p>
+$$t = \frac{E}{L_\text{Nap}} \approx 3{,}3\cdot 10^{17}\unit{s} \approx 1{,}0\cdot 10^{10}\ \text{év}.$$
+<p>A 4,6 milliárd éves Nap tehát élete felénél tart.</p>
+</div>
+
+<h3>Élettartam és tömeg</h3>
+<p>Ugyanez a gondolatmenet bármely fősorozati csillagra működik: a „tüzelőanyag” a tömeggel, a „fogyasztás” a luminozitással arányos. Ha minden csillag tömegének ugyanakkora hányada ég el, akkor a tömeg–luminozitás összefüggéssel</p>
+$$t \sim \frac{M}{L} \sim \frac{M}{M^{3{,}5}} = M^{-2{,}5},$$
+$$t \approx 10^{10}\ \text{év}\cdot\left(\frac{M}{M_\text{Nap}}\right)^{-2{,}5}.$$
+<p>A nagyobb tömegű csillagnak több a tüzelőanyaga, de sokkal gyorsabban égeti el. Egy 10 naptömegű csillag $10^{10}\cdot 10^{-2{,}5} \approx 3\cdot 10^{7}$ évig, mindössze 30 millió évig él; egy $0{,}2$ naptömegű vörös törpe $10^{10}\cdot 0{,}2^{-2{,}5} \approx 6\cdot 10^{11}$ évig – sokkal tovább, mint amilyen idős most a Világegyetem (4. ábra). Ez már az összefüggés érvényességi tartományán kívül van, tehát csak durva becslés. A vörös törpékben ráadásul szinte az egész tömeg elég, így még tovább élnek: a következtetés (sokkal hosszabb élet a Világegyetem koránál) érvényes marad.</p>
+
+<figure class="fig" id="f-elettartam"><figcaption>4. ábra. A fősorozati élettartam a csillag kezdeti tömegének függvényében, mindkét tengelyen logaritmikus beosztással, a $t \approx 10^{10}\ \text{év}\cdot(M/M_\text{Nap})^{-2{,}5}$ közelítés szerint. A görbe színe a csillag várható végállapota: kék – fehér törpe, lila – neutroncsillag, barna – fekete lyuk (a pontozott határvonalak kb. 8 és 25 naptömegnél, közelítők). A tömeg–luminozitás összefüggés csak kb. $0{,}5$ és $20$ naptömeg között érvényes: a szaggatott részek és az ott kiírt számok csak nagyságrendi becslések (extrapoláció). A szaggatott vízszintes vonal a Világegyetem kora: a vonal fölötti csillagok közül egy sem fejezte még be a fősorozati életét. Változtasd a tömeget!</figcaption></figure>
+<script>
+Fig.make('#f-elettartam', { alt: 'A fősorozati élettartam a tömeg függvényében log-log ábrán, a végállapot szerint színezve; csúszkával választható tömeg.',
+  x: [-1.75, 2.3], y: [3.7, 14.3], width: 560, height: 420,
+  params: { m: { min: -1, max: 1.6, value: 0, step: 0.05, label: 'M/M_\\text{Nap}', format: v => sigFmt(Math.pow(10, v), 2, false) } } }, (f, p) => {
+  const lg = Math.log10, T = lm => 10 - 2.5 * lm, l8 = lg(8), l25 = lg(25);
+  f.axes({ origin: [-1.1, 4.6], xrange: [-1.1, 1.85], yrange: [4.6, 13.7],
+    xticks: [-1, lg(0.3), 0, lg(3), 1], xtickFormat: v => Fig.hu(Math.round(Math.pow(10, v) * 10) / 10),
+    yticks: [5, 6, 7, 8, 9, 10, 11, 12, 13], ytickFormat: v => '10^{' + v + '}', originLabel: false,
+    xlabel: 'M/M_\\text{Nap}', xlabelAt: 's', ylabel: 't\\ (\\text{év})', ylabelAt: 'end' });
+  const age = lg(1.38e10);
+  f.line([-1.1, age], [1.85, age], { color: 'gray', dash: '6 4', width: 1.3 });
+  f.text([1.85, age], '\\text{a Világegyetem kora}', { anchor: 'nw', offset: 4, size: 12, color: 'muted' });
+  const lo = lg(0.5), hi = lg(20);
+  for (const [x, t] of [[l8, '8'], [l25, '25']]) {
+    f.line([x, 4.6], [x, T(x)], { color: 'gray', dash: '2 3', width: 1 });
+    f.text([x, 4.75], t, { anchor: 'ne', offset: 2, size: 12, color: 'muted', bg: true });
+  }
+  // érvényességi tartomány (0,5–20 naptömeg) teli vonallal, azon kívül szaggatva
+  f.plot(T, { domain: [-1, lo], color: 'blue', width: 2.4, dash: '6 4' });
+  f.plot(T, { domain: [lo, l8], color: 'blue', width: 3 });
+  f.plot(T, { domain: [l8, hi], color: 'purple', width: 3 });
+  f.plot(T, { domain: [hi, l25], color: 'purple', width: 2.4, dash: '6 4' });
+  f.plot(T, { domain: [l25, 1.6], color: 'brown', width: 2.4, dash: '6 4' });
+  const x = p.m, y = T(x);
+  f.line([x, 4.6], [x, y], { color: 'red', dash: '4 3', width: 1.1 });
+  f.line([-1.1, y], [x, y], { color: 'red', dash: '4 3', width: 1.1 });
+  f.point([x, y], { r: 6, color: 'red' });
+  const fate = x < l8 ? 'fehér törpe' : x < l25 ? 'neutroncsillag' : 'fekete lyuk';
+  f.text([1.85, 13.6], 'L \\approx ' + sigFmt(Math.pow(10, 3.5 * x), 2) + '\\,L_\\text{Nap}', { anchor: 'w', offset: 0, size: 14 });
+  f.text([1.85, 12.9], 't \\approx ' + sigFmt(Math.pow(10, y), 2) + '\\ \\text{év}', { anchor: 'w', offset: 0, size: 14, color: 'red' });
+  f.text([1.85, 12.2], '\\text{végállapot: ' + fate + '}', { anchor: 'w', offset: 0, size: 14 });
+  if (x < lo - 1e-9 || x > hi + 1e-9) f.text([1.85, 11.5], '\\text{(extrapoláció)}', { anchor: 'w', offset: 0, size: 13, color: 'muted' });
+});
+</script>
+
+<h3>A csillagok végállapota</h3>
+<p>Amikor a mag hidrogénje elfogy, a csillag elhagyja a fősorozatot: a magja összehúzódik és felforrósodik, a külső rétegei felfúvódnak és lehűlnek. A csillag a HR-diagramon jobbra felfelé mozdul el, óriás lesz (a 3. ábrán léptesd végig a Nap útját). A további sorsát a tömege dönti el:</p>
+<ul>
+  <li><strong>$0{,}08\,M_\text{Nap}$ alatt</strong> a mag sosem forrósodik fel annyira, hogy a hidrogénfúzió beinduljon: ez a barna törpe.</li>
+  <li><strong>Kb. $0{,}08$ és $0{,}5\,M_\text{Nap}$ között</strong> vörös törpék: bennük a héliumfúzió sosem indul be, a végük héliumból álló fehér törpe. Ilyen még nem keletkezett: a fősorozati életük hosszabb a Világegyetem koránál, ezért egyetlen vörös törpe sem fejezte még be.</li>
+  <li><strong>Kb. $0{,}5$ és $8\,M_\text{Nap}$ között</strong> (a Nap is ilyen): vörös óriás, a magban héliumfúzió (szén és oxigén keletkezik), majd a külső rétegek planetáris ködként leválnak, a mag <strong>fehér törpe</strong> lesz.</li>
+  <li><strong>Kb. $8\,M_\text{Nap}$ fölött:</strong> szuperóriás, a magban egyre nehezebb elemek keletkeznek a vasig. A vas magjából fúzióval már nem nyerhető energia (az <a href="L3-modern-04-magfizika.html">egy nukleonra jutó kötési energia</a> ott a legnagyobb), ezért a mag összeomlik, a csillag <strong>szupernóvaként</strong> robban fel. A maradvány <strong>neutroncsillag</strong>, vagy a legnagyobb tömegeknél <strong>fekete lyuk</strong>.</li>
+</ul>
+<p>Mi tartja meg a fehér törpét, amelyben már nincs fúzió? Nem a hőmozgás nyomása: a fehér törpe kihűlve sem húzódik össze. Az elektronokat a <a href="L3-modern-03-atomfizika.html">Pauli-elv</a> miatt nem lehet tetszőlegesen összezsúfolni (két elektron nem lehet azonos állapotban), és ez a kvantumos hatás akkor is nyomást kelt, amikor a gáz hideg.</p>
+<div class="box law" data-title="Chandrasekhar-határ">
+<p>A fehér törpe tömege nem lehet nagyobb kb. $1{,}4\,M_\text{Nap}$-nél. Ennél nagyobb tömegnél az elektronok kvantumos nyomása sem tudja megtartani a gravitációval szemben: az égitest tovább omlik össze. Az összeomló csillagmagból ezért neutroncsillag lesz, ahol a neutronok hasonló nyomása tart ellen; kb. $2$–$3\,M_\text{Nap}$ fölött már ez sem elég, és fekete lyuk keletkezik.</p>
+</div>
+<div class="box history"><p>Subrahmanyan Chandrasekhar 19 évesen, 1930-ban, az Indiából Angliába tartó hajóúton számolta ki ezt a határt. Az eredményt a kor vezető csillagásza, Arthur Eddington nyilvánosan képtelenségnek nevezte. Chandrasekharnak lett igaza; 1983-ban Nobel-díjat kapott.</p></div>
+<p>A Chandrasekhar-határ egy csillagászati mérőeszközt is ad. Ha egy fehér törpe egy kettős rendszerben a társától anyagot kap, és eléri a határt, termonukleáris robbanással szétvetődik: ez az <strong>Ia típusú szupernóva</strong>. Mivel mindig közel ugyanakkora tömeg robban, a csúcsfényességük is közel azonos ($M_\text{abs} \approx -19{,}3$): kiváló standard gyertyák, amelyek több milliárd fényévről is látszanak.</p>
+<div class="box warn" data-title="Gyakori tévedések">
+<ul>
+  <li><strong>„A Nap egyszer szupernóvaként felrobban.”</strong> Nem: ehhez kb. 8 naptömeg kellene. A Nap vörös óriás, majd fehér törpe lesz.</li>
+  <li><strong>„A nagyobb csillag tovább él, mert több benne az üzemanyag.”</strong> Fordítva: a luminozitás sokkal gyorsabban nő a tömegnél ($M^{3{,}5}$), ezért a nagy tömegű csillagok élnek a legrövidebb ideig.</li>
+  <li><strong>„A fekete lyuk mindent elnyel maga körül.”</strong> Az eseményhorizonttól – a fekete lyuk határától, ahonnan már a fény sem jut ki; méretét a <a href="L3-csill-01-gravitacios-energia-palyak.html">naiv fekete lyuk sugara</a> adja – messze ugyanúgy vonz, mint egy ugyanakkora tömegű csillag; körülötte ugyanúgy lehet keringeni.</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Galaxisok vöröseltolódása, Hubble-idő</h2>
+<h3>A vöröseltolódás</h3>
+<p>A galaxisok színképében ugyanazokat a vonalakat találjuk, mint a laboratóriumban, de a legtöbb galaxisnál a hosszabb hullámhosszak felé eltolva. Az eltolódás mértéke a <strong>vöröseltolódás</strong>:</p>
+$$z = \frac{\lambda_\text{mért} - \lambda_\text{labor}}{\lambda_\text{labor}}.$$
+<p>A <a href="L3-rezg-02-hullamok-doppler.html">Doppler-jelenség</a> szerint a fénysebességnél sokkal lassabban távolodó forrás színképvonalai $\Delta\lambda/\lambda \approx v/c$ arányban nyúlnak meg. Kis vöröseltolódásnál tehát</p>
+$$z \approx \frac{v}{c} \qquad (z \ll 1),$$
+<p>ahol $v$ a látóirányú távolodási sebesség. Negatív $z$ (kékeltolódás) közeledést jelent: ilyen például a hozzánk kb. $300\unit{km/s}$-mal közeledő Androméda-galaxis (régi nevén Androméda-köd).</p>
+<p>Az 5. ábrán a hidrogén három erős vonala látszik a laboratóriumi és egy galaxis színképében. A vöröseltolódás minden vonalat ugyanannyiszorosára, $(1 + z)$-szeresére nyújt: a vörös felé eső $\mathrm{H}_\alpha$ vonal ezért nanométerben többet mozdul el, mint a kék $\mathrm{H}_\gamma$, a $\Delta\lambda/\lambda$ arány viszont mindhármuknál ugyanaz.</p>
+
+<figure class="fig" id="f-voros"><figcaption>5. ábra. A hidrogén $\mathrm{H}_\alpha$ ($656{,}3\unit{nm}$), $\mathrm{H}_\beta$ ($486{,}1\unit{nm}$) és $\mathrm{H}_\gamma$ ($434{,}0\unit{nm}$) elnyelési vonala a laboratóriumban (fent) és egy távolodó galaxis színképében (lent). Az eltolt vonal a $(1 + z)\,\lambda_\text{labor}$ helyen van; alatta a $\mathrm{H}_\alpha$ vonal mért hullámhossza. Fent a $z \approx v/c$ közelítésből számolt sebesség és a Hubble–Lemaître-törvényből ($H_0 = 70\unit{km/(s\,Mpc)}$) adódó távolság. Változtasd a vöröseltolódást! A $z = 0{,}023$ állás nagyjából a Coma-halmaz lenti példája.</figcaption></figure>
+<script>
+Fig.make('#f-voros', { alt: 'Laboratóriumi és vöröseltolódott galaxis-színkép a hidrogén három vonalával; csúszkával állítható vöröseltolódás, sebesség és távolság.',
+  x: [318, 815], y: [0, 11], width: 560, height: 280,
+  params: { z: { min: 0, max: 0.12, value: 0.023, step: 0.001, label: 'z', format: v => Fig.huText(v, 3) } } }, (f, p) => {
+  const L = [[656.3, '\\mathrm{H}_\\alpha'], [486.1, '\\mathrm{H}_\\beta'], [434.0, '\\mathrm{H}_\\gamma']];
+  const strip = y => { for (let w = 380; w < 760; w += 2) f.rect([w, y], Math.min(3, 760 - w), 1.3, { fill: wlRGB(w + 1), color: 'none' }); };
+  strip(6.3); strip(3.2);
+  f.text([380, 6.95], '\\text{labor}', { anchor: 'w', offset: 6, size: 13 });
+  f.text([380, 3.85], '\\text{galaxis}', { anchor: 'w', offset: 6, size: 13 });
+  for (const [w, t] of L) {
+    const w2 = (1 + p.z) * w;
+    f.line([w, 6.3], [w, 7.6], { color: 'ink', width: 2.6 });
+    f.line([w2, 3.2], [w2, 4.5], { color: 'ink', width: 2.6 });
+    f.line([w, 6.3], [w2, 4.5], { color: 'muted', width: 1, dash: '3 3' });
+    f.text([w, 7.6], t, { anchor: 'n', offset: 3, size: 13 });
+  }
+  const wa = (1 + p.z) * 656.3;
+  f.text([wa, 3.2], Fig.hu(wa, 1) + '\\,\\mathrm{nm}', { anchor: 's', offset: 3, size: 13 });
+  // hullámhossz-skála
+  f.line([380, 1.2], [760, 1.2], { color: 'muted', width: 1 });
+  for (let w = 400; w <= 750; w += 50) {
+    f.line([w, 1.05], [w, 1.35], { width: 1 });
+    if (w % 100 === 0) f.text([w, 1.05], String(w), { anchor: 's', offset: 2, size: 12 });
+  }
+  f.text([765, 1.2], '\\lambda\\ (\\mathrm{nm})', { anchor: 'e', offset: 2, size: 13 });
+  const v = p.z * 3e5, d = v / 70;
+  f.text([380, 10.2], 'v \\approx zc \\approx ' + sigFmt(v, 3) + '\\,\\mathrm{km/s}', { anchor: 'e', offset: 0, size: 14, color: 'red' });
+  f.text([380, 9.2], 'd = v/H_0 \\approx ' + sigFmt(d, 2) + '\\,\\mathrm{Mpc}', { anchor: 'e', offset: 0, size: 14, color: 'blue' });
+});
+</script>
+
+<h3>A Hubble–Lemaître-törvény</h3>
+<p>Georges Lemaître 1927-ben és Edwin Hubble 1929-ben azt találta, hogy a galaxisok távolodási sebessége arányos a távolságukkal:</p>
+<div class="box law" data-title="Hubble–Lemaître-törvény">
+$$v = H_0\cdot d, \qquad H_0 \approx 70\unit{\frac{km/s}{Mpc}}.$$
+<p>A $H_0$ a <strong>Hubble-állandó</strong>. A sebességet a vöröseltolódásból, a távolságot standard gyertyákkal (változócsillagokkal, Ia típusú szupernóvákkal) mérik.</p>
+</div>
+<p>A Nemzetközi Csillagászati Unió (IAU) 2018-as döntése nyomán ma Hubble–Lemaître-törvénynek hívjuk; a régi név, Hubble-törvény is használatos. A törvényt az <a href="../L2/L2-csill-02-csillagok-univerzum.html">L2-ben</a> a mazsolás kalács modellje szemléltette: egyenletesen táguló térben bármelyik galaxisból nézve a többi a távolságával arányos sebességgel távolodik. A Hubble-állandó pontos értéke ma is vita tárgya: a különböző módszerek $67$ és $73\unit{km/(s\,Mpc)}$ közötti értéket adnak.</p>
+
+<figure class="fig" id="f-hubble"><figcaption>6. ábra. Hubble-diagram: galaxisok távolodási sebessége a távolságuk függvényében (szemléltető, elképzelt mérési pontok; a valódi mérések szórása hasonló). A piros egyenes $v = H_0 d$. Állítsd be $H_0$-t úgy, hogy az egyenes a lehető legjobban illeszkedjen a pontokra! Bal fent az ehhez tartozó Hubble-idő.</figcaption></figure>
+<script>
+Fig.make('#f-hubble', { alt: 'Galaxisok sebessége a távolság függvényében, csúszkával forgatható illesztett egyenessel és a Hubble-idővel.',
+  x: [-1.7, 11.4], y: [-1.2, 10.7], width: 560,
+  params: { H: { min: 50, max: 90, value: 60, step: 1, label: 'H_0', unit: 'km/(s·Mpc)' } } }, (f, p) => {
+  f.axes({ xscale: 50, yscale: 4000, xticks: 100, yticks: 10000, grid: true, xrange: [0, 10.5], yrange: [0, 9.9],
+    xlabel: 'd\\ (\\mathrm{Mpc})', ylabel: 'v\\ (\\mathrm{km/s})', ytickFormat: v => v === 0 ? '0' : (v / 1000) + '\\,000' });
+  let s = 11; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  for (let i = 0; i < 24; i++) {
+    const d = 22 + 19.5 * i + 12 * (rnd() - 0.5), v = 70 * d * (1 + 0.16 * (rnd() - 0.5)) + 600 * (rnd() - 0.5);
+    f.point([d / 50, v / 4000], { r: 3.5, color: 'blue' });
+  }
+  f.clip({ rect: [[0, 0], 10.5, 9.9] }, () => f.line([0, 0], [10.5, p.H * 525 / 4000], { color: 'red', width: 2.2 }));
+  f.text([0.35, 8.3], 't_\\text{H} = \\dfrac{1}{H_0} \\approx ' + Fig.hu(977.8 / p.H, 1) + '\\ \\text{milliárd év}', { anchor: 'e', offset: 0, size: 14, color: 'red', bg: true });
+});
+</script>
+
+<div class="box example" data-title="A Coma-galaxishalmaz">
+<p>A Coma-halmaz galaxisainak színképében a hidrogén $656{,}3\unit{nm}$-es vonalát átlagosan $671{,}5\unit{nm}$-nél találjuk. Mekkora a halmaz távolodási sebessége és a távolsága?</p>
+<p><strong>Megoldás.</strong></p>
+$$\begin{aligned} z &amp;= \frac{671{,}5 - 656{,}3}{656{,}3} \approx 0{,}0232,\\ v &amp;\approx z\,c = 0{,}0232\cdot 3{,}00\cdot 10^{5}\unit{km/s}\\ &amp;\approx 6950\unit{km/s},\\ d &amp;= \frac{v}{H_0} = \frac{6950\unit{km/s}}{70\unit{km/(s\,Mpc)}} \approx 99\unit{Mpc}. \end{aligned}$$
+<p>Ez kb. 320 millió fényév. A fénye akkor indult el, amikor a Földön még nem voltak dinoszauruszok.</p>
+</div>
+
+<h3>A Hubble-idő</h3>
+<p>Ha a galaxisok mindig a mai sebességükkel távolodtak volna egymástól, akkor egy $d$ távolságú galaxis $t = d/v$ idővel ezelőtt még itt lett volna. A Hubble-törvény szerint ez minden galaxisra ugyanannyi:</p>
+$$t_\text{H} = \frac{d}{v} = \frac{1}{H_0}.$$
+<p>Ez a <strong>Hubble-idő</strong>. Kiszámolásához $H_0$-t SI-egységbe váltjuk ($1\unit{Mpc} = 3{,}086\cdot 10^{19}\unit{km}$):</p>
+$$\begin{aligned} H_0 &amp;= \frac{70\unit{km/s}}{3{,}086\cdot 10^{19}\unit{km}} \approx 2{,}27\cdot 10^{-18}\unit{1/s},\\ t_\text{H} &amp;= \frac{1}{H_0} \approx 4{,}4\cdot 10^{17}\unit{s} \approx 1{,}40\cdot 10^{10}\ \text{év}. \end{aligned}$$
+<p>A Hubble-idő tehát kb. 14 milliárd év. A Világegyetem korának mai legpontosabb értéke (a háttérsugárzásból) $13{,}8$ milliárd év. A kettő nem pontosan ugyanaz, mert a tágulás üteme változott: eleinte a gravitáció lassította, az utóbbi néhány milliárd évben pedig gyorsul (lásd a sötét energiát lent). A két hatás véletlenül nagyjából kiegyenlíti egymást.</p>
+<div class="box warn" data-title="Mit jelent a vöröseltolódás?">
+<ul>
+  <li><strong>„A galaxisok a térben repülnek szét egy robbanás középpontjától.”</strong> Nem: maga a tér tágul, és bármelyik galaxisból nézve ugyanazt látnánk. Az Univerzumnak nincs középpontja.</li>
+  <li><strong>„A $z \approx v/c$ mindig érvényes.”</strong> Csak $z \ll 1$-re. A nagy vöröseltolódás pontos jelentése az, amit az <a href="../L2/L2-csill-02-csillagok-univerzum.html">L2-ben</a> a megnyúló hullámmal láttunk: $1 + z = \lambda_\text{mért}/\lambda_\text{labor}$ azt adja meg, hányszorosára tágultak a távolságok, amíg a fény úton volt. A legtávolabbi ismert galaxisok vöröseltolódása $z \approx 14$ – ez nem jelenti, hogy tizennégyszer gyorsabbak a fénynél.</li>
+  <li><strong>„A Hubble-törvény a közeli galaxisokra is pontos.”</strong> A galaxisoknak saját mozgásuk is van (néhány száz km/s); néhány Mpc-en belül ez elnyomja a tágulást.</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A kozmikus háttérsugárzás</h2>
+<p>1965-ben Arno Penzias és Robert Wilson egy rádióantenna zajának forrását kereste. Végül kiderült, hogy a zajt nem a berendezés okozza: minden irányból egyformán érkező mikrohullámú sugárzás. Ez a <strong>kozmikus mikrohullámú háttérsugárzás</strong>. A színképe a legpontosabban mért feketetest-színkép, amit ismerünk, hőmérséklete $T = 2{,}725\unit{K}$. Wien törvényével a csúcsa</p>
+$$\lambda_\text{max} = \frac{b}{T} = \frac{2{,}898\cdot 10^{-3}\unit{m\,K}}{2{,}725\unit{K}} \approx 1{,}06\unit{mm}$$
+<p>hullámhossznál van: valóban mikrohullám.</p>
+<h3>Honnan jön?</h3>
+<p>A korai Világegyetem forró és sűrű volt. Amíg a hőmérséklet több ezer kelvin fölött volt, a hidrogén ionizált állapotban volt: szabad elektronok és protonok alkották. A szabad elektronok a fényt folyamatosan szórták, a Világegyetem átlátszatlan volt, mint a Nap belseje. Kb. 380 000 évvel az ősrobbanás után, kb. $3000\unit{K}$-en már nem volt elég nagy energiájú foton ahhoz, hogy a <a href="../L2/L2-modern-01-foton-atommodellek.html">hidrogénatomot ionizálja</a>: az elektronok atomokká álltak össze, és a Világegyetem átlátszóvá vált. Az akkor szabadon induló fényt látjuk ma minden irányból.</p>
+<p>Miért éppen $3000\unit{K}$-en? A Wien-csúcs ekkor kb. $1\unit{\mu m}$-nél van, a jellemző fotonenergia tehát kb. $hc/\lambda \approx 1\unit{eV}$, jóval kisebb a hidrogén $13{,}6\unit{eV}$-os <a href="L3-modern-03-atomfizika.html">ionizációs energiájánál</a>. Egy-egy atomra azonban kb. egymilliárd foton jutott, ezért a színkép ritka, $13{,}6\unit{eV}$ fölötti szélében is elég foton volt az ionizációhoz egészen addig, amíg a hőmérséklet kb. $3000\unit{K}$-re nem esett.</p>
+<p>Miért ilyen hideg ma? A fény útja közben a tér tágult. Minden hullámhossz ugyanannyiszorosára nyúlt, ezért a színkép alakja nem változik: feketetest-színkép marad, csak a csúcsa tolódik el. A Wien-törvény ($\lambda_\text{max}\sim 1/T$) szerint így a hőmérséklet a nyúlással fordított arányban csökken:</p>
+$$1 + z = \frac{T_\text{akkor}}{T_\text{ma}} \approx \frac{3000\unit{K}}{2{,}725\unit{K}} \approx 1100.$$
+<p>A távolságok azóta kb. ezerszeresükre nőttek. A háttérsugárzás az ősrobbanás-elmélet egyik legerősebb bizonyítéka: egy örökké változatlan Világegyetemben nem volna ilyen egyenletes, feketetest-színképű sugárzás.</p>
+<div class="box note"><p>A háttérsugárzás hőmérséklete irányonként csak százezred résznyit ingadozik. Ezek a parányi sűrűségkülönbségek a galaxisok és galaxishalmazok csírái: a sűrűbb helyekre a gravitáció egyre több anyagot gyűjtött. A COBE, a WMAP és a Planck műhold térképei ezekből az ingadozásokból határozták meg a Világegyetem korát és összetételét.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Sötét anyag és sötét energia</h2>
+<h3>A galaxisok forgása</h3>
+<p>A galaxisokban a csillagok és a gázfelhők a középpont körül keringenek. Ha a tömeg nagyjából gömbszimmetrikusan oszlik el, akkor egy $r$ sugarú körpályán keringő csillagra az $r$-en belüli $M(r)$ tömeg úgy hat, mintha a középpontban volna. Azt, hogy a gömb kívülről pontként vonz, az <a href="../L2/L2-csill-01-gravitacio-kepler.html">L2-csill-01</a>-ből tudjuk; hogy a külső rétegek nem hatnak, azt a gömbhéjtétel mondja ki (L4), itt elfogadjuk. A <a href="../L2/L2-csill-01-gravitacio-kepler.html">körpálya</a> feltétele:</p>
+$$\frac{v^2}{r} = \frac{\gamma M(r)}{r^2},$$
+$$v = \sqrt{\frac{\gamma M(r)}{r}}, \qquad M(r) = \frac{v^2 r}{\gamma}.$$
+<p>A galaxis fénye a középpont felé erősen koncentrálódik. Ha a tömeg ott van, ahol a fény, akkor a világító részen túl $M(r)$ már alig nő, és a keringési sebesség a bolygókhoz hasonlóan $v \sim 1/\sqrt r$ szerint csökken. A mérések mást mutatnak (7. ábra): a keringési sebesség a látható korong szélén és azon túl is közel állandó. Ez Vera Rubin 1970-es évekbeli mérései óta ismert, és minden spirálgalaxisra igaz.</p>
+
+<figure class="fig" id="f-rotacio"><figcaption>7. ábra. Egy, a Tejútrendszerhez hasonló spirálgalaxis forgási görbéje (szemléltető modell): a keringési sebesség a középponttól mért távolság függvényében. Narancs szaggatott: amit a csillagok és a gáz látható tömege adna; kék: a mért sebességek. A narancs pont a Nap helye. A két görbe közötti különbséget a láthatatlan, sötét anyag gravitációja okozza.</figcaption></figure>
+<script>
+Fig.make('#f-rotacio', { alt: 'A galaxis forgási görbéje: a mért keringési sebesség nagy távolságban is állandó, a látható anyagból várt görbe csökken.',
+  x: [-1.9, 11.6], y: [-1.3, 7.4], width: 560 }, f => {
+  // 1 ábra-egység: 15 ezer fényév, ill. 50 km/s
+  f.axes({ xscale: 15, yscale: 50, xticks: 30, yticks: 100, xrange: [0, 10.8], yrange: [0, 6.7],
+    xlabel: 'r\\ (\\text{ezer fényév})', ylabel: 'v\\ (\\mathrm{km/s})' });
+  const a = 12, vis = r => 210 * Math.sqrt((r * r / Math.pow(r * r + a * a, 1.5)) / (2 / (Math.pow(3, 1.5) * a)));
+  const halo2 = r => 253.5 * 253.5 * (1 - (26.75 / r) * Math.atan(r / 26.75));
+  const obs = r => Math.sqrt(vis(r) * vis(r) + halo2(r));
+  f.plot(x => vis(15 * x) / 50, { domain: [0.02, 10.4], color: 'orange', dash: '7 4', width: 2.4 });
+  f.plot(x => obs(15 * x) / 50, { domain: [0.02, 10.4], color: 'blue', width: 2.6 });
+  let s = 3; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  for (let r = 10; r <= 150; r += 10) f.point([r / 15, (obs(r) + 14 * (rnd() - 0.5)) / 50], { r: 3, color: 'blue' });
+  f.point([26 / 15, obs(26) / 50], { r: 5, color: 'orange' });
+  f.text([26 / 15, obs(26) / 50], '\\text{Nap}', { anchor: 'n', offset: 8, size: 13 });
+  f.text([9.0, obs(135) / 50], '\\text{mért}', { anchor: 'n', offset: 8, size: 13, color: 'blue' });
+  f.text([6.4, vis(96) / 50], '\\text{csak a látható anyag}', { anchor: 's', offset: 8, size: 13, color: 'orange' });
+});
+</script>
+
+<div class="box example" data-title="Mennyi tömeg van a Tejútrendszerben?">
+<p>A Nap $26\,000$ fényévre kering a Tejútrendszer középpontja körül, kb. $230\unit{km/s}$ sebességgel. Több mint kétszer ilyen messze, $60\,000$ fényévnél a gázfelhők is kb. $230\unit{km/s}$-mal keringenek. Mekkora tömeg van a két pályán belül?</p>
+<p><strong>Megoldás.</strong> $26\,000$ fényév $= 2{,}46\cdot 10^{20}\unit{m}$, így</p>
+$$\begin{aligned} M &amp;= \frac{v^2 r}{\gamma} = \frac{(2{,}3\cdot 10^{5})^2\cdot 2{,}46\cdot 10^{20}}{6{,}67\cdot 10^{-11}}\unit{kg}\\ &amp;\approx 2{,}0\cdot 10^{41}\unit{kg} \approx 1{,}0\cdot 10^{11}\,M_\text{Nap}. \end{aligned}$$
+<p>Azonos sebességnél $M(r) \sim r$, ezért $60\,000$ fényévig $1{,}0\cdot 10^{11}\cdot\frac{60}{26} \approx 2{,}3\cdot 10^{11}\,M_\text{Nap}$. A Nap pályáján kívül a Tejútrendszer csillagainak csak kis része van, a tömeg mégis több mint a duplájára nő: a többletet nem látjuk.</p>
+</div>
+<p>Ezt a láthatatlan, csak a gravitációjával ható anyagot nevezzük <strong>sötét anyagnak</strong>. Más jelek is mutatják: Fritz Zwicky már 1933-ban észrevette, hogy a Coma-halmaz galaxisai olyan gyorsan mozognak, hogy a látható tömeg nem tudná egyben tartani a halmazt; a galaxishalmazok gravitációja a mögöttük lévő galaxisok fényét jobban eltéríti (gravitációs lencse), mint amit a látható tömeg okozna; és a háttérsugárzás ingadozásainak mintázata is csak sötét anyaggal magyarázható. A sötét anyag nem nyel el és nem bocsát ki fényt, tehát nem közönséges sötét gáz vagy por. Hogy miből áll, máig nem tudjuk; a legtöbben ismeretlen elemi részecskékre gondolnak.</p>
+<h3>Sötét energia</h3>
+<p>1998-ban két kutatócsoport távoli Ia típusú szupernóvák fényességét mérte. Ezek a vöröseltolódásuk alapján várt távolságnál halványabbnak, tehát messzebbinek bizonyultak: a tágulás nem lassul, hanem <strong>gyorsul</strong> (Nobel-díj, 2011). A gyorsulást okozó, a teret egyenletesen kitöltő ismeretlen összetevő neve <strong>sötét energia</strong>. A mai mérések szerint a Világegyetem energiatartalmának kb. 5%-a közönséges anyag (atomok), kb. 27%-a sötét anyag és kb. 68%-a sötét energia.</p>
+<div class="box warn" data-title="Sötét anyag – mi nem az?">
+<p><strong>„A sötét anyag a fekete lyukak és a sötét gázfelhők.”</strong> A gázt és a port a rádió- és infravörös sugárzása elárulja, a fekete lyukak és a kihunyt csillagok pedig a gravitációs lencsehatásukkal; az ilyen közönséges, de sötét testek messze nem adják ki a hiányzó tömeget. A <strong>sötét anyag</strong> (vonz, csomósodik) és a <strong>sötét energia</strong> (gyorsítja a tágulást, egyenletes) két különböző dolog.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Luminozitás és fluxus:</strong> $I = \dfrac{L}{4\pi d^2}$; a csillag $L$ teljesítménye minden gömbhéjon átáramlik.</li>
+  <li><strong>Magnitúdó:</strong> $m_1 - m_2 = -2{,}5\lg(I_1/I_2)$; 5 magnitúdó = 100-szoros, 1 magnitúdó = $2{,}512$-szeres fluxus; a nagyobb magnitúdó a halványabb.</li>
+  <li><strong>Távolságmodulus:</strong> $m - M_\text{abs} = 5\lg\dfrac{d}{10\unit{pc}}$; az abszolút magnitúdó a $10\unit{pc}$-ről látszó magnitúdó.</li>
+  <li><strong>Csillagsugár:</strong> $L = 4\pi R^2\sigma T^4$, a Naphoz viszonyítva $\dfrac{R}{R_\text{Nap}} = \sqrt{\dfrac{L}{L_\text{Nap}}}\left(\dfrac{T_\text{Nap}}{T}\right)^2$; $T$ a Wien-törvényből.</li>
+  <li><strong>HR-diagram:</strong> luminozitás a (balra növekvő) hőmérséklet függvényében; fősorozat (hidrogénfúzió, a hely a tömegtől függ), óriások jobbra fent, fehér törpék balra lent; az állandó sugarú vonalak egyenesek.</li>
+  <li><strong>Élettartam:</strong> a Nap kb. $10^{10}$ évig van a fősorozaton; $L \sim M^{3{,}5}$, $t \sim M^{-2{,}5}$: a nagy tömegű csillagok élnek a legrövidebb ideig.</li>
+  <li><strong>Végállapot:</strong> fehér törpe (legfeljebb kb. $1{,}4\,M_\text{Nap}$ – Chandrasekhar-határ), neutroncsillag vagy fekete lyuk.</li>
+  <li><strong>Vöröseltolódás:</strong> $z = \dfrac{\lambda_\text{mért} - \lambda_\text{labor}}{\lambda_\text{labor}} \approx \dfrac{v}{c}$ ($z \ll 1$). <strong>Hubble–Lemaître-törvény:</strong> $v = H_0 d$, $H_0 \approx 70\unit{km/(s\,Mpc)}$. <strong>Hubble-idő:</strong> $t_\text{H} = 1/H_0 \approx 14$ milliárd év; a Világegyetem kora $13{,}8$ milliárd év.</li>
+  <li><strong>Háttérsugárzás:</strong> $2{,}725\unit{K}$-es feketetest-sugárzás ($\lambda_\text{max} \approx 1\unit{mm}$), az átlátszóvá válás ($3000\unit{K}$) óta kb. 1100-szorosára nyúlt.</li>
+  <li><strong>Sötét anyag:</strong> a lapos forgási görbékből $M(r) = v^2 r/\gamma$ több, mint a látható tömeg. A tágulás gyorsul: sötét energia.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>Ha a feladat mást nem mond, használd a lecke elején megadott adatokat; a Nap teljes (bolometrikus) abszolút magnitúdója $4{,}74$, a csillagközi elnyelést hanyagold el, a csillagokat tekintsd fekete testnek.</p>
+<h3>Emelt érettségi szint</h3>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Melyik a fényesebb?">
+  <p>Az A csillag látszó magnitúdója $+2{,}0$, a B csillagé $-1{,}0$. a) Melyik látszik fényesebbnek? b) Hányszor nagyobb a tőle érkező fluxus?</p>
+  <ul class="mc">
+    <li data-why="A magnitúdóskála fordított: a nagyobb szám a halványabb csillagé.">a) Az A, mert a magnitúdója nagyobb.</li>
+    <li data-correct>a) A B, mert a magnitúdója kisebb.</li>
+    <li data-why="A magnitúdó a látszó fényesség mértéke: különböző magnitúdójú csillagok nem látszanak egyformán fényesnek.">a) Egyformán fényesek, csak különböző távolságban vannak.</li>
+  </ul>
+  <div class="check" data-answer="15.85" data-tol="1.5%" data-label="b)\ I_\text{B}/I_\text{A} ="></div>
+  <details class="hint"><p>$\dfrac{I_\text{B}}{I_\text{A}} = 10^{-0{,}4\,(m_\text{B} - m_\text{A})}$.</p></details>
+  <details class="solution"><p>a) A kisebb magnitúdó a fényesebb csillagé: a B. b) $m_\text{B} - m_\text{A} = -3{,}0$, így $I_\text{B}/I_\text{A} = 10^{0{,}4\cdot 3{,}0} = 10^{1{,}2} \approx 15{,}8$.</p></details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="1" data-title="A Hubble-űrtávcső határa">
+  <p>Szabad szemmel sötét égen kb. $6$ magnitúdós csillagokat látunk, a Hubble-űrtávcső hosszú expozícióval kb. $31$ magnitúdós galaxisokat. Hányszor kisebb a leghalványabb, Hubble-lal látható égitest fluxusa a szabad szemmel éppen láthatóénál?</p>
+  <div class="check" data-answer="1e10" data-tol="1%" data-label="\text{arány:}"></div>
+  <details class="hint"><p>25 magnitúdó az 5 magnitúdós lépcső hányszorosa?</p></details>
+  <details class="solution"><p>$\Delta m = 31 - 6 = 25 = 5\cdot 5$, ami öt darab 100-szoros lépcső: $100^5 = 10^{10}$. Ugyanez a képlettel: $10^{0{,}4\cdot 25} = 10^{10}$, tízmilliárdszoros arány.</p></details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Egy Nap-típusú csillag távolsága">
+  <p>Egy, a Nappal azonos luminozitású csillag látszó (teljes) magnitúdója $9{,}74$. a) Milyen messze van parszekben? b) És fényévben? c) Látható-e szabad szemmel?</p>
+  <div class="check" data-answer="100" data-tol="1%" data-unit="\mathrm{pc}" data-label="a)\ d ="></div>
+  <div class="check" data-answer="326" data-tol="1%" data-unit="\text{fényév}" data-label="b)\ d ="></div>
+  <ul class="mc">
+    <li data-why="Az azonos luminozitás nem elég: 100 pc-ről a Nap-szerű csillag már sokkal halványabb, mint közelről.">c) Igen, mert a luminozitása a Napéval egyenlő.</li>
+    <li data-correct>c) Nem, mert $m = 9{,}74$ nagyobb a szabad szem kb. $6$ magnitúdós határánál.</li>
+    <li data-why="A nagyobb magnitúdó a halványabb csillagé: a 9,74-es csillag halványabb a 6-osnál.">c) Igen, mert $9{,}74 > 6$, tehát fényesebb a határnál.</li>
+  </ul>
+  <details class="hint"><p>A Nappal azonos luminozitás azt jelenti, hogy $M_\text{abs} = 4{,}74$. Számold ki a távolságmodulust!</p></details>
+  <details class="solution"><p>a) $m - M_\text{abs} = 9{,}74 - 4{,}74 = 5{,}00$, így $\lg(d/10\unit{pc}) = 1$, $d = 100\unit{pc}$. b) $100\cdot 3{,}26 = 326$ fényév. c) Nem: a szabad szem határa kb. $6$ magnitúdó, a $9{,}74$ ennél halványabb (kb. 30-szor). Egy Nap-szerű csillagot szabad szemmel csak kb. 18 parszekig ($m - M_\text{abs} \approx 1{,}3$) látnánk.</p></details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="A Rigel sugara">
+  <p>Az Orion kékesfehér szuperóriása, a Rigel felszíni hőmérséklete $12\,100\unit{K}$, luminozitása $1{,}2\cdot 10^{5}\,L_\text{Nap}$. a) Hányszorosa a sugara a Napénak? b) Hány csillagászati egység ez?</p>
+  <div class="check" data-answer="78.8" data-tol="2%" data-unit="R_\text{Nap}" data-label="a)\ R ="></div>
+  <div class="check" data-answer="0.366" data-tol="2%" data-unit="\mathrm{CSE}" data-label="b)\ R ="></div>
+  <details class="hint"><p>$\dfrac{R}{R_\text{Nap}} = \sqrt{\dfrac{L}{L_\text{Nap}}}\cdot\left(\dfrac{T_\text{Nap}}{T}\right)^{2}$.</p></details>
+  <details class="solution">
+  $$\begin{aligned} \text{a)}\ \frac{R}{R_\text{Nap}} &amp;= \sqrt{1{,}2\cdot 10^{5}}\cdot\left(\frac{5770}{12\,100}\right)^{2}\\ &amp;= 346\cdot 0{,}227 \approx 78{,}8. \end{aligned}$$
+  <p>b) $R = 78{,}8\cdot 6{,}96\cdot 10^{8}\unit{m} \approx 5{,}48\cdot 10^{10}\unit{m} \approx 0{,}37\unit{CSE}$, a Merkúr pályájának megfelelő méret. A Rigel luminozitása a Betelgeuzééval összemérhető, de a háromszor magasabb hőmérséklet miatt tízszer kisebb a sugara.</p></details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="2" data-title="Színkép és luminozitás">
+  <p>Egy fősorozati csillag színképének csúcsa $414\unit{nm}$-nél van, sugara $1{,}8\,R_\text{Nap}$. a) Mekkora a felszíni hőmérséklete? b) Hányszorosa a luminozitása a Napénak?</p>
+  <div class="check" data-answer="7000" data-tol="1%" data-unit="\mathrm{K}" data-label="a)\ T ="></div>
+  <div class="check" data-answer="7.02" data-tol="2%" data-unit="L_\text{Nap}" data-label="b)\ L ="></div>
+  <details class="hint"><p>a) Wien-törvény. b) $\dfrac{L}{L_\text{Nap}} = \left(\dfrac{R}{R_\text{Nap}}\right)^{2}\left(\dfrac{T}{T_\text{Nap}}\right)^{4}$.</p></details>
+  <details class="solution"><p>a) $T = \dfrac{b}{\lambda_\text{max}} = \dfrac{2{,}898\cdot 10^{-3}\unit{m\,K}}{4{,}14\cdot 10^{-7}\unit{m}} = 7000\unit{K}$. b) $\dfrac{L}{L_\text{Nap}} = 1{,}8^2\cdot\left(\dfrac{7000}{5770}\right)^4 = 3{,}24\cdot 2{,}17 \approx 7{,}0$. (Ez egy F színképosztályú csillag; a tömeg–luminozitás összefüggés szerint kb. $7^{1/3{,}5} \approx 1{,}7$ naptömegű.)</p></details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="2" data-title="A HR-diagram jobb felső sarka">
+  <p>Egy csillag a HR-diagram jobb felső részén látszik. Mit mondhatunk róla?</p>
+  <ul class="mc">
+    <li data-why="Jobbra a hidegebb csillagok vannak, de fent a nagy luminozitásúak: a hideg, mégis fényes csillagnak nagy a felülete.">Hideg és kicsi csillag, például vörös törpe.</li>
+    <li data-why="A HR-diagramon a hőmérséklet balra nő: jobbra a hideg csillagok vannak.">Forró és nagy csillag, például kék szuperóriás.</li>
+    <li data-correct>Hideg felszínű, de nagy luminozitású, ezért óriási sugarú: vörös óriás vagy szuperóriás.</li>
+    <li data-why="A Nap a diagram közepén, a fősorozaton van; jobbra fent a fősorozatnál sokkal fényesebb csillagok vannak.">Nap-szerű fősorozati csillag.</li>
+  </ul>
+  <details class="hint"><p>Melyik irányban nő a hőmérséklet a diagramon? Mit mond $L = 4\pi R^2\sigma T^4$ a kis $T$ és nagy $L$ esetére?</p></details>
+  <details class="solution"><p>A diagramon jobbra csökken a hőmérséklet, felfelé nő a luminozitás. A jobb felső csillag tehát hideg, mégis nagyon fényes. $L = 4\pi R^2\sigma T^4$ szerint kis $T$ mellett a nagy $L$ csak nagy sugárral lehetséges: vörös óriás vagy szuperóriás (például a Betelgeuze a <a href="#f-hr">3. ábrán</a>).</p></details>
+</div>
+
+<div class="exercise" data-key="17" data-difficulty="2" data-title="Vöröseltolódás és sötét anyag">
+  <p>a) A legtávolabbi ismert galaxisok vöröseltolódása $z \approx 14$. Melyik állítás igaz?</p>
+  <ul class="mc">
+    <li data-why="A $z \approx v/c$ csak $z \ll 1$-re érvényes. Nagy $z$-nél az $1 + z$ azt adja meg, hányszorosára tágultak a távolságok, amíg a fény úton volt.">a) A galaxis a fénynél tizennégyszer gyorsabban repül el tőlünk.</li>
+    <li data-why="Nem egy középpontból repülnek szét a galaxisok: maga a tér tágul, és bármelyik galaxisból nézve ugyanezt látnánk. Az Univerzumnak nincs középpontja.">a) A galaxisok egy robbanás középpontjából repülnek szét, és mi a középpont közelében vagyunk.</li>
+    <li data-correct>a) Amíg a fény úton volt, a távolságok $1 + z = 15$-szörösükre nőttek.</li>
+    <li data-why="A $z$ relatív eltolódás: $\Delta\lambda/\lambda_\text{labor}$, nem nanométerben mért különbség.">a) A színképvonalak $14\unit{nm}$-rel tolódtak el.</li>
+  </ul>
+  <p>b) Mi okozza, hogy a spirálgalaxisok forgási görbéje a látható korongon túl is közel vízszintes?</p>
+  <ul class="mc">
+    <li data-why="A sötét energia egyenletesen tölti ki a teret, és a Világegyetem tágulását gyorsítja; nem csomósodik a galaxisok körül.">b) A sötét energia.</li>
+    <li data-correct>b) A galaxist körülvevő, nem világító sötét anyag gravitációja.</li>
+    <li data-why="A por a fényt nyeli el, a gravitációs vonzást nem változtatja meg; a gázt és a port ráadásul a rádió- és infravörös sugárzása elárulja, és messze nem adja ki a hiányzó tömeget.">b) A csillagközi por, amely elnyeli a külső csillagok fényét.</li>
+  </ul>
+  <details class="hint"><p>Olvasd el újra a „Mit jelent a vöröseltolódás?” és a „Sötét anyag – mi nem az?” dobozt.</p></details>
+  <details class="solution"><p>a) $1 + z = \lambda_\text{mért}/\lambda_\text{labor}$ azt adja meg, hányszorosára tágultak a távolságok, amíg a fény úton volt: $15$-szörösükre. A tér tágul, középpont nélkül; a $z \approx v/c$ csak $z \ll 1$-re érvényes.</p>
+  <p>b) A lapos görbéből $M(r) = v^2 r/\gamma$ ott is nő, ahol már alig van csillag: a többletet a sötét anyag adja. A sötét energia a tágulást gyorsítja.</p></details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="3" data-title="Egy galaxis távolsága">
+  <p>Egy galaxis színképében a hidrogén laboratóriumban $656{,}3\unit{nm}$-es vonala $670{,}0\unit{nm}$-nél látszik. a) Mekkora a vöröseltolódása? b) Mekkora sebességgel távolodik? c) Milyen messze van, ha $H_0 = 70\unit{km/(s\,Mpc)}$?</p>
+  <div class="check" data-answer="0.0209" data-tol="1%" data-label="a)\ z ="></div>
+  <div class="check" data-answer="6260" data-tol="1%" data-unit="\mathrm{km/s}" data-label="b)\ v ="></div>
+  <div class="check" data-answer="89.5" data-tol="1.5%" data-unit="\mathrm{Mpc}" data-label="c)\ d ="></div>
+  <details class="hint"><p>$z = \Delta\lambda/\lambda_\text{labor}$, kis $z$-re $v \approx zc$, végül $d = v/H_0$.</p></details>
+  <details class="solution"><p>a) $z = \dfrac{670{,}0 - 656{,}3}{656{,}3} = \dfrac{13{,}7}{656{,}3} \approx 0{,}0209$. b) $v \approx zc = 0{,}0209\cdot 3{,}00\cdot 10^5\unit{km/s} \approx 6260\unit{km/s}$. c) $d = \dfrac{6260\unit{km/s}}{70\unit{km/(s\,Mpc)}} \approx 89{,}5\unit{Mpc}$, kb. 290 millió fényév.</p></details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="3" data-title="Melyik H₀?">
+  <p>A Hubble-állandó mért értékei két módszerrel $67{,}4$, illetve $73{,}0\unit{km/(s\,Mpc)}$. Mekkora a két értékhez tartozó Hubble-idő milliárd évben?</p>
+  <div class="check" data-answer="14.51" data-tol="1%" data-unit="\text{milliárd év}" data-label="H_0 = 67{,}4\text{-nél: } t_\text{H} ="></div>
+  <div class="check" data-answer="13.39" data-tol="1%" data-unit="\text{milliárd év}" data-label="H_0 = 73{,}0\text{-nál: } t_\text{H} ="></div>
+  <details class="hint"><p>Váltsd át $H_0$-t $1/\mathrm{s}$-ba: $1\unit{Mpc} = 3{,}086\cdot 10^{19}\unit{km}$. Utána $t_\text{H} = 1/H_0$.</p></details>
+  <details class="solution"><p>$H_0 = \dfrac{67{,}4}{3{,}086\cdot 10^{19}}\unit{1/s} \approx 2{,}184\cdot 10^{-18}\unit{1/s}$, $t_\text{H} = 4{,}58\cdot 10^{17}\unit{s}$, ami $\dfrac{4{,}58\cdot 10^{17}}{3{,}156\cdot 10^{7}} \approx 1{,}451\cdot 10^{10}$ év, kb. $14{,}5$ milliárd év. Ugyanígy $73{,}0$-nál $t_\text{H} \approx 13{,}4$ milliárd év. Kényelmes ökölszabály: $t_\text{H} \approx \dfrac{978}{H_0}$ milliárd év, ha $H_0$-t $\mathrm{km/(s\,Mpc)}$-ben írjuk.</p></details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="3" data-title="Két naptömegű csillag">
+  <p>Egy fősorozati csillag tömege $2\,M_\text{Nap}$. a) Hányszorosa a luminozitása a Napénak? b) Meddig marad a fősorozaton? c) Fejlődhetne-e ki élet egy körülötte keringő bolygón, ha ehhez – mint a Földön – kb. 4 milliárd év kell?</p>
+  <div class="check" data-answer="11.3" data-tol="2%" data-unit="L_\text{Nap}" data-label="a)\ L ="></div>
+  <div class="check" data-answer="1.77" data-tol="2%" data-unit="\text{milliárd év}" data-label="b)\ t ="></div>
+  <ul class="mc">
+    <li data-why="A nagyobb luminozitás rövidebb életet jelent: a csillag a b) szerint kevesebb mint 2 milliárd év alatt elhagyja a fősorozatot.">c) Igen, mert a fényesebb csillag több energiát ad a bolygónak.</li>
+    <li data-correct>c) Nem, mert kevesebb mint 2 milliárd évig marad a fősorozaton.</li>
+    <li data-why="A $t \sim M^{-2{,}5}$ szerint a nagyobb tömegű csillag rövidebb ideig él, nem tovább.">c) Igen, mert a kétszeres tömeg miatt kétszer annyi ideig él, mint a Nap.</li>
+  </ul>
+  <details class="hint"><p>$L \sim M^{3{,}5}$, $t \sim M/L$; a Nap $10^{10}$ évig van a fősorozaton.</p></details>
+  <details class="solution"><p>a) $L = 2^{3{,}5}\,L_\text{Nap} \approx 11{,}3\,L_\text{Nap}$. b) $t = 10^{10}\ \text{év}\cdot\dfrac{2}{11{,}3} \approx 1{,}77\cdot 10^{9}$ év. c) Nem a földi ütemben: a csillag már kevesebb mint 2 milliárd év után elhagyja a fősorozatot, felfúvódik, és a bolygója felforrósodik.</p></details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="3" data-title="A háttérsugárzás csúcsa">
+  <p>a) Hol van ma a $2{,}725\unit{K}$-es kozmikus háttérsugárzás színképének csúcsa? b) Hol volt a csúcs a kibocsátáskor, amikor a hőmérséklet $3000\unit{K}$ volt? Milyen tartomány ez? c) Hányszorosára nyúlt azóta a hullámhossz?</p>
+  <div class="check" data-answer="1.063" data-tol="1%" data-unit="\mathrm{mm}" data-label="a)\ \lambda_\text{max} ="></div>
+  <div class="check" data-answer="966" data-tol="1%" data-unit="\mathrm{nm}" data-label="b)\ \lambda_\text{max} ="></div>
+  <div class="check" data-answer="1101" data-tol="1%" data-label="c)\ \text{arány:}"></div>
+  <details class="hint"><p>Wien-törvény mindkét hőmérsékletre; a nyúlás aránya a két csúcs-hullámhossz aránya.</p></details>
+  <details class="solution"><p>a) $\lambda_\text{max} = \dfrac{2{,}898\cdot 10^{-3}}{2{,}725}\unit{m} \approx 1{,}063\cdot 10^{-3}\unit{m} = 1{,}063\unit{mm}$ (mikrohullám). b) $\dfrac{2{,}898\cdot 10^{-3}}{3000}\unit{m} \approx 9{,}66\cdot 10^{-7}\unit{m} = 966\unit{nm}$: közeli infravörös, a látható tartomány vörös szélén túl (a sugárzás látható része narancsvörös izzásnak látszott volna). c) $\dfrac{1{,}063\unit{mm}}{966\unit{nm}} = \dfrac{3000}{2{,}725} \approx 1101$-szeresére.</p></details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="3" data-title="Sötét anyag egy galaxisban">
+  <p>Egy spirálgalaxisban a gázfelhők keringési sebessége $10\unit{kpc}$-től ($1\unit{kpc} = 1000\unit{pc}$) egészen $40\unit{kpc}$-ig $200\unit{km/s}$. A csillagok és a gáz látható tömege összesen $5\cdot 10^{10}\,M_\text{Nap}$. a) Mekkora tömeg van $40\unit{kpc}$-en belül? b) Hányszorosa ez a látható tömegnek?</p>
+  <div class="check" data-answer="3.72e11" data-tol="2%" data-unit="M_\text{Nap}" data-label="a)\ M ="></div>
+  <div class="check" data-answer="7.44" data-tol="2%" data-label="b)\ \text{arány:}"></div>
+  <details class="hint"><p>Körpályára $M(r) = v^2 r/\gamma$. Az $r$-et méterben, $v$-t m/s-ban írd be.</p></details>
+  <details class="solution">
+  <p>a) $r = 40\unit{kpc} = 4{,}0\cdot 10^{4}\cdot 3{,}086\cdot 10^{16}\unit{m} = 1{,}234\cdot 10^{21}\unit{m}$, így</p>
+  $$\begin{aligned} M &amp;= \frac{v^2 r}{\gamma} = \frac{(2{,}0\cdot 10^{5})^2\cdot 1{,}234\cdot 10^{21}}{6{,}67\cdot 10^{-11}}\unit{kg}\\ &amp;\approx 7{,}40\cdot 10^{41}\unit{kg} \approx 3{,}72\cdot 10^{11}\,M_\text{Nap}. \end{aligned}$$
+  <p>b) $\dfrac{3{,}72\cdot 10^{11}}{5\cdot 10^{10}} \approx 7{,}4$. A tömeg kb. 87%-a sötét anyag. Az állandó sebesség miatt $M(r) \sim r$: $10\unit{kpc}$-en belül még csak a negyede, kb. $9\cdot 10^{10}\,M_\text{Nap}$ van.</p></details>
+</div>
+
+<div class="exercise" data-key="13" data-difficulty="3" data-title="Szupernóva egy távoli galaxisban">
+  <p>Egy távoli galaxisban felvillanó Ia típusú szupernóva látszó magnitúdója a csúcson $19{,}0$, abszolút magnitúdója $-19{,}3$. a) Milyen messze van a galaxis (Mpc)? b) Mekkora vöröseltolódást várunk a galaxis színképében, ha $H_0 = 70\unit{km/(s\,Mpc)}$? c) Hol látszik a hidrogén $656{,}3\unit{nm}$-es vonala?</p>
+  <div class="check" data-answer="457" data-tol="1.5%" data-unit="\mathrm{Mpc}" data-label="a)\ d ="></div>
+  <div class="check" data-answer="0.107" data-tol="2%" data-label="b)\ z ="></div>
+  <div class="check" data-answer="726" data-tol="0.5%" data-unit="\mathrm{nm}" data-label="c)\ \lambda ="></div>
+  <details class="hint"><p>$d = 10^{(m - M_\text{abs} + 5)/5}\unit{pc}$; utána $v = H_0 d$ és $z \approx v/c$; végül $\lambda_\text{mért} = (1 + z)\lambda_\text{labor}$.</p></details>
+  <details class="solution"><p>a) $m - M_\text{abs} = 19{,}0 + 19{,}3 = 38{,}3$, így $d = 10^{(38{,}3 + 5)/5}\unit{pc} = 10^{8{,}66}\unit{pc} \approx 4{,}57\cdot 10^{8}\unit{pc} = 457\unit{Mpc}$. b) $v = 70\cdot 457\unit{km/s} \approx 32\,000\unit{km/s}$, $z \approx \dfrac{32\,000}{300\,000} \approx 0{,}107$. c) $\lambda = 1{,}107\cdot 656{,}3\unit{nm} \approx 726\unit{nm}$, a vörös tartomány legszélén. (A fény kb. 1,5 milliárd évig utazott; ilyen távolságban a $z \approx v/c$ közelítés még elfogadható, de már néhány százalékos hibával jár.)</p></details>
+</div>
+
+<h3>Versenyfeladatok</h3>
+
+<div class="exercise" data-key="12" data-difficulty="4" data-title="A Nap hőmérséklete távolság nélkül">
+  <p>A Nap korongja a Földről $0{,}533^\circ$ látószögben látszik, és a légkör fölött a napsugárzás fluxusa $1361\unit{W/m^2}$. Mutasd meg, hogy ebből a két adatból – a Nap távolsága és sugara nélkül is – kiszámolható a Nap felszíni hőmérséklete, és számold ki!</p>
+  <div class="check" data-answer="5770" data-tol="1%" data-unit="\mathrm{K}" data-label="T ="></div>
+  <details class="hint"><p>Írd fel a fluxust $L = 4\pi R^2\sigma T^4$-nel: $I = \sigma T^4 (R/d)^2$. Mit ad meg a látószög?</p></details>
+  <details class="solution"><p>A fluxus</p>
+  $$I = \frac{4\pi R^2\sigma T^4}{4\pi d^2} = \sigma T^4\left(\frac{R}{d}\right)^{2}.$$
+  <p>A látóvonal a gömböt érinti, az érintési pontban a sugár merőleges rá (8. ábra). A derékszögű háromszögből $R/d = \sin(\theta/2)$, kis szögnél $R/d \approx \theta/2$, és $\theta = 0{,}533^\circ = 9{,}30\cdot 10^{-3}\unit{rad}$. Így</p>
+  <figure class="fig" id="f-latoszog"><figcaption>8. ábra. A Nap látószöge (a szöget erősen eltúlozva). A Földről húzott látóvonal érinti a Nap gömbjét; az érintési pontban a sugár merőleges a látóvonalra, ezért $R/d = \sin(\theta/2)$.</figcaption></figure>
+  <script>
+  Fig.make('#f-latoszog', { alt: 'A Földből a Nap gömbjéhez húzott két érintő, a köztük lévő látószög fele, a Nap sugara és a középpontok távolsága.',
+    x: [-1.2, 11.4], y: [-3.0, 3.0], width: 460 }, f => {
+    const E = [0, 0], C = [9, 0], R = 2, h = Math.asin(R / 9) * 180 / Math.PI, tl = Math.sqrt(81 - R * R);
+    const T1 = Fig.V.polar(tl, h), T2 = Fig.V.polar(tl, -h);
+    f.circle(C, R, { fill: bbRGB(5800), color: 'orange', width: 1.5 });
+    f.line(E, Fig.V.polar(tl + 0.6, h), { color: 'fg', width: 1.4 });
+    f.line(E, Fig.V.polar(tl + 0.6, -h), { color: 'fg', width: 1.4 });
+    f.line(E, C, { color: 'muted', width: 1, dash: '5 4' });
+    f.line(C, T1, { color: 'red', width: 2, label: 'R', labelAt: 'e', at: 'mid' });
+    f.rightAngle(T1, E, C);
+    f.angle(E, C, T1, { label: '\\theta/2', r: 2.2, labelR: 3.3 });
+    f.point(E, { r: 4, color: 'blue', label: '\\text{Föld}', at: 'w' });
+    f.point(C, { r: 2.5, color: 'fg' });
+    f.dim(E, C, 'd', { offset: -2.6 });
+  });
+  </script>
+  $$\begin{aligned} T &amp;= \sqrt[4]{\frac{I}{\sigma}}\cdot\sqrt{\frac{2}{\theta}} = \sqrt[4]{\frac{1361}{5{,}67\cdot 10^{-8}}}\unit{K}\cdot\sqrt{215}\\ &amp;\approx 393{,}6\unit{K}\cdot 14{,}66 \approx 5770\unit{K}. \end{aligned}$$
+  <p>A felszín fluxusa $\sigma T^4$, és ebből a megfigyelőhöz $(R/d)^2$-ed rész jut: ez csak a látószögtől függ. Bármely csillagra igaz, amelynek a látszó átmérőjét meg tudjuk mérni (interferométerrel).</p></details>
+</div>
+
+<div class="exercise" data-key="14" data-difficulty="4" data-title="Lakható zóna egy vörös törpe körül">
+  <p>Egy $3000\unit{K}$ felszíni hőmérsékletű, $0{,}30\,R_\text{Nap}$ sugarú vörös törpe körül bolygó kering. Tekintsük a bolygót mindenütt egyforma hőmérsékletű fekete gömbnek, amely a teljes felszínéről sugároz. A <a href="L3-hotan-04-hoterjedes.html#f16">hőterjedés lecke 16. kulcsú feladata</a> szerint ekkor az $a$ sugarú körpályán a bolygó hőmérséklete $T_\text{b} = T_*\sqrt{R_*/(2a)}$. a) Milyen pályasugarak között lesz a bolygó hőmérséklete $273\unit{K}$ és $373\unit{K}$ között (ott lehetne a felszínén folyékony víz)? b) Hányszorosa ez a tartomány (mindkét határa) a Nap körüli megfelelő tartománynak? c) Egy valódi bolygó a ráeső sugárzás egy részét visszaveri. Hová kerül a tartomány külső határa, ha a bolygó a ráeső sugárzás $30\%$-át visszaveri és $70\%$-át elnyeli (a kisugárzása továbbra is fekete testé)?</p>
+  <div class="check" data-answer="0.0451" data-tol="2%" data-unit="\mathrm{CSE}" data-label="a)\ a_\text{belső} ="></div>
+  <div class="check" data-answer="0.0843" data-tol="2%" data-unit="\mathrm{CSE}" data-label="a)\ a_\text{külső} ="></div>
+  <div class="check" data-answer="0.0811" data-tol="2%" data-label="b)\ \text{arány:}"></div>
+  <div class="check" data-answer="0.0705" data-tol="2%" data-unit="\mathrm{CSE}" data-label="c)\ a_\text{külső} ="></div>
+  <details class="hint"><p>Fejezd ki $a$-t: $a = \dfrac{R_* T_*^2}{2T_\text{b}^2}$. A c) részben az elnyelt teljesítmény a fekete gömbének $0{,}70$-szerese.</p></details>
+  <details class="solution"><p>a) A képletből</p>
+  $$a = \frac{R_*}{2}\left(\frac{T_*}{T_\text{b}}\right)^{2},$$
+  $$\frac{R_*}{2} = \frac{0{,}30\cdot 6{,}96\cdot 10^{8}\unit{m}}{2} = 1{,}044\cdot 10^{8}\unit{m}.$$
+  <p>$273\unit{K}$-nél $a = 1{,}044\cdot 10^{8}\unit{m}\cdot(3000/273)^2 = 1{,}26\cdot 10^{10}\unit{m} \approx 0{,}084\unit{CSE}$, $373\unit{K}$-nél $a = 1{,}044\cdot 10^{8}\unit{m}\cdot(3000/373)^2 = 6{,}75\cdot 10^{9}\unit{m} \approx 0{,}045\unit{CSE}$. A bolygónak tehát $0{,}045$ és $0{,}084\unit{CSE}$ között kell keringenie.</p>
+  <p>b) Adott $T_\text{b}$ mellett $a \sim R_* T_*^2$, így mindkét határra</p>
+  $$\begin{aligned} \frac{a}{a_\text{Nap}} &amp;= \frac{R_*}{R_\text{Nap}}\left(\frac{T_*}{T_\text{Nap}}\right)^{2}\\ &amp;= 0{,}30\cdot\left(\frac{3000}{5770}\right)^{2} \approx 0{,}081. \end{aligned}$$
+  <p>(A Nap körül ugyanez a modell $0{,}56$ és $1{,}04\unit{CSE}$ közötti tartományt ad; a Föld benne van.)</p>
+  <p>c) Az energiamérlegben ($r$ a bolygó sugara) az elnyelt teljesítmény $0{,}70$-szoros: $0{,}70\cdot I\cdot\pi r^2 = 4\pi r^2\sigma T_\text{b}^4$, ezért adott pályán $T_\text{b}^4$ is $0{,}70$-szeresére csökken. Mivel $T_\text{b}^4 \sim 1/a^2$, ugyanahhoz a $T_\text{b}$-hez $a^2$-nek $0{,}70$-szeresnek, $a$-nak $\sqrt{0{,}70} = 0{,}837$-szeresnek kell lennie: a külső határ $0{,}837\cdot 0{,}0843\unit{CSE} \approx 0{,}0705\unit{CSE}$.</p></details>
+</div>
+
+<div class="exercise" data-key="16" data-difficulty="4" data-title="Kettőscsillag">
+  <p>Egy kettőscsillag két tagját szabad szemmel nem tudjuk szétválasztani: együttes látszó magnitúdójuk $2{,}00$. Távcsővel a fényesebb tag magnitúdója $2{,}30$. Mindkét tag fősorozati csillag, és (mivel egymás körül keringenek) ugyanolyan messze vannak tőlünk. a) Mekkora a halványabb tag látszó magnitúdója? b) Hányszorosa a fényesebb tag tömege a halványabbénak? c) Hányszor hosszabb ideig marad a fősorozaton a halványabb tag?</p>
+  <div class="check" data-answer="3.54" data-tol="0.02" data-label="a)\ m_2 ="></div>
+  <div class="check" data-answer="1.387" data-tol="1.5%" data-label="b)\ M_1/M_2 ="></div>
+  <div class="check" data-answer="2.27" data-tol="2%" data-label="c)\ t_2/t_1 ="></div>
+  <details class="hint"><p>A magnitúdók nem adódnak össze, a fluxusok igen. Fejezd ki a fluxusokat egy $m = 0$ magnitúdós csillagéhoz viszonyítva: $I/I_0 = 10^{-0{,}4\,m}$. Azonos távolságban a fluxusok aránya a luminozitások aránya.</p></details>
+  <details class="solution"><p>a) Az együttes és a fényesebb tag fluxusa:</p>
+  $$\frac{I_\text{együtt}}{I_0} = 10^{-0{,}4\cdot 2{,}00} = 0{,}1585,$$
+  $$\frac{I_1}{I_0} = 10^{-0{,}4\cdot 2{,}30} = 0{,}1202.$$
+  <p>A halványabb tagé a különbség: $I_2/I_0 = 0{,}0383$, így $m_2 = -2{,}5\lg 0{,}0383 \approx 3{,}54$. </p>
+  <p>b) Azonos távolságban $L_1/L_2 = I_1/I_2 = 0{,}1202/0{,}0383 \approx 3{,}14$. A tömeg–luminozitás összefüggés szerint $L \sim M^{3{,}5}$, így</p>
+  $$\frac{M_1}{M_2} = \left(\frac{L_1}{L_2}\right)^{1/3{,}5} = 3{,}14^{0{,}286} \approx 1{,}39.$$
+    <p>c) $t \sim M^{-2{,}5}$, ezért $\dfrac{t_2}{t_1} = \left(\dfrac{M_1}{M_2}\right)^{2{,}5} = 1{,}387^{2{,}5} \approx 2{,}27$. A fényesebb tag válik előbb óriássá.</p></details>
+</div>
+
+<div class="exercise" data-key="15" data-difficulty="5" data-tag="klasszikus" data-title="Miért sötét éjjel az ég?">
+  <p>Képzeljünk el egy végtelen, örök és változatlan Világegyetemet, amelyet egyenletesen töltenek ki Nap-szerű csillagok, köbparszekenként $n = 0{,}1$ darab (ennyi a Nap környezetében). a) Mutasd meg, hogy bármely két, egyformán vékony ($\Delta r$ vastagságú) gömbhéjban lévő csillagok összesen ugyanakkora fluxust adnak a Földön, akármilyen messze van a héj! b) Milyen $D$ távolságig kellene a csillagoknak kitölteniük a teret, hogy az égbolt egészéről összesen annyi sugárzás érkezzen hozzánk, mint most a Napból ($1361\unit{W/m^2}$)? Add meg milliárd fényévben! c) Mit jelent az eredmény?</p>
+  <div class="check" data-answer="110" data-tol="2%" data-unit="\text{milliárd fényév}" data-label="b)\ D ="></div>
+  <details class="hint"><p>Az $r$ sugarú, $\Delta r$ vastag héj térfogata $4\pi r^2\Delta r$. Hány csillag van benne, és mennyi fluxust ad egy-egy közülük?</p></details>
+  <details class="solution"><p>a) A héjban $n\cdot 4\pi r^2\Delta r$ csillag van, mindegyik $L/(4\pi r^2)$ fluxust ad:</p>
+  $$\Delta I = n\cdot 4\pi r^2\Delta r\cdot\frac{L}{4\pi r^2} = nL\,\Delta r.$$
+  <p>Az $r$ kiesett: a távoli héj csillagai egyenként halványabbak, de a négyzetesen nagyobb felület miatt ugyanannyival többen vannak (vö. az 1. ábra gömbhéjaival).</p>
+  <p>b) A $D$-ig terjedő héjak összesen $nLD$ fluxust adnak. $n = \dfrac{0{,}1}{(3{,}086\cdot 10^{16}\unit{m})^3} = 3{,}40\cdot 10^{-51}\unit{1/m^3}$, $nL = 1{,}30\cdot 10^{-24}\unit{W/m^3}$, így</p>
+  $$\begin{aligned} D &amp;= \frac{1361\unit{W/m^2}}{1{,}30\cdot 10^{-24}\unit{W/m^3}} \approx 1{,}04\cdot 10^{27}\unit{m}\\ &amp;\approx 1{,}1\cdot 10^{11}\ \text{fényév}. \end{aligned}$$
+  <p>(Eddig a csillagkorongok az égboltnak csak kb. $5\cdot 10^{-6}$ részét takarják: $n\pi R_\text{Nap}^2 D$, tehát az elöl lévők még nem takarják el a mögöttük lévőket.) Ha még messzebbre is volnának csillagok, az ég végül mindenütt olyan fényes lenne, mint a Nap felszíne.</p>
+  <p>c) Ehhez kb. 110 milliárd fényévnyi mélységig kellene csillagokat látnunk. A Világegyetem azonban csak 13,8 milliárd éves, így legfeljebb ennyi ideje úton lévő fény érhet el hozzánk, és a csillagok sem világítanak örökké. Ezért sötét az éjszakai ég (Olbers-paradoxon). A sötét ég tehát maga is arról árulkodik, hogy a Világegyetemnek kezdete volt.</p></details>
+</div>
+</section>
+</article>
+</body>
+</html>

@@ -1,0 +1,906 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Összetett hálózatok és mérőműszerek</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+const HM = {
+  // két tizedesre kerekített szám TeX-ben (záró nullák nélkül)
+  h(v) { return Fig.hu(Math.round(v * 100) / 100); },
+  // ideális áramgenerátor rajzjele a p→q szakasz közepén: kör, benne nyíl az áram irányában (p → q)
+  isrc(f, p, q, o = {}) {
+    const V = Fig.V, m = V.mid(p, q), r = f.u(13), t = V.norm(V.sub(q, p));
+    f.line(p, V.add(m, V.mul(t, -r)), { width: 1.8 }); f.line(V.add(m, V.mul(t, r)), q, { width: 1.8 });
+    f.circle(m, r, { width: 1.8, fill: 'fill' });
+    f.arrow(V.add(m, V.mul(t, -0.7 * r)), V.add(m, V.mul(t, 0.7 * r)), { width: 1.8, head: 7 });
+    if (o.label) f.text(m, o.label, { anchor: o.labelAt || 'e', offset: 20, color: o.labelColor });
+  },
+  // tört alakú szám TeX-ben (nevező legfeljebb 20)
+  frac(v) {
+    for (let d = 1; d <= 20; d++) { const n = Math.round(v * d); if (Math.abs(v * d - n) < 1e-7) return d === 1 ? String(n) : '\\tfrac{' + n + '}{' + d + '}'; }
+    return Fig.hu(v, 3);
+  },
+  // tört perjellel (ábrafelirathoz, ahol a \tfrac túl kicsi)
+  slash(v) {
+    for (let d = 1; d <= 20; d++) { const n = Math.round(v * d); if (Math.abs(v * d - n) < 1e-7) return d === 1 ? String(n) : n + '/' + d; }
+    return Fig.hu(v, 3);
+  },
+  // lineáris egyenletrendszer (Gauss-elimináció)
+  solve(A, b) {
+    const n = b.length, M = A.map((r, i) => r.concat([b[i]]));
+    for (let i = 0; i < n; i++) {
+      let p = i; for (let k = i + 1; k < n; k++) if (Math.abs(M[k][i]) > Math.abs(M[p][i])) p = k;
+      [M[i], M[p]] = [M[p], M[i]];
+      for (let k = 0; k < n; k++) if (k !== i) { const c = M[k][i] / M[i][i]; for (let j = i; j <= n; j++) M[k][j] -= c * M[i][j]; }
+    }
+    return M.map((r, i) => r[n] / r[i]);
+  }
+};
+</script>
+</head>
+<body data-lesson="L3-elek-03-halozatok-meromuszerek">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Mérünk – és közben megváltoztatjuk, amit mérünk</h2>
+<p>Egy laborban két tanuló ugyanazt a feszültségosztót méri. Az egyikük régi, mutatós voltmérővel $4{,}8\unit{V}$-ot olvas le, a másik digitális multiméterrel $5{,}97\unit{V}$-ot. Az elméleti érték $6{,}00\unit{V}$. Egyik műszer sem rossz: mindkettő pontosan azt mutatja, ami a kapcsain van – csak a bekötött műszer maga is megváltoztatja a hálózatot.</p>
+<p>Az <a href="../L2/L2-elek-04-egyenaramu-halozatok.html">egyenáramú hálózatokról</a> szóló leckében megismertük a Kirchhoff-törvényeket, a valódi áramforrás modelljét ($\varepsilon$ elektromotoros erő, $r$ belső ellenállás) és a műszerek méréshatárának bővítését. Most három irányban lépünk tovább:</p>
+<ul>
+  <li><strong>módszer</strong>: a hurokáramokkal kevesebb ismeretlennel oldjuk meg a hálózatokat, a szimmetriával pedig sokszor számolás nélkül;</li>
+  <li><strong>mérés</strong>: kiszámoljuk, mennyit torzít a műszer, megismerjük az ohmmérőt és a két legpontosabb elrendezést, a Wheatstone-hidat és a kompenzációs mérést;</li>
+  <li><strong>energia</strong>: levezetjük, mikor adja egy telep a legnagyobb teljesítményt, és hogyan érdemes több telepet összekapcsolni.</li>
+</ul>
+<p>A matematikából a <a href="../L2/L2-mat-02-linearis-fuggveny-egyenletrendszer.html">lineáris egyenletrendszerekre</a> és a <a href="../L2/L2-mat-03-masodfoku-fuggveny.html">másodfokú függvény csúcspontjára</a>, a mérésből a <a href="../L2/L2-meres-01-meresi-hibak.html">relatív hibára</a> és a <a href="L3-meres-01-adatelemzes-linearizalas.html">logaritmikus skálára</a> építünk.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Hurokáramok: kevesebb ismeretlen</h2>
+<h3>Emlékeztető: ágáramokkal</h3>
+<p>Az L2-ben minden ágnak saját, ismeretlen áramot adtunk ($I_1$, $I_2$, $I_3$), és annyi egyenletet írtunk fel, ahány ág volt: a csomóponti törvényből eggyel kevesebbet, mint ahány csomópont van, a többit a huroktörvényből. Két áramforrásnál ez három ismeretlen; egy hídkapcsolásnál már hat. A sok egyenlet nagy része csomóponti egyenlet, amelyet csak arra használunk, hogy kiküszöböljünk vele egy-egy ismeretlent.</p>
+
+<h3>A hurokáram-módszer</h3>
+<p>Ötlet: a csomóponti törvényt teljesítsük <em>eleve</em>. Képzeljük el, hogy a hálózat minden „ablakában” (a vezetékek által körülzárt, belül üres tartományban) egy-egy saját áram kering körbe – ezek a <strong>hurokáramok</strong>. A hurokáramokat $J$-vel jelöljük, hogy ne keveredjenek az ágáramokkal. Egy ágban a rajta átfolyó hurokáramok összege folyik; két ablak közös ágában tehát a két hurokáram különbsége, ha mindkettőt ugyanabban a körüljárási irányban vettük fel. A csomóponti törvény magától teljesül, hiszen minden hurokáram, amely egy csomópontba befolyik, ki is folyik onnan.</p>
+
+<figure class="fig" id="f-hurok" data-states='[{"e2":7.5},{"e2":4}]'><figcaption>1. ábra. Két áramforrásos hálózat hurokáramokkal: $\varepsilon_1 = 10\unit{V}$, $R_1 = R_2 = 2\unit{\Omega}$, $R_3 = 6\unit{\Omega}$, mindkét telep ideális, pozitív pólusuk felül. A $J_1$ és a $J_2$ hurokáram az óramutató járása szerint kering. A piros nyilak az ágakban ténylegesen folyó áramok irányát mutatják. Állítsd a jobb oldali telep $\varepsilon_2$ elektromotoros erejét!</figcaption></figure>
+<script>
+Fig.make('#f-hurok', { x: [-1.6, 12.2], y: [-0.25, 6.4], width: 520, alt: 'Két telepes hálózat két hurokárammal; a csúszkával a jobb telep elektromotoros ereje állítható',
+  params: { e2: { min: 0, max: 12, value: 4, step: 0.5, label: '\\varepsilon_2', unit: 'V', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const yt = 5.4, yb = 1, xl = 1, xm = 5.7, xr = 10.4, h = HM.h;
+  const J1 = (80 - 6 * p.e2) / 28, J2 = (60 - 8 * p.e2) / 28, I3 = J1 - J2;
+  f.battery([xl, yt], [xl, 3.5], { label: '\\varepsilon_1', labelAt: 'w', labelOffset: 18 });
+  f.resistor([xl, 3.5], [xl, yb], { label: 'R_1', labelAt: 'w' });
+  f.resistor([xm, yt], [xm, yb], { label: 'R_3', labelAt: 'e' });
+  f.battery([xr, yt], [xr, 3.5], { label: '\\varepsilon_2', labelAt: 'e', labelOffset: 18 });
+  f.resistor([xr, 3.5], [xr, yb], { label: 'R_2', labelAt: 'e' });
+  f.wire([[xl, yt], [xr, yt]]); f.wire([[xl, yb], [xr, yb]]);
+  f.node([xm, yt]); f.node([xm, yb]);
+  [[3.1, J1, '1'], [8.2, J2, '2']].forEach(([x, J, k]) => {
+    f.arc([x, 3.3], 0.72, 250, -50, { arrow: true, color: 'blue', width: 1.8 });
+    f.text([x, 3.3], 'J_' + k, { anchor: 'c', color: 'blue' });
+    f.text([x, 1.55], 'J_' + k + ' = ' + h(J) + '\\,\\mathrm{A}', { anchor: 'c', color: 'blue', size: 14 });
+  });
+  const red = { color: 'red', width: 2.4 };
+  // bal ág: J1 felfelé, majd jobbra a felső vezetéken
+  if (Math.abs(J1) > 1e-9) f.arrow(J1 > 0 ? [1.6, yt] : [3.4, yt], J1 > 0 ? [3.4, yt] : [1.6, yt], Object.assign({ label: 'I_1 = ' + h(Math.abs(J1)) + '\\,\\mathrm{A}', labelAt: 'n' }, red));
+  // középső ág: lefelé I3
+  f.arrow(I3 > 0 ? [xm, 5.0] : [xm, 4.2], I3 > 0 ? [xm, 4.2] : [xm, 5.0], Object.assign({ label: 'I_3 = ' + h(Math.abs(I3)) + '\\,\\mathrm{A}', labelAt: 'w', offset: 8 }, red));
+  // jobb ág: J2 lefelé folyik a jobb telepen (felül jobbra a vezetéken)
+  if (Math.abs(J2) > 1e-9) f.arrow(J2 > 0 ? [7.9, yt] : [9.7, yt], J2 > 0 ? [9.7, yt] : [7.9, yt], Object.assign({ label: 'I_2 = ' + h(Math.abs(J2)) + '\\,\\mathrm{A}', labelAt: 'n' }, red));
+  else f.text([8.8, yt], 'I_2 = 0', { anchor: 'n', offset: 8, color: 'red' });
+  const st = J2 > 1e-9 ? '\\text{a jobb oldali telep töltődik}' : J2 < -1e-9 ? '\\text{a jobb oldali telep áramot ad}' : '\\text{a jobb oldali telepen nem folyik áram}';
+  f.text([5.7, 0.2], st, { anchor: 'c', color: 'muted', size: 15 });
+});
+</script>
+
+<div class="box example" data-title="Két áramforrásos hálózat hurokáramokkal">
+  <p>Mekkora áram folyik az 1. ábra ágaiban, ha $\varepsilon_2 = 4\unit{V}$?</p>
+  <p><strong>1. Hurokáramok.</strong> Két ablak van, tehát két ismeretlen: $J_1$ és $J_2$, mindkettő az óramutató járása szerint. A bal ágban $J_1$ folyik felfelé, a jobb ágban $J_2$ lefelé, a középső ágban lefelé $J_1 - J_2$.</p>
+  <p><strong>2. Huroktörvény</strong> (L2-es előjelszabállyal: telepen a negatív pólustól a pozitív felé $+\varepsilon$, ellenálláson a hurokáram irányában $-I R$). A bal ablakban felfelé indulva:</p>
+  $$+\varepsilon_1 - J_1 R_1 - (J_1 - J_2) R_3 = 0.$$
+  <p>A jobb ablakban a középső ágon felfelé, vagyis a $J_1 - J_2$ ágárammal szemben haladunk ($+$), a jobb oldali telepen a pozitív pólustól a negatív felé ($-\varepsilon_2$):</p>
+  $$+(J_1 - J_2) R_3 - \varepsilon_2 - J_2 R_2 = 0.$$
+  <p><strong>3. Rendezés.</strong> Számokkal:</p>
+  $$\begin{aligned} 8J_1 - 6J_2 &= 10,\\ 6J_1 - 8J_2 &= 4. \end{aligned}$$
+  <p>Figyeld meg a szerkezetet: a főátlóban a hurok saját ellenállásainak összege áll ($8\unit{\Omega}$), mellette a közös ág ellenállása ($6\unit{\Omega}$).</p>
+  <p><strong>4. Megoldás.</strong> A két egyenlet összege $14(J_1 - J_2) = 14$, különbsége $2(J_1 + J_2) = 6$. Tehát $J_1 - J_2 = 1\unit{A}$ és $J_1 + J_2 = 3\unit{A}$, ebből $J_1 = 2\unit{A}$, $J_2 = 1\unit{A}$.</p>
+  <p><strong>5. Ágáramok.</strong> A bal ágban $2\unit{A}$ folyik felfelé, a középsőben $1\unit{A}$ lefelé, a jobb oldaliban $1\unit{A}$ lefelé: a jobb oldali telepbe a pozitív pólusán lép be az áram, tehát a nagyobb telep <strong>tölti</strong> a kisebbet. Ellenőrzés: a középső ág feszültsége $1\unit{A}\cdot 6\unit{\Omega} = 6\unit{V}$, a bal ágban $10 - 2\cdot 2 = 6\unit{V}$, a jobb ágban $4 + 1\cdot 2 = 6\unit{V}$ ✓.</p>
+</div>
+<p>Az 1. ábrán $\varepsilon_2$-t növelve a töltőáram csökken, $\varepsilon_2 = 7{,}5\unit{V}$-nál megszűnik, efölött a jobb oldali telep is áramot ad. A középső ág feszültsége ekkor éppen $7{,}5\unit{V}$: a telep akkor nem kap és nem ad áramot, ha az elektromotoros ereje egyenlő azzal a feszültséggel, amelyet a hálózat többi része nélküle a két pontja között létrehozna (itt $R_1$ és $R_3$ osztója: $10\unit{V}\cdot 6/8 = 7{,}5\unit{V}$).</p>
+
+<div class="box method" data-title="Hurokáram-módszer lépésenként">
+  <ol>
+    <li>Keresd meg az ablakokat; ezek száma a független hurkok száma: $\text{ágak} - \text{csomópontok} + 1$.</li>
+    <li>Minden ablakhoz rendelj hurokáramot, mindet ugyanabban a körüljárási irányban.</li>
+    <li>Írd fel minden ablakra a huroktörvényt. A közös ágban a két hurokáram különbsége folyik.</li>
+    <li>Oldd meg az egyenletrendszert. Negatív hurokáram csak azt jelenti, hogy fordítva kering.</li>
+    <li>Az ágáramokat a hurokáramokból kapod; ellenőrizd egy olyan hurokkal, amelyet nem használtál.</li>
+  </ol>
+</div>
+<div class="box note">
+  <p><strong>Szabad a hurkok választása.</strong> Nem kötelező az ablakokat választani: bármely olyan hurokrendszer jó, amelyben a hurkok száma az ablakok számával egyenlő, minden ág legalább egy hurokhoz tartozik, és minden újabb hurokban van olyan ág, amely a korábbiakban még nem szerepelt. Ügyes választással a keresett áram egyetlen hurokáram lesz (lásd a <a href="#f15">versenyrész hídfeladatát</a>).</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Szimmetria: egyenlő potenciálú pontok</h2>
+<p>Ha két pont potenciálja egyenlő, a köztük lévő ellenálláson nem folyik áram. Ebből két hasznos átalakítás következik, amelyek nem változtatják meg a hálózat többi részén az áramokat:</p>
+<div class="box law" data-title="Egyenlő potenciálú (ekvipotenciális) pontok">
+  <ul>
+    <li>Két egyenlő potenciálú pont <strong>összeköthető</strong> egy vezetékkel (azon sem folyna áram).</li>
+    <li>Két egyenlő potenciálú pont közötti ellenállás <strong>elhagyható</strong> (azon sem folyik áram).</li>
+  </ul>
+</div>
+<p>Hogy mely pontok potenciálja egyenlő, azt gyakran számolás nélkül, a hálózat szimmetriájából látjuk. Kössük az $A$ pontot $U$, a $B$ pontot $0$ potenciálra.</p>
+<ul>
+  <li>Ha a hálózatnak van olyan tükrözése vagy forgatása, amely $A$-t és $B$-t a helyén hagyja, akkor az egymásba vitt pontok potenciálja egyenlő.</li>
+  <li>Ha egy tükrözés $A$-t és $B$-t felcseréli, akkor a tükörképpontok potenciáljának összege $U$; a tükörsíkon fekvő pontoké tehát éppen $U/2$. Indoklás: a tükrözött hálózat ugyanaz, csak $A$ és $B$ szerepe cserélődik. Amennyivel egy $P$ pont potenciálja $A$-é alatt van ($U - \varphi_P$), annyival van a $P'$ tükörképé $B$-é fölött, tehát $\varphi_{P'} = U - \varphi_P$.</li>
+</ul>
+<p>Az <a href="../L2/L2-elek-04-egyenaramu-halozatok.html">L2-es ellenálláskockában</a> a testátló két végpontja között az első szabályt használtuk. A testátló körüli $120^\circ$-os forgatás $A$-t és $B$-t helyben hagyja, az $A$ melletti három csúcsot pedig egymásba viszi: ezek egyenrangúak. Ha $A$-ba $I$ áram folyik be, mindhárom $A$-ból induló élen $I/3$ folyik; ezek mindegyike két egyenlő részre ágazik (egy tükrözés miatt), így a középső hat élen $I/6$, végül a $B$-be futó három élen ismét $I/3$. Az $A \to B$ út bármelyik három élén</p>
+$$U = \left(\frac{R}{3} + \frac{R}{6} + \frac{R}{3}\right) I = \frac56 R\,I,\qquad R_{AB} = \frac56 R.$$
+<p>Nézzük a kocka másik két esetét is!</p>
+
+<figure class="fig" id="f-kocka"><figcaption>2. ábra. Ellenálláskocka: mind a 12 él $R$ ellenállású. A csúcsok mellett a potenciál $U$ egységben ($\varphi_A = U$, $\varphi_B = 0$); az azonos színű csúcsok potenciálja egyenlő. A szaggatott éleken (ha vannak) nem folyik áram; a halványabb élek és csúcsok hátul vannak. Az „él” állásban a csúcsok betűjele is látszik (az alábbi levezetéshez). Válaszd ki, melyik két csúcs között mérünk!</figcaption></figure>
+<script>
+Fig.make('#f-kocka', { x: [-2.75, 2.75], y: [-2.75, 2.45], width: 400, alt: 'Ellenálláskocka a csúcsok potenciáljával él, lapátló és testátló esetén',
+  params: { k: { min: 0, max: 2, value: 1, step: 1, label: '\\text{eset}', format: v => ['él', 'lapátló', 'testátló'][v] } } }, (f, p) => {
+  const v = f.view3({ yaw: 25, pitch: 18, scale: 2.6 });
+  const Vs = [], idx = {};
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) for (let k = 0; k < 2; k++) { idx[i + '' + j + k] = Vs.length; Vs.push([i, j, k]); }
+  const E = [];
+  Vs.forEach((a, m) => Vs.forEach((b, n) => { if (m < n && Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) === 1) E.push([m, n]); }));
+  const A = idx['100'], B = idx[['110', '010', '011'][p.k]];
+  // csomóponti egyenletek: φ_A = 1, φ_B = 0
+  const free = Vs.map((_, m) => m).filter(m => m !== A && m !== B);
+  const M = free.map(() => free.map(() => 0)), rhs = free.map(() => 0);
+  E.forEach(([m, n]) => [[m, n], [n, m]].forEach(([a, b]) => {
+    const ia = free.indexOf(a); if (ia < 0) return;
+    M[ia][ia] += 1; const ib = free.indexOf(b);
+    if (ib >= 0) M[ia][ib] -= 1; else rhs[ia] += (b === A ? 1 : 0);
+  }));
+  const sol = HM.solve(M, rhs), phi = Vs.map((_, m) => m === A ? 1 : m === B ? 0 : sol[free.indexOf(m)]);
+  const W = q => [q[0] - 0.5, q[1] - 0.5, q[2] - 0.5];
+  const back = idx['000'];   // a néző felől legtávolabbi (hátsó) csúcs: élei halványabbak
+  E.forEach(([m, n]) => {
+    const z = Math.abs(phi[m] - phi[n]) < 1e-9, bk = m === back || n === back;
+    v.line(W(Vs[m]), W(Vs[n]), z ? { color: 'muted', width: 1.6, dash: '6 4', opacity: bk ? 0.6 : 1 } : { width: bk ? 1.4 : 2, opacity: bk ? 0.55 : 1 });
+  });
+  const LET = { '000': 'C', '101': 'D', '010': "C'", '111': "D'", '001': 'E', '011': "E'" };
+  const lv = [...new Set(phi.map(x => Math.round(x * 1e6)))].sort((a, b) => b - a);
+  const pal = { 4: ['red', 'orange', 'teal', 'blue'], 5: ['red', 'orange', 'green', 'teal', 'blue'], 6: ['red', 'orange', 'brown', 'purple', 'teal', 'blue'] }[lv.length];
+  const O = v.P([0, 0, 0]);
+  Vs.forEach((q, m) => {
+    const P = v.P(W(q)), col = pal[lv.indexOf(Math.round(phi[m] * 1e6))];
+    f.point(P, { r: m === back ? 4 : 5.5, color: col, opacity: m === back ? 0.7 : 1 });
+    const d = Fig.V.norm(Fig.V.sub(P, O));
+    const lab = m === A ? 'A' : m === B ? 'B' : p.k === 0 ? LET[q.join('')] + '\\,(' + HM.slash(phi[m]) + ')' : HM.slash(phi[m]);
+    const inner = (q[0] === 0 && q[1] === 0 && q[2] === 0) || (q[0] === 1 && q[1] === 1 && q[2] === 1);
+    f.text(P, lab, { anchor: inner ? (q[2] ? 'se' : 'nw') : d, offset: 9, color: col, size: m === A || m === B ? 17 : 15, bg: inner });
+  });
+  const IA = E.reduce((s, [m, n]) => s + (m === A ? phi[A] - phi[n] : n === A ? phi[A] - phi[m] : 0), 0);
+  f.text([0, -2.45], 'R_{AB} = ' + HM.frac(1 / IA).replace('tfrac', 'dfrac') + '\\,R', { anchor: 'c', size: 16 });
+});
+</script>
+
+<div class="box example" data-title="Lapátló: csak szimmetriával">
+  <p>Mekkora az eredő ellenállás a kocka egyik lapátlójának két végpontja között?</p>
+  <p><strong>Megoldás.</strong> Az $A$ és $B$ pontot összekötő lapátlóra merőleges, a kockát kettévágó sík felcseréli $A$-t és $B$-t (2. ábra, „lapátló” állás). Ebben a síkban négy csúcs fekszik – ezek potenciálja $U/2$. Közülük két pár éllel is össze van kötve: ezen a két élen nem folyik áram, elhagyhatjuk őket. A maradék hálózat három párhuzamos útra esik szét:</p>
+  <ul>
+    <li>két út $A$-tól egy $U/2$-es csúcson át $B$-ig: $2R$ és $2R$;</li>
+    <li>a harmadik $A$-tól a szemközti lap felé: $R$, majd két párhuzamos él egy-egy $U/2$-es csúcsig ($R/2$) – ezeket a csúcsokat összeköthetjük –, onnan ismét két párhuzamos él ($R/2$), végül $R$ a $B$-ig: összesen $3R$.</li>
+  </ul>
+  $$\begin{aligned} \frac{1}{R_{AB}} &amp;= \frac{1}{2R} + \frac{1}{2R} + \frac{1}{3R} = \frac{4}{3R},\\ R_{AB} &amp;= \frac34 R. \end{aligned}$$
+</div>
+
+<div class="box proof" data-title="Egy él két végpontja között">
+  <p>Itt mindkét fajta szimmetriát használjuk (a betűk a 2. ábra „él” állásában láthatók). Legyen $AB$ a vizsgált él; $A$ másik két szomszédja $C$ és $D$, $B$ másik két szomszédja $C'$ és $D'$ (a $CC'$ és a $DD'$ él párhuzamos $AB$-vel), a maradék két csúcs $E$ és $E'$ – az $EE'$ él az $AB$-vel szemközti él ($E$ a $C$ és $D$, $E'$ a $C'$ és $D'$ szomszédja).</p>
+  <p>Folyjon be $I$ áram $A$-ba. Az $AB$ élen $I_1$ folyik; az $AC$ és $AD$ élen ugyanannyi, $I_2$, mert az $A$-t, $B$-t, $E$-t és $E'$-t tartalmazó átlós sík $C$-t és $D$-t egymásba tükrözi. $C$-ből $I_3$ megy $C'$-be és $I_4$ az $E$-be; az $E$-be $D$-ből is $I_4$ jön, így az $EE'$ élen $2I_4$ folyik. Az $A$-t és $B$-t felcserélő tükrözés miatt a $B$ felőli oldalon minden tükörképesen ugyanígy folyik. A csomópontokra $I = I_1 + 2I_2$ és $I_2 = I_3 + I_4$.</p>
+  <p>Két huroktörvény: $A$-ból $B$-be és $C$-ből $C'$-be két-két úton ugyanakkora a feszültség:</p>
+  $$\begin{aligned} I_1 R &amp;= I_2 R + I_3 R + I_2 R,\\ I_3 R &amp;= I_4 R + 2I_4 R + I_4 R, \end{aligned}$$
+  <p>azaz $I_1 = 2I_2 + I_3$ és $I_3 = 4I_4$. (Az első sor jobb oldala az $A \to C \to C' \to B$ út, a második soré a $C \to E \to E' \to C'$ út.) Ebből $I_2 = 5I_4$, $I_1 = 14I_4$, $I = 24I_4$, és</p>
+  $$R_{AB} = \frac{U_{AB}}{I} = \frac{I_1 R}{I} = \frac{14}{24}R = \frac{7}{12}R.$$
+</div>
+<p>A három eredmény sorrendje szemléletes: minél távolabb van egymástól a két csúcs, annál nagyobb az ellenállás, $\tfrac{7}{12}R \lt \tfrac34 R \lt \tfrac56 R$ – de mind kisebb $R$-nél: bár a lap- és testátló végpontjai között a legrövidebb út is $2R$, illetve $3R$, sok ilyen út kapcsolódik párhuzamosan (az $A$-ból induló három él együtt már csak $R/3$).</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A mérőműszer is a hálózat része</h2>
+<h3>Méréshatár-bővítés röviden</h3>
+<p>Az <a href="../L2/L2-elek-04-egyenaramu-halozatok.html">L2-ben</a> láttuk: egy $R_b$ belső ellenállású alapműszer méréshatárát $n$-szeresére a műszerrel párhuzamos <strong>sönttel</strong> ($R_s = R_b/(n-1)$, ampermérő), illetve sorosan kötött <strong>előtét-ellenállással</strong> ($R_\text{elő} = (n-1)R_b$, voltmérő) bővítjük. Az ampermérő eredő ellenállását $R_A$-val, a voltmérőét $R_V$-vel jelöljük. Az ideális ampermérőre $R_A = 0$, az ideális voltmérőre $R_V = \infty$.</p>
+<p>A mutatós voltmérőkre gyakran ráírják, hány ohm jut egy voltra, például $20\unit{k\Omega/V}$. Ez a teljes kitéréshez tartozó áram reciproka ($1/(50\unit{\mu A})$), és a voltmérő ellenállása a méréshatártól függ: a $10\unit{V}$-os állásban $R_V = 10\unit{V}\cdot 20\unit{k\Omega/V} = 200\unit{k\Omega}$. A digitális multiméterek ellenállása méréshatártól függetlenül általában $10\unit{M\Omega}$.</p>
+
+<h3>A voltmérő terhelő hatása</h3>
+<p>A voltmérőt párhuzamosan kötjük a mért szakasszal, így a szakasz ellenállása helyett a kettő eredője, $R\,R_V/(R + R_V)$ kerül a hálózatba – ez mindig kisebb $R$-nél. A mért feszültség tehát kisebb, mint műszer nélkül volna.</p>
+
+<figure class="fig" id="f-terheles"><figcaption>3. ábra. Feszültségosztó két $100\unit{k\Omega}$-os ellenállásból, $U = 12\unit{V}$-os ideális telepről; az alsó ellenállás feszültségét $R_V$ ellenállású voltmérővel mérjük. Műszer nélkül $6\unit{V}$ volna. Állítsd a voltmérő ellenállását!</figcaption></figure>
+<script>
+const RVL = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];   // kΩ
+Fig.make('#f-terheles', { x: [-2.0, 14.0], y: [0.2, 5.8], width: 520, alt: 'Feszültségosztó voltmérővel; a csúszkával a voltmérő ellenállása állítható',
+  params: { k: { min: 0, max: 9, value: 4, step: 1, label: 'R_V', format: v => RVL[v] >= 1000 ? Fig.huText(RVL[v] / 1000) + ' MΩ' : RVL[v] + ' kΩ' } } }, (f, p) => {
+  const RV = RVL[p.k], R = 100, par = R * RV / (R + RV), U = 12 * par / (R + par);
+  const yt = 5, ym = 3, yb = 1;
+  f.battery([1, yt], [1, yb], { label: 'U = 12\\,\\mathrm{V}', labelAt: 'w', labelOffset: 18 });
+  f.wire([[1, yt], [5, yt]]); f.wire([[1, yb], [8, yb]]);
+  f.resistor([5, yt], [5, ym], { label: '100\\,\\mathrm{k\\Omega}', labelAt: 'w' });
+  f.resistor([5, ym], [5, yb], { label: '100\\,\\mathrm{k\\Omega}', labelAt: 'w' });
+  f.wire([[5, ym], [8, ym]]);
+  f.meter([8, ym], [8, yb], 'V', { label: 'R_V', labelAt: 'e', labelOffset: 20 });
+  f.node([5, ym]); f.node([5, yb]);
+  const d = 100 * (U / 6 - 1);
+  f.text([9.9, 4.9], 'U_\\text{mért} = ' + Fig.hu(U, 2) + '\\,\\mathrm{V}', { anchor: 'e', offset: 0, color: 'red' });
+  f.text([9.9, 4.15], 'U_\\text{valódi} = 6{,}00\\,\\mathrm{V}', { anchor: 'e', offset: 0 });
+  f.text([9.9, 3.4], '\\text{eltérés: }' + Fig.hu(d, Math.abs(d) < 1 ? 2 : 1) + '\\,\\%', { anchor: 'e', offset: 0, color: 'red' });
+});
+</script>
+
+<div class="box example" data-title="Mutatós és digitális voltmérő">
+  <p>A 3. ábra osztóján mit mutat a $10\unit{V}$-os állásba kapcsolt $20\unit{k\Omega/V}$-os mutatós műszer, és mit a $10\unit{M\Omega}$-os digitális?</p>
+  <p><strong>Megoldás.</strong> A mutatós műszer ellenállása $200\unit{k\Omega}$. Az alsó ellenállás és a voltmérő eredője $100\cdot 200/300 \approx 66{,}7\unit{k\Omega}$, így a feszültségosztó szabálya szerint</p>
+  $$U_\text{mért} = 12\unit{V}\cdot\frac{66{,}7}{100 + 66{,}7} = 4{,}8\unit{V}.$$
+  <p>A digitális műszerrel az eredő $100\cdot 10\,000/10\,100 \approx 99{,}0\unit{k\Omega}$, és $U_\text{mért} \approx 5{,}97\unit{V}$. A bevezető két mérése tehát mindkettő helyes leolvasás volt.</p>
+</div>
+<p>Két egyenlő $R$ ellenállásból álló osztóra a fenti számolás általánosan $U_\text{mért} = U_\text{valódi}/(1 + R/(2R_V))$ eredményt ad. Jelöljük $x = R/(2R_V)$-vel; a relatív eltérés $U_\text{mért}/U_\text{valódi} - 1 = 1/(1 + x) - 1 = -x/(1 + x)$. Ha $R_V \gg R$, akkor $x \ll 1$, a nevező $\approx 1$, így a relatív eltérés kb. $-x = -R/(2R_V)$, ahol $R/2$ éppen a két mérési pont közötti eredő ellenállás, ha a telepet egy vezetékkel helyettesítjük. A szabály általában is igaz: <strong>a voltmérő akkor nem torzít, ha $R_V$ sokkal nagyobb annál az ellenállásnál, amelyet a hálózat a két mérési pont között mutat.</strong> (Ennek általános indoklása a későbbi <a href="../L4/L4-elek-03-halozatok-tranziensek.html">versenyszintű hálózatok</a> leckéjében jön.) Ugyanígy az ampermérő akkor nem torzít, ha $R_A$ sokkal kisebb a körben lévő ellenállásoknál.</p>
+
+<h3>Ellenállásmérés árammal és feszültséggel</h3>
+<p>Egy ismeretlen $R$ ellenállást úgy is mérhetünk, hogy egyszerre mérjük a rajta eső feszültséget és a rajta átfolyó áramot, és vesszük a hányadosukat: $R_m = U_m/I_m$. A két műszert kétféleképpen köthetjük be, és egyik kapcsolás sem tökéletes.</p>
+
+<figure class="fig" id="f-fhelyes"><figcaption>4. ábra. Feszültséghelyes kapcsolás: a voltmérő pontosan az $R$ feszültségét méri, az ampermérőn viszont a voltmérő árama is átfolyik.</figcaption></figure>
+<script>
+Fig.make('#f-fhelyes', { x: [-1.6, 9.8], y: [0.25, 5.0], width: 380, alt: 'Feszültséghelyes kapcsolás: voltmérő közvetlenül az ellenálláson, előtte ampermérő' }, f => {
+  const yt = 4, yb = 1;
+  f.battery([0.6, yt], [0.6, yb], { label: '\\varepsilon', labelAt: 'w', labelOffset: 18 });
+  f.meter([0.6, yt], [5, yt], 'A', { label: 'R_A', labelAt: 'n', labelOffset: 20 });
+  f.wire([[5, yt], [8.4, yt]]); f.wire([[0.6, yb], [8.4, yb]]);
+  f.meter([5, yt], [5, yb], 'V', { label: 'R_V', labelAt: 'w', labelOffset: 20 });
+  f.resistor([8.4, yt], [8.4, yb], { label: 'R', labelAt: 'e' });
+  f.node([5, yt]); f.node([5, yb]);
+});
+</script>
+<figure class="fig" id="f-ahelyes"><figcaption>5. ábra. Áramhelyes kapcsolás: az ampermérő pontosan az $R$ áramát méri, a voltmérő viszont az ampermérő feszültségét is méri.</figcaption></figure>
+<script>
+Fig.make('#f-ahelyes', { x: [-1.6, 9.8], y: [0.25, 5.0], width: 380, alt: 'Áramhelyes kapcsolás: a voltmérő az ampermérő és az ellenállás soros kapcsolásán mér' }, f => {
+  const yt = 4, yb = 1;
+  f.battery([0.6, yt], [0.6, yb], { label: '\\varepsilon', labelAt: 'w', labelOffset: 18 });
+  f.wire([[0.6, yt], [3, yt]]); f.wire([[0.6, yb], [8.4, yb]]);
+  f.meter([3, yt], [3, yb], 'V', { label: 'R_V', labelAt: 'w', labelOffset: 20 });
+  f.meter([3, yt], [8.4, yt], 'A', { label: 'R_A', labelAt: 'n', labelOffset: 20 });
+  f.resistor([8.4, yt], [8.4, yb], { label: 'R', labelAt: 'e' });
+  f.node([3, yt]); f.node([3, yb]);
+});
+</script>
+<p>A <strong>feszültséghelyes</strong> kapcsolásban (4. ábra) a műszerek $R$ és $R_V$ párhuzamos eredőjét mérik; az <strong>áramhelyes</strong> kapcsolásban (5. ábra) $R$ és $R_A$ soros eredőjét:</p>
+$$\begin{aligned} \text{feszültséghelyes:}\quad R_m &= \frac{R\,R_V}{R + R_V} \lt R,\\ \text{áramhelyes:}\quad R_m &= R + R_A \gt R. \end{aligned}$$
+<p>A relatív eltérés $\delta = (R_m - R)/R$ – ez <a href="../L2/L2-meres-01-meresi-hibak.html">rendszeres hiba</a>, ismételt méréssel nem csökken, de kiszámolható és korrigálható:</p>
+$$\delta_\text{fesz} = -\frac{R}{R + R_V} \approx -\frac{R}{R_V},\qquad \delta_\text{áram} = +\frac{R_A}{R}.$$
+<p>Az első kis $R$-nél kicsi, a második nagy $R$-nél. A két eltérés nagysága (a közelítő alakkal) ott egyenlő, ahol $R/R_V \approx R_A/R$, azaz $R \approx \sqrt{R_A R_V}$.</p>
+
+<figure class="fig" id="f-hiba" data-states='[{"lg":2}]'><figcaption>6. ábra. A két kapcsolás relatív eltérésének nagysága $R_A = 0{,}5\unit{\Omega}$-os ampermérővel és $R_V = 20\unit{k\Omega}$-os voltmérővel, mindkét tengelyen logaritmikus skálán. Log-log ábrán a két görbe nagyrészt egyenes (meredekségük $+1$ és $-1$), és $R \approx \sqrt{R_A R_V} = 100\unit{\Omega}$-nál metszik egymást. Állítsd a mért ellenállást!</figcaption></figure>
+<script>
+Fig.make('#f-hiba', { x: [-2.35, 7.75], y: [-5.75, 2.25], width: 540, height: 360, alt: 'A feszültséghelyes és az áramhelyes kapcsolás relatív hibája az ellenállás függvényében log-log ábrán',
+  params: { lg: { min: -1, max: 6, value: 1, step: 0.1, label: 'R', format: v => { const R = Math.pow(10, v); return R >= 1e6 ? Fig.huText(R / 1e6, 1) + ' MΩ' : R >= 1e3 ? Fig.huText(R / 1e3, R >= 1e4 ? 0 : 1) + ' kΩ' : Fig.huText(R, R >= 10 ? 0 : (R >= 1 ? 1 : 2)) + ' Ω'; } } } }, (f, p) => {
+  const RA = 0.5, RV = 2e4;
+  const pct = v => { const x = Math.pow(10, v + 2); return Fig.hu(x, Math.max(0, -Math.round(v + 2))) + '\\,\\%'; };
+  f.axes({ origin: [-1, -5], xticks: [-1, 0, 1, 2, 3, 4, 5, 6], yticks: [-5, -4, -3, -2, -1, 0], zeroTick: true, originLabel: false, grid: true,
+    xtickFormat: v => '10^{' + (v < 0 ? '{-}' + (-v) : v) + '}', ytickFormat: pct, xlabel: 'R\\,(\\Omega)', xlabelAt: 'end', ylabel: '|\\delta|',
+    xrange: [-1, 6.75], yrange: [-5, 1.35] });
+  const dF = l => Math.log10(Math.pow(10, l) / (Math.pow(10, l) + RV)), dA = l => Math.log10(RA / Math.pow(10, l));
+  f.plot(dF, { domain: [-0.699, 6], color: 'blue', width: 2.4 });
+  f.plot(dA, { domain: [-1, 4.699], color: 'red', width: 2.4 });
+  f.text([4.9, -0.1], '\\text{feszültséghelyes}', { anchor: 'nw', color: 'blue', offset: 4, size: 14, bg: true });
+  f.text([0.05, 0.2], '\\text{áramhelyes}', { anchor: 'e', color: 'red', offset: 4, size: 14, bg: true });
+  const l = p.lg;
+  f.line([l, -5], [l, Math.min(1.05, Math.max(dF(l), dA(l)))], { color: 'muted', dash: true, width: 1.2 });
+  if (dF(l) >= -5) f.point([l, dF(l)], { color: 'blue', r: 4.5 });
+  if (dA(l) >= -5) f.point([l, dA(l)], { color: 'red', r: 4.5 });
+  const R = Math.pow(10, l), eF = 100 * R / (R + RV), eA = 100 * RA / R;
+  const fm = v => { const t = Number(v.toPrecision(2)); return Fig.hu(t, Math.max(0, 1 - Math.floor(Math.log10(t)))); };
+  f.text([-0.2, 1.95], '\\delta_\\text{fesz} = {-}' + fm(eF) + '\\,\\%', { anchor: 'e', color: 'blue', offset: 0, size: 14 });
+  f.text([3.3, 1.95], '\\delta_\\text{áram} = +' + fm(eA) + '\\,\\%', { anchor: 'e', color: 'red', offset: 0, size: 14 });
+});
+</script>
+
+<div class="box warn">
+  <p>„A pontosabb műszer mindig pontosabb mérést ad.” A kapcsolás hibája a műszerek ellenállásából ered, nem a skála pontosságából. Egy $5\unit{k\Omega}$-os ellenállás feszültséghelyes kapcsolásban a 6. ábra műszereivel $4\unit{k\Omega}$-nak látszik ($-20\%$), áramhelyesben $5000{,}5\unit{\Omega}$-nak. Kis ellenállást feszültséghelyes, nagyot áramhelyes kapcsolásban mérünk.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Ideális generátorok és az ohmmérő</h2>
+<h3>Feszültséggenerátor és áramgenerátor</h3>
+<p>A valódi telep kapocsfeszültsége $U_k = \varepsilon - I r$: a terhelő áram növelésével lineárisan csökken. Két határeset fontos modell:</p>
+<ul>
+  <li>Az <strong>ideális feszültséggenerátor</strong> ($r = 0$) kapocsfeszültsége bármekkora áramnál $\varepsilon$. Jó közelítés, ha a külső ellenállás $R \gg r$ – ilyen az autóakkumulátor egy izzó számára.</li>
+  <li>Az <strong>ideális áramgenerátor</strong> bármekkora külső ellenálláson ugyanazt az $I_0$ áramot hajtja át; a kapocsfeszültsége ehhez igazodik: $U = I_0 R$. Jó közelítés egy nagy $\varepsilon$-ú és nagy $r$ belső ellenállású forrás, ha $R \ll r$: ekkor $I = \varepsilon/(R + r) \approx \varepsilon/r$, szinte független $R$-től.</li>
+</ul>
+
+<figure class="fig" id="f-gen"><figcaption>7. ábra. Áramforrások U–I jelleggörbéje: az ideális feszültséggenerátoré vízszintes, a valódi telepé $-r$ meredekségű egyenes, az ideális áramgenerátoré függőleges. A jobb oldali kis rajz az áramgenerátor rajzjele: körben nyíl, a nyíl az áram iránya.</figcaption></figure>
+<script>
+Fig.make('#f-gen', { x: [-1.0, 10.6], y: [-1.0, 6.4], width: 520, alt: 'Ideális feszültséggenerátor, valódi telep és ideális áramgenerátor U–I grafikonja' }, f => {
+  f.axes({ xticks: [], yticks: [], xlabel: 'I', xlabelAt: 'end', ylabel: 'U_k', xrange: [-0.2, 7.2], yrange: [-0.2, 5.9] });
+  f.plot(x => 4.2, { domain: [0, 6.8], color: 'blue', width: 2.4 });
+  f.plot(x => 4.2 - 1.0 * x, { domain: [0, 4.2], color: 'green', width: 2.4 });
+  f.line([5.2, 0], [5.2, 5.5], { color: 'red', width: 2.4 });
+  f.text([0, 4.2], '\\varepsilon', { anchor: 'w', offset: 8, color: 'blue' });
+  f.text([4.2, 0], 'I_\\text{rz}', { anchor: 's', offset: 8, color: 'green' });
+  f.text([5.2, 0], 'I_0', { anchor: 's', offset: 8, color: 'red' });
+  f.text([2.45, 4.2], '\\text{ideális feszültséggenerátor}', { anchor: 'n', offset: 6, color: 'blue', size: 15 });
+  f.text([1.55, 2.65], '\\text{valódi telep}', { anchor: 'ne', offset: 4, color: 'green', size: 15 });
+  f.text([5.2, 1.45], '\\text{ideális}', { anchor: 'e', offset: 6, color: 'red', size: 15 });
+  f.text([5.2, 1.0], '\\text{áramgenerátor}', { anchor: 'e', offset: 6, color: 'red', size: 15 });
+  HM.isrc(f, [9.4, 2.2], [9.4, 5.0], { label: 'I_0', labelAt: 'w' });
+  f.point([9.4, 2.2], { r: 3.5, hollow: true }); f.point([9.4, 5.0], { r: 3.5, hollow: true });
+});
+</script>
+<p>A modellek a feladatmegoldásban hasznosak: ideális feszültséggenerátor helyén a feszültség, ideális áramgenerátor helyén az áram ismert. (Áramgenerátort tartalmazó hálózattal a későbbi <a href="../L4/L4-elek-03-halozatok-tranziensek.html">versenyszintű leckében</a> foglalkozunk.)</p>
+
+<h3>A mutatós ohmmérő</h3>
+<p>A multiméter ohmmérő állásában a műszer belsejében egy telep van, sorosan egy szabályozható $R_0$ ellenállással és egy $I_m$ végkitérésű árammérővel (8. ábra). A mérendő $R_x$-et a két mérőzsinór közé kötjük.</p>
+
+<figure class="fig" id="f-ohmkor"><figcaption>8. ábra. A mutatós ohmmérő kapcsolása: $\varepsilon$ elektromotoros erejű belső telep, $R_0$ nullázó ellenállás és $I_m$ végkitérésű árammérő. Az $R_x$ mérendő ellenállást a két kivezetés közé kötjük.</figcaption></figure>
+<script>
+Fig.make('#f-ohmkor', { x: [-1.8, 11.2], y: [0.2, 5.6], width: 440, alt: 'Ohmmérő belső kapcsolása: telep, nullázó ellenállás, árammérő és a mérendő ellenállás' }, f => {
+  const yt = 4.3, yb = 1;
+  f.rect([-0.4, 0.5], 7.6, 4.5, { dash: '6 4', color: 'muted', width: 1.3, fill: 'gray', fillOpacity: 0.06 });
+  f.text([3.4, 5.0], '\\text{ohmmérő}', { anchor: 'n', color: 'muted', offset: 4, size: 14 });
+  f.battery([0.6, yt], [0.6, yb], { label: '\\varepsilon', labelAt: 'e', labelOffset: 18 });
+  f.resistor([0.6, yt], [4.0, yt], { label: 'R_0', labelAt: 's', labelOffset: 16 });
+  f.arrow([1.8, 3.8], [3.0, 4.95], { width: 1.5, head: 8 });
+  f.meter([4.0, yt], [7.2, yt], '\\mu A', { label: 'I_m', labelAt: 's', labelOffset: 20 });
+  f.wire([[0.6, yb], [7.2, yb]]);
+  f.point([7.2, yt], { r: 3.5, hollow: true }); f.point([7.2, yb], { r: 3.5, hollow: true });
+  f.wire([[7.2, yt], [9.4, yt]]); f.wire([[7.2, yb], [9.4, yb]]);
+  f.resistor([9.4, yt], [9.4, yb], { label: 'R_x', labelAt: 'e', color: 'red', labelColor: 'red' });
+});
+</script>
+<p><strong>Nullázás:</strong> a két mérőzsinórt összeérintjük ($R_x = 0$), és $R_0$-t addig állítjuk, amíg a műszer végkitérést mutat. Ekkor a műszer teljes belső ellenállása (telep, $R_0$ és árammérő együtt) $R_b = \varepsilon/I_m$. Ha ezután $R_x$-et kötünk a kivezetések közé,</p>
+$$I = \frac{\varepsilon}{R_b + R_x},\qquad \frac{I}{I_m} = \frac{R_b}{R_b + R_x}.$$
+<p>A skála ezért <strong>fordított</strong>: $R_x = 0$ a végkitérésnél (jobbra) van, a szakadás ($R_x = \infty$) a nullánál (balra). És <strong>nemlineáris</strong>: a skála közepén $R_x = R_b$ áll (ez a műszer <em>középértéke</em>), a bal széle felé az értékek egyre sűrűsödnek. A középérték környékén lehet a legpontosabban leolvasni; ezért van az ohmmérőn több méréshatár, más-más $R_b$-vel.</p>
+
+<figure class="fig" id="f-skala" data-states='[{"R":15},{"R":0}]'><figcaption>9. ábra. Ohmmérő skálája $\varepsilon = 1{,}5\unit{V}$ és $I_m = 100\unit{\mu A}$ esetén, tehát $R_b = 15\unit{k\Omega}$. Külső skála: ellenállás ($\mathrm{k\Omega}$), belső skála: áram ($\mathrm{\mu A}$). A középen álló mutató $15\unit{k\Omega}$-ot jelent. Állítsd a mért ellenállást!</figcaption></figure>
+<script>
+Fig.make('#f-skala', { x: [-5.4, 5.4], y: [-1.75, 5.45], width: 440, alt: 'Ohmmérő fordított, nemlineáris skálája mutatóval',
+  params: { R: { min: 0, max: 100, value: 10, step: 1, label: 'R_x', unit: 'kΩ' } } }, (f, p) => {
+  const V = Fig.V, Rb = 15, ang = x => 150 - 120 * x, O = [0, 0];
+  f.arc(O, 4.0, 30, 150, { width: 2 });
+  f.arc(O, 3.55, 30, 150, { width: 1.2, color: 'muted' });
+  [0, 2, 5, 10, 15, 30, 50, 100, Infinity].forEach(R => {
+    const a = ang(isFinite(R) ? Rb / (Rb + R) : 0);
+    f.line(V.polar(4.0, a), V.polar(4.35, a), { width: 1.8 });
+    f.text(V.polar(4.4, a), isFinite(R) ? String(R) : '\\infty', { anchor: V.polar(1, a), offset: 4, size: 15 });
+  });
+  const x = Rb / (Rb + p.R), a = ang(x);
+  f.line(O, V.polar(4.25, a), { color: 'red', width: 2.2 });
+  // a belső (áram-) skála számai a mutató FÖLÉ kerülnek, háttérrel: így mindig olvashatók
+  [0, 20, 40, 60, 80, 100].forEach(I => {
+    const b = ang(I / 100);
+    f.line(V.polar(3.55, b), V.polar(3.3, b), { width: 1.4, color: 'muted' });
+    f.text(V.polar(3.2, b), String(I), { anchor: V.polar(-1, b), offset: 2, size: 13, color: 'muted', bg: true });
+  });
+  f.text([0, 4.95], '\\mathrm{k\\Omega}', { anchor: 'n', offset: 2, size: 14 });
+  f.text(V.polar(3.45, 17), '\\mu\\mathrm{A}', { anchor: 'c', size: 13, color: 'muted' });
+  f.point(O, { r: 5 });
+  f.text([0, -0.95], 'R_x = ' + p.R + '\\,\\mathrm{k\\Omega}\\ \\Rightarrow\\ I = ' + Fig.hu(100 * x, 1) + '\\,\\mathrm{\\mu A}', { anchor: 'c', size: 15 });
+});
+</script>
+
+<div class="box example" data-title="Leolvasás az ohmmérőről">
+  <p>A 9. ábra ohmmérője $40\unit{\mu A}$-t mutat. Mekkora a mért ellenállás? Hol áll a mutató egy $2R_b$-s ellenállásnál?</p>
+  <p><strong>Megoldás.</strong> Az $I/I_m = R_b/(R_b + R_x)$ összefüggést $R_x$-re rendezve</p>
+  $$\begin{aligned} R_x &amp;= R_b\left(\frac{I_m}{I} - 1\right)\\ &amp;= 15\unit{k\Omega}\cdot(2{,}5 - 1) = 22{,}5\unit{k\Omega}. \end{aligned}$$
+  <p>$R_x = 2R_b = 30\unit{k\Omega}$-nál $I/I_m = 1/3$: a mutató a skála harmadánál, $33{,}3\unit{\mu A}$-nél áll.</p>
+</div>
+<div class="box warn">
+  <p><strong>Ohmmérővel csak áramtalanított, kikapcsolt áramkörben mérünk</strong>, és a mért alkatrészt legalább egyik végén kiforrasztjuk: a hálózat többi része párhuzamosan kapcsolódna $R_x$-szel, a hálózat saját telepe pedig hamis kitérést okozna (vagy tönkretenné a műszert). Kézzel se fogjuk meg a két mérőcsúcsot: a testünk is párhuzamos ellenállás.</p>
+</div>
+
+<h3>A digitális ohmmérő: áramgenerátorral</h3>
+<p>A digitális multiméter másképp mér: egy belső <strong>áramgenerátor</strong> ismert $I_0$ áramot (például $1\unit{mA}$-t) hajt át $R_x$-en, és egy nagy ellenállású voltmérő méri a rajta eső feszültséget (10. ábra). Mivel $U = I_0 R_x$, a kijelzett érték egyenesen arányos az ellenállással – a skála lineáris, és nincs szükség nullázásra.</p>
+<figure class="fig" id="f-digohm"><figcaption>10. ábra. A digitális ohmmérő elve: az ideális áramgenerátor $I_0$ áramot hajt át $R_x$-en, a voltmérő $U = I_0 R_x$-et mér.</figcaption></figure>
+<script>
+Fig.make('#f-digohm', { x: [-2.2, 9.6], y: [0.3, 4.8], width: 380, alt: 'Áramgenerátor, mérendő ellenállás és voltmérő a digitális ohmmérőben' }, f => {
+  const yt = 4, yb = 1;
+  HM.isrc(f, [0.8, yb], [0.8, yt], { label: 'I_0', labelAt: 'w' });
+  f.wire([[0.8, yt], [8.2, yt]]); f.wire([[0.8, yb], [8.2, yb]]);
+  f.resistor([4.6, yt], [4.6, yb], { label: 'R_x', labelAt: 'e', color: 'red', labelColor: 'red' });
+  f.meter([8.2, yt], [8.2, yb], 'V', { label: 'U', labelAt: 'e', labelOffset: 20 });
+  f.node([4.6, yt]); f.node([4.6, yb]);
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Nullmódszerek: Wheatstone-híd és kompenzáció</h2>
+<p>A legpontosabb mérések nem műszerkitérést olvasnak le, hanem egy kiegyenlítést keresnek: addig állítunk egy ismert mennyiséget, amíg egy érzékeny műszer <em>nullát</em> mutat. Nullánál a műszeren nem folyik áram, így a belső ellenállása sem számít, és a skáláját sem kell pontosan ismerni.</p>
+
+<h3>A Wheatstone-híd</h3>
+<p>A hídban (11. ábra) két feszültségosztó van párhuzamosan kötve, a középpontjaik közé egy $G$ érzékeny, középállású árammérő (galvanométer) kerül. A galvanométer akkor mutat nullát, ha a $C$ és a $D$ pont potenciálja egyenlő. Ekkor $G$-n nem folyik áram, így $R_1$-en ugyanaz az $I_\text{f}$ áram folyik, mint $R_2$-n, $R_3$-on pedig ugyanaz az $I_\text{a}$, mint $R_4$-en. Mivel $\varphi_C = \varphi_D$, a bal oldali két ellenálláson és a jobb oldali kettőn is egyenlő a feszültség:</p>
+$$I_\text{f} R_1 = I_\text{a} R_3,\qquad I_\text{f} R_2 = I_\text{a} R_4.$$
+<p>A kettőt elosztva az áramok kiesnek. Megfordítva: ha az arány teljesül, a két feszültségosztó (galvanométer nélkül) ugyanazt a potenciált adja $C$-ben és $D$-ben, így a bekötött galvanométeren sem indul áram. (Ugyanezt egy <a href="../L2/L2-elek-04-egyenaramu-halozatok.html#f13">L2-es feladat</a> is megmutatta.) A híd tehát pontosan akkor kiegyenlített, ha</p>
+<div class="box law" data-title="A kiegyenlített híd feltétele">
+  $$\frac{R_1}{R_2} = \frac{R_3}{R_4}.$$
+  <p>A feltétel nem függ a telep feszültségétől és a galvanométer ellenállásától.</p>
+</div>
+
+<figure class="fig" id="f-hid" data-states='[{"Rx":200},{"Rx":201}]'><figcaption>11. ábra. Wheatstone-híd: $R_1 = R_3 = 100\unit{\Omega}$, $R_2 = 200\unit{\Omega}$, a galvanométer ellenállása $50\unit{\Omega}$, a telep $6\unit{V}$-os. Az ismeretlen $R_4 = R_x$. Kiegyenlített hídnál $R_x = R_2 R_3/R_1 = 200\unit{\Omega}$. Állítsd $R_x$-et, és figyeld a galvanométer mutatóját!</figcaption></figure>
+<script>
+Fig.make('#f-hid', { x: [-1.4, 11.4], y: [-2.45, 6.1], width: 440, alt: 'Wheatstone-híd galvanométerrel; a csúszkával az ismeretlen ellenállás állítható',
+  params: { Rx: { min: 150, max: 250, value: 210, step: 1, label: 'R_x', unit: 'Ω' } } }, (f, p) => {
+  const L = [1, 2.5], T = [5, 5], B = [5, 0], R = [9, 2.5];
+  const R1 = 100, R2 = 200, R3 = 100, R4 = p.Rx, RG = 50, U = 6;
+  const [t, b] = HM.solve([[1 / R1 + 1 / R2 + 1 / RG, -1 / RG], [-1 / RG, 1 / R3 + 1 / R4 + 1 / RG]], [U / R1, U / R3]);
+  const IG = (t - b) / RG * 1e6;   // μA, C → D irányban pozitív
+  f.resistor(L, T, { label: 'R_1', labelAt: 'nw', labelOffset: 16 });
+  f.resistor(T, R, { label: 'R_2', labelAt: 'ne', labelOffset: 16 });
+  f.resistor(L, B, { label: 'R_3', labelAt: 'sw', labelOffset: 16 });
+  f.resistor(B, R, { label: 'R_x', labelAt: 'se', labelOffset: 16, color: 'red', labelColor: 'red' });
+  f.meter(T, B, 'G', { needle: 50 * Math.tanh(IG / 60), r: 17 });   // érzékeny, nagy áramnál telítődő mutató
+  f.wire([L, [-0.4, 2.5], [-0.4, -1.4], [4.4, -1.4]]); f.wire([[5.6, -1.4], [10.4, -1.4], [10.4, 2.5], R]);
+  f.battery([4.4, -1.4], [5.6, -1.4], { label: '6\\,\\mathrm{V}', labelAt: 's', labelOffset: 16 });
+  [L, T, B, R].forEach(q => f.node(q));
+  f.text(T, 'C', { anchor: 'n', offset: 8 }); f.text(B, 'D', { anchor: 's', offset: 8 });
+  const a = Math.abs(IG);
+  f.text([9.6, 5.3], 'I_G = ' + (a < 0.5 ? '0' : Fig.hu(a, 0) + '\\,\\mathrm{\\mu A}'), { anchor: 'c', color: 'red', size: 15 });
+  if (a >= 0.5) f.text([9.6, 4.6], IG > 0 ? '(C \\to D)' : '(D \\to C)', { anchor: 'c', color: 'red', size: 14 });
+});
+</script>
+<p>A galvanométer már néhány mikroamperes áramot is jelez, ezért a kiegyenlítés éles: a 11. ábrán $R_x$-et $200\unit{\Omega}$-ról $201\unit{\Omega}$-ra állítva már kb. $36\unit{\mu A}$ folyik, és a mutató jól láthatóan kitér. (Az ábra galvanométere nagy áramnál végkitérésbe megy, mint a valódi műszer.) (A kiegyenlítetlen híd áramát hurokáramokkal számolhatjuk ki: három ablak, három egyenlet.)</p>
+
+<h3>Csúszóhuzalos híd</h3>
+<p>Az iskolai laborban a híd egyik ága helyén gyakran egy egyenletes, $L$ hosszú ellenálláshuzal van, amelyen a galvanométer csúszóérintkezője mozog (12. ábra). Mivel a <a href="../L2/L2-elek-04-egyenaramu-halozatok.html">huzal ellenállása</a> arányos a hosszal, a két huzaldarab ellenállásának aránya a hosszaik aránya. Ha az ismeretlen $R_x$ és az $\ell$ hosszú huzaldarab ugyanabba a csomópontba ($P$) fut, az ismert $R_N$ és az $L - \ell$ hosszú darab pedig a másikba ($Q$), akkor kiegyenlítéskor $R_x/R_N = \ell/(L - \ell)$, azaz</p>
+$$R_x = R_N\,\frac{\ell}{L - \ell}.$$
+<figure class="fig" id="f-csuszo" data-states='[{"l":10}]'><figcaption>12. ábra. Csúszóhuzalos híd: $R_x$ és az $\ell$ hosszú huzaldarab a $P$, $R_N$ és az $L - \ell$ hosszú darab a $Q$ csomópontba fut; a galvanométer a $D$ pont és a $C$ csúszka között van. Itt $R_N = 100\unit{\Omega}$, $L = 1\unit{m}$, a csúszka helyzetét $\Delta\ell = 1\unit{mm}$ bizonytalansággal olvassuk le. Állítsd a kiegyenlítés helyét: a kijelzés megmutatja, mekkora $R_x$-hez tartozik, és mekkora a mérés relatív hibája.</figcaption></figure>
+<script>
+Fig.make('#f-csuszo', { x: [-1.0, 11.0], y: [-2.1, 5.7], width: 460, alt: 'Csúszóhuzalos híd; a csúszkával a kiegyenlítés helye és vele a relatív hiba változik',
+  params: { l: { min: 5, max: 95, value: 50, step: 1, label: '\\ell', unit: 'cm' } } }, (f, p) => {
+  const yw = 1.2, yt = 4.4, x0 = 1, x1 = 9, xc = x0 + (x1 - x0) * p.l / 100, yb = -0.3;
+  f.wire([[x0, yw], [x0, yt]]); f.wire([[x1, yw], [x1, yt]]);
+  f.resistor([x0, yt], [5, yt], { label: 'R_x', labelAt: 'n', color: 'red', labelColor: 'red' });
+  f.resistor([5, yt], [x1, yt], { label: 'R_N', labelAt: 'n' });
+  f.node([5, yt]); f.text([5, yt], 'D', { anchor: 'ne', offset: 6 });
+  f.meter([5, yt], [5, 2.6], 'G', { needle: 0, r: 15 });
+  f.wire([[5, 2.6], [5, 2.3], [xc, 2.3], [xc, 2.2]]);
+  f.arrow([xc, 2.2], [xc, yw + 0.08], { width: 2, head: 9 });
+  f.text([xc, yw + 0.55], 'C', { anchor: p.l < 20 ? 'e' : p.l > 80 ? 'w' : xc > 5 ? 'e' : 'w', offset: 7 });
+  f.line([x0, yw], [x1, yw], { width: 4, color: 'brown' });
+  f.node([x0, yw]); f.node([x1, yw]);
+  f.text([x0, yw], 'P', { anchor: 'w', offset: 8 }); f.text([x1, yw], 'Q', { anchor: 'e', offset: 8 });
+  f.wire([[x0, yw], [x0, yb], [4.4, yb]]); f.wire([[5.6, yb], [x1, yb], [x1, yw]]);
+  f.battery([4.4, yb], [5.6, yb], {});
+  if (p.l >= 12) f.dim([x0, yw], [xc, yw], '\\ell', { offset: -0.5 });
+  if (p.l <= 88) f.dim([xc, yw], [x1, yw], 'L - \\ell', { offset: -0.5 });
+  const Rx = 100 * p.l / (100 - p.l), d = 1000 / (p.l * (100 - p.l));
+  f.text([5, -1.05], 'R_x = R_N\\,\\ell/(L - \\ell) = ' + Fig.hu(Rx, Rx < 10 ? 2 : Rx < 100 ? 1 : 0) + '\\,\\Omega', { anchor: 'c', size: 15 });
+  f.text([5, -1.75], '\\Delta R_x/R_x = ' + Fig.hu(d, 2) + '\\,\\%', { anchor: 'c', size: 15, color: 'red' });
+});
+</script>
+<p>Hol érdemes kiegyenlíteni? Ha a csúszka helyzetét $\Delta\ell$ bizonytalansággal olvassuk le, a hányados relatív hibája a számláló és a nevező relatív hibájának összege:</p>
+$$\frac{\Delta R_x}{R_x} = \frac{\Delta\ell}{\ell} + \frac{\Delta\ell}{L - \ell} = \frac{\Delta\ell\cdot L}{\ell\,(L - \ell)}.$$
+<p>A nevező, $\ell(L - \ell)$, lefelé nyíló parabola, csúcsa $\ell = L/2$-nél van: <strong>a hiba akkor a legkisebb, ha a híd a huzal közepén egyenlítődik ki</strong>, ezért $R_N$-t az $R_x$-hez közeli értékűre választjuk. $L = 1\unit{m}$ és $\Delta\ell = 1\unit{mm}$ mellett középen $0{,}4\%$, $\ell = 10\unit{cm}$-nél már $1{,}1\%$ a relatív hiba.</p>
+
+<h3>Kompenzációs mérés</h3>
+<p>Az elektromotoros erőt voltmérővel nem tudjuk pontosan megmérni: a voltmérő áramot vesz fel, így a telep $U_k = \varepsilon - I r$ kapocsfeszültségét mutatja. A <strong>kompenzációs mérésben</strong> (13. ábra) egy $\varepsilon_0$ segédtelep állandó áramot hajt át az $AB$ huzalon, amelyen így a feszültség egyenletesen oszlik el. A mérendő $\varepsilon_x$ telepet a pozitív pólusával az $A$ pont felé, egy galvanométeren át a $C$ csúszkához kötjük. Ha a galvanométer nullát mutat, az $\varepsilon_x$ telepen nem folyik áram, a belső ellenállásán nem esik feszültség, így</p>
+$$\varepsilon_x = U_{AC} \sim \ell_x.$$
+
+<figure class="fig" id="f-kompenz" data-states='[{"l":74.1}]'><figcaption>13. ábra. Kompenzációs mérés. Az $\varepsilon_0$ segédtelep (az $R_\text{sz}$ szabályozó ellenállással) áramot hajt át az egyenletes, $1\unit{m}$ hosszú $AB$ huzalon; itt $U_{AB} = 2{,}000\unit{V}$. A mérendő $\varepsilon_x = 1{,}482\unit{V}$-os telep a $G$ galvanométeren át a $C$ csúszkához csatlakozik; a két telep pozitív pólusa ($+$) az $A$ pont felé néz. Tologasd a csúszkát: nullánál $\varepsilon_x = U_{AC}$.</figcaption></figure>
+<script>
+Fig.make('#f-kompenz', { x: [-1.4, 11.4], y: [-1.75, 6.3], width: 460, alt: 'Kompenzációs mérés kapcsolása csúszóhuzallal, segédteleppel és galvanométerrel; a csúszkával a C érintkező helyzete állítható',
+  params: { l: { min: 40, max: 100, value: 60, step: 0.1, label: '\\ell_x', unit: 'cm', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const ya = 3, A = [1, ya], Bp = [10, ya], xc = 1 + 9 * p.l / 100, ex = 1.482, UAC = 0.02 * p.l, dU = UAC - ex;
+  f.battery([2.5, 5.2], [3.5, 5.2], { label: '\\varepsilon_0', labelAt: 'n', labelOffset: 18 });
+  f.text([2.62, 5.2], '+', { anchor: 'sw', offset: 6, size: 15 });
+  f.resistor([5.5, 5.2], [8.5, 5.2], { label: 'R_\\text{sz}', labelAt: 'n', labelOffset: 16 });
+  f.arrow([6.3, 4.6], [7.7, 5.8], { width: 1.5, head: 8 });
+  f.wire([[1, ya], [1, 5.2], [2.5, 5.2]]); f.wire([[3.5, 5.2], [5.5, 5.2]]); f.wire([[8.5, 5.2], [10, 5.2], [10, ya]]);
+  f.line(A, Bp, { width: 4, color: 'brown' });
+  f.node(A); f.node(Bp);
+  f.text(A, 'A', { anchor: 'nw', offset: 6 }); f.text(Bp, 'B', { anchor: 'ne', offset: 6 });
+  f.arrow([xc, 1.6], [xc, ya - 0.08], { width: 2, head: 9 });
+  f.text([xc, ya], 'C', { anchor: p.l > 92 ? 'se' : 'ne', offset: 7 });
+  f.wire([[1, ya], [1, 0.4], [1.8, 0.4]]);
+  f.battery([1.8, 0.4], [2.6, 0.4], { label: '\\varepsilon_x', labelAt: 's', labelOffset: 18, color: 'red', labelColor: 'red' });
+  f.text([1.92, 0.4], '+', { anchor: 'nw', offset: 6, size: 15, color: 'red' });
+  f.meter([2.8, 0.4], [4.2, 0.4], 'G', { needle: 50 * Math.tanh(dU / 0.04), r: 15 });
+  f.wire([[2.6, 0.4], [2.8, 0.4]]); f.wire([[4.2, 0.4], [xc, 0.4], [xc, 1.6]]);
+  f.dim(A, [xc, ya], '\\ell_x', { offset: 0.55 });
+  f.text([10.6, -0.35], 'U_{AC} = ' + Fig.hu(UAC, 3) + '\\,\\mathrm{V},\\ \\ \\varepsilon_x = 1{,}482\\,\\mathrm{V}', { anchor: 'w', offset: 0, size: 14 });
+  const z = Math.abs(dU) < 0.001;
+  f.text([10.6, -1.15], z ? 'I_G = 0,\\ \\ \\varepsilon_x = U_{AC}' : (dU > 0 ? 'U_{AC} \\gt \\varepsilon_x' : 'U_{AC} \\lt \\varepsilon_x') + ',\\ \\ G\\text{ kitér}', { anchor: 'w', offset: 0, size: 14, color: z ? 'green' : 'red' });
+});
+</script>
+<p>A huzal feszültségeloszlását egy ismert, nagyon stabil elektromotoros erejű <strong>normálelemmel</strong> ($\varepsilon_N$) kalibráljuk: vele $\ell_N$ hossznál kapunk nullát. Ugyanazzal a segédárammal</p>
+$$\frac{\varepsilon_x}{\varepsilon_N} = \frac{\ell_x}{\ell_N}.$$
+<p>A módszer csak akkor működik, ha a huzal teljes $U_{AB}$ feszültsége nagyobb $\varepsilon_x$-nél (különben a huzalon sehol sincs elég nagy feszültség). Ehhez legalább $\varepsilon_0 \gt \varepsilon_x$ kell, de ez még nem elég: $\varepsilon_0$ egy része az $R_\text{sz}$-en és a segédtelep belső ellenállásán esik, ezért $R_\text{sz}$-et ennek megfelelően állítjuk. Emellett a két telep azonos pólusa csatlakozzon az $A$ ponthoz.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Áramforrások kapcsolása és teljesítményillesztés</h2>
+<h3>Soros, párhuzamos és vegyes kapcsolás</h3>
+<p>Kössünk össze $\varepsilon$ elektromotoros erejű, $r$ belső ellenállású, egyforma telepeket!</p>
+<ul>
+  <li><strong>Sorosan</strong> $n$ darabot (az egyik pozitív pólusát a következő negatívjához): a huroktörvény szerint az elektromotoros erők és a belső ellenállások is összeadódnak: $\varepsilon_e = n\varepsilon$, $r_e = n r$. Fordítva bekötött telep elektromotoros ereje levonódik.</li>
+  <li><strong>Párhuzamosan</strong> $m$ darabot (azonos pólusokat összekötve): szimmetria miatt mindegyiken $I/m$ folyik, így $U_k = \varepsilon - r\cdot I/m$, azaz $\varepsilon_e = \varepsilon$, $r_e = r/m$. Az elektromotoros erő nem nő, de a telep „erősebb”: nagyobb áramot ad kisebb feszültségeséssel.</li>
+  <li><strong>Vegyesen</strong>: $m$ párhuzamos sor, mindegyikben $n$ soros telep (14. ábra): $\varepsilon_e = n\varepsilon$, $r_e = n r/m$.</li>
+</ul>
+<figure class="fig" id="f-telepek"><figcaption>14. ábra. Hat egyforma telep vegyes kapcsolásban: két párhuzamos sor, mindegyikben három soros telep ($n = 3$, $m = 2$). Eredőjük $\varepsilon_e = 3\varepsilon$, $r_e = 3r/2$.</figcaption></figure>
+<script>
+Fig.make('#f-telepek', { x: [-0.6, 11.0], y: [0.3, 5.3], width: 420, alt: 'Hat telep: két párhuzamos sor, soronként három soros telep, külső ellenállással' }, f => {
+  const rows = [4.4, 2.8], xL = 0.8, xR = 7.4;
+  rows.forEach(y => {
+    const xs = [2.2, 4.1, 6.0];
+    f.wire([[xL, y], [xs[0] - 0.5, y]]);
+    xs.forEach((x, i) => {
+      f.battery([x + 0.5, y], [x - 0.5, y], {});
+      if (i < 2) f.wire([[x + 0.5, y], [xs[i + 1] - 0.5, y]]);
+    });
+    f.wire([[xs[2] + 0.5, y], [xR, y]]);
+  });
+  f.text([2.2, 4.4], '\\varepsilon,\\ r', { anchor: 'n', offset: 18, size: 14 });
+  f.wire([[xL, rows[1]], [xL, rows[0]]]); f.wire([[xR, rows[1]], [xR, rows[0]]]);
+  f.node([xL, rows[0]]); f.node([xL, rows[1]]); f.node([xR, rows[0]]); f.node([xR, rows[1]]);
+  f.wire([[xR, rows[0]], [9.6, rows[0]]]);
+  f.resistor([9.6, rows[0]], [9.6, 0.9], { label: 'R', labelAt: 'e' });
+  f.wire([[9.6, 0.9], [xL, 0.9], [xL, rows[1]]]);
+  f.text([xR, rows[0]], '+', { anchor: 'ne', offset: 5 }); f.text([xL, rows[0]], '−', { anchor: 'nw', offset: 5 });
+});
+</script>
+<div class="box warn">
+  <p><strong>Csak egyforma telepeket köss párhuzamosan!</strong> Különböző elektromotoros erejű telepek között terhelés nélkül is áram kering: az erősebb tölti a gyengébbet (lásd az <a href="../L2/L2-elek-04-egyenaramu-halozatok.html#f15">L2-es feladatot</a>), ez fölöslegesen meríti és melegíti őket.</p>
+</div>
+
+<h3>Mikor a legnagyobb a hasznos teljesítmény?</h3>
+<p>Egy $\varepsilon$, $r$ adatú telepre $R$ külső ellenállást kötünk. Fejezzük ki a külső ellenállás teljesítményét az <em>áram</em> függvényében, mert abban egyszerű: $P = U_k I = (\varepsilon - rI)\,I$, vagyis</p>
+<div class="box law" data-title="A hasznos teljesítmény parabolája">
+  $$P(I) = \varepsilon I - r I^2 = \frac{\varepsilon^2}{4r} - r\left(I - \frac{\varepsilon}{2r}\right)^2.$$
+  <p>A teljesítmény $I^* = \varepsilon/(2r)$-nél a legnagyobb: $P_\text{max} = \dfrac{\varepsilon^2}{4r}$. Ekkor $U_k = \varepsilon/2$, és a külső ellenállás $R = U_k/I^* = r$ (<strong>teljesítményillesztés</strong>).</p>
+</div>
+<p>A második alakot <a href="../L2/L2-mat-03-masodfoku-fuggveny.html">teljes négyzetté alakítással</a> kaptuk: a kivont tag nem negatív, és csak $I = \varepsilon/(2r)$-nél nulla. A parabola zérushelyei az üresjárás ($I = 0$) és a rövidzár ($I = I_\text{rz} = \varepsilon/r$); a csúcs a kettő között félúton van. Az L2 nem kötelező versenyrésze ugyanezt a gondolatmenetet vázolta; most a két grafikonon is végigkövetjük.</p>
+
+<figure class="fig" id="f-PI" data-states='[{"R":2}]'><figcaption>15. ábra. A hasznos teljesítmény az áram függvényében ($\varepsilon = 6\unit{V}$, $r = 2\unit{\Omega}$, mint az L2-es telepnél): lefelé nyíló parabola, csúcsa $I = 1{,}5\unit{A}$-nél. A pont a beállított $R$-hez tartozó munkapont.</figcaption></figure>
+<script>
+Fig.make('#f-PI', { x: [-0.75, 3.95], y: [-0.85, 5.6], width: 460, height: 300, share: 'illeszt', alt: 'A hasznos teljesítmény parabolája az áram függvényében, a munkaponttal',
+  params: { R: { min: 0, max: 20, value: 6, step: 0.5, label: 'R', unit: 'Ω', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const e = 6, r = 2, I = e / (p.R + r), P = e * I - r * I * I;
+  f.axes({ xticks: 0.5, yticks: 1, grid: [0.25, 0.5], xlabel: 'I\\,(\\mathrm{A})', xlabelAt: 'end', ylabel: 'P\\,(\\mathrm{W})', xrange: [-0.1, 3.5], yrange: [-0.2, 5.3] });
+  f.plot(x => e * x - r * x * x, { domain: [0, 3], color: 'green', width: 2.4 });
+  f.line([1.5, 0], [1.5, 4.5], { color: 'muted', dash: true, width: 1.2 });
+  f.text([1.5, 4.5], 'P_\\text{max} = 4{,}5\\,\\mathrm{W}', { anchor: 'n', offset: 6, color: 'green', size: 14 });
+  f.line([I, 0], [I, P], { color: 'red', dash: '4 3', width: 1.2 });
+  f.point([I, P], { color: 'red', r: 5 });
+  f.text([3.7, 5.2], 'I = ' + HM.h(I) + '\\,\\mathrm{A},\\ P = ' + HM.h(P) + '\\,\\mathrm{W}', { anchor: 'w', offset: 0, color: 'red', size: 14 });
+});
+</script>
+<figure class="fig" id="f-PR"><figcaption>16. ábra. Ugyanez a külső ellenállás függvényében: $P(R) = \varepsilon^2 R/(R + r)^2$. A maximum $R = r = 2\unit{\Omega}$-nál van; a görbe nem szimmetrikus. A hatásfok $\eta = R/(R + r)$.</figcaption></figure>
+<script>
+Fig.make('#f-PR', { x: [-3.4, 24.0], y: [-0.85, 5.6], width: 460, height: 300, share: 'illeszt', alt: 'A hasznos teljesítmény a külső ellenállás függvényében, maximummal R = r-nél' }, (f, p) => {
+  const e = 6, r = 2, R = p.R, P = e * e * R / ((R + r) * (R + r));
+  f.axes({ xticks: 2, yticks: 1, grid: [1, 0.5], xlabel: 'R\\,(\\Omega)', xlabelAt: 'end', ylabel: 'P\\,(\\mathrm{W})', xrange: [-0.6, 21.2], yrange: [-0.2, 5.3] });
+  f.plot(x => e * e * x / ((x + r) * (x + r)), { domain: [0, 20], color: 'green', width: 2.4, samples: 300 });
+  f.line([2, 0], [2, 4.5], { color: 'muted', dash: true, width: 1.2 });
+  f.text([2, 4.5], 'R = r', { anchor: 'ne', offset: 5, color: 'green', size: 14 });
+  f.line([R, 0], [R, P], { color: 'red', dash: '4 3', width: 1.2 });
+  f.point([R, P], { color: 'red', r: 5 });
+  f.text([20.8, 5.2], 'P = ' + HM.h(P) + '\\,\\mathrm{W},\\ \\eta = ' + Fig.hu(100 * R / (R + r), 0) + '\\,\\%', { anchor: 'w', offset: 0, color: 'red', size: 14 });
+});
+</script>
+
+<div class="box example" data-title="Hogyan kössünk össze nyolc elemet?">
+  <p>Nyolc egyforma elemünk van, mindegyik $\varepsilon = 1{,}5\unit{V}$-os, $r = 0{,}5\unit{\Omega}$ belső ellenállású. Hogyan kapcsoljuk össze őket, hogy egy $R = 1\unit{\Omega}$-os fűtőszálon a lehető legnagyobb legyen a teljesítmény?</p>
+  <p><strong>Megoldás.</strong> $m$ párhuzamos sorban soronként $n$ elemmel ($nm = 8$) a telep $\varepsilon_e = n\varepsilon$, $r_e = nr/m$. Mivel $n$ osztója a 8-nak, csak négy lehetőség van; a fűtőszál teljesítménye $P = \varepsilon_e^2 R/(R + r_e)^2$:</p>
+  <table class="compact">
+    <tr><th>$n \times m$</th><th>$\varepsilon_e$</th><th>$r_e$</th><th>$P$</th></tr>
+    <tr><td>$8 \times 1$</td><td>$12\unit{V}$</td><td>$4\unit{\Omega}$</td><td>$5{,}76\unit{W}$</td></tr>
+    <tr><td>$4 \times 2$</td><td>$6\unit{V}$</td><td>$1\unit{\Omega}$</td><td>$9\unit{W}$</td></tr>
+    <tr><td>$2 \times 4$</td><td>$3\unit{V}$</td><td>$0{,}25\unit{\Omega}$</td><td>$5{,}76\unit{W}$</td></tr>
+    <tr><td>$1 \times 8$</td><td>$1{,}5\unit{V}$</td><td>$0{,}0625\unit{\Omega}$</td><td>$\approx 2{,}0\unit{W}$</td></tr>
+  </table>
+  <p>A legjobb tehát két párhuzamos sor, soronként négy elem: ekkor $r_e = R = 1\unit{\Omega}$, és $P = \varepsilon_e^2/(4r_e) = 36/4\unit{W} = 9\unit{W}$.</p>
+  <p>Miért éppen $r_e = R$-nél? Itt nem $R$ változik, mint a 16. ábrán, hanem a telep – és vele nemcsak $r_e$, hanem $\varepsilon_e$ is. Mivel $m = 8/n$, $r_e = n^2 r/8$, és $\varepsilon_e^2 = n^2\varepsilon^2 = (8\varepsilon^2/r)\cdot r_e$. Így</p>
+  $$P = \frac{8\varepsilon^2 R}{r}\cdot\frac{r_e}{(R + r_e)^2}.$$
+  <p>Az első tényező állandó, a második ugyanolyan alakú, mint a $P(R)$ görbe $R/(R + r)^2$ tényezője, csak $r_e$ és $R$ szerepe cserélődik. Ezért a maximum $r_e = R$-nél van. (Ha csak $r_e$ csökkenne, és $\varepsilon_e$ változatlan maradna, a kisebb belső ellenállás mindig jobb volna; itt azonban a kisebb $r_e$-vel együtt az $\varepsilon_e$ is csökken.)</p>
+</div>
+<div class="box warn">
+  <p>„Teljesítményillesztésnél a telep a legjobban működik.” A <em>teljesítmény</em> a legnagyobb, de a hatásfok csak $\eta = R/(R + r) = 50\%$: a telep ugyanannyit fűt magán, mint amennyit lead. Ahol az energia drága (erőmű, akkumulátor), ott $R \gg r$ a cél; illesztést ott alkalmazunk, ahol a forrás gyenge, és belőle a lehető legtöbbet kell kinyerni (például egy antenna és a rá illesztett vevőbemenet).</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Hurokáram-módszer:</strong> ablakonként egy körbefolyó $J$ áram; a csomóponti törvény eleve teljesül, csak huroktörvényt írunk fel ($\text{ágak} - \text{csomópontok} + 1$ egyenlet). Közös ágban a hurokáramok különbsége folyik.</li>
+  <li><strong>Szimmetria:</strong> egyenlő potenciálú pontok összeköthetők, a köztük lévő ellenállás elhagyható. $A$-t és $B$-t felcserélő tükrözés síkján a potenciál $U/2$. Kocka: él $\tfrac{7}{12}R$, lapátló $\tfrac34R$, testátló $\tfrac56R$.</li>
+  <li><strong>Műszerek:</strong> sönt $R_s = R_b/(n-1)$, előtét $R_\text{elő} = (n-1)R_b$. A voltmérő akkor nem torzít, ha $R_V$ sokkal nagyobb a mért pontok közti eredő ellenállásnál. Feszültséghelyes kapcsolás: $R_m = R\,R_V/(R + R_V)$ (kis $R$-hez); áramhelyes: $R_m = R + R_A$ (nagy $R$-hez); határ: $\sqrt{R_A R_V}$.</li>
+  <li><strong>Generátorok:</strong> ideális feszültséggenerátor: $U_k = \varepsilon$ minden áramnál; ideális áramgenerátor: $I = I_0$ minden terhelésnél.</li>
+  <li><strong>Ohmmérő:</strong> $I/I_m = R_b/(R_b + R_x)$, $R_b = \varepsilon/I_m$; fordított, nemlineáris skála, középen $R_x = R_b$. A digitális ohmmérő áramgenerátorral mér, skálája lineáris.</li>
+  <li><strong>Nullmódszerek:</strong> Wheatstone-híd: $R_1/R_2 = R_3/R_4$; csúszóhuzalos hídnál a huzal közepén a legkisebb a hiba. Kompenzáció: $\varepsilon_x/\varepsilon_N = \ell_x/\ell_N$, árammentesen méri az elektromotoros erőt.</li>
+  <li><strong>Telepek:</strong> sorosan $n\varepsilon$, $nr$; párhuzamosan $\varepsilon$, $r/m$; vegyesen $n\varepsilon$, $nr/m$.</li>
+  <li><strong>Teljesítményillesztés:</strong> $P(I) = \varepsilon I - rI^2$, maximuma $I = \varepsilon/(2r)$-nél $P_\text{max} = \varepsilon^2/(4r)$, ekkor $R = r$ és $\eta = 50\%$.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>A telepek ideálisak, ha a feladat nem ad meg belső ellenállást.</p>
+<h3>Emelt érettségi szint</h3>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Mutatós voltmérő az osztón">
+  <p>Egy $9\unit{V}$-os telepre sorba kötünk egy $30\unit{k\Omega}$-os és egy $60\unit{k\Omega}$-os ellenállást. A $60\unit{k\Omega}$-os feszültségét egy $10\unit{k\Omega/V}$-os mutatós műszerrel mérjük a $10\unit{V}$-os méréshatárban. a) Mekkora a voltmérő ellenállása? b) Mennyit mutat a műszer, és mennyi volna a feszültség műszer nélkül?</p>
+  <div class="check" data-answer="100" data-tol="1%" data-unit="\mathrm{k\Omega}" data-label="a)\ R_V ="></div>
+  <div class="check" data-answer="5" data-tol="1%" data-unit="\mathrm{V}" data-label="b)\ U_\text{mért} ="></div>
+  <div class="check" data-answer="6" data-tol="1%" data-unit="\mathrm{V}" data-label="b)\ U_\text{valódi} ="></div>
+  <details class="hint"><p>$R_V = $ méréshatár $\cdot$ (ohm per volt). A műszer a $60\unit{k\Omega}$-mal párhuzamosan kapcsolódik.</p></details>
+  <details class="solution"><p>a) $R_V = 10\unit{V}\cdot 10\unit{k\Omega/V} = 100\unit{k\Omega}$.</p>
+  <p>b) A $60\unit{k\Omega}$ és a voltmérő eredője $60\cdot 100/160 = 37{,}5\unit{k\Omega}$, így</p>
+  $$U_\text{mért} = 9\unit{V}\cdot\frac{37{,}5}{30 + 37{,}5} = 5{,}0\unit{V}.$$
+  <p>Műszer nélkül $U = 9\cdot 60/90 = 6{,}0\unit{V}$ volna: a műszer $17\%$-kal kevesebbet mutat.</p></details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="1" data-title="Melyik kapcsolás?">
+  <p>Egy kb. $20\unit{\Omega}$-os ellenállást akarunk U–I méréssel megmérni. Az ampermérő ellenállása $0{,}5\unit{\Omega}$, a voltmérőé $20\unit{k\Omega}$. Melyik kapcsolást válasszuk?</p>
+  <ul class="mc">
+    <li data-correct>feszültséghelyes kapcsolást</li>
+    <li data-why="Áramhelyes kapcsolásban az ampermérő 0,5 Ω-ja hozzáadódik: ez 20 Ω-nál +2,5 % eltérés.">áramhelyes kapcsolást</li>
+    <li data-why="A két hiba nagyságrendileg eltér: −0,1 % és +2,5 %.">mindegy, a két hiba egyforma</li>
+  </ul>
+  <details class="hint"><p>Hasonlítsd össze $20\unit{\Omega}$-ot a $\sqrt{R_A R_V}$ határértékkel!</p></details>
+  <details class="solution"><p>$\sqrt{R_A R_V} = \sqrt{0{,}5\cdot 20\,000}\unit{\Omega} = 100\unit{\Omega}$, és $20\unit{\Omega}$ ennél kisebb, tehát a feszültséghelyes kapcsolás a jobb. Számokkal: feszültséghelyesen $R_m = 20\cdot 20\,000/20\,020 \approx 19{,}98\unit{\Omega}$ ($-0{,}1\%$), áramhelyesen $R_m = 20{,}5\unit{\Omega}$ ($+2{,}5\%$).</p></details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Hurokáramok más adatokkal">
+  <p>Az 1. ábra kapcsolásában legyen $\varepsilon_1 = 12\unit{V}$, $\varepsilon_2 = 3\unit{V}$, $R_1 = R_2 = 1\unit{\Omega}$, $R_3 = 2\unit{\Omega}$. Mekkora a két hurokáram? Mekkora áram folyik a középső ágban? Tölti-e az egyik telep a másikat?</p>
+  <div class="check" data-answer="6" data-tol="1%" data-unit="\mathrm{A}" data-label="J_1 ="></div>
+  <div class="check" data-answer="3" data-tol="1%" data-unit="\mathrm{A}" data-label="J_2 ="></div>
+  <div class="check" data-answer="3" data-tol="1%" data-unit="\mathrm{A}" data-label="I_3 ="></div>
+  <ul class="mc">
+    <li data-correct>igen, a bal oldali tölti a jobb oldalit</li>
+    <li data-why="A pozitív J₂ a jobb oldali telepen lefelé, a pozitív pólusán befelé folyik.">nem, mindkét telep áramot ad</li>
+    <li data-why="A jobb oldali telepen J₂ = 3 A folyik, nem nulla.">a jobb oldali telepen nem folyik áram</li>
+  </ul>
+  <details class="hint"><p>Ugyanaz a két egyenlet, mint a kidolgozott példában: a főátlóban a hurok saját ellenállásainak összege ($3\unit{\Omega}$), mellette a közös $R_3$.</p></details>
+  <details class="solution"><p>A huroktörvény a két ablakra:</p>
+  $$\begin{aligned} 12 - J_1\cdot 1 - (J_1 - J_2)\cdot 2 &amp;= 0,\\ (J_1 - J_2)\cdot 2 - 3 - J_2\cdot 1 &amp;= 0, \end{aligned}$$
+  <p>rendezve $3J_1 - 2J_2 = 12$ és $2J_1 - 3J_2 = 3$. Az összegük $5(J_1 - J_2) = 15$, a különbségük $J_1 + J_2 = 9$. Tehát $J_1 = 6\unit{A}$, $J_2 = 3\unit{A}$, a középső ágban $I_3 = J_1 - J_2 = 3\unit{A}$ folyik lefelé. A pozitív $J_2$ a jobb oldali telepen lefelé, a pozitív pólusán befelé folyik: a $12\unit{V}$-os telep tölti a $3\unit{V}$-osat. Ellenőrzés: a középső ág feszültsége $6\unit{V}$, és $12 - 6\cdot 1 = 6$, illetve $3 + 3\cdot 1 = 6$ ✓.</p></details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Hat elem két sorban">
+  <p>Hat egyforma elemet ($\varepsilon = 1{,}5\unit{V}$, $r = 0{,}3\unit{\Omega}$) a 14. ábra szerint kapcsolunk össze, és egy $R = 2{,}55\unit{\Omega}$-os fogyasztóra kötjük. a) Mekkora az áram és a kapocsfeszültség? b) Mekkora volna az áram, ha mind a hat elemet sorba kötnénk?</p>
+  <div class="check" data-answer="1.5" data-tol="1%" data-unit="\mathrm{A}" data-label="a)\ I ="></div>
+  <div class="check" data-answer="3.825" data-tol="1%" data-unit="\mathrm{V}" data-label="a)\ U_k ="></div>
+  <div class="check" data-answer="2.069" data-tol="1%" data-unit="\mathrm{A}" data-label="b)\ I ="></div>
+  <details class="hint"><p>Vegyes kapcsolásnál $\varepsilon_e = n\varepsilon$, $r_e = nr/m$.</p></details>
+  <details class="solution"><p>a) $n = 3$, $m = 2$: $\varepsilon_e = 4{,}5\unit{V}$, $r_e = 3\cdot 0{,}3/2 = 0{,}45\unit{\Omega}$. $I = 4{,}5/(2{,}55 + 0{,}45) = 1{,}5\unit{A}$, $U_k = I R = 3{,}825\unit{V}$.</p>
+  <p>b) Sorosan: $\varepsilon_e = 9\unit{V}$, $r_e = 1{,}8\unit{\Omega}$, $I = 9/4{,}35 \approx 2{,}07\unit{A}$. Itt a soros kapcsolás ad nagyobb áramot. Általában: $6\varepsilon/(R + 6r) \gt 3\varepsilon/(R + 1{,}5r)$ pontosan akkor, ha $2R + 3r \gt R + 6r$, azaz $R \gt 3r = 0{,}9\unit{\Omega}$. (Nem az dönt tehát, hogy a soros belső ellenállás kisebb-e a külsőnél: $R = 1{,}5\unit{\Omega}$-nál a soros $1{,}8\unit{\Omega}$ nagyobb a külsőnél, mégis a soros ad nagyobb áramot.)</p></details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="2" data-title="Ohmmérő tervezése">
+  <p>Egy ohmmérőt $3{,}0\unit{V}$-os elemből és egy $1{,}0\unit{mA}$ végkitérésű, $100\unit{\Omega}$ belső ellenállású műszerből építünk. a) Mekkorára kell állítani a nullázó ellenállást? b) Mekkora a mért ellenállás, ha a mutató a végkitérés negyedénél áll? c) Hol van a skálán a $0\unit{\Omega}$?</p>
+  <div class="check" data-answer="2.9" data-tol="1%" data-unit="\mathrm{k\Omega}" data-label="a)\ R_0 ="></div>
+  <div class="check" data-answer="9" data-tol="1%" data-unit="\mathrm{k\Omega}" data-label="b)\ R_x ="></div>
+  <ul class="mc">
+    <li data-why="Nulla kitérésnél nem folyik áram: ez a szakadás (végtelen ellenállás).">a nulla kitérésnél</li>
+    <li data-why="A skála közepén R_x = R_b = 3 kΩ áll.">a skála közepén</li>
+    <li data-correct>a végkitérésnél</li>
+  </ul>
+  <details class="hint"><p>Rövidre zárt kivezetéseknél végkitérés: $R_b = \varepsilon/I_m$. Utána $I/I_m = R_b/(R_b + R_x)$.</p></details>
+  <details class="solution"><p>a) $R_b = 3{,}0\unit{V}/1{,}0\unit{mA} = 3{,}0\unit{k\Omega}$, ebből a műszerre $100\unit{\Omega}$ jut, tehát $R_0 = 2{,}9\unit{k\Omega}$.</p>
+  <p>b) $I/I_m = 1/4$ esetén $R_b + R_x = 4R_b$, így $R_x = 3R_b = 9\unit{k\Omega}$.</p>
+  <p>c) $R_x = 0$-nál folyik a legnagyobb áram, tehát a $0\unit{\Omega}$ a végkitérésnél van.</p></details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="2" data-title="Csúszóhuzalos híd">
+  <p>Egy $1{,}00\unit{m}$ hosszú csúszóhuzalos hídban az ismert ellenállás $R_N = 100\unit{\Omega}$. A galvanométer akkor mutat nullát, amikor a csúszka az ismeretlen $R_x$ felőli végtől $37{,}5\unit{cm}$-re van. a) Mekkora $R_x$? b) Változik-e a kiegyenlítés helye, ha a telep feszültségét kétszeresére növeljük?</p>
+  <div class="check" data-answer="60" data-tol="1%" data-unit="\Omega" data-label="a)\ R_x ="></div>
+  <ul class="mc">
+    <li data-correct>nem változik</li>
+    <li data-why="A feltétel csak az ellenállások arányát tartalmazza; a feszültség kétszerezése minden potenciált kétszerez, a C és D pont potenciálja egyenlő marad.">a csúszkát a nagyobb ellenállás felé kell tolni</li>
+    <li data-why="A feltétel csak az ellenállások arányát tartalmazza; a feszültség kétszerezése minden potenciált kétszerez.">a csúszkát a kisebb ellenállás felé kell tolni</li>
+  </ul>
+  <details class="hint"><p>$R_x/R_N = \ell/(L - \ell)$.</p></details>
+  <details class="solution"><p>a) $R_x = 100\unit{\Omega}\cdot 37{,}5/62{,}5 = 60\unit{\Omega}$.</p>
+  <p>b) Nem: a híd feltétele, $R_1/R_2 = R_3/R_4$, csak ellenállásokat tartalmaz. Nagyobb feszültségnél csak az érzékenység nő: ugyanakkora elhangoláshoz nagyobb galvanométeráram tartozik.</p></details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="2" data-title="Majdnem áramgenerátor">
+  <p>Egy $100\unit{V}$ elektromotoros erejű forrással sorba kötünk egy $10\unit{k\Omega}$-os ellenállást, és ezt a kettőt tekintjük áramforrásnak. a) Mekkora áramot ad egy $100\unit{\Omega}$-os fogyasztóra? b) Hány százalékkal kisebb ez, mint rövidzárnál? c) Egy ideális áramgenerátorra kötött fogyasztó ellenállását kétszeresére növeljük. Mi történik a kapocsfeszültséggel?</p>
+  <div class="check" data-answer="9.901" data-tol="0.1%" data-unit="\mathrm{mA}" data-label="a)\ I ="></div>
+  <div class="check" data-answer="0.99" data-tol="2%" data-unit="\%" data-label="b)\ \text{csökkenés:}"></div>
+  <ul class="mc">
+    <li data-why="Ez a feszültséggenerátorra igaz.">nem változik</li>
+    <li data-correct>kétszeresére nő</li>
+    <li data-why="Az áram állandó, így U = I₀R az ellenállással arányos.">felére csökken</li>
+  </ul>
+  <details class="hint"><p>A belső ellenállás $10\unit{k\Omega}$: $I = \varepsilon/(R + r)$.</p></details>
+  <details class="solution"><p>a) $I = 100\unit{V}/10\,100\unit{\Omega} \approx 9{,}901\unit{mA}$. b) Rövidzárnál $10{,}000\unit{mA}$, a különbség $0{,}099\unit{mA}$, azaz $0{,}99\%$: a $0$ és $100\unit{\Omega}$ közötti fogyasztókra a forrás jó közelítéssel áramgenerátor. c) $U = I_0 R$, és $I_0$ nem változik, tehát a kapocsfeszültség kétszeresére nő.</p></details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="3" data-title="Kompenzáció és voltmérő">
+  <p>A 13. ábra kompenzátorában egy $\varepsilon_N = 1{,}0186\unit{V}$-os normálelemmel $50{,}93\unit{cm}$-nél, egy ismeretlen elemmel $74{,}10\unit{cm}$-nél kapunk nullát. a) Mekkora az ismeretlen elem elektromotoros ereje? b) Mennyit mutatna rajta egy $1{,}0\unit{k\Omega}$-os voltmérő, ha az elem belső ellenállása $4{,}0\unit{\Omega}$?</p>
+  <div class="check" data-answer="1.482" data-tol="0.1%" data-unit="\mathrm{V}" data-label="a)\ \varepsilon_x ="></div>
+  <div class="check" data-answer="1.4761" data-tol="0.1%" data-unit="\mathrm{V}" data-label="b)\ U ="></div>
+  <details class="hint"><p>a) $\varepsilon_x/\varepsilon_N = \ell_x/\ell_N$. b) A voltmérő a telep külső ellenállása: $U_k = \varepsilon\,R_V/(R_V + r)$.</p></details>
+  <details class="solution"><p>a) $\varepsilon_x = 1{,}0186\unit{V}\cdot 74{,}10/50{,}93 \approx 1{,}482\unit{V}$.</p>
+  <p>b) A voltmérőn $I = \varepsilon_x/(R_V + r)$ folyik, a kapocsfeszültség $U = \varepsilon_x\cdot 1000/1004 \approx 1{,}476\unit{V}$. A különbség, $6\unit{mV}$, kicsinek tűnik, de nagyobb, mint a kompenzációs mérés néhány tized millivoltos bizonytalansága.</p></details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="3" data-title="Két ellenállás, ugyanaz a teljesítmény">
+  <p>Egy telep elektromotoros ereje $12\unit{V}$, belső ellenállása $3\unit{\Omega}$. a) Mekkora a legnagyobb teljesítmény, amelyet külső ellenálláson leadhat? b) Mekkora külső ellenállásnál lesz a teljesítmény $9\unit{W}$? (Két megoldás van.) Mekkora a hatásfok a két esetben?</p>
+  <div class="check" data-answer="12" data-tol="1%" data-unit="\mathrm{W}" data-label="a)\ P_\text{max} ="></div>
+  <div class="check" data-answer="1" data-tol="1%" data-unit="\Omega" data-label="b)\ R_\text{kisebb} ="></div>
+  <div class="check" data-answer="9" data-tol="1%" data-unit="\Omega" data-label="b)\ R_\text{nagyobb} ="></div>
+  <div class="check" data-answer="25" data-tol="1%" data-unit="\%" data-label="b)\ \eta_\text{kisebb} ="></div>
+  <div class="check" data-answer="75" data-tol="1%" data-unit="\%" data-label="b)\ \eta_\text{nagyobb} ="></div>
+  <details class="hint"><p>b) $P = \varepsilon I - rI^2 = 9$ másodfokú egyenlet $I$-re; utána $R = \varepsilon/I - r$.</p></details>
+  <details class="solution"><p>a) $P_\text{max} = \varepsilon^2/(4r) = 144/12 = 12\unit{W}$ (ha $R = 3\unit{\Omega}$).</p>
+  <p>b) $12I - 3I^2 = 9$, azaz $I^2 - 4I + 3 = 0$, a gyökök $I = 1\unit{A}$ és $I = 3\unit{A}$. Ebből $R = 12/I - 3$: $9\unit{\Omega}$, illetve $1\unit{\Omega}$. A hatásfok $\eta = R/(R + r)$: a kisebb ($1\unit{\Omega}$) ellenállásnál $25\%$, a nagyobbnál ($9\unit{\Omega}$) $75\%$. Figyeld meg: $1\cdot 9 = 3^2$ – két ellenállás akkor ad ugyanakkora teljesítményt, ha a szorzatuk $r^2$. Az energiatakarékos választás a $9\unit{\Omega}$.</p></details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="3" data-title="Kocka két csúcsa">
+  <p>Egy huzalkocka mind a 12 éle $12\unit{\Omega}$-os. Mekkora az eredő ellenállás a) egy él két végpontja között, b) egy lapátló két végpontja között? c) Hogyan változik a testátló végpontjai közti eredő, ha a kocka egyik lapjának két átlóját is behúzzuk $12\unit{\Omega}$-os huzallal – azon a lapon, amely az $A$ csúcsot tartalmazza?</p>
+  <div class="check" data-answer="7" data-tol="1%" data-unit="\Omega" data-label="a)\ R ="></div>
+  <div class="check" data-answer="9" data-tol="1%" data-unit="\Omega" data-label="b)\ R ="></div>
+  <ul class="mc">
+    <li data-why="Az új huzalok közül az egyik A-ból indul, tehát áram folyik rajta.">nem változik, mert az új huzalokon nem folyik áram</li>
+    <li data-correct>csökken</li>
+    <li data-why="Új vezető út behúzása soha nem növeli az eredő ellenállást.">nő</li>
+  </ul>
+  <details class="hint"><p>Használd a lecke eredményeit: él $\tfrac{7}{12}R$, lapátló $\tfrac34R$. c) Az egyik átló $A$-ból indul; a másik két olyan csúcsot köt össze, amelyeket egy $A$-t és $B$-t helyben hagyó tükrözés egymásba visz.</p></details>
+  <details class="solution"><p>a) $\tfrac{7}{12}\cdot 12 = 7\unit{\Omega}$. b) $\tfrac34\cdot 12 = 9\unit{\Omega}$.</p>
+  <p>c) Az $A$-t tartalmazó lap másik átlója két $A$ melletti csúcsot köt össze. Ezek potenciálja egyenlő, mert az $A$-t, $B$-t és a lap $A$-val szemközti csúcsát tartalmazó sík tükrözése – amely az $A$-ból induló új átlót helyben hagyja, tehát az új hálózatnak is szimmetriája – egymásba viszi őket: ezen az átlón nem folyik áram. Az $A$-ból induló átló viszont $A$-t a lap szemközti csúcsával köti össze, amelynek potenciálja (az új huzalok nélkül) $\tfrac25U$ – ezen áram folyik, ez új, párhuzamos út. Az eredő ellenállás csökken.</p></details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="3" data-title="Korrekció áramhelyes kapcsolásnál">
+  <p>Egy ellenállást áramhelyes kapcsolásban mérünk: a voltmérő $5{,}00\unit{V}$-ot, az ampermérő $10{,}0\unit{mA}$-t mutat. Az ampermérő ellenállása $2{,}0\unit{\Omega}$, a voltmérőé $10\unit{k\Omega}$. a) Mekkora a valódi ellenállás? b) Mennyinek mérnénk ugyanezt az ellenállást feszültséghelyes kapcsolásban?</p>
+  <div class="check" data-answer="498" data-tol="0.2%" data-unit="\Omega" data-label="a)\ R ="></div>
+  <div class="check" data-answer="474.4" data-tol="0.5%" data-unit="\Omega" data-label="b)\ R_m ="></div>
+  <details class="hint"><p>Áramhelyesen $R_m = R + R_A$; feszültséghelyesen $R_m = R R_V/(R + R_V)$.</p></details>
+  <details class="solution"><p>a) $R_m = 5{,}00\unit{V}/10{,}0\unit{mA} = 500\unit{\Omega} = R + R_A$, így $R = 498\unit{\Omega}$.</p>
+  <p>b) $R_m = 498\cdot 10\,000/10\,498 \approx 474\unit{\Omega}$, ami $-4{,}7\%$-os eltérés; az áramhelyes kapcsolásé korrekció nélkül is csak $+0{,}4\%$. Valóban: $498\unit{\Omega} \gt \sqrt{2\cdot 10\,000}\unit{\Omega} \approx 141\unit{\Omega}$, tehát nagy ellenállás, áramhelyesen kell mérni.</p></details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="3" data-title="Merülő elem az ohmmérőben">
+  <p>A 9. ábra ohmmérőjének ($R_b = 15\unit{k\Omega}$-ra skálázva) elemfeszültsége $1{,}5\unit{V}$-ról $1{,}35\unit{V}$-ra csökken. Újranullázzuk (a nullázó ellenállással ismét végkitérést állítunk be rövidre zárt kivezetéseknél). Mennyit mutat ezután egy $15\unit{k\Omega}$-os ellenálláson?</p>
+  <div class="check" data-answer="16.67" data-tol="1%" data-unit="\mathrm{k\Omega}" data-label="R_\text{leolvasott} ="></div>
+  <details class="hint"><p>Nullázás után a műszer belső ellenállása $\varepsilon'/I_m$ lesz. Számold ki az áram arányát, majd keresd meg, melyik skálaérték tartozik hozzá a $15\unit{k\Omega}$-ra rajzolt skálán!</p></details>
+  <details class="solution"><p>Az új belső ellenállás $R_b' = 1{,}35\unit{V}/100\unit{\mu A} = 13{,}5\unit{k\Omega}$. A $15\unit{k\Omega}$-os ellenálláson az áram aránya $I/I_m = 13{,}5/28{,}5 \approx 0{,}474$. A skálát $R_b = 15\unit{k\Omega}$-ra rajzolták: $15/(15 + R) = 13{,}5/28{,}5$, ebből</p>
+  $$R = 15\cdot\frac{28{,}5}{13{,}5} - 15 \approx 16{,}7\unit{k\Omega}.$$
+  <p>A műszer $11\%$-kal többet mutat. A nullázás csak a skála jobb végét (a $0\unit{\Omega}$-ot) állítja helyre, a skála többi része a középértékkel együtt elcsúszik.</p></details>
+</div>
+
+<h3>Nem kötelező versenyrész</h3>
+<p>Mikola- és KöMaL-típusú feladatok, csak a leckében és a korábban tanultakkal.</p>
+
+<div class="exercise" data-key="13" data-difficulty="4" data-tag="klasszikus" data-title="Ugyanaz a voltmérő két helyen">
+  <p>Két ellenállást sorba kötünk, és $12{,}0\unit{V}$-os telepre kapcsoljuk. Ugyanazzal a voltmérővel az első ellenálláson $4{,}0\unit{V}$-ot, a másodikon $6{,}0\unit{V}$-ot mérünk. a) Mekkora a valódi feszültség az első ellenálláson (voltmérő nélkül)? b) Mekkora a voltmérő ellenállása, ha a második ellenállás $6{,}0\unit{k\Omega}$-os?</p>
+  <div class="check" data-answer="4.8" data-tol="1%" data-unit="\mathrm{V}" data-label="a)\ U_1 ="></div>
+  <div class="check" data-answer="12" data-tol="1%" data-unit="\mathrm{k\Omega}" data-label="b)\ R_V ="></div>
+  <details class="hint"><p>Írd fel mindkét mérést feszültségosztóként, és oszd el egymással a két egyenletet! Meglepő eredményt kapsz a leolvasások arányára.</p></details>
+  <details class="solution"><p>Legyen $g = 1/R_V$. Az első mérésnél a műszer és $R_1$ párhuzamos eredője $R_1/(1 + gR_1)$, így</p>
+  $$\begin{aligned} U_1' &amp;= U\frac{R_1}{R_1 + R_2(1 + gR_1)}\\ &amp;= U\frac{R_1}{R_1 + R_2 + gR_1R_2}. \end{aligned}$$
+  <p>Ugyanígy $U_2' = U R_2/(R_1 + R_2 + gR_1R_2)$. A nevezők egyenlők, tehát $U_1'/U_2' = R_1/R_2$: <strong>a leolvasások aránya a voltmérőtől függetlenül az ellenállások aránya.</strong></p>
+  <p>a) $R_1/R_2 = 4/6$, a valódi feszültségek ebben az arányban osztják a $12\unit{V}$-ot: $U_1 = 4{,}8\unit{V}$, $U_2 = 7{,}2\unit{V}$.</p>
+  <p>b) $R_1 = 4{,}0\unit{k\Omega}$. Az első mérésből az $R_1$ és az $R_V$ párhuzamos eredője $R_p$: $4 = 12\,R_p/(R_p + 6)$, ebből $R_p = 3{,}0\unit{k\Omega}$. Ekkor $4R_V/(4 + R_V) = 3$, azaz $R_V = 12\unit{k\Omega}$. Ellenőrzés a második mérésre: $6\cdot 12/18 = 4\unit{k\Omega}$, $U_2' = 12\cdot 4/8 = 6{,}0\unit{V}$ ✓.</p></details>
+</div>
+
+<div class="exercise" data-key="14" data-difficulty="4" data-tag="klasszikus" data-title="Ellenállás-oktaéder">
+  <figure class="fig" id="f-oktaeder"><figcaption>17. ábra. Szabályos oktaéder huzalvázból: 6 csúcs, 12 egyforma, $R$ ellenállású él (a takart élek szaggatva). $A$ és $B$ szomszédos csúcs.</figcaption></figure>
+  <script>
+  Fig.make('#f-oktaeder', { x: [-2.6, 2.6], y: [-2.3, 2.35], width: 340, alt: 'Huzalból készült oktaéder, két szomszédos csúcs megjelölve' }, f => {
+    const v = f.view3({ yaw: -40, pitch: 32, scale: 2.0 });
+    const P = { A: [0, -1, 0], B: [0, 0, 1], C: [0, 1, 0], D: [0, 0, -1], E: [1, 0, 0], F: [-1, 0, 0] };
+    const K = Object.keys(P), Vx = K.map(k => P[k]), ix = k => K.indexOf(k);
+    // a nyolc háromszöglap: minden lap egy-egy ±x, ±y, ±z csúcsból áll
+    const faces = [];
+    ['E', 'F'].forEach(x => ['A', 'C'].forEach(y => ['B', 'D'].forEach(z => faces.push([ix(x), ix(y), ix(z)]))));
+    v.solid(Vx, faces, { width: 1.9, fill: 'gray', fillOpacity: 0.06 });
+    const lab = { A: ['w', 'red'], B: ['n', 'blue'], C: ['e', 'fg'], D: ['s', 'fg'], E: ['e', 'teal'], F: ['w', 'teal'] };
+    K.forEach(k => { v.point(P[k], { r: 5, color: lab[k][1] }); v.text(P[k], k, { anchor: lab[k][0], offset: 8, color: lab[k][1] }); });
+  });
+  </script>
+  <p>Mekkora a 17. ábra oktaéderének eredő ellenállása két szomszédos csúcs, $A$ és $B$ között, ha $R = 12\unit{\Omega}$?</p>
+  <div class="check" data-answer="5" data-tol="1%" data-unit="\Omega" data-label="R_{AB} ="></div>
+  <details class="hint"><p>Az $E$ és $F$ csúcs mindkét pontnak szomszédja, és az $A$-t $B$-vel felcserélő tükörsíkon fekszik. A $D$ csúcs ($B$-vel szemközti) potenciálját egyetlen csomóponti egyenlet adja.</p></details>
+  <details class="solution"><p>Legyen $\varphi_A = U$, $\varphi_B = 0$. Az $A$-t és $B$-t felcserélő tükrözés síkján fekszik $E$ és $F$: $\varphi_E = \varphi_F = U/2$. Ugyanez a tükrözés $D$-t ($B$-vel szemközti) $C$-be ($A$-val szemközti) viszi, ezért $\varphi_C = U - \varphi_D$.</p>
+  <p>A $D$ csúcs szomszédai $A$, $E$, $F$ és $C$. A csomóponti törvény szerint a $D$-be folyó áramok összege nulla; egyforma ellenállásoknál ez azt jelenti, hogy a szomszédok és $D$ potenciálkülönbségeinek összege nulla. Ezek: $A$-nál $U - \varphi_D$, $E$-nél és $F$-nél együtt $2\left(\tfrac{U}{2} - \varphi_D\right)$, $C$-nél $U - 2\varphi_D$. Tehát</p>
+  $$3U - 5\varphi_D = 0,\qquad \varphi_D = \tfrac35U.$$
+  <p>Az $A$-ból kifolyó áram: $B$ felé $U/R$, $E$ és $F$ felé együtt $2\cdot\tfrac{U}{2R}$, $D$ felé $\tfrac{2U}{5R}$; összesen $I = \tfrac{12U}{5R}$. Tehát $R_{AB} = \tfrac{5}{12}R = 5\unit{\Omega}$.</p></details>
+</div>
+
+<div class="exercise" data-key="15" data-difficulty="4" data-title="Kiegyenlítetlen híd hurokárammal">
+  <figure class="fig" id="f-hid5"><figcaption>18. ábra. Hídkapcsolás öt ellenállással: $R_1 = 1\unit{\Omega}$, $R_2 = 2\unit{\Omega}$, $R_3 = 6\unit{\Omega}$, $R_4 = 2\unit{\Omega}$, a hídágban $R_5 = 2\unit{\Omega}$; a telep $10\unit{V}$-os.</figcaption></figure>
+  <script>
+  Fig.make('#f-hid5', { x: [-1.4, 11.4], y: [-2.45, 6.0], width: 400, alt: 'Kiegyenlítetlen hídkapcsolás öt ellenállással és teleppel' }, f => {
+    const L = [1, 2.5], T = [5, 5], B = [5, 0], R = [9, 2.5];
+    f.resistor(L, T, { label: 'R_1', labelAt: 'nw', labelOffset: 16 });
+    f.resistor(T, R, { label: 'R_2', labelAt: 'ne', labelOffset: 16 });
+    f.resistor(L, B, { label: 'R_3', labelAt: 'sw', labelOffset: 16 });
+    f.resistor(B, R, { label: 'R_4', labelAt: 'se', labelOffset: 16 });
+    f.resistor(T, B, { label: 'R_5', labelAt: 'e', labelOffset: 16, color: 'red', labelColor: 'red' });
+    f.wire([L, [-0.4, 2.5], [-0.4, -1.4], [4.4, -1.4]]); f.wire([[5.6, -1.4], [10.4, -1.4], [10.4, 2.5], R]);
+    f.battery([4.4, -1.4], [5.6, -1.4], { label: '10\\,\\mathrm{V}', labelAt: 's', labelOffset: 16 });
+    [L, T, B, R].forEach(q => f.node(q));
+    f.text(L, 'P', { anchor: 'nw', offset: 6 }); f.text(R, 'Q', { anchor: 'ne', offset: 6 });
+    f.text(T, 'C', { anchor: 'n', offset: 8 }); f.text(B, 'D', { anchor: 's', offset: 8 });
+  });
+  </script>
+  <p>Mekkora és milyen irányú áram folyik a 18. ábra $R_5$ ellenállásán? (A telep pozitív pólusa a $P$ pont felé néz.) Oldd meg úgy, hogy a keresett áram egyetlen hurokáram legyen!</p>
+  <div class="check" data-answer="1" data-tol="1%" data-unit="\mathrm{A}" data-label="I_5 ="></div>
+  <ul class="mc">
+    <li data-correct>$C$-től $D$ felé</li>
+    <li data-why="A J₃ hurokáram pozitívnak adódik, és ezt C → D iránnyal vettük fel.">$D$-től $C$ felé</li>
+  </ul>
+  <details class="hint"><p>Vegyél fel három hurkot, mindegyik a telepen át záródjon: $J_1$: $P \to C \to Q$ ($R_1$, $R_2$); $J_2$: $P \to D \to Q$ ($R_3$, $R_4$); $J_3$: $P \to C \to D \to Q$ ($R_1$, $R_5$, $R_4$). Ekkor $R_5$-ön csak $J_3$ folyik.</p></details>
+  <details class="solution">
+  <figure class="fig" id="f-hid5j"><figcaption>19. ábra. A három választott hurok a 18. ábra hídján. Mindhárom a telepen át záródik (a telepen tehát $J_1 + J_2 + J_3$ folyik), és az $R_5$ hídágon csak a $J_3$ hurok halad át. Válaszd ki a hurkot!</figcaption></figure>
+  <script>
+  Fig.make('#f-hid5j', { x: [-1.4, 11.4], y: [-2.45, 6.0], width: 400, alt: 'A kiegyenlítetlen híd három hurka kiemelve; a csúszkával választható ki a hurok',
+    params: { j: { min: 1, max: 3, value: 3, step: 1, label: '\\text{hurok}', format: v => 'J' + ['₁', '₂', '₃'][v - 1] } } }, (f, p) => {
+    const V = Fig.V, L = [1, 2.5], T = [5, 5], B = [5, 0], R = [9, 2.5];
+    const ret = [R, [10.4, 2.5], [10.4, -1.4], [-0.4, -1.4], [-0.4, 2.5], L];
+    const br = [[L, T, R], [L, B, R], [L, T, B, R]][p.j - 1], col = ['blue', 'green', 'purple'][p.j - 1];
+    f.polyline(br.concat(ret.slice(1)), { color: col, width: 10, opacity: 0.28 });
+    f.resistor(L, T, { label: 'R_1', labelAt: 'nw', labelOffset: 16 });
+    f.resistor(T, R, { label: 'R_2', labelAt: 'ne', labelOffset: 16 });
+    f.resistor(L, B, { label: 'R_3', labelAt: 'sw', labelOffset: 16 });
+    f.resistor(B, R, { label: 'R_4', labelAt: 'se', labelOffset: 16 });
+    f.resistor(T, B, { label: 'R_5', labelAt: 'e', labelOffset: 16, color: 'red', labelColor: 'red' });
+    f.wire([L, [-0.4, 2.5], [-0.4, -1.4], [4.4, -1.4]]); f.wire([[5.6, -1.4], [10.4, -1.4], [10.4, 2.5], R]);
+    f.battery([4.4, -1.4], [5.6, -1.4], { label: '10\\,\\mathrm{V}', labelAt: 's', labelOffset: 16 });
+    [L, T, B, R].forEach(q => f.node(q));
+    f.text(L, 'P', { anchor: 'nw', offset: 6 }); f.text(R, 'Q', { anchor: 'ne', offset: 6 });
+    f.text(T, 'C', { anchor: 'n', offset: 8 }); f.text(B, 'D', { anchor: 's', offset: 8 });
+    // irányjelző nyilak a hurok mentén
+    const arr = (a, b, t0, t1) => f.arrow(V.lerp(a, b, t0), V.lerp(a, b, t1), { color: col, width: 2.6, head: 9 });
+    for (let i = 0; i + 1 < br.length; i++) arr(br[i], br[i + 1], 0.08, 0.26);
+    arr([10.4, 2.5], [10.4, -1.4], 0.3, 0.6); arr([-0.4, -1.4], [-0.4, 2.5], 0.4, 0.7);
+    f.text([-1.25, 5.65], ['J_1\\colon\\ P \\to C \\to Q', 'J_2\\colon\\ P \\to D \\to Q', 'J_3\\colon\\ P \\to C \\to D \\to Q'][p.j - 1], { anchor: 'e', offset: 0, color: col, size: 15 });
+  });
+  </script>
+  <p>Az ágáramok: $R_1$-en $J_1 + J_3$, $R_2$-n $J_1$, $R_3$-on $J_2$, $R_4$-en $J_2 + J_3$, $R_5$-ön $J_3$ ($C \to D$). A három hurokra a telep feszültsége egyenlő az ellenállásokon eső feszültségek összegével:</p>
+  $$\begin{aligned} 10 &amp;= 1\cdot(J_1 + J_3) + 2J_1,\\ 10 &amp;= 6J_2 + 2(J_2 + J_3),\\ 10 &amp;= (J_1 + J_3) + 2J_3 + 2(J_2 + J_3), \end{aligned}$$
+  <p>rendezve $3J_1 + J_3 = 10$, $8J_2 + 2J_3 = 10$ és $J_1 + 2J_2 + 5J_3 = 10$.</p>
+  <p>Az első kettőből $J_1 = (10 - J_3)/3$ és $J_2 = (10 - 2J_3)/8$. A harmadikba írva és $12$-vel szorozva: $40 - 4J_3 + 30 - 6J_3 + 60J_3 = 120$, azaz $50J_3 = 50$, $J_3 = 1\unit{A}$. Tehát $R_5$-ön $1\unit{A}$ folyik $C$-től $D$ felé. (A többi: $J_1 = 3\unit{A}$, $J_2 = 1\unit{A}$; ellenőrzés: $\varphi_C - \varphi_D = 2\cdot 1 = 2\unit{V}$, és $(10 - 1\cdot 4) - (10 - 6\cdot 1) = 6 - 4 = 2\unit{V}$ ✓.)</p></details>
+</div>
+
+<div class="exercise" data-key="16" data-difficulty="5" data-title="Teljesítményillesztés osztóról">
+  <figure class="fig" id="f-osztoP"><figcaption>20. ábra. A $12\unit{V}$-os ideális telepre $R_1 = 6\unit{\Omega}$ és $R_2 = 3\unit{\Omega}$ kapcsolódik sorosan; az $R$ fogyasztót $R_2$-vel párhuzamosan kötjük.</figcaption></figure>
+  <script>
+  Fig.make('#f-osztoP', { x: [-1.8, 10.6], y: [0.3, 5.2], width: 400, alt: 'Feszültségosztó párhuzamosan kötött fogyasztóval' }, f => {
+    const yt = 4.2, yb = 1;
+    f.battery([0.8, yt], [0.8, yb], { label: '12\\,\\mathrm{V}', labelAt: 'w', labelOffset: 18 });
+    f.resistor([0.8, yt], [5, yt], { label: 'R_1 = 6\\,\\Omega', labelAt: 'n' });
+    f.resistor([5, yt], [5, yb], { label: 'R_2 = 3\\,\\Omega', labelAt: 'w' });
+    f.wire([[5, yt], [8.6, yt]]); f.wire([[0.8, yb], [8.6, yb]]);
+    f.resistor([8.6, yt], [8.6, yb], { label: 'R', labelAt: 'e', color: 'red', labelColor: 'red' });
+    f.node([5, yt]); f.node([5, yb]);
+    f.arrow([6.2, yt], [7.6, yt], { color: 'red', width: 2.2, label: 'I', labelAt: 'n' });
+  });
+  </script>
+  <p>Mekkora $R$-nél lesz a fogyasztó teljesítménye a legnagyobb, és mekkora ez a teljesítmény? Ötlet: fejezd ki a fogyasztó $U$ feszültségét a rajta átfolyó $I$ árammal – lineáris függvényt kapsz, mint egy valódi telepnél.</p>
+  <div class="check" data-answer="2" data-tol="1%" data-unit="\Omega" data-label="R ="></div>
+  <div class="check" data-answer="2" data-tol="1%" data-unit="\mathrm{W}" data-label="P_\text{max} ="></div>
+  <details class="hint"><p>$R_2$-n $U/R_2$ folyik, $R_1$-en a kettő összege. A huroktörvény: $12 = R_1(I + U/R_2) + U$. Ebből $U = U_0 - r'I$ alakot kapsz.</p></details>
+  <details class="solution"><p>A huroktörvény a telep, $R_1$ és a fogyasztó hurkára: $12 = 6\,(I + U/3) + U = 6I + 3U$, tehát</p>
+  $$U = 4\unit{V} - 2\unit{\Omega}\cdot I.$$
+  <p>A fogyasztó szempontjából a hálózat úgy viselkedik, mint egy $4\unit{V}$ elektromotoros erejű, $2\unit{\Omega}$ belső ellenállású telep. A teljesítmény $P = UI = 4I - 2I^2$, ez parabola, csúcsa $I = 1\unit{A}$-nél van, ekkor $U = 2\unit{V}$, $R = U/I = 2\unit{\Omega}$, és $P_\text{max} = 2\unit{W}$.</p>
+  <p>Érdekesség: a $2\unit{\Omega}$ éppen $R_1$ és $R_2$ párhuzamos eredője – az az ellenállás, amelyet a fogyasztó helyéről „befelé” nézve látunk, ha a telepet vezetékkel helyettesítjük. Ez nem véletlen; az általános tételt a <a href="../L4/L4-elek-03-halozatok-tranziensek.html">versenyszintű hálózatok</a> leckéje mondja ki.</p></details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

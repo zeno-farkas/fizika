@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Magfizika: kötési energia, bomlástörvény, magreakciók</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// az egy nukleonra jutó kötési energia (MeV) sima közelítése A ≥ 20-ra (ugyanaz, mint az L2-modern-02 4. ábráján)
+function Zstab(A) { return A / (2 + 0.0155 * Math.pow(A, 2 / 3)); }
+function BperA(A) { const Z = Zstab(A); return (15.75 * A - 17.8 * Math.pow(A, 2 / 3) - 0.711 * Z * (Z - 1) / Math.cbrt(A) - 23.7 * (A - 2 * Z) * (A - 2 * Z) / A) / A; }
+// egy kis atommag rajza: protonok (piros) és neutronok (szürke) golyói
+function nucleus(f, c, np, nn, r) {
+  const k = np + nn, pos = { 1: [[0, 0]], 2: [[-0.5, 0], [0.5, 0]], 3: [[-0.5, -0.29], [0.5, -0.29], [0, 0.58]], 4: [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]] }[k];
+  const order = k === 4 ? ['p', 'n', 'n', 'p'] : [];
+  for (let i = 0; i < k; i++) {
+    const isP = k === 4 ? order[i] === 'p' : i < np;
+    f.ball([c[0] + pos[i][0] * 2 * r, c[1] + pos[i][1] * 2 * r], r, { fill: isP ? 'red' : 'gray', fillOpacity: isP ? 0.75 : 0.45, width: 1.2 });
+  }
+}
+</script>
+</head>
+<body data-lesson="L3-modern-04-magfizika">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>Az <a href="../L2/L2-modern-02-atommag-radioaktivitas.html">atommagról szóló L2-es leckében</a> megismerted a mag összetételét, a kötési energiát, a bomlásfajtákat és a felezési időt, és egész számú felezésekre számoltál. Most ugyanezt pontosan, mérhető tömegekből és tetszőleges időkre végezzük. Ehhez kéznél van két új eszköz: a <a href="L3-modern-01-specialis-relativitas.html">relativitáselmélet</a> nyugalmi energiája ($E_0 = mc^2$) és az <a href="L3-mat-03-exponencialis-logaritmus.html">exponenciális és a logaritmusfüggvény</a>.</p>
+<p>A lecke végére ki tudod számolni, mennyi energia szabadul fel egy magreakcióban, miért éppen a vas a „legalacsonyabb” mag, honnan jönnek a gamma-sugárzás éles vonalai, hány éves egy kőzet, és miért lehet egy atomreaktort kézben tartani, holott egy neutronnemzedék alig egy tízezred másodperc.</p>
+<div class="box note"><p><strong>Jelölések.</strong> $Z$ a rendszám, $N$ a neutronszám, $A = Z + N$ a tömegszám (ezért jelöljük az aktivitást $\Lambda$-val, nem $A$-val). $m(\mathrm{X})$ az X <em>atom</em> tömege atomi tömegegységben ($1\unit{u} = 1{,}6605\cdot 10^{-27}\unit{kg}$), $m_\text{n}$ a neutroné; az átváltás $1\unit{u}\cdot c^2 = 931{,}5\unit{MeV}$, és $1\unit{MeV} = 1{,}602\cdot 10^{-13}\unit{J}$. A $\lambda$ ebben a leckében mindig a <strong>bomlási állandó</strong> (hullámhosszt nem jelölünk vele). A magreakció energiája a <strong>$Q$-érték</strong> – nem hőmennyiség. A $k$ a láncreakció <strong>sokszorozási tényezője</strong>, mint az L2-ben (nem ütközési szám). A mozgási energia $E_\text{m}$.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Tömeghiány és kötési energia</h2>
+<p>Ismétlés az L2-ből: a hélium-4 mag két protonból és két neutronból áll, mégis <em>könnyebb</em> az alkotórészeinél (1. ábra). A különbség, a <strong>tömeghiány</strong>, $\Delta m = 0{,}030376\unit{u}$, ennek megfelelő energia a <strong>kötési energia</strong>: $E_\text{köt} = \Delta m\cdot c^2 = 28{,}3\unit{MeV}$. Ennyi energiát kell befektetni ahhoz, hogy a magot nukleonjaira szedjük szét.</p>
+
+<figure class="fig" id="f-merleg"><figcaption>1. ábra. Ha mérlegre tehetnénk: két proton és két neutron (bal) nehezebb, mint az belőlük összeállt hélium-4 mag (jobb). A tömegek a mag tömegét jelentik, elektronok nélkül; a billenés erősen eltúlzott, hiszen a különbség csak 0,75%.</figcaption></figure>
+<script>
+Fig.make('#f-merleg', { alt: 'Kétkarú mérleg: a négy különálló nukleon nehezebb, mint a hélium-4 mag', x: [-0.6, 10.6], y: [-1.6, 5.9], width: 520 }, f => {
+  const B = f.balance([5, 3.6], { L: 3.2, tilt: 5, base: 0 });
+  const r = 0.2, yl = B.left[1] + r, yr = B.right[1] + 2 * r + 0.02;
+  [-0.66, -0.22, 0.22, 0.66].forEach((dx, i) => {
+    const isP = i % 2 === 0;
+    f.ball([B.left[0] + dx, yl], r, { fill: isP ? 'red' : 'gray', fillOpacity: isP ? 0.75 : 0.45, width: 1.2 });
+  });
+  nucleus(f, [B.right[0], yr], 2, 2, r);
+  f.text([B.left[0], B.left[1] - 0.55], '2\\,\\mathrm{p} + 2\\,\\mathrm{n}', { size: 15 });
+  f.text([B.left[0], B.left[1] - 1.15], '4{,}031882\\,\\mathrm{u}', { size: 14 });
+  f.text([B.right[0], B.right[1] - 0.55], '{}^4\\mathrm{He}\\text{ mag}', { size: 15 });
+  f.text([B.right[0], B.right[1] - 1.15], '4{,}001506\\,\\mathrm{u}', { size: 14 });
+  f.text([5, -0.75], '\\Delta m = 0{,}030376\\,\\mathrm{u}\\ \\Rightarrow\\ E_\\text{köt} = 28{,}3\\,\\mathrm{MeV}', { size: 15, color: 'red' });
+});
+</script>
+
+<p>Relativisztikus nyelven: a kötött rendszer nyugalmi energiája ($mc^2$) kisebb, mint a szétválasztott részeké, mert a részek összeállásakor energia távozott (például gamma-foton formájában). A mag tömege nem a részek tömegének összege – a tömeg nem additív, ha energia lép ki vagy be.</p>
+
+<h3>Számolás atomtömegekkel</h3>
+<p>A táblázatok nem a magok, hanem a semleges <strong>atomok</strong> tömegét adják meg (ezeket mérik tömegspektrométerrel). Szerencsére a kötési energia atomtömegekből is pontosan kijön, ha a protonok helyett hidrogénatomokat ($^1\mathrm{H}$ = proton + elektron) veszünk: a $Z$ hidrogénatomban ugyanannyi, $Z$ elektron van, mint az X atomban, így az elektronok tömege kiesik. (Az elektronok kötési energiája – a hidrogénnél $13{,}6\unit{eV}$, a legnehezebb atomokban is összesen kevesebb mint $1\unit{MeV}$ – legfeljebb néhány tízezred része a mag kötési energiájának, ezért elhanyagolható.)</p>
+<div class="box law" data-title="Kötési energia atomtömegekből">
+$$E_\text{köt} = \bigl[Z\,m(^1\mathrm{H}) + N\,m_\text{n} - m(\mathrm{X})\bigr]\,c^2,$$
+<p>ahol $m(^1\mathrm{H}) = 1{,}007825\unit{u}$ és $m_\text{n} = 1{,}008665\unit{u}$. Az egy nukleonra jutó kötési energiát $\varepsilon = E_\text{köt}/A$ jelöli.</p>
+</div>
+
+<div class="box example" data-title="A vas-56 kötési energiája">
+<p>A $^{56}_{26}\mathrm{Fe}$ atom tömege $55{,}934936\unit{u}$. Mekkora a mag kötési energiája, és mennyi jut egy nukleonra?</p>
+<p>$Z = 26$, $N = 30$. A tömeghiány</p>
+$$\begin{aligned}\Delta m &= 26\cdot 1{,}007825\unit{u} + 30\cdot 1{,}008665\unit{u}\\ &\quad - 55{,}934936\unit{u} = 0{,}528464\unit{u},\end{aligned}$$
+<p>így $E_\text{köt} = 0{,}528464\cdot 931{,}5\unit{MeV} = 492{,}3\unit{MeV}$, és $\varepsilon = 492{,}3/56 = 8{,}79\unit{MeV}$. A tömeghiány a teljes tömeg kb. $0{,}94\%$-a – a héliumnál ($0{,}75\%$) is nagyobb arány.</p>
+</div>
+
+<div class="box warn">
+<p><strong>„A kötési energia a magban tárolt energia, ami szétszedéskor felszabadul.”</strong> Fordítva: a kötési energiát <em>be kell fektetni</em> a szétszedéshez, és a mag összeállásakor szabadult fel. Minél nagyobb a kötési energia, annál <em>alacsonyabb</em> energiájú (és kisebb tömegű) a mag. Energiát az a folyamat ad, amelyben a termékek kötési energiája nagyobb.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A kötési energia görbéje: hasadás és fúzió</h2>
+<p>A 2. ábra az egy nukleonra jutó kötési energiát mutatja a tömegszám függvényében. A görbe alakját az <a href="../L2/L2-modern-02-atommag-radioaktivitas.html">L2-ben</a> a magerő rövid hatótávolságával magyaráztuk: a könnyű magokban sok nukleon van a felszínen (kevés szomszéddal), a nehéz magokban pedig a sok proton elektromos taszítása lazítja a kötést. A maximum a vas–nikkel környékén van, $\varepsilon \approx 8{,}8\unit{MeV}$.</p>
+<p>Most számszerűsítjük, mit jelent ez. Ha egy $A$ tömegszámú mag két egyforma, $A/2$ tömegszámú magra esik szét, a felszabaduló energia a kötési energiák különbsége:</p>
+$$\begin{aligned}Q &= 2\cdot\frac{A}{2}\,\varepsilon(A/2) - A\,\varepsilon(A)\\ &= A\,\bigl[\varepsilon(A/2) - \varepsilon(A)\bigr].\end{aligned}$$
+<p>Ha $Q \gt 0$, a hasadás ad energiát; ha $Q \lt 0$, akkor a fordított folyamat, a két fél egyesülése (fúzió) ad $\abs{Q}$ energiát.</p>
+
+<figure class="fig" id="f-gorbe" data-states='[{"A":4},{"A":8},{"A":12},{"A":24},{"A":40},{"A":48},{"A":84},{"A":88},{"A":236}]'><figcaption>2. ábra. Az egy nukleonra jutó kötési energia (pontok: mért értékek; vonal: sima közelítés $A \ge 20$-ra). Válaszd ki a tömegszámot! A kék pont az $A$ tömegszámú mag, a zöld a fele akkora mag. A nyíl az energiát adó irányba mutat: nehéz magoknál a hasadás, könnyebbeknél az egyesülés. A becslés $A \ge 20$-ra a stabil magok sima görbéjét, $A \lt 20$-ra az adott tömegszámú legerősebben kötött mag mért értékét használja, és a kirepülő neutronokat elhanyagolja.</figcaption></figure>
+<script>
+Fig.make('#f-gorbe', { alt: 'Az egy nukleonra jutó kötési energia görbéje; egy mag és a fele akkora mag pontja, a felszabaduló energia', x: [-34, 262], y: [-1.3, 11.2], width: 560, height: 360,
+  params: { A: { min: 4, max: 240, value: 200, step: 4, label: 'A' } } }, (f, p) => {
+  f.axes({ xticks: 50, yticks: 1, grid: true, xlabel: 'A', ylabel: '\\varepsilon\\;(\\mathrm{MeV})', ylabelAt: 'end', xrange: [0, 255], yrange: [0, 10] });
+  const light = [[2, 1.112], [3, 2.827], [4, 7.074], [6, 5.332], [7, 5.606], [9, 6.463], [11, 6.928], [12, 7.680], [14, 7.476], [16, 7.976], [20, 8.032]];
+  // páros A < 20: az adott tömegszámú legerősebben kötött mag mért értéke és neve
+  const meas = { 2: [1.112, '{}^2\\mathrm{H}'], 4: [7.074, '{}^4\\mathrm{He}'], 6: [5.332, '{}^6\\mathrm{Li}'], 8: [7.062, '{}^8\\mathrm{Be}'], 10: [6.475, '{}^{10}\\mathrm{B}'],
+    12: [7.680, '{}^{12}\\mathrm{C}'], 14: [7.476, '{}^{14}\\mathrm{N}'], 16: [7.976, '{}^{16}\\mathrm{O}'], 18: [7.767, '{}^{18}\\mathrm{O}'] };
+  const eps = A => A < 20 ? meas[A][0] : BperA(A), name = A => A < 20 ? meas[A][1] : String(A);
+  const heavy = []; for (let A = 20; A <= 250; A += 2) heavy.push([A, BperA(A)]);
+  f.curve(heavy, { color: 'muted', width: 1.6 });
+  const data = light.concat([[24, 8.261], [28, 8.448], [40, 8.551], [56, 8.790], [62, 8.795], [84, 8.717], [120, 8.505], [184, 8.005], [208, 7.868], [235, 7.591], [238, 7.570]]);
+  for (const q of data) f.point(q, { r: 2.6, color: 'fg' });
+  f.text([56, 8.79], '{}^{56}\\mathrm{Fe}', { anchor: 'n', size: 13, bg: true, offset: 8 });
+  const A = p.A, h = A / 2, P1 = [A, eps(A)], P2 = [h, eps(h)], Q = A * (P2[1] - P1[1]);
+  // a nyíl két végét px-ben rövidítjük (eltérő x- és y-lépték)
+  const pxLen = (a, b) => Math.hypot((b[0] - a[0]) / f.u(1), (b[1] - a[1]) / f.uy(1));
+  const tr = (a, b, t) => { const dx = (b[0] - a[0]) / f.u(1), dy = (b[1] - a[1]) / f.uy(1), L = Math.hypot(dx, dy) || 1;
+    return [[a[0] + f.u(t * dx / L), a[1] + f.uy(t * dy / L)], [b[0] - f.u(t * dx / L), b[1] - f.uy(t * dy / L)]]; };
+  const fis = Q > 0, [a0, a1] = fis ? tr(P1, P2, 8) : tr(P2, P1, 8);
+  if (pxLen(P1, P2) > 24) f.arrow(a0, a1, { color: fis ? 'red' : 'green', width: 2.4, head: 'fit' });
+  f.point(P1, { r: 5.5, color: 'blue' });
+  f.point(P2, { r: 5.5, color: 'green' });
+  if (A >= 24) {
+    // hasadásnál a pontok alá; egyesülésnél (a görbe itt emelkedik) a kék jobbra le, a zöld balra fel
+    f.text(P1, 'A = ' + A, { anchor: fis ? 's' : 'se', size: 14, color: 'blue', bg: true, offset: fis ? 10 : 12 });
+    // h < 20-nál a zöld mag nevét a jobb oldali felirat mondja meg (a tengely mellett nem férne el)
+    if (h >= 20) f.text(P2, h, { anchor: fis ? 's' : 'nw', size: 14, color: 'green', bg: true, offset: fis ? 10 : 12 });
+  }
+  // a kiírt Q a nyíl irányában lezajló (energiát adó) folyamaté, ezért mindig pozitív
+  const aQ = Math.abs(Q);
+  f.text([150, 5.4], fis ? name(A) + '\\;\\to\\; 2\\times ' + name(h) : '2\\times ' + name(h) + '\\;\\to\\; ' + name(A), { size: 15 });
+  f.text([150, 4.3], 'Q \\approx +' + Fig.hu(aQ, aQ < 10 ? 1 : 0) + '\\,\\mathrm{MeV}', { size: 15, color: fis ? 'red' : 'green' });
+  f.text([150, 3.2], fis ? '\\text{a hasadás ad energiát}' : '\\text{az egyesülés ad energiát}', { size: 14, color: fis ? 'red' : 'green' });
+});
+</script>
+
+<p>A csúszkán kiderül: kb. $A \approx 85$ alatt a kettéhasadás energiát <em>igényelne</em> (ott a két fél egyesülése ad energiát), fölötte a hasadás ad energiát, és a nyereség a tömegszámmal gyorsan nő. Az uránnál ($A = 236$) a becslés kb. $220\unit{MeV}$. A valódi hasadásban – amely nem egyforma felekre történik, és neutronok is kirepülnek – közvetlenül kb. $170$–$180\unit{MeV}$ szabadul fel (lásd lent), a hasadványok későbbi bomlásaival együtt kb. $200\unit{MeV}$.</p>
+<p>Az egyesülés oldalán a görbe bal szélén a legmeredekebb. Két deuteron egyesülése hélium-4 maggá ($A = 4$) kb. $24\unit{MeV}$-et ad, nukleononként hatot – sokkal többet, mint egy hasadás (nukleononként kb. $1\unit{MeV}$). Az $A = 8$ érdekes kivétel: a $^8\mathrm{Be}$ kötési energiája egy hajszállal kisebb, mint két hélium-4 magé, és valóban: a $^8\mathrm{Be}$ mag nem stabil, magától két alfa-részecskére esik szét.</p>
+<div class="box note"><p><strong>Miért nem hasad magától minden nehéz mag?</strong> A $Q \gt 0$ csak azt mondja meg, hogy a hasadás <em>megengedett</em>. Ahhoz, hogy a mag kettéváljon, előbb meg kell nyúlnia, ehhez pedig energia kell (az uránnál kb. $6\unit{MeV}$, közölt adat). Ugyanígy két könnyű mag egyesüléséhez le kell győzni az elektromos taszítást. Ezért stabil a környezetünk: a „lejtő” megvan, de előtte egy „domb” áll (5. ábra). A hasadást egy befogott neutron, a fúziót a csillagok belsejének óriási hőmérséklete indítja be.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A mag energiaszintjei</h2>
+<p>A <a href="../L2/L2-modern-01-foton-atommodellek.html">Bohr-modellben</a> az atom elektronjai csak meghatározott energiájú állapotokban lehetnek, és két szint közti ugráskor egy $hf = E_\text{felső} - E_\text{alsó}$ energiájú fotont bocsátanak ki. Az atommag is ilyen kvantumos rendszer: van <strong>alapállapota</strong> és diszkrét <strong>gerjesztett állapotai</strong>, csak a szintek távolsága nem eV, hanem tized–egész MeV nagyságrendű. A gerjesztett mag ($^*$-gal jelöljük) egy vagy több lépésben, <strong>gamma-fotonok</strong> kibocsátásával jut az alapállapotba. Közben sem $Z$, sem $A$ nem változik.</p>
+<p>A gerjesztett mag többnyire egy bomlás terméke, és általában igen rövid idő (gyakran $10^{-12}\unit{s}$ alatt) sugároz. A 3. ábra két gyakori sugárforrás <strong>szintsémáját</strong> mutatja: függőlegesen az energia, vízszintes vonalak a szintek, ferde nyíl a béta-bomlás, függőleges nyíl a gamma-átmenet.</p>
+
+<figure class="fig" id="f-szintek"><figcaption>3. ábra. Szintséma (a gombokkal választhatsz a két mag között). Kobalt-60: a béta-bomlás a nikkel-60 egy $2{,}506\unit{MeV}$-es gerjesztett állapotába vezet, ahonnan két egymást követő gamma-foton ($1{,}173$ és $1{,}333\unit{MeV}$) viszi le a magot. Cézium-137: a bomlások 94%-a a bárium-137 $0{,}662\unit{MeV}$-es, viszonylag hosszú életű állapotába vezet. Az energiák a leánymag alapállapotától mérve értendők; a függőleges lépték a két mag esetén más.</figcaption></figure>
+<script>
+Fig.make('#f-szintek', { alt: 'A kobalt-60 és a cézium-137 bomlásának szintsémája béta- és gamma-átmenetekkel', x: [0, 11], y: [-0.75, 4.35], width: 540,
+  buttons: [{ label: 'kobalt-60', onClick: p => { p.m = 0; } }, { label: 'cézium-137', onClick: p => { p.m = 1; } }] }, (f, p) => {
+  const D = [
+    { par: '{}^{60}\\mathrm{Co}', parT: '5{,}27\\text{ év}', Q: 2.823, dau: '{}^{60}\\mathrm{Ni}', lev: [[2.506, '2{,}506'], [1.333, '1{,}333'], [0, '0']],
+      beta: [[2.506, '\\beta^-\\ 99{,}9\\%', 'ne']], gam: [[2.506, 1.333, '1{,}173', 5.7, 'w'], [1.333, 0, '1{,}333', 7.0, 'e']] },
+    { par: '{}^{137}\\mathrm{Cs}', parT: '30{,}1\\text{ év}', Q: 1.176, dau: '{}^{137}\\mathrm{Ba}', lev: [[0.662, '0{,}662'], [0, '0']],
+      beta: [[0.662, '\\beta^-\\ 94\\%', 'ne'], [0, '\\beta^-\\ 6\\%', 'sw']], gam: [[0.662, 0, '0{,}662', 7.5, 'e']], meta: 'T_{1/2} = 2{,}55\\text{ perc}' }][p.m || 0];
+  const y = E => 0.3 + E * 3.2 / D.Q, yq = y(D.Q);
+  f.line([0.6, yq], [3.0, yq], { width: 2.6 });
+  f.text([1.8, yq], D.par, { anchor: 'n', size: 16, offset: 6 });
+  f.text([1.8, yq], 'T_{1/2} = ' + D.parT, { anchor: 's', size: 13, offset: 6 });
+  D.lev.forEach(([E, s]) => {
+    f.line([4.2, y(E)], [8.4, y(E)], { width: E === 0 ? 3 : 2.2 });
+    f.text([8.5, y(E)], s + '\\,\\mathrm{MeV}', { anchor: 'e', size: 13 });
+  });
+  f.text([6.3, y(0)], D.dau, { anchor: 's', size: 16, offset: 6 });
+  D.beta.forEach(([E, s, an]) => {
+    const a = [3.05, yq], b = [4.4, y(E)];
+    f.arrow(a, b, { color: 'blue', width: 2 });
+    f.text(Fig.V.mid(a, b), s, { anchor: an, size: 13, color: 'blue', offset: an === 'ne' ? 8 : 4 });
+  });
+  D.gam.forEach(([E1, E2, s, x, an]) => {
+    f.arrow([x, y(E1) - 0.04], [x, y(E2) + 0.04], { color: 'purple', width: 2.4 });
+    f.text([x, (y(E1) + y(E2)) / 2], '\\gamma\\ ' + s + '\\,\\mathrm{MeV}', { anchor: an, size: 13, color: 'purple', offset: 6 });
+  });
+  if (D.meta) f.text([4.3, y(0.662)], D.meta, { anchor: 'se', size: 13, color: 'muted', offset: 5 });
+});
+</script>
+
+<p>A gamma-vonalak energiája a mag „ujjlenyomata”: egy gamma-spektrométerrel (a beérkező fotonok energiáját mérő detektorral) egy minta radioaktív összetevői azonosíthatók. Így mérik például az élelmiszerek cézium-137-tartalmát. A $0{,}662\unit{MeV}$-es állapot azért különleges, mert perceken át él; az ilyen hosszú életű gerjesztett állapot neve <strong>metastabil</strong> (jele m: $^{137\mathrm{m}}\mathrm{Ba}$). A kórházi technécium-99m is ilyen: 6 óra felezési idővel tisztán gamma-fotonokat bocsát ki.</p>
+
+<div class="box example" data-title="Milyen „fény” a gamma-sugárzás?">
+<p>Mekkora a kobalt-60 $1{,}333\unit{MeV}$-es gamma-fotonjának frekvenciája és hullámhossza? ($h = 6{,}63\cdot 10^{-34}\unit{J\cdot s}$)</p>
+<p>$E = 1{,}333\cdot 1{,}602\cdot 10^{-13}\unit{J} = 2{,}135\cdot 10^{-13}\unit{J}$, így</p>
+$$f = \frac{E}{h} = \frac{2{,}135\cdot 10^{-13}\unit{J}}{6{,}63\cdot 10^{-34}\unit{J\cdot s}} = 3{,}22\cdot 10^{20}\unit{Hz},$$
+<p>a hullámhossz pedig $c/f = 9{,}3\cdot 10^{-13}\unit{m}$, kb. százszor kisebb az atom méreténél, de még mindig sokszorosa a mag méretének. A látható fény fotonjainál ($2$–$3\unit{eV}$) félmilliószor nagyobb energiájú foton – ezért ionizál.</p>
+</div>
+<p>Nemcsak a gamma-, hanem az alfa-sugárzás energiája is éles vonalakból áll: ha az alfa-bomlás a leánymag gerjesztett állapotába vezet, az alfa-részecske kevesebb energiát kap, és a különbséget egy gamma-foton viszi el (lásd a <a href="#f9">rádiumos feladatot</a>). A béta-részecskék energiája viszont folytonos eloszlású, mert az energián a mag, az elektron és az antineutrínó osztozik (ezt az L4-ben részletezzük).</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A bomlástörvény és az aktivitás</h2>
+<p>A bomlás véletlenszerű, és a magok nem öregszenek: egy adott magra annak valószínűsége, hogy a következő rövid $\Delta t$ idő alatt elbomlik, mindig ugyanakkora, és (elég rövid $\Delta t$-re) arányos $\Delta t$-vel. Az arányossági tényező a <strong>bomlási állandó</strong>, $\lambda$:</p>
+$$P(\text{bomlás } \Delta t \text{ alatt}) = \lambda\,\Delta t,\qquad [\lambda] = \mathrm{1/s}.$$
+<p>$N$ magból $\Delta t$ alatt tehát átlagosan $\lambda N\,\Delta t$ bomlik el: $\Delta N = -\lambda N\,\Delta t$. Az $N$ <a href="L3-mat-02-valtozasi-sebesseg-terulet.html">változási sebessége</a> $-\lambda N$, vagyis arányos magával $N$-nel. Az <a href="L3-mat-03-exponencialis-logaritmus.html">L3-mat-03-ban</a> láttuk, hogy ha egy mennyiség változási sebessége arányos magával a mennyiséggel, akkor a mennyiség exponenciálisan változik; itt $\tau = 1/\lambda$ időállandóval csökken.</p>
+
+<div class="box law" data-title="A bomlástörvény">
+$$N = N_0\,\e^{-\lambda t} = N_0\,\e^{-t/\tau},$$
+$$\lambda = \frac{1}{\tau} = \frac{\ln 2}{T_{1/2}}.$$
+<p>Az <strong>aktivitás</strong> (a másodpercenkénti bomlások száma) a még meglévő magok számával arányos, és az arányossági tényező éppen a bomlási állandó:</p>
+$$\Lambda = \lambda N,\qquad \Lambda = \Lambda_0\,\e^{-\lambda t}.$$
+</div>
+<p>Az $N_0\cdot 2^{-t/T_{1/2}}$ alak ugyanez, csak kettes alapon (az L2-ben ezzel számoltunk egész felezésekre). Az időállandónak szemléletes jelentése is van: $\tau$ a magok <strong>átlagos élettartama</strong> (ezt itt nem bizonyítjuk). A $\Lambda = \lambda N$ fontos következménye: ugyanannyi mag közül a rövid felezési idejűek aktivitása a nagyobb, és a minta tömegéből (vagyis $N$-ből) és $T_{1/2}$-ből kiszámolható az aktivitás – és fordítva.</p>
+
+<div class="box example" data-title="Egy gramm rádium">
+<p>Mekkora $1{,}00\unit{g}$ rádium-226 aktivitása? ($T_{1/2} = 1600$ év, $1\ \text{év} = 3{,}156\cdot 10^7\unit{s}$, Avogadro-szám $6{,}022\cdot 10^{23}\unit{1/mol}$.)</p>
+<p>Emlékeztető a <a href="../L2/L2-hotan-02-gaztorvenyek.html">gáztörvényekről szóló L2-es leckéből</a>: $1\unit{mol}$ anyagban $N_\text{A} = 6{,}022\cdot 10^{23}$ részecske van, és a moláris tömeg ($M$, g/mol-ban) számértéke jó közelítéssel a tömegszám. Így $m$ tömegű mintában $N = \frac{m}{M}N_\text{A}$ atom van. A rádium moláris tömege kb. $226\unit{g/mol}$, így $N = \frac{1{,}00}{226}\cdot 6{,}022\cdot 10^{23} = 2{,}66\cdot 10^{21}$ mag. A bomlási állandó</p>
+$$\lambda = \frac{\ln 2}{1600\cdot 3{,}156\cdot 10^7\unit{s}} = 1{,}37\cdot 10^{-11}\unit{1/s},$$
+<p>az aktivitás $\Lambda = \lambda N = 3{,}66\cdot 10^{10}\unit{Bq}$. Egy grammban másodpercenként 37 milliárd bomlás! Ez az érték volt az aktivitás régi egysége, a <em>curie</em> (Marie Curie tiszteletére): $1\unit{Ci} = 3{,}7\cdot 10^{10}\unit{Bq}$.</p>
+</div>
+
+<h3 id="felog">Az aktivitás fél-logaritmikus ábrán</h3>
+<p>A <a href="L3-mat-03-exponencialis-logaritmus.html">logaritmikus skálán</a> az exponenciális csökkenés egyenes: $\lg\Lambda = \lg\Lambda_0 - (\lambda\lg\e)\,t$. Egy felezés mindig ugyanakkora, $\lg 2 = 0{,}301$ nagyságú lépés lefelé, bárhol is vagyunk a tengelyen. Ennek igazi haszna akkor látszik, ha egy mintában <em>két</em> radioaktív izotóp van. Ilyen az iskolai kísérletekben neutronnal besugárzott ezüst: a két stabil ezüstizotópból egy-egy neutron befogásával két radioaktív izotóp keletkezik (a neutronbefogást lásd lent), az ezüst-110 ($T_{1/2} = 24{,}6\unit{s}$) és az ezüst-108 ($T_{1/2} = 2{,}4$ perc).</p>
+
+<figure class="fig" id="f-ezust"><figcaption>4. ábra. Neutronnal besugárzott ezüst mért beütésszáma (a detektor másodpercenkénti jelei, a minta aktivitásával arányos) logaritmikus függőleges tengelyen. Lépésenként: 1) a késői pontok egyenesre esnek – ez a hosszabb felezési idejű összetevő; az egyenest visszafelé meghosszabbítjuk. 2) A korai pontokból levonjuk ezt az összetevőt: a különbség is egyenesre esik, ez a rövid felezési idejű izotóp. A méretvonalak egy-egy felezést jelölnek: a logaritmikus tengelyen a felére csökkenés mindenhol ugyanakkora függőleges lépés, és egy egyenesen mindig ugyanannyi idő alatt következik be.</figcaption></figure>
+<script>
+Fig.make('#f-ezust', { alt: 'Két izotóp keverékének aktivitása fél-logaritmikus ábrán, a két összetevő szétválasztása', x: [-1.7, 11.7], y: [-0.95, 6.1], width: 560, height: 320,
+  params: { s: { min: 0, max: 2, value: 0, step: 1, label: '\\text{lépés}', format: v => ['mért pontok', '1) hosszú', '2) rövid'][v] } } }, (f, p) => {
+  const Y = v => 2.2 * Math.log10(v), X = t => t / 40;
+  const L1 = t => 15 * Math.pow(2, -t / 142.8), L2 = t => 90 * Math.pow(2, -t / 24.6);
+  const noise = [1.03, 0.97, 1.02, 0.96, 1.04, 0.98, 1.03, 0.95, 1.05, 0.97, 1.02, 0.94, 1.06, 0.96, 1.03, 0.95, 1.05, 0.97, 1.04, 0.94, 1.06];
+  const data = noise.map((e, i) => [20 * i, (L1(20 * i) + L2(20 * i)) * e]);
+  f.axes({ xscale: 40, xticks: 80, yticks: false, originLabel: false, xrange: [0, 10.5], yrange: [0, 5.4], xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: '\\text{beütés/s}', ylabelAt: 'end' });
+  for (let d = 0; d <= 2; d++) for (let m = 1; m <= 9; m++) {
+    const v = m * Math.pow(10, d), y = Y(v);
+    if (y <= 0.01 || y > 5.3) continue;
+    f.line([0, y], [10.5, y], { color: 'grid', width: m === 1 ? 1.3 : 0.8 });
+    f.line([-0.08, y], [0.08, y], { width: m === 1 ? 1.4 : 1 });
+  }
+  f.text([0, 0], '0', { anchor: 's', size: 13, offset: 9 });
+  [[1, '1'], [10, '10'], [100, '100']].forEach(([v, s]) => f.text([0, Y(v)], s, { anchor: 'w', size: 13, offset: 9 }));
+  data.forEach(([t, v]) => f.point([X(t), Y(v)], { color: 'blue', r: 4, opacity: p.s === 2 && t <= 120 ? 0.35 : 1 }));
+  if (p.s >= 1) {
+    f.plot(x => Y(L1(40 * x)), { domain: [0, 10.4], color: 'green', width: 2, dash: '7 4' });
+    f.text([X(215), Y(L1(215))], 'T_{1/2} \\approx 2{,}4\\,\\text{perc}', { anchor: 's', size: 14, color: 'green', offset: 22 });
+    // egy felezés a zöld egyenesen: 4 → 2 beütés/s
+    const ta = 142.8 * Math.log2(15 / 4), tb = ta + 142.8;
+    f.dim([X(ta), Y(4)], [X(tb), Y(4)], '143\\,\\mathrm{s}', { offset: 0, color: 'green', labelColor: 'green' });
+    f.dim([X(tb), Y(4)], [X(tb), Y(2)], '\\text{fele}', { offset: 0, color: 'green', labelColor: 'green' });
+  }
+  if (p.s >= 2) {
+    f.plot(x => Y(L2(40 * x)), { domain: [0, X(160)], color: 'orange', width: 2, dash: '7 4' });
+    data.filter(([t]) => t <= 120).forEach(([t, v]) => f.point([X(t), Y(v - L1(t))], { color: 'orange', r: 4.5 }));
+    f.text([X(95), Y(L2(95))], 'T_{1/2} \\approx 25\\,\\mathrm{s}', { anchor: 'sw', size: 14, color: 'orange', bg: true, offset: 10 });
+    // egy felezés a narancs egyenesen: 20 → 10 beütés/s
+    const ua = 24.6 * Math.log2(90 / 20), ub = ua + 24.6;
+    f.dim([X(ua), Y(20)], [X(ub), Y(20)], '', { offset: 0, color: 'orange' });
+    f.dim([X(ub), Y(20)], [X(ub), Y(10)], '', { offset: 0, color: 'orange' });
+  }
+});
+</script>
+
+<div class="box method" data-title="Két izotóp szétválasztása („hámozás”)">
+<ol>
+  <li>Ábrázold a mért aktivitást (beütésszámot) logaritmikus skálán az idő függvényében.</li>
+  <li>A késői pontokban már csak a hosszabb felezési idejű izotóp aktív: illessz rájuk egyenest, és olvasd le a meredekségéből (vagy egy felezés vízszintes hosszából) a felezési idejét.</li>
+  <li>Hosszabbítsd meg az egyenest $t = 0$-ig, és a korai pontokból <em>vond le</em> (nem a logaritmusukat, hanem magukat az értékeket!).</li>
+  <li>A különbségek a rövid felezési idejű összetevő pontjai; ezekre is egyenes illeszthető.</li>
+</ol>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Kormeghatározás és dózisok</h2>
+<h3>Radioaktív órák</h3>
+<p>Ha tudjuk, mennyi radioaktív mag volt kezdetben ($N_0$) és mennyi van most ($N$), a bomlástörvény logaritmusából az eltelt idő:</p>
+$$t = \frac{1}{\lambda}\ln\frac{N_0}{N} = \frac{T_{1/2}}{\ln 2}\,\ln\frac{N_0}{N}.$$
+<p>A <strong>radiokarbon-módszer</strong> számolását az <a href="L3-mat-03-exponencialis-logaritmus.html">L3-mat-03 kidolgozott példája</a> már bemutatta: ha egy leletben a $^{14}\mathrm{C}$ aránya a mai élő szervezetekének $3\%$-a, akkor $t = 8270\ \text{év}\cdot\ln\frac{1}{0{,}03} \approx 29\,000$ év. A módszer azon alapul, hogy a légkör szenében a $^{14}\mathrm{C}$ aránya (a kozmikus sugárzás folytonos termelése és a bomlás egyensúlya miatt) közel állandó, és az élőlény a halálakor „lezárja” a saját szénkészletét. Az élő szén aktivitása kb. $0{,}23\unit{Bq}$ grammonként.</p>
+<p>A módszernek azonban korlátai is vannak:</p>
+<ul>
+  <li><strong>Időtartomány:</strong> 10 felezési idő (kb. $57\,000$ év) után a $^{14}\mathrm{C}$-nek csak $2^{-10} \approx 0{,}1\%$-a marad; ilyen kis aktivitás a háttérsugárzás mellett alig mérhető. Néhány száz évnél fiatalabb mintánál viszont a fogyás túl kicsi. A gyakorlati tartomány kb. $300$–$50\,000$ év.</li>
+  <li><strong>A kezdeti arány nem pontosan állandó:</strong> a kozmikus sugárzás erőssége ingadozott, a fosszilis tüzelőanyagok (amelyekben már nincs $^{14}\mathrm{C}$) az elmúlt két évszázadban „hígították” a légköri szenet, az 1950–60-as évek légköri atomrobbantásai pedig majdnem megduplázták a $^{14}\mathrm{C}$-arányt. Ezért a nyers kort évgyűrűkből és más ismert korú mintákból készült <strong>kalibrációs görbével</strong> javítják.</li>
+  <li><strong>Csak egykor élő anyagra</strong> (fa, csont, textil) jó, és a mintát nem szennyezheti későbbi szén (például talajvízből).</li>
+  <li><strong>Statisztikus hiba:</strong> a bomlás véletlenszerű, kevés beütésnél a mért aktivitás is ingadozik. Ma ezért inkább közvetlenül számolják meg a $^{14}\mathrm{C}$-atomokat gyorsítós tömegspektrométerrel (ehhez milligrammnyi minta is elég).</li>
+</ul>
+<p>Kőzetek korát hosszú felezési idejű izotópokkal mérik. Ha a leánymag stabil és a kőzet keletkezésekor nem volt benne, akkor a keletkezett leánymagok száma $N_\text{leány} = N_0 - N$, és $N_0 = N\e^{\lambda t}$ miatt</p>
+$$\frac{N_\text{leány}}{N} = \e^{\lambda t} - 1,\qquad t = \frac{1}{\lambda}\ln\left(1 + \frac{N_\text{leány}}{N}\right).$$
+<p>Így működik az urán–ólom módszer: az urán-238 ($T_{1/2} = 4{,}47\cdot 10^9$ év) bomlási sora ólom-206-ban végződik (a köztes tagok sokkal gyorsabban bomlanak, ezért nem számítanak). Ha egy kristályban ugyanannyi $^{206}\mathrm{Pb}$ van, mint $^{238}\mathrm{U}$, akkor $\e^{\lambda t} = 2$, a kor éppen egy felezési idő. A legrégebbi meteoritok ezzel a módszerrel kb. $4{,}57$ milliárd évesnek adódnak (a legrégebbi földi cirkonkristályok kb. $4{,}4$ milliárd évesek): ennyi idős a Naprendszer.</p>
+
+<h3>Dózis aktivitásból</h3>
+<p>Az <a href="../L2/L2-modern-02-atommag-radioaktivitas.html">L2-ben</a> bevezettük az <strong>elnyelt dózist</strong> ($D = E/m$, gray, $1\unit{Gy} = 1\unit{J/kg}$) és az <strong>egyenértékdózist</strong> ($H = w\cdot D$, sievert, a sugárzási súlytényező béta- és gamma-sugárzásra $w = 1$, alfára $w = 20$). Most az aktivitásból számolunk dózist: ha egy forrás aktivitása $\Lambda$, és bomlásonként átlagosan $E_1$ energia nyelődik el egy $m$ tömegű testben, akkor az elnyelt teljesítmény $\Lambda E_1$, a dózis egy $t$ idő alatt (ha közben $\Lambda$ alig változik)</p>
+$$D = \frac{\Lambda E_1 t}{m}.$$
+
+<div class="box example" data-title="A saját káliumunk">
+<p>Egy $70\unit{kg}$-os ember testében kb. $140\unit{g}$ kálium van, ennek $0{,}0117\%$-a a radioaktív kálium-40 ($T_{1/2} = 1{,}25\cdot 10^9$ év). Egy bomláskor átlagosan kb. $0{,}5\unit{MeV}$ energia nyelődik el a testben. Mekkora a test kálium-40-aktivitása, és mekkora éves dózist okoz?</p>
+<p>A kálium-40 tömege $140\unit{g}\cdot 1{,}17\cdot 10^{-4} = 0{,}0164\unit{g}$, a magok száma $N = \frac{0{,}0164}{40}\cdot 6{,}022\cdot 10^{23} = 2{,}47\cdot 10^{20}$. A bomlási állandó $\lambda = \frac{\ln 2}{1{,}25\cdot 10^9\cdot 3{,}156\cdot 10^7\unit{s}} = 1{,}76\cdot 10^{-17}\unit{1/s}$, így</p>
+$$\Lambda = \lambda N = 4{,}3\cdot 10^3\unit{Bq}.$$
+<p>Egy év alatt a testben elnyelt energia $\Lambda E_1 t = 4330\cdot 0{,}5\cdot 1{,}602\cdot 10^{-13}\unit{J}\cdot 3{,}156\cdot 10^7 = 0{,}011\unit{J}$, a dózis</p>
+$$D = \frac{0{,}011\unit{J}}{70\unit{kg}} = 1{,}6\cdot 10^{-4}\unit{Gy},$$
+<p>vagyis $H \approx 0{,}16\unit{mSv}$ évente – a természetes háttérsugárzás ($3\unit{mSv}$/év) kb. 5%-a. Ettől nem szabadulhatunk meg: a kálium létfontosságú elem, és izotópjai kémiailag egyformák.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Magreakciók és a Q-érték</h2>
+<p>Magreakcióban egy részecske (a „lövedék”, $a$) egy magba (X) csapódik, és egy új mag (Y) és egy kirepülő részecske ($b$) keletkezik:</p>
+$$a + \mathrm{X} \to \mathrm{Y} + b,\qquad\text{röviden}\quad \mathrm{X}(a, b)\mathrm{Y}.$$
+<p>Rutherford 1919-ben nitrogént bombázott alfa-részecskékkel, és protonok léptek ki: ez az első mesterséges magátalakítás, $^{14}\mathrm{N}(\alpha, \mathrm{p})^{17}\mathrm{O}$. A <a href="../L2/L2-modern-02-atommag-radioaktivitas.html">bomlásoknál</a> megismert megmaradási tételek itt is érvényesek: a tömegszám és a töltés két oldalon egyezik, és megmarad az energia (a nyugalmi energiákkal együtt) és a lendület.</p>
+
+<div class="box def" data-title="A magreakció Q-értéke">
+<p>A $Q$-érték a reakcióban felszabaduló energia, vagyis a nyugalmi energiák csökkenése:</p>
+$$Q = \bigl[m(a) + m(\mathrm{X}) - m(\mathrm{Y}) - m(b)\bigr]\,c^2.$$
+<ul>
+  <li>$Q \gt 0$: <strong>exoterm</strong> reakció; a felszabaduló energia a termékek mozgási energiájává (és gamma-fotonok energiájává) válik: $E_\text{m,után} + E_\gamma = E_\text{m,előtt} + Q$ (gamma-foton nélkül $E_\gamma = 0$).</li>
+  <li>$Q \lt 0$: <strong>endoterm</strong> reakció; csak akkor megy végbe, ha a lövedéknek legalább $\abs{Q}$ mozgási energiája van. (A lendületmegmaradás miatt ennél valamivel több kell – ezt az L4-ben számoljuk ki.)</li>
+</ul>
+</div>
+<p>Itt is használhatunk atomtömegeket: mivel a töltés megmarad, a két oldalon ugyanannyi elektron van, és tömegük kiesik. Kivétel a pozitron kibocsátása ($\beta^+$): ekkor a jobb oldalon két elektrontömeggel kevesebb marad az atomtömegekben, ezt külön le kell vonni (lásd a Nap első lépését lent).</p>
+
+<div class="box example" data-title="Rutherford és Chadwick reakciója">
+<p>Számítsd ki a $^{14}\mathrm{N}(\alpha, \mathrm{p})^{17}\mathrm{O}$ és a $^{9}\mathrm{Be}(\alpha, \mathrm{n})^{12}\mathrm{C}$ reakció Q-értékét! Atomtömegek: $^{4}\mathrm{He}$: $4{,}002603\unit{u}$, $^{14}\mathrm{N}$: $14{,}003074\unit{u}$, $^{17}\mathrm{O}$: $16{,}999132\unit{u}$, $^{9}\mathrm{Be}$: $9{,}012183\unit{u}$, $^{12}\mathrm{C}$: $12{,}000000\unit{u}$.</p>
+<p>Rutherford reakciójában a tömegkülönbség</p>
+$$\begin{aligned}\Delta m &= 4{,}002603 + 14{,}003074\\ &\quad - 16{,}999132 - 1{,}007825\\ &= -0{,}001280\ (\mathrm{u}),\end{aligned}$$
+<p>így $Q = -0{,}001280\cdot 931{,}5\unit{MeV} = -1{,}19\unit{MeV}$: endoterm, de a rádiumsor $5$–$8\unit{MeV}$-es alfa-részecskéi bőven elegendők hozzá.</p>
+<p>A berilliumos reakcióban $\Delta m = 4{,}002603 + 9{,}012183 - 12{,}000000 - 1{,}008665 = 0{,}006121\ (\mathrm{u})$, $Q = +5{,}70\unit{MeV}$. Ezzel a reakcióval fedezte fel James Chadwick 1932-ben a neutront, és ma is így működnek a hordozható neutronforrások (alfa-sugárzó + berillium).</p>
+</div>
+
+<p>Ha a reakcióban a protonok és a neutronok száma külön-külön is megmarad (nincs béta-átalakulás, a nukleonok csak átrendeződnek), a Q-érték a kötési energiákból is felírható: a $Z\,m(^1\mathrm{H}) + N\,m_\text{n}$ tagok a két oldalon kiesnek, és</p>
+$$Q = \sum E_\text{köt,után} - \sum E_\text{köt,előtt}.$$
+<p>Ez a 2. ábra gondolatmenetének pontos alakja: energia akkor szabadul fel, ha a termékek szorosabban kötöttek.</p>
+
+<h3>Neutronbefogás és aktiválás</h3>
+<p>A neutronnak nincs töltése, ezért a mag nem taszítja: akár egészen lassú neutron is bejut a magba, és a magerő befogja. Ez a <strong>neutronbefogás</strong>. A keletkező mag a befogott neutron kötési energiájával (néhány MeV) gerjesztett, és ezt többnyire gamma-fotonok formájában adja le: ez az <strong>(n, γ) reakció</strong>. A legegyszerűbb példa a deuteron keletkezése:</p>
+$$\begin{aligned}&{}^1\mathrm{H}(\mathrm{n}, \gamma)^2\mathrm{H}:\\ Q &= (1{,}007825 + 1{,}008665 - 2{,}014102)\,\mathrm{u}\cdot c^2\\ &= 2{,}22\unit{MeV}.\end{aligned}$$
+<p>A kilépő gamma-foton energiája éppen a deuteron kötési energiája. A neutronbefogás gyakran radioaktív magot hoz létre stabilból – ez az <strong>aktiválás</strong>. Így készülnek a reaktorokban az orvosi és ipari sugárforrások, például a kobalt-60: $^{59}\mathrm{Co}(\mathrm{n}, \gamma)^{60}\mathrm{Co}$, $Q = 7{,}49\unit{MeV}$. Az aktiválás mérésre is jó: a besugárzott mintában keletkező izotópok gamma-vonalaiból parányi mennyiségű elem is kimutatható (<strong>neutronaktivációs analízis</strong>, Hevesy György és Hilde Levi módszere, 1936). Ugyanez a jelenség teszi radioaktívvá a reaktor szerkezeti anyagait is.</p>
+
+<div class="box example" data-title="Miért hasad az urán-235 lassú neutrontól, és az urán-238 miért nem?">
+<p>Atomtömegek: $^{235}\mathrm{U}$: $235{,}043930\unit{u}$, $^{236}\mathrm{U}$: $236{,}045568\unit{u}$, $^{238}\mathrm{U}$: $238{,}050788\unit{u}$, $^{239}\mathrm{U}$: $239{,}054293\unit{u}$. Mekkora gerjesztési energiát visz be egy lassú neutron befogása a két izotópba?</p>
+<p>A lassú neutron mozgási energiája elhanyagolható, a gerjesztés a $^{235}\mathrm{U}(\mathrm{n}, \gamma)$, illetve a $^{238}\mathrm{U}(\mathrm{n}, \gamma)$ reakció Q-értéke:</p>
+$$\begin{aligned}Q_{235} &= (235{,}043930 + 1{,}008665\\ &\quad - 236{,}045568)\,\mathrm{u}\cdot c^2 = 6{,}55\unit{MeV},\\ Q_{238} &= (238{,}050788 + 1{,}008665\\ &\quad - 239{,}054293)\,\mathrm{u}\cdot c^2 = 4{,}81\unit{MeV}.\end{aligned}$$
+<p>A hasadáshoz szükséges kb. $6\unit{MeV}$-et (5. ábra) a $^{235}\mathrm{U}$-ba befogott lassú neutron fedezi, a $^{238}\mathrm{U}$-ba befogott nem: azt csak $1\unit{MeV}$ fölötti, gyors neutron hasítja. A különbség oka, hogy a páros számú neutron szorosabban kötött – a $^{236}\mathrm{U}$-ban a befogott neutron párt talál. Ezért kell a reaktorban lassítani a neutronokat, és ezért dúsítják az uránt $^{235}\mathrm{U}$-ra (a természetes uránban csak $0{,}72\%$).</p>
+</div>
+
+<figure class="fig" id="f-gat"><figcaption>5. ábra. A mag energiája a megnyúlás függvényében (vázlat). Az alapállapotú gömb alakú magnak (bal) előbb meg kell nyúlnia (közép), és csak a kb. $6\unit{MeV}$-es gát tetején túl gördül le a „lejtőn” a két hasadvány felé (jobb). A lassú neutron befogása után a $^{236}\mathrm{U}^*$ gerjesztési energiája ($6{,}55\unit{MeV}$) a gát fölött van: a mag hasad. A $^{239}\mathrm{U}^*$ energiája ($4{,}81\unit{MeV}$) a gát alatt marad: a mag nem hasad, hanem gamma-fotonokat kibocsátva alapállapotba kerül. (A két mag gátja közel egyforma magas.)</figcaption></figure>
+<script>
+Fig.make('#f-gat', { alt: 'Hasadási gát: a két befogási gerjesztési szint közül az urán-236-é a gát fölött, az urán-239-é alatta van', x: [-1.3, 14.2], y: [-3.4, 9.3], width: 540, height: 350 }, f => {
+  f.axes({ xticks: false, yticks: 2, origin: [0, -2.9], xrange: [0, 11.6], yrange: [0, 8.3], xlabel: '\\text{megnyúlás}', xlabelAt: 'end', ylabel: 'E\\;(\\mathrm{MeV})', ylabelAt: 'end', originLabel: false });
+  const s0 = 2.3, sp = 5.9, E = s => s < s0 ? 2.2 * (s - s0) * (s - s0) : s < sp ? 3 * (1 - Math.cos(Math.PI * (s - s0) / (sp - s0))) : 6 - 2.6 * (s - sp) * (s - sp);
+  const pts = []; for (let s = 0.45; s <= 7.62; s += 0.04) pts.push([s, E(s)]);
+  f.polyline(pts, { width: 2.6 });
+  f.arrow(pts[pts.length - 2], [7.66, -2.45], { width: 2.6, head: 10 });
+  // a gát magassága az alapállapottól
+  f.line([s0, 0], [sp, 0], { color: 'muted', dash: '3 3', width: 1 });
+  f.dim([sp, 0], [sp, 6], '', { offset: 0 });
+  f.text([sp - 0.15, 1.3], '\\approx 6\\,\\mathrm{MeV}', { anchor: 'w', size: 14 });
+  f.text([s0, 0], '\\text{alapállapot}', { anchor: 's', size: 13, offset: 6 });
+  // a két gerjesztési szint
+  const wallL = e => s0 - Math.sqrt(e / 2.2), wallR = e => s0 + (sp - s0) / Math.PI * Math.acos(1 - e / 3);
+  f.arrow([wallL(6.55), 6.55], [9.2, 6.55], { color: 'green', width: 2, dash: '6 4' });
+  f.text([3.1, 6.55], '{}^{236}\\mathrm{U}^*\\!:\\ 6{,}55\\,\\mathrm{MeV}', { anchor: 'n', size: 14, color: 'green', offset: 6 });
+  f.text([9.3, 6.55], '\\text{hasad}', { anchor: 'e', size: 14, color: 'green' });
+  f.line([wallL(4.81), 4.81], [wallR(4.81), 4.81], { color: 'red', width: 2, dash: '6 4' });
+  f.text([s0 + 0.5, 4.81], '{}^{239}\\mathrm{U}^*\\!:\\ 4{,}81\\,\\mathrm{MeV}', { anchor: 'n', size: 14, color: 'red', offset: 6 });
+  f.text([s0 + 0.5, 4.81], '\\text{nem hasad}', { anchor: 's', size: 13, color: 'red', offset: 6 });
+  // a lejtő alja messze lent van
+  f.text([8.3, 1.4], '\\text{a lejtő alja kb.}', { anchor: 'e', size: 13, color: 'muted' });
+  f.text([8.3, 0.6], '200\\,\\mathrm{MeV}\\text{-tel lejjebb}', { anchor: 'e', size: 13, color: 'muted' });
+  // alakok: gömb, megnyúlt mag, két hasadvány
+  const yi = -1.75, rx = f.u(1), ry = f.uy(1);
+  f.ellipse([s0, yi], 11 * rx, 11 * ry, { fill: 'red', fillOpacity: 0.35, width: 1.4 });
+  f.ellipse([sp, yi], 16 * rx, 8 * ry, { fill: 'red', fillOpacity: 0.35, width: 1.4 });
+  f.ellipse([9.0 - 9 * rx, yi], 8.5 * rx, 8.5 * ry, { fill: 'red', fillOpacity: 0.35, width: 1.4 });
+  f.ellipse([9.0 + 9 * rx, yi], 8 * rx, 8 * ry, { fill: 'red', fillOpacity: 0.35, width: 1.4 });
+});
+</script>
+
+<h3>Hasadás és fúzió Q-értékkel</h3>
+<p>Az L2-es hasadási példát most atomtömegekkel is kiszámolhatjuk ($^{141}\mathrm{Ba}$: $140{,}914403\unit{u}$, $^{92}\mathrm{Kr}$: $91{,}926173\unit{u}$):</p>
+$$\begin{aligned}\mathrm{n} + {}^{235}\mathrm{U} &\to {}^{141}\mathrm{Ba} + {}^{92}\mathrm{Kr} + 3\,\mathrm{n},\\ \Delta m &= 235{,}043930 + 1{,}008665 - 140{,}914403\\ &\quad - 91{,}926173 - 3\cdot 1{,}008665\\ &= 0{,}186024\ (\mathrm{u}),\end{aligned}$$
+<p>$Q = 173\unit{MeV}$ – gyakorlatilag ugyanannyi, mint az L2-ben a görbéről leolvasott kötési energiákból kapott kb. $174\unit{MeV}$. A deutérium–trícium fúzió ($^3\mathrm{H}$: $3{,}016049\unit{u}$, $^2\mathrm{H}$: $2{,}014102\unit{u}$):</p>
+$$\begin{aligned}{}^2\mathrm{H} + {}^3\mathrm{H} &\to {}^4\mathrm{He} + \mathrm{n},\\ Q &= (2{,}014102 + 3{,}016049 - 4{,}002603\\ &\quad - 1{,}008665)\,\mathrm{u}\cdot c^2 = 17{,}6\unit{MeV}.\end{aligned}$$
+<p>Egy nukleonra számolva a hasadás kb. $173/236 \approx 0{,}73\unit{MeV}$-et, a fúzió $17{,}6/5 \approx 3{,}5\unit{MeV}$-et ad – ötször többet.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A Nap proton–proton ciklusa</h2>
+<p>A Nap magjában (kb. 15 millió fok – ekkora számnál mindegy, kelvinben vagy Celsius-fokban értjük; a sűrűség a vízének 150-szerese) a protonok elég gyorsak ahhoz, hogy néha megközelítsék egymást. A Nap energiájának kb. 99%-át a <strong>proton–proton ciklus</strong> adja (6. ábra):</p>
+
+<figure class="fig" id="f-pp"><figcaption>6. ábra. A proton–proton ciklus fő ága. Piros: proton, szürke: neutron. Az első két lépés kétszer zajlik le, hogy a harmadikhoz két hélium-3 mag legyen. Jobb oldalt a lépés Q-értéke; a csillaggal (*) jelölt értékekbe a pozitron(ok) szétsugárzásának energiáját (pozitrononként $1{,}02\unit{MeV}$) is beleszámoltuk – nélküle a teljes ciklus kb. $24{,}7\unit{MeV}$.</figcaption></figure>
+<script>
+Fig.make('#f-pp', { alt: 'A proton-proton ciklus három lépése atommag-rajzokkal és energiákkal', x: [-0.2, 13.2], y: [-0.4, 9.0], width: 540 }, f => {
+  const r = 0.27, rows = [7.7, 4.9, 2.1];
+  const plus = (x, y) => f.text([x, y], '+', { size: 18 });
+  const arr = (x0, x1, y) => f.arrow([x0, y], [x1, y], { width: 2 });
+  // 1. p + p → d + e⁺ + ν
+  let y = rows[0];
+  f.text([0.35, y], '2\\times', { size: 15, color: 'muted' });
+  nucleus(f, [1.6, y], 1, 0, r); plus(2.25, y); nucleus(f, [2.9, y], 1, 0, r);
+  arr(3.5, 4.6, y);
+  nucleus(f, [5.4, y], 1, 1, r); plus(6.4, y);
+  f.text([7.05, y], '\\mathrm{e}^+', { size: 16, color: 'blue' }); plus(7.7, y);
+  f.text([8.3, y], '\\nu', { size: 17, color: 'muted' });
+  f.text([13.0, y], '1{,}44\\,\\mathrm{MeV}^*', { anchor: 'w', size: 14 });
+  f.text([5.4, y - 0.75], '{}^2\\mathrm{H}', { size: 13 });
+  // 2. d + p → ³He + γ
+  y = rows[1];
+  f.text([0.35, y], '2\\times', { size: 15, color: 'muted' });
+  nucleus(f, [1.7, y], 1, 1, r); plus(2.6, y); nucleus(f, [3.2, y], 1, 0, r);
+  arr(3.8, 4.9, y);
+  nucleus(f, [5.7, y], 2, 1, r); plus(6.55, y);
+  f.wave([7.0, y], [8.3, y], { lambda: 0.306, amp: 0.13, color: 'purple', width: 2, arrow: true });
+  f.text([7.65, y], '\\gamma', { anchor: 'n', size: 16, color: 'purple', offset: 10 });
+  f.text([13.0, y], '5{,}49\\,\\mathrm{MeV}', { anchor: 'w', size: 14 });
+  f.text([5.7, y - 0.85], '{}^3\\mathrm{He}', { size: 13 });
+  // 3. ³He + ³He → ⁴He + 2p
+  y = rows[2];
+  nucleus(f, [1.7, y], 2, 1, r); plus(2.55, y); nucleus(f, [3.4, y], 2, 1, r);
+  arr(4.1, 5.15, y);
+  nucleus(f, [5.9, y], 2, 2, r); plus(6.8, y); nucleus(f, [7.4, y], 1, 0, r); plus(8.0, y); nucleus(f, [8.6, y], 1, 0, r);
+  f.text([13.0, y], '12{,}86\\,\\mathrm{MeV}', { anchor: 'w', size: 14 });
+  f.text([5.9, y - 0.95], '{}^4\\mathrm{He}', { size: 13 });
+  f.line([0.2, 0.75], [13.0, 0.75], { color: 'muted', width: 1 });
+  f.text([0.2, 0.1], '\\text{összesen: } 4\\,\\mathrm{p} \\to {}^4\\mathrm{He} + 2\\,\\mathrm{e}^+ + 2\\nu', { anchor: 'e', size: 14 });
+  f.text([13.0, 0.1], '26{,}73\\,\\mathrm{MeV}^*', { anchor: 'w', size: 14, color: 'red' });
+});
+</script>
+
+<p>Az első lépés a lassú: benne egy proton neutronná alakul (a béta-plusz-bomlás rokona, a gyenge kölcsönhatás műve), és egy adott proton átlagosan milliárd évekig vár erre. Ezért ég a Nap ilyen egyenletesen és hosszan. Az első lépés Q-értékéhez a pozitron miatt le kell vonni két elektrontömeget:</p>
+$$\begin{aligned}Q_1 &= \bigl[2\,m(^1\mathrm{H}) - m(^2\mathrm{H}) - 2m_\text{e}\bigr]c^2\\ &= (2{,}015650 - 2{,}014102\\ &\quad - 0{,}001097)\,\mathrm{u}\cdot c^2 = 0{,}42\unit{MeV},\end{aligned}$$
+<p>és a pozitron a plazma egy elektronjával szétsugárzódva még $2m_\text{e}c^2 = 1{,}02\unit{MeV}$-et ad. A teljes ciklusra atomtömegekkel egyszerűen $Q = [4\,m(^1\mathrm{H}) - m(^4\mathrm{He})]c^2 = 0{,}028697\cdot 931{,}5\unit{MeV} = 26{,}73\unit{MeV}$, mert a négy hidrogénatom elektronjai közül kettő a pozitronokkal sugárzódik szét, kettő a héliumatomban marad. Ebből a két neutrínó átlagosan kb. $0{,}5\unit{MeV}$-et visz el: ezek akadálytalanul kirepülnek a Napból, a Föld felé is.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az atomreaktor a paksi atomerőmű példáján</h2>
+<p>A paksi atomerőmű négy VVER-440 típusú, <strong>nyomottvizes</strong> reaktora egyenként kb. $1485\unit{MW}$ hőteljesítményt ad, ebből kb. $500\unit{MW}$ villamos teljesítmény lesz (az erőmű felépítését az <a href="../L2/L2-modern-02-atommag-radioaktivitas.html">L2-ben</a> láttuk). A fűtőanyag kb. 4%-ra dúsított urán-dioxid; a víz egyszerre hűtőközeg és <strong>moderátor</strong>. A láncreakciót a <strong>sokszorozási tényező</strong> jellemzi: $k$ az egy hasadás neutronjai által okozott következő hasadások átlagos száma. $n$ nemzedék után a hasadások száma $k^n$-szeres – <a href="L3-mat-03-exponencialis-logaritmus.html">mértani sorozat</a>.</p>
+
+<h3>Moderátor: miért éppen víz?</h3>
+<p>A hasadás neutronjai kb. $2\unit{MeV}$-esek, a $^{235}\mathrm{U}$ viszont a környezet hőmérsékletéig lelassult (kb. $0{,}025\unit{eV}$-es) neutronokat fogja be a legszívesebben. A lassítás rugalmas ütközésekkel történik. <a href="L3-mech-05-utkozesek-tomegkozeppont.html">Egyenes rugalmas ütközésben</a> egy $m$ tömegű neutron egy álló, $M = Am$ tömegű magon $v' = \frac{m - M}{m + M}v$ sebességgel pattan vissza, így mozgási energiájának</p>
+$$\frac{E_\text{m}'}{E_\text{m}} = \left(\frac{A - 1}{A + 1}\right)^2$$
+<p>része marad meg. Hidrogénnel ($A = 1$) egyetlen központi ütközés az egész energiát átviheti, szénnel ($A = 12$) csak $28\%$-ot, uránnal szinte semmit. A jó moderátor könnyű magokból áll, és kevés neutront nyel el: ilyen a víz, a nehézvíz és a grafit.</p>
+
+<h3>Szabályozás: a késő neutronok szerepe</h3>
+<p>A szabályozórudak neutronelnyelő anyagot tartalmaznak; Pakson bóracél kazetták, és a hűtővízbe kevert bórsav is szabályoz. A bór-10 a $^{10}\mathrm{B}(\mathrm{n}, \alpha)^7\mathrm{Li}$ reakcióval ($Q = 2{,}79\unit{MeV}$) nagyon hatékonyan nyeli el a lassú neutronokat. A rudak mélyebbre engedése csökkenti $k$-t, kihúzása növeli.</p>
+<p>De vajon lehet-e egy rúd mozgatásával követni a láncreakciót? Egy neutronnemzedék egy vízzel moderált reaktorban kb. $10^{-4}\unit{s}$. Ha $k = 1{,}001$ lenne, egy másodperc alatt $10^4$ nemzedék követné egymást, és a teljesítmény $1{,}001^{10\,000} \approx 22\,000$-szeresére nőne – ezt semmilyen gépi szabályozás nem követné. A megoldás: a hasadási neutronok kb. $0{,}65\%$-a nem azonnal, hanem átlagosan kb. 13 másodperccel később lép ki, egyes hasadványmagok béta-bomlása után. Ezek a <strong>késő neutronok</strong> az átlagos nemzedékidőt kb. $0{,}1\unit{s}$-ra nyújtják (7. ábra). Mindez csak addig igaz, amíg $k - 1$ kisebb a késő neutronok arányánál ($0{,}0065$); a reaktort ezért mindig e határ alatt üzemeltetik.</p>
+
+<figure class="fig" id="f-reaktor"><figcaption>7. ábra. A reaktor teljesítménye a kiindulási érték arányában, ha a sokszorozási tényezőt hirtelen $k$-ra állítjuk (egyszerűsített modell: $P/P_0 = k^{t/\ell}$, ahol $\ell$ a nemzedékidő). Piros: ha csak az azonnali neutronok lennének ($\ell = 10^{-4}\unit{s}$); kék: a késő neutronokkal ($\ell \approx 0{,}1\unit{s}$). A kék görbe a másodpercek alatt alig mozdul, így van idő a beavatkozásra. Jobb fent: ennyiszeresére változna a teljesítmény egy perc alatt a késő neutronokkal (kék), illetve egyetlen másodperc alatt csak az azonnali neutronokkal (piros). A modell akkor megbízható, ha $k - 1$ sokkal kisebb a késő neutronok $0{,}0065$-os arányánál.</figcaption></figure>
+<script>
+Fig.make('#f-reaktor', { alt: 'A reaktor teljesítményének változása késő neutronokkal és nélkülük', x: [-0.42, 2.42], y: [-0.62, 4.05], width: 540, height: 320,
+  params: { k: { min: 0.998, max: 1.002, value: 1.001, step: 0.0005, label: 'k', format: v => Fig.huText(v, 4) } } }, (f, p) => {
+  f.axes({ xticks: 0.5, yticks: 1, grid: true, xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: 'P/P_0', ylabelAt: 'end', xrange: [0, 2.15], yrange: [0, 3.5] });
+  const k = Math.round(p.k * 10000) / 10000, g = Math.log(k);
+  const P = (t, l) => Math.exp(g * t / l);
+  // csak azonnali neutronok: sűrű mintavétel, a 3,4-es szintig
+  const pts = [];
+  const tEnd = g > 0 ? Math.min(2.1, 1e-4 * Math.log(3.4) / g) : 2.1;
+  for (let i = 0; i <= 400; i++) { const t = tEnd * Math.pow(i / 400, g < 0 ? 3 : 1); pts.push([t, Math.min(P(t, 1e-4), 3.4)]); }
+  if (Math.abs(k - 1) < 1e-9) {
+    f.line([0, 1], [2.1, 1], { color: 'purple', width: 2.4 });
+    f.text([1.05, 1], '\\text{a két görbe egybeesik}', { anchor: 'n', size: 14, color: 'purple', bg: true, offset: 8 });
+  } else {
+    f.polyline(pts, { color: 'red', width: 2.4 });
+    f.plot(t => P(t, 0.1), { domain: [0, 2.1], color: 'blue', width: 2.6 });
+    if (g > 0) f.text([tEnd, 3.2], '\\text{csak azonnali neutronok}', { anchor: 'e', size: 14, color: 'red', bg: true, offset: 8 });
+    else f.text([0.6, 0.3], '\\text{csak azonnali neutronok}', { anchor: 'ne', size: 14, color: 'red', bg: true, offset: 4 });
+    f.text([2.1, P(2.1, 0.1)], '\\text{késő neutronokkal}', { anchor: g > 0 ? 'nw' : 'sw', size: 14, color: 'blue', bg: true, offset: 6 });
+  }
+  const r60 = P(60, 0.1), r1 = P(1, 1e-4);
+  // a csak azonnali neutronokkal 1 s alatti szorzó normálalakban (k < 1-nél osztó)
+  const big = v => { const e = Math.floor(Math.log10(v) + 1e-9), m = v / Math.pow(10, e); return e < 3 ? Fig.hu(v, 0) : Fig.hu(m, 1) + '\\cdot 10^{' + e + '}'; };
+  f.text([2.38, 3.85], '\\text{késő neutronokkal 1 perc alatt: }\\times' + Fig.hu(r60, 2), { anchor: 'w', size: 13, color: 'blue', bg: true });
+  if (Math.abs(k - 1) > 1e-9) f.text([2.38, 3.45], '\\text{csak azonnaliakkal 1 s alatt: }' + (g > 0 ? '\\times' + big(r1) : '\\div' + big(1 / r1)), { anchor: 'w', size: 13, color: 'red', bg: true });
+});
+</script>
+
+<p>A biztonság másik pillére a <strong>negatív visszacsatolás</strong>. Ha egy nyomottvizes reaktorban nő a teljesítmény, a víz felmelegszik és kitágul, kevesebb vízmolekula jut a fűtőelemek közé, a neutronok kevésbé lassulnak le, és $k$ csökken: a reaktor magától visszafogja magát. A csernobili grafitmoderátoros reaktornál a gőzbuborékok képződése éppen ellenkezőleg, növelte $k$-t – ez is hozzájárult az 1986-os katasztrófához.</p>
+<p>Leállítás után sem szűnik meg a hőtermelés: a hasadványmagok bomlása közvetlenül utána a korábbi teljesítmény kb. 6–7%-át adja, és ez csak lassan csökken. Ezért kell a leállított reaktort is hűteni – Fukusimában 2011-ben a cunami ezt a hűtést szüntette meg. A kiégett fűtőelemeket ugyanezért évekig pihentető medencékben tartják.</p>
+
+<div class="box warn">
+<p><strong>„$k \gt 1$ azonnal robbanást jelent.”</strong> Nem: a teljesítmény növelésekor a reaktor rövid ideig kicsit $1$ fölötti $k$-val üzemel, és a késő neutronok miatt ez lassú, követhető növekedés. Veszélyes az, ha $k - 1$ eléri a késő neutronok arányát, mert akkor az azonnali neutronok egymagukban is fenntartják a láncot.</p>
+<p><strong>„A Q-értékhez mindegy, atom- vagy magtömegekkel számolok.”</strong> Csak akkor, ha következetes vagy: vagy mindenhol magtömeg, vagy mindenhol atomtömeg. Pozitronkibocsátásnál atomtömegekkel számolva két elektrontömeget külön le kell vonni.</p>
+<p><strong>„A nagyobb aktivitású minta tartalmaz több radioaktív anyagot.”</strong> Nem feltétlenül: $\Lambda = \lambda N$, így egy rövid felezési idejű izotóp kevés magja is nagy aktivitású lehet.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Kötési energia:</strong> $E_\text{köt} = [Z\,m(^1\mathrm{H}) + N\,m_\text{n} - m(\mathrm{X})]c^2$, atomtömegekkel; $1\unit{u}\cdot c^2 = 931{,}5\unit{MeV}$. Az egy nukleonra jutó $\varepsilon = E_\text{köt}/A$ a vas körül a legnagyobb ($8{,}8\unit{MeV}$): a nehéz magok hasadása és a könnyűek egyesülése ad energiát.</li>
+  <li><strong>Energiaszintek:</strong> a mag diszkrét gerjesztett állapotokban lehet; a gamma-foton energiája a két szint különbsége (MeV nagyságrend). A gamma- és az alfa-vonalak a mag ujjlenyomatai.</li>
+  <li><strong>Bomlástörvény:</strong> $N = N_0\e^{-\lambda t}$, $\lambda = 1/\tau = \ln 2/T_{1/2}$; aktivitás $\Lambda = \lambda N$. Fél-logaritmikus ábrán egyenes; két izotóp keveréke „hámozással” bontható szét.</li>
+  <li><strong>Kormeghatározás:</strong> $t = \frac{1}{\lambda}\ln\frac{N_0}{N}$, illetve leánymagokkal $t = \frac{1}{\lambda}\ln\bigl(1 + \frac{N_\text{leány}}{N}\bigr)$. A radiokarbon-módszer kb. $50\,000$ évig használható, kalibrálni kell.</li>
+  <li><strong>Dózis aktivitásból:</strong> $D = \Lambda E_1 t/m$ (Gy), $H = wD$ (Sv).</li>
+  <li><strong>Q-érték:</strong> $Q = (\sum m_\text{előtte} - \sum m_\text{utána})c^2$; $Q \gt 0$ exoterm, $Q \lt 0$ endoterm. Neutronbefogás, (n, γ), aktiválás: a neutron töltés nélkül is bejut a magba.</li>
+  <li><strong>Nap:</strong> $4\,\mathrm{p} \to {}^4\mathrm{He} + 2\mathrm{e}^+ + 2\nu$; a pozitronok szétsugárzásával együtt $26{,}7\unit{MeV}$.</li>
+  <li><strong>Reaktor:</strong> moderátor (könnyű magok lassítják a neutronokat), szabályozórudak (neutronelnyelők, pl. bór), $k = 1$; a késő neutronok teszik szabályozhatóvá.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>Ha nincs másképp megadva: $m(^1\mathrm{H}) = 1{,}007825\unit{u}$, $m_\text{n} = 1{,}008665\unit{u}$, $m(^4\mathrm{He}) = 4{,}002603\unit{u}$, $1\unit{u}\cdot c^2 = 931{,}5\unit{MeV}$, $1\ \text{év} = 3{,}156\cdot 10^7\unit{s}$.</p>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Az oxigén-16 kötési energiája">
+  <p>Az $^{16}_{\;8}\mathrm{O}$ atom tömege $15{,}994915\unit{u}$. Mekkora a mag kötési energiája, és mennyi jut egy nukleonra?</p>
+  <div class="check" data-answer="127.6" data-tol="0.5%" data-unit="\mathrm{MeV}" data-label="E_\text{köt} ="></div>
+  <div class="check" data-answer="7.976" data-tol="0.5%" data-unit="\mathrm{MeV}" data-label="\varepsilon ="></div>
+  <details class="hint"><p>$Z = N = 8$; használd a hidrogénatom tömegét!</p></details>
+  <details class="solution"><p>$\Delta m = 8\cdot 1{,}007825 + 8\cdot 1{,}008665 - 15{,}994915 = 0{,}137005\ (\mathrm{u})$, így $E_\text{köt} = 0{,}137005\cdot 931{,}5\unit{MeV} = 127{,}6\unit{MeV}$, és $\varepsilon = 127{,}6/16 = 7{,}98\unit{MeV}$. Az $^{16}\mathrm{O}$, mint a $^4\mathrm{He}$, szorosabban kötött a közvetlen szomszédainál (a 15–19-es tömegszámú magoknál $\varepsilon \approx 7{,}7$–$7{,}8\unit{MeV}$); a 2. ábrán a $^{14}\mathrm{N}$-hez képest látszik a kiugrás.</p></details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="1" data-title="Mi változik gamma-bomláskor?">
+  <p>Egy gerjesztett mag gamma-fotont bocsát ki. Melyik állítás igaz?</p>
+  <ul class="mc">
+    <li data-why="A gamma-foton töltés nélküli, a rendszám nem változik.">A rendszám eggyel nő.</li>
+    <li data-why="A foton nem nukleon: a tömegszám nem változik.">A tömegszám eggyel csökken.</li>
+    <li data-correct>A rendszám és a tömegszám is változatlan, a mag energiája (és így tömege) kicsit csökken.</li>
+    <li data-why="A gamma-foton a magból jön, nem az elektronhéjból.">Az atom egy elektront veszít.</li>
+  </ul>
+  <details class="solution"><p>A gamma-átmenetben a mag egy magasabb energiaszintről alacsonyabbra kerül; a különbséget a foton viszi el. $Z$ és $A$ marad, a mag nyugalmi energiája $E_\gamma$-val, tömege $E_\gamma/c^2$-tel csökken (a kobalt-60 egy $1{,}333\unit{MeV}$-es fotonjánál $0{,}0014\unit{u}$-val).</p></details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Kobalt-60 sugárforrás">
+  <p>Egy sugárforrásban $1{,}00\unit{\mu g}$ kobalt-60 van ($T_{1/2} = 5{,}27$ év, moláris tömeg $60\unit{g/mol}$). a) Mekkora az aktivitása? b) Mekkora lesz 10 év múlva?</p>
+  <div class="check" data-answer="4.18e7" data-tol="1.5%" data-unit="\mathrm{Bq}" data-label="a)\ \Lambda ="></div>
+  <div class="check" data-answer="1.12e7" data-tol="1.5%" data-unit="\mathrm{Bq}" data-label="b)\ \Lambda ="></div>
+  <details class="hint"><p>$N = \frac{m}{M}N_\text{A}$, $\lambda = \ln 2/T_{1/2}$ másodpercben, $\Lambda = \lambda N$.</p></details>
+  <details class="solution"><p>a) $N = \frac{1{,}00\cdot 10^{-6}}{60}\cdot 6{,}022\cdot 10^{23} = 1{,}00\cdot 10^{16}$, $\lambda = \frac{0{,}693}{5{,}27\cdot 3{,}156\cdot 10^7\unit{s}} = 4{,}17\cdot 10^{-9}\unit{1/s}$, így $\Lambda = \lambda N = 4{,}18\cdot 10^7\unit{Bq}$ (42 MBq – egy mikrogramm!).</p>
+  <p>b) $\Lambda = \Lambda_0\cdot 2^{-10/5{,}27} = 4{,}18\cdot 10^7\unit{Bq}\cdot 0{,}269 = 1{,}12\cdot 10^7\unit{Bq}$.</p></details>
+</div>
+
+<div class="exercise" data-key="15" data-difficulty="2" data-title="Két izotóp egy mintában">
+  <p>Egy besugárzott mintában két radioaktív izotóp van. A mért beütésszámok (másodpercenként, a háttér levonása után):</p>
+  <table class="compact">
+    <tr><th>$t$ (perc)</th><td>0</td><td>5</td><td>10</td><td>20</td><td>40</td><td>80</td><td>120</td></tr>
+    <tr><th>beütés/s</th><td>1000</td><td>583</td><td>368</td><td>191</td><td>103</td><td>50</td><td>25</td></tr>
+  </table>
+  <p>a) Mekkora a hosszabb felezési idejű izotóp felezési ideje? b) Mekkora a rövidebbé? (Használd a <a href="#felog">fél-logaritmikus ábránál</a> leírt „hámozást”; ábrázolni nem kell, elég a táblázat.)</p>
+  <div class="check" data-answer="40" data-tol="3%" data-unit="\text{perc}" data-label="a)\ T_{1/2} ="></div>
+  <div class="check" data-answer="5" data-tol="4%" data-unit="\text{perc}" data-label="b)\ T_{1/2} ="></div>
+  <details class="hint"><p>A késői pontokban a rövid felezési idejű izotóp már elfogyott. Ha megvan a hosszú összetevő felezési ideje, számold vissza a $t = 0$ és a $t = 10$ perces értékét, és vond le a mért értékekből!</p></details>
+  <details class="solution"><p>a) A 80. és a 120. percben $50$, illetve $25$ beütés/s: 40 perc alatt felére csökkent. Ugyanez igaz a 40. és a 80. perc között is ($103 \to 50$, kb. a fele), tehát itt már csak a hosszú összetevő számít: $T_{1/2} = 40$ perc.</p>
+  <p>b) Visszafelé számolva a hosszú összetevő a $t = 0$ pillanatban $25\cdot 2^{120/40} = 25\cdot 8 = 200$ beütés/s volt, a 10. percben pedig $200\cdot 2^{-10/40} = 200\cdot 0{,}841 = 168$. A rövid összetevő tehát</p>
+  $$\begin{aligned}t = 0:&\quad 1000 - 200 = 800,\\ t = 10\ \text{perc}:&\quad 368 - 168 = 200.\end{aligned}$$
+  <p>A $800 \to 200$ csökkenés két felezés (negyedére), 10 perc alatt: a rövidebb felezési idő $T_{1/2} = 5$ perc. Ellenőrzés: az 5. percben $400 + 200\cdot 2^{-5/40} = 400 + 183 = 583$ – éppen a mért érték. Fél-logaritmikus ábrán ugyanez két egyenes: a késői pontokra illesztett, és a különbségekre illesztett, nyolcszor meredekebb.</p></details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Exoterm vagy endoterm?">
+  <p>Számítsd ki a Q-értéket! a) $^6\mathrm{Li}(\mathrm{n}, \alpha)^3\mathrm{H}$ (így termelnék a fúziós reaktorok tríciumát); $m(^6\mathrm{Li}) = 6{,}015123\unit{u}$, $m(^3\mathrm{H}) = 3{,}016049\unit{u}$. b) $^{7}\mathrm{Li}(\mathrm{p}, \alpha)^{4}\mathrm{He}$, amellyel Cockcroft és Walton 1932-ben elsőként hajtott végre magátalakítást gyorsított protonokkal; $m(^7\mathrm{Li}) = 7{,}016004\unit{u}$.</p>
+  <div class="check" data-answer="4.78" data-tol="1%" data-unit="\mathrm{MeV}" data-label="a)\ Q ="></div>
+  <div class="check" data-answer="17.35" data-tol="1%" data-unit="\mathrm{MeV}" data-label="b)\ Q ="></div>
+  <details class="hint"><p>$Q = (\sum m_\text{előtte} - \sum m_\text{utána})\cdot 931{,}5\unit{MeV/u}$; a töltés megmarad, így az atomtömegek használhatók.</p></details>
+  <details class="solution"><p>a) $\Delta m = 6{,}015123 + 1{,}008665 - 4{,}002603 - 3{,}016049 = 0{,}005136\ (\mathrm{u})$, $Q = +4{,}78\unit{MeV}$: exoterm, már lassú neutronnal is végbemegy.</p>
+  <p>b) A proton helyett hidrogénatommal számolunk (bal oldalt $3 + 1$, jobb oldalt $2 + 2$ elektron): $\Delta m = 7{,}016004 + 1{,}007825 - 2\cdot 4{,}002603 = 0{,}018623\ (\mathrm{u})$, $Q = +17{,}35\unit{MeV}$: erősen exoterm. A két alfa-részecske egyenként kb. $8{,}7\unit{MeV}$-et kap – sokszor többet, mint a néhány száz keV-es lövedékproton. Cockcroft és Walton ezzel elsőként igazolta kísérletben az $E_0 = mc^2$ összefüggést.</p></details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="2" data-title="Melyik ad energiát?">
+  <p>Melyik folyamat Q-értéke pozitív? (Használd a 2. ábrát: $\varepsilon(^{4}\mathrm{He}) = 7{,}07$, $\varepsilon(^{2}\mathrm{H}) = 1{,}11$, $\varepsilon(^{28}\mathrm{Si}) = 8{,}45$, $\varepsilon(^{56}\mathrm{Ni}) = 8{,}64$, $\varepsilon(^{56}\mathrm{Fe}) = 8{,}79$ MeV.)</p>
+  <ul class="mc">
+    <li data-why="A vas a görbe tetején van: a felei lazábban kötöttek, a hasadása energiát igényel.">Egy $^{56}\mathrm{Fe}$ mag kettéhasadása két $^{28}$-as tömegszámú magra.</li>
+    <li data-correct>Két $^{28}\mathrm{Si}$ mag egyesülése $^{56}\mathrm{Ni}$ maggá (a nagy tömegű csillagok szilíciumégésének nettó eredménye).</li>
+    <li data-why="$4\cdot 7{,}07 = 28{,}3$ MeV kötési energiából $2\cdot 2\cdot 1{,}11 = 4{,}4$ MeV lenne: $Q \approx -23{,}8$ MeV.">Egy $^4\mathrm{He}$ mag szétválása két deuteronra.</li>
+    <li data-why="A szétszedéshez éppen a kötési energiát kell befektetni: $Q = -E_\text{köt}$.">Egy uránmag szétszedése különálló nukleonokra.</li>
+  </ul>
+  <details class="solution"><p>$Q = \sum E_\text{köt,után} - \sum E_\text{köt,előtt}$. A szilícium égésénél: $56\cdot 8{,}64 - 2\cdot 28\cdot 8{,}45 = 483{,}8 - 473{,}2 = +10{,}6\unit{MeV}$. (A valóságban nem két Si-mag ütközik, mert ehhez túl nagy az elektromos taszítás: a szilícium alfa-részecskék befogásának sorozatán át jut el idáig, de az energiamérleg ugyanez.) A nagy tömegű csillagok magjában ez az utolsó energiát adó lépés; a nikkel-56 két béta-plusz-átalakulással (pozitronkibocsátással vagy elektronbefogással) a kobalt-56-on át vassá alakul – ezért van sok vas a Világegyetemben.</p></details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="2" data-title="Felforr a hűtővíz">
+  <p>Egy nyomottvizes reaktorban egy hiba miatt helyenként gőzbuborékok képződnek a hűtővízben. Hogyan változik emiatt a sokszorozási tényező (nő vagy csökken)?</p>
+  <div class="check" data-type="text" data-answer="csökken|kisebb|kisebb lesz|csökken a k|lecsökken|k csökken|a k csökken|csökkenni fog|kisebb lesz a k|k kisebb lesz|a k kisebb lesz" data-label="k"></div>
+  <details class="hint"><p>Mi a víz szerepe a neutronok szempontjából?</p></details>
+  <details class="solution"><p>A víz a moderátor. A gőzben sokkal kevesebb a vízmolekula, a neutronok kevésbé lassulnak le, a gyors neutronokat pedig a $^{235}\mathrm{U}$ kevésbé fogja be: $k$ <strong>csökken</strong>, a láncreakció lelassul. Ez a negatív visszacsatolás a nyomottvizes reaktorok egyik beépített biztonsági jellemzője.</p></details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="3" data-title="Faszén a tűzhelyről">
+  <p>Egy őskori tűzhely $5{,}0\unit{g}$ tömegű faszenének $^{14}\mathrm{C}$-aktivitása $0{,}35\unit{Bq}$. Az élő fa szenének aktivitása $0{,}23\unit{Bq}$ grammonként, $T_{1/2} = 5730$ év. Hány éves a faszén (kalibráció nélkül)?</p>
+  <div class="check" data-answer="9830" data-tol="1.5%" data-unit="\text{év}" data-label="t ="></div>
+  <details class="hint"><p>Számold ki a grammonkénti aktivitást! Az aktivitás is $\Lambda_0\e^{-\lambda t}$ szerint csökken.</p></details>
+  <details class="solution"><p>A faszén grammonkénti aktivitása $0{,}35/5{,}0 = 0{,}070\unit{Bq/g}$. Mivel $\Lambda \sim N$,</p>
+  $$\begin{aligned}t &= \frac{T_{1/2}}{\ln 2}\ln\frac{0{,}23}{0{,}070} = 8267\ \text{év}\cdot 1{,}190\\ &\approx 9800\ \text{év}.\end{aligned}$$
+  <p>Megjegyzés: $0{,}35\unit{Bq}$ óránként mindössze kb. 1260 bomlás; a mérés statisztikus hibája miatt a kor bizonytalansága is néhány tíz–száz év.</p></details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="3" data-title="Milyen idős a kristály?">
+  <p>Egy cirkonkristályban a $^{206}\mathrm{Pb}$ és a $^{238}\mathrm{U}$ atomok számának aránya $0{,}30$. Feltételezzük, hogy a kristály keletkezésekor nem volt benne ólom, és az összes ólom az urán bomlásából származik. Hány éves a kristály? ($T_{1/2} = 4{,}47\cdot 10^9$ év)</p>
+  <div class="check" data-answer="1.69e9" data-tol="1.5%" data-unit="\text{év}" data-label="t ="></div>
+  <details class="hint"><p>$N_\text{leány}/N = \e^{\lambda t} - 1$.</p></details>
+  <details class="solution"><p>$\e^{\lambda t} = 1 + 0{,}30 = 1{,}30$, így</p>
+  $$\begin{aligned}t &= \frac{T_{1/2}}{\ln 2}\ln 1{,}30 = \frac{4{,}47\cdot 10^9\ \text{év}}{0{,}693}\cdot 0{,}262\\ &= 1{,}69\cdot 10^9\ \text{év}.\end{aligned}$$
+  <p>Gyakori hiba a $0{,}30$-at $N/N_0$-nak venni: a $0{,}30$ az ólom aránya a <em>megmaradt</em> uránhoz, nem a kezdetihez.</p></details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="3" data-title="A rádium két alfa-vonala">
+  <p>A nyugvó $^{226}\mathrm{Ra}$ mag alfa-bomlásának Q-értéke (az atomtömegekből, vagy az <a href="../L2/L2-modern-02-atommag-radioaktivitas.html#f12">L2-es visszalökődéses feladat</a> szerint) $Q = 4{,}871\unit{MeV}$; ha a radonmag alapállapotba kerül, ezen az alfa-részecske és a visszalökődő radonmag osztozik. Az alfa-részecskék 94%-a $4{,}784\unit{MeV}$, 6%-a viszont csak $4{,}601\unit{MeV}$ mozgási energiával lép ki. a) Mekkora a visszalökődő radonmag mozgási energiája ez utóbbi esetben? b) Mekkora energiájú gamma-fotont bocsát ki ilyenkor a gerjesztve maradt radonmag? (A tömegek arányát vedd a tömegszámok arányának.)</p>
+  <div class="check" data-answer="0.0829" data-tol="2%" data-unit="\mathrm{MeV}" data-label="a)\ E_\text{Rn} ="></div>
+  <div class="check" data-answer="0.187" data-tol="2%" data-unit="\mathrm{MeV}" data-label="b)\ E_\gamma ="></div>
+  <details class="hint"><p>A lendületmegmaradás miatt a két részecske lendülete egyenlő nagyságú, és $E_\text{m} = I^2/(2m)$, így a radon mozgási energiája az alfáénak $4/222$-szerese. A „hiányzó” energiát a foton viszi el.</p></details>
+  <details class="solution"><p>a) Egyenlő nagyságú lendületeknél a mozgási energia fordítva arányos a tömeggel:</p>
+  $$\begin{aligned}E_\text{Rn} &= E_\alpha\cdot\frac{4}{222} = 4{,}601\unit{MeV}\cdot\frac{4}{222}\\ &= 0{,}0829\unit{MeV},\end{aligned}$$
+  <p>azaz kb. $83\unit{keV}$.</p>
+  <p>b) A két részecske mozgási energiája összesen $4{,}601 + 0{,}083 = 4{,}684\unit{MeV}$. A $Q = 4{,}871\unit{MeV}$-ből a hiányzó rész a radonmag gerjesztési energiája, és ezt viszi el a gamma-foton:</p>
+  $$\begin{aligned}E_\gamma &= 4{,}871\unit{MeV} - 4{,}684\unit{MeV}\\ &= 0{,}187\unit{MeV}.\end{aligned}$$
+  <p>Ellenőrzés az első vonallal: $4{,}784\cdot\frac{226}{222} = 4{,}870\unit{MeV} \approx Q$, tehát a $94\%$-os ág valóban az alapállapotba vezet. A rádium mellett ténylegesen megfigyelnek egy $186\unit{keV}$-es gamma-vonalat: az alfa-spektrumból a leánymag egy energiaszintje olvasható le, a radon-222 első gerjesztett állapota kb. $0{,}19\unit{MeV}$-tel van az alapállapot fölött.</p></details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="3" data-title="A ciklus harmadik lépése">
+  <p>Számítsd ki a $^3\mathrm{He} + {}^3\mathrm{He} \to {}^4\mathrm{He} + 2\,\mathrm{p}$ reakció Q-értékét ($m(^3\mathrm{He}) = 3{,}016029\unit{u}$), majd ellenőrizd, hogy a ciklus lépéseinek energiái (6. ábra) összesen $26{,}73\unit{MeV}$-et adnak!</p>
+  <div class="check" data-answer="12.86" data-tol="0.5%" data-unit="\mathrm{MeV}" data-label="Q ="></div>
+  <details class="hint"><p>Atomtömegekkel: a protonok helyett hidrogénatomok. Az első két lépés kétszer zajlik le.</p></details>
+  <details class="solution"><p>$\Delta m = 2\cdot 3{,}016029 - 4{,}002603 - 2\cdot 1{,}007825 = 0{,}013805\ (\mathrm{u})$, $Q = 12{,}86\unit{MeV}$. (Az elektronok rendben vannak: bal oldalt 4, jobb oldalt $2 + 2$.) Összesen $2\cdot 1{,}44 + 2\cdot 5{,}49 + 12{,}86 = 26{,}72\unit{MeV}$, a kerekítésen belül egyezik a $[4\,m(^1\mathrm{H}) - m(^4\mathrm{He})]c^2 = 26{,}73\unit{MeV}$-tel – ahogy az energiamegmaradás megköveteli.</p></details>
+</div>
+
+<h3>Nem kötelező versenyrész</h3>
+
+<div class="exercise" data-key="11" data-difficulty="4" data-title="Jódterápia">
+  <p>Egy betegnek pajzsmirigy-túlműködés kezelésére jód-131-et adnak, amelyből $400\unit{MBq}$ aktivitású adag halmozódik fel a $20\unit{g}$ tömegű pajzsmirigyben ($T_{1/2} = 8{,}02$ nap). Egy bomlás átlagosan $0{,}19\unit{MeV}$ energiát ad le a mirigyben. Mekkora elnyelt dózist kap a mirigy, ha a jód teljes egészében ott bomlik el? (A kiürülést hanyagold el.)</p>
+  <div class="check" data-answer="608" data-tol="2%" data-unit="\mathrm{Gy}" data-label="D ="></div>
+  <details class="hint"><p>Előbb-utóbb minden mag elbomlik: hány mag van kezdetben? $\Lambda_0 = \lambda N_0$-ból $N_0 = \Lambda_0\tau$.</p></details>
+  <details class="solution"><p>Itt az aktivitás erősen változik, ezért nem $\Lambda t$-vel, hanem az összes bomlás számával számolunk. $\tau = \frac{8{,}02\cdot 86\,400\unit{s}}{\ln 2} = 1{,}00\cdot 10^6\unit{s}$, így $N_0 = \Lambda_0\tau = 4{,}0\cdot 10^8\unit{1/s}\cdot 1{,}00\cdot 10^6\unit{s} = 4{,}0\cdot 10^{14}$. Az elnyelt energia $E = 4{,}0\cdot 10^{14}\cdot 0{,}19\cdot 1{,}602\cdot 10^{-13}\unit{J} = 12{,}2\unit{J}$, a dózis</p>
+  $$D = \frac{12{,}2\unit{J}}{0{,}020\unit{kg}} \approx 610\unit{Gy}.$$
+  <p>Ez óriási, a sejteket elpusztító dózis – de csak a mirigyben: a béta-részecskék hatótávolsága a szövetben pár milliméter. Szemléletesen: ha az aktivitás végig $\Lambda_0$ maradna, éppen $\tau$ idő alatt bomlana el az összes mag.</p></details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="4" data-title="Teljesítményemelés a reaktorban">
+  <p>A reaktor sokszorozási tényezőjét $k = 1{,}0005$-re állítják. a) Hányszorosára nőne a teljesítmény 1 másodperc alatt, ha csak azonnali neutronok lennének (nemzedékidő $10^{-4}\unit{s}$)? b) Mennyi idő alatt duplázódik a teljesítmény a késő neutronokkal (átlagos nemzedékidő $0{,}08\unit{s}$)? (Használd a 7. ábra modelljét.)</p>
+  <div class="check" data-answer="148" data-tol="2%" data-label="a)\ P/P_0 ="></div>
+  <div class="check" data-answer="111" data-tol="2%" data-unit="\mathrm{s}" data-label="b)\ t ="></div>
+  <details class="hint"><p>$n$ nemzedék alatt $k^n$-szeres; $n = t/\ell$. A b) részben $k^{t/\ell} = 2$, logaritmussal.</p></details>
+  <details class="solution"><p>a) $n = 1\unit{s}/10^{-4}\unit{s} = 10^4$, és $1{,}0005^{10\,000} = \e^{10\,000\cdot\ln 1{,}0005} = \e^{5{,}00} \approx 148$.</p>
+  <p>b) $k^{t/\ell} = 2$, így $\frac{t}{\ell}\ln k = \ln 2$:</p>
+  $$t = \frac{\ell\ln 2}{\ln k} = \frac{0{,}08\unit{s}\cdot 0{,}693}{4{,}999\cdot 10^{-4}} \approx 111\unit{s}.$$
+  <p>Majdnem két perc – ennyi idő bőven elég a szabályozórudak mozgatására.</p></details>
+</div>
+
+<div class="exercise" data-key="13" data-difficulty="4" data-title="Hány ütközés kell a lassításhoz?">
+  <p>Egy $2\unit{MeV}$-es neutront $0{,}025\unit{eV}$-ra kell lelassítani. Legalább hány rugalmas ütközés kell ehhez a) grafitban ($^{12}\mathrm{C}$), b) nehézvízben (a deutériummal, $A = 2$, ütközve)? (A legnagyobb energiaveszteséget az egyenes, központi ütközés adja.)</p>
+  <div class="check" data-answer="55" data-tol="0.5" data-label="a)\ n ="></div>
+  <div class="check" data-answer="9" data-tol="0.5" data-label="b)\ n ="></div>
+  <details class="hint"><p>Egy központi ütközés után az energia $q = \left(\frac{A-1}{A+1}\right)^2$-szeresére csökken; $n$ ütközés után $q^n$-szeresére. Oldd meg a $q^n \le \frac{0{,}025}{2\cdot 10^6}$ egyenlőtlenséget logaritmussal!</p></details>
+  <details class="solution"><p>Az energiaarány $\frac{0{,}025\unit{eV}}{2\cdot 10^6\unit{eV}} = 1{,}25\cdot 10^{-8}$, $\ln(8\cdot 10^7) = 18{,}2$.</p>
+  <p>a) Szénnel $q = (11/13)^2 = 0{,}716$, $n \ge \frac{18{,}2}{\ln(1/0{,}716)} = \frac{18{,}2}{0{,}334} = 54{,}5$, tehát legalább 55 ütközés.</p>
+  <p>b) Deutériummal $q = (1/3)^2 = 1/9$, $n \ge \frac{18{,}2}{\ln 9} = \frac{18{,}2}{2{,}20} = 8{,}3$, tehát legalább 9.</p>
+  <p>A valóságban a legtöbb ütközés nem központi, ezért több kell (grafitban kb. 115, az átlagolást az L4-ben végezzük el). Hidrogénnel egyetlen központi ütközés is megállíthatná a neutront – ezért olyan jó moderátor a közönséges víz.</p></details>
+</div>
+
+<div class="exercise" data-key="14" data-difficulty="5" data-title="Napneutrínók a körmünkön" data-tag="klasszikus">
+  <p>A Napból a Föld távolságában érkező sugárzás intenzitása (a napállandó) $1361\unit{W/m^2}$. A Nap teljes energiáját a proton–proton ciklusból számítsd; egy ciklusban $26{,}7\unit{MeV}$ szabadul fel, ebből kb. $0{,}5\unit{MeV}$-et a neutrínók visznek el, a többi a Napot fűti, és végül sugárzásként távozik. Hány neutrínó halad át másodpercenként egy $1\unit{cm^2}$-es felületen (például a hüvelykujjad körmén), amely a Nap felé néz?</p>
+  <div class="check" data-answer="6.5e10" data-tol="3%" data-unit="\mathrm{1/(cm^2\,s)}" data-label="\Phi ="></div>
+  <details class="hint"><p>Egy ciklus $26{,}2\unit{MeV}$ sugárzott energiát és 2 neutrínót ad. A sugárzás és a neutrínók ugyanúgy, a Naptól minden irányba, egyenletesen oszlanak el – az arányuk a Föld távolságában is ugyanaz.</p></details>
+  <details class="solution"><p>Négyzetméterenként és másodpercenként $1361\unit{J}$ sugárzott energia érkezik. Ehhez $\frac{1361\unit{J}}{26{,}2\cdot 1{,}602\cdot 10^{-13}\unit{J}} = 3{,}24\cdot 10^{14}$ ciklus tartozik, ciklusonként 2 neutrínóval:</p>
+  $$\Phi = 6{,}5\cdot 10^{14}\unit{\frac{1}{m^2\,s}} = 6{,}5\cdot 10^{10}\unit{\frac{1}{cm^2\,s}}.$$
+  <p>Másodpercenként 65 milliárd neutrínó megy át a körmödön – éjjel is, mert a Földön szinte akadálytalanul áthaladnak. A mérések ezt az értéket igazolják; a neutrínódetektorok így „belelátnak” a Nap magjába.</p></details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

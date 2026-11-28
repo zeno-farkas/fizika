@@ -1,0 +1,963 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Félvezetők, dióda, napelem</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+const SC = {
+  // kerekített szám TeX-ben
+  h(v, d = 2) { return Fig.hu(Math.round(v * Math.pow(10, d)) / Math.pow(10, d), d); },
+  // normálalak TeX-ben: 3{,}5\cdot 10^{18}
+  sci(v) {
+    const n = Math.floor(Math.log10(v) + 1e-9), m = v / Math.pow(10, n);
+    return Fig.hu(m, 1) + '\\cdot 10^{' + n + '}';
+  },
+  // dióda rajzjele a p→q szakasz közepén: a háromszög csúcsa q felé mutat (nyitóirány p → q, anód p felől)
+  diode(f, p, q, o = {}) {
+    const V = Fig.V, t = V.norm(V.sub(q, p)), n = V.perp(t);
+    const sc = (v, k) => [v[0] * f.u(k), v[1] * f.uy(k)];
+    const m = V.mid(p, q), hl = sc(t, 10), w = sc(n, 10), col = o.color || 'fg';
+    const a = V.sub(m, hl), b = V.add(m, hl);
+    f.line(p, a, { width: 1.8 }); f.line(b, q, { width: 1.8 });
+    f.polygon([V.add(a, w), V.sub(a, w), b], { width: 1.6, color: col, fill: col });
+    f.line(V.add(b, w), V.sub(b, w), { width: 2.4, color: col, cap: 'butt' });
+    if (o.label) f.text(m, o.label, { anchor: o.labelAt || n, offset: o.labelOffset || 18, color: o.labelColor, bg: o.bg });
+  },
+  // nyitóirányú jelleggörbék (I amperben, U voltban): Si-dióda, piros LED, kék LED
+  U0: [0.6, 1.75, 2.75], NU: [0.035, 0.06, 0.08], UNY: [0.7, 1.9, 3.0],
+  I(k, U) { return 1e-3 * (Math.exp((U - SC.U0[k]) / SC.NU[k]) - Math.exp(-SC.U0[k] / SC.NU[k])); },
+  Uat(k, I) { return SC.U0[k] + SC.NU[k] * Math.log(I / 1e-3); },     // az I áramhoz tartozó feszültség
+  // munkapont: a jelleggörbe és az I = (eps − U)/R munkaegyenes metszéspontja (felezéssel)
+  work(k, eps, R) {
+    let lo = 0, hi = eps;
+    for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (SC.I(k, m) > (eps - m) / R) hi = m; else lo = m; }
+    return [lo, (eps - lo) / R];
+  },
+  // szabad (vezetési) elektron: kék pont halvány glóriával – megkülönböztetve a kötő elektronoktól
+  freeE(f, p) {
+    f.circle(p, 10, { px: true, color: 'blue', width: 1.2, fill: 'blue', fillOpacity: 0.18 });
+    f.point(p, { r: 4.6, color: 'blue' });
+  },
+  // szilíciumrács síkbeli vázlata: 5 × 3 atom, kovalens kötések elektronpárral.
+  // o: {broken: [kötéskulcs, ...], free: [[x, y], ...], center: 'P'|'B'}
+  lattice(f, o = {}) {
+    const V = Fig.V, s = 1.5, nx = 5, ny = 3, r = 0.36;
+    const A = (i, j) => [i * s, j * s];
+    const broken = o.broken || [], bonds = [];
+    for (let j = 0; j < ny; j++) for (let i = -1; i < nx; i++) bonds.push({ a: A(i, j), b: A(i + 1, j), key: 'h' + i + ',' + j, stub: i < 0 ? 'a' : i + 1 >= nx ? 'b' : '' });
+    for (let i = 0; i < nx; i++) for (let j = -1; j < ny; j++) bonds.push({ a: A(i, j), b: A(i, j + 1), key: 'v' + i + ',' + j, stub: j < 0 ? 'a' : j + 1 >= ny ? 'b' : '' });
+    bonds.forEach(B => {
+      const t = V.norm(V.sub(B.b, B.a)), n = V.mul(V.perp(t), 0.055);
+      let a = V.add(B.a, V.mul(t, r)), b = V.sub(B.b, V.mul(t, r));
+      if (B.stub === 'a') a = V.lerp(B.a, B.b, 0.62);
+      if (B.stub === 'b') b = V.lerp(B.a, B.b, 0.38);
+      f.line(V.add(a, n), V.add(b, n), { color: 'muted', width: 1.3, opacity: B.stub ? 0.5 : 1 });
+      f.line(V.sub(a, n), V.sub(b, n), { color: 'muted', width: 1.3, opacity: B.stub ? 0.5 : 1 });
+      if (B.stub) return;
+      const p1 = V.lerp(B.a, B.b, 0.4), p2 = V.lerp(B.a, B.b, 0.6);
+      f.point(p1, { r: 3.6, color: 'blue' });
+      if (broken.indexOf(B.key) >= 0) f.point(p2, { r: 4.6, hollow: true, color: 'red' });
+      else f.point(p2, { r: 3.6, color: 'blue' });
+    });
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+      const c = A(i, j), sp = o.center && i === 2 && j === 1;
+      const colr = sp ? (o.center === 'P' ? 'orange' : 'teal') : 'fg';
+      f.circle(c, r, { fill: 'fill', width: sp ? 2.4 : 1.6, color: colr });
+      if (sp) f.circle(c, r, { color: 'none', fill: colr, fillOpacity: 0.16 });
+      f.text(c, sp ? '\\mathrm{' + (o.centerLabel || o.center) + '}' : '\\mathrm{Si}', { anchor: 'c', size: 13, color: sp ? colr : 'fg' });
+    }
+    (o.free || []).forEach(p => SC.freeE(f, p));
+    return { s, A };
+  }
+};
+</script>
+</head>
+<body data-lesson="L3-elek-10-felvezetok">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miért más a szilícium, mint a réz?</h2>
+<p>A telefonod processzora, a zseblámpád LED-je és a háztetőn a napelem ugyanabból az anyagcsaládból, a <strong>félvezetőkből</strong> készül – leggyakrabban szilíciumból.</p>
+<p>Két furcsaságot már láttunk. Az <a href="../L2/L2-elek-04-egyenaramu-halozatok.html">egyenáramú hálózatokról</a> szóló leckében kiderült, hogy a fémek ellenállása melegítéskor nő, a félvezetőké viszont <em>csökken</em>. A <a href="L3-elek-05-mozgo-toltes-magneses-mezoben.html">Hall-jelenségnél</a> pedig azt, hogy egyes félvezetőkben a Hall-feszültség előjele <em>pozitív</em> töltéshordozókra utal – holott a kristályban csak az elektronok mozognak. Mindkettőre magyarázatot kapunk, és megértjük:</p>
+<ul>
+  <li>hogyan lesznek az atomok energiaszintjeiből a kristály <strong>energiasávjai</strong>, és ez hogyan dönti el, hogy egy anyag vezető, szigetelő vagy félvezető;</li>
+  <li>mit jelent a <strong>saját</strong> és a <strong>szennyezéses vezetés</strong>, mi a lyuk, mi az n- és a p-típusú félvezető;</li>
+  <li>hogyan működik a <strong>p-n átmenet</strong>, a <strong>dióda</strong>, az <strong>egyenirányító</strong>, a <strong>LED</strong> és a <strong>napelem</strong>;</li>
+  <li>hogyan határozzuk meg grafikusan egy nemlineáris elem <strong>munkapontját</strong>.</li>
+</ul>
+<p>Építünk az atomok <a href="../L2/L2-modern-01-foton-atommodellek.html">energiaszintjeire és a foton energiájára</a> ($E = hf = hc/\lambda$, kényelmesen $E\,(\text{eV}) \approx 1240/\lambda\,(\text{nm})$), az <a href="L3-modern-03-atomfizika.html">atomfizika</a> Pauli-elvére, valamint a <a href="L3-elek-03-halozatok-meromuszerek.html">hálózatok</a> Kirchhoff-törvényeire és U–I grafikonjaira.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Atomi szintekből energiasávok</h2>
+<h3>Két atom, sok atom</h3>
+<p>Egy magányos atomban az elektron csak meghatározott energiájú állapotokban lehet: ezek az <strong>energiaszintek</strong>. A Pauli-elv szerint egy állapotban legfeljebb egy elektron lehet; egy pályán (adott $n$, $l$, $m$) a két spinállapot miatt legfeljebb kettő. Az egyszerűség kedvéért kövessünk egyetlen ilyen, két elektront befogadó szintet.</p>
+<p>Ha két egyforma atom közel kerül egymáshoz, az elektronjaik már mindkét atommag és a másik atom elektronjainak terét is érzik. Az eredeti szint ilyenkor két, kissé eltérő energiájú szintre hasad. Három atomnál három szint lesz, $N$ atomnál $N$ szint – és mind egy szűk energiatartományba esik. Egy köbcentiméternyi kristályban kb. $10^{22}$–$10^{23}$ atom van; ennyi szint már olyan sűrűn helyezkedik el, hogy folytonos <strong>energiasávnak</strong> tekinthetjük. Minél közelebb vannak az atomok, annál szélesebb a sáv (1. ábra).</p>
+
+<figure class="fig" id="f-savok"><figcaption>1. ábra. Az atomok két energiaszintje ($E_1$ és $E_2$) sávvá szélesedik, ha az atomok közelebb kerülnek egymáshoz (vázlat, a sávonkénti hét vonal a valóságban $10^{22}$ nagyságrendű szint). A szürke szaggatott függőleges vonal a kristály valódi atomtávolsága ($d_0$, szilíciumban kb. $0{,}24\unit{nm}$), a piros szaggatott vonal a beállított atomtávolság. Nagy távolságnál a sávok a két atomi szintre szűkülnek: a tiltott sáv ekkor a két szint távolsága. Állítsd az atomtávolságot, és figyeld a két sáv közötti tiltott sávot!</figcaption></figure>
+<script>
+Fig.make('#f-savok', { x: [-0.3, 11.2], y: [-11.4, 0.9], width: 520, height: 340, alt: 'Két atomi energiaszint sávvá szélesedése az atomtávolság csökkenésével, tiltott sávval',
+  params: { d: { min: 1.5, max: 9, value: 2.35, step: 0.05, label: 'd', format: v => Fig.huText(v / 10, 3) + ' nm' } } }, (f, p) => {
+  const E1 = -8, E2 = -3.5, w1 = d => 2.6 * Math.exp(-(d - 1.5) / 1.1), w2 = d => 3.2 * Math.exp(-(d - 1.5) / 1.3);
+  f.axes({ origin: [0.8, -10.9], xticks: [], yticks: [], xlabel: 'd', xlabelAt: 'end', ylabel: 'E', xrange: [0.8, 10.3], yrange: [-10.9, 0.5] });
+  const dom = [1.5, 9.7];
+  [[E1, w1, 'blue'], [E2, w2, 'orange']].forEach(([E, w, c]) => {
+    const up = [], dn = [];
+    for (let i = 0; i <= 60; i++) { const d = dom[0] + (dom[1] - dom[0]) * i / 60; up.push([d, E + w(d)]); dn.push([d, E - w(d)]); }
+    f.polygon(up.concat(dn.reverse()), { color: 'none', fill: c, fillOpacity: 0.12 });
+    for (let i = 0; i < 7; i++) f.plot(d => E + w(d) * (2 * i / 6 - 1), { domain: dom, color: c, width: 1.4 });
+  });
+  f.text([9.75, E2], 'E_2', { anchor: 'e', offset: 6, color: 'orange' });
+  f.text([9.75, E1], 'E_1', { anchor: 'e', offset: 6, color: 'blue' });
+  f.text([2.7, -0.9], '\\text{vezetési sáv}', { anchor: 'e', color: 'orange', size: 14, bg: true });
+  f.text([2.7, -10.15], '\\text{vegyértéksáv}', { anchor: 'e', color: 'blue', size: 14, bg: true });
+  f.line([2.35, -10.9], [2.35, 0.2], { color: 'muted', dash: '5 4', width: 1.2 });
+  f.text([2.35, 0.2], 'd_0', { anchor: 'n', offset: 4, color: 'muted', size: 14 });
+  const d = p.d, top = E1 + w1(d), bot = E2 - w2(d), gap = bot - top;
+  f.line([d, -10.9], [d, 0], { color: 'red', width: 1.4, dash: '3 3' });
+  if (gap > 0.15) f.dim([d, top], [d, bot], 'E_g', { offset: 0, labelAt: 'e', bg: true });
+  else if (gap <= 0) f.text([d, (top + bot) / 2], '\\text{a sávok átfednek}', { anchor: 'e', offset: 8, color: 'red', size: 14, bg: true });
+  if (d > 7) f.text([d, -5.75], '\\text{szinte különálló atomok}', { anchor: 'w', offset: 8, color: 'muted', size: 13, bg: true });
+});
+</script>
+
+<div class="box def" data-title="Energiasáv, tiltott sáv">
+  <p>A kristályban az elektronok megengedett energiái <strong>sávokat</strong> alkotnak; két sáv között olyan energiatartomány lehet, ahol nincs megengedett állapot: ez a <strong>tiltott sáv</strong>, szélessége $E_g$ (általában elektronvoltban). Az atom legkülső <a href="L3-modern-03-atomfizika.html">héjának</a> elektronjai a <strong>vegyértékelektronok</strong>: ezek hozzák létre a kémiai kötéseket. A legfelső, a vegyértékelektronokkal betöltött sáv a <strong>vegyértéksáv</strong>, a fölötte lévő sáv a <strong>vezetési sáv</strong>.</p>
+</div>
+
+<h3>Mikor vezet a kristály?</h3>
+<p>Ha a kristályra feszültséget kapcsolunk, az elektromos mező az elektronokat gyorsítaná – vagyis egy kicsit nagyobb energiájú állapotba juttatná őket. Ez csak akkor lehetséges, ha közvetlenül fölöttük van <em>szabad</em> állapot. Egy <strong>teljesen betöltött sávban</strong> nincs: minden állapot foglalt, a Pauli-elv miatt egyetlen elektron sem léphet máshová, és ugyanannyi elektron halad bármelyik irányba, mint az ellenkezőbe. A teli sáv tehát <em>nem vezet</em> – mint egy színültig töltött, lezárt üvegben a víz: hiába döntjük meg, nem tud áramlani.</p>
+<ul>
+  <li><strong>Fém:</strong> a legfelső elektronokat tartalmazó sáv csak részben betöltött (vagy két sáv átfed). A betöltött állapotok fölött rögtön szabad állapotok vannak, a legkisebb mező is áramot hoz létre.</li>
+  <li><strong>Szigetelő:</strong> a vegyértéksáv teli, a vezetési sáv üres, és a tiltott sáv széles (kb. $E_g \gt 4\unit{eV}$). Az elektronok szinte soha nem jutnak át rajta.</li>
+  <li><strong>Félvezető:</strong> ugyanilyen a szerkezete, de a tiltott sáv keskeny (kb. $E_g \approx 0{,}5$–$3{,}5\unit{eV}$). Néhány elektront a hőmozgás is átjuttat a vezetési sávba.</li>
+</ul>
+<p>A határ nem éles: a $3\unit{eV}$ fölötti tiltott sávú anyagokat (például a gallium-nitridet, $3{,}4\unit{eV}$) <em>széles tiltott sávú félvezetőnek</em> nevezik.</p>
+
+<figure class="fig" id="f-anyagok"><figcaption>2. ábra. Energiasávok négy anyagban (szobahőmérsékleten). A kék kitöltés a betöltött állapotokat jelöli. Jobb oldalt a látható fény fotonjainak energiatartománya ($1{,}8$–$3{,}1\unit{eV}$), a vegyértéksáv tetejétől mérve. Válaszd ki az anyagot!</figcaption></figure>
+<script>
+Fig.make('#f-anyagok', { x: [-1.9, 11.0], y: [-4.5, 8.6], width: 520, height: 380, alt: 'Fém, két félvezető és egy szigetelő sávszerkezete a látható fotonok energiájával összevetve',
+  params: { k: { min: 0, max: 3, value: 2, step: 1, label: '\\text{anyag}', format: v => ['réz', 'germánium', 'szilícium', 'gyémánt'][v] } } }, (f, p) => {
+  const M = [['réz', 'vezető', null], ['germánium', 'félvezető', 0.66], ['szilícium', 'félvezető', 1.12], ['gyémánt', 'szigetelő', 5.5]][p.k];
+  const x0 = 0.3, w = 5;
+  f.arrow([-0.6, -3.3], [-0.6, 8.3], { width: 1.6 });
+  [-2, 0, 2, 4, 6].forEach(E => { f.line([-0.7, E], [-0.5, E], { width: 1.4 }); f.text([-0.7, E], Fig.hu(E), { anchor: 'w', offset: 4, size: 13 }); });
+  f.text([-0.6, 8.3], 'E\\,(\\mathrm{eV})', { anchor: 'e', offset: 6, size: 14 });
+  if (M[2] === null) {
+    f.rect([x0, -3], w, 3, { color: 'none', fill: 'blue', fillOpacity: 0.32 });
+    f.rect([x0, -3], w, 6, { color: 'blue', width: 1.8 });
+    f.line([x0, 0], [x0 + w, 0], { color: 'blue', width: 1.4, dash: '5 4' });
+    f.text([x0 + w / 2, -1.5], '\\text{betöltött állapotok}', { anchor: 'c', size: 14, color: 'blue' });
+    f.text([x0 + w / 2, 1.5], '\\text{szabad állapotok}', { anchor: 'c', size: 14, color: 'blue' });
+    f.text([x0 + w / 2, 3.0], '\\text{részben betöltött sáv}', { anchor: 'n', offset: 6, size: 14, color: 'blue' });
+  } else {
+    const Eg = M[2];
+    f.rect([x0, -3], w, 3, { color: 'blue', width: 1.8, fill: 'blue', fillOpacity: 0.32 });
+    f.rect([x0, Eg], w, 2, { color: 'orange', width: 1.8 });
+    f.text([x0 + w / 2, -1.5], '\\text{vegyértéksáv (betöltött)}', { anchor: 'c', size: 14, color: 'blue' });
+    f.text([x0 + w / 2, Eg + 1], (M[1] === 'félvezető' ? '\\text{vezetési sáv (szinte üres)}' : '\\text{vezetési sáv (üres)}'), { anchor: 'c', size: 14, color: 'orange' });
+    f.dim([x0 + w + 0.35, 0], [x0 + w + 0.35, Eg], 'E_g', { offset: 0, labelAt: 'e' });
+  }
+  // a látható fotonok energiája
+  const cols = ['red', 'orange', 'yellow', 'green', 'blue', 'purple'], xb = 8.1;
+  cols.forEach((c, i) => f.rect([xb, 1.8 + 1.3 * i / 6], 0.5, 1.3 / 6, { color: 'none', fill: c, fillOpacity: 0.85 }));
+  f.rect([xb, 1.8], 0.5, 1.3, { color: 'muted', width: 1 });
+  f.line([xb, 0], [xb + 0.5, 0], { color: 'muted', width: 1.2 });
+  f.line([xb + 0.25, 0], [xb + 0.25, 1.8], { color: 'muted', width: 1, dash: '3 3' });
+  f.text([xb + 0.5, 1.8], '1{,}8\\,\\mathrm{eV}', { anchor: 'e', offset: 5, size: 13 });
+  f.text([xb + 0.5, 3.1], '3{,}1\\,\\mathrm{eV}', { anchor: 'e', offset: 5, size: 13 });
+  f.text([xb + 0.5, 0], '0', { anchor: 'e', offset: 5, size: 13 });
+  f.text([xb - 0.05, 2.45], '\\text{látható fény}', { anchor: 'w', offset: 4, size: 13, rotate: 90, color: 'muted' });
+  const tt = M[2] === null ? '\\text{' + M[0] + ': ' + M[1] + '}' : '\\text{' + M[0] + ': ' + M[1] + ',}\\ E_g = ' + Fig.hu(M[2], 2) + '\\,\\mathrm{eV}';
+  f.text([x0 + w / 2, -3.85], tt, { anchor: 'c', size: 15 });
+});
+</script>
+
+<table class="compact">
+  <tr><th>anyag</th><th>$E_g$ (eV)</th><th>$\lambda_\text{határ} = hc/E_g$</th></tr>
+  <tr><td>germánium (Ge)</td><td>$0{,}66$</td><td>$1880\unit{nm}$</td></tr>
+  <tr><td>szilícium (Si)</td><td>$1{,}12$</td><td>$1110\unit{nm}$</td></tr>
+  <tr><td>gallium-arzenid (GaAs)</td><td>$1{,}42$</td><td>$870\unit{nm}$</td></tr>
+  <tr><td>gallium-nitrid (GaN)</td><td>$3{,}4$</td><td>$365\unit{nm}$</td></tr>
+  <tr><td>gyémánt (C)</td><td>$5{,}5$</td><td>$225\unit{nm}$</td></tr>
+</table>
+<p>Mihez mérjük a tiltott sávot? A hőmozgás jellemző energiája $kT$ nagyságrendű (a <a href="../L2/L2-hotan-03-kinetikus-gazelmelet.html">kinetikus gázelméletben</a> egy részecske átlagos mozgási energiája $\tfrac32 kT$, ahol $k = 1{,}38\cdot 10^{-23}\unit{J/K} = 8{,}6\cdot 10^{-5}\unit{eV/K}$ a Boltzmann-állandó). Itt $T$ az abszolút hőmérséklet kelvinben (<a href="../L2/L2-hotan-01-homerseklet-hotagulas-kalorimetria.html">Kelvin-skála</a>: nullpontja az abszolút nulla fok, $-273\,{}^\circ\mathrm{C}$; beosztása a Celsius-skáláé). Szobahőmérsékleten ($T \approx 300\unit{K}$, azaz kb. $27\,{}^\circ\mathrm{C}$) $kT \approx 0{,}026\unit{eV}$. A szilícium tiltott sávja ennek kb. negyvenszerese: egy adott elektron nagyon ritkán jut át rajta, de a rengeteg elektron közül néhánynak mindig sikerül. A gyémántnál ($200$-szoros) gyakorlatilag soha.</p>
+
+<div class="box note" data-title="Miért átlátszó a gyémánt, és miért nem a szilícium?">
+  <p>Egy foton akkor nyelődhet el, ha egy elektront a vegyértéksávból a vezetési sávba tud emelni: $hf \ge E_g$. A látható fény fotonjai ($1{,}8$–$3{,}1\unit{eV}$, 2. ábra) a gyémánt $5{,}5\unit{eV}$-os tiltott sávját nem tudják átugrani: a gyémánt <strong>átlátszó</strong>. A szilícium $1{,}12\unit{eV}$-os sávját mind átugorják: a szilícium elnyeli a látható fényt. Az $1110\unit{nm}$-nél hosszabb hullámú infravörös fényt viszont átengedi (infravörös optikák anyaga).</p>
+</div>
+<div class="box warn">
+  <p>„A szigetelőben nincsenek elektronok.” Egy gyémántban nagyjából annyi elektron van köbcentiméterenként, mint egy fémben – csak mind <em>teljesen betöltött</em> sávban ül.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Saját vezetés: melegítéskor csökkenő ellenállás</h2>
+<h3>Elektron és lyuk</h3>
+<p>A szilícium atomjának négy vegyértékelektronja (külső héjon lévő elektronja) van, és a kristályban minden atomnak négy szomszédja. Két szomszédos atom egy-egy elektronja közös elektronpárt alkot: ez a <strong>kovalens kötés</strong>. A 3. ábra ennek síkbeli vázlata (a valódi rács térbeli, gyémántszerkezetű). Abszolút nulla fok ($0\unit{K}$) közelében minden kötés ép: ez a teli vegyértéksáv, a kristály szigetel.</p>
+<p>Magasabb hőmérsékleten a hőmozgás néha felszakít egy kötést. A kiszabadult elektron a vezetési sávba kerül, és szabadon vándorolhat. A helyén egy elektronhiány marad, a <strong>lyuk</strong>. A lyuk környezete eggyel kevesebb elektront tartalmaz, mint amennyi a semlegességhez kell, ezért a lyuk úgy viselkedik, mint egy $+e$ töltés. Egy szomszédos kötés elektronja könnyen átugorhat a lyukba – ekkor a lyuk egy kötéssel arrébb kerül. Így a lyuk is vándorol, és szintén szállít töltést.</p>
+
+<figure class="fig" id="f-sajat"><figcaption>3. ábra. A szilíciumrács síkbeli vázlata. A kettős vonalak a kovalens kötések, a kék pontok a kötő elektronok. Magasabb hőmérsékleten egyes kötések felszakadnak: elektron–lyuk párok keletkeznek (glóriás kék pont: szabad elektron, piros kör: lyuk; a szaggatott nyíl a felszakadt kötéstől a kiszabadult elektronig mutat). A rajzon a párok száma csak a növekedést jelzi; a kiírt érték a valódi sűrűség. Állítsd a hőmérsékletet!</figcaption></figure>
+<script>
+Fig.make('#f-sajat', { x: [-1.05, 7.05], y: [-1.75, 4.45], width: 500, alt: 'Szilíciumrács vázlata: a hőmérséklet növelésével egyre több elektron–lyuk pár keletkezik',
+  params: { T: { min: 200, max: 500, value: 300, step: 50, label: 'T', unit: 'K' } } }, (f, p) => {
+  const s = 1.5, C = (i, j) => [(i + 0.5) * s, (j + 0.5) * s];
+  // [felszakadt kötés, a lyuk helye (a kötés 60 %-ánál), a szabad elektron helye]
+  const L = [['h0,1', [0.9, 1.5], C(0, 1)], ['v3,0', [4.5, 0.9], C(3, 0)], ['h2,2', [3.9, 3], C(2, 1)], ['v1,1', [1.5, 2.4], C(1, 1)], ['v4,1', [6, 2.4], C(3, 1)]];
+  const cnt = { 200: 0, 250: 1, 300: 1, 350: 2, 400: 3, 450: 4, 500: 5 }[p.T];
+  const use = L.slice(0, cnt);
+  SC.lattice(f, { broken: use.map(u => u[0]), free: use.map(u => u[2]) });
+  use.forEach(([, h, e]) => { const V = Fig.V, t = V.norm(V.sub(e, h)); f.arrow(V.add(h, V.mul(t, f.u(7))), V.sub(e, V.mul(t, f.u(12))), { color: 'blue', width: 1.3, dash: '3 2', head: 'fit' }); });
+  const ni = 1e16 * Math.pow(p.T / 300, 1.5) * Math.exp(-(1.12 / (2 * 8.617e-5)) * (1 / p.T - 1 / 300));
+  f.text([3, 4.05], 'n_i \\approx ' + SC.sci(ni) + '\\,\\mathrm{m^{-3}}\\text{: minden }' + SC.sci(5e28 / ni) + '\\text{. atomra jut egy pár}', { anchor: 'c', size: 14 });
+  SC.freeE(f, [0.2, -1.25]);
+  f.text([0.2, -1.25], '\\text{szabad elektron}', { anchor: 'e', offset: 14, size: 14 });
+  f.point([4.3, -1.25], { r: 4.6, hollow: true, color: 'red' });
+  f.text([4.3, -1.25], '\\text{lyuk}', { anchor: 'e', offset: 10, size: 14 });
+});
+</script>
+
+<p>Tiszta kristályban az elektronok és a lyukak száma egyenlő, mert párosával keletkeznek; sűrűségüket $n_i$-vel jelöljük (<strong>saját</strong> töltéshordozó-sűrűség). Ha egy szabad elektron lyukkal találkozik, „beleesik”: a pár eltűnik (<strong>rekombináció</strong>). Adott hőmérsékleten a keletkezés és a rekombináció egyensúlyt tart.</p>
+<p>Szilíciumban $300\unit{K}$-en $n_i \approx 1\cdot 10^{16}\unit{m^{-3}}$, miközben köbméterenként $5\cdot 10^{28}$ atom van: $5\cdot 10^{12}$ atomra jut egyetlen pár. A rézben $8{,}5\cdot 10^{28}\unit{m^{-3}}$ a szabad elektronok sűrűsége. Nem csoda, hogy a tiszta szilícium fajlagos ellenállása (kb. $2\cdot 10^{3}\unit{\Omega\,m}$) tizenegy nagyságrenddel nagyobb a rézénél ($1{,}7\cdot 10^{-8}\unit{\Omega\,m}$).</p>
+
+<h3>Miért csökken az ellenállás melegítéskor?</h3>
+<p>A fémben a szabad elektronok száma adott; melegítéskor az ionok hevesebben rezegnek, gyakrabban térítik el az elektronokat, ezért az ellenállás <em>nő</em>. A félvezetőben is nő a szóródás, de ennél sokkal fontosabb, hogy a töltéshordozók száma rohamosan nő: a 3. ábra szerint szilíciumban $300\unit{K}$-ről $350\unit{K}$-re melegítve közel harmincszorosára, $400\unit{K}$-re több mint háromszázszorosára.</p>
+<div class="box law" data-title="Saját vezetés">
+  <p>Tiszta félvezetőben az áramot a hőmozgás által keltett elektronok (a vezetési sávban) és lyukak (a vegyértéksávban) együtt viszik; számuk egyenlő. A hőmérséklet emelésével számuk rohamosan nő, ezért a félvezető vezetőképessége <strong>nő</strong>, ellenállása <strong>csökken</strong>. Minél keskenyebb a tiltott sáv, annál több a töltéshordozó.</p>
+</div>
+
+<h3>A termisztor</h3>
+<p>Ezt a tulajdonságot használja ki az <strong>NTC termisztor</strong> (negatív hőmérsékleti együtthatójú ellenállás): félvezető fém-oxidokból sajtolt kis korong vagy gyöngy. Egy szokásos példány $25\,{}^\circ\mathrm{C}$-on $10\unit{k\Omega}$-os, $50\,{}^\circ\mathrm{C}$-on már csak kb. $3{,}6\unit{k\Omega}$-os, $100\,{}^\circ\mathrm{C}$-on $0{,}7\unit{k\Omega}$-os. Szobahőmérsékleten fokonként kb. $4\%$-kal csökken az ellenállása – tízszer gyorsabban, mint ahogy egy fémé nő (4. ábra). Termisztor méri a hőmérsékletet a digitális lázmérőben és az autó motorjában.</p>
+
+<figure class="fig" id="f-termisztor"><figcaption>4. ábra. Egy NTC termisztor és egy rézhuzal ellenállása a $25\,{}^\circ\mathrm{C}$-os érték arányában. A réz egyenese enyhén emelkedik ($R/R_{25} = 1 + \alpha\,(T - 25\,{}^\circ\mathrm{C})$, $\alpha = 3{,}9\cdot 10^{-3}\unit{1/{}^\circ C}$), a termisztor görbéje meredeken esik. Állítsd a hőmérsékletet!</figcaption></figure>
+<script>
+Fig.make('#f-termisztor', { x: [-1.4, 12.5], y: [-0.55, 3.85], width: 520, height: 300, alt: 'NTC termisztor meredeken eső és rézhuzal enyhén emelkedő ellenállása a hőmérséklet függvényében',
+  params: { T: { min: 0, max: 100, value: 50, step: 5, label: 'T', unit: '°C' } } }, (f, p) => {
+  const ntc = T => Math.exp(3950 * (1 / (T + 273.15) - 1 / 298.15)), cu = T => 1 + 3.9e-3 * (T - 25);
+  f.axes({ xscale: 10, xticks: 10, yticks: 0.5, grid: [10, 0.25], xlabel: 'T\\,({}^\\circ\\mathrm{C})', xlabelAt: 'end', ylabel: 'R/R_{25}', xrange: [-0.2, 10.9], yrange: [-0.2, 3.65] });
+  f.plot(x => ntc(10 * x), { domain: [0, 10], color: 'red', width: 2.4 });
+  f.plot(x => cu(10 * x), { domain: [0, 10], color: 'orange', width: 2.4 });
+  f.text([1.1, 2.9], '\\text{NTC termisztor}', { anchor: 'e', offset: 6, color: 'red', size: 14 });
+  f.text([8.6, 1.3], '\\text{réz}', { anchor: 'n', offset: 8, color: 'orange', size: 14 });
+  const x = p.T / 10, a = ntc(p.T), b = cu(p.T);
+  f.line([x, 0], [x, Math.max(a, b)], { color: 'muted', dash: '4 3', width: 1.2 });
+  f.point([x, a], { color: 'red', r: 4.5 }); f.point([x, b], { color: 'orange', r: 4.5 });
+  f.text([11.4, 3.45], 'R_\\text{NTC}/R_{25} = ' + SC.h(a, 3) + '\\ (' + SC.h(10 * a, 2) + '\\,\\mathrm{k\\Omega})', { anchor: 'w', offset: 0, color: 'red', size: 14, bg: true });
+  f.text([11.4, 3.0], 'R_\\text{réz}/R_{25} = ' + SC.h(b, 3), { anchor: 'w', offset: 0, color: 'orange', size: 14, bg: true });
+});
+</script>
+
+<div class="box example" data-title="Termisztoros hőmérő">
+  <p>Egy $5{,}0\unit{V}$-os tápfeszültségre sorba kötjük a termisztort (felül) és egy $10\unit{k\Omega}$-os ellenállást (alul), és az ellenállás feszültségét mérjük egy nagy belső ellenállású voltmérővel. Mit mutat a műszer $25\,{}^\circ\mathrm{C}$-on és $100\,{}^\circ\mathrm{C}$-on?</p>
+  <p><strong>Megoldás.</strong> Feszültségosztó (<a href="../L2/L2-elek-04-egyenaramu-halozatok.html">L2-elek-04</a>): $U = 5{,}0\unit{V}\cdot 10/(10 + R_\text{NTC})$, ahol $R_\text{NTC}$ kiloohmban áll. $25\,{}^\circ\mathrm{C}$-on $U = 5{,}0\cdot 10/20 = 2{,}5\unit{V}$; $100\,{}^\circ\mathrm{C}$-on</p>
+  $$U = 5{,}0\unit{V}\cdot\frac{10}{10 + 0{,}70} \approx 4{,}67\unit{V}.$$
+  <p>A melegedéssel a feszültség nő; egy mikrovezérlő ebből és a termisztor táblázatából számolja ki a hőmérsékletet.</p>
+</div>
+<p>Elektron–lyuk párt a fény is kelthet, ha $hf \ge E_g$: ezen alapul a <strong>fotoellenállás</strong>, amelynek ellenállása megvilágításkor nagyságrendekkel csökken (alkonykapcsoló).</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Szennyezéses vezetés: n- és p-típus</h2>
+<p>A tiszta félvezető vezetése kicsi és erősen hőmérsékletfüggő. A megoldás az <strong>adalékolás</strong> (szennyezés): az atomok nagyon kis részét (minden milliomodikat–százmilliomodikat) más atomra cseréljük.</p>
+
+<figure class="fig" id="f-adalek"><figcaption>5. ábra. Adalékolt szilícium. n-típus: a középső atom foszfor; öt vegyértékelektronjából négy a kötésekben van, az ötödik (szaggatott pálya) gyengén kötött. Ionizált állásban elszabadult (glóriás kék pont), a foszfor helyén pozitív ion maradt. p-típus: a középső atom bór; három vegyértékelektronja miatt az egyik kötésből hiányzik egy elektron – ez a lyuk (piros kör). Ionizált állásban egy szomszédos kötés elektronja (szaggatott nyíl) betöltötte, a lyuk elvándorolt, a bór helyén negatív ion maradt. Válaszd ki az adalékot és az állapotot!</figcaption></figure>
+<script>
+Fig.make('#f-adalek', { x: [-1.05, 7.05], y: [-1.75, 4.45], width: 500, alt: 'Foszforral és bórral adalékolt szilíciumrács: többletelektron, illetve lyuk, kötött és ionizált állapotban',
+  params: { k: { min: 0, max: 1, value: 0, step: 1, label: '\\text{adalék}', format: v => ['foszfor (n)', 'bór (p)'][v] },
+            st: { min: 0, max: 1, value: 0, step: 1, label: '\\text{állapot}', format: v => ['kötött', 'ionizált'][v] } } }, (f, p) => {
+  const V = Fig.V, s = 1.5, c = [2 * s, s];
+  const jump = (a, b) => { const t = V.norm(V.sub(b, a)); f.arrow(V.add(a, V.mul(t, f.u(8))), V.sub(b, V.mul(t, f.u(13))), { color: 'blue', width: 1.4, dash: '3 2', head: 'fit' }); };
+  if (p.k === 0) {
+    SC.lattice(f, { center: 'P', centerLabel: p.st ? 'P^+' : 'P' });
+    const e = [2.5 * s, 1.5 * s];
+    if (p.st === 0) {
+      f.circle(c, Math.hypot(0.5 * s, 0.5 * s), { color: 'orange', width: 1.3, dash: '5 4' });
+      f.point(e, { r: 5, color: 'blue' });
+      f.text([3, 4.05], 'n\\text{-típus: az ötödik elektron gyengén kötött}', { anchor: 'c', size: 14 });
+      f.point([0.2, -1.25], { r: 5, color: 'blue' });
+      f.text([0.2, -1.25], '\\text{az 5. elektron}', { anchor: 'e', offset: 10, size: 14 });
+      f.text([4.0, -1.25], '\\mathrm{P}\\text{: semleges}', { anchor: 'e', offset: 0, size: 14, color: 'orange' });
+    } else {
+      const e2 = [3.5 * s, 1.5 * s];
+      f.circle(c, Math.hypot(0.5 * s, 0.5 * s), { color: 'orange', width: 1, dash: '5 4', opacity: 0.35 });
+      jump(e, e2);
+      SC.freeE(f, e2);
+      f.text([3, 4.05], 'n\\text{-típus: az ötödik elektron szabaddá vált}', { anchor: 'c', size: 14 });
+      SC.freeE(f, [0.2, -1.25]);
+      f.text([0.2, -1.25], '\\text{szabad elektron}', { anchor: 'e', offset: 14, size: 14 });
+      f.text([4.0, -1.25], '\\mathrm{P^+}\\text{: rögzített ion}', { anchor: 'e', offset: 0, size: 14, color: 'orange' });
+    }
+  } else {
+    // ionizált állásban a bór hiányos kötését egy szomszédos kötés elektronja kitöltötte: a lyuk abba a kötésbe lépett át
+    SC.lattice(f, { center: 'B', centerLabel: p.st ? 'B^-' : 'B', broken: [p.st ? 'v3,1' : 'h2,1'] });
+    if (p.st === 0) {
+      f.text([3, 4.05], 'p\\text{-típus: az egyik kötésből hiányzik egy elektron}', { anchor: 'c', size: 14 });
+      f.text([4.0, -1.25], '\\mathrm{B}\\text{: semleges}', { anchor: 'e', offset: 0, size: 14, color: 'teal' });
+    } else {
+      jump([4.5, 2.4], [3.9, 1.5]);
+      f.text([3, 4.05], 'p\\text{-típus: a lyuk elvándorolt}', { anchor: 'c', size: 14 });
+      f.text([4.0, -1.25], '\\mathrm{B^-}\\text{: rögzített ion}', { anchor: 'e', offset: 0, size: 14, color: 'teal' });
+    }
+    f.point([0.2, -1.25], { r: 4.6, hollow: true, color: 'red' });
+    f.text([0.2, -1.25], '\\text{lyuk}', { anchor: 'e', offset: 10, size: 14 });
+  }
+});
+</script>
+
+<h3>n-típusú félvezető</h3>
+<p>A foszfornak (és az arzénnek, antimonnak – a periódusos rendszer 15. oszlopa) öt vegyértékelektronja van. Négy beépül a kötésekbe, az ötödik csak nagyon lazán kötődik: szilíciumban kb. $0{,}045\unit{eV}$ kell a leszakításához, ami nem sokkal több $kT \approx 0{,}026\unit{eV}$-nál. Szobahőmérsékleten gyakorlatilag minden foszforatom „odaadja” ötödik elektronját a vezetési sávnak, a helyén rögzített pozitív ion marad. Az ilyen adalék neve <strong>donor</strong> (adományozó). A kristályban így sokkal több a szabad elektron, mint a lyuk: az elektronok a <strong>többségi</strong>, a lyukak a <strong>kisebbségi</strong> töltéshordozók. Ez az <strong>n-típusú</strong> (negatív hordozós) félvezető.</p>
+<h3>p-típusú félvezető</h3>
+<p>A bórnak (alumíniumnak, galliumnak, indiumnak – 13. oszlop) csak három vegyértékelektronja van, így az egyik kötéséből hiányzik egy elektron. Ezt a lyukat egy szomszédos kötés elektronja könnyen betölti (szintén kb. $0{,}045\unit{eV}$ árán), a lyuk elvándorol, a bór helyén rögzített negatív ion marad. Az ilyen adalék neve <strong>akceptor</strong> (befogadó). Itt a lyukak a többségi, az elektronok a kisebbségi hordozók: ez a <strong>p-típusú</strong> (pozitív hordozós) félvezető.</p>
+
+<div class="box example" data-title="Milliomodnyi foszfor">
+  <p>Szilíciumba minden millió szilíciumatomra egy foszforatomot keverünk. Hányszorosára nő a szabad elektronok sűrűsége szobahőmérsékleten?</p>
+  <p><strong>Megoldás.</strong> A foszforatomok sűrűsége $5\cdot 10^{28}/10^{6} = 5\cdot 10^{22}\unit{m^{-3}}$, és mindegyik ad egy szabad elektront. A tiszta kristályban $n_i \approx 1\cdot 10^{16}\unit{m^{-3}}$ volt, tehát a szabad elektronok száma ennyiszeresére nő:</p>
+  $$\frac{5\cdot 10^{22}}{1\cdot 10^{16}} = 5\cdot 10^{6}.$$
+  <p>Vele kb. ennyiszeresére nő a vezetőképesség is. Ez a sűrűség szobahőmérséklet körül alig függ a hőmérséklettől, mert a donorok már mind leadták az elektronjukat.</p>
+</div>
+<div class="box warn">
+  <p>„Az n-típusú félvezető negatív, a p-típusú pozitív töltésű.” Nem: mindkettő <strong>semleges</strong>. Minden szabad elektron mellett ott marad egy pozitív donorion, minden lyuk mellett egy negatív akceptorion. Az n és a p azt mondja meg, milyen előjelű a <em>mozgékony</em> többségi töltéshordozó.</p>
+</div>
+
+<h3>A lyuk mint pozitív töltéshordozó</h3>
+<p>Ha a lyukat ténylegesen a vegyértékelektronok ugrálása mozgatja, miért mondjuk, hogy pozitív töltés halad? Nézzük meg, mi történik elektromos mezőben (6. ábra)! A mező az elektronokat a térerősséggel szemben hajtja. A lyuktól a tér irányában lévő kötés egyik elektronja átugrik a lyukba – ezzel a lyuk egy kötéssel a tér irányába kerül. Lépésről lépésre a lyuk a térerősség irányában halad, pontosan úgy, mint egy $+e$ töltésű részecske: a sok kis elektronugrás együttes hatása egyetlen pozitív hordozó mozgása.</p>
+
+<figure class="fig" id="f-lyuk"><figcaption>6. ábra. A lyuk mozgása elektromos mezőben, a kristály egy atomsorában. Minden lépésben a lyuktól jobbra lévő kötés egyik elektronja balra, a lyukba ugrik (kék nyíl); így a lyuk jobbra, a térerősség irányába halad (piros nyíl). Léptesd a folyamatot!</figcaption></figure>
+<script>
+Fig.make('#f-lyuk', { x: [-0.8, 8.6], y: [-1.95, 2.25], width: 520, alt: 'Atomsor kötésekkel: a lyuk lépésenként a térerősség irányába, az elektronok vele szemben mozognak',
+  params: { s: { min: 0, max: 5, value: 1, step: 1, label: '\\text{lépés}' } } }, (f, p) => {
+  const V = Fig.V, d = 1.3, r = 0.36, X = i => i * d;
+  for (let i = 0; i < 7; i++) {
+    f.line([X(i), -0.75], [X(i), -r], { color: 'muted', width: 1.3, opacity: 0.5 });
+    f.line([X(i), r], [X(i), 0.75], { color: 'muted', width: 1.3, opacity: 0.5 });
+  }
+  for (let b = 0; b < 6; b++) {
+    const a = X(b) + r, e = X(b + 1) - r;
+    f.line([a, 0.055], [e, 0.055], { color: 'muted', width: 1.3 }); f.line([a, -0.055], [e, -0.055], { color: 'muted', width: 1.3 });
+    const c = X(b) + d / 2;
+    // a lyuk mindig a kötés bal oldali helyén van: onnan ugrott el az elektron balra
+    if (b === p.s) f.point([c - 0.13, 0], { r: 4.8, hollow: true, color: 'red' });
+    else f.point([c - 0.13, 0], { r: 3.8, color: 'blue' });
+    f.point([c + 0.13, 0], { r: 3.8, color: 'blue' });
+  }
+  for (let i = 0; i < 7; i++) { f.circle([X(i), 0], r, { fill: 'fill', width: 1.6 }); f.text([X(i), 0], '\\mathrm{Si}', { anchor: 'c', size: 13 }); }
+  f.arrow([5.0, 1.55], [7.6, 1.55], { color: 'green', width: 2.2, label: '\\vec E', labelAt: 'n', offset: 6 });
+  if (p.s > 0) {
+    const c0 = X(p.s);
+    f.arc([c0 - 0.13, 0.05], 0.65, 12, 168, { arrow: true, color: 'blue', width: 1.8 });
+    f.arrow([X(0) + d / 2 - 0.13, -1.05], [X(p.s) + d / 2 - 0.13, -1.05], { color: 'red', width: 2.2 });
+    f.text([(X(0) + X(p.s)) / 2 + d / 2 - 0.13, -1.05], '\\text{a lyuk útja}', { anchor: 's', offset: 6, color: 'red', size: 14 });
+  }
+  f.text([-0.6, 1.55], '\\text{elektronugrás: a térrel szemben}', { anchor: 'e', offset: 0, color: 'blue', size: 13 });
+});
+</script>
+
+<p>Ez magyarázza a <a href="L3-elek-05-mozgo-toltes-magneses-mezoben.html">Hall-jelenség</a> „furcsa” előjelét. Ott láttuk, hogy a pozitív és a negatív hordozók ugyanarra az élre térülnek, de az él a hordozók előjelét veszi fel. A p-típusú félvezetőben a többségi hordozók a lyukak, amelyek $+e$ töltésként sodródnak és térülnek el – ezért a Hall-feszültség pozitív hordozókra utal. A Hall-mérés tehát megmondja, n- vagy p-típusú-e a minta, és az $U_\text{H} = IB/(nqd)$ összefüggésből a hordozók sűrűségét is ($q = +e$ lyukaknál).</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A p-n átmenet és a dióda</h2>
+<h3>A kiürített réteg</h3>
+<p>Adalékoljuk egy kristály egyik felét p-, a másikat n-típusúra! A határon a két oldal hordozósűrűsége nagyon különböző: az n oldalon sok a szabad elektron, a p oldalon sok a lyuk. A <a href="../L1/L1-hotan-01-anyag-reszecskei.html">diffúzió</a> ezért elektronokat visz át a p oldalra és lyukakat az n oldalra, ahol rekombinálódnak. A határ közelében így eltűnnek a mozgékony hordozók, és ott maradnak a rögzített ionok: az n oldalon pozitív donorionok, a p oldalon negatív akceptorionok. Ez a kb. $1\unit{\mu m}$ vastag, töltött kettős réteg a <strong>kiürített réteg</strong> (7. ábra).</p>
+<p>A rétegben az ionok elektromos mezőt keltenek, amely az n oldaltól a p oldal felé mutat, és visszatereli a diffundáló hordozókat. Beáll az egyensúly: a két oldal között <strong>potenciálgát</strong> alakul ki, szilíciumban kb. $0{,}7\unit{V}$. A rétegben a térerősség nagyságrendje $E \approx U/d \approx 0{,}7\unit{V}/10^{-6}\unit{m} = 7\cdot 10^{5}\unit{V/m}$ – a levegő átütési térerősségének negyede. (Ezt a feszültséget voltmérővel nem lehet a dióda kivezetésein mérni: a fém–félvezető határokon kialakuló ellentétes gátak éppen kiegyenlítik – különben a dióda zárt körben magától áramot hajtana, ellentmondva az energiamegmaradásnak.)</p>
+
+<figure class="fig" id="f-pn" data-states='[{"U":0.6},{"U":-3}]'><figcaption>7. ábra. A p-n átmenet. A szürke sáv a kiürített réteg: benne csak a rögzített ionok vannak (piros $+$: donorion, kék $-$: akceptorion); a semleges részekben a mozgékony hordozókat rajzoltuk (piros kör: lyuk, kék pont: elektron), az ionokat nem. A zöld nyíl a réteg elektromos mezője. Alul a külső feszültség: pozitív $U$-nál a p oldal a pozitív pólusra kapcsolódik. Állítsd a feszültséget!</figcaption></figure>
+<script>
+Fig.make('#f-pn', { x: [-6.3, 6.3], y: [-4.05, 3.15], width: 540, alt: 'p-n átmenet kiürített réteggel; a külső feszültség előjelétől függően a réteg szűkül vagy szélesedik',
+  params: { U: { min: -3, max: 0.6, value: 0, step: 0.1, label: 'U', unit: 'V', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const U = Math.round(p.U * 10) / 10, wh = 0.75 * Math.sqrt((0.7 - U) / 0.7);
+  f.rect([-5, -1.5], 5, 3, { color: 'none', fill: 'red', fillOpacity: 0.07 });
+  f.rect([0, -1.5], 5, 3, { color: 'none', fill: 'blue', fillOpacity: 0.07 });
+  f.rect([-wh, -1.5], 2 * wh, 3, { color: 'none', fill: 'gray', fillOpacity: 0.22 });
+  f.rect([-5, -1.5], 10, 3, { width: 1.8 });
+  f.line([-wh, -1.5], [-wh, 1.5], { color: 'muted', width: 1.2, dash: '4 3' });
+  f.line([wh, -1.5], [wh, 1.5], { color: 'muted', width: 1.2, dash: '4 3' });
+  const ys = [1.0, 0.0, -1.0];
+  for (let k = 0; k < 8; k++) ys.forEach((y, j) => {
+    const off = j === 1 ? 0.3 : 0;
+    [-1, 1].forEach(sg => {
+      const x = sg * (0.25 + 0.6 * k + off);
+      if (Math.abs(x) > 4.75) return;
+      if (Math.abs(x) < wh) f.charge([x, y], sg < 0 ? '-' : '+', { r: f.u(7.5) });
+      else if (sg < 0) f.point([x, y], { r: 4.2, hollow: true, color: 'red' });
+      else f.point([x, y], { r: 3.8, color: 'blue' });
+    });
+  });
+  f.arrow([wh, 0.55], [-wh, 0.55], { color: 'green', width: 2.2, head: 'fit' });
+  f.text([-4.5, 1.5], 'p', { anchor: 'n', offset: 6, size: 20, color: 'red' });
+  f.text([4.5, 1.5], 'n', { anchor: 'n', offset: 6, size: 20, color: 'blue' });
+  f.text([0, 1.5], '\\text{kiürített réteg}', { anchor: 'n', offset: 22, size: 14 });
+  f.dim([-wh, 1.75], [wh, 1.75], '', { offset: 0 });
+  f.text([0, 2.75], Math.abs(U) < 0.05 ? 'U_\\text{gát} \\approx 0{,}7\\,\\mathrm{V}' : 'U_\\text{gát} \\approx 0{,}7\\,\\mathrm{V} ' + (U > 0 ? '-' : '+') + ' ' + Fig.hu(Math.abs(U), 1) + '\\,\\mathrm{V} = ' + Fig.hu(0.7 - U, 1) + '\\,\\mathrm{V}', { anchor: 'c', size: 14 });
+  // külső kör
+  f.rect([-5.15, -1.5], 0.15, 3, { color: 'muted', fill: 'gray', width: 1 });
+  f.rect([5, -1.5], 0.15, 3, { color: 'muted', fill: 'gray', width: 1 });
+  f.wire([[-5.15, 0], [-5.7, 0], [-5.7, -2.7], [-0.6, -2.7]]);
+  f.wire([[5.15, 0], [5.7, 0], [5.7, -2.7], [0.6, -2.7]]);
+  if (Math.abs(U) < 0.05) f.wire([[-0.6, -2.7], [0.6, -2.7]]);
+  else f.battery([-0.6, -2.7], [0.6, -2.7], { flip: U < 0, label: 'U = ' + Fig.hu(U, 1) + '\\,\\mathrm{V}', labelAt: 'n', labelOffset: 22 });
+  const I = 1e-3 * (Math.exp((U - 0.6) / 0.035) - Math.exp(-0.6 / 0.035));
+  let st;
+  if (U > 0.05) {
+    f.arrow([5.7, -0.5], [5.7, -1.9], { color: 'red', width: 2.2, label: 'I', labelAt: 'e' });
+    st = '\\text{nyitóirány: a gát kisebb, } I = ' + (I >= 0.995e-3 ? SC.h(I * 1e3, 1) + '\\,\\mathrm{mA}' : SC.h(I * 1e6, 0) + '\\,\\mathrm{\\mu A}');
+  } else if (U < -0.05) st = '\\text{záróirány: a gát nagyobb, } I \\approx 0';
+  else st = '\\text{nincs külső feszültség: egyensúly, } I = 0';
+  f.text([0, -3.6], st, { anchor: 'c', size: 14, color: U > 0.05 ? 'red' : 'fg' });
+});
+</script>
+
+<h3>Nyitóirány és záróirány</h3>
+<p>Kapcsoljunk külső feszültséget az átmenetre!</p>
+<ul>
+  <li><strong>Nyitóirány:</strong> a p oldal a pozitív, az n oldal a negatív pólusra kerül. A külső feszültség a gát feszültségével szemben hat: a gát $0{,}7\unit{V} - U$-ra csökken, a kiürített réteg vékonyodik, és egyre több többségi hordozó jut át rajta. Ahogy $U$ megközelíti a $0{,}6$–$0{,}7\unit{V}$-ot, az áram rohamosan nő: $0{,}05\unit{V}$-onként kb. négyszeresére.</li>
+  <li><strong>Záróirány:</strong> a p oldal a negatív pólusra kerül. A gát magasabb lesz, a réteg kiszélesedik, a többségi hordozók nem jutnak át. Csak a kevés kisebbségi hordozó (a hőmozgás keltette párok) sodródik át: a záróirányú áram parányi (pA–µA), és a hőmérséklettel nő.</li>
+</ul>
+<p>A p-n átmenet tehát csak egy irányban vezet: ez a <strong>dióda</strong>, az áram „szelepe”.</p>
+
+<div class="box def" data-title="Félvezető dióda">
+  <p>A dióda p-n átmenet két kivezetéssel: a p oldal az <strong>anód</strong>, az n oldal a <strong>katód</strong>. Rajzjelében a háromszög a nyitóirányú áram irányába mutat, a vonal a katód (8. ábra). <strong>Nyitóirányban</strong> (anód a pozitívabb) a <strong>nyitófeszültség</strong> ($U_\text{ny}$) fölött nagy áramot enged át; <strong>záróirányban</strong> gyakorlatilag nem vezet. Szilíciumdiódára $U_\text{ny} \approx 0{,}6$–$0{,}7\unit{V}$, germániumra $0{,}2$–$0{,}3\unit{V}$, LED-ekre $1{,}8$–$3{,}3\unit{V}$.</p>
+</div>
+
+<figure class="fig" id="f-karakt"><figcaption>8. ábra. Félvezető eszközök U–I jelleggörbéje (karakterisztikája): szilíciumdióda (Si), piros és kék LED. Nyitóirányban a nyitófeszültség fölött az áram rohamosan nő; záróirányban (negatív $U$) az áram ezen a skálán nulla. Bal fent a dióda rajzjele.</figcaption></figure>
+<script>
+Fig.make('#f-karakt', { x: [-2.75, 4.5], y: [-6.5, 35], width: 520, height: 330, alt: 'A szilíciumdióda, a piros és a kék LED nemlineáris U–I jelleggörbéje, a dióda rajzjelével',
+  }, f => {
+  f.axes({ xticks: 1, yticks: 10, grid: [0.5, 5], xlabel: 'U\\,(\\mathrm{V})', xlabelAt: 'end', ylabel: 'I\\,(\\mathrm{mA})', xrange: [-2.4, 3.75], yrange: [-3, 33] });
+  const C = ['blue', 'red', 'purple'], N = ['\\text{Si}', '\\text{piros}', '\\text{kék}'];
+  [0, 1, 2].forEach(k => f.plot(U => 1e3 * SC.I(k, U), { domain: [Math.max(0, SC.U0[k] - 0.6), SC.Uat(k, 0.032)], color: C[k], width: 2.4, samples: 200 }));
+  f.line([-2.3, 0], [0, 0], { color: 'blue', width: 2.4 });
+  f.text([SC.Uat(0, 0.008), 8], N[0], { anchor: 'e', offset: 7, color: C[0], size: 14 });
+  f.text([SC.Uat(1, 0.025), 25], N[1], { anchor: 'w', offset: 7, color: C[1], size: 14 });
+  f.text([SC.Uat(2, 0.025), 25], N[2], { anchor: 'w', offset: 7, color: C[2], size: 14 });
+  f.text([-1.2, 3.2], '\\text{záróirány: } I \\approx 0', { anchor: 'c', size: 13 });
+  SC.diode(f, [-2.2, 24], [-0.35, 24], {});
+  f.point([-2.2, 24], { r: 3, hollow: true }); f.point([-0.35, 24], { r: 3, hollow: true });
+  f.text([-2.2, 24], '\\text{anód}', { anchor: 'n', offset: 8, size: 13 });
+  f.text([-0.35, 24], '\\text{katód}', { anchor: 'n', offset: 8, size: 13 });
+  f.arrow([-1.75, 18.5], [-0.8, 18.5], { width: 1.8, head: 8 });
+  f.text([-1.275, 18.5], '\\text{nyitóirány}', { anchor: 's', offset: 6, size: 13 });
+});
+</script>
+
+<div class="box note" data-title="Az egyszerűsített diódamodell">
+  <p>Gyors számoláshoz gyakran elég a következő modell: ha a dióda feszültsége kisebb $U_\text{ny}$-nél, nem folyik áram; ha folyik áram, a dióda feszültsége (közel) $U_\text{ny}$, az áramtól függetlenül. Szilíciumdiódára $U_\text{ny} = 0{,}7\unit{V}$. A modell azért jó, mert a görbe a nyitófeszültség fölött majdnem függőleges: $1\unit{mA}$ és $20\unit{mA}$ között a feszültség csak $0{,}1\unit{V}$-ot változik.</p>
+</div>
+<div class="box warn">
+  <p>„A dióda ellenállása $U/I$.” A hányados nem állandó, tehát a dióda nem Ohm-törvényt követő (ohmos) elem – ahogy az <a href="../L1/L1-elek-03-ellenallas-ohm-torveny.html">izzószál</a> sem. A 8. ábra szilíciumdiódájára $0{,}60\unit{V}$-nál $I = 1{,}0\unit{mA}$, $U/I = 600\unit{\Omega}$; $0{,}70\unit{V}$-nál $I \approx 17\unit{mA}$, $U/I \approx 40\unit{\Omega}$; záróirányban pedig gigaohmos. Ilyen elemnél a munkapontot a jelleggörbéből kell megkeresni.</p>
+</div>
+<p>Nagy záróirányú feszültségnél az áram hirtelen megnő (<strong>letörés</strong>); a Zener-diódát éppen erre tervezik, feszültségstabilizálásra.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Nemlineáris elem munkapontja grafikusan</h2>
+<p>Kössünk sorba egy $\varepsilon$ elektromotoros erejű ideális telepet, egy $R$ ellenállást és egy diódát (nyitóirányban)! Mekkora áram folyik? A huroktörvény</p>
+$$\varepsilon = I R + U_D,$$
+<p>ahol $U_D$ a dióda feszültsége. Ez egy egyenlet két ismeretlenre; a második összefüggés a dióda jelleggörbéje, amely azonban csak grafikonként (mérési adatként) adott. Rendezzük az egyenletet $I$-re:</p>
+$$I = \frac{\varepsilon - U_D}{R}.$$
+<p>Az U–I síkon ez egy egyenes, a <strong>munkaegyenes</strong>: a feszültségtengelyt $\varepsilon$-nál, az áramtengelyt $\varepsilon/R$-nél metszi, meredeksége $-1/R$. Ugyanilyen egyenes volt a valódi telep kapocsfeszültsége az <a href="../L2/L2-elek-04-egyenaramu-halozatok.html">L2-ben</a> és az <a href="L3-elek-03-halozatok-meromuszerek.html">L3-elek-03</a> leckében: a dióda szemszögéből a telep és az $R$ együtt egy $\varepsilon$ elektromotoros erejű, $R$ belső ellenállású áramforrás. A dióda feszültségének és áramának egyszerre kell a jelleggörbén és a munkaegyenesen lennie: a kettő <strong>metszéspontja a munkapont</strong>.</p>
+
+<div class="box method" data-title="Munkapont grafikusan">
+  <ol>
+    <li>Rajzold fel (vagy vedd elő) a nemlineáris elem U–I jelleggörbéjét.</li>
+    <li>A kör többi részére írd fel a huroktörvényt, és fejezd ki belőle az elem áramát a feszültsége függvényében: $I = (\varepsilon - U)/R$.</li>
+    <li>Rajzold be ezt a munkaegyenest a két tengelymetszetével: $(\varepsilon;\ 0)$ és $(0;\ \varepsilon/R)$.</li>
+    <li>A metszéspontról olvasd le az elem feszültségét és áramát; az ellenállás feszültsége $\varepsilon - U$.</li>
+  </ol>
+</div>
+
+<figure class="fig" id="f-munkapont" data-states='[{"k":1,"e":5,"R":150},{"k":0,"e":1,"R":100},{"k":0,"e":5,"R":1000},{"k":0,"e":1,"R":25}]'><figcaption>9. ábra. Munkapont grafikusan: a kiválasztott elem jelleggörbéje (a színek a 8. ábráéi) és az $I = (\varepsilon - U)/R$ munkaegyenes (zöld) metszéspontja. Jobb fent a leolvasott értékek, alattuk az egyszerűsített modell ($U = U_\text{ny}$) becslése. Állítsd az elemet, a telep elektromotoros erejét és az ellenállást!</figcaption></figure>
+<script>
+Fig.make('#f-munkapont', { x: [-0.85, 7.7], y: [-9, 62], width: 520, height: 340, alt: 'Dióda vagy LED jelleggörbéje és a munkaegyenes metszéspontja, a munkaponttal',
+  params: { k: { min: 0, max: 2, value: 0, step: 1, label: '\\text{elem}', format: v => ['Si-dióda', 'piros LED', 'kék LED'][v] },
+            e: { min: 1, max: 6, value: 5, step: 0.5, label: '\\varepsilon', unit: 'V', format: v => Fig.huText(v, 1) },
+            R: { min: 20, max: 1000, value: 100, step: 5, label: 'R', unit: 'Ω' } } }, (f, p) => {
+  const C = ['blue', 'red', 'purple'][p.k], Imax = 55;
+  f.axes({ xticks: 1, yticks: 10, grid: [0.5, 5], xlabel: 'U\\,(\\mathrm{V})', xlabelAt: 'end', ylabel: 'I\\,(\\mathrm{mA})', xrange: [-0.2, 6.8], yrange: [-2, 58] });
+  f.plot(U => 1e3 * SC.I(p.k, U), { domain: [Math.max(0, SC.U0[p.k] - 0.6), SC.Uat(p.k, Imax / 1e3)], color: C, width: 2.6, samples: 200 });
+  const i0 = 1e3 * p.e / p.R, uS = i0 > Imax ? p.e - Imax * p.R / 1e3 : 0;
+  f.line([uS, 1e3 * (p.e - uS) / p.R], [p.e, 0], { color: 'green', width: 2.2 });
+  if (i0 <= Imax) f.point([0, i0], { color: 'green', r: 3.5 });
+  f.point([p.e, 0], { color: 'green', r: 3.5 });
+  f.text([p.e, 0], '\\varepsilon', { anchor: 'n', offset: 8, color: 'green', bg: true });
+  const [U, I] = SC.work(p.k, p.e, p.R), Im = 1e3 * I;
+  f.line([U, 0], [U, Im], { color: 'muted', dash: '4 3', width: 1.2 });
+  f.line([0, Im], [U, Im], { color: 'muted', dash: '4 3', width: 1.2 });
+  f.point([U, Im], { color: 'fg', r: 5 });
+  const Is = Math.max(0, (p.e - SC.UNY[p.k]) / p.R * 1e3);
+  f.text([7.2, 56], 'U = ' + SC.h(U, 2) + '\\,\\mathrm{V},\\ I = ' + SC.h(Im, Im < 10 ? 2 : 1) + '\\,\\mathrm{mA}', { anchor: 'w', offset: 0, size: 14, bg: true });
+  f.text([7.2, 50], 'U_R = \\varepsilon - U = ' + SC.h(p.e - U, 2) + '\\,\\mathrm{V}', { anchor: 'w', offset: 0, size: 14, bg: true });
+  f.text([7.2, 44], '\\text{modell } (U_\\text{ny} = ' + Fig.hu(SC.UNY[p.k], 1) + '\\,\\mathrm{V})\\text{: } I \\approx ' + SC.h(Is, Is < 10 ? 2 : 1) + '\\,\\mathrm{mA}', { anchor: 'w', offset: 0, size: 13, color: 'muted', bg: true });
+});
+</script>
+
+<div class="box example" data-title="Dióda és ellenállás">
+  <p>Egy szilíciumdiódát (8. ábra) $R = 1\unit{k\Omega}$-os ellenálláson át $\varepsilon = 5\unit{V}$-os telepre kötünk. Mekkora az áram? És ha $\varepsilon = 1\unit{V}$, $R = 100\unit{\Omega}$?</p>
+  <p><strong>Megoldás.</strong> A munkaegyenes a $(5\unit{V};\ 0)$ és a $(0;\ 5\unit{mA})$ pontot köti össze. A 9. ábrán a metszéspont $U_D \approx 0{,}65\unit{V}$, $I \approx 4{,}35\unit{mA}$. Az egyszerűsített modell: $I \approx (5 - 0{,}7)\unit{V}/1\unit{k\Omega} = 4{,}3\unit{mA}$ – csak $1\%$-kal kevesebb, mert $\varepsilon \gg U_\text{ny}$, így a dióda feszültségének kis bizonytalansága alig számít.</p>
+  <p>A második esetben a munkaegyenes $(1\unit{V};\ 0)$-tól $(0;\ 10\unit{mA})$-ig tart; a metszéspont $U_D \approx 0{,}64\unit{V}$, $I \approx 3{,}6\unit{mA}$. A modell $3{,}0\unit{mA}$-t adna: itt $16\%$ a hiba, mert $\varepsilon$ nem sokkal nagyobb $U_\text{ny}$-nél. Ilyenkor kell a grafikus módszer.</p>
+</div>
+<div class="box example" data-title="A LED előtét-ellenállása">
+  <p>Egy piros LED-et $5{,}0\unit{V}$-ról akarunk $20\unit{mA}$-rel működtetni. A 8. ábra szerint ekkora áramnál a LED feszültsége $1{,}93\unit{V}$. Mekkora ellenállást kössünk vele sorba?</p>
+  <p><strong>Megoldás.</strong> Az ellenállásra $5{,}0 - 1{,}93 = 3{,}07\unit{V}$ jut, így $R = 3{,}07\unit{V}/0{,}020\unit{A} \approx 154\unit{\Omega}$. A boltban kapható legközelebbi érték $150\unit{\Omega}$; a 9. ábrán ellenőrizheted, hogy ekkor $I \approx 20{,}5\unit{mA}$ – a meredek jelleggörbe miatt a munkapont alig mozdul.</p>
+</div>
+<div class="box warn">
+  <p>„A LED-et elég egyenesen az elemre kötni, hiszen a dióda magától korlátozza az áramot.” Éppen fordítva: a nyitófeszültség fölött a jelleggörbe szinte függőleges, a munkaegyenes pedig – ellenállás nélkül – az elem kis belső ellenállása miatt majdnem vízszintes. A metszéspontban akkora áram folyik, amely a LED-et pillanatok alatt tönkreteszi. LED-et mindig előtét-ellenállással (vagy áramkorlátozó meghajtóval) használunk.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Egyenirányítás</h2>
+<p>A hálózat <a href="../L2/L2-elek-07-valtakozo-aram-transzformator.html">$50\unit{Hz}$-es váltakozó feszültséget</a> ad, a legtöbb elektronikus eszköznek viszont egyenfeszültség kell.</p>
+<ul>
+  <li><strong>Egyutas egyenirányító:</strong> egyetlen dióda a terhelés előtt. Csak a pozitív félperiódusokat engedi át; a kimeneten lüktető, de egyirányú feszültség jelenik meg, a csúcsértéke $U_0 - U_\text{ny}$ (10–11. ábra).</li>
+  <li><strong>Graetz-híd (kétutas egyenirányító):</strong> négy dióda hídba kötve. Mindkét félperiódusban két-két dióda vezet, sorosan, és a terhelésen az áram mindig ugyanabba az irányba folyik. A kimenet csúcsértéke $U_0 - 2U_\text{ny}$, a lüktetés frekvenciája $100\unit{Hz}$.</li>
+  <li><strong>Pufferkondenzátor:</strong> a terheléssel párhuzamosan kötött nagy kondenzátor a csúcsoknál feltöltődik, közöttük a terhelésen át lassan kisül. Ha a <a href="L3-elek-02-kondenzatorok-rc-kor.html">$\tau = RC$ időállandó</a> sokkal nagyobb a csúcsok közti időnél, a kimenet majdnem állandó.</li>
+</ul>
+
+<figure class="fig" id="f-egyen-kor" data-states='[{"c":1,"rc":0},{"c":1,"rc":4},{"k":1,"c":1,"rc":0},{"k":1,"c":1,"rc":4}]'><figcaption>10. ábra. Egyenirányító kapcsolások. $u_\text{be}$: a transzformátor szekunder feszültsége, $R$: a terhelés, $C$: pufferkondenzátor. A Graetz-hídban a két félperiódusban más-más diódapár vezet, de az $R$-en az áram mindig felülről lefelé folyik. Válaszd ki a kapcsolást, kapcsold be a kondenzátort, és állítsd az $RC$ időállandót (csak kondenzátorral számít)!</figcaption></figure>
+<script>
+Fig.make('#f-egyen-kor', { x: [-1.5, 8.6], y: [-1.25, 4.95], width: 440, share: 'egyen', alt: 'Egyutas egyenirányító egy diódával, illetve Graetz-híd négy diódával, terheléssel és pufferkondenzátorral',
+  params: { k: { min: 0, max: 1, value: 0, step: 1, label: '\\text{kapcsolás}', format: v => ['egyutas', 'Graetz-híd'][v] },
+            c: { min: 0, max: 1, value: 0, step: 1, label: 'C', format: v => ['nincs', 'van'][v] },
+            rc: { min: 0, max: 4, value: 1, step: 1, label: 'RC', format: v => [20, 50, 100, 200, 500][v] + ' ms' } } }, (f, p) => {
+  let top, bot, xR;
+  if (p.k === 0) {
+    f.source([0, 0], [0, 4], { label: 'u_\\text{be}', labelAt: 'w', labelOffset: 20 });
+    SC.diode(f, [0, 4], [4.6, 4], { label: '\\text{dióda}', labelAt: 'n' });
+    top = [4.6, 4]; bot = [4.6, 0]; xR = 4.6;
+    f.wire([[0, 0], [4.6, 0]]);
+  } else {
+    const L = [1.2, 2], T = [2.7, 3.6], Rr = [4.2, 2], B = [2.7, 0.4];
+    SC.diode(f, L, T); SC.diode(f, Rr, T); SC.diode(f, B, L); SC.diode(f, B, Rr);
+    f.wire([L, [1.85, 2]]); f.wire([[3.55, 2], Rr]);
+    f.source([1.85, 2], [3.55, 2], {});
+    f.text([2.7, 2], 'u_\\text{be}', { anchor: 's', offset: 16, size: 15 });
+    [L, T, Rr, B].forEach(q => f.node(q));
+    f.wire([T, [2.7, 4.4], [5.6, 4.4]]); f.wire([B, [2.7, -0.4], [5.6, -0.4]]);
+    top = [5.6, 4.4]; bot = [5.6, -0.4]; xR = 5.6;
+  }
+  f.resistor(top, bot, { label: 'R', labelAt: 'w' });
+  f.arrow([xR + 0.45, top[1] - 0.9], [xR + 0.45, bot[1] + 0.9], { color: 'red', width: 2, label: 'I', labelAt: 'e' });
+  if (p.c) {
+    const xc = xR + 1.7;
+    f.wire([top, [xc, top[1]]]); f.wire([bot, [xc, bot[1]]]);
+    f.capacitor([xc, top[1]], [xc, bot[1]], { label: 'C', labelAt: 'e' });
+    f.node(top); f.node(bot);
+  }
+});
+</script>
+<figure class="fig" id="f-egyen-jel"><figcaption>11. ábra. A bemeneti ($u_\text{be}$, szaggatott) és a kimeneti feszültség ($u_\text{ki}$, piros) a 10. ábra beállított kapcsolásában; $U_0 = 17\unit{V}$ csúcsértékű ($12\unit{V}$-os effektív értékű) bemenet, $U_\text{ny} = 0{,}7\unit{V}$. Kondenzátorral jobb fent a hullámosság: mennyit esik a kimeneti feszültség két töltőcsúcs között.</figcaption></figure>
+<script>
+Fig.make('#f-egyen-jel', { x: [-5.5, 50], y: [-22, 25], width: 520, height: 300, share: 'egyen', alt: 'Szinuszos bemenet és az egyenirányított kimeneti feszültség az idő függvényében' }, (f, p) => {
+  const U0 = 17, w = 2 * Math.PI / 20, RC = [20, 50, 100, 200, 500][p.rc];
+  f.axes({ xticks: 10, yticks: 10, grid: [5, 5], xlabel: 't\\,(\\mathrm{ms})', xlabelAt: 'end', ylabel: 'u\\,(\\mathrm{V})', xrange: [-0.5, 44], yrange: [-20, 23], xtickLabels: 'bottom' });
+  f.plot(t => U0 * Math.sin(w * t), { domain: [0, 40], color: 'muted', width: 1.6, dash: '6 4', samples: 300 });
+  const rect = t => p.k === 0 ? Math.max(0, U0 * Math.sin(w * t) - 0.7) : Math.max(0, Math.abs(U0 * Math.sin(w * t)) - 1.4);
+  const pts = []; let u = 0;
+  for (let i = 0; i <= 800; i++) {
+    const t = 40 * i / 800, r = rect(t);
+    if (p.c) { u = i ? u * Math.exp(-0.05 / RC) : 0; if (r > u) u = r; } else u = r;
+    pts.push([t, u]);
+  }
+  f.polyline(pts, { color: 'red', width: 2.6 });
+  if (p.c) {
+    // hullámosság: a kimenet legnagyobb és legkisebb értéke az első töltőcsúcs után (20–40 ms)
+    const tail = pts.filter(q => q[0] >= 20).map(q => q[1]);
+    const dU = Math.max.apply(null, tail) - Math.min.apply(null, tail);
+    f.text([49.5, 21.5], '\\Delta U \\approx ' + (dU < 1 ? SC.h(dU, 2) : SC.h(dU, 1)) + '\\,\\mathrm{V}', { anchor: 'w', offset: 0, size: 14, color: 'red', bg: true });
+  }
+  f.text([15, -17], 'u_\\text{be}', { anchor: 'e', offset: 8, color: 'muted', size: 15 });
+  f.text([25, 21.5], 'u_\\text{ki}', { anchor: 'c', color: 'red', size: 15, bg: true });
+  f.text([46, -17.5], '\\text{csúcs: } ' + Fig.hu(p.k === 0 ? 16.3 : 15.6, 1) + '\\,\\mathrm{V}', { anchor: 'w', offset: 0, size: 14, color: 'red', bg: true });
+});
+</script>
+
+<div class="box example" data-title="Tápegység 12 V-os transzformátorral">
+  <p>Egy transzformátor szekunder feszültségének effektív értéke $12\unit{V}$. Mekkora a kimenet csúcsfeszültsége egyutas, illetve Graetz-hidas egyenirányítással?</p>
+  <p><strong>Megoldás.</strong> A csúcsérték $U_0 = \sqrt2\cdot 12\unit{V} \approx 17{,}0\unit{V}$ (az <a href="L3-elek-08-valtakozo-aram.html">effektív érték</a> definíciója szerint). Egyutas kapcsolásban egy dióda van az áram útjában: $17{,}0 - 0{,}7 = 16{,}3\unit{V}$. A Graetz-hídban kettő: $17{,}0 - 1{,}4 = 15{,}6\unit{V}$. Pufferkondenzátorral a kimenet megközelítőleg ezen az értéken marad – annál jobban, minél nagyobb $RC$ (próbáld ki a 10–11. ábrán).</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A LED: fény a tiltott sávból</h2>
+<p>Nyitóirányban az n oldal elektronjai és a p oldal lyukai az átmenetnél találkoznak és rekombinálódnak: az elektron a vezetési sávból a vegyértéksávba „esik”, és közben kb. $E_g$ energia szabadul fel. Szilíciumban és germániumban ez az energia szinte mind a kristályrács rezgéseire, vagyis hőre fordítódik. Bizonyos vegyület-félvezetőkben (gallium-arzenid, gallium-foszfid, gallium-nitrid és ötvözeteik) viszont főleg egy <strong>foton</strong> viszi el. Ez a <strong>fénykibocsátó dióda</strong>, a LED (angolul light-emitting diode).</p>
+<div class="box law" data-title="A LED fényének színe">
+  $$hf \approx E_g,\qquad \lambda \approx \frac{hc}{E_g},$$
+  $$\lambda\,(\text{nm}) \approx \frac{1240}{E_g\,(\text{eV})}.$$
+  <p>Minél szélesebb a tiltott sáv, annál nagyobb a foton energiája, és annál rövidebb a hullámhossza.</p>
+</div>
+
+<figure class="fig" id="f-led"><figcaption>12. ábra. A LED-ben a vezetési sáv elektronja a vegyértéksáv egy lyukába esik, és $hf \approx E_g$ energiájú fotont bocsát ki. Jobb oldalt a színkép $300$ és $1000\unit{nm}$ között; a jel a kibocsátott fény hullámhossza. Állítsd a tiltott sáv szélességét!</figcaption></figure>
+<script>
+Fig.make('#f-led', { x: [-1.4, 11.3], y: [-1.7, 6.0], width: 520, alt: 'A LED tiltott sávja és a kibocsátott foton hullámhossza a színképen',
+  params: { E: { min: 1.3, max: 3.5, value: 1.9, step: 0.05, label: 'E_g', unit: 'eV', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const E = p.E, lam = 1240 / E;
+  const band = l => l < 380 ? ['gray', 'ultraibolya (nem látható)'] : l < 450 ? ['purple', 'ibolya'] : l < 490 ? ['blue', 'kék'] : l < 520 ? ['teal', 'kékeszöld'] : l < 565 ? ['green', 'zöld'] : l < 590 ? ['yellow', 'sárga'] : l < 625 ? ['orange', 'narancs'] : l < 780 ? ['red', 'vörös'] : ['gray', 'infravörös (nem látható)'];
+  const [c, nm] = band(lam), y0 = 0.6, cb = y0 + E;
+  f.rect([0.2, -0.6], 3, 1.2, { color: 'blue', width: 1.6, fill: 'blue', fillOpacity: 0.3 });
+  f.rect([0.2, cb], 3, 1.0, { color: 'orange', width: 1.6 });
+  f.text([1.7, cb + 1.0], '\\text{vezetési sáv}', { anchor: 'n', offset: 4, size: 13, color: 'orange' });
+  f.text([1.7, -0.6], '\\text{vegyértéksáv}', { anchor: 's', offset: 4, size: 13, color: 'blue' });
+  f.dim([-0.3, y0], [-0.3, cb], 'E_g', { offset: 0, labelAt: 'w' });
+  f.point([1.7, cb + 0.3], { r: 5, color: 'blue' });
+  f.point([1.7, y0 - 0.3], { r: 5, hollow: true, color: 'red' });
+  f.arrow([1.7, cb + 0.1], [1.7, y0 - 0.05], { color: 'blue', width: 1.6, dash: '4 3' });
+  const ym = (y0 + cb) / 2;
+  f.wave([2.0, ym], [5.6, ym], { lambda: 0.35 + 0.55 * (lam - 350) / 650, amp: 0.25, color: c, width: 2.2, arrow: true });
+  f.text([3.8, ym + 0.3], 'hf', { anchor: 'n', offset: 6, size: 15, color: c === 'gray' ? 'muted' : c });
+  // színkép
+  const X = l => 6.2 + 4.6 * (l - 300) / 700, yb = 2.6;
+  [[300, 380, 'gray'], [380, 450, 'purple'], [450, 490, 'blue'], [490, 520, 'teal'], [520, 565, 'green'], [565, 590, 'yellow'], [590, 625, 'orange'], [625, 780, 'red'], [780, 1000, 'gray']].forEach(([a, b, cc]) =>
+    f.rect([X(a), yb], X(b) - X(a), 0.5, { color: 'none', fill: cc, fillOpacity: cc === 'gray' ? 0.25 : 0.85 }));
+  f.rect([X(300), yb], X(1000) - X(300), 0.5, { color: 'muted', width: 1 });
+  [400, 600, 800, 1000].forEach(l => { f.line([X(l), yb], [X(l), yb - 0.15], { width: 1.2 }); f.text([X(l), yb - 0.15], String(l), { anchor: 's', offset: 3, size: 13 }); });
+  f.text([X(650), yb - 0.75], '\\lambda\\,(\\mathrm{nm})', { anchor: 's', offset: 4, size: 13 });
+  const xl = X(Math.min(1000, Math.max(300, lam)));
+  f.polygon([[xl, yb + 0.55], [xl - 0.17, yb + 0.95], [xl + 0.17, yb + 0.95]], { color: 'fg', fill: 'fg', width: 1 });
+  f.text([8.5, 4.6], '\\lambda \\approx (1240/' + Fig.hu(E, 2) + ')\\,\\mathrm{nm} \\approx ' + Math.round(lam) + '\\,\\mathrm{nm}', { anchor: 'c', size: 15 });
+  f.text([8.5, 3.95], '\\text{' + nm + '}', { anchor: 'c', size: 14, color: c === 'gray' ? 'muted' : c });
+});
+</script>
+
+<table class="compact">
+  <tr><th>LED anyaga</th><th>$E_g$ (eV)</th><th>$\lambda$</th><th>szín</th></tr>
+  <tr><td>GaAs</td><td>$1{,}42$</td><td>$870\unit{nm}$</td><td>infravörös (távirányító)</td></tr>
+  <tr><td>GaAsP</td><td>$1{,}9$</td><td>$650\unit{nm}$</td><td>vörös</td></tr>
+  <tr><td>GaP</td><td>$2{,}2$</td><td>$565\unit{nm}$</td><td>sárgászöld</td></tr>
+  <tr><td>InGaN</td><td>$2{,}7$</td><td>$460\unit{nm}$</td><td>kék</td></tr>
+  <tr><td>GaN</td><td>$3{,}4$</td><td>$365\unit{nm}$</td><td>ultraibolya</td></tr>
+</table>
+<p>Az energiamegmaradásból a LED feszültségére is következik valami. Minden elektron, amely átfolyik a LED-en, $eU$ energiát kap a teleptől; ha ebből $E_g$ energiájú fotont kell keltenie, akkor legalább $eU \approx E_g$ kell. Ezért a piros LED kb. $1{,}9\unit{V}$-tól, a kék csak kb. $3\unit{V}$-tól világít (8. ábra) – egy $1{,}5\unit{V}$-os ceruzaelem egyiket sem gyújtja meg. A <strong>fehér LED</strong> egy kék LED, amelynek fényét egy sárgán világító fénypor (lumineszcens réteg) részben átalakítja; a kék és a sárga keveréke fehérnek látszik.</p>
+<div class="box history">
+  <p>Vörös és zöld LED az 1960-as évek óta létezik, hatékony kéket – amely a fehér fényhez kell – csak az 1990-es évekre sikerült gallium-nitridből készíteni. Akaszaki Iszamu, Amano Hirosi és Nakamura Sudzsi ezért 2014-ben fizikai Nobel-díjat kapott.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Napelem és fotodióda</h2>
+<h3>A fény töltéseket választ szét</h3>
+<p>A napelem a LED fordítottja. Ha egy $hf \ge E_g$ energiájú foton a p-n átmenet közelében nyelődik el, egy elektron–lyuk párt kelt. A kiürített réteg elektromos mezője (amely az n oldaltól a p felé mutat) a két hordozót szétválasztja: az elektront az n oldalra, a lyukat a p oldalra hajtja (13. ábra). Az n oldal így negatív, a p oldal pozitív töltést gyűjt: <strong>a megvilágított p-n átmenet áramforrás</strong>. Ha terhelést kötünk rá, a külső körben az áram a p oldaltól (pozitív pólus) a terhelésen át az n oldal felé folyik.</p>
+
+<figure class="fig" id="f-napelem"><figcaption>13. ábra. A napelem felépítése (nem méretarányos). A fotonok a vékony n-rétegen át a p-n átmenetig jutnak, és elektron–lyuk párokat keltenek. A kiürített réteg $\vec E$ mezője az elektront az n-réteg felé, a lyukat a p-réteg felé hajtja. A felső fémcsíkok (a rajz síkja mögött egymással összekötve) és az alsó fémréteg a kivezetések; a külső körben az áram a p oldali $+$ pólustól az $R$ terhelésen át folyik.</figcaption></figure>
+<script>
+Fig.make('#f-napelem', { x: [-1.1, 11.3], y: [-0.75, 6.4], width: 520, alt: 'Napelem keresztmetszete: fotonok elektron–lyuk párokat keltenek, a mező szétválasztja őket, a külső terhelésen áram folyik' }, f => {
+  f.rect([0, 0.3], 7, 2.7, { color: 'none', fill: 'red', fillOpacity: 0.08 });
+  f.rect([0, 3.0], 7, 0.8, { color: 'none', fill: 'blue', fillOpacity: 0.12 });
+  f.rect([0, 2.55], 7, 0.75, { color: 'none', fill: 'gray', fillOpacity: 0.2 });
+  f.rect([0, 0.3], 7, 3.5, { width: 1.6 });
+  f.rect([0, 0], 7, 0.3, { color: 'muted', fill: 'gray', fillOpacity: 0.6, width: 1 });
+  [1.1, 3.3, 5.5].forEach(x => f.rect([x, 3.8], 0.45, 0.25, { color: 'muted', fill: 'gray', fillOpacity: 0.6, width: 1 }));
+  f.text([0.15, 3.4], 'n', { anchor: 'e', offset: 4, size: 18, color: 'blue' });
+  f.text([0.15, 1.3], 'p', { anchor: 'e', offset: 4, size: 18, color: 'red' });
+  f.text([7, 2.92], '\\text{kiürített réteg}', { anchor: 'e', offset: 6, size: 13, color: 'muted' });
+  [[2.3, 2.85], [4.5, 2.85]].forEach(([x, y]) => {
+    f.wave([x - 1.0, 6.0], [x - 0.15, y + 0.35], { lambda: 0.45, amp: 0.13, color: 'orange', width: 2, arrow: true });
+    f.point([x, y + 0.1], { r: 4.6, color: 'blue' });
+    f.arrow([x + 0.15, y + 0.15], [x + 0.15, 3.65], { color: 'blue', width: 1.8, head: 8 });
+    f.point([x + 0.35, y - 0.2], { r: 4.8, hollow: true, color: 'red' });
+    f.arrow([x + 0.35, y - 0.4], [x + 0.35, 1.3], { color: 'red', width: 1.8, head: 8 });
+  });
+  f.text([1.35, 6.0], '\\text{fény}', { anchor: 'w', offset: 6, size: 14, color: 'orange' });
+  f.arrow([6.3, 3.25], [6.3, 2.6], { color: 'green', width: 2, head: 8 });
+  f.text([6.3, 2.9], '\\vec E', { anchor: 'w', offset: 6, size: 14, color: 'green' });
+  // a felső kivezetés a jobb szélső fémcsíkról indul (a csíkok a rajz síkja mögött össze vannak kötve)
+  f.wire([[5.725, 4.05], [5.725, 4.6], [9.8, 4.6], [9.8, 3.6]]); f.wire([[7, 0.15], [9.8, 0.15]]);
+  f.resistor([9.8, 3.6], [9.8, 0.15], { label: 'R', labelAt: 'w' });
+  f.arrow([10.55, 1.0], [10.55, 2.6], { color: 'red', width: 2, label: 'I', labelAt: 'e' });
+  f.text([7.6, 4.6], '-', { anchor: 'n', offset: 6, size: 18 });
+  f.text([7.6, 0.15], '+', { anchor: 's', offset: 6, size: 18 });
+});
+</script>
+
+<p>Szakadásban (terhelés nélkül) a szétválasztott töltések addig gyűlnek, amíg a feszültségük már nyitóirányban hajtott diódaáramot indít, amely a fény keltette áramot éppen kiegyenlíti. Ez az <strong>üresjárási feszültség</strong>, szilíciumcellánál kb. $0{,}6\unit{V}$ – a nyitófeszültség közelében. Rövidzárban viszont a teljes fény keltette áram kifolyik; ez a <strong>rövidzárási áram</strong> arányos a megvilágítással (a beérkező fotonok számával). Egy cella feszültsége kicsi, ezért a napelemtáblában sok cellát kötnek sorba (például $60$ cellát kb. $30\unit{V}$-hoz).</p>
+
+<h3>A napelem munkapontja</h3>
+<p>A 14. ábrán a napelem jelleggörbéjét áramforrásként rajzoltuk: a leadott áram a kapocsfeszültség függvényében. Kis feszültségen a cella majdnem állandó áramot ad (mint egy <a href="L3-elek-03-halozatok-meromuszerek.html">áramgenerátor</a>), az üresjárási feszültség közelében az áram gyorsan nullára esik. Egy $R$ terhelésen $I = U/R$: ez most origón átmenő munkaegyenes. A munkapont a metszéspont, a leadott teljesítmény $P = UI$ – az ábrán a téglalap területe. Ez a görbe „térdénél” a legnagyobb: ez a <strong>legnagyobb teljesítményű pont</strong>. A napelemes rendszerek invertere a terhelést folyamatosan úgy állítja, hogy a cella ebben a pontban dolgozzon.</p>
+
+<figure class="fig" id="f-napUI" data-states='[{"S":1000,"R":0.16},{"S":200,"R":0.5}]'><figcaption>14. ábra. Egy $10\unit{cm}\times 10\unit{cm}$-es szilíciumcella jelleggörbéje (a leadott áram a feszültség függvényében) és az $R$ terhelés $I = U/R$ munkaegyenese. A zöld téglalap területe a leadott teljesítmény; a halvány görbe a teljes napfényhez ($1000\unit{W/m^2}$) tartozik. A hatásfok a leadott és a beeső teljesítmény hányadosa. Állítsd a megvilágítást és a terhelést!</figcaption></figure>
+<script>
+Fig.make('#f-napUI', { x: [-0.11, 0.82], y: [-0.65, 5.9], width: 520, height: 380, alt: 'Napelemcella áram–feszültség görbéje a terhelés munkaegyenesével és a leadott teljesítménnyel',
+  params: { S: { min: 200, max: 1000, value: 1000, step: 200, label: 'S', unit: 'W/m²' },
+            R: { min: 0.05, max: 0.5, value: 0.25, step: 0.01, label: 'R', unit: 'Ω', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const I0 = 3.5 / (Math.exp(20) - 1), cell = (U, S) => 3.5 * S / 1000 - I0 * (Math.exp(U / 0.03) - 1);
+  const Uoc = S => 0.03 * Math.log(3.5 * S / 1000 / I0 + 1);
+  f.axes({ xticks: 0.1, yticks: 1, grid: [0.05, 0.5], xlabel: 'U\\,(\\mathrm{V})', xlabelAt: 'end', ylabel: 'I\\,(\\mathrm{A})', xrange: [-0.02, 0.72], yrange: [-0.1, 4.3] });
+  if (p.S !== 1000) f.plot(U => cell(U, 1000), { domain: [0, Uoc(1000)], color: 'orange', width: 1.6, opacity: 0.4, samples: 300 });
+  f.plot(U => cell(U, p.S), { domain: [0, Uoc(p.S)], color: 'orange', width: 2.6, samples: 300 });
+  let lo = 0, hi = Uoc(p.S);
+  for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (cell(m, p.S) > m / p.R) lo = m; else hi = m; }
+  const U = lo, I = U / p.R, P = U * I;
+  f.rect([0, 0], U, I, { color: 'green', width: 1, fill: 'green', fillOpacity: 0.2 });
+  const ue = Math.min(0.7, 4.2 * p.R);
+  f.line([0, 0], [ue, ue / p.R], { color: 'blue', width: 2.2 });
+  f.point([U, I], { color: 'fg', r: 5 });
+  let bu = 0, bp = 0;
+  for (let i = 0; i <= 600; i++) { const u = Uoc(p.S) * i / 600, q = u * cell(u, p.S); if (q > bp) { bp = q; bu = u; } }
+  f.point([bu, cell(bu, p.S)], { r: 4.5, hollow: true, color: 'red' });
+  f.text([0.75, 5.6], 'U = ' + SC.h(U, 3) + '\\,\\mathrm{V},\\ I = ' + SC.h(I, 2) + '\\,\\mathrm{A}', { anchor: 'w', offset: 0, size: 14, bg: true });
+  f.text([0.75, 5.15], 'P = ' + SC.h(P, 2) + '\\,\\mathrm{W},\\ \\eta = ' + Fig.hu(100 * P / (p.S * 0.01), 1) + '\\,\\%', { anchor: 'w', offset: 0, size: 14, color: 'green', bg: true });
+  f.text([0.75, 4.7], 'P_\\text{max} = ' + SC.h(bp, 2) + '\\,\\mathrm{W}\\ (\\text{piros kör})', { anchor: 'w', offset: 0, size: 13, color: 'red', bg: true });
+});
+</script>
+
+<div class="box example" data-title="Egy napelemcella teljesítménye">
+  <p>A 14. ábra cellája teljes napfényben ($1000\unit{W/m^2}$) a legnagyobb teljesítményű pontban $U \approx 0{,}51\unit{V}$ feszültséget és $I \approx 3{,}3\unit{A}$ áramot ad. Mekkora a teljesítménye, a hatásfoka és az ehhez illő terhelés?</p>
+  <p><strong>Megoldás.</strong> $P = UI \approx 0{,}51\cdot 3{,}3 \approx 1{,}7\unit{W}$. A cellára $1000\unit{W/m^2}\cdot 0{,}01\unit{m^2} = 10\unit{W}$ fényteljesítmény esik, a hatásfok tehát kb. $17\%$. Az illesztett terhelés $R = U/I \approx 0{,}155\unit{\Omega}$. Ha a terhelés ennél sokkal kisebb, a cella majdnem rövidzárban, ha sokkal nagyobb, majdnem üresjárásban dolgozik – mindkét esetben kevés a leadott teljesítmény.</p>
+</div>
+<p>Miért nem nagyobb a hatásfok? A $\lambda \gt hc/E_g$ hullámhosszú fotonokat a cella nem nyeli el, a nagyobb energiájúakból pedig legfeljebb $E_g$ hasznosul, a többlet hővé válik. Szilíciumcellánál az elméleti határ kb. $30\%$, a kereskedelmi cellák $20$–$23\%$-ot érnek el.</p>
+
+<h3>Fotodióda</h3>
+<p>A <strong>fotodióda</strong> ugyanilyen p-n átmenet, de záróirányú feszültséggel használjuk. Sötétben csak a parányi záróirányú áram folyik; megvilágításkor a fény keltette párok szétválasztása miatt a záróirányú áram a beeső fényteljesítménnyel arányosan nő. Ha másodpercenként $N$ foton érkezik, és mindegyik $\eta_\text{k}$ valószínűséggel kelt szétválasztott párt (ez a <strong>kvantumhatásfok</strong>, nem azonos a teljesítmény-hatásfokkal), akkor</p>
+$$I = \eta_\text{k}\, e\, N,\qquad N = \frac{P}{hf} = \frac{P\lambda}{hc}.$$
+<p>Fotodióda veszi a távirányító jelét és az optikai kábelek fényimpulzusait.</p>
+<div class="box caution">
+  <p>A napelemtábla megvilágítva akkor is feszültség alatt van, ha nincs bekötve: a sorba kötött cellák egy tábla esetén is $30$–$40\unit{V}$-ot, egy háztetőnyi füzérben több száz voltot adhatnak. A tetőn lévő rendszer bekötését, javítását csak szakember végezheti.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Energiasávok:</strong> sok atom energiaszintjei sávokká szélesednek; köztük tiltott sáv ($E_g$). Teli sáv nem vezet. Fém: részben betöltött sáv. Szigetelő: teli vegyértéksáv, üres vezetési sáv, kb. $E_g \gt 4\unit{eV}$. Félvezető: ugyanígy, de kb. $E_g \approx 0{,}5$–$3{,}5\unit{eV}$ (Si: $1{,}12\unit{eV}$; a határ nem éles). Szobahőmérsékleten ($T \approx 300\unit{K}$) $kT \approx 0{,}026\unit{eV}$.</li>
+  <li><strong>Saját vezetés:</strong> a hőmozgás elektron–lyuk párokat kelt, mindkettő vezet ($n = p = n_i$). A lyuk $+e$ töltésként viselkedik. A hőmérséklettel a párok száma rohamosan nő, az ellenállás csökken (NTC termisztor).</li>
+  <li><strong>Szennyezéses vezetés:</strong> 15. oszlopbeli adalék (P, As): donor, n-típus, többségi hordozó az elektron. 13. oszlopbeli adalék (B, Ga): akceptor, p-típus, többségi hordozó a lyuk (pozitív Hall-feszültség). Az adalékolt kristály semleges.</li>
+  <li><strong>p-n átmenet:</strong> diffúzió és rekombináció → kiürített réteg rögzített ionokkal, n → p mutató mező, potenciálgát (Si: kb. $0{,}7\unit{V}$). Nyitóirány (p a $+$ pólusra): a gát csökken, nagy áram. Záróirány: a gát nő, $I \approx 0$.</li>
+  <li><strong>Dióda:</strong> anód (p), katód (n), nyitófeszültség Si: $0{,}6$–$0{,}7\unit{V}$. Nemlineáris elem. Egyenirányítás: egyutas (csúcs $U_0 - U_\text{ny}$), Graetz-híd (csúcs $U_0 - 2U_\text{ny}$), pufferkondenzátor.</li>
+  <li><strong>Munkapont grafikusan:</strong> $\varepsilon = IR + U$ → munkaegyenes $I = (\varepsilon - U)/R$, tengelymetszetei $\varepsilon$ és $\varepsilon/R$; a metszéspont a jelleggörbével a munkapont.</li>
+  <li><strong>LED:</strong> rekombinációkor $hf \approx E_g$, $\lambda\,(\text{nm}) \approx 1240/E_g\,(\text{eV})$; nyitófeszültsége $\approx E_g/e$.</li>
+  <li><strong>Napelem, fotodióda:</strong> a $hf \ge E_g$ foton párt kelt, a réteg mezője szétválasztja (elektron → n, lyuk → p). Napelem: áramforrás (Si-cella: $U_\text{üres} \approx 0{,}6\unit{V}$, rövidzárási áram ~ megvilágítás), legnagyobb teljesítmény a görbe térdénél. Fotodióda: záróirányban, $I = \eta_\text{k} e P\lambda/(hc)$ ($\eta_\text{k}$: kvantumhatásfok).</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>Hasznos adatok: $e = 1{,}60\cdot 10^{-19}\unit{C}$, $h = 6{,}63\cdot 10^{-34}\unit{J\,s}$, $c = 3{,}00\cdot 10^{8}\unit{m/s}$, $hc \approx 1240\unit{eV\cdot nm}$; a szilícium atomsűrűsége $5{,}0\cdot 10^{28}\unit{m^{-3}}$. Ahol a feladat nem mond mást, a szilíciumdióda nyitófeszültsége $0{,}7\unit{V}$, a telepek ideálisak.</p>
+<h3>Emelt érettségi szint</h3>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Mitől szigetelő a szigetelő?">
+  <p>Melyik állítás igaz egy jó szigetelőre (például a gyémántra)?</p>
+  <ul class="mc">
+    <li data-why="Elektronja nagyjából annyi van, mint egy fémnek; azok egy teli sávban vannak.">nincsenek benne elektronok</li>
+    <li data-correct>a vegyértéksávja teljesen betöltött, és széles tiltott sáv választja el az üres vezetési sávtól</li>
+    <li data-why="A részben betöltött sáv éppen a fémekre jellemző: ott a legkisebb mező is áramot kelt.">a legfelső elektronokat tartalmazó sávja csak részben betöltött</li>
+    <li data-why="A tiltott sáv az anyag tulajdonsága, a hőmérséklettel alig változik; a gyémánt forrón is szigetel.">csak alacsony hőmérsékleten van tiltott sávja</li>
+  </ul>
+  <details class="hint"><p>Gondold végig, mikor tud egy elektron a mező hatására mozgásba jönni!</p></details>
+  <details class="solution"><p>A szigetelőben (és a félvezetőben is) a vegyértéksáv teli; teli sávban a Pauli-elv miatt nincs szabad állapot, ahová a mező az elektront juttathatná, ezért nem folyik áram. A vezetési sáv üres, és a széles ($5{,}5\unit{eV}$-os) tiltott sávon a hőmozgás ($kT \approx 0{,}026\unit{eV}$) gyakorlatilag egy elektront sem juttat át.</p></details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="1" data-title="Milyen színű a LED?">
+  <p>Egy LED félvezetőjének tiltott sávja $1{,}9\unit{eV}$. Mekkora a kibocsátott fény hullámhossza, és milyen színű?</p>
+  <div class="check" data-answer="653" data-tol="1.5%" data-unit="\mathrm{nm}" data-label="\lambda ="></div>
+  <ul class="mc">
+    <li data-why="A kék fény hullámhossza 450–490 nm, ahhoz kb. 2,6 eV-os tiltott sáv kellene.">kék</li>
+    <li data-why="A zöld 520–565 nm körül van; ahhoz kb. 2,3 eV kellene.">zöld</li>
+    <li data-correct>vörös</li>
+    <li data-why="Az infravörös 780 nm fölött kezdődik; ahhoz 1,6 eV-nál keskenyebb sáv kellene.">infravörös</li>
+  </ul>
+  <details class="hint"><p>$\lambda\,(\text{nm}) \approx 1240/E_g\,(\text{eV})$.</p></details>
+  <details class="solution"><p>$\lambda \approx 1240/1{,}9\unit{nm} \approx 653\unit{nm}$: ez a vörös tartományba esik ($625$–$780\unit{nm}$). Kipróbálhatod a 12. ábrán.</p></details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Mit hasznosít a szilíciumcella?">
+  <p>a) Legfeljebb mekkora hullámhosszú fényt tud elnyelni (és árammá alakítani) egy szilíciumnapelem ($E_g = 1{,}12\unit{eV}$)? b) Hasznosíthatja-e az optikai kábelekben használt $1550\unit{nm}$-es infravörös fényt?</p>
+  <div class="check" data-answer="1107" data-tol="1%" data-unit="\mathrm{nm}" data-label="a)\ \lambda_\text{max} ="></div>
+  <ul class="mc">
+    <li data-why="A foton energiája 1240/1550 ≈ 0,80 eV, kevesebb a tiltott sávnál: nem tud párt kelteni.">igen, mert az infravörös fénynek is van energiája</li>
+    <li data-correct>nem, mert a foton energiája kisebb a tiltott sávnál</li>
+    <li data-why="A fény erőssége a fotonok számát növeli, nem az egyes fotonok energiáját; egyetlen foton sem tud párt kelteni.">csak nagyon erős megvilágításnál</li>
+  </ul>
+  <details class="hint"><p>A foton akkor kelt elektron–lyuk párt, ha $hc/\lambda \ge E_g$.</p></details>
+  <details class="solution"><p>a) $\lambda_\text{max} = hc/E_g \approx 1240/1{,}12\unit{nm} \approx 1107\unit{nm}$.</p>
+  <p>b) Az $1550\unit{nm}$-es foton energiája $1240/1550 \approx 0{,}80\unit{eV} \lt 1{,}12\unit{eV}$: a szilícium átlátszó rá, nem nyeli el. (Ilyen fényhez germánium vagy indium-gallium-arzenid fotodiódát használnak.)</p></details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Gallium a germániumban">
+  <p>Germániumkristályba kevés galliumot keverünk (a gallium a periódusos rendszer 13. oszlopában van, három vegyértékelektronja van). a) Milyen típusú félvezetőt kapunk (írd be: n vagy p)? b) Melyek a többségi töltéshordozók?</p>
+  <div class="check" data-type="text" data-answer="p|p-típusú|p típusú|p-típus|p típus" data-label="a)"></div>
+  <ul class="mc">
+    <li data-correct>a lyukak</li>
+    <li data-why="Három vegyértékelektronnal a gallium egy elektront „hiányol”: lyukat hoz létre, nem szabad elektront.">a szabad elektronok</li>
+    <li data-why="A galliumionok a rácsban rögzítettek, nem mozognak.">a negatív galliumionok</li>
+  </ul>
+  <details class="hint"><p>Hány kötést kell kialakítania egy germániumatom helyére kerülő atomnak, és hány vegyértékelektronja van hozzá?</p></details>
+  <details class="solution"><p>A germánium (mint a szilícium) négy kötést alakít ki. A gallium csak hármat tud teljessé tenni, a negyedikből hiányzik egy elektron: lyuk keletkezik, amelyet egy szomszédos kötés elektronja betölt, és a lyuk elvándorol. A gallium akceptor, a kristály <strong>p-típusú</strong>, a többségi hordozók a lyukak; a gallium helyén rögzített negatív ion marad.</p></details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="2" data-title="LED zsebtelepről">
+  <p>Egy LED-et $9{,}0\unit{V}$-os teleppel akarunk működtetni. A LED feszültsége $20\unit{mA}$-nél $2{,}0\unit{V}$. a) Mekkora előtét-ellenállás kell? b) Mekkora teljesítmény alakul hővé az ellenálláson? c) A telep teljesítményének hány százaléka jut a LED-re?</p>
+  <div class="check" data-answer="350" data-tol="1%" data-unit="\Omega" data-label="a)\ R ="></div>
+  <div class="check" data-answer="0.14" data-tol="1%" data-unit="\mathrm{W}" data-label="b)\ P_R ="></div>
+  <div class="check" data-answer="22.2" data-tol="2%" data-unit="\%" data-label="c)"></div>
+  <details class="hint"><p>Az ellenállásra jutó feszültség $9{,}0 - 2{,}0 = 7{,}0\unit{V}$. Az áram mindenhol ugyanaz.</p></details>
+  <details class="solution"><p>a) $R = 7{,}0\unit{V}/0{,}020\unit{A} = 350\unit{\Omega}$.</p>
+  <p>b) $P_R = U_R I = 7{,}0\cdot 0{,}020\unit{W} = 0{,}14\unit{W}$.</p>
+  <p>c) A LED teljesítménye $2{,}0\cdot 0{,}020 = 0{,}040\unit{W}$, a telepé $9{,}0\cdot 0{,}020 = 0{,}18\unit{W}$; arányuk $2{,}0/9{,}0 \approx 22\%$. A többi az előtét-ellenállást melegíti.</p></details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="2" data-title="Termisztoros hőmérő">
+  <p>A termisztoros hőmérő kidolgozott példájának kapcsolásában ($5{,}0\unit{V}$, a termisztor felül, alul $10\unit{k\Omega}$) a termisztor ellenállása $25\,{}^\circ\mathrm{C}$-on $10{,}0\unit{k\Omega}$, $50\,{}^\circ\mathrm{C}$-on $3{,}59\unit{k\Omega}$, $75\,{}^\circ\mathrm{C}$-on $1{,}49\unit{k\Omega}$. a) Mekkora feszültséget mér a voltmérő $50\,{}^\circ\mathrm{C}$-on? b) Mekkora a termisztor ellenállása, amikor a műszer $4{,}0\unit{V}$-ot mutat? c) Milyen hőmérséklet-tartományba esik ekkor a hőmérséklet?</p>
+  <div class="check" data-answer="3.68" data-tol="1%" data-unit="\mathrm{V}" data-label="a)\ U ="></div>
+  <div class="check" data-answer="2.5" data-tol="1%" data-unit="\mathrm{k\Omega}" data-label="b)\ R_\text{NTC} ="></div>
+  <ul class="mc">
+    <li data-why="25 és 50 °C között a termisztor ellenállása 10 és 3,59 kΩ között van, ennél nagyobb.">$25$ és $50\,{}^\circ\mathrm{C}$ között</li>
+    <li data-correct>$50$ és $75\,{}^\circ\mathrm{C}$ között</li>
+    <li data-why="75 °C fölött az ellenállás 1,49 kΩ alatt van, a 2,5 kΩ ennél nagyobb.">$75\,{}^\circ\mathrm{C}$ fölött</li>
+  </ul>
+  <details class="hint"><p>$U = 5{,}0\unit{V}\cdot 10/(10 + R_\text{NTC})$. A b) részben ezt rendezd $R_\text{NTC}$-re!</p></details>
+  <details class="solution"><p>a) $U = 5{,}0\cdot 10/(10 + 3{,}59)\unit{V} \approx 3{,}68\unit{V}$.</p>
+  <p>b) $4{,}0 = 5{,}0\cdot 10/(10 + R_\text{NTC})$, ebből $10 + R_\text{NTC} = 12{,}5$, tehát $R_\text{NTC} = 2{,}5\unit{k\Omega}$.</p>
+  <p>c) A $2{,}5\unit{k\Omega}$ a $3{,}59\unit{k\Omega}$ ($50\,{}^\circ\mathrm{C}$) és az $1{,}49\unit{k\Omega}$ ($75\,{}^\circ\mathrm{C}$) közé esik; mivel az ellenállás a hőmérséklettel folyamatosan csökken, a hőmérséklet $50$ és $75\,{}^\circ\mathrm{C}$ között van.</p></details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="2" data-title="Fotodióda árama">
+  <p>Egy fotodiódára $1{,}0\unit{mW}$ teljesítményű, $650\unit{nm}$-es lézerfény esik. A beérkező fotonok $80\%$-a kelt szétválasztott elektron–lyuk párt. Mekkora a fotodióda árama?</p>
+  <div class="check" data-answer="0.419" data-tol="2%" data-unit="\mathrm{mA}" data-label="I ="></div>
+  <details class="hint"><p>Először számold ki, hány foton érkezik másodpercenként: $N = P/(hf)$. Minden szétválasztott pár egy elemi töltésnyit visz át a körön.</p></details>
+  <details class="solution"><p>Egy foton energiája $1240/650\unit{eV} \approx 1{,}91\unit{eV} = 3{,}06\cdot 10^{-19}\unit{J}$. Másodpercenként</p>
+  $$N = \frac{1{,}0\cdot 10^{-3}\unit{W}}{3{,}06\cdot 10^{-19}\unit{J}} \approx 3{,}27\cdot 10^{15}$$
+  <p>foton érkezik, ebből $0{,}8\cdot N \approx 2{,}62\cdot 10^{15}$ ad töltést. Az áram</p>
+  $$\begin{aligned} I &amp;= 2{,}62\cdot 10^{15}\unit{1/s}\cdot 1{,}60\cdot 10^{-19}\unit{C}\\ &amp;\approx 0{,}42\unit{mA}. \end{aligned}$$
+  <p>Rövidebben: $I = \eta_\text{k}\,P\,\lambda\,e/(hc)$. Mivel $hc/e = 1240\unit{V\cdot nm}$, $e\lambda/(hc) = (650/1240)\unit{A/W} \approx 0{,}52\unit{A/W}$, így $I = 0{,}8\cdot 1{,}0\unit{mW}\cdot 0{,}52\unit{A/W} \approx 0{,}42\unit{mA}$.</p></details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="3" data-title="Munkapont leolvasása">
+  <p>A 15. ábra egy szilíciumdióda nyitóirányú jelleggörbéje. A diódát $R = 25\unit{\Omega}$-os ellenálláson át $\varepsilon = 1{,}0\unit{V}$-os telepre kötjük. a) Határozd meg grafikusan a dióda feszültségét és áramát! b) Mennyi áramot jósolna az egyszerűsített modell ($U_\text{ny} = 0{,}7\unit{V}$)?</p>
+  <figure class="fig" id="f-fel8"><figcaption>15. ábra. Szilíciumdióda nyitóirányú jelleggörbéje (a 8. ábra Si-görbéje nagyítva).</figcaption></figure>
+  <script>
+  Fig.make('#f-fel8', { x: [-0.14, 1.33], y: [-5.5, 45], width: 480, height: 300, alt: 'Szilíciumdióda nyitóirányú jelleggörbéje sűrű ráccsal a munkapont leolvasásához' }, f => {
+    f.axes({ xticks: 0.1, yticks: 5, grid: [0.05, 1], xlabel: 'U\\,(\\mathrm{V})', xlabelAt: 'end', ylabel: 'I\\,(\\mathrm{mA})', xrange: [-0.02, 1.15], yrange: [-0.5, 42] });
+    f.plot(U => 1e3 * SC.I(0, U), { domain: [0.3, SC.Uat(0, 0.041)], color: 'blue', width: 2.4, samples: 200 });
+  });
+  </script>
+  <div class="check" data-answer="0.69" data-tol="0.02" data-unit="\mathrm{V}" data-label="a)\ U_D ="></div>
+  <div class="check" data-answer="12.5" data-tol="6%" data-unit="\mathrm{mA}" data-label="a)\ I ="></div>
+  <div class="check" data-answer="12" data-tol="1%" data-unit="\mathrm{mA}" data-label="b)\ I_\text{modell} ="></div>
+  <details class="hint"><p>A munkaegyenes tengelymetszetei: $U = \varepsilon = 1{,}0\unit{V}$ ($I = 0$), és $I = \varepsilon/R = 40\unit{mA}$ ($U = 0$).</p></details>
+  <details class="solution"><p>a) A munkaegyenes a $(0;\ 40\unit{mA})$ és az $(1{,}0\unit{V};\ 0)$ pontot köti össze. A jelleggörbét kb. $U_D \approx 0{,}69\unit{V}$-nál metszi; ott az egyenesen $I = (1{,}0 - 0{,}69)/25\unit{A} \approx 12{,}5\unit{mA}$. Ellenőrzés: a görbén is ekkora áram tartozik ehhez a feszültséghez. (Kipróbálhatod a 9. ábrán is: Si-dióda, $\varepsilon = 1\unit{V}$, $R = 25\unit{\Omega}$.)</p>
+  <p>b) $I \approx (1{,}0 - 0{,}7)/25\unit{A} = 12\unit{mA}$. Az eltérés $4\%$: ennél a munkapontnál a dióda feszültsége valamivel kisebb a modell $0{,}7\unit{V}$-jánál.</p></details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="3" data-title="Egyenirányító transzformátorral">
+  <p>Egy transzformátor szekunder feszültségének effektív értéke $12{,}0\unit{V}$, a terhelés $R = 100\unit{\Omega}$. a) Mekkora a terhelés feszültségének csúcsértéke egyutas egyenirányításnál? b) Mekkora az áram csúcsértéke Graetz-híddal? c) Hány áramlökést kap a terhelés másodpercenként Graetz-híddal, $50\unit{Hz}$-es hálózatról?</p>
+  <div class="check" data-answer="16.27" data-tol="1%" data-unit="\mathrm{V}" data-label="a)\ U_\text{csúcs} ="></div>
+  <div class="check" data-answer="0.1557" data-tol="1%" data-unit="\mathrm{A}" data-label="b)\ I_\text{csúcs} ="></div>
+  <div class="check" data-answer="100" data-tol="0.5" data-unit="" data-label="c)\ \text{lökés/s:}"></div>
+  <details class="hint"><p>A szinuszos feszültség csúcsértéke az effektív érték $\sqrt2$-szerese. A Graetz-hídban egyszerre két dióda vezet.</p></details>
+  <details class="solution"><p>A bemenet csúcsértéke $U_0 = 12{,}0\cdot\sqrt2 \approx 16{,}97\unit{V}$.</p>
+  <p>a) $U_\text{csúcs} = 16{,}97 - 0{,}7 \approx 16{,}27\unit{V}$.</p>
+  <p>b) $U_\text{csúcs} = 16{,}97 - 1{,}4 \approx 15{,}57\unit{V}$, így $I_\text{csúcs} = 15{,}57/100\unit{A} \approx 0{,}156\unit{A}$.</p>
+  <p>c) A híd mindkét félperiódust átengedi: periódusonként két lökés, másodpercenként $2\cdot 50 = 100$.</p></details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="3" data-title="Hall-mérés p-típusú szilíciumon">
+  <p>Egy bórral adalékolt szilíciumlapka vastagsága $d = 0{,}50\unit{mm}$. $I = 2{,}0\unit{mA}$-es áramnál, a lapkára merőleges $B = 0{,}50\unit{T}$-s mágneses mezőben $U_\text{H} = 5{,}0\unit{mV}$-os Hall-feszültséget mérünk, és az előjele pozitív töltéshordozókra utal. a) Mekkora a lyukak sűrűsége? b) Átlagosan hány szilíciumatomra jut egy bóratom, ha minden bóratom egy lyukat ad?</p>
+  <div class="check" data-answer="2.5e21" data-tol="2%" data-unit="\mathrm{m^{-3}}" data-label="a)\ p ="></div>
+  <div class="check" data-answer="2.0e7" data-tol="2%" data-unit="" data-label="b)\ \text{atom/bór:}"></div>
+  <details class="hint"><p>A Hall-feszültség (<a href="L3-elek-05-mozgo-toltes-magneses-mezoben.html">L3-elek-05</a>): $U_\text{H} = IB/(nqd)$, itt $n$ helyett a lyuksűrűség, $q = +e$.</p></details>
+  <details class="solution"><p>a)</p>
+  $$\begin{aligned} p &amp;= \frac{IB}{e\,U_\text{H}\,d}\\ &amp;= \frac{2{,}0\cdot 10^{-3}\cdot 0{,}50}{1{,}6\cdot 10^{-19}\cdot 5{,}0\cdot 10^{-3}\cdot 5{,}0\cdot 10^{-4}}\unit{m^{-3}}\\ &amp;\approx 2{,}5\cdot 10^{21}\unit{m^{-3}}. \end{aligned}$$
+  <p>b) $5{,}0\cdot 10^{28}/2{,}5\cdot 10^{21} = 2{,}0\cdot 10^{7}$: húszmillió szilíciumatomra jut egy bóratom. Ennyi is elég ahhoz, hogy a lyukak sűrűsége a saját $n_i$-nél kb. $2{,}5\cdot 10^{5}$-szer nagyobb legyen.</p></details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="3" data-title="Hány fotont ad a kék LED?">
+  <p>Egy kék LED $3{,}2\unit{V}$ feszültségen $20\unit{mA}$ áramot vesz fel, és $15\unit{mW}$ teljesítményű, $460\unit{nm}$-es fényt bocsát ki. a) Hány fotont sugároz ki másodpercenként? b) Átlagosan hány fotont ad egy átfolyó elektron? c) Mekkora a LED (teljesítmény-) hatásfoka?</p>
+  <div class="check" data-answer="3.47e16" data-tol="2%" data-unit="\mathrm{1/s}" data-label="a)\ N ="></div>
+  <div class="check" data-answer="0.278" data-tol="3%" data-unit="" data-label="b)\ N/N_e ="></div>
+  <div class="check" data-answer="23.4" data-tol="2%" data-unit="\%" data-label="c)\ \eta ="></div>
+  <details class="hint"><p>Egy foton energiája $hc/\lambda$; az átfolyó elektronok száma másodpercenként $I/e$.</p></details>
+  <details class="solution"><p>a) Egy foton energiája $hc/\lambda = 1{,}99\cdot 10^{-25}/4{,}60\cdot 10^{-7}\unit{J} \approx 4{,}32\cdot 10^{-19}\unit{J}$ ($2{,}70\unit{eV}$), így $N = 0{,}015/4{,}32\cdot 10^{-19} \approx 3{,}47\cdot 10^{16}$ foton másodpercenként.</p>
+  <p>b) Az elektronok száma $N_e = 0{,}020/1{,}60\cdot 10^{-19} = 1{,}25\cdot 10^{17}$ másodpercenként; $N/N_e \approx 0{,}28$: nagyjából minden harmadik-negyedik elektron ad kijutó fotont (a többi rekombináció hőt termel, vagy a foton a kristályban elnyelődik).</p>
+  <p>c) $\eta = 15\unit{mW}/(3{,}2\unit{V}\cdot 20\unit{mA}) = 15/64 \approx 23\%$. A b) és a c) közti különbség: egy elektron $3{,}2\unit{eV}$-ot kap a teleptől, a foton csak $2{,}7\unit{eV}$-ot visz el.</p></details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="3" data-title="Napelemtábla">
+  <p>Egy napelemtábla $60$ sorba kötött, $15{,}6\unit{cm}\times 15{,}6\unit{cm}$-es cellából áll. A cellák hatásfoka $19\%$, a tábla a legnagyobb teljesítményű pontban $30\unit{V}$-ot ad. Mekkora a tábla teljesítménye és árama $1000\unit{W/m^2}$-es megvilágításnál? Mekkora egy cella feszültsége?</p>
+  <div class="check" data-answer="277" data-tol="1%" data-unit="\mathrm{W}" data-label="P ="></div>
+  <div class="check" data-answer="9.25" data-tol="1%" data-unit="\mathrm{A}" data-label="I ="></div>
+  <div class="check" data-answer="0.5" data-tol="1%" data-unit="\mathrm{V}" data-label="U_\text{cella} ="></div>
+  <details class="hint"><p>Számold ki a cellák teljes felületét! Sorba kötésnél a feszültségek összeadódnak, az áram mindenhol ugyanaz.</p></details>
+  <details class="solution"><p>A felület $A = 60\cdot 0{,}156^2\unit{m^2} \approx 1{,}46\unit{m^2}$, a beeső teljesítmény $1460\unit{W}$, ennek $19\%$-a $P \approx 277\unit{W}$. Az áram $I = P/U = 277/30\unit{A} \approx 9{,}25\unit{A}$, egy cella feszültsége $30\unit{V}/60 = 0{,}5\unit{V}$ – összhangban a 14. ábra cellájával.</p></details>
+</div>
+
+<h3>Nem kötelező versenyrész</h3>
+<p>Mikola- és KöMaL-típusú feladatok, csak a leckében és a korábban tanultakkal.</p>
+
+<div class="exercise" data-key="13" data-difficulty="4" data-title="Piros és kék LED párhuzamosan">
+  <p>Egy piros ($U_\text{ny} = 1{,}9\unit{V}$) és egy kék ($U_\text{ny} = 3{,}0\unit{V}$) LED-et párhuzamosan kötünk, és egy közös $150\unit{\Omega}$-os ellenálláson át $5{,}0\unit{V}$-os telepre kapcsoljuk (mindkettő nyitóirányban). Használd az egyszerűsített diódamodellt! a) Melyik világít? b) Mekkora az áram?</p>
+  <ul class="mc">
+    <li data-why="A párhuzamos LED-ek feszültsége közös; a piros LED ezt 1,9 V-on tartja, ami a kék nyitófeszültsége alatt van.">mindkettő</li>
+    <li data-correct>csak a piros</li>
+    <li data-why="A kéknek legalább 3,0 V kellene, de a vele párhuzamos piros LED 1,9 V-nál nagyobb feszültséget nem enged.">csak a kék</li>
+  </ul>
+  <div class="check" data-answer="20.7" data-tol="1%" data-unit="\mathrm{mA}" data-label="b)\ I ="></div>
+  <details class="hint"><p>Tegyük fel, hogy a piros vezet. Mekkora ekkor a közös feszültség, és elég-e az a kéknek?</p></details>
+  <details class="solution"><p>a) Ha a piros vezet, a két LED közös feszültsége $1{,}9\unit{V}$. Ez kisebb a kék nyitófeszültségénél, így a kék nem vezet – a feltevés ellentmondásmentes. (Ha a kék vezetne, a közös feszültség $3{,}0\unit{V}$ lenne, és a piroson ekkora feszültségnél óriási áram folyna: ez nem lehet.) Csak a piros világít.</p>
+  <p>b) $I = (5{,}0 - 1{,}9)\unit{V}/150\unit{\Omega} \approx 20{,}7\unit{mA}$. Tanulság: párhuzamos LED-eknek külön-külön előtét-ellenállás kell.</p></details>
+</div>
+
+<div class="exercise" data-key="14" data-difficulty="4" data-title="Négyzetes karakterisztika">
+  <p>Egy nemlineáris elem árama $I = aU^2$ ($U \ge 0$), ahol $a = 0{,}25\unit{A/V^2}$. a) Az elemet $R = 2{,}0\unit{\Omega}$-os ellenállással sorba kötjük, és $\varepsilon = 6{,}0\unit{V}$-os telepre kapcsoljuk. Mekkora az elem feszültsége és árama? b) Két ilyen elemet párhuzamosan kötünk, és ugyanígy, a $2{,}0\unit{\Omega}$-os ellenálláson át kötjük a telepre. Mekkora ekkor egy elem árama?</p>
+  <div class="check" data-answer="2.606" data-tol="1%" data-unit="\mathrm{V}" data-label="a)\ U ="></div>
+  <div class="check" data-answer="1.697" data-tol="1%" data-unit="\mathrm{A}" data-label="a)\ I ="></div>
+  <div class="check" data-answer="1.0" data-tol="1%" data-unit="\mathrm{A}" data-label="b)\ I_1 ="></div>
+  <details class="hint"><p>A munkapontot most számolással is megkaphatod: a huroktörvénybe ($\varepsilon = U + IR$) írd be a jelleggörbét, és oldd meg a másodfokú egyenletet!</p></details>
+  <details class="solution"><p>a) $\varepsilon = U + RaU^2$, számokkal $6 = U + 0{,}5U^2$, azaz $U^2 + 2U - 12 = 0$. A pozitív gyök $U = -1 + \sqrt{13} \approx 2{,}606\unit{V}$, és $I = 0{,}25\cdot 2{,}606^2 \approx 1{,}70\unit{A}$. (A negatív gyököt elvetjük, mert a jelleggörbe csak $U \ge 0$-ra érvényes.)</p>
+  <p>b) A két párhuzamos elem együtt $I = 2aU^2$ áramot vesz fel: $6 = U + U^2$, azaz $U^2 + U - 6 = 0$, $U = 2{,}0\unit{V}$. Az összes áram $2\cdot 0{,}25\cdot 4 = 2{,}0\unit{A}$, egy elemre $1{,}0\unit{A}$ jut. Az összes áram csak $1{,}18$-szoros, mert az ellenálláson nagyobb lett a feszültségesés. (Grafikusan: a párhuzamos pár jelleggörbéje az egyének kétszeres magasságú görbéje.)</p>
+</details>
+</div>
+
+<div class="exercise" data-key="15" data-difficulty="4" data-title="A napelemtábla legjobb terhelése">
+  <p>Egy kis napelemtábla mért adatai (a leadott áram a kapocsfeszültség függvényében):</p>
+  <table class="compact">
+    <tr><th>$U$ (V)</th><th>$I$ (A)</th><th>$U$ (V)</th><th>$I$ (A)</th></tr>
+    <tr><td>$0$</td><td>$0{,}600$</td><td>$18$</td><td>$0{,}579$</td></tr>
+    <tr><td>$12$</td><td>$0{,}600$</td><td>$19$</td><td>$0{,}546$</td></tr>
+    <tr><td>$16$</td><td>$0{,}597$</td><td>$20$</td><td>$0{,}464$</td></tr>
+    <tr><td>$17$</td><td>$0{,}592$</td><td>$21$</td><td>$0{,}256$</td></tr>
+  </table>
+  <p>a) Legfeljebb mekkora teljesítményt ad a tábla (a táblázat pontjai alapján)? b) Mekkora terhelő ellenállásnál? c) Mekkora a teljesítmény, ha $10\unit{\Omega}$-os fogyasztót kötünk rá?</p>
+  <div class="check" data-answer="10.4" data-tol="2%" data-unit="\mathrm{W}" data-label="a)\ P_\text{max} ="></div>
+  <div class="check" data-answer="31" data-tol="5%" data-unit="\Omega" data-label="b)\ R ="></div>
+  <div class="check" data-answer="3.6" data-tol="2%" data-unit="\mathrm{W}" data-label="c)\ P ="></div>
+  <details class="hint"><p>Számold ki minden pontban a $P = UI$ szorzatot! A c) részben rajzold be az $I = U/(10\unit{\Omega})$ munkaegyenest: hol metszi a görbét?</p></details>
+  <details class="solution"><p>a) A szorzatok: $12\unit{V}$: $7{,}20\unit{W}$; $16\unit{V}$: $9{,}55\unit{W}$; $17\unit{V}$: $10{,}06\unit{W}$; $18\unit{V}$: $10{,}42\unit{W}$; $19\unit{V}$: $10{,}37\unit{W}$; $20\unit{V}$: $9{,}28\unit{W}$; $21\unit{V}$: $5{,}38\unit{W}$. A legnagyobb kb. $10{,}4\unit{W}$, $18$–$19\unit{V}$ körül.</p>
+  <p>b) $R = U/I \approx 18/0{,}579\unit{\Omega} \approx 31\unit{\Omega}$.</p>
+  <p>c) A $10\unit{\Omega}$-os munkaegyenesen $I = U/10$. A tábla áramának $0{,}600\unit{A}$-es szakaszán ez $U = 6{,}0\unit{V}$-nál teljesül – a tábla itt még áramgenerátorként viselkedik. $P = 6{,}0\cdot 0{,}600 = 3{,}6\unit{W}$ – alig több a lehetséges legnagyobb teljesítmény harmadánál.</p></details>
+</div>
+
+<div class="exercise" data-key="16" data-difficulty="5" data-title="A pufferkondenzátor hullámossága">
+  <p>A 12 V-os transzformátoros tápegység Graetz-hídjának kimenetén (csúcsfeszültség $15{,}6\unit{V}$) $C = 1000\unit{\mu F}$-os pufferkondenzátor és $R = 500\unit{\Omega}$-os terhelés van. a) Becsüld meg, mennyit csökken a kimeneti feszültség két töltőcsúcs között! b) Legalább mekkora kondenzátor kell, ha ez a csökkenés legfeljebb $0{,}10\unit{V}$ lehet?</p>
+  <div class="check" data-answer="0.31" data-tol="4%" data-unit="\mathrm{V}" data-label="a)\ \Delta U ="></div>
+  <div class="check" data-answer="3.1" data-tol="4%" data-unit="\mathrm{mF}" data-label="b)\ C ="></div>
+  <details class="hint"><p>Két csúcs között kb. $10\unit{ms}$ telik el, és a kondenzátor közben csak a terhelésen át sül ki. Hasonlítsd össze $RC$-t ezzel az idővel: ha sokkal nagyobb, a kisülési áram közel állandó.</p></details>
+  <details class="solution"><p>a) $RC = 500\cdot 10^{-3}\unit{s} = 0{,}5\unit{s}$, ez sokkal hosszabb a két csúcs közti $\Delta t \approx 10\unit{ms}$-nál. A kisülés kezdetén a <a href="L3-elek-02-kondenzatorok-rc-kor.html">kisülési görbe</a> közel egyenes, a kisütő áram közel állandó: $I \approx 15{,}6\unit{V}/500\unit{\Omega} = 31{,}2\unit{mA}$. A kondenzátor töltése $\Delta Q = I\,\Delta t$-vel csökken, a feszültsége</p>
+  $$\Delta U = \frac{I\,\Delta t}{C} = \frac{31{,}2\cdot 10^{-3}\cdot 10^{-2}}{10^{-3}}\unit{V},$$
+  <p>azaz $\Delta U \approx 0{,}31\unit{V}$.</p>
+  <p>(A kondenzátor a csúcs előtt már újra töltődni kezd, így ez felső becslés. A 10–11. ábrán Graetz-híddal, kondenzátorral és $RC = 500\unit{ms}$-mal ennél valamivel kisebb, kb. $0{,}28\unit{V}$-os esést láthatsz.)</p>
+  <p>b) $\Delta U \sim 1/C$, tehát a hullámosság harmadára csökkentéséhez kb. $3{,}1$-szeres kapacitás kell: $C \ge I\,\Delta t/\Delta U = 31{,}2\cdot 10^{-3}\cdot 10^{-2}/0{,}10\unit{F} \approx 3{,}1\unit{mF}$. A gyakorlatban a következő szabványos értéket, $3300\unit{\mu F}$-ot választanák.</p></details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

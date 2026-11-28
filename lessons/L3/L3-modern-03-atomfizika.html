@@ -1,0 +1,896 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atomfizika: Bohr-modell, kvantumszámok, röntgensugárzás, lézer</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+function hu(x, d) { return Fig.hu(x, d); }
+// a fény hullámhosszához (nm) tartozó szín – fizikai szín, témától független (színképekhez)
+function wlRGB(l, k) {
+  let r = 0, g = 0, b = 0;
+  if (l >= 380 && l < 440) { r = (440 - l) / 60; b = 1; }
+  else if (l >= 440 && l < 490) { g = (l - 440) / 50; b = 1; }
+  else if (l >= 490 && l < 510) { g = 1; b = (510 - l) / 20; }
+  else if (l >= 510 && l < 580) { r = (l - 510) / 70; g = 1; }
+  else if (l >= 580 && l < 645) { r = 1; g = (645 - l) / 65; }
+  else if (l >= 645 && l <= 780) { r = 1; }
+  let s = 1;
+  if (l < 420) s = 0.3 + 0.7 * (l - 380) / 40; else if (l > 700) s = 0.3 + 0.7 * (780 - l) / 80;
+  if (l < 380 || l > 780) s = 0;
+  k = k == null ? 1 : k;
+  const c = v => Math.round(255 * k * Math.pow(v * s, 0.8));
+  return 'rgb(' + c(r) + ',' + c(g) + ',' + c(b) + ')';
+}
+// világosított spektrumszín (sötét háttéren is jól látszó ibolya és kék vonalakhoz)
+function wlBright(l) {
+  const m = wlRGB(l).match(/\d+/g).map(Number), t = l < 470 ? 0.35 : 0.1;
+  return 'rgb(' + m.map(v => Math.round(v + (255 - v) * t)).join(',') + ')';
+}
+// vonalszín a lap hátterén (UV: lila, IR: barna, látható: kissé sötétített spektrumszín)
+function wlStroke(l) { return l < 380 ? 'purple' : l > 750 ? 'brown' : l < 470 ? wlBright(l) : wlRGB(l, 0.82); }
+const HC = 1240;                       // h·c ≈ 1240 eV·nm
+const EH = n => -13.6 / (n * n);       // a hidrogén szintjei (eV)
+// egyszerű, rögzített magú álvéletlen-generátor (az ábrák minden betöltéskor ugyanazok)
+function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+// foton: f.wave nyílheggyel, a fázist úgy választva, hogy a hullám hegyen (lapos részen) érjen véget
+function photon(f, p, q, o) {
+  const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+  f.wave(p, q, Object.assign({ arrow: true }, o, { phase: Math.PI / 2 - 2 * Math.PI * L / o.lambda }));
+}
+</script>
+</head>
+<body data-lesson="L3-modern-03-atomfizika">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>Az <a href="../L2/L2-modern-01-foton-atommodellek.html">L2-ben</a> megismerted Bohr posztulátumait és a hidrogénatom energiaszintjeit: $E_n = -13{,}6\unit{eV}/n^2$. Ezt az eredményt akkor készen kaptad. Most <strong>levezetjük</strong> a Coulomb-erőből és Bohr kvantumfeltételéből, és megmutatjuk, hogy a kvantumfeltétel mögött az elektron <a href="L3-modern-02-kvantumfizika-alapjai.html">de Broglie-hulláma</a> áll. Utána továbblépünk:</p>
+<ul>
+<li>kiszámoljuk a hidrogén <strong>színképsorozatait</strong>, és megnézzük, hogyan bizonyította a <strong>Franck–Hertz-kísérlet</strong> az energiaszintek létezését;</li>
+<li>megismerjük a négy <strong>kvantumszámot</strong>, az elektronfelhőt, a <strong>Pauli-elvet</strong>, és ebből megértjük, miért olyan a <strong>periódusos rendszer</strong>, amilyen;</li>
+<li>megtudjuk, hogyan keletkezik a <strong>röntgensugárzás</strong>, és hogyan működik a <strong>lézer</strong>.</li>
+</ul>
+<div class="box note"><p><strong>Állandók és jelölések.</strong> Elemi töltés $e = 1{,}602\cdot 10^{-19}\unit{C}$, az elektron tömege $m_\text{e} = 9{,}109\cdot 10^{-31}\unit{kg}$, Planck-állandó $h = 6{,}626\cdot 10^{-34}\unit{J\cdot s}$ és $\hbar = h/(2\pi) = 1{,}0546\cdot 10^{-34}\unit{J\cdot s}$, a <a href="../L2/L2-elek-01-coulomb-torveny.html">Coulomb-törvény</a> állandója $k = 8{,}988\cdot 10^{9}\unit{N\cdot m^2/C^2}$, $c = 2{,}998\cdot 10^8\unit{m/s}$, és $hc \approx 1240\unit{eV\cdot nm}$. (A Bohr-modell számaihoz négy jegy kell, máshol elég három.) A perdület jele, mint a <a href="L3-mech-07-perdulet-gordules.html">perdületnél</a>, $L$; a lendületé $I$; a potenciális energiáé $E_\text{p}$. A $k$ betű ebben a leckében mindig a Coulomb-állandó, a $k_\text{B}$ a Boltzmann-állandó.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A Bohr-modell levezetése</h2>
+<p>Bohr két posztulátuma (L2): az elektron csak bizonyos pályákon keringhet, és ezeken nem sugároz; ha két pálya között ugrik, a kibocsátott vagy elnyelt foton energiája $hf = E_n - E_m$. Nyitva maradt a kérdés: <em>mely</em> pályák megengedettek? Erre Bohr egy harmadik feltevést tett.</p>
+<div class="box law" data-title="Bohr kvantumfeltétele">
+<p>A megengedett körpályákon az elektron perdülete $\hbar$ egész számú többszöröse:</p>
+$$L = m_\text{e}\,v\,r = n\,\hbar, \qquad n = 1, 2, 3, \dots$$
+</div>
+<p>A körpályán a sebesség merőleges a sugárra, ezért a perdület nagysága egyszerűen $m_\text{e}vr$. Az $n$ a <strong>főkvantumszám</strong>. A második egyenletet a <a href="../L2/L2-mech-09-korozgas-dinamika.html">körmozgás dinamikája</a> adja: a mag Coulomb-vonzása tartja körpályán az elektront (1. ábra).</p>
+$$k\,\frac{e^2}{r^2} = m_\text{e}\,\frac{v^2}{r}.$$
+
+<figure class="fig" id="f-bohr"><figcaption>1. ábra. A Bohr-modell: az $m_\text{e}$ tömegű, $-e$ töltésű elektron $r$ sugarú körpályán kering a $+e$ töltésű proton körül. A Coulomb-erő ($F$) a középpont felé mutat, ez adja a centripetális erőt; a $v$ sebesség érintő irányú.</figcaption></figure>
+<script>
+Fig.make('#f-bohr', { alt: 'Elektron körpályán a proton körül, a befelé mutató Coulomb-erővel és az érintő irányú sebességgel', x: [-3.4, 4.2], y: [-2.7, 2.9], width: 420 }, f => {
+  const V = Fig.V, R = 2.1, a = 35, P = V.polar(R, a);
+  f.circle([0, 0], R, { color: 'muted', width: 1.4, dash: '6 4' });
+  f.line([0, 0], P, { color: 'fg', width: 1.4, label: 'r', side: 'right' });
+  f.charge([0, 0], '+', { label: '+e', at: 'sw' });
+  f.arrow(P, V.add(P, V.polar(1.1, a + 180)), { color: 'red', width: 2.4, label: 'F', labelAt: 'n' });
+  f.arrow(P, V.add(P, V.polar(1.4, a + 90)), { color: 'blue', width: 2.4, label: 'v', labelAt: 'n' });
+  f.charge(P, '-', { label: '-e,\\ m_\\text{e}', at: 'ne' });
+});
+</script>
+
+<p>Két egyenletünk van két ismeretlenre ($v$ és $r$). A dinamikai egyenletet $r$-rel szorozva $m_\text{e}v^2 r = ke^2$. Ezt elosztva a kvantumfeltétellel ($m_\text{e}vr = n\hbar$) a sebesség:</p>
+$$v_n = \frac{k e^2}{n\hbar}.$$
+<p>Ezt visszaírva a kvantumfeltételbe, $r = n\hbar/(m_\text{e}v)$:</p>
+$$r_n = n^2\,\frac{\hbar^2}{k\,m_\text{e}\,e^2}.$$
+<p>Az energia a mozgási és a potenciális energia összege. A dinamikai egyenletből $E_\text{m} = \tfrac12 m_\text{e}v^2 = \dfrac{ke^2}{2r}$. A $-e$ töltés potenciális energiája a $+e$ ponttöltés terében a <a href="L3-elek-01-gauss-potencial.html">ponttöltés potenciáljából</a> $E_\text{p} = -\dfrac{ke^2}{r}$ (a nullszint a végtelen távoli pont). Így</p>
+$$E = E_\text{m} + E_\text{p} = -\frac{k e^2}{2r} = -E_\text{m}.$$
+
+<div class="box law" data-title="A hidrogénatom a Bohr-modellben">
+$$\begin{aligned} v_n &amp;= \frac{v_1}{n}, &amp; v_1 &amp;= \frac{ke^2}{\hbar} = 2{,}187\cdot 10^6\unit{m/s},\\ r_n &amp;= n^2 r_1, &amp; r_1 &amp;= \frac{\hbar^2}{k m_\text{e} e^2} = 0{,}0529\unit{nm},\\ E_n &amp;= \frac{E_1}{n^2}, &amp; E_1 &amp;= -\frac{ke^2}{2r_1} = -13{,}6\unit{eV}. \end{aligned}$$
+<p>Az $r_1$ a <strong>Bohr-sugár</strong>. Számolva:</p>
+$$\begin{aligned} E_1 &amp;= -\frac{8{,}988\cdot 10^9\cdot (1{,}602\cdot 10^{-19})^2}{2\cdot 5{,}293\cdot 10^{-11}}\unit{J}\\ &amp;= -2{,}179\cdot 10^{-18}\unit{J} = -13{,}60\unit{eV}. \end{aligned}$$
+</div>
+
+<div class="box example" data-title="Milyen gyors az elektron?">
+<p>a) Hányadrésze a fénysebességnek az elektron sebessége alapállapotban? Kell-e relativisztikusan számolni? b) Hány kört tesz meg az elektron másodpercenként?</p>
+<p><strong>Megoldás.</strong> a) $v_1/c = 2{,}187\cdot 10^6/2{,}998\cdot 10^8 = 1/137$. A <a href="L3-modern-01-specialis-relativitas.html">Lorentz-tényező</a> $\gamma = 1/\sqrt{1 - (1/137)^2} \approx 1{,}00003$, a klasszikus számolás tehát bőven elég. b) A keringési idő $T_1 = 2\pi r_1/v_1 = 2\pi\cdot 5{,}293\cdot 10^{-11}\unit{m}/(2{,}187\cdot 10^6\unit{m/s}) = 1{,}52\cdot 10^{-16}\unit{s}$, a fordulatszám $1/T_1 = 6{,}58\cdot 10^{15}$ kör másodpercenként.</p>
+</div>
+
+<div class="box warn"><p><strong>„Ha az elektron lejjebb ugrik, lelassul.”</strong> Éppen fordítva: kisebb pályán <em>gyorsabban</em> kering ($v_n = v_1/n$). Az összenergia csökken (a foton viszi el a különbséget), de mivel $E_\text{m} = -E$, a mozgási energia <em>nő</em>, a potenciális energia pedig kétszer annyival csökken. Ugyanez igaz a <a href="L3-csill-01-gravitacios-energia-palyak.html">műholdakra</a>: a fékező légkörben a műhold egyre lejjebb kerül, és közben gyorsul.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Színképsorozatok és ionizációs energia</h2>
+<p>Ha az elektron az $n$-edik szintről az $m$-edikre ugrik ($n \gt m$), a foton energiája</p>
+$$hf = E_n - E_m = 13{,}6\unit{eV}\left(\frac{1}{m^2} - \frac{1}{n^2}\right).$$
+<p>Mivel $hf = hc/\lambda$, a hullámhossz reciproka</p>
+$$\frac{1}{\lambda} = R\left(\frac{1}{m^2} - \frac{1}{n^2}\right),$$
+$$R = \frac{13{,}6\unit{eV}}{hc} = 1{,}097\cdot 10^{7}\unit{\frac{1}{m}}.$$
+<p>Az $R$ a <strong>Rydberg-állandó</strong>. Az azonos alsó szintre ($m$) érkező átmenetek egy <strong>színképsorozatot</strong> alkotnak (2. ábra; a hullámhosszak mért értékek):</p>
+<ul>
+<li><strong>Lyman-sorozat</strong> ($m = 1$): ultraibolya, $121{,}6\unit{nm}$-től lefelé;</li>
+<li><strong>Balmer-sorozat</strong> ($m = 2$): a látható vonalak – $656$, $486$, $434$, $410\unit{nm}$ – és sok ultraibolya vonal;</li>
+<li><strong>Paschen-sorozat</strong> ($m = 3$): infravörös, $1875\unit{nm}$-től lefelé.</li>
+</ul>
+<div class="box history"><p>A svájci matematikatanár Johann Balmer 1885-ben – Bohr előtt 28 évvel – puszta számkísérletezéssel találta meg, hogy a négy látható hidrogénvonal hullámhossza $\lambda = 364{,}6\unit{nm}\cdot n^2/(n^2 - 4)$ ($n = 3, 4, 5, 6$). Ez éppen a fenti képlet $m = 2$-vel. Bohr elmélete megmagyarázta a képletet, és ugyanígy a már ismert Paschen- (1908) és Lyman-vonalakat (1906-tól) is. A Lyman-sorozatot 1914-re mérték ki teljesen az ultraibolyában, a Brackett- (1922) és a Pfund-sorozatot (1924) pedig már az elmélet birtokában találták meg.</p></div>
+
+<figure class="fig" id="f-sorozatok"><figcaption>2. ábra. A hidrogén energiaszintjei és a három legismertebb sorozat. Az azonos alsó szintre érkező nyilak alkotnak egy sorozatot; a szaggatott nyíl a sorozathatár ($n = \infty$). A $0$ fölött az elektron már szabad (ionizált atom), ott bármekkora lehet az energiája. A szintek energiája méretarányos; az $n = 5$ és az $n = 6$ felirat nélkül.</figcaption></figure>
+<script>
+Fig.make('#f-sorozatok', { alt: 'A hidrogén energiaszint-diagramja a Lyman-, Balmer- és Paschen-sorozat átmeneteivel', x: [-2.2, 10.7], y: [-15.6, 2.0], width: 540, height: 470 }, f => {
+  f.rect([0, 0], 8.8, 1.6, { color: 'none', fill: 'grid', opacity: 0.7 });
+  f.text([4.4, 0.8], '\\text{szabad elektron: } E \\gt 0', { size: 13, color: 'muted' });
+  f.line([0, 0], [8.8, 0], { color: 'muted', width: 1.2, dash: '5 4' });
+  f.text([-0.1, 0], '0', { anchor: 'w', size: 13 });
+  f.text([8.9, 0], 'n = \\infty', { anchor: 'e', size: 13, color: 'muted' });
+  for (let n = 1; n <= 6; n++) {
+    f.line([0, EH(n)], [8.8, EH(n)], { color: 'fg', width: n === 1 ? 2.2 : 1.6 });
+    if (n <= 4) {
+      f.text([-0.1, EH(n)], hu(EH(n), n === 1 ? 1 : 2) + '\\unit{eV}', { anchor: 'w', size: 13 });
+      f.text([8.9, EH(n)], 'n = ' + n, { anchor: 'e', size: 13 });
+    }
+  }
+  const series = (m, x0, color, name, ny) => {
+    for (let n = m + 1; n <= 6; n++) {
+      const x = x0 + 0.3 * (n - m - 1), lam = HC / (EH(n) - EH(m));
+      f.arrow([x, EH(n)], [x, EH(m)], { color: color || wlStroke(lam), width: 2, head: 'fit' });
+    }
+    const xl = x0 + 0.3 * (6 - m);
+    f.arrow([xl, 0], [xl, EH(m)], { color: 'muted', width: 1.4, dash: '4 3', head: 'fit' });
+    f.text([x0 + 0.75, EH(m) - ny], name, { anchor: 'c', size: 13 });
+  };
+  series(1, 0.6, 'purple', '\\text{Lyman (UV)}', 0.7);
+  series(2, 3.7, null, '\\text{Balmer (látható + UV)}', 0.7);
+  series(3, 6.6, 'brown', '\\text{Paschen (IR)}', 0.7);
+});
+</script>
+
+<p>Ahogy $n$ nő, a vonalak egyre sűrűbbek, és a <strong>sorozathatárhoz</strong> tartanak: $n \to \infty$ esetén $1/n^2 \to 0$, így $1/\lambda_\infty = R/m^2$. A Lyman-sorozat határa $91{,}2\unit{nm}$, a Balmeré $364{,}6\unit{nm}$, a Paschené $820\unit{nm}$. A határhoz tartozó foton energiája éppen akkora, amekkora az elektron kiszakításához kell az $m$-edik szintről (3. ábra).</p>
+
+<figure class="fig" id="f-spektrum"><figcaption>3. ábra. A kiválasztott sorozat vonalai a hullámhossz-tengelyen (méretarányosan, az $R = 1{,}097\cdot 10^7\unit{1/m}$ értékkel számolva; minden sorozatnak más a tartománya). A vonalak a sorozathatár ($\lambda_\infty$, szaggatott) felé sűrűsödnek; a szám a felső szint $n$-je. A Balmer-sorozat első négy vonala látható fény, a Lyman- és a Paschen-sorozat egésze láthatatlan (szürke vonalak).</figcaption></figure>
+<script>
+const SOR = ['Lyman', 'Balmer', 'Paschen'];
+const RYD = (m, n) => 1e9 / (1.097e7 * (1 / (m * m) - 1 / (n * n)));   // hullámhossz (nm) a Rydberg-képletből
+const SPAN = [[85, 130, 10], [340, 680, 50], [780, 1950, 200]];
+Fig.make('#f-spektrum', { alt: 'A hidrogén egy színképsorozatának vonalai a hullámhossz-tengelyen, a sorozathatárral', x: [-0.4, 10.6], y: [-1.6, 3.9], width: 560,
+  params: { m: { min: 1, max: 3, value: 2, step: 1, label: 'm\\ (\\text{alsó szint})', format: v => v + ' (' + SOR[v - 1] + ')' } } }, (f, p) => {
+  const [a, b, st] = SPAN[p.m - 1], X = l => 10 * (l - a) / (b - a), m = p.m;
+  f.rect([0, 0], 10, 1.6, { fill: 'ink', color: 'none' });
+  for (let n = m + 40; n > m; n--) {
+    const lam = RYD(m, n), vis = lam >= 400 && lam <= 700;
+    f.line([X(lam), 0], [X(lam), 1.6], { color: vis ? wlBright(lam) : 'rgb(170,170,170)', width: n - m <= 6 ? 2.4 : 1.2, opacity: n - m <= 6 ? 1 : 0.7 });
+    if (n - m <= 4) f.text([X(lam), 1.6], String(n), { anchor: 'n', size: 13 });
+  }
+  const lim = RYD(m, Infinity);
+  f.line([X(lim), -0.15], [X(lim), 2.25], { color: 'red', width: 1.6, dash: '4 3' });
+  f.text([X(lim), 2.25], '\\lambda_\\infty = ' + hu(lim, m === 1 ? 1 : 0) + '\\unit{nm}', { anchor: 'ne', size: 13, color: 'red', offset: 2 });
+  f.rect([0, 0], 10, 1.6, { color: 'fg', width: 1 });
+  for (let l = Math.ceil(a / st) * st; l <= b; l += st) {
+    f.line([X(l), 0], [X(l), -0.15], { color: 'fg', width: 1.2 });
+    f.text([X(l), -0.15], hu(l, 0), { anchor: 's', size: 13 });
+  }
+  f.text([10, -0.95], '\\lambda\\,(\\mathrm{nm})', { anchor: 'sw', size: 13 });
+  const l1 = RYD(m, m + 1);
+  const range = m === 1 ? 'ultraibolya' : m === 2 ? 'látható és ultraibolya' : 'infravörös';
+  f.text([10, 3.4], '\\text{' + SOR[m - 1] + '-sorozat (' + range + '): } ' + hu(l1, m === 1 ? 1 : 0) + '\\unit{nm} \\ldots ' + hu(lim, m === 1 ? 1 : 0) + '\\unit{nm}', { anchor: 'w', size: 14 });
+});
+</script>
+
+<div class="box def" data-title="Ionizációs energia">
+<p>Az <strong>ionizációs energia</strong> az a legkisebb energia, amely egy elektront az alapállapotú atomból kiszakít (végtelen távolra visz). A hidrogéné $13{,}6\unit{eV}$; az $n$-edik szintről elég $13{,}6\unit{eV}/n^2$. Ha az atomot elektronnal ionizáljuk, ehhez legalább $13{,}6\unit{V}$ gyorsítófeszültség kell: ezt <strong>ionizációs feszültségnek</strong> is nevezik.</p>
+</div>
+
+<div class="box example" data-title="A Balmer-sorozat kékeszöld vonala és határa">
+<p>a) Mekkora a $4 \to 2$ átmenet hullámhossza? b) Mekkora a Balmer-sorozat határa? c) Ionizálja-e a vörös ($656\unit{nm}$-es) fény a 2. szinten levő hidrogénatomot?</p>
+<p><strong>Megoldás.</strong> a) $1/\lambda = R(1/4 - 1/16) = 1{,}097\cdot 10^7\cdot 0{,}1875\unit{1/m} = 2{,}057\cdot 10^6\unit{1/m}$, így $\lambda = 486\unit{nm}$. b) $\lambda_\infty = 4/R = 4/(1{,}097\cdot 10^7)\unit{m} = 365\unit{nm}$. c) A vörös foton energiája $1240/656 = 1{,}89\unit{eV}$, a 2. szintről viszont $13{,}6/4 = 3{,}40\unit{eV}$ kell. Nem ionizálja – ehhez $365\unit{nm}$-nél rövidebb hullámhossz kellene.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A Franck–Hertz-kísérlet</h2>
+<p>A vonalas színkép az energiaszintekre utal, de a fénnyel kapott bizonyíték „közvetett”. James Franck és Gustav Hertz 1914-ben <strong>elektronokkal</strong> gerjesztett atomokat, és közvetlenül kimérte az első gerjesztett szint energiáját.</p>
+<p>Egy higanygőzzel töltött csőben az izzó katódból ($K$) kilépő elektronokat a rácsra ($G$) kapcsolt $U$ feszültség gyorsítja. A rács mögött álló anódot ($A$) a rácsnál kb. $0{,}5\unit{V}$-tal negatívabbra kapcsolják: ezt a kis fékezőfeszültséget csak a legalább $0{,}5\unit{eV}$ mozgási energiájú elektronok győzik le. A mérés az anódáram ($I$) a gyorsítófeszültség ($U$) függvényében (4. és 5. ábra).</p>
+<ul>
+<li>$U \lt 4{,}9\unit{V}$: az áram nő. Az elektronok ütköznek ugyan a higanyatomokkal, de <a href="L3-mech-05-utkozesek-tomegkozeppont.html">rugalmasan</a>: a higanyatom kb. $366\,000$-szer nehezebb, így az elektron alig veszít energiát, mint a falról visszapattanó labda.</li>
+<li>$U \approx 4{,}9\unit{V}$: az áram hirtelen leesik. A rács közelében az elektronok energiája eléri a $4{,}9\unit{eV}$-ot, és egy ütközésben pontosan ennyit átadnak egy higanyatomnak – gerjesztik. Energia nélkül nem jutnak át a fékezőmezőn.</li>
+<li>$U \approx 9{,}8\unit{V}$, $14{,}7\unit{V}$, …: újabb csökkenések, mert az elektron útja során kétszer, háromszor gerjeszt.</li>
+</ul>
+<p>A gerjesztett higanyatomok egy $1240/4{,}9 \approx 253\unit{nm}$ hullámhosszú ultraibolya fotont bocsátanak ki – és a csőből valóban pontosan ilyen fény jön ki (a higany színképének erős vonala $253{,}7\unit{nm}$). Az elektronnal és a fénnyel mért szintkülönbség ugyanaz: az energiaszintek valódiak.</p>
+
+<figure class="fig" id="f-fh-cso" data-states='[{"U":4.6},{"U":5.1},{"U":5.6},{"U":9.6}]'><figcaption>4. ábra. Fent: a Franck–Hertz-cső vázlata és kapcsolása: katód $K$, rács $G$, anód $A$; a $K$ és a $G$ között az $U$ gyorsítófeszültség, a $G$ és az $A$ között a $0{,}5\unit{V}$-os fékezőfeszültség, az anódáramot ($I$) árammérő méri. Lent: egy elektron mozgási energiája a katódtól mért távolság függvényében. A katód és a rács között az energia egyenletesen nő; amikor eléri a $4{,}9\unit{eV}$-ot, az elektron gerjeszt egy atomot, és energiája majdnem nullára esik (a lila sávok a gerjesztés helyei). A rács és az anód között $0{,}5\unit{eV}$-ot veszít: ha nincs ennyi energiája, visszafordul (piros).</figcaption></figure>
+<script>
+const FH = 4.9, FH_D = 8;   // gerjesztési energia (eV), a K–G távolság (ábra-egység)
+Fig.make('#f-fh-cso', { alt: 'Franck–Hertz-cső vázlata a kapcsolással és az elektron energiája a hely függvényében', x: [-1.0, 11.9], y: [-5.2, 6.3], width: 560, share: 'fh',
+  params: { U: { min: 0, max: 22, value: 12, step: 0.1, label: 'U', unit: 'V', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const U = p.U, S = 0.66;                      // energiatengely: 1 eV = S egység
+  // a cső
+  f.rect([-0.6, 0.6], 11.0, 2.4, { color: 'muted', width: 1.4, fill: 'grid', fillOpacity: 0.35 });
+  const nk = Math.floor(U / FH + 1e-9);
+  for (let k = 1; k <= nk; k++) {
+    const x = FH_D * k * FH / U;
+    f.rect([x - 0.14, 0.75], 0.28, 2.1, { color: 'none', fill: 'purple', opacity: 0.45 });
+  }
+  f.line([0, 0.9], [0, 2.7], { color: 'fg', width: 4 });
+  f.line([FH_D, 0.9], [FH_D, 2.7], { color: 'fg', width: 1.6, dash: '3 3' });
+  f.line([9.4, 0.9], [9.4, 2.7], { color: 'fg', width: 4 });
+  f.text([0, 1.8], 'K', { anchor: 'e', size: 14, offset: 8 });
+  f.text([FH_D, 1.8], 'G', { anchor: 'e', size: 14, offset: 6 });
+  f.text([9.4, 1.8], 'A', { anchor: 'e', size: 14, offset: 8 });
+  // kapcsolás: U a K és a G között (G a +), 0,5 V-os fékezés a G és az A között (A a −), árammérő az anód ágában
+  const yU = 5.5, yB = 4.35, xM = 10.9;
+  f.line([0, 2.7], [0, yU], { width: 1.8 });
+  f.line([FH_D, 2.7], [FH_D, yU], { width: 1.8 });
+  f.battery([FH_D, yU], [0, yU], { label: 'U', labelAt: 'n' });
+  f.node([FH_D, yB]);
+  f.battery([FH_D, yB], [xM, yB], { label: '0{,}5\\unit{V}', labelAt: 'n' });
+  f.meter([xM, yB], [xM, 3.4], 'A', { label: 'I', labelAt: 'e' });
+  f.wire([[xM, 3.4], [9.4, 3.4], [9.4, 2.7]]);
+  // energia–hely grafikon
+  const y0 = -4.6;
+  f.arrow([-0.3, y0], [10.6, y0], { width: 1.5, head: 9 });
+  f.arrow([0, y0 - 0.2], [0, y0 + 5.9 * S + 0.3], { width: 1.5, head: 9 });
+  f.text([10.6, y0], 'x', { anchor: 'n', size: 14, offset: 6 });
+  f.text([0, y0 + 5.9 * S + 0.3], 'E_\\text{m}\\,(\\mathrm{eV})', { anchor: 'e', size: 13, offset: 8 });
+  f.line([0, y0 + FH * S], [FH_D, y0 + FH * S], { color: 'purple', width: 1.2, dash: '5 4' });
+  f.text([0, y0 + FH * S], '4{,}9', { anchor: 'w', size: 13 });
+  f.line([FH_D, y0], [FH_D, y0 + 5.6 * S], { color: 'muted', width: 1, dash: '3 3' });
+  f.line([9.4, y0], [9.4, y0 + 5.6 * S], { color: 'muted', width: 1, dash: '3 3' });
+  // az elektron energiája: K→G fűrészfog, G→A fékezés
+  const pts = [[0, y0]];
+  let xs = 0;
+  for (let k = 1; k <= nk; k++) {
+    const x = FH_D * k * FH / U;
+    pts.push([x, y0 + FH * S], [x, y0 + 0.02 * S]);
+    xs = x;
+  }
+  const Eg = U - nk * FH;                        // a rácsnál maradt energia
+  pts.push([FH_D, y0 + Eg * S]);
+  if (U > 0.05) f.polyline(pts, { color: 'blue', width: 2.2 });
+  if (Eg >= 0.5) {
+    f.line([FH_D, y0 + Eg * S], [9.4, y0 + (Eg - 0.5) * S], { color: 'blue', width: 2.2 });
+    f.text([10.5, 0.3], '\\text{eléri az anódot}', { anchor: 'w', size: 13, color: 'blue' });
+  } else if (U > 0.05) {
+    const xt = FH_D + 1.4 * Eg / 0.5;
+    f.line([FH_D, y0 + Eg * S], [xt, y0], { color: 'red', width: 2.8 });
+    f.text([10.5, 0.3], '\\text{visszafordul}', { anchor: 'w', size: 13, color: 'red' });
+  }
+  f.text([-0.6, 0.3], 'U = ' + hu(U, 1) + '\\unit{V},\\ ' + nk + '\\ \\text{gerjesztés}', { anchor: 'e', size: 13 });
+});
+</script>
+
+<figure class="fig" id="f-fh-gorbe"><figcaption>5. ábra. A Franck–Hertz-kísérlet áramerősség–feszültség görbéje (vázlatos). A csökkenések $4{,}9\unit{V}$-onként követik egymást; a mélypontok ott vannak, ahol a 4. ábrán az elektronok éppen nem jutnak át a fékezőmezőn. A pont a 4. ábra csúszkájának állását mutatja.</figcaption></figure>
+<script>
+function fhI(U) {
+  if (U <= 0.5) return 0;
+  const g = 0.0105 * Math.pow(U - 0.5, 1.5), u0 = (U - 0.45) / FH;
+  let h = 1;
+  if (u0 >= 0.91) {
+    const u = u0 - Math.floor(u0);
+    h = u < 0.91 ? Math.pow(u / 0.91, 1.3) : 0.5 + 0.5 * Math.cos(Math.PI * (u - 0.91) / 0.09);
+  }
+  return g * (0.22 + 0.78 * h);
+}
+Fig.make('#f-fh-gorbe', { alt: 'Az anódáram a gyorsítófeszültség függvényében, 4,9 V-onként csökkenésekkel', x: [-1.6, 25.9], y: [-0.3, 1.3], width: 560, height: 300, share: 'fh' }, (f, p) => {
+  f.axes({ xticks: 4.9, xtickFormat: v => hu(v, 1), yticks: false, xlabel: 'U\\,(\\mathrm{V})', xlabelAt: 'end', ylabel: 'I', ylabelAt: 'end', xrange: [0, 23.2], yrange: [0, 1.2] });
+  for (let k = 1; k <= 4; k++) f.line([FH * k, 0], [FH * k, 1.15], { color: 'grid', width: 1 });
+  f.plot(fhI, { domain: [0, 22], color: 'blue', samples: 600 });
+  f.point([p.U, fhI(p.U)], { color: 'red', r: 5 });
+  f.dim([FH, 1.12], [2 * FH, 1.12], '4{,}9\\unit{V}', { offset: 0, labelAt: 'n' });
+});
+</script>
+
+<div class="box warn"><p><strong>Elektron és foton nem egyformán ad át energiát.</strong> A foton vagy <em>teljesen</em> elnyelődik, vagy egyáltalán nem: egy $6\unit{eV}$-os foton nem gerjeszti a higanyatomot a $4{,}9\unit{eV}$-os szintre. Az elektron viszont ütközéskor az energiájának csak egy <em>részét</em> adhatja át: a $6\unit{eV}$-os elektron gerjeszthet, és $1{,}1\unit{eV}$-tal továbbrepül. Ezért gerjeszthető gázkisülésben (<a href="L3-elek-04-elektrolitok-gazkisules.html">fénycső, neonreklám</a>) bármely szint, amelynek energiája kisebb az elektronok energiájánál.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az elektron mint állóhullám</h2>
+<p>Bohr nem tudta megindokolni, miért éppen $L = n\hbar$. A magyarázatot bő tíz évvel később (1924-ben) Louis de Broglie adta: az elektronhoz <a href="L3-modern-02-kvantumfizika-alapjai.html">hullám tartozik</a>, hullámhossza $\lambda = h/I = h/(m_\text{e}v)$. Ha ez a hullám a pálya mentén körbefut, a pálya után találkozik önmagával. Csak akkor marad fenn tartósan, ha ekkor <em>azonos fázisban</em> érkezik vissza – különben a sok körülfutás <a href="L3-rezg-02-hullamok-doppler.html">kioltja</a>. A pálya kerületére tehát egész számú hullámhossznak kell ráférnie (6. ábra):</p>
+$$2\pi r = n\,\lambda.$$
+<p>Ide beírva a de Broglie-hullámhosszt:</p>
+$$2\pi r = n\,\frac{h}{m_\text{e}v} \quad\Longrightarrow\quad m_\text{e}vr = n\,\frac{h}{2\pi} = n\hbar.$$
+<p>Ez éppen Bohr kvantumfeltétele! A főkvantumszám jelentése: <strong>hány de Broglie-hullámhossz fér rá a pályára</strong>. Hasonló a kifeszített húr <a href="L3-rezg-02-hullamok-doppler.html">állóhullámaihoz</a>, ahol a húr hosszának a félhullámhossz egész számú többszörösének kell lennie – a körpályának viszont nincs vége, így itt egész hullámhossz kell.</p>
+
+<figure class="fig" id="f-gyuru" data-states='[{"q":3.5},{"q":4.25},{"q":5.75}]'><figcaption>6. ábra. A de Broglie-hullám a pálya mentén (a kitérést sugárirányban rajzoltuk). A csúszka a $2\pi r/\lambda$ hányadost állítja. Ha ez egész szám, a hullám körbeérve saját magába fut: <strong>állóhullám</strong> alakul ki. Ha nem egész, a második kör (narancs, szaggatott) nem esik egybe az elsővel, és a sok kör hullámai kioltják egymást.</figcaption></figure>
+<script>
+Fig.make('#f-gyuru', { alt: 'Hullám egy kör mentén; egész számú hullámhossznál önmagába záródik', x: [-4.8, 4.8], y: [-4.5, 4.9], width: 420,
+  params: { q: { min: 2, max: 6, value: 4, step: 0.25, label: '2\\pi r/\\lambda', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const R = 2.9, A = 0.42, q = p.q, whole = Math.abs(q - Math.round(q)) < 1e-6;
+  const ring = (t0, t1) => { const pts = []; for (let i = 0; i <= 720; i++) { const t = t0 + (t1 - t0) * i / 720; const r = R + A * Math.sin(q * t); pts.push([r * Math.cos(t), r * Math.sin(t)]); } return pts; };
+  f.circle([0, 0], R, { color: 'muted', width: 1, dash: '4 4' });
+  if (!whole) f.polyline(ring(2 * Math.PI, 4 * Math.PI), { color: 'orange', width: 2, dash: '6 4' });
+  f.polyline(ring(0, 2 * Math.PI), { color: 'blue', width: 2.4 });
+  f.point([R, 0], { color: 'blue', r: 4 });
+  f.charge([0, 0], '+', {});
+  if (whole) f.text([0, 4.3], '\\text{állóhullám: } 2\\pi r = ' + Math.round(q) + '\\lambda,\\ n = ' + Math.round(q), { size: 15, color: 'green' });
+  else f.text([0, 4.3], '\\text{nem egész: a hullám kioltja önmagát}', { size: 15, color: 'red' });
+});
+</script>
+
+<div class="box example" data-title="Hány hullámhossz, mekkora?">
+<p>Mekkora az elektron de Broglie-hullámhossza az 1. és a 3. Bohr-pályán? Ellenőrizd az 1. pályán a $\lambda = h/(m_\text{e}v)$ képlettel!</p>
+<p><strong>Megoldás.</strong> $\lambda_1 = 2\pi r_1 = 2\pi\cdot 0{,}05293\unit{nm} = 0{,}3326\unit{nm}$. Ellenőrzés: $h/(m_\text{e}v_1) = 6{,}626\cdot 10^{-34}/(9{,}109\cdot 10^{-31}\cdot 2{,}187\cdot 10^6)\unit{m} = 3{,}326\cdot 10^{-10}\unit{m}$ ✓. A 3. pályán három hullámhossz fér el: $\lambda_3 = 2\pi\cdot 9r_1/3 = 3\lambda_1 = 0{,}998\unit{nm}$ – a lassabb elektron hullámhossza hosszabb ($v_3 = v_1/3$).</p>
+</div>
+<div class="box note"><p><strong>Meddig jó ez a kép?</strong> Az elektronhullám a körpálya mentén még félig klasszikus modell. A <a href="L3-modern-02-kvantumfizika-alapjai.html">határozatlansági reláció</a> szerint az elektron helye és lendülete nem lehet egyszerre éles, így pontos pályája sincs. A teljes elmélet háromdimenziós állóhullámokkal dolgozik; ezekből lesznek a következő szakasz elektronfelhői. A Bohr-modell energiái a hidrogénre mégis pontosak – a perdülete viszont nem: a modern elméletben az alapállapot perdülete nulla ($l = 0$, lásd a következő szakaszt), nem $\hbar$. Bohr perdületfeltétele tehát csak az energiákat adja helyesen.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Kvantumszámok és elektronfelhők</h2>
+<p>A kvantummechanika (a Schrödinger-egyenletet az L5-ben tanuljuk) szerint a hidrogénatom elektronjának egy állapotát <strong>négy kvantumszám</strong> adja meg:</p>
+<table class="compact">
+<tr><th>kvantumszám</th><th>értékei</th><th>mit határoz meg</th></tr>
+<tr><td>$n$ fő&shy;kvantumszám</td><td>$1, 2, 3, \dots$</td><td>az energiát és a felhő méretét (a héjat)</td></tr>
+<tr><td>$l$ mellék&shy;kvantumszám</td><td>$0, 1, \dots, n - 1$</td><td>a felhő alakját, a perdület nagyságát</td></tr>
+<tr><td>$m$ mágneses kvantumszám</td><td>$-l, \dots, 0, \dots, +l$</td><td>a felhő térbeli állását</td></tr>
+<tr><td>$s$ spin&shy;kvantumszám</td><td>$+\tfrac12$ vagy $-\tfrac12$</td><td>a spin (saját perdület) irányát</td></tr>
+</table>
+<p>Az $l = 0, 1, 2, 3$ állapotokat a színképelemzésből örökölt betűk jelölik: <strong>s, p, d, f</strong>. Például a $2p$ állapot $n = 2$, $l = 1$. Az $m$ neve onnan jön, hogy mágneses mezőben a különböző $m$-ű állapotok energiája kicsit eltér. A <strong>spin</strong> az elektron saját perdülete – mintha a tengelye körül forogna (bár ez a kép nem szó szerint igaz) –, és csak két iránya lehet: a spin vetülete egy kijelölt irányra $+\tfrac12\hbar$ vagy $-\tfrac12\hbar$ – innen az $s = \pm\tfrac12$. (Két betű két szerepben: az $s$ a spinkvantumszám jele és az $l = 0$ állapot betűje is; az $m$ itt a mágneses kvantumszám, a színképsorozatoknál viszont az alsó szint főkvantumszáma volt.)</p>
+<p>A hidrogénatomban az energia csak $n$-től függ, így Bohr energiái pontosak. Egy adott $n$-hez $l$ értéke $0$-tól $n - 1$-ig terjedhet, mindegyik $l$-hez $2l + 1$ darab $m$ tartozik, mindegyikhez két spin. Az állapotok száma egy <a href="L3-mat-03-exponencialis-logaritmus.html">számtani sorozat</a> összege:</p>
+$$2\,\bigl[1 + 3 + 5 + \dots + (2n - 1)\bigr] = 2n^2.$$
+<p>(A zárójelben $n$ tag áll; az első és az utolsó tag átlaga $(1 + 2n - 1)/2 = n$, így az összeg $n\cdot n = n^2$.) Az első héjon ($n = 1$) tehát $2$, a másodikon $8$, a harmadikon $18$ állapot van.</p>
+
+<h3>Az elektronfelhő</h3>
+<p>Az elektronnak nincs pályája: az elmélet csak azt adja meg, mekkora <a href="L3-modern-02-kvantumfizika-alapjai.html">valószínűséggel</a> találjuk egy adott kis térrészben. Ha sokszor megmérnénk egy-egy azonos állapotú atom elektronjának helyét, és minden mérést egy pöttyel jelölnénk, <strong>elektronfelhő</strong> rajzolódna ki – mint a kétréses kísérletben az egyenként érkező elektronok pöttyeiből az interferenciakép. A kémia az ilyen állapotot <strong>atompályának</strong> vagy orbitálnak nevezi (7. ábra).</p>
+<ul>
+<li>Az <strong>s</strong> felhők gömbszimmetrikusak. Az $1s$ felhő a mag körül a legsűrűbb. Mivel azonban a nagyobb sugarú gömbhéjak térfogata nagyobb, a magtól mért távolság legvalószínűbb értéke éppen $r_1$: a Bohr-sugár a modern elméletben is megmarad. (A 7. ábra síkmetszete ezért a középen a legsűrűbb, a gömbhéjakra összegzett valószínűség viszont $r_1$-nél a legnagyobb.)</li>
+<li>A <strong>p</strong> felhők két, egymással szemközti „cseppből” állnak; a két csepp közötti, a magon átmenő síkban (csomósík) az elektron sosem található.</li>
+<li>A <strong>d</strong> felhők többnyire négylevelű lóhere alakúak.</li>
+</ul>
+
+<figure class="fig" id="f-felho"><figcaption>7. ábra. Elektronfelhők a hidrogénatomban, a magon átmenő síkmetszetben (szimuláció: a pöttyök sűrűsége a megtalálási valószínűséggel arányos). A négy rajz léptéke különböző: a szaggatott kör mindegyiken az azonos $n$-ű Bohr-pálya ($r_n = n^2 r_1$) – a felhő mérete ezzel összemérhető. A $2s$ felhőben egy gömbhéjon, a $2p$ felhőben a vízszintes síkban, a $3d$-ben két síkban nincs elektron (csomófelületek).</figcaption></figure>
+<script>
+const ORB = [
+  { name: '1s', n: 1, l: 0, L: 4.5, max: 1.0, d: (x, y, z, r) => Math.exp(-2 * r) },
+  { name: '2s', n: 2, l: 0, L: 14, max: 4.0, d: (x, y, z, r) => (2 - r) * (2 - r) * Math.exp(-r) },
+  { name: '2p', n: 2, l: 1, L: 12, max: 0.55, d: (x, y, z, r) => z * z * Math.exp(-r) },
+  { name: '3d', n: 3, l: 2, L: 24, max: 6.0, d: (x, y, z, r) => x * x * z * z * Math.exp(-2 * r / 3) }];
+const ORB_PTS = ORB.map((o, i) => {
+  const R = rng(1234 + 77 * i), pts = [];
+  let guard = 0;
+  while (pts.length < 2600 && guard++ < 4e6) {
+    const x = (2 * R() - 1) * o.L, z = (2 * R() - 1) * o.L, r = Math.hypot(x, z);   // metszet az y = 0 síkban
+    if (r < o.L && R() * o.max < o.d(x, 0, z, r)) pts.push([x, z]);
+  }
+  return pts;
+});
+Fig.make('#f-felho', { alt: 'Az 1s, 2s, 2p és 3d elektronfelhő pöttyökből, a Bohr-pálya körével', x: [-5.4, 5.4], y: [-5.0, 5.6], width: 420,
+  params: { o: { min: 0, max: 3, value: 0, step: 1, label: '\\text{állapot}', format: v => ORB[v].name } } }, (f, p) => {
+  const o = ORB[p.o], s = 4.6 / o.L;
+  for (const [x, z] of ORB_PTS[p.o]) f.point([x * s, z * s], { r: 1.3, color: 'blue', opacity: 0.55 });
+  f.circle([0, 0], o.n * o.n * s, { color: 'red', width: 1.6, dash: '5 4' });
+  f.point([0, 0], { color: 'red', r: 3 });
+  f.text([-5.2, 5.2], '\\mathbf{' + o.name + '}\\colon\\ n = ' + o.n + ',\\ l = ' + o.l, { anchor: 'e', size: 15 });
+  f.text([5.2, 5.2], o.n === 1 ? 'r_1' : 'r_' + o.n + ' = ' + (o.n * o.n) + 'r_1', { anchor: 'w', size: 14, color: 'red' });
+});
+</script>
+
+<div class="box warn"><p><strong>„A p felhőben az elektron nyolcas alakú pályán kering.”</strong> Nem: a felhő nem pálya, hanem a <em>megtalálási valószínűség</em> térképe. Az elektron nem „mozog” a pöttyök között egy útvonalon – egy mérés egy pöttyöt ad, és előre csak az mondható meg, hol sűrűbbek a pöttyök. A $2p$ felhő két fele egyetlen elektron állapota.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A Pauli-elv és a periódusos rendszer</h2>
+<p>A több elektronos atomokban minden elektron állapotát ugyanez a négy kvantumszám jellemzi. Hogy hány elektron lehet egy állapotban, azt Wolfgang Pauli 1925-ben megfogalmazott elve dönti el.</p>
+<div class="box law" data-title="Pauli-elv">
+<p>Egy atomban nem lehet két olyan elektron, amelynek mind a négy kvantumszáma ($n$, $l$, $m$, $s$) megegyezik.</p>
+</div>
+<p>Egy $(n, l, m)$ felhőben tehát legfeljebb két, ellentétes spinű elektron fér el. Az azonos $n$-ű állapotok alkotják a <strong>héjat</strong> (K, L, M, N … az $n = 1, 2, 3, 4$ … héj), az azonos $n$-ű és $l$-ű állapotok az <strong>alhéjat</strong>. Egy héjon legfeljebb $2n^2$ elektron lehet (K: 2, L: 8, M: 18, N: 32); egy alhéjon $2(2l + 1)$: az s alhéjon 2, a p-n 6, a d-n 10, az f-en 14. A betöltöttséget kitevővel írjuk: a nátrium alapállapota $1s^2\,2s^2\,2p^6\,3s^1$.</p>
+<p><strong>Az alhéjak sorrendje.</strong> A több elektronos atomban egy külső elektron nem a teljes magtöltés vonzását érzi: a belső elektronok felhője részben „leárnyékolja” a magot. Az s felhő a mag közelébe is benyúlik, ezért erősebben kötött, mint az ugyanazon héj p vagy d felhője. Az energia így $l$-től is függ, és az alapállapotban az elektronok – a Pauli-elvet betartva – a legkisebb energiájú szabad helyeket foglalják el, ebben a sorrendben:</p>
+$$\begin{gathered} 1s,\ 2s,\ 2p,\ 3s,\ 3p,\ 4s,\ 3d,\\ 4p,\ 5s,\ 4d,\ 5p,\ 6s,\ 4f,\ \dots \end{gathered}$$
+<p>(Ökölszabály: az $n + l$ összeg szerint haladunk, azonos összegnél a kisebb $n$-ű jön előbb.) A $4s$ tehát a $3d$ előtt töltődik: a kálium ($Z = 19$) utolsó elektronja a $4s$ alhéjra kerül (8. ábra).</p>
+
+<figure class="fig" id="f-hej"><figcaption>8. ábra. Az első 20 elem elektronhéjai (héjmodell: a körök csak a héjakat jelölik, nem pályák). Kék pötty: s alhéj, zöld: p alhéj. A $Z$ rendszámmal együtt nő a mag töltése ($+Ze$) és az elektronok száma. A 19. elemnél (kálium) új héj kezdődik, mielőtt az M héj megtelne: a $4s$ alhéj energiája kisebb, mint a $3d$-é.</figcaption></figure>
+<script>
+const ELEM = [['H', 'hidrogén'], ['He', 'hélium'], ['Li', 'lítium'], ['Be', 'berillium'], ['B', 'bór'], ['C', 'szén'], ['N', 'nitrogén'], ['O', 'oxigén'], ['F', 'fluor'], ['Ne', 'neon'],
+  ['Na', 'nátrium'], ['Mg', 'magnézium'], ['Al', 'alumínium'], ['Si', 'szilícium'], ['P', 'foszfor'], ['S', 'kén'], ['Cl', 'klór'], ['Ar', 'argon'], ['K', 'kálium'], ['Ca', 'kalcium']];
+const SUB = [['1s', 1, 2], ['2s', 2, 2], ['2p', 2, 6], ['3s', 3, 2], ['3p', 3, 6], ['4s', 4, 2]];   // név, héj, kapacitás
+function konfig(Z) { const out = []; let left = Z; for (const [nm, sh, cap] of SUB) { if (left <= 0) break; const k = Math.min(cap, left); out.push([nm, sh, k]); left -= k; } return out; }
+Fig.make('#f-hej', { alt: 'Héjmodell: az elektronok elhelyezkedése a K, L, M, N héjon a rendszám függvényében', x: [-5.0, 7.6], y: [-4.6, 4.6], width: 560,
+  params: { Z: { min: 1, max: 20, value: 11, step: 1, label: 'Z', format: v => v + ' (' + ELEM[v - 1][0] + ')' } } }, (f, p) => {
+  const V = Fig.V, C = [-0.7, 0], RS = [1.15, 2.05, 2.95, 3.85], NM = ['K', 'L', 'M', 'N'];
+  const cf = konfig(p.Z), shells = [[], [], [], []];
+  for (const [nm, sh, k] of cf) for (let i = 0; i < k; i++) shells[sh - 1].push(nm[1] === 's' ? 'blue' : 'green');
+  for (let i = 0; i < 4; i++) {
+    const used = shells[i].length > 0;
+    f.circle(C, RS[i], { color: used ? 'fg' : 'muted', width: used ? 1.4 : 1, dash: used ? null : '4 4', opacity: used ? 1 : 0.6 });
+    f.text(V.add(C, [0, RS[i]]), '\\text{' + NM[i] + '}', { size: 13, bg: true, color: used ? 'fg' : 'muted' });
+    const N = shells[i].length;
+    shells[i].forEach((c, j) => f.point(V.add(C, V.polar(RS[i], 90 + (j + 0.5) * 360 / N)), { color: c, r: 5.5 }));
+  }
+  f.circle(C, 0.48, { color: 'red', width: 1.6, fill: 'red', fillOpacity: 0.18 });
+  f.text(C, '+' + p.Z, { size: 13, color: 'red' });
+  const [sym, name] = ELEM[p.Z - 1];
+  f.text([4.0, 3.9], '\\mathbf{' + sym + '}\\ \\ \\text{' + name + '}', { anchor: 'e', size: 17 });
+  f.text([4.0, 3.0], 'Z = ' + p.Z, { anchor: 'e', size: 14 });
+  let y = 1.9;
+  for (let i = 0; i < 4; i++) {
+    const parts = cf.filter(q => q[1] === i + 1);
+    if (!parts.length) continue;
+    f.text([4.0, y], '\\text{' + NM[i] + ':}\\ ' + parts.map(q => q[0] + '^{' + q[2] + '}').join('\\,'), { anchor: 'e', size: 14 });
+    y -= 0.85;
+  }
+  const outer = shells.filter(s => s.length).pop().length;
+  f.text([4.0, -1.7], '\\text{külső héjon:}', { anchor: 'e', size: 14 });
+  f.text([4.0, -2.5], '\\text{' + outer + ' elektron}', { anchor: 'e', size: 14 });
+});
+</script>
+
+<h3>Miért periodikusak a kémiai tulajdonságok?</h3>
+<p>Az atom kémiai viselkedését a <strong>külső</strong> elektronok szabják meg: ezek a leglazábban kötöttek, ezek vesznek részt a kötésekben. A periódusos rendszer egy-egy <strong>sora</strong> (periódusa) akkor kezdődik, amikor egy új s alhéj kezd betöltődni, és a nemesgáznál ér véget, ahol a külső s és p alhéj ($s^2p^6$, a héliumnál $1s^2$) éppen megtelt. A sorok hossza az alhéjak kapacitásából jön: $2$ (s), $8$ (s + p), $18$ (s + d + p), $32$ (s + f + d + p). A periódusok hossza tehát $2, 8, 8, 18, 18, 32, 32$: a 3. periódusban még nincs d alhéj, mert a $3d$ csak a $4s$ után, a 4. periódusban töltődik, a $4f$ pedig csak a 6. periódusban. Egy <strong>oszlop</strong> elemei azonos külső szerkezetűek, ezért hasonlóan viselkednek:</p>
+<ul>
+<li><strong>alkálifémek</strong> (Li, Na, K …): egy s elektron egy lezárt héjrendszeren kívül. Könnyen leadják, ezért reakcióképesek, és $+1$ töltésű ionokat alkotnak;</li>
+<li><strong>halogének</strong> (F, Cl …): a lezárt szerkezethez egy elektron hiányzik, szívesen felvesznek egyet;</li>
+<li><strong>nemesgázok</strong> (He, Ne, Ar …): lezárt alhéjak, nagyon nehéz elektront kiszakítani belőlük – szinte semmivel sem lépnek reakcióba.</li>
+</ul>
+<p>Mindezt közvetlenül mutatja az első ionizációs energia a rendszám függvényében (9. ábra): a nemesgázoknál csúcs, a rákövetkező alkálifémnél mély völgy van. Ha nem volna Pauli-elv, minden elektron az $1s$ állapotba zsúfolódna, és nem volna sem periódusos rendszer, sem kémia.</p>
+
+<figure class="fig" id="f-ionizacio"><figcaption>9. ábra. Az első 20 elem első ionizációs energiája (mért értékek). A csúcsok a nemesgázoknál (lezárt alhéjak), a mély völgyek a rákövetkező alkálifémeknél vannak (egyetlen elektron egy új héjon). A szaggatott vonalak a periódusok határai.</figcaption></figure>
+<script>
+const EION = [13.60, 24.59, 5.39, 9.32, 8.30, 11.26, 14.53, 13.62, 17.42, 21.56, 5.14, 7.65, 5.99, 8.15, 10.49, 10.36, 12.97, 15.76, 4.34, 6.11];
+Fig.make('#f-ionizacio', { alt: 'Az első húsz elem ionizációs energiája a rendszám függvényében, csúcsokkal a nemesgázoknál', x: [-2.6, 22.4], y: [-3.6, 32.5], width: 560, height: 360 }, f => {
+  f.axes({ xticks: [1, 2, 3, 5, 10, 11, 15, 18, 19, 20], xtickLabelSkip: [2, 19], yticks: 5, grid: [0, 5], xlabel: 'Z', xlabelAt: 'end', ylabel: 'E_\\text{ion}\\,(\\mathrm{eV})', ylabelAt: 'end', xrange: [0, 21.3], yrange: [0, 29.5] });
+  for (const z of [2.5, 10.5, 18.5]) f.line([z, 0], [z, 27], { color: 'muted', width: 1, dash: '4 4' });
+  f.polyline(EION.map((E, i) => [i + 1, E]), { color: 'blue', width: 1.8 });
+  EION.forEach((E, i) => f.point([i + 1, E], { color: 'blue', r: 3.5 }));
+  const lab = { 2: ['He', 'n'], 10: ['Ne', 'n'], 18: ['Ar', 'n'], 3: ['Li', 's'], 11: ['Na', 'se'], 19: ['K', 's'], 1: ['H', 'e'] };
+  for (const z in lab) f.text([+z, EION[z - 1]], '\\text{' + lab[z][0] + '}', { anchor: lab[z][1], size: 13, offset: 6 });
+});
+</script>
+
+<div class="box example" data-title="A konyhasó két eleme">
+<p>Írd fel a nátrium ($Z = 11$) és a klór ($Z = 17$) alapállapotú elektronszerkezetét! Miért lesz belőlük $\mathrm{Na^+}$ és $\mathrm{Cl^-}$ ion?</p>
+<p><strong>Megoldás.</strong> Na: $1s^2\,2s^2\,2p^6\,3s^1$ – a neon lezárt szerkezete fölött egyetlen $3s$ elektron, amelyet csak $5{,}14\unit{eV}$ szakít ki (9. ábra). Cl: $1s^2\,2s^2\,2p^6\,3s^2\,3p^5$ – az argon szerkezetéhez egyetlen elektron hiányzik. A nátrium leadja a külső elektronját, a klór felveszi: mindkettő lezárt, nemesgáz-szerkezetű ion lesz, és a két ellentétes töltésű ion Coulomb-vonzása tartja össze a sókristályt.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Röntgensugárzás</h2>
+<p>Wilhelm Conrad Röntgen 1895-ben fedezte fel, hogy a nagyfeszültségű kisülési csőből láthatatlan, a papírt, a fát és az emberi testet is átható sugárzás lép ki. Ma tudjuk: ez elektromágneses sugárzás, hullámhossza $0{,}01$–$10\unit{nm}$, fotonjainak energiája tehát kb. $100\unit{eV}$-tól kb. $100\unit{keV}$-ig terjed ($hc/\lambda$).</p>
+<p>A <strong>röntgencsőben</strong> (10. ábra) az izzó katódból kilépő elektronokat $U = 20$–$150\unit{kV}$ gyorsítja a fém anód (wolfram, molibdén, réz) felé. Az anódba csapódó elektron mozgási energiája $E_\text{m} = eU$, például $30\unit{kV}$-nál $30\unit{keV}$. Ennek nagyobbik része hővé alakul – csak kb. $1\,\%$-a lesz röntgensugárzás –, ezért az anódot hűteni kell. Az anódban kétféle folyamat kelt röntgenfotont.</p>
+
+<figure class="fig" id="f-rontgencso"><figcaption>10. ábra. A röntgencső vázlata. A fűtött katódból ($K$) kilépő elektronokat a katód és az anód ($A$) közé kapcsolt $U$ nagyfeszültség gyorsítja. A katódot külön áramforrás fűti. Az elektronok a ferde anódfelületbe csapódnak; a röntgensugárzás (lila) a becsapódás helyéről, a felület felőli oldalon lép ki, és a cső ablakán át lefelé halad. A csőben vákuum van.</figcaption></figure>
+<script>
+Fig.make('#f-rontgencso', { alt: 'Röntgencső vázlata: fűtött izzókatód, ferde anód, elektronnyaláb és a felület felől kilépő röntgensugárzás', x: [-1.3, 11.6], y: [-3.9, 3.9], width: 560 }, f => {
+  f.ellipse([5.6, 0.3], 5.3, 2.0, { color: 'muted', width: 1.6 });
+  // katód: izzószál, zárt fűtőkörrel
+  f.polyline([[0.9, 1.0], [1.15, 0.8], [0.9, 0.6], [1.15, 0.4], [0.9, 0.2], [1.15, 0.0], [0.9, -0.2]], { color: 'orange', width: 2.2 });
+  f.line([0.9, 1.0], [0.9, 2.9], { width: 1.8 });
+  f.wire([[0.9, 1.0], [-0.6, 1.0], [-0.6, -2.0]]);
+  f.battery([-0.6, -2.0], [0.9, -2.0], { label: '\\text{fűtés}', labelAt: 's' });
+  f.line([0.9, -2.0], [0.9, -0.2], { width: 1.8 });
+  f.node([0.9, 1.0]);
+  f.text([0.85, 0.4], 'K', { anchor: 'w', size: 14, offset: 6, bg: true });
+  // anód: ferde felületű fémtömb; a felület balra lefelé néz
+  f.polygon([[7.0, 1.3], [7.8, -0.7], [10.0, -0.7], [10.0, 1.3]], { color: 'brown', width: 1.6, fill: 'brown', fillOpacity: 0.3 });
+  f.line([7.0, 1.3], [7.8, -0.7], { color: 'fg', width: 3.5 });
+  f.text([9.0, 0.3], 'A', { size: 14 });
+  f.line([10.0, 0.3], [11.1, 0.3], { width: 1.8 });
+  f.line([11.1, 0.3], [11.1, 2.9], { width: 1.8 });
+  // nagyfeszültség
+  f.line([0.9, 2.9], [5.4, 2.9], { width: 1.8 });
+  f.battery([6.6, 2.9], [5.4, 2.9], { label: 'U', labelAt: 'n' });
+  f.line([6.6, 2.9], [11.1, 2.9], { width: 1.8 });
+  f.text([5.4, 2.9], '-', { anchor: 'sw', size: 14, offset: 4 });
+  f.text([6.6, 2.9], '+', { anchor: 'se', size: 14, offset: 4 });
+  // elektronnyaláb: a nyilak a felületen végződnek, x = 7,0 + 0,4·(1,3 − y)
+  const face = y => 7.0 + 0.4 * (1.3 - y);
+  for (const y of [0.5, 0.75, 1.0]) f.arrow([1.5, y], [face(y), y], { color: 'blue', width: 1.6, head: 8 });
+  f.text([3.8, 1.0], 'e^-', { anchor: 'n', size: 14, color: 'blue', offset: 4 });
+  // röntgensugárzás a becsapódás helyéről, a felülettől kifelé (lefelé)
+  const src = [face(0.6), 0.6];
+  for (const a of [-140, -120, -100]) {
+    const d = Fig.V.polar(1, a);
+    photon(f, Fig.V.add(src, Fig.V.mul(d, 0.45)), Fig.V.add(src, Fig.V.mul(d, 3.6)), { lambda: 0.35, amp: 0.1, color: 'purple', width: 1.8 });
+  }
+  f.text([6.9, -3.3], '\\text{röntgensugárzás}', { anchor: 'e', size: 14, color: 'purple' });
+});
+</script>
+
+<h3>Fékezési sugárzás és a rövidhullámú határ</h3>
+<p>Ahogy az <a href="../L2/L2-modern-01-foton-atommodellek.html">L2-ben</a> láttuk, minden gyorsuló (így a fékeződő) töltés elektromágneses hullámot sugároz – ugyanígy sugároz az <a href="L3-elek-09-rezgokor-em-hullamok.html">antenna</a> rezgő elektronjaival. Az anódba csapódó elektront az atommagok elektromos mezője eltéríti és lefékezi, közben fotonokat bocsát ki: ez a <strong>fékezési sugárzás</strong>. Egy elektron több lépésben, különböző nagyságú adagokban veszíti el az energiáját, így a fotonok energiája bármekkora lehet – a fékezési sugárzás színképe <strong>folytonos</strong> (12. ábra). Van azonban egy felső határ: egy foton legfeljebb az elektron teljes mozgási energiáját viheti el, $hf_\text{max} = eU$. Ebből a legrövidebb hullámhossz:</p>
+<div class="box law" data-title="A rövidhullámú határ">
+$$\lambda_\text{min} = \frac{hc}{eU}, \qquad \lambda_\text{min}\,(\mathrm{pm}) \approx \frac{1240}{U\,(\mathrm{kV})}.$$
+<p>A határ csak a gyorsítófeszültségtől függ, az anód anyagától nem ($1\unit{pm} = 10^{-12}\unit{m}$).</p>
+</div>
+<p>A $\lambda_\text{min}$ és $U$ mérése a $h/e$ hányados egyik legpontosabb mérési módja volt – a <a href=\"L3-modern-02-kvantumfizika-alapjai.html\">fényelektromos jelenség</a> „megfordítása”: ott a foton ad energiát az elektronnak, itt az elektron a fotonnak.</p>
+
+<h3>Karakterisztikus sugárzás</h3>
+<p>Ha a becsapódó elektron energiája elég nagy, kilökhet egy elektront az anód atomjainak legbelső, K héjáról. A keletkező „lyukba” egy külsőbb héj elektronja ugrik be, és a két szint energiakülönbségét egy röntgenfoton viszi el. Az L héjról érkező elektron a $K_\alpha$, az M héjról érkező a $K_\beta$ vonalat adja (11. ábra). Ezek éles vonalak a folytonos színképen (12. ábra), és helyük az anód anyagára jellemző – innen a <strong>karakterisztikus sugárzás</strong> név. A belső elektronok a mag szinte teljes töltését érzik, ezért kötési energiájuk keV nagyságrendű, és a rendszámmal erősen nő. Henry Moseley 1913-ban ebből állapította meg a rendszám pontos sorrendjét.</p>
+
+<figure class="fig" id="f-kvonal"><figcaption>11. ábra. A karakterisztikus röntgensugárzás keletkezése (héjmodell, nem méretarányos). Egy becsapódó elektron kilökött egy elektront a K héjról; a helyén üres hely maradt (piros kör). Ide ugrik be egy elektron az L héjról ($K_\alpha$) vagy az M héjról ($K_\beta$), és a szintkülönbséget egy röntgenfoton viszi el. A $K_\beta$ foton energiája nagyobb, hullámhossza rövidebb.</figcaption></figure>
+<script>
+Fig.make('#f-kvonal', { alt: 'Héjmodell: üres hely a K héjon, ide ugrik egy elektron az L vagy az M héjról, és röntgenfoton lép ki', x: [-3.4, 6.6], y: [-3.3, 3.4], width: 440 }, f => {
+  const V = Fig.V, RS = [1.0, 1.9, 2.8], NM = ['K', 'L', 'M'];
+  RS.forEach((r, i) => {
+    f.circle([0, 0], r, { color: 'muted', width: 1.3 });
+    f.text(V.polar(r, 125), '\\text{' + NM[i] + '}', { size: 13, bg: true });
+  });
+  f.charge([0, 0], '+', {});
+  // a többi elektron
+  for (const [r, a] of [[1.0, 180], [1.9, 160], [1.9, 230], [1.9, 290], [2.8, 95], [2.8, 200], [2.8, 255]]) f.point(V.polar(r, a), { color: 'blue', r: 4.5 });
+  // üres hely a K héjon
+  const hole = [1.0, 0];
+  f.point(hole, { hollow: true, color: 'red', r: 6 });
+  // átugró elektronok
+  const eL = V.polar(1.9, 62), eM = V.polar(2.8, -58);
+  f.point(eL, { color: 'blue', r: 4.5 });
+  f.point(eM, { color: 'blue', r: 4.5 });
+  f.arrow(eL, V.add(hole, [-0.02, 0.22]), { color: 'green', width: 2, head: 8 });
+  f.arrow(eM, V.add(hole, [0.02, -0.22]), { color: 'green', width: 2, head: 8 });
+  // kilépő fotonok
+  photon(f, [1.35, 0.25], [5.2, 1.2], { lambda: 0.42, amp: 0.12, color: 'purple', width: 1.8 });
+  photon(f, [1.35, -0.25], [5.2, -1.2], { lambda: 0.34, amp: 0.12, color: 'purple', width: 1.8 });
+  f.text([5.2, 1.2], 'K_\\alpha', { anchor: 'e', size: 15, color: 'purple', offset: 6 });
+  f.text([5.2, -1.2], 'K_\\beta', { anchor: 'e', size: 15, color: 'purple', offset: 6 });
+  f.text([0.8, 2.6], '\\text{L} \\to \\text{K}', { anchor: 'e', size: 13, color: 'green' });
+  f.text([1.75, -2.75], '\\text{M} \\to \\text{K}', { anchor: 'e', size: 13, color: 'green' });
+});
+</script>
+
+<figure class="fig" id="f-rontgen"><figcaption>12. ábra. Molibdénanódos röntgencső színképe (vázlatos; az intenzitás tengelye minden feszültségnél azonos léptékű). A folytonos fékezési sugárzás a $\lambda_\text{min} = hc/(eU)$ határnál kezdődik. A molibdén K héjának kötési energiája $20{,}0\unit{keV}$, ezért a karakterisztikus $K_\alpha$ ($70{,}9\unit{pm}$) és $K_\beta$ ($63{,}2\unit{pm}$) vonal csak $U \gt 20{,}0\unit{kV}$ felett jelenik meg; helyük nem függ a feszültségtől.</figcaption></figure>
+<script>
+const KA = 70.9, KB = 63.2, KEDGE = 20.0;
+Fig.make('#f-rontgen', { alt: 'Röntgenszínkép: folytonos fékezési sugárzás a rövidhullámú határral és a molibdén K-vonalai', x: [-12, 165], y: [-0.2, 1.25], width: 560, height: 320,
+  params: { U: { min: 15, max: 35, value: 30, step: 0.5, label: 'U', unit: 'kV', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const U = p.U, lm = 1240 / U, l35 = 1240 / 35, A = 0.6 * 27 * Math.pow(l35, 3) / 4;
+  const cont = l => l <= lm ? 0 : A * (1 / lm - 1 / l) / (l * l);
+  const hK = U > KEDGE ? 0.5 * Math.pow((U - KEDGE) / 15, 1.4) : 0;
+  const line = (l, c, w) => Math.exp(-Math.pow((l - c) / w, 2));
+  const I = l => l <= lm ? 0 : cont(l) + hK * line(l, KA, 0.7) + 0.32 * hK * line(l, KB, 0.7);
+  f.axes({ xticks: 20, ytickLabels: false, yticks: false, xlabel: '\\lambda\\,(\\mathrm{pm})', xlabelAt: 'end', ylabel: 'I', ylabelAt: 'end', xrange: [0, 146], yrange: [0, 1.15] });
+  f.plot(I, { domain: [lm, 145], color: 'blue', samples: 1500 });
+  f.line([lm, 0], [lm, 0.9], { color: 'red', width: 1.4, dash: '4 3' });
+  f.text([lm, 0.9], '\\lambda_\\text{min} = ' + hu(lm, 1) + '\\unit{pm}', { anchor: 'n', size: 13, color: 'red' });
+  if (hK > 0.02) {
+    f.text([KA, cont(KA) + hK], 'K_\\alpha', { anchor: 'ne', size: 14 });
+    f.text([KB, cont(KB) + 0.32 * hK], 'K_\\beta', { anchor: 'nw', size: 14 });
+  }
+  f.text([146, 1.17], U > KEDGE ? 'eU \\gt 20{,}0\\unit{keV}:\\ \\text{van K-vonal}' : 'eU \\le 20{,}0\\unit{keV}:\\ \\text{nincs K-vonal}', { anchor: 'w', size: 13 });
+});
+</script>
+
+<div class="box example" data-title="Fogászati röntgen">
+<p>Egy röntgenkészülék $60\unit{kV}$ feszültséggel és $8\unit{mA}$ anódárammal működik. a) Mekkora a legrövidebb kibocsátott hullámhossz és a legnagyobb fotonenergia? b) Mekkora teljesítmény melegíti az anódot, ha a hatásfok $1\,\%$?</p>
+<p><strong>Megoldás.</strong> a) $\lambda_\text{min} = 1240/60\unit{pm} = 20{,}7\unit{pm}$, a legnagyobb fotonenergia $60\unit{keV}$. b) A felvett <a href="../L1/L1-elek-04-elektromos-munka-teljesitmeny.html">elektromos teljesítmény</a> $P = UI = 60\,000\unit{V}\cdot 0{,}008\unit{A} = 480\unit{W}$; ebből $4{,}8\unit{W}$ a röntgensugárzás, kb. $475\unit{W}$ hővé alakul.</p>
+</div>
+
+<p><strong>Alkalmazások.</strong> A röntgensugárzást a nagyobb rendszámú atomok (a csontok kalciuma) és a sűrűbb anyagok jobban elnyelik, ezért a csontok „árnyéka” kirajzolódik a képen; a CT sok irányból készült felvételekből számítógéppel rak össze metszetképet. Mivel a hullámhossz összemérhető az atomok távolságával ($0{,}1$–$0{,}3\unit{nm}$), a kristályokon <a href="L3-opt-02-hullamoptika.html">elhajlik</a>: így derítették ki a kristályok és a DNS szerkezetét. A karakterisztikus vonalakból az anyag elemi összetétele határozható meg.</p>
+<div class="box caution"><p>A röntgensugárzás <strong>ionizáló sugárzás</strong>: a fotonok energiája több ezerszerese a kémiai kötések energiájának, így roncsolja a sejteket és a DNS-t. Felvételt csak indokolt esetben, a lehető legkisebb dózissal készítenek; a kezelő a helyiségen kívül vagy ólomfal mögött áll, a beteg nem vizsgált testrészét ólomkötény védi.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A lézer</h2>
+<h3>Elnyelés, spontán és indukált emisszió</h3>
+<p>Egy atom $E_1$ és $E_2$ szintje között háromféle folyamat zajlik a $hf = E_2 - E_1$ energiájú fotonokkal (13. ábra):</p>
+<ul>
+<li><strong>Elnyelés</strong> (abszorpció): az $E_1$ szinten levő atom elnyeli a fotont, és $E_2$-re kerül.</li>
+<li><strong>Spontán emisszió</strong>: a gerjesztett atom magától, véletlen időpontban (átlagosan kb. $10^{-8}\unit{s}$ alatt) és véletlen irányban bocsátja ki a fotont. Így világít a gyertya, az izzó és a fénycső.</li>
+<li><strong>Indukált (stimulált) emisszió</strong>: ha egy $hf$ energiájú foton gerjesztett atom mellett halad el, „kiváltja” a kibocsátást. Az új foton az eredetinek <em>pontos másolata</em>: azonos a frekvenciája, az iránya, a fázisa és a polarizációja. Egy fotonból kettő lett.</li>
+</ul>
+
+<figure class="fig" id="f-folyamatok"><figcaption>13. ábra. A foton és a kétszintű atom háromféle kölcsönhatása: balra a folyamat előtti, jobbra az utáni állapot (pötty: az elektron melyik szinten van). Az indukált emisszióban a két foton azonos frekvenciájú, irányú és fázisú.</figcaption></figure>
+<script>
+Fig.make('#f-folyamatok', { alt: 'Elnyelés, spontán emisszió és indukált emisszió a két energiaszint között', x: [-0.2, 12.4], y: [-0.2, 10.2], width: 540 }, f => {
+  const rows = [['\\text{elnyelés}', 1, true, 0], ['\\text{spontán emisszió}', 2, false, 1], ['\\text{indukált emisszió}', 2, true, 2]];
+  rows.forEach(([title, eB, inPh, kind], i) => {
+    const b = 6.9 - 3.4 * i, y1 = b + 0.5, y2 = b + 2.0, ym = b + 1.25;
+    f.text([0, b + 2.95], title, { anchor: 'e', size: 14 });
+    for (const x0 of [3.0, 8.0]) {
+      f.line([x0, y1], [x0 + 2.0, y1], { width: 2 });
+      f.line([x0, y2], [x0 + 2.0, y2], { width: 2 });
+    }
+    f.text([3.0, y1], 'E_1', { anchor: 'w', size: 13 });
+    f.text([3.0, y2], 'E_2', { anchor: 'w', size: 13 });
+    f.point([4.0, eB === 1 ? y1 : y2], { color: 'blue', r: 5 });
+    const eA = kind === 0 ? 2 : 1;
+    f.point([9.0, eA === 1 ? y1 : y2], { color: 'blue', r: 5 });
+    f.arrow([5.6, ym], [7.3, ym], { color: 'muted', width: 2 });
+    if (inPh) photon(f, [0.5, ym], [2.3, ym], { lambda: 0.45, amp: 0.15, color: 'red', width: 2 });
+    if (kind === 1) photon(f, [10.3, b + 1.0], [11.7, b + 2.4], { lambda: 0.45, amp: 0.15, color: 'red', width: 2 });
+    if (kind === 2) {
+      photon(f, [10.2, ym + 0.35], [12.0, ym + 0.35], { lambda: 0.45, amp: 0.15, color: 'red', width: 2 });
+      photon(f, [10.2, ym - 0.35], [12.0, ym - 0.35], { lambda: 0.45, amp: 0.15, color: 'red', width: 2 });
+    }
+    if (inPh) f.text([1.4, ym + 0.2], 'hf', { anchor: 'n', size: 13, color: 'red', offset: 4 });
+  });
+});
+</script>
+
+<h3>Populációinverzió és pumpálás</h3>
+<p>Einstein 1917-ben megmutatta, hogy egy adott foton ugyanakkora valószínűséggel váltja ki egy $E_2$ szintű atom indukált emisszióját, mint amekkorával egy $E_1$ szintű atom elnyeli. Az, hogy a fény erősödik vagy gyengül, tehát azon múlik, melyik szinten van több atom. Közönséges anyagban az alsón: szobahőmérsékleten a részecskék átlagos hőmozgási energiája kb. $0{,}04\unit{eV}$ (a <a href="../L2/L2-hotan-03-kinetikus-gazelmelet.html">kinetikus gázelmélet</a> szerint egy gázrészecske átlagos mozgási energiája $\tfrac32 k_\text{B}T$, ahol $k_\text{B} = 1{,}38\cdot 10^{-23}\unit{J/K}$ a Boltzmann-állandó és $T$ a hőmérséklet kelvinben; $T = 300\unit{K}$-en ez $6{,}2\cdot 10^{-21}\unit{J} \approx 0{,}04\unit{eV}$), sokkal kisebb a látható fotonok $2$–$3\unit{eV}$-jánál, így szinte minden atom alapállapotban van. A fény ezért gyengül.</p>
+<p>Erősítéshez <strong>populációinverzió</strong> kell: a felső szinten több atom legyen, mint az alsón. Ezt külső energiaközléssel, <strong>pumpálással</strong> érik el (villanófény, gázkisülés, elektromos áram vagy egy másik lézer). Két szinttel nem megy: a pumpáló fény ugyanúgy indukált emissziót is kelt, így legfeljebb egyenlő betöltöttség érhető el. Ezért a lézerek legalább három szintet használnak:</p>
+<ul>
+<li>a pumpálás egy magas szintre viszi az atomokat, ahonnan azok gyorsan, fénykibocsátás nélkül egy <strong>metastabil</strong> szintre kerülnek;</li>
+<li>a metastabil szint élettartama hosszú (a rubinlézerben – ez volt az első lézer – kb. $3\unit{ms}$, százezerszer több a szokásosnál), ezért ott felhalmozódnak az atomok;</li>
+<li>a lézerátmenet a metastabil szintről egy alsó szintre vezet. Ha ez az alsó szint maga is gyorsan kiürül (négyszintű lézer), az inverzió könnyen fenntartható.</li>
+</ul>
+
+<figure class="fig" id="f-hene"><figcaption>14. ábra. A hélium–neon lézer energiaszintjei (az alapállapotok és a felső szintek közötti tartományt kihagytuk). A gázkisülés elektronjai a héliumatomokat a $20{,}61\unit{eV}$-os metastabil szintre gerjesztik. Ütközéskor a hélium átadja energiáját a neonnak (a neon $20{,}66\unit{eV}$-os szintje majdnem ugyanott van; a kis különbséget a hőmozgás fedezi). A lézerátmenet a neon $20{,}66$ és $18{,}70\unit{eV}$-os szintje között van; az alsó lézerszint spontán emisszióval gyorsan kiürül. A $16{,}62\unit{eV}$-os szint viszont metastabil: főleg úgy ürül ki, hogy az atom a cső falának ütközik – ezért vékony a He–Ne lézer csöve.</figcaption></figure>
+<script>
+Fig.make('#f-hene', { alt: 'A hélium–neon lézer energiaszint-sémája a pumpálással, az energiaátadással és a 632,8 nm-es lézerátmenettel', x: [-1.6, 11.0], y: [13.6, 22.0], width: 540, height: 400 }, f => {
+  const G = 14.6;    // az alapállapot helye a rajzon (megszakított tengely)
+  const lev = (x0, x1, E, lab, at) => { f.line([x0, E], [x1, E], { width: 2.2 }); if (lab) f.text([at === 'w' ? x0 : x1, E], lab, { anchor: at, size: 13 }); };
+  f.arrow([-1.2, 14.0], [-1.2, 21.8], { width: 1.5, head: 9 });
+  f.text([-1.2, 21.8], 'E', { anchor: 'e', size: 15 });
+  f.line([-1.45, 15.5], [-0.95, 15.7], { width: 1.5 }); f.line([-1.45, 15.2], [-0.95, 15.4], { width: 1.5 });
+  // hélium
+  lev(0.6, 3.0, G, '0', 'w');
+  lev(0.6, 3.0, 20.61, '20{,}61', 'w');
+  f.text([1.8, G], '\\text{He}', { anchor: 's', size: 15, offset: 8 });
+  f.arrow([1.8, G + 0.05], [1.8, 20.55], { color: 'orange', width: 2.6 });
+  f.text([1.8, 17.5], '\\text{elektron-}\\\\\\text{ütközés}', { anchor: 'e', size: 13, color: 'orange', bg: true });
+  // neon
+  lev(5.8, 8.6, G, '0', 'e');
+  lev(5.8, 8.6, 16.62, '16{,}62', 'e');
+  lev(5.8, 8.6, 18.70, '18{,}70', 'e');
+  lev(5.8, 8.6, 20.66, '20{,}66\\unit{eV}', 'e');
+  f.text([7.2, G], '\\text{Ne}', { anchor: 's', size: 15, offset: 8 });
+  f.arrow([3.1, 20.63], [5.7, 20.65], { color: 'green', width: 2, dash: '5 3' });
+  f.text([4.4, 20.66], '\\text{ütközés}', { anchor: 'n', size: 13, color: 'green', offset: 6 });
+  f.arrow([6.6, 20.62], [6.6, 18.75], { color: 'red', width: 3 });
+  f.text([6.6, 19.68], '632{,}8\\unit{nm}', { anchor: 'w', size: 14, color: 'red', bg: true, offset: 6 });
+  f.arrow([7.6, 18.66], [7.6, 16.67], { color: 'muted', width: 1.8, dash: '4 3', head: 'fit' });
+  f.arrow([7.6, 16.58], [7.6, G + 0.05], { color: 'muted', width: 1.8, dash: '4 3' });
+  f.text([7.6, 17.66], '\\text{gyors,}\\\\\\text{spontán}', { anchor: 'e', size: 13, color: 'muted', bg: true });
+  f.text([7.6, 15.6], '\\text{falütközés}', { anchor: 'e', size: 13, color: 'muted', bg: true });
+});
+</script>
+
+<h3>Az optikai rezonátor</h3>
+<p>Az erősítő közeget két tükör közé teszik (15. ábra). A tengely mentén haladó fotonok sokszor oda-vissza futnak, és minden áthaladáskor újabb indukált emissziót váltanak ki: fotonlavina indul. Az oldalra induló spontán fotonok kirepülnek, nem erősödnek. A tükrök között <a href="L3-rezg-02-hullamok-doppler.html">állóhullám</a> alakul ki – mint a két végén rögzített húron –, ezért a tükrök $d$ távolságának a félhullámhossz egész számú többszörösének kell lennie: $d = q\cdot\lambda/2$ (a $q$ egész szám). Az egyik tükör a fény egy kis részét (pl. $1\,\%$-át) átengedi: ez a kilépő lézersugár.</p>
+
+<figure class="fig" id="f-rezonator"><figcaption>15. ábra. A lézer felépítése: pumpált erősítő közeg két tükör között. A tükrök között állóhullám alakul ki (a vázlaton csak néhány félhullám; a valóságban százezrek). A tengely irányú fény erősödik, az oldalra induló spontán fotonok (szürke) kiszöknek; a részben áteresztő tükrön lép ki a lézersugár.</figcaption></figure>
+<script>
+Fig.make('#f-rezonator', { alt: 'Lézer: erősítő közeg két tükör között, állóhullám, kilépő lézersugár', x: [-1.0, 12.6], y: [-2.9, 3.0], width: 560 }, f => {
+  const L0 = 0.4, L1 = 9.4;
+  f.rect([1.2, -0.9], 7.4, 1.8, { color: 'red', width: 1.2, fill: 'red', fillOpacity: 0.1 });
+  f.text([4.9, -0.9], '\\text{erősítő közeg}', { anchor: 's', size: 13, offset: 6 });
+  f.line([L0, -1.5], [L0, 1.5], { color: 'blue', width: 5 });
+  f.line([L1, -1.5], [L1, 1.5], { color: 'blue', width: 2.5 });
+  f.text([L0, 1.5], '\\text{tükör}', { anchor: 'n', size: 13, offset: 6 });
+  f.text([L1, 1.5], '\\text{részben áteresztő}', { anchor: 'n', size: 13, offset: 6 });
+  const q = 9, A = 0.55;
+  const sw = s => f.plot(x => s * A * Math.sin(q * Math.PI * (x - L0) / (L1 - L0)), { domain: [L0, L1], color: 'red', width: 1.8, samples: 400 });
+  sw(1); sw(-1);
+  photon(f, [L1 + 0.15, 0], [12.3, 0], { lambda: 2 * (L1 - L0) / q, amp: 0.25, color: 'red', width: 2.4 });
+  f.text([11.0, 0.3], '\\text{lézersugár}', { anchor: 'n', size: 13, color: 'red', offset: 4 });
+  for (const [p, d] of [[[2.6, 0.5], 70], [[7.0, -0.3], -65], [[5.0, 0.3], 125]]) f.arrow(p, Fig.V.add(p, Fig.V.polar(1.4, d)), { color: 'muted', width: 1.6, head: 7 });
+  for (const x of [2.2, 4.9, 7.6]) f.arrow([x, 2.6], [x, 1.05], { color: 'orange', width: 1.8, head: 8 });
+  f.text([5.0, 2.1], '\\text{pumpálás}', { anchor: 'e', size: 13, color: 'orange' });
+  f.dim([L0, -1.5], [L1, -1.5], 'd = q\\cdot\\lambda/2', { offset: -0.75, bg: true });
+});
+</script>
+
+<h3>A lézerfény tulajdonságai és alkalmazásai</h3>
+<p>Mivel minden foton az erősítő közeg ugyanazon átmenetéből, indukált emisszióval származik, a lézerfény</p>
+<ul>
+<li><strong>egyszínű</strong>: nagyon keskeny hullámhossz-tartományú;</li>
+<li><strong>koherens</strong>: a hullámok fázisa rendezett, ezért jól <a href="L3-opt-02-hullamoptika.html">interferál</a>;</li>
+<li><strong>párhuzamos</strong>: a nyaláb alig széttartó (a Holdra küldve is csak néhány kilométer széles foltot ad);</li>
+<li><strong>nagy intenzitású</strong>: a teljesítmény kis felületre jut, és lencsével igen kis foltba gyűjthető.</li>
+</ul>
+<p>Alkalmazásai: vonalkódolvasó, optikai adattárolás (CD, DVD, Blu-ray), <a href="../L2/L2-opt-01-geometriai-optika.html">optikai szálas</a> adatátvitel, fémvágás és -hegesztés, szemsebészet, távolságmérés (a Föld–Hold távolságot centiméter pontossággal mérik), a gravitációs hullámokat érzékelő interferométerek.</p>
+
+<div class="box example" data-title="A hélium–neon lézer fotonjai">
+<p>a) Ellenőrizd a 14. ábra adataival a $632{,}8\unit{nm}$-es hullámhosszt! b) Hány fotont bocsát ki másodpercenként egy $1{,}0\unit{mW}$ teljesítményű He–Ne lézer?</p>
+<p><strong>Megoldás.</strong> a) $\Delta E = 20{,}66\unit{eV} - 18{,}70\unit{eV} = 1{,}96\unit{eV}$, $\lambda = 1240/1{,}96\unit{nm} = 633\unit{nm}$ ✓. b) Egy foton energiája $hc/\lambda = 1{,}986\cdot 10^{-25}\unit{J\cdot m}/(6{,}328\cdot 10^{-7}\unit{m}) = 3{,}14\cdot 10^{-19}\unit{J}$, így másodpercenként $N = 10^{-3}/(3{,}14\cdot 10^{-19}) = 3{,}2\cdot 10^{15}$ foton lép ki.</p>
+</div>
+
+<div class="box caution"><p><strong>Soha ne nézz bele lézersugárba, és ne irányítsd emberre, állatra, járműre!</strong> A szemlencse a párhuzamos nyalábot az ideghártyán (retinán) egy parányi foltba gyűjti, ahol már egy néhány milliwattos lézermutató is maradandó vakfoltot égethet. A tükröző felületről visszavert sugár is veszélyes.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li><strong>Bohr-modell:</strong> kvantumfeltétel $m_\text{e}vr = n\hbar$ és Coulomb-erő mint centripetális erő $\Rightarrow$ $r_n = n^2\cdot 0{,}0529\unit{nm}$, $v_n = 2{,}19\cdot 10^6\unit{m/s}/n$, $E_n = -13{,}6\unit{eV}/n^2$; az összenergia $E = -E_\text{m}$.</li>
+<li><strong>Színképsorozatok:</strong> $1/\lambda = R\,(1/m^2 - 1/n^2)$, $R = 1{,}097\cdot 10^7\unit{1/m}$; Lyman ($m = 1$, UV), Balmer ($m = 2$, látható), Paschen ($m = 3$, IR); sorozathatár $\lambda_\infty = m^2/R$.</li>
+<li><strong>Ionizációs energia:</strong> az alapállapotú atomból egy elektron kiszakításához szükséges legkisebb energia (hidrogén: $13{,}6\unit{eV}$).</li>
+<li><strong>Franck–Hertz-kísérlet:</strong> az áram $4{,}9\unit{V}$-onként leesik – a higany gerjesztési energiája elektronütközéssel mérve; a kisugárzott foton $253{,}7\unit{nm}$.</li>
+<li><strong>Állóhullám-kép:</strong> $2\pi r = n\lambda$ és $\lambda = h/(m_\text{e}v)$ éppen Bohr feltételét adja.</li>
+<li><strong>Kvantumszámok:</strong> $n$ (héj, energia), $l = 0 \dots n - 1$ (s, p, d, f: alak), $m = -l \dots l$ (állás), $s = \pm\tfrac12$ (spin); az elektronfelhő a megtalálási valószínűség képe.</li>
+<li><strong>Pauli-elv:</strong> nincs két elektron azonos négy kvantumszámmal; héj: $2n^2$, alhéj: $2(2l + 1)$ elektron. A periódusos rendszer sorai az alhéjak betöltődését követik; a hasonló külső szerkezet hasonló kémiai viselkedést ad.</li>
+<li><strong>Röntgencső:</strong> folytonos fékezési sugárzás $\lambda_\text{min} = hc/(eU)$ határral, rajta az anódra jellemző karakterisztikus vonalak ($K_\alpha$, $K_\beta$: belső héjra ugró elektronok).</li>
+<li><strong>Lézer:</strong> indukált emisszió (azonos frekvenciájú, irányú, fázisú foton), populációinverzió pumpálással és metastabil szinttel, optikai rezonátor $d = q\lambda/2$; egyszínű, koherens, párhuzamos, intenzív fény.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>Használd a lecke elején megadott állandókat, továbbá: $r_1 = 0{,}0529\unit{nm}$, $v_1 = 2{,}187\cdot 10^6\unit{m/s}$, $E_1 = -13{,}6\unit{eV}$, $R = 1{,}097\cdot 10^7\unit{1/m}$, $hc = 1240\unit{eV\cdot nm}$.</p>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="A harmadik pálya">
+  <p>Mekkora a hidrogénatomban a 3. Bohr-pálya sugara, az elektron sebessége és az energiája?</p>
+  <div class="check" data-answer="0.476" data-tol="1%" data-unit="\mathrm{nm}" data-label="r_3 ="></div>
+  <div class="check" data-answer="729000" data-tol="1%" data-unit="\mathrm{m/s}" data-label="v_3 ="></div>
+  <div class="check" data-answer="-1.51" data-tol="1%" data-unit="\mathrm{eV}" data-label="E_3 ="></div>
+  <details class="hint"><p>$r_n = n^2 r_1$, $v_n = v_1/n$, $E_n = E_1/n^2$.</p></details>
+  <details class="solution"><p>$r_3 = 9\cdot 0{,}0529\unit{nm} = 0{,}476\unit{nm}$, $v_3 = 2{,}187\cdot 10^6/3\unit{m/s} = 7{,}29\cdot 10^5\unit{m/s}$, $E_3 = -13{,}6/9\unit{eV} = -1{,}51\unit{eV}$.</p></details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="1" data-title="Mozgási energia ugrás után">
+  <p>Az elektron a hidrogénatom 3. szintjéről a 2.-ra ugrik. Hogyan változik a mozgási energiája, és mennyivel?</p>
+  <ul class="mc">
+    <li data-correct>nő</li>
+    <li data-why="Az összenergia csökken, de a mozgási energia az összenergia ellentettje: $E_\text{m} = -E$.">csökken</li>
+    <li data-why="A kisebb pályán nagyobb a sebesség: $v_n = v_1/n$.">nem változik</li>
+  </ul>
+  <div class="check" data-answer="1.89" data-tol="1%" data-unit="\mathrm{eV}" data-label="\Delta E_\text{m} ="></div>
+  <details class="hint"><p>A Bohr-modellben $E_\text{m} = -E_n = 13{,}6\unit{eV}/n^2$.</p></details>
+  <details class="solution"><p>$E_\text{m,3} = 1{,}51\unit{eV}$, $E_\text{m,2} = 3{,}40\unit{eV}$: a mozgási energia $1{,}89\unit{eV}$-tal nő. Ugyanennyi a kibocsátott foton energiája, mert közben a potenciális energia $2\cdot 1{,}89 = 3{,}78\unit{eV}$-tal csökken: $-3{,}78 + 1{,}89 = -1{,}89\unit{eV}$ az összenergia változása.</p></details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-title="A Lyman-sorozat">
+  <p>a) Mekkora a Lyman-sorozat leghosszabb hullámhosszú vonala? b) Hol van a sorozat határa? c) Mekkora energiájú foton felel meg a határnak?</p>
+  <div class="check" data-answer="121.5" data-tol="0.5%" data-unit="\mathrm{nm}" data-label="a)\ \lambda_\text{max} ="></div>
+  <div class="check" data-answer="91.2" data-tol="0.5%" data-unit="\mathrm{nm}" data-label="b)\ \lambda_\infty ="></div>
+  <div class="check" data-answer="13.6" data-tol="1%" data-unit="\mathrm{eV}" data-label="c)\ E ="></div>
+  <details class="hint"><p>A leghosszabb hullámhossz a legkisebb ugráshoz ($2 \to 1$) tartozik.</p></details>
+  <details class="solution"><p>a) $1/\lambda = R(1 - 1/4) = 0{,}75\cdot 1{,}097\cdot 10^7\unit{1/m}$, $\lambda \approx 121{,}5\unit{nm}$ (ultraibolya; a mért érték $121{,}6\unit{nm}$). b) $\lambda_\infty = 1/R = 91{,}2\unit{nm}$. c) $1240/91{,}2 = 13{,}6\unit{eV}$: éppen az ionizációs energia.</p></details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Hány vonal?">
+  <p>Hidrogénatomokat a 4. szintre gerjesztünk. a) Visszatérésük során hányféle hullámhosszú foton keletkezhet (az elektron több lépésben is lejuthat)? b) Ezek közül hány esik a látható tartományba (400–700 nm)? c) Melyik vonal esik a legközelebb a Lyman-sorozat határához, és mekkora a hullámhossza a Rydberg-képlettel számolva? (Az a) és a b) rész az <a href="../L2/L2-modern-01-foton-atommodellek.html">L2-ből</a> ismétlés.)</p>
+  <div class="check" data-answer="6" data-tol="0" data-label="a)\ \text{összesen:}"></div>
+  <div class="check" data-answer="2" data-tol="0" data-label="b)\ \text{látható:}"></div>
+  <div class="check" data-answer="97.23" data-tol="0.5%" data-unit="\mathrm{nm}" data-label="c)\ \lambda ="></div>
+  <details class="hint"><p>Minden szintpár egy vonal. Négy szintből hány pár választható ki? A c) részben: a sorozathatárhoz az a vonal van a legközelebb, amelynek fotonenergiája a legnagyobb.</p></details>
+  <details class="solution"><p>a) A lehetséges átmenetek: $4\to 3$, $4\to 2$, $4\to 1$, $3\to 2$, $3\to 1$, $2\to 1$ – összesen $6$ (négy szintből $4\cdot 3/2 = 6$ pár). Mért hullámhosszaik: $1875$, $486$, $97{,}3$, $656$, $102{,}6$, $121{,}6\unit{nm}$. b) Látható a $486\unit{nm}$-es és a $656\unit{nm}$-es: $2$ vonal (mindkettő a Balmer-sorozatból). c) A Lyman-sorozat határa ($91{,}2\unit{nm}$) a legnagyobb energiájú fotonnak felel meg; ehhez a legnagyobb ugrás, a $4 \to 1$ áll a legközelebb: $1/\lambda = R(1 - 1/16) = \tfrac{15}{16}R$, $\lambda = 16/(15\cdot 1{,}097\cdot 10^7)\unit{m} = 97{,}2\unit{nm}$.</p></details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="2" data-title="Elektron vagy foton?">
+  <p>Alapállapotú hidrogénatomokból álló gázt (atomos hidrogént) a) $12{,}5\unit{eV}$ mozgási energiájú elektronokkal bombázunk. Hányféle hullámhosszú vonal jelenik meg a gáz fényében? b) Mi történik, ha elektronok helyett $12{,}5\unit{eV}$-os fotonokkal világítjuk meg a gázt?</p>
+  <div class="check" data-answer="3" data-tol="0" data-label="a)\ \text{vonalak száma:}"></div>
+  <ul class="mc">
+    <li data-why="A foton csak egészében nyelődhet el, és nincs olyan szint, amely 12,5 eV-tal van az alapállapot fölött.">b) a gáz a 3. szintig gerjesztődik, ugyanaz a három vonal jelenik meg</li>
+    <li data-correct>b) a fotonok nem nyelődnek el, a gáz nem világít</li>
+    <li data-why="Az ionizációhoz 13,6 eV kell, a foton energiája ennél kisebb.">b) a gáz ionizálódik</li>
+  </ul>
+  <details class="hint"><p>A gerjesztési energiák: $E_n - E_1 = 13{,}6\unit{eV}(1 - 1/n^2)$. Az elektron az energiájának csak egy részét is átadhatja.</p></details>
+  <details class="solution"><p>a) $E_2 - E_1 = 10{,}2\unit{eV}$, $E_3 - E_1 = 12{,}09\unit{eV}$, $E_4 - E_1 = 12{,}75\unit{eV}$. A $12{,}5\unit{eV}$-os elektron a 2. vagy a 3. szintre gerjeszthet (a maradékot megtartja), a 4.-re nem. A 3. szintről a $3\to 2$, $3\to 1$, $2\to 1$ átmenetek lehetségesek: $3$ vonal ($656$, $102{,}6$ és $121{,}6\unit{nm}$). b) A foton csak egészében nyelődhet el; $12{,}5\unit{eV}$ egyik szintkülönbséggel sem egyezik, és kevés az ionizációhoz. A fotonok áthaladnak a gázon. (Ez ugyanaz a különbség, mint a Franck–Hertz-kísérletnél.)</p></details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="2" data-title="Franck–Hertz-mérés">
+  <p>A Franck–Hertz-kísérletben a higany gerjesztési energiája $4{,}9\unit{eV}$. a) Mekkora a gerjesztett atom által kibocsátott foton hullámhossza? b) Hány áramcsökkenést (lokális maximumot) látunk, ha a gyorsítófeszültséget $0$-tól $30\unit{V}$-ig növeljük? c) Egy másik gázzal az áramcsökkenések $16{,}7\unit{V}$-onként követik egymást. Látható-e az a foton, amelyet a gerjesztett atom az alapállapotba közvetlenül visszaugorva bocsát ki?</p>
+  <div class="check" data-answer="253" data-tol="1%" data-unit="\mathrm{nm}" data-label="a)\ \lambda ="></div>
+  <div class="check" data-answer="6" data-tol="0" data-label="b)\ \text{csökkenések:}"></div>
+  <div class="check" data-type="text" data-answer="nem|nem látható|nem, ultraibolya|nem, uv|ultraibolya|uv" data-label="c)"></div>
+  <details class="hint"><p>b) A csökkenések a $4{,}9\unit{V}$ egész számú többszöröseinél vannak.</p></details>
+  <details class="solution"><p>a) $\lambda = 1240/4{,}9\unit{nm} = 253\unit{nm}$ (ultraibolya). b) $4{,}9$; $9{,}8$; $14{,}7$; $19{,}6$; $24{,}5$; $29{,}4\unit{V}$ – a $30\unit{V}$ alatt $6$ csökkenés. c) $1240/16{,}7 = 74\unit{nm}$ – mélyen az ultraibolyában, tehát az alapállapotba vezető ugrás fénye nem látható. (A gerjesztett atom néha két lépésben, egy kisebb energiájú, akár látható fotonnal is visszatérhet: így világítanak a neonnal töltött Franck–Hertz-cső narancsszínű rétegei.)</p></details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="2" data-title="Állóhullám a második pályán">
+  <p>Hány de Broglie-hullámhossz fér el a hidrogénatom 2. Bohr-pályáján, és mekkora ez a hullámhossz? Ellenőrizd a $\lambda = h/(m_\text{e}v_2)$ képlettel!</p>
+  <div class="check" data-answer="0.665" data-tol="1%" data-unit="\mathrm{nm}" data-label="\lambda_2 ="></div>
+  <details class="hint"><p>$2\pi r_n = n\lambda_n$, és $r_2 = 4r_1$.</p></details>
+  <details class="solution"><p>A 2. pályán $n = 2$ hullámhossz fér el: $\lambda_2 = 2\pi\cdot 4r_1/2 = 4\pi\cdot 0{,}0529\unit{nm} = 0{,}665\unit{nm}$. Ellenőrzés: $v_2 = 1{,}094\cdot 10^6\unit{m/s}$, $h/(m_\text{e}v_2) = 6{,}626\cdot 10^{-34}/(9{,}109\cdot 10^{-31}\cdot 1{,}094\cdot 10^6)\unit{m} = 6{,}65\cdot 10^{-10}\unit{m}$ ✓.</p></details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="1" data-title="Hány elektron fér el?">
+  <p>A Pauli-elv alapján legfeljebb hány elektron lehet egy atomban a) az $n = 4$ héjon, b) egy d alhéjon, c) az $n = 2$, $l = 1$, $m = 0$ kvantumszámú állapotokban?</p>
+  <div class="check" data-answer="32" data-tol="0" data-label="a)"></div>
+  <div class="check" data-answer="10" data-tol="0" data-label="b)"></div>
+  <div class="check" data-answer="2" data-tol="0" data-label="c)"></div>
+  <details class="hint"><p>Héj: $2n^2$; alhéj: $2(2l + 1)$; rögzített $n$, $l$, $m$ mellett már csak a spin választható.</p></details>
+  <details class="solution"><p>a) $2\cdot 4^2 = 32$. b) $l = 2$: $2\cdot(2\cdot 2 + 1) = 10$. c) Csak a spin lehet különböző: $2$ elektron.</p></details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="2" data-title="A kálium">
+  <p>A kálium rendszáma $19$. a) Hány elektron van a legkülső héján? b) Melyik alhéjon van ez az elektron?</p>
+  <div class="check" data-answer="1" data-tol="0" data-label="a)"></div>
+  <ul class="mc">
+    <li data-why="A 3d alhéj energiája a káliumban nagyobb, mint a 4s-é, ezért a 4s töltődik előbb.">b) $3d$</li>
+    <li data-correct>b) $4s$</li>
+    <li data-why="A 3p alhéj az argonnál (Z = 18) már megtelt: 6 elektron fér el rajta.">b) $3p$</li>
+  </ul>
+  <details class="hint"><p>A betöltési sorrend: $1s, 2s, 2p, 3s, 3p, 4s, 3d$ …</p></details>
+  <details class="solution"><p>$1s^2\,2s^2\,2p^6\,3s^2\,3p^6\,4s^1$: az argon lezárt szerkezete ($18$ elektron) után a 19. elektron a $4s$ alhéjra kerül, mert az $n + l$ szabály szerint a $4s$ ($n + l = 4$) megelőzi a $3d$-t ($n + l = 5$). A külső héjon $1$ elektron van – a kálium alkálifém, mint a nátrium, és az ionizációs energiája is kicsi ($4{,}34\unit{eV}$, 9. ábra).</p></details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="2" data-title="A hidrogén színképe rácson">
+  <p>A hidrogénlámpa fényét $500$ vonal/mm-es <a href="L3-opt-02-hullamoptika.html">optikai rácsra</a> merőlegesen ejtjük. Mekkora szögben látszik az első rendben a $3 \to 2$ és a $4 \to 2$ átmenet vonala ($656{,}3$, illetve $486{,}1\unit{nm}$)?</p>
+  <div class="check" data-answer="19.16" data-tol="0.5%" data-unit="^\circ" data-label="\alpha(656{,}3\,\mathrm{nm}) ="></div>
+  <div class="check" data-answer="14.07" data-tol="0.5%" data-unit="^\circ" data-label="\alpha(486{,}1\,\mathrm{nm}) ="></div>
+  <details class="hint"><p>A rácsegyenlet első rendben $d\sin\alpha = \lambda$, ahol $d = 1/500\unit{mm} = 2\cdot 10^{-6}\unit{m}$ a rácsállandó.</p></details>
+  <details class="solution"><p>$\sin\alpha_1 = 656{,}3\cdot 10^{-9}/2\cdot 10^{-6} = 0{,}3282$, $\alpha_1 = 19{,}16^\circ$; $\sin\alpha_2 = 486{,}1\cdot 10^{-9}/2\cdot 10^{-6} = 0{,}2431$, $\alpha_2 = 14{,}07^\circ$. A vörös vonal térül el jobban. (Prizmánál fordítva, ott az ibolya.)</p></details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="2" data-title="Röntgencső">
+  <p>Egy röntgencső $50\unit{kV}$ feszültséggel és $10\unit{mA}$ anódárammal üzemel, a hatásfoka $1\,\%$. a) Mekkora a rövidhullámú határ? b) Mekkora a legnagyobb frekvencia? c) Mekkora teljesítmény alakul hővé az anódban?</p>
+  <div class="check" data-answer="24.8" data-tol="1%" data-unit="\mathrm{pm}" data-label="a)\ \lambda_\text{min} ="></div>
+  <div class="check" data-answer="1.21e19" data-tol="1%" data-unit="\mathrm{Hz}" data-label="b)\ f_\text{max} ="></div>
+  <div class="check" data-answer="495" data-tol="1%" data-unit="\mathrm{W}" data-label="c)\ P_\text{hő} ="></div>
+  <details class="hint"><p>$hf_\text{max} = eU$; a teljes felvett teljesítmény $UI$.</p></details>
+  <details class="solution"><p>a) $\lambda_\text{min} = 1240/50\unit{pm} = 24{,}8\unit{pm}$. b) $f_\text{max} = eU/h = 1{,}602\cdot 10^{-19}\cdot 5\cdot 10^4/6{,}626\cdot 10^{-34}\unit{Hz} = 1{,}21\cdot 10^{19}\unit{Hz}$ (vagy $c/\lambda_\text{min}$). c) $P = UI = 500\unit{W}$, ebből $99\,\%$, azaz $495\unit{W}$ hő.</p></details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="2" data-title="Kevés a feszültség?">
+  <p>Egy molibdénanódos röntgencsövet $15\unit{kV}$-tal üzemeltetünk (a molibdén K héjának kötési energiája $20{,}0\unit{keV}$). a) Mekkora a rövidhullámú határ? b) Megjelenik-e a színképben a $K_\alpha$ vonal ($70{,}9\unit{pm}$)?</p>
+  <div class="check" data-answer="82.7" data-tol="1%" data-unit="\mathrm{pm}" data-label="a)\ \lambda_\text{min} ="></div>
+  <ul class="mc">
+    <li data-why="A vonal helye valóban nem függ a feszültségtől, de keletkeznie sem tud: előbb egy K-elektront kellene kilökni.">b) igen, mert a vonal helye nem függ a feszültségtől</li>
+    <li data-correct>b) nem, mert a 15 keV-os elektron nem tud K-elektront kilökni</li>
+    <li data-why="A karakterisztikus vonal helye nem függ a feszültségtől; csak az számít, hogy keletkezik-e.">b) igen, de eltolódva a nagyobb hullámhosszak felé</li>
+  </ul>
+  <details class="hint"><p>Vesd össze a 12. ábrán a $15\unit{kV}$-os állást a $30\unit{kV}$-ossal!</p></details>
+  <details class="solution"><p>a) $\lambda_\text{min} = 1240/15\unit{pm} = 82{,}7\unit{pm}$. b) Nem jelenik meg. A $K_\alpha$ foton akkor keletkezik, ha előbb egy elektron a K héjról kiszakad; ehhez $20{,}0\unit{keV}$ kell, a becsapódó elektronnak csak $15\unit{keV}$-ja van. Egyébként is: a $70{,}9\unit{pm}$ rövidebb a $82{,}7\unit{pm}$-es határnál, ilyen fotont egyáltalán nem kelthet a $15\unit{keV}$-os elektron.</p></details>
+</div>
+
+<div class="exercise" data-key="13" data-difficulty="2" data-title="Zöld lézermutató">
+  <p>Egy zöld lézermutató hullámhossza $532\unit{nm}$, teljesítménye $5{,}0\unit{mW}$. a) Mekkora egy foton energiája? b) Hány fotont bocsát ki másodpercenként?</p>
+  <div class="check" data-answer="2.33" data-tol="1%" data-unit="\mathrm{eV}" data-label="a)\ E ="></div>
+  <div class="check" data-answer="1.34e16" data-tol="2%" data-unit="\mathrm{1/s}" data-label="b)\ N/t ="></div>
+  <details class="hint"><p>$E = hc/\lambda$; a teljesítmény a másodpercenként kibocsátott energia.</p></details>
+  <details class="solution"><p>a) $E = 1240/532\unit{eV} = 2{,}33\unit{eV} = 3{,}73\cdot 10^{-19}\unit{J}$. b) $N/t = P/E = 5{,}0\cdot 10^{-3}/3{,}73\cdot 10^{-19}\unit{1/s} = 1{,}34\cdot 10^{16}\unit{1/s}$.</p></details>
+</div>
+
+<div class="exercise" data-key="14" data-difficulty="3" data-title="Miért nem jó két szint?">
+  <p>Egy kétszintű atomokból álló gázt erős, $hf = E_2 - E_1$ energiájú fénnyel pumpálunk. Mi a legtöbb, amit elérhetünk?</p>
+  <ul class="mc">
+    <li data-why="Amint a felső szinten sok atom van, a pumpáló fotonok ugyanakkora valószínűséggel váltanak ki indukált emissziót, mint elnyelést.">a felső szinten több atom lesz, mint az alsón</li>
+    <li data-correct>legfeljebb egyenlő betöltöttség: a gáz átlátszóvá válik, de nem erősít</li>
+    <li data-why="A pumpálás igenis feljuttat atomokat a felső szintre; csak az alsónál többet nem.">a felső szint üres marad, mert a spontán emisszió azonnal kiüríti</li>
+  </ul>
+  <details class="hint"><p>Az elnyelés és az indukált emisszió valószínűsége egy atomra ugyanakkora.</p></details>
+  <details class="solution"><p>Ha $N_1$ atom van alul és $N_2$ felül, a pumpáló fény $N_1$-gyel, az indukált emisszió $N_2$-vel arányos ütemben dolgozik. Amíg $N_1 \gt N_2$, a fény több atomot visz fel, mint le; $N_1 = N_2$-nél a kettő kiegyenlíti egymást. Inverzió ($N_2 \gt N_1$) így nem jöhet létre, ezért kell a harmadik (metastabil) szint, amelyre a pumpálás más úton, más frekvenciával tölti az atomokat.</p></details>
+</div>
+
+<h3>Nem kötelező versenyrész</h3>
+
+<div class="exercise" data-key="15" data-difficulty="4" data-tag="klasszikus" data-title="Nagy n: a klasszikus határ">
+  <p>A klasszikus elektrodinamika szerint a keringő elektron a keringési frekvenciájával sugároz. Hasonlítsd össze a hidrogénatomban a) a $100 \to 99$ átmenetben kibocsátott foton frekvenciáját b) az elektron keringési frekvenciájával a 100. pályán! c) Mutasd meg, hogy nagy $n$-re a kettő egyenlővé válik!</p>
+  <div class="check" data-answer="6.68e9" data-tol="1.5%" data-unit="\mathrm{Hz}" data-label="a)\ f_\text{foton} ="></div>
+  <div class="check" data-answer="6.58e9" data-tol="1.5%" data-unit="\mathrm{Hz}" data-label="b)\ f_\text{kör} ="></div>
+  <details class="hint"><p>A keringési frekvencia $f_n = v_n/(2\pi r_n)$, és ez $1/n^3$-nel arányos. A c) részben használd a kis $x$-re érvényes <a href="L3-mat-04-trigonometria-kozelitesek.html">$(1 + x)^{-2} \approx 1 - 2x$ közelítést</a> az $\dfrac{1}{(n - 1)^2} = \dfrac{1}{n^2}\left(1 - \dfrac1n\right)^{-2}$ alakra.</p></details>
+  <details class="solution"><p>a) $f_\text{foton} = \dfrac{13{,}6\unit{eV}}{h}\left(\dfrac{1}{99^2} - \dfrac{1}{100^2}\right) = 3{,}288\cdot 10^{15}\unit{Hz}\cdot 2{,}030\cdot 10^{-6} = 6{,}68\cdot 10^{9}\unit{Hz}$.</p>
+  <p>b) $f_n = \dfrac{v_1/n}{2\pi n^2 r_1} = \dfrac{v_1}{2\pi r_1}\cdot\dfrac{1}{n^3} = \dfrac{6{,}58\cdot 10^{15}\unit{Hz}}{10^6} = 6{,}58\cdot 10^{9}\unit{Hz}$. A kettő $1{,}5\,\%$-on belül egyezik.</p>
+  <p>c) $\dfrac{1}{(n - 1)^2} - \dfrac{1}{n^2} = \dfrac{1}{n^2}\left[\left(1 - \dfrac1n\right)^{-2} - 1\right] \approx \dfrac{1}{n^2}\cdot\dfrac{2}{n} = \dfrac{2}{n^3}$, így $f_\text{foton} \approx \dfrac{2\cdot 13{,}6\unit{eV}}{h\,n^3}$. Másrészt $\dfrac{v_1}{2\pi r_1} = \dfrac{ke^2/\hbar}{2\pi r_1} = \dfrac{2}{h}\cdot\dfrac{ke^2}{2r_1} = \dfrac{2\cdot 13{,}6\unit{eV}}{h}$. Tehát nagy $n$-re $f_\text{foton} \to f_\text{kör}$: a kvantumelmélet a klasszikus fizikába megy át (Bohr <em>korrespondencia-elve</em>).</p></details>
+</div>
+
+<div class="exercise" data-key="16" data-difficulty="4" data-title="Visszalökődő atom">
+  <p>Egy nyugvó hidrogénatom kibocsát egy $121{,}6\unit{nm}$-es (Lyman-α) fotont. A foton lendülete $I = h/\lambda$. a) Mekkora sebességgel lökődik vissza az atom (tömege $1{,}674\cdot 10^{-27}\unit{kg}$)? b) A felszabaduló energia hányadrésze jut az atom mozgási energiájára? Indokold, miért hagyhattuk ezt eddig figyelmen kívül!</p>
+  <div class="check" data-answer="3.26" data-tol="1.5%" data-unit="\mathrm{m/s}" data-label="a)\ v ="></div>
+  <div class="check" data-answer="5.4e-9" data-tol="3%" data-label="b)\ E_\text{m}/\Delta E ="></div>
+  <details class="hint"><p>Lendületmegmaradás: az atom és a foton lendülete egyenlő nagyságú, ellentétes irányú.</p></details>
+  <details class="solution"><p>a) $Mv = h/\lambda$, így $v = \dfrac{6{,}626\cdot 10^{-34}}{1{,}216\cdot 10^{-7}\cdot 1{,}674\cdot 10^{-27}}\unit{m/s} = 3{,}26\unit{m/s}$. b) $E_\text{m} = \tfrac12 Mv^2 = 8{,}87\cdot 10^{-27}\unit{J} = 5{,}5\cdot 10^{-8}\unit{eV}$, a felszabaduló $10{,}2\unit{eV}$-nak csak $5{,}4\cdot 10^{-9}$-ed része. A foton energiája ennyivel kisebb $E_2 - E_1$-nél – ez a hullámhossz milliárdod részének megfelelő eltolódás, messze a mérhetőség határa alatt a hétköznapi spektroszkópiában.</p></details>
+</div>
+
+<div class="exercise" data-key="17" data-difficulty="4" data-title="A rezonátor módusai">
+  <p>Egy He–Ne lézer tükrei $d = 30{,}0\unit{cm}$-re vannak egymástól, a hullámhossz $632{,}8\unit{nm}$. a) Hány félhullámhossz fér el a tükrök között? b) Mennyivel tér el egymástól két szomszédos lehetséges állóhullám frekvenciája ($q$ és $q + 1$)? c) A neon vonala (a hőmozgás miatt) kb. $1{,}5\unit{GHz}$ széles frekvenciatartományban erősít. Körülbelül hány állóhullám-frekvencián (módusban) működhet egyszerre a lézer?</p>
+  <div class="check" data-answer="948000" data-tol="0.2%" data-label="a)\ q \approx"></div>
+  <div class="check" data-answer="500" data-tol="1%" data-unit="\mathrm{MHz}" data-label="b)\ \Delta f ="></div>
+  <div class="check" data-answer="3.5" data-tol="0.5" data-label="c)"></div>
+  <details class="hint"><p>$d = q\lambda/2$ és $\lambda = c/f$, így $f_q = q\cdot\dfrac{c}{2d}$.</p></details>
+  <details class="solution"><p>a) $q = 2d/\lambda = 0{,}600/6{,}328\cdot 10^{-7} = 9{,}48\cdot 10^{5}$. b) $f_q = qc/(2d)$, így $\Delta f = c/(2d) = 2{,}998\cdot 10^8/0{,}600\unit{Hz} = 500\unit{MHz}$. c) $1{,}5\unit{GHz}/500\unit{MHz} = 3$: kb. $3$ frekvencián (módusban) működhet egyszerre. Pontosabban: a sáv széleinek helyzetétől függően $3$ vagy $4$ – ha két módus éppen a sáv két szélére esik, $4$ is belefér ($0$; $0{,}5$; $1{,}0$; $1{,}5\unit{GHz}$ a sáv aljától). Rövidebb rezonátorral nagyobb a $\Delta f$, és egyetlen módus is kiválasztható.</p></details>
+</div>
+
+<div class="exercise" data-key="18" data-difficulty="4" data-title="Gyors elektronok a röntgencsőben">
+  <p>Egy röntgencső színképének rövidhullámú határa $31{,}0\unit{pm}$. a) Mekkora a gyorsítófeszültség? b) Mekkora sebességgel csapódnak az elektronok az anódba? Számolj klasszikusan és <a href="L3-modern-01-specialis-relativitas.html">relativisztikusan</a> is ($m_\text{e}c^2 = 511\unit{keV}$)! Hány százalék a klasszikus számolás hibája?</p>
+  <div class="check" data-answer="40.0" data-tol="0.5%" data-unit="\mathrm{kV}" data-label="a)\ U ="></div>
+  <div class="check" data-answer="0.374" data-tol="0.5%" data-label="b)\ v/c ="></div>
+  <details class="hint"><p>Relativisztikusan a mozgási energia $(\gamma - 1)m_\text{e}c^2 = eU$; ebből $\gamma$, majd $v/c = \sqrt{1 - 1/\gamma^2}$.</p></details>
+  <details class="solution"><p>a) $U = \dfrac{hc}{e\lambda_\text{min}} = \dfrac{1240\unit{eV\cdot nm}}{0{,}0310\unit{nm}\cdot e} = 40{,}0\unit{kV}$.</p>
+  <p>b) Klasszikusan</p>
+  $$\begin{aligned} v &amp;= \sqrt{\frac{2eU}{m_\text{e}}}\\ &amp;= \sqrt{\frac{2\cdot 1{,}602\cdot 10^{-19}\cdot 4\cdot 10^4}{9{,}109\cdot 10^{-31}}}\unit{\frac{m}{s}}\\ &amp;= 1{,}19\cdot 10^8\unit{m/s} = 0{,}396\,c. \end{aligned}$$
+  <p>Relativisztikusan $\gamma = 1 + 40/511 = 1{,}0783$, és</p>
+  $$\frac{v}{c} = \sqrt{1 - \frac{1}{1{,}0783^2}} = \sqrt{0{,}1399} = 0{,}374.$$
+  <p>A klasszikus érték $0{,}396/0{,}374 = 1{,}06$, kb. $6\,\%$-kal túl nagy. A $\lambda_\text{min} = hc/(eU)$ képlet viszont relativisztikusan is pontos, mert csak az energiamérlegen alapul.</p></details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

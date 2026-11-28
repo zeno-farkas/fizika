@@ -1,0 +1,733 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Váltakozó áramú körök</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+function hu(x, d) { return Fig.hu(x, d); }
+function huT(x, d) { return Fig.huText(x, d); }
+// 4–5. ábra: egyetlen elem a 10 V csúcsfeszültségű forráson; 50 Hz-en mindhárom elem 100 Ω-os
+const EL = {
+  U0: 10, R: 100, L: 100 / (2 * Math.PI * 50), C: 1 / (2 * Math.PI * 50 * 100),
+  X(e, f) { return e === 0 ? this.R : e === 1 ? 2 * Math.PI * f * this.L : 1 / (2 * Math.PI * f * this.C); },
+  sh(e) { return e === 0 ? 0 : e === 1 ? -Math.PI / 2 : Math.PI / 2; },   // az áram fázisa a feszültséghez képest
+  name: ['ellenállás', 'tekercs', 'kondenzátor']
+};
+// 6–8. ábra: soros RLC-kör, U = 10 V (effektív), L = 0,5 H, C = 20 µF, R csúszkával (alapállás 30 Ω)
+const RLC = {
+  L: 0.5, C: 20e-6, U: 10,
+  calc(fr, R) {
+    const w = 2 * Math.PI * fr, XL = w * this.L, XC = 1 / (w * this.C), Z = Math.hypot(R, XL - XC), I = this.U / Z;
+    return { XL, XC, Z, I, UR: R * I, UL: XL * I, UC: XC * I, phi: Math.atan2(XL - XC, R) };
+  },
+  f0() { return 1 / (2 * Math.PI * Math.sqrt(this.L * this.C)); },
+  step(m) { return [2, 5, 10, 20, 50, 100].find(s => m / s <= 4) || 200; }   // „szép” beosztás m csúcsértékhez
+};
+</script>
+</head>
+<body data-lesson="L3-elek-08-valtakozo-aram">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Három feszültség, amelyek nem adódnak össze</h2>
+<p>Kössünk sorba egy ellenállást, egy tekercset és egy kondenzátort, és kapcsoljuk őket a $230\unit{V}$-os, $50\unit{Hz}$-es hálózatra (1. ábra). Három feszültségmérővel megmérjük az egyes elemek feszültségét: $160\unit{V}$, $335\unit{V}$ és $170\unit{V}$. Az összegük $665\unit{V}$, majdnem a hálózati feszültség háromszorosa! Egyenáramnál a <a href="../L2/L2-elek-04-egyenaramu-halozatok.html">huroktörvény</a> szerint a soros elemek feszültségének összege a forrás feszültsége. Elromlott volna a huroktörvény?</p>
+
+<figure class="fig" id="f-kor"><figcaption>1. ábra. Soros RLC-kör a $230\unit{V}$-os, $50\unit{Hz}$-es hálózaton ($R = 30\unit{\Omega}$, $L = 0{,}20\unit{H}$, $C = 100\unit{\mu F}$). A feszültségmérők effektív értéket mutatnak. A három érték összege sokkal nagyobb, mint a hálózati feszültség.</figcaption></figure>
+<script>
+Fig.make('#f-kor', { x: [-2.6, 12.2], y: [-0.8, 6.3], width: 540,
+  alt: 'Ellenállás, tekercs és kondenzátor sorosan a hálózaton, mindegyikkel párhuzamosan egy feszültségmérő' }, f => {
+  const A = [1, 3], B = [4.3, 3], C = [7.6, 3], D = [10.9, 3], y = 4.9;
+  f.resistor(A, B, { label: 'R', labelAt: 's' });
+  f.inductor(B, C, { label: 'L', labelAt: 's' });
+  f.capacitor(C, D, { label: 'C', labelAt: 's' });
+  f.wire([D, [10.9, 0], [1, 0]]);
+  f.source([1, 0], A, { label: '230\\,\\mathrm{V}', labelAt: 'w' });
+  const vm = (a, b, s) => {
+    f.wire([a, [a[0], y]]); f.wire([b, [b[0], y]]);
+    f.meter([a[0], y], [b[0], y], 'V', { label: s, labelAt: 'n' });
+  };
+  vm(A, B, '160\\,\\mathrm{V}'); vm(B, C, '335\\,\\mathrm{V}'); vm(C, D, '170\\,\\mathrm{V}');
+  for (const p of [A, B, C, D, [B[0], y], [C[0], y]]) f.node(p);
+});
+</script>
+
+<p>Nem romlott el. A huroktörvény minden pillanatban érvényes, de a <em>pillanatnyi</em> feszültségekre. A három feszültség nem egyszerre éri el a csúcsát (lásd később a 7. ábrát), ezért a műszerek által mutatott effektív értékek nem adódnak össze. Ebben a leckében megtanuljuk, hogyan viselkedik váltakozó áramban az ellenállás, a tekercs és a kondenzátor, és hogyan kell „összeadni” a feszültségüket. Ehhez a <a href="L3-mat-04-trigonometria-kozelitesek.html">forgó vektorokat (fazorokat)</a> használjuk, valamint a <a href="L3-elek-07-indukcio-onindukcio.html">tekercs</a> és a kondenzátor ($Q = CU$, <a href="../L2/L2-elek-03-kondenzator.html">L2</a>; lásd még <a href="L3-elek-02-kondenzatorok-rc-kor.html">az RC-kört</a>) feszültségének kapcsolatát az árammal. A végén kiderül, hogyan hangolható a rádió, és miért kérik az áramszolgáltatók, hogy a gyárak motorjai mellé kondenzátort kössenek.</p>
+
+<div class="box note" data-title="Jelölések">
+<p>A szinuszos mennyiség pillanatnyi értéke $U(t)$, $I(t)$, csúcsértéke (amplitúdója) $U_0$, $I_0$, effektív értéke $U_\text{eff}$, $I_\text{eff}$ (mint az <a href="../L2/L2-elek-07-valtakozo-aram-transzformator.html">L2-ben</a>). A soros kör egyes elemeinek pillanatnyi feszültsége $U_R(t)$, $U_L(t)$, $U_C(t)$; idő nélkül írva ($U_R$, $U_L$, $U_C$) a feszültség effektív értékét jelenti, ahogy a műszer mutatja. Ugyanígy a forrás feszültsége $U$, a kör árama $I$ idő nélkül írva szintén effektív érték ($U = U_\text{eff}$, $I = I_\text{eff}$). A körfrekvencia $\omega = 2\pi f$, a hálózaton $\omega = 100\pi\unit{1/s} \approx 314\unit{1/s}$. A $\varphi$ fázisszög mindig azt adja meg, mennyivel <em>siet</em> a feszültség az áramhoz képest.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miért √2? A teljesítmény átlaga</h2>
+<p>Ismétlés az <a href="../L2/L2-elek-07-valtakozo-aram-transzformator.html">L2-ből</a>: a váltakozó feszültség <strong>effektív értéke</strong> annak az egyenfeszültségnek az értéke, amely ugyanazon az ellenálláson ugyanakkora átlagos teljesítményt adna. Egy $R$ ellenálláson $U(t) = U_0\sin\omega t$ mellett az áram $I(t) = I_0\sin\omega t$, a pillanatnyi teljesítmény</p>
+$$P(t) = U(t)\,I(t) = U_0 I_0\sin^2\omega t .$$
+<p>Az L2-ben a $\sin^2$ átlagát a $\sin^2 + \cos^2 = 1$ azonosságból és a két görbe eltolásából kaptuk meg. Most a <a href="L3-mat-04-trigonometria-kozelitesek.html">kétszeres szög koszinuszával</a> közvetlenül is látjuk: $\cos 2\alpha = 1 - 2\sin^2\alpha$, ezért</p>
+$$\sin^2\omega t = \frac12 - \frac12\cos 2\omega t .$$
+<p>A $\sin^2\omega t$ tehát maga is szinuszos rezgés: kétszeres körfrekvenciával, $\frac12$ amplitúdóval ingadozik az $\frac12$ érték körül (2. ábra). A $\cos 2\omega t$ egy teljes periódus alatt ugyanannyi ideig pozitív, mint negatív, és a két rész egymás tükörképe, ezért az átlaga nulla. Így</p>
+$$\overline{\sin^2\omega t} = \frac12,$$
+$$\overline P = \frac12 U_0 I_0 = \frac{U_0}{\sqrt2}\cdot\frac{I_0}{\sqrt2} = U_\text{eff}\,I_\text{eff} .$$
+
+<figure class="fig" id="f-telj"><figcaption>2. ábra. A hálózati feszültség (piros, a csúcsértékhez viszonyítva) és egy ellenállás pillanatnyi teljesítménye (lila, a legnagyobb értékhez viszonyítva, ez a pontozott vonal) két perióduson át. A teljesítmény kétszer olyan gyakran ingadozik, mint a feszültség, és sosem negatív: egy $\frac12$ amplitúdójú, kétszeres frekvenciájú szinuszos görbe, felfelé eltolva $\frac12$-del. Az átlaga ezért éppen $\frac12$ (zöld szaggatott vonal).</figcaption></figure>
+<script>
+Fig.make('#f-telj', { x: [-5.2, 47.6], y: [-1.42, 1.5], width: 560, height: 270,
+  alt: 'Szinuszos feszültség és a négyzetével arányos teljesítmény grafikonja, az átlag fele akkora, mint a csúcs' }, f => {
+  f.axes({ xticks: 5, yticks: 0.5, xlabel: 't\\,(\\mathrm{ms})', xlabelAt: 'end', xrange: [0, 41.5], yrange: [-1.2, 1.3], xtickLabels: 'bottom' });
+  f.line([0, 0.5], [40, 0.5], { color: 'green', dash: '6 4', width: 1.8 });
+  f.line([0, 1], [40, 1], { color: 'muted', dash: '2 3', width: 1.2 });
+  f.plot(t => Math.sin(2 * Math.PI * t / 20), { domain: [0, 40], color: 'red', width: 1.6, samples: 300 });
+  f.plot(t => Math.pow(Math.sin(2 * Math.PI * t / 20), 2), { domain: [0, 40], color: 'purple', width: 2.6, samples: 300 });
+  f.dim([20, 0.5], [20, 1], '\\tfrac12', { offset: 0, labelAt: 'e' });
+  f.text([5, 1.02], 'P/P_\\text{max}', { anchor: 'n', color: 'purple' });
+  f.text([35, -1.0], 'U/U_0', { anchor: 'e', color: 'red', offset: 10 });
+  f.text([40.6, 0.5], '\\overline{P}', { anchor: 'e', color: 'green' });
+});
+</script>
+
+<p>A hálózati $230\unit{V}$ effektív érték, a csúcsfeszültség $\sqrt2\cdot 230\unit{V} \approx 325\unit{V}$. Ugyanez a gondolat bármilyen alakú periodikus jelre alkalmazható: az effektív érték a négyzet átlagának gyöke, $U_\text{eff} = \sqrt{\overline{U^2}}$ (ezért nevezik négyzetes középértéknek is). Az $U_0/\sqrt2$ csak szinuszos jelre érvényes.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Milyen gyorsan változik egy szinuszos mennyiség?</h2>
+<p>A tekercs feszültsége az áram változási sebességével arányos ($L\,\Delta I/\Delta t$), a kondenzátor árama a feszültség változási sebességével ($C\,\Delta U/\Delta t$). Ki kell tehát számolnunk, milyen gyorsan változik az $I(t) = I_0\sin\omega t$ áram egy adott pillanatban. A <a href="L3-mat-02-valtozasi-sebesseg-terulet.html">pillanatnyi változási sebesség</a> az $I\text{–}t$ grafikon érintőjének meredeksége. A szinuszgörbe érintőjét azonban egy geometriai fogással kapjuk meg, ahogy a <a href="../L2/L2-rezg-01-harmonikus-rezges.html">harmonikus rezgés sebességét</a> és a <a href="../L2/L2-elek-07-valtakozo-aram-transzformator.html">generátor fluxusának változását</a> is.</p>
+<p>Egy pont forogjon egyenletesen egy $I_0$ sugarú körön $\omega$ szögsebességgel (3. ábra). A $t$ pillanatban a sugár $\alpha = \omega t$ szöget zár be a vízszintessel, a pont magassága (függőleges vetülete) éppen $I_0\sin\omega t$. A vetület ugyanúgy mozog függőlegesen, mint maga a pont, ezért a vetület változási sebessége a pont sebességének függőleges összetevője. A pont sebessége $v = \omega I_0$, érintő irányú, tehát merőleges a sugárra: a vízszintessel $\alpha + 90^\circ$ szöget zár be. A függőleges összetevője</p>
+$$v_y = \omega I_0\sin(\alpha + 90^\circ) = \omega I_0\cos\omega t .$$
+
+<figure class="fig" id="f-forgo"><figcaption>3. ábra. Balra: az $I_0$ sugarú körön $\omega$ szögsebességgel forgó pont; a sebessége $v = \omega I_0$ (kék), ennek függőleges összetevője $v_y$ (narancs). Jobbra: a pont magassága, $I = I_0\sin\alpha$ (lila), és a változási sebessége, $\omega I_0\cos\alpha$ (narancs, szaggatott, más léptékben). A változási sebesség ott a legnagyobb, ahol az áram nulla, és ott nulla, ahol az áram a csúcson van. Indítsd el a forgást!</figcaption></figure>
+<script>
+Fig.make('#f-forgo', { x: [-3.45, 6.25], y: [-2.05, 1.75], width: 580,
+  alt: 'Körön forgó pont sebességvektorral, mellette a vetület szinuszgörbéje és a változási sebesség koszinuszgörbéje',
+  params: { a: { min: 0, max: 360, value: 50, step: 5, label: '\\alpha = \\omega t', unit: '°', animate: true, speed: 45 } } }, (f, p) => {
+  const V = Fig.V, K = 0.85, c = [-2.15, 0], r = 1, w = 0.7, a = p.a * Math.PI / 180;
+  f.axes({ xscale: 1 / K, xticks: [Math.PI / 2, Math.PI, 1.5 * Math.PI, 2 * Math.PI], xtickFormat: 'pi', yticks: [], xrange: [0, 5.8], yrange: [-1.4, 1.45], xlabel: '\\alpha', xlabelAt: 'end', xtickLabels: 'bottom' });
+  f.plot(x => Math.sin(x / K), { domain: [0, 2 * Math.PI * K], color: 'purple', width: 2.2 });
+  f.plot(x => w * Math.cos(x / K), { domain: [0, 2 * Math.PI * K], color: 'orange', width: 1.8, dash: '6 4' });
+  f.line([c[0] - 1.25, 0], [c[0] + 1.25, 0], { color: 'muted', width: 1 });
+  f.circle(c, r, { color: 'muted', width: 1.4 });
+  const P = V.add(c, [r * Math.cos(a), r * Math.sin(a)]), G = [K * a, Math.sin(a)];
+  if (p.a > 0) f.arc(c, 0.28, 0, p.a, { color: 'fg', width: 1.3 });
+  if (p.a > 25) f.text(V.add(c, V.polar(0.5, Math.min(p.a, 330) / 2)), '\\alpha', { anchor: 'c', size: 14 });
+  f.line(c, P, { color: 'purple', width: 2 });
+  f.line(P, G, { color: 'muted', dash: '3 3', width: 1 });
+  f.arrow(P, V.add(P, [-w * Math.sin(a), w * Math.cos(a)]), { color: 'blue', width: 2.2, head: 'fit', label: 'v', labelAt: [-Math.sin(a) + 0.6 * Math.cos(a), Math.cos(a) + 0.6 * Math.sin(a)], at: 'end' });
+  const Py = V.add(P, [0.1, 0]);
+  if (Math.abs(Math.cos(a)) > 0.05) f.arrow(Py, V.add(Py, [0, w * Math.cos(a)]), { color: 'orange', width: 2.4, head: 'fit',
+    label: Math.abs(Math.cos(a)) > 0.3 ? 'v_y' : '', labelAt: 'e', at: 'mid' });
+  f.point(P, { color: 'purple', r: 4 });
+  f.point(G, { color: 'purple', r: 4 });
+  f.point([K * a, w * Math.cos(a)], { color: 'orange', r: 4 });
+  f.text([K * Math.PI / 2, 1], 'I', { anchor: 'n', color: 'purple' });
+  f.text([2 * Math.PI * K, w], '\\tfrac{\\Delta I}{\\Delta t}', { anchor: 'e', color: 'orange' });
+});
+</script>
+
+<div class="box law" data-title="A szinuszos mennyiség változási sebessége">
+<p>Ha $y(t) = y_0\sin(\omega t + \varphi_0)$, akkor a pillanatnyi változási sebessége ($\Delta t \to 0$)</p>
+$$\begin{aligned} \frac{\Delta y}{\Delta t} &amp;= \omega y_0\cos(\omega t + \varphi_0) \\ &amp;= \omega y_0\sin\left(\omega t + \varphi_0 + \frac{\pi}{2}\right). \end{aligned}$$
+<p>A változási sebesség is szinuszos, ugyanazzal a frekvenciával, de $\omega$-szoros amplitúdóval és negyed periódussal ($90^\circ$-kal) előbb. Fazorral: a fazort $\omega$-szorosára nyújtjuk és $90^\circ$-kal előre forgatjuk.</p>
+</div>
+<p>Ellenőrizzük a jelentését. A $t = 0$ pillanatban a pont a kör jobb szélén van, és éppen fölfelé halad: az áram nulla, de a leggyorsabban nő, $\omega I_0$ sebességgel. Negyed periódus múlva a pont a kör tetején van, vízszintesen mozog: az áram a csúcson van, a változási sebessége nulla. Nagyobb frekvencián ugyanazt az $I_0$ csúcsot rövidebb idő alatt kell elérni, ezért a változási sebesség $\omega$-val arányos. (Az L4-ben ezt a deriválással írjuk fel; itt elég a forgó pont képe.)</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Ellenállás, tekercs és kondenzátor külön-külön</h2>
+<h3>Ellenállás: azonos fázis</h3>
+<p>Az ellenálláson Ohm törvénye minden pillanatban érvényes: $U_R(t) = R\,I(t)$. Ha $I(t) = I_0\sin\omega t$, akkor $U_R(t) = RI_0\sin\omega t$: a feszültség és az áram egyszerre nulla, egyszerre éri el a csúcsát. Azt mondjuk, hogy <strong>azonos fázisúak</strong>. Az $R$ nem függ a frekvenciától.</p>
+
+<h3>Tekercs: a feszültség negyed periódussal siet</h3>
+<p>Egy ideális (ellenállás nélküli) $L$ induktivitású tekercs kivezetései között az áram irányában mérve $U_L(t) = L\,\Delta I/\Delta t$ feszültség van (<a href="L3-elek-07-indukcio-onindukcio.html">önindukció</a>). Az $I(t) = I_0\sin\omega t$ áramra a változási sebesség szabálya szerint</p>
+$$U_L(t) = \omega L\,I_0\cos\omega t = \omega L\,I_0\sin\left(\omega t + \frac{\pi}{2}\right).$$
+<p>A feszültség csúcsértéke $\omega L I_0$, tehát a csúcsértékek (és az effektív értékek) hányadosa $\omega L$. Ennek ugyanúgy ohm a mértékegysége, mint egy ellenállásnak: $\unit{1/s}\cdot\unit{V\cdot s/A} = \unit{V/A}$.</p>
+<div class="box def" data-title="Induktív ellenállás">
+<p>Az ideális tekercs feszültségének és áramának hányadosa (csúcs- vagy effektív értékekkel):</p>
+$$X_L = \frac{U_L}{I} = \omega L = 2\pi f L .$$
+<p>A tekercs feszültsége $90^\circ$-kal (negyed periódussal) <strong>siet</strong> az áramához képest.</p>
+</div>
+<p>Szemléletesen: a feszültség akkor a legnagyobb, amikor az áram a leggyorsabban változik, vagyis amikor éppen nulla. A csúcsáramhoz csak negyed periódus múlva ér el. Egyenáramon ($f = 0$) az induktív ellenállás nulla, nagy frekvencián nagy: ezért halványult el az <a href="../L2/L2-elek-07-valtakozo-aram-transzformator.html">L2 kísérletében</a> a tekercses izzó, és még jobban, ha vasmagot toltunk a tekercsbe.</p>
+
+<h3>Kondenzátor: a feszültség negyed periódussal késik</h3>
+<p>A $C$ kapacitású kondenzátor egyik fegyverzetének töltése $Q = C\,U_C$, ahol $U_C$ ennek a fegyverzetnek a feszültsége a másikhoz képest. Ha az áramot e fegyverzet felé folyó irányban vesszük pozitívnak, akkor az áram a töltés változási sebessége: $I = \Delta Q/\Delta t = C\,\Delta U_C/\Delta t$. Ha $U_C(t) = U_0\sin\omega t$, akkor</p>
+$$I(t) = \omega C\,U_0\cos\omega t = \omega C\,U_0\sin\left(\omega t + \frac{\pi}{2}\right).$$
+<p>Most az áram jár elöl negyed periódussal, vagyis a feszültség késik. A csúcsértékek hányadosa $U_0/I_0 = 1/(\omega C)$; ennek is ohm a mértékegysége.</p>
+<div class="box def" data-title="Kapacitív ellenállás">
+$$X_C = \frac{U_C}{I} = \frac{1}{\omega C} = \frac{1}{2\pi f C} .$$
+<p>A kondenzátor feszültsége $90^\circ$-kal (negyed periódussal) <strong>késik</strong> az áramához képest.</p>
+</div>
+<p>Szemléletesen: a kondenzátor feszültsége akkor a legnagyobb, amikor a legtöbb töltés van rajta. Ekkor a töltés éppen megfordul, az áram nulla. Az áram akkor a legnagyobb, amikor a feszültség nullán halad át. Egyenáramon a kapacitív ellenállás végtelen (a kondenzátor nem vezet), nagy frekvencián kicsi. Nagyobb kapacitásnál minden töltéskor több töltés áramlik, ezért nagyobb az áram. Az $X_L$ és az $X_C$ közös neve <em>reaktancia</em>.</p>
+
+<p>A 4. ábrán egyetlen elemet kapcsolunk egy $U_0 = 10\unit{V}$ csúcsfeszültségű, változtatható frekvenciájú forrásra. Az elemek úgy vannak megválasztva, hogy $50\unit{Hz}$-en mindhárom $100\unit{\Omega}$-os legyen. Változtasd a frekvenciát, és figyeld, melyik elem árama változik, és hogyan!</p>
+
+<figure class="fig" id="f-elem"><figcaption>4. ábra. Egyetlen elem a $U(t) = U_0\sin\omega t$ forráson ($U_0 = 10\unit{V}$): a feszültség (piros, bal oldali skála) és az áram (kék, jobb oldali skála) két periódusra. Az elemek: $R = 100\unit{\Omega}$, $L = 0{,}318\unit{H}$, $C = 31{,}8\unit{\mu F}$. A vízszintes tengelyen az idő a periódusidő egységében áll, így a görbék alakja nem függ a frekvenciától: a frekvencia csak az áram nagyságát változtatja meg, a fázisát az elem fajtája szabja meg.</figcaption></figure>
+<script>
+Fig.make('#f-elem', { x: [-1.4, 13.1], y: [-15.8, 15.4], width: 560, height: 300, share: 'el',
+  alt: 'Feszültség és áram grafikonja ellenálláson, tekercsen vagy kondenzátoron',
+  params: { e: { min: 0, max: 2, step: 1, value: 1, label: '\\text{elem}', format: v => EL.name[Math.round(v)] },
+            f: { min: 25, max: 100, step: 5, value: 50, label: 'f', unit: 'Hz' } } }, (f, p) => {
+  const e = Math.round(p.e), X = EL.X(e, p.f), I0 = EL.U0 / X, sh = EL.sh(e), k = 50;   // 1 A ↔ 50 egység
+  f.axes({ xscale: 0.2, xticks: 0.5, yticks: 5, xlabel: 't/T', xlabelAt: 'end', ylabel: 'U\\,(\\mathrm{V})', ylabelAt: 'end', xrange: [0, 10.4], yrange: [-12, 12.6], xtickLabels: 'bottom' });
+  f.plot(x => EL.U0 * Math.sin(2 * Math.PI * x / 5), { domain: [0, 10], color: 'red', width: 2.2 });
+  f.plot(x => k * I0 * Math.sin(2 * Math.PI * x / 5 + sh), { domain: [0, 10], color: 'blue', width: 2.2 });
+  f.line([11.5, -12], [11.5, 12.6], { color: 'blue', width: 1.2 });
+  for (const [y, s] of [[5, '0{,}1'], [10, '0{,}2'], [-5, '{-}0{,}1'], [-10, '{-}0{,}2']]) {
+    f.line([11.38, y], [11.62, y], { color: 'blue', width: 1.4 });
+    f.text([11.62, y], s, { anchor: 'e', color: 'blue', size: 12, offset: 5 });
+  }
+  f.text([11.5, 13.6], 'I\\,(\\mathrm{A})', { anchor: 'c', color: 'blue' });
+  f.text([3.0, 14.2], 'U(t)', { anchor: 'c', color: 'red' });
+  f.text([5.0, 14.2], 'I(t)', { anchor: 'c', color: 'blue' });
+});
+</script>
+
+<figure class="fig" id="f-elemfazor"><figcaption>5. ábra. Ugyanez fazorokkal (a 4. ábra csúszkáival): a feszültség fazora vízszintes, az áramé ellenállásnál vele egy irányba mutat, tekercsnél $90^\circ$-kal lemarad, kondenzátornál $90^\circ$-kal előbbre jár. A fazorok $\omega$ szögsebességgel, az óramutatóval ellentétesen forognak (kis ívelt nyíl), a pillanatnyi érték a függőleges vetületük.</figcaption></figure>
+<script>
+Fig.make('#f-elemfazor', { x: [-1.4, 8.4], y: [-3.4, 3.4], width: 400, share: 'el',
+  alt: 'A feszültség és az áram fazora a kiválasztott elemen' }, (f, p) => {
+  const V = Fig.V, e = Math.round(p.e), X = EL.X(e, p.f), I0 = EL.U0 / X, sh = EL.sh(e), s = 2.6;
+  const Ue = [s, 0], Ie = V.polar(s * I0 / 0.2, sh * 180 / Math.PI);
+  f.line([-0.6, 0], [3.4, 0], { color: 'grid' }); f.line([0, -3.0], [0, 3.0], { color: 'grid' });
+  f.arrow([0, 0], Ue, { color: 'red', width: 3.4, label: 'U_0', labelAt: 'n', at: 'end' });
+  f.arrow([0, 0], Ie, { color: 'blue', width: 2, head: 'fit', label: 'I_0', labelAt: e === 0 ? 's' : 'e', at: 'end' });
+  if (e) f.rightAngle([0, 0], Ue, Ie);
+  f.arc([0, 0], 0.75, 125, 175, { color: 'fg', width: 1.3, arrow: true });
+  f.text(V.polar(1.15, 150), '\\omega', { anchor: 'c' });
+  f.text([4.2, 1.2], ['R', 'X_L', 'X_C'][e] + ' = ' + hu(X, 0) + '\\,\\Omega', { anchor: 'e' });
+  f.text([4.2, 0.2], 'I_0 = ' + hu(I0, 3) + '\\,\\mathrm{A}', { anchor: 'e' });
+  f.text([4.2, -0.8], ['\\text{azonos fázis}', '\\text{az áram késik}', '\\text{az áram siet}'][e], { anchor: 'e' });
+});
+</script>
+
+<div class="box example" data-title="Tekercs és kondenzátor a hálózaton">
+<p>a) Mekkora áram folyik egy $L = 0{,}50\unit{H}$ induktivitású ideális tekercsen, ha a $230\unit{V}$-os, $50\unit{Hz}$-es hálózatra kapcsoljuk? b) Mekkora egy $C = 10\unit{\mu F}$-os kondenzátoré? c) Hogyan változnak az áramok $100\unit{Hz}$-en?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>a) $X_L = 2\pi\cdot 50\unit{Hz}\cdot 0{,}50\unit{H} \approx 157\unit{\Omega}$, így $I = 230\unit{V}/157\unit{\Omega} \approx 1{,}46\unit{A}$.</p>
+<p>b) $X_C = \dfrac{1}{2\pi\cdot 50\cdot 10\cdot 10^{-6}}\unit{\Omega} \approx 318\unit{\Omega}$, így $I \approx 0{,}72\unit{A}$.</p>
+<p>c) Kétszeres frekvencián $X_L$ kétszeres, a tekercs árama a felére csökken ($0{,}73\unit{A}$); $X_C$ a felére csökken, a kondenzátor árama kétszeres lesz ($1{,}45\unit{A}$). A hangszórók frekvenciaváltója is így működik: a mélysugárzó elé tekercset, a magassugárzó elé kondenzátort kötnek.</p>
+</details>
+</div>
+
+<div class="box warn">
+<p>„A tekercs és a kondenzátor ellenállása is fogyaszt.” Nem: az ideális tekercs és kondenzátor korlátozza az áramot, de nem melegszik. Negyed periódusig energiát vesz fel, a következő negyedben visszaadja (lásd a teljesítményről szóló részt). Az $X_L$ és az $X_C$ ezért nem ugyanolyan ellenállás, mint az $R$: a hányados ugyanúgy ohm, de fáziseltolással jár.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A soros RLC-kör fazorábrája</h2>
+<p>Most kössük sorba a három elemet. Soros kapcsolásban mindegyiken ugyanaz az áram folyik: $I(t) = I_0\sin\omega t$. Ennek fazora a $t = 0$ pillanatban vízszintes. Az előzőek szerint a három feszültség:</p>
+$$\begin{aligned} U_R(t) &amp;= R I_0\sin\omega t, \\ U_L(t) &amp;= X_L I_0\sin\left(\omega t + \tfrac{\pi}{2}\right), \\ U_C(t) &amp;= X_C I_0\sin\left(\omega t - \tfrac{\pi}{2}\right). \end{aligned}$$
+<p>A kondenzátor feszültségének fazora azért mutat $90^\circ$-kal az áram mögé (lefelé), mert a kondenzátoron az áram siet a feszültséghez képest. A huroktörvény minden pillanatban érvényes: $U(t) = U_R(t) + U_L(t) + U_C(t)$. Ez három azonos frekvenciájú szinuszos mennyiség összege, ezért a <a href="L3-mat-04-trigonometria-kozelitesek.html">fazorok összeadásának szabálya</a> szerint maga is szinuszos, és a fazora a három fazor vektorösszege.</p>
+<p>A fazorábrán az $U_R$ vízszintes, az $U_L$ fölfelé, az $U_C$ lefelé mutat (6. ábra). Az utóbbi kettő egy egyenesbe esik, ezért a különbségük, $U_L - U_C$ (előjelesen) a függőleges összetevő. A teljes feszültség fazora egy derékszögű háromszög átfogója:</p>
+$$\begin{aligned} U &amp;= \sqrt{U_R^2 + (U_L - U_C)^2} \\ &amp;= I\sqrt{R^2 + (X_L - X_C)^2} . \end{aligned}$$
+<p>Mivel minden feszültség ugyanannak az áramnak a többszöröse, mindegy, hogy csúcs- vagy effektív értékekkel számolunk.</p>
+<div class="box law" data-title="A soros RLC-kör impedanciája és fázisszöge">
+$$Z = \frac{U}{I} = \sqrt{R^2 + (X_L - X_C)^2},$$
+$$\operatorname{tg}\varphi = \frac{X_L - X_C}{R},\qquad \cos\varphi = \frac{R}{Z}.$$
+<p>A $Z$ a kör <strong>impedanciája</strong> (látszólagos ellenállása), a $\varphi$ az, amennyivel a forrás feszültsége siet az áramhoz képest ($-90^\circ \le \varphi \le 90^\circ$). Ha $X_L \gt X_C$, a kör <em>induktív jellegű</em> ($\varphi \gt 0$), ha $X_L \lt X_C$, <em>kapacitív jellegű</em> ($\varphi \lt 0$).</p>
+</div>
+<p>Az $R$, az $X_L - X_C$ és a $Z$ ugyanilyen derékszögű háromszöget alkot (az impedanciaháromszög): a feszültségek háromszögének $I$-ed része. Ha valamelyik elem hiányzik (a helyén vezeték van), annak a tagnak a helyére nullát írunk: soros RL-körben $X_C = 0$, így $Z = \sqrt{R^2 + X_L^2}$; soros RC-körben $X_L = 0$, így $Z = \sqrt{R^2 + X_C^2}$. Vigyázat: a hiányzó kondenzátor $X_C = 0$-t jelent, nem $C = 0$-t! A vezeték olyan, mint egy nagyon nagy kapacitású kondenzátor, amelyen nem esik feszültség; a $C = 0$ szakadás volna ($X_C$ végtelen).</p>
+<p>A 6–8. ábrán egy $U = 10\unit{V}$ effektív feszültségű, változtatható frekvenciájú forrásra kapcsolt soros RLC-kört vizsgálunk; az ellenállás is állítható. Figyeld meg, hogy az $U_L$ vagy az $U_C$ nagyobb is lehet, mint a forrás $10\unit{V}$-ja!</p>
+
+<figure class="fig" id="f-fazor"><figcaption>6. ábra. A soros RLC-kör fazorábrája ($U = 10\unit{V}$, $L = 0{,}50\unit{H}$, $C = 20\unit{\mu F}$, az $R$ állítható), effektív értékekkel. Az áram fazora (vékony kék, más léptékben) vízszintes. Zöld: $U_R$, narancs: $U_L$, türkiz: $U_C$, lila: $U_L - U_C$, piros: a forrás $U$ feszültsége, a három vektorösszege. A szaggatott vonalak a téglalap-szerkesztést mutatják. A lépték állásonként úgy igazodik, hogy a leghosszabb fazor kiférjen; a piros $U$ mindig $10\unit{V}$. A gombbal a rezonanciafrekvenciára ugorhatsz.</figcaption></figure>
+<script>
+Fig.make('#f-fazor', { x: [-8.8, 12.6], y: [-12.6, 12.8], width: 460, share: 'rlc',
+  alt: 'A soros RLC-kör feszültségeinek fazorai a frekvencia és az ellenállás függvényében',
+  params: { f: { min: 20, max: 150, step: 0.5, value: 35, label: 'f', unit: 'Hz', format: v => huT(v, 1) },
+            R: { min: 20, max: 300, step: 10, value: 30, label: 'R', unit: 'Ω' } },
+  buttons: [{ label: 'Rezonancia', onClick: p => { p.f = Math.round(RLC.f0() * 10) / 10; } }] }, (f, p) => {
+  const c = RLC.calc(p.f, p.R), k = 10.5 / Math.max(RLC.U, c.UL, c.UC), O = [0, 0];
+  const X = (c.UL - c.UC) * k, UR = c.UR * k, Ut = [UR, X], deg = c.phi * 180 / Math.PI;
+  f.line([0, -11.4], [0, 11.6], { color: 'grid' });
+  f.arrow(O, [11.8, 0], { color: 'blue', width: 1.3, label: 'I', labelAt: 's', at: 'end' });
+  if (Math.abs(X) > 0.2) {
+    f.line([UR, 0], Ut, { color: 'muted', dash: '4 3', width: 1.2 });
+    f.line([0, X], Ut, { color: 'muted', dash: '4 3', width: 1.2 });
+  }
+  f.arrow(O, [0, c.UL * k], { color: 'orange', width: 3, head: 'fit', label: 'U_L', labelAt: 'e', at: 'end' });
+  f.arrow(O, [0, -c.UC * k], { color: 'teal', width: 3, head: 'fit', label: 'U_C', labelAt: 'e', at: 'end' });
+  if (Math.abs(X) > 0.6) f.arrow([-0.45, 0], [-0.45, X], { color: 'purple', width: 2, head: 'fit', label: 'U_L - U_C', labelAt: 'w', at: 'end' });
+  f.arrow(O, [UR, 0], { color: 'green', width: 3, head: 'fit', label: 'U_R', labelAt: X > 0 ? 's' : 'n', at: 'end' });
+  f.arrow(O, Ut, { color: 'red', width: 3.2, head: 'fit', label: 'U', labelAt: X >= 0 ? 'ne' : 'se', at: 'end' });
+  const ra = Math.min(2.4, 0.6 * Math.hypot(UR, X));
+  if (Math.abs(deg) > 4) f.arc(O, ra, 0, deg, { color: 'fg', width: 1.4 });
+  if (Math.abs(deg) > 14) f.text(Fig.V.polar(ra + 0.9, deg / 2), '\\varphi', { anchor: 'c', bg: true });
+  const lines = [
+    'X_L = ' + hu(c.XL, 0) + '\\,\\Omega',
+    'X_C = ' + hu(c.XC, 0) + '\\,\\Omega',
+    'Z = ' + hu(c.Z, 0) + '\\,\\Omega',
+    'I = ' + hu(c.I * 1000, 1) + '\\,\\mathrm{mA}',
+    '\\varphi = ' + hu(deg, 0) + '^\\circ',
+    'U_R = ' + hu(c.UR, 1) + '\\,\\mathrm{V}',
+    'U_L = ' + hu(c.UL, 1) + '\\,\\mathrm{V}',
+    'U_C = ' + hu(c.UC, 1) + '\\,\\mathrm{V}'];
+  lines.forEach((s, i) => f.text([-8.5, 11.4 - 2.1 * i], s, { anchor: 'e' }));
+  const kind = Math.abs(deg) < 1 ? '\\text{rezonancia}' : deg > 0 ? '\\text{induktív jellegű}' : '\\text{kapacitív jellegű}';
+  f.text([-8.5, -10.6], kind, { anchor: 'e' });
+});
+</script>
+
+<figure class="fig" id="f-ido"><figcaption>7. ábra. Ugyanez időben (a 6. ábra csúszkáival), két periódusra: az elemek pillanatnyi feszültsége vékony vonallal (zöld: $U_R$, narancs: $U_L$, türkiz: $U_C$), az összegük, a forrás $U$ feszültsége vastag piros vonallal. A csúcsok időben eltolva jönnek: az $U_L$ és az $U_C$ mindig ellentétes előjelű. A szaggatott függőleges vonal egy $t_1$ pillanat; a jobb oldalon a pillanatnyi értékek (kerekítve): a három elem feszültségének összege éppen $U(t_1)$.</figcaption></figure>
+<script>
+Fig.make('#f-ido', { x: [-2.0, 15.0], y: [-6.9, 6.9], width: 560, height: 290, share: 'rlc',
+  alt: 'Az ellenállás, a tekercs és a kondenzátor pillanatnyi feszültsége és ezek összege két perióduson át' }, (f, p) => {
+  const c = RLC.calc(p.f, p.R), A = Math.SQRT2, m = A * Math.max(RLC.U, c.UL, c.UC), ky = 5 / m, w = x => 2 * Math.PI * x / 5;
+  const u = [x => A * c.UR * Math.sin(w(x)), x => A * c.UL * Math.cos(w(x)), x => -A * c.UC * Math.cos(w(x)), x => A * RLC.U * Math.sin(w(x) + c.phi)];
+  f.axes({ xscale: 0.2, xticks: 0.5, yscale: 1 / ky, yticks: RLC.step(m), xlabel: 't/T', xlabelAt: 'end', ylabel: 'U\\,(\\mathrm{V})', ylabelAt: 'end', xrange: [0, 10.5], yrange: [-5.6, 5.7], xtickLabels: 'bottom' });
+  const col = ['green', 'orange', 'teal', 'red'], nm = ['U_R', 'U_L', 'U_C', 'U'];
+  u.forEach((g, i) => f.plot(x => ky * g(x), { domain: [0, 10], color: col[i], width: i === 3 ? 2.8 : 1.5, samples: 240 }));
+  const x1 = 1.75;
+  f.line([x1, -5.4], [x1, 5.4], { color: 'muted', dash: '4 3', width: 1.2 });
+  f.text([x1, 5.4], 't_1', { anchor: 'n' });
+  u.forEach((g, i) => {
+    f.point([x1, ky * g(x1)], { color: col[i], r: i === 3 ? 4.5 : 3.5 });
+    f.text([11.2, 5.3 - 1.25 * i - (i === 3 ? 0.4 : 0)], nm[i] + ' = ' + hu(g(x1), 1) + '\\,\\mathrm{V}', { anchor: 'e', color: col[i] });
+  });
+  f.line([11.3, 1.95], [14.6, 1.95], { color: 'muted', width: 1 });
+});
+</script>
+
+<figure class="fig" id="f-rezg"><figcaption>8. ábra. A kör árama a frekvencia függvényében (rezonanciagörbe) a beállított ellenállással (piros), és összehasonlításul $R = 150\unit{\Omega}$-mal (szürke). A kék pont a 6. ábrán beállított frekvencia. Az áram az $f_0$ rezonanciafrekvencián a legnagyobb, ott $Z = R$. Kisebb ellenállásnál a csúcs magasabb és élesebb.</figcaption></figure>
+<script>
+Fig.make('#f-rezg', { x: [-2.4, 17.4], y: [-1.3, 6.5], width: 460, height: 250, share: 'rlc',
+  alt: 'Rezonanciagörbe: az áram a frekvencia függvényében a beállított és egy nagyobb ellenállásnál' }, (f, p) => {
+  f.axes({ xscale: 10, yscale: 100, xticks: 20, yticks: 100, xlabel: 'f\\,(\\mathrm{Hz})', ylabel: 'I\\,(\\mathrm{mA})', ylabelAt: 'end', xrange: [0, 16.4], yrange: [0, 5.5] });
+  const f0 = RLC.f0(), Ipk = 10 * RLC.U / p.R;   // ábra-egységben (1 egység = 100 mA)
+  f.line([f0 / 10, 0], [f0 / 10, Ipk], { color: 'muted', dash: '4 3', width: 1.2 });
+  f.text([f0 / 10, 0], 'f_0', { anchor: 's', offset: 6 });
+  f.plot(x => RLC.calc(10 * x, 150).I * 10, { domain: [0.3, 15.5], color: 'gray', width: 1.8, samples: 300 });
+  f.plot(x => RLC.calc(10 * x, p.R).I * 10, { domain: [0.3, 15.5], color: 'red', width: 2.4, samples: 400 });
+  f.text([11.2, 4.7], 'R = ' + hu(p.R, 0) + '\\,\\Omega', { anchor: 'e', color: 'red' });
+  f.text([11.2, 3.7], 'R = 150\\,\\Omega', { anchor: 'e', color: 'gray' });
+  f.point([p.f / 10, RLC.calc(p.f, p.R).I * 10], { color: 'blue', r: 5 });
+});
+</script>
+
+<div class="box method" data-title="Soros váltakozó áramú kör számolása">
+<ol>
+<li>Számold ki a reaktanciákat: $X_L = \omega L$, $X_C = 1/(\omega C)$ (a frekvenciát $\omega = 2\pi f$-re váltva).</li>
+<li>Impedancia: $Z = \sqrt{R^2 + (X_L - X_C)^2}$; az áram $I = U/Z$ (effektív értékekkel).</li>
+<li>Az elemek feszültsége: $U_R = IR$, $U_L = IX_L$, $U_C = IX_C$. Ellenőrzés: $U_R^2 + (U_L - U_C)^2 = U^2$, és <em>nem</em> $U_R + U_L + U_C = U$.</li>
+<li>Fázis: $\operatorname{tg}\varphi = (X_L - X_C)/R$; az előjel mondja meg, induktív vagy kapacitív jellegű-e a kör.</li>
+<li>Ha mért feszültségekből kell visszafelé számolni, rajzold fel a fazorábrát, és használd a Pitagorasz-tételt.</li>
+</ol>
+</div>
+
+<div class="box example" data-title="A bevezető kör kiszámítva">
+<p>Számoljuk ki az 1. ábra körét: $R = 30\unit{\Omega}$, $L = 0{,}20\unit{H}$, $C = 100\unit{\mu F}$, $U = 230\unit{V}$, $f = 50\unit{Hz}$. Mekkora az áram, a három feszültség és a fázisszög?</p>
+<details class="solution"><summary>Megoldás</summary>
+$$\begin{aligned} X_L &amp;= 314{,}2\cdot 0{,}20\unit{\Omega} \approx 62{,}8\unit{\Omega},\\ X_C &amp;= \frac{1}{314{,}2\cdot 10^{-4}}\unit{\Omega} \approx 31{,}8\unit{\Omega},\\ X_L - X_C &amp;\approx 31{,}0\unit{\Omega},\\ Z &amp;= \sqrt{30^2 + 31{,}0^2}\unit{\Omega} \approx 43{,}1\unit{\Omega},\\ I &amp;= \frac{230\unit{V}}{43{,}1\unit{\Omega}} \approx 5{,}33\unit{A}. \end{aligned}$$
+<p>A feszültségek: $U_R = 5{,}33\cdot 30\unit{V} \approx 160\unit{V}$, $U_L \approx 335\unit{V}$, $U_C \approx 170\unit{V}$ – éppen a műszerek értékei. Ellenőrzés: $\sqrt{160^2 + (335 - 170)^2}\unit{V} \approx 230\unit{V}$. ✓ A fázisszög $\operatorname{tg}\varphi = 31{,}0/30$, $\varphi \approx 46^\circ$: a kör induktív jellegű, a feszültség siet az áramhoz képest. A tekercs és a kondenzátor feszültsége ellentétes fázisú (fél periódussal, $180^\circ$-kal eltolt): amikor az egyik a pozitív csúcsán van, a másik a negatívon. Ezért nagyrészt kioltják egymást, és csak a különbségük, $165\unit{V}$ marad meg (7. ábra).</p>
+</details>
+</div>
+
+<div class="box warn">
+<p>Két gyakori hiba: a) az effektív feszültségeket egyszerűen összeadni ($U = U_R + U_L + U_C$) – a fazorokat kell vektorként összeadni; b) az impedanciát $Z = R + X_L + X_C$ vagy $Z = \sqrt{R^2 + X_L^2 + X_C^2}$ alakban írni. Az $X_L$ és az $X_C$ ellentétes irányú fazort ad, ezért a <em>különbségük</em> szerepel.</p>
+</div>
+<p>Hasonlóképpen kezelhető a párhuzamos kapcsolás is: ott a feszültség közös (az ő fazora a vízszintes), és az ágak <em>áramainak</em> fazorait adjuk össze. A tekercs ágának árama $90^\circ$-kal késik, a kondenzátoré $90^\circ$-kal siet a közös feszültséghez képest. Az L4-ben a fazorokat komplex számokkal írjuk le (<a href="../L4/L4-elek-07-valtoaram-komplex.html">komplex impedancia</a>); ezzel bonyolult hálózatok is gépiesen számolhatók.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Rezonancia, a rádió hangolása</h2>
+<p>A 8. ábrán az áram egy bizonyos frekvencián a legnagyobb. Ott a legkisebb a $Z$ impedancia, vagyis $X_L = X_C$. Ekkor az $U_L$ és az $U_C$ fazora egyenlő hosszú és ellentétes, minden pillanatban kioltják egymást, a forrás feszültsége teljes egészében az ellenállásra jut.</p>
+<div class="box law" data-title="Rezonancia a soros RLC-körben">
+<p>A rezonancia feltétele $X_L = X_C$, azaz $\omega_0 L = \dfrac{1}{\omega_0 C}$:</p>
+$$\omega_0 = \frac{1}{\sqrt{LC}},\qquad f_0 = \frac{1}{2\pi\sqrt{LC}} .$$
+<p>Rezonanciában $Z = R$ (a legkisebb), $I = U/R$ (a legnagyobb), $\varphi = 0$. A tekercs és a kondenzátor feszültsége egyenlő:</p>
+$$U_L = U_C = I\,\omega_0 L = \frac{U}{R}\sqrt{\frac{L}{C}} ,$$
+<p>ami sokszorosa lehet a forrás feszültségének, ha $R \ll \sqrt{L/C}$.</p>
+</div>
+<p>Az $f_0$ alatt az $X_C$ a nagyobb, a kör kapacitív jellegű; fölötte az $X_L$, a kör induktív jellegű. A 6. ábra körében</p>
+$$\begin{aligned} f_0 &amp;= \frac{1}{2\pi\sqrt{0{,}50\cdot 20\cdot 10^{-6}}}\unit{Hz} \\ &amp;\approx 50{,}3\unit{Hz}, \end{aligned}$$
+<p>és $\sqrt{L/C} = 158\unit{\Omega}$. Az alapállású $R = 30\unit{\Omega}$-mal rezonanciában $U_L = U_C \approx 52{,}7\unit{V}$, több mint ötszöröse a forrás $10\unit{V}$-jának (próbáld ki a gombbal!). $R = 150\unit{\Omega}$-nál viszont csak $10{,}5\unit{V}$, alig több a forrásénál, és a rezonanciagörbe is lapos.</p>
+<p>Ez ugyanaz a jelenség, mint a <a href="L3-rezg-01-rezgesek-dinamikaja.html">mechanikai kényszerrezgés rezonanciája</a>. Ott rezonanciában a rugóerő éppen a tehetetlenséget egyensúlyozta ki, a külső erőnek csak a közegellenállást kellett legyőznie, és a kitérés sokszorosa lett a statikus kitérésnek. Itt a tekercs és a kondenzátor feszültsége egyensúlyozza ki egymást, a forrásnak csak az ellenálláson eső feszültséget kell fedeznie. Az energia eközben a kondenzátor és a tekercs között ingázik. A rezonancia frekvenciája egyezik a magára hagyott LC-rezgőkör sajátfrekvenciájával, a <a href="../L2/L2-elek-08-rezgokor-em-hullamok.html">Thomson-képlettel</a> ($T_0 = 2\pi\sqrt{LC}$); ennek levezetése a <a href="L3-elek-09-rezgokor-em-hullamok.html">rezgőkörről szóló következő leckében</a> jön.</p>
+
+<h3>A rádió hangolása</h3>
+<p>Az antennában egyszerre az összes környező adó frekvenciája kelt gyenge váltakozó feszültséget. A vevő bemenetén egy LC-kör van, amelynek kapacitása változtatható (régen forgókondenzátorral, ma elektronikusan). Az a frekvencia, amelyre a kör rezonál, nagy áramot és a kondenzátoron nagy feszültséget hoz létre; a többi alig. Minél kisebb a kör ellenállása, annál élesebb a rezonanciagörbe, annál jobban elválik egymástól két szomszédos adó.</p>
+
+<div class="box example" data-title="Középhullámú vevő">
+<p>A középhullámú sáv kb. $540\unit{kHz}$-től $1600\unit{kHz}$-ig tart. Egy vevő hangolókörében a tekercs induktivitása $L = 250\unit{\mu H}$. Milyen tartományban kell változtatni a kondenzátor kapacitását?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>$f_0 = 1/(2\pi\sqrt{LC})$-ből $C = \dfrac{1}{4\pi^2 f_0^2 L}$.</p>
+$$\begin{aligned} C_{540} &amp;= \frac{1}{4\pi^2\cdot (5{,}4\cdot 10^5)^2\cdot 2{,}5\cdot 10^{-4}}\unit{F}\\ &amp;\approx 3{,}47\cdot 10^{-10}\unit{F} = 347\unit{pF},\\ C_{1600} &amp;\approx 39{,}6\unit{pF}. \end{aligned}$$
+<p>A frekvencia kb. háromszorosára nő, ehhez a kapacitásnak kb. kilencedére kell csökkennie, hiszen $f_0 \sim 1/\sqrt{C}$. Egy forgókondenzátor kb. $40$ és $350\unit{pF}$ között állítható.</p>
+</details>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Hatásos és meddő teljesítmény</h2>
+<p>Ha a feszültség és az áram között $\varphi$ fáziskülönbség van, a pillanatnyi teljesítmény $P(t) = U(t)\,I(t)$ időnként negatív: ilyenkor a kör energiát ad vissza a forrásnak. Mennyi az átlag? Legyen $I(t) = I_0\sin\omega t$ és $U(t) = U_0\sin(\omega t + \varphi)$. Az <a href="L3-mat-04-trigonometria-kozelitesek.html">addíciós tétel</a> szerint $\sin(\omega t + \varphi) = \sin\omega t\cos\varphi + \cos\omega t\sin\varphi$, így</p>
+$$\begin{aligned} P(t) = {} &amp; U_0 I_0\cos\varphi\,\sin^2\omega t \\ &amp; + U_0 I_0\sin\varphi\,\sin\omega t\cos\omega t . \end{aligned}$$
+<p>Az első tag átlaga $\frac12 U_0I_0\cos\varphi$, hiszen $\overline{\sin^2\omega t} = \frac12$. A második tagban $\sin\omega t\cos\omega t = \frac12\sin 2\omega t$, ennek átlaga nulla. Tehát</p>
+<div class="box law" data-title="Hatásos teljesítmény">
+$$P = \overline{P(t)} = \frac12 U_0 I_0\cos\varphi = U_\text{eff}\,I_\text{eff}\cos\varphi .$$
+<p>A $\cos\varphi$ a <strong>teljesítménytényező</strong>. Ellenállásnál $\cos\varphi = 1$; ideális tekercsnél és kondenzátornál $\varphi = \pm 90^\circ$, $\cos\varphi = 0$: átlagosan nem vesznek fel energiát.</p>
+</div>
+
+<figure class="fig" id="f-pfi"><figcaption>9. ábra. A feszültség (piros), az áram (kék) és a pillanatnyi teljesítmény (lila, kitöltve) két perióduson át, $\varphi$ fáziskülönbségnél; a feszültség és az áram a saját csúcsértékéhez ($U_0$, illetve $I_0$), a teljesítmény az $U_0I_0$ szorzathoz viszonyítva. A zöld szaggatott vonal az átlagos teljesítmény. A tengely alatti lila területek alatt a kör energiát ad vissza a forrásnak. $\varphi = \pm 90^\circ$-nál a pozitív és a negatív területek egyenlők.</figcaption></figure>
+<script>
+Fig.make('#f-pfi', { x: [-1.3, 12.3], y: [-1.7, 1.62], width: 560, height: 290,
+  alt: 'Feszültség, áram és pillanatnyi teljesítmény grafikonja változtatható fáziskülönbségnél',
+  params: { ph: { min: -90, max: 90, step: 15, value: 45, label: '\\varphi', unit: '°', format: v => huT(v, 0) } } }, (f, p) => {
+  const ph = p.ph * Math.PI / 180, s = x => 2 * Math.PI * x / 5, P = x => Math.sin(s(x) + ph) * Math.sin(s(x));
+  f.axes({ xscale: 0.2, xticks: 0.5, yticks: 0.5, xlabel: 't/T', xlabelAt: 'end', xrange: [0, 10.5], yrange: [-1.25, 1.3], xtickLabels: 'bottom' });
+  const pts = [[0, 0]];
+  for (let i = 0; i <= 240; i++) { const x = 10 * i / 240; pts.push([x, P(x)]); }
+  pts.push([10, 0]);
+  f.polygon(pts, { color: 'none', fill: 'purple', fillOpacity: 0.16 });
+  f.plot(x => Math.sin(s(x) + ph), { domain: [0, 10], color: 'red', width: 1.5 });
+  f.plot(x => Math.sin(s(x)), { domain: [0, 10], color: 'blue', width: 1.5 });
+  f.plot(P, { domain: [0, 10], color: 'purple', width: 2.6, samples: 300 });
+  const avg = 0.5 * Math.cos(ph);
+  f.line([0, avg], [10, avg], { color: 'green', dash: '6 4', width: 1.8 });
+  f.text([0.6, 1.47], 'U', { anchor: 'c', color: 'red' });
+  f.text([1.4, 1.47], 'I', { anchor: 'c', color: 'blue' });
+  f.text([2.2, 1.47], 'P', { anchor: 'c', color: 'purple' });
+  f.text([10.2, 1.47], '\\cos\\varphi = ' + hu(Math.cos(ph), 2) + ',\\ \\ \\overline{P} = ' + hu(avg, 2) + '\\,U_0I_0', { anchor: 'w' });
+});
+</script>
+
+<p>A fazorábrán is jól látszik, mi történik. Bontsuk fel a feszültség fazorát az árammal párhuzamos $U\cos\varphi$ és rá merőleges $U\sin\varphi$ összetevőre. Soros RLC-körben az első éppen $U_R$, a második $U_L - U_C$. Csak az árammal azonos fázisú összetevő végez átlagosan munkát: $P = I\cdot U\cos\varphi = I\cdot U_R = I^2R$. Energiát tehát csak az ellenállás fogyaszt, ahogy várható. A merőleges összetevőhöz tartozó energia negyed periódusonként oda-vissza áramlik a forrás és a tekercs, illetve a kondenzátor között.</p>
+<div class="box def" data-title="Látszólagos és meddő teljesítmény">
+<p>A <strong>látszólagos teljesítmény</strong> $S = U_\text{eff} I_\text{eff}$ (mértékegysége a voltamper, $\mathrm{VA}$); a <strong>meddő teljesítmény</strong> $P_\text{m} = U_\text{eff} I_\text{eff}\sin\varphi$ (mértékegysége a var, „voltamper reaktív”). A meddő teljesítmény az oda-vissza ingázó energiaáramlás nagyságát méri, átlagosan nem végez munkát. A három kapcsolata: $S^2 = P^2 + P_\text{m}^2$. (A műszaki irodalomban a meddő teljesítmény jele $Q$; mi ezt a töltésnek tartjuk fenn.)</p>
+</div>
+<p>Miért fontos ez? A villanymotorok és a régi fénycsövek fojtótekercse induktív fogyasztók, $\cos\varphi$-jük $0{,}6$–$0{,}9$. Ugyanakkora hatásos teljesítményhez kisebb $\cos\varphi$-nél nagyobb áram kell, $I = P/(U\cos\varphi)$. A nagyobb áram a vezetékeken nagyobb $I^2R$ veszteséget okoz, és a transzformátorokat, kábeleket is nagyobbra kell méretezni, pedig a meddő energia csak ide-oda áramlik. Ezért a nagy fogyasztóknak a meddő energiáért is fizetniük kell, és a motorok mellé párhuzamosan kondenzátort kötnek: ennek siető árama kioltja a motor áramának késő összetevőjét. Ez a fázisjavítás (kompenzálás).</p>
+
+<div class="box example" data-title="Fázisjavítás kondenzátorral">
+<p>Egy motor a $230\unit{V}$-os, $50\unit{Hz}$-es hálózatból $P = 2{,}0\unit{kW}$ hatásos teljesítményt vesz fel, $\cos\varphi = 0{,}70$ mellett. a) Mekkora az áram, a látszólagos és a meddő teljesítmény? b) Mekkora kapacitású kondenzátort kell a motorral párhuzamosan kötni, hogy a hálózat felől nézve $\cos\varphi = 1$ legyen? Mekkora lesz ekkor a hálózati áram?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>a) $I = \dfrac{P}{U\cos\varphi} = \dfrac{2000}{230\cdot 0{,}70}\unit{A} \approx 12{,}4\unit{A}$, $S = UI \approx 2860\unit{VA}$. Mivel $\sin\varphi = \sqrt{1 - 0{,}70^2} \approx 0{,}714$, $P_\text{m} = UI\sin\varphi \approx 2040\unit{var}$.</p>
+<p>b) Párhuzamos kapcsolásnál a feszültség közös, az áramok fazorai adódnak össze (10. ábra). A motor áramának a feszültséggel azonos fázisú összetevője $I\cos\varphi \approx 8{,}70\unit{A}$, a $90^\circ$-kal késő összetevője $I\sin\varphi \approx 8{,}87\unit{A}$. A kondenzátor árama $90^\circ$-kal siet; ha éppen $8{,}87\unit{A}$, kioltja a késő összetevőt:</p>
+$$\begin{aligned} I_C &amp;= \omega C U = 8{,}87\unit{A}\\ \Longrightarrow\ C &amp;= \frac{8{,}87}{314{,}2\cdot 230}\unit{F} \approx 123\unit{\mu F}. \end{aligned}$$
+<p>A hálózati áram ekkor csak $8{,}70\unit{A}$, $12{,}4\unit{A}$ helyett: a vezeték vesztesége kb. a felére ($0{,}49$-szeresére) csökken, a motor ugyanúgy működik.</p>
+</details>
+<figure class="fig" id="f-komp"><figcaption>10. ábra. Fázisjavítás fazorokkal. A közös feszültség fazora (piros) vízszintes. A motor árama (kék) $\varphi \approx 45{,}6^\circ$-kal késik; a kondenzátor árama (türkiz) $90^\circ$-kal siet, és éppen a motor áramának függőleges összetevőjét oltja ki. A hálózati áram (zöld) az összegük: a feszültséggel azonos fázisú, és kisebb, mint a motor árama.</figcaption></figure>
+<script>
+Fig.make('#f-komp', { x: [-1.0, 11.6], y: [-6.9, 1.6], width: 440,
+  alt: 'Fázisjavítás fazorábrája: a motor késő áramához a kondenzátor siető árama adódik' }, f => {
+  const k = 1 / 1.5, Im = [8.696 * k, -8.871 * k];
+  f.arrow([0, 0], [Im[0], 0], { color: 'green', width: 3.4, label: 'I_\\text{h}', labelAt: 'n', at: 'mid' });
+  f.arrow([0, 0], [10.4, 0], { color: 'red', width: 1.4, label: 'U', labelAt: 'e', at: 'end' });
+  f.arrow([0, 0], Im, { color: 'blue', width: 2.6, label: 'I_\\text{motor}', labelAt: 'sw', at: 'mid' });
+  f.arrow(Im, [Im[0], 0], { color: 'teal', width: 2.6, label: 'I_C', labelAt: 'e', at: 'mid' });
+  f.angle([0, 0], [3, 0], Im, { label: '\\varphi', r: 1.6 });
+});
+</script>
+</div>
+
+<div class="box warn">
+<p>„A $P = UI$ váltakozó áramon is mindig érvényes.” Csak ellenállásra (vagy rezonanciában lévő körre). Általában az $UI$ szorzat a látszólagos teljesítmény, a hatásos teljesítmény ennek $\cos\varphi$-szerese. A villanyóra a hatásos teljesítményt méri.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A valódi transzformátor és a háromfázisú hálózat</h2>
+<h3>A transzformátor veszteségei</h3>
+<p>Az <a href="../L2/L2-elek-07-valtakozo-aram-transzformator.html">L2-ben</a> az ideális transzformátorral számoltunk. Most már azt is értjük, miért vesz fel olyan kevés energiát az üresen járó transzformátor: a primer tekercs ilyenkor egy nagy induktivitású tekercs a hálózaton. Például $L = 10\unit{H}$-nál az üresjárási áram $I = U/(\omega L) = 230/3142\unit{A} \approx 73\unit{mA}$, és mivel ez $90^\circ$-kal késik a feszültséghez képest, a hatásos teljesítmény ideális esetben nulla. A valódi transzformátor azonban melegszik. A veszteségek:</p>
+<ul>
+<li><strong>Rézveszteség:</strong> a tekercsek huzalának Joule-hője, $I^2R$; terheléskor ez a nagyobb.</li>
+<li><strong>Örvényáram-veszteség:</strong> a változó fluxus a vasmagban is feszültséget indukál, és ez <a href="L3-elek-07-indukcio-onindukcio.html">örvényáramokat</a> hajt. Ezért készül a vasmag vékony, egymástól szigetelt lemezekből.</li>
+<li><strong>Hiszterézisveszteség:</strong> a vasmagot minden periódusban kétszer át kell mágnesezni, és a <a href="L3-elek-06-magneses-mezo-forrasai.html">hiszterézis</a> miatt ez minden ciklusban hőt termel. Ezért lágyvasat (keskeny hiszterézishurkú anyagot) használnak.</li>
+<li><strong>Szórt fluxus:</strong> a primer tekercs fluxusának kis része nem halad át a szekunder tekercsen. Ez nem hőveszteség, de terheléskor csökkenti a szekunder feszültséget.</li>
+</ul>
+<p>A transzformátor jellegzetes zümmögése $100\unit{Hz}$-es, nem $50\unit{Hz}$-es. A vasmag lemezei a mágneses mezőben kissé megváltoztatják a méretüket, és ez a mező irányától független, a $B^2$-tel arányos – ugyanúgy kétszeres frekvenciával ingadozik, mint a $\sin^2$ (2. ábra).</p>
+
+<h3>Háromfázisú hálózat</h3>
+<p>Az erőművi generátorban nem egy, hanem három tekercs van, a kerület mentén egymástól $120^\circ$-ra. A forgó mágnes mindhárom tekercsben ugyanakkora, de egymáshoz képest harmad periódussal ($120^\circ$-kal) eltolt feszültséget indukál. Ez a három <em>fázis</em>. A három feszültség fazora $120^\circ$-onként áll (11. ábra), és az összegük minden pillanatban nulla: a három egyforma hosszú fazort egymás után fűzve (az egyik végéhez a következő elejét illesztve) zárt szabályos háromszöget kapunk (lásd a <a href="L3-mat-04-trigonometria-kozelitesek.html#f15">fazoros „Három rezgés” feladatot</a>). Ezért a három fázis egyetlen közös visszavezetővel, a <em>nullavezetővel</em> beéri, és ha a három fázis egyformán van terhelve, abban nem is folyik áram: hat vezeték helyett elég négy, sőt három.</p>
+<p>A háztartási $230\unit{V}$ egy fázis és a nullavezető közötti feszültség (fázisfeszültség). Két fázis között a feszültség a két fazor különbsége (vonali feszültség): a $230\unit{V}$-os szárú, $120^\circ$-os szárszögű egyenlő szárú háromszög alapja, $2\cdot 230\unit{V}\cdot\sin 60^\circ = \sqrt3\cdot 230\unit{V} \approx 400\unit{V}$. Ezért „$400\unit{V}$-os” az ipari csatlakozó. Ha a fogyasztókat egy fázis és a nullavezető közé kötjük, csillagkapcsolásról, ha két fázis közé, háromszögkapcsolásról beszélünk.</p>
+
+<figure class="fig" id="f-3f"><figcaption>11. ábra. A háromfázisú hálózat feszültségeinek fazorai: $U_1$, $U_2$, $U_3$ egyenként $230\unit{V}$, egymáshoz képest $120^\circ$-kal elforgatva. A lila fazor a két fázis közti $U_{12} = U_1 - U_2$ vonali feszültség: $\sqrt3$-szor hosszabb, kb. $400\unit{V}$.</figcaption></figure>
+<script>
+Fig.make('#f-3f', { x: [-4.6, 5.4], y: [-2.9, 4.4], width: 380,
+  alt: 'Három, egymással 120 fokos szöget bezáró feszültségfazor és két fázis közötti feszültség fazora' }, f => {
+  const V = Fig.V, r = 3.2, O = [0, 0], U1 = V.polar(r, 90), U2 = V.polar(r, -30), U3 = V.polar(r, 210);
+  f.arrow(O, U1, { color: 'brown', width: 2.8, label: 'U_1', labelAt: 'w', at: 'end' });
+  f.arrow(O, U2, { color: 'fg', width: 2.8, label: 'U_2', labelAt: 's', at: 'end' });
+  f.arrow(O, U3, { color: 'gray', width: 2.8, label: 'U_3', labelAt: 's', at: 'end' });
+  f.arrow(U2, U1, { color: 'purple', width: 2.4, label: 'U_{12} \\approx 400\\,\\mathrm{V}', labelAt: 'ne', at: 'mid' });
+  f.angle(O, U1, U2, { label: '120^\\circ', r: 0.6, labelR: 1.02 });
+  f.angle(U1, O, U2, { label: '30^\\circ', r: 1.3, labelR: 1.75 });
+  f.point(O, { r: 3 });
+});
+</script>
+<p>A háromfázisú rendszernek további előnyei is vannak. Egyforma ohmos terhelésnél a három fázis együttes teljesítménye állandó, nem lüktet, mert $\sin^2\alpha + \sin^2(\alpha - 120^\circ) + \sin^2(\alpha + 120^\circ) = \frac32$ minden $\alpha$-ra (lásd az <a href="#f17">„Állandó teljesítmény három fázisból” feladatot</a>). A három, térben is $120^\circ$-onként elhelyezett tekercs forgó mágneses mezőt kelt; ez hajtja a legelterjedtebb villanymotorokat, az aszinkronmotorokat.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Versenyrész (nem kötelező)</h2>
+<p>A rezonancia élessége: milyen széles frekvenciasávot enged át egy hangolókör? A számolás csak a lecke képleteit és az <a href="L3-mat-04-trigonometria-kozelitesek.html">$(1 + x)^n \approx 1 + nx$ közelítés</a> szellemét használja.</p>
+<div class="box example" data-title="A rezonanciagörbe szélessége">
+<p>Egy soros RLC-kör adatai $R$, $L$, $C$, a rezonancia-körfrekvenciája $\omega_0$. Milyen $\omega$ körfrekvenciákon csökken az áram a rezonanciabeli érték $1/\sqrt2$-ed részére (a teljesítmény a felére), ha $R$ kicsi? Mekkora ez a sáv egy $L = 0{,}20\unit{mH}$, $R = 10\unit{\Omega}$ adatú, $f_0 = 1{,}0\unit{MHz}$-re hangolt körben?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>Az áram $I = U/Z$, rezonanciában $U/R$. Az $1/\sqrt2$-ed részhez $Z = \sqrt2\,R$ kell, azaz $(X_L - X_C)^2 = R^2$, $\abs{X_L - X_C} = R$. Írjuk át a különbséget, felhasználva, hogy $1/C = \omega_0^2 L$:</p>
+$$\begin{aligned} X_L - X_C &amp;= \omega L - \frac{\omega_0^2 L}{\omega} \\ &amp;= \frac{L\,(\omega - \omega_0)(\omega + \omega_0)}{\omega} . \end{aligned}$$
+<p>Kis $R$-nél a sáv keskeny, $\omega \approx \omega_0$, ezért $(\omega + \omega_0)/\omega \approx 2$, és $X_L - X_C \approx 2L\,(\omega - \omega_0)$. A feltétel tehát $2L\,\abs{\omega - \omega_0} = R$, vagyis a rezonanciafrekvencia mindkét oldalán</p>
+$$\abs{\omega - \omega_0} = \frac{R}{2L},\qquad \Delta f = \frac{R}{4\pi L}.$$
+<p>A számpéldában $\Delta f = 10/(4\pi\cdot 2{,}0\cdot 10^{-4})\unit{Hz} \approx 4{,}0\unit{kHz}$: a kör kb. $8\unit{kHz}$ széles sávot enged át $1{,}0\unit{MHz}$ körül. A sáv szélessége $R/L$-lel arányos, a rezonanciafrekvenciától nem függ. A rezonancia relatív élessége, $f_0/(2\Delta f) = \omega_0 L/R \approx 126$, éppen a feszültség-túlemelés mértéke, $U_C/U$ rezonanciában – ahogy a mechanikában is az élesebb rezonanciához nagyobb kitérés tartozott.</p>
+</details>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li><strong>Effektív érték:</strong> $\sin^2\omega t = \frac12 - \frac12\cos 2\omega t$, átlaga $\frac12$; $U_\text{eff} = U_0/\sqrt2$, $I_\text{eff} = I_0/\sqrt2$ (csak szinuszos jelre). Általában $U_\text{eff} = \sqrt{\overline{U^2}}$.</li>
+<li><strong>Változási sebesség:</strong> $y_0\sin(\omega t + \varphi_0)$ változási sebessége $\omega y_0\cos(\omega t + \varphi_0)$: $\omega$-szoros amplitúdó, $90^\circ$-kal előbb (a forgó pont sebességének vetületéből).</li>
+<li><strong>Elemek:</strong> ellenálláson $U_R = RI$, azonos fázis; tekercsen $X_L = \omega L$, a feszültség $90^\circ$-kal siet; kondenzátoron $X_C = 1/(\omega C)$, a feszültség $90^\circ$-kal késik.</li>
+<li><strong>Soros RLC-kör:</strong> a feszültségek fazorai adódnak össze, nem az effektív értékek. $Z = \sqrt{R^2 + (X_L - X_C)^2}$, $\operatorname{tg}\varphi = (X_L - X_C)/R$, $\cos\varphi = R/Z$.</li>
+<li><strong>Rezonancia:</strong> $X_L = X_C$, $\omega_0 = 1/\sqrt{LC}$; ekkor $Z = R$, az áram a legnagyobb, $U_L = U_C = (U/R)\sqrt{L/C}$ nagyobb lehet a forrás feszültségénél. Hangolókör, rádió.</li>
+<li><strong>Teljesítmény:</strong> hatásos $P = U_\text{eff}I_\text{eff}\cos\varphi$ (W), látszólagos $S = U_\text{eff}I_\text{eff}$ (VA), meddő $P_\text{m} = U_\text{eff}I_\text{eff}\sin\varphi$ (var), $S^2 = P^2 + P_\text{m}^2$. Fázisjavítás párhuzamos kondenzátorral.</li>
+<li><strong>Transzformátor:</strong> rézveszteség, örvényáram- és hiszterézisveszteség, szórt fluxus; üresjárásban kis, késő áram. <strong>Háromfázisú hálózat:</strong> $120^\circ$-onként eltolt fázisok, összegük nulla; vonali feszültség $\sqrt3\cdot 230\unit{V} \approx 400\unit{V}$.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>A hálózat $230\unit{V}$-os (effektív) és $50\unit{Hz}$-es, ha a feladat mást nem mond. A tekercsek ellenállása elhanyagolható, ha nincs megadva.</p>
+<h3>Emelt érettségi szint</h3>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Az oszcilloszkóp képe">
+<p>Egy szinuszos feszültség az oszcilloszkóp képernyőjén a legalsó és a legfelső pont között $20\unit{V}$-nak felel meg. Mekkora a feszültség effektív értéke?</p>
+<div class="check" data-answer="7.07" data-tol="1%" data-unit="\mathrm{V}" data-label="U_\text{eff} ="></div>
+<details class="hint"><p>A csúcstól csúcsig mért érték a csúcsfeszültség kétszerese.</p></details>
+<details class="solution"><p>$U_0 = 10\unit{V}$, így $U_\text{eff} = 10\unit{V}/\sqrt2 \approx 7{,}07\unit{V}$.</p></details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="1" data-title="Tekercs két frekvencián">
+<p>Egy $0{,}30\unit{H}$ induktivitású tekercset a hálózatra kapcsolunk. a) Mekkora az áram? b) Mekkora lenne az áram ugyanekkora effektív feszültségű, de $100\unit{Hz}$-es forráson?</p>
+<div class="check" data-answer="2.44" data-tol="1%" data-unit="\mathrm{A}" data-label="a)\ I ="></div>
+<div class="check" data-answer="1.22" data-tol="1%" data-unit="\mathrm{A}" data-label="b)\ I ="></div>
+<details class="hint"><p>$X_L = 2\pi f L$, $I = U/X_L$.</p></details>
+<details class="solution"><p>a) $X_L = 2\pi\cdot 50\cdot 0{,}30\unit{\Omega} \approx 94{,}2\unit{\Omega}$, $I = 230/94{,}2\unit{A} \approx 2{,}44\unit{A}$. b) Kétszeres frekvencián kétszeres az induktív ellenállás, az áram a fele: $1{,}22\unit{A}$.</p></details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="1" data-title="Kondenzátor a hálózaton">
+<p>Mekkora áram folyik egy $4{,}7\unit{\mu F}$-os kondenzátoron, ha a hálózatra kapcsoljuk? Mekkora az áram csúcsértéke?</p>
+<div class="check" data-answer="0.340" data-tol="1%" data-unit="\mathrm{A}" data-label="I_\text{eff} ="></div>
+<div class="check" data-answer="0.480" data-tol="1%" data-unit="\mathrm{A}" data-label="I_0 ="></div>
+<details class="hint"><p>$I = U/X_C = \omega C U$.</p></details>
+<details class="solution"><p>$X_C = 1/(314{,}2\cdot 4{,}7\cdot 10^{-6})\unit{\Omega} \approx 677\unit{\Omega}$, $I = 230/677\unit{A} \approx 0{,}340\unit{A}$, a csúcsérték $\sqrt2\cdot 0{,}340\unit{A} \approx 0{,}480\unit{A}$.</p></details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="1" data-title="Ki siet?">
+<p>Egy kondenzátort szinuszos feszültségre kapcsolunk. Melyik állítás igaz az áramra?</p>
+<ul class="mc">
+<li data-why="Ez a tekercsre igaz: ott a feszültség siet, tehát az áram késik.">Negyed periódussal késik a feszültséghez képest.</li>
+<li data-correct>Negyed periódussal siet a feszültséghez képest.</li>
+<li data-why="Azonos fázis csak az ellenálláson van. A kondenzátor árama a feszültség változási sebességével arányos, nem a feszültséggel.">Azonos fázisú a feszültséggel.</li>
+<li data-why="Ellentétes fázis (fél periódus) egyik elemnél sem lép fel.">Fél periódussal késik.</li>
+</ul>
+<details class="solution"><p>$I = C\,\Delta U/\Delta t$, és a szinuszos feszültség változási sebessége negyed periódussal előbb jár, mint maga a feszültség. A feszültség ott a legnagyobb, ahol a töltés megfordul, vagyis ahol az áram éppen nulla; az áram a csúcsát negyed periódussal korábban, a feszültség nullátmenetekor éri el.</p></details>
+</div>
+
+<div class="exercise" data-key="21" data-difficulty="2" data-title="A négyszögjel effektív értéke">
+<p>Egy jelgenerátor négyszögjelet ad. a) A feszültség felváltva, egyforma ideig $+12\unit{V}$ és $-12\unit{V}$. Mekkora az effektív értéke? b) Egy másik négyszögjel felváltva, egyforma ideig $12\unit{V}$ és $0$. Mekkora ennek az effektív értéke? c) Ugyanazon az ellenálláson hányszor akkora teljesítményt ad az a) jel, mint egy $12\unit{V}$ csúcsértékű szinuszos feszültség?</p>
+<div class="check" data-answer="12" data-tol="1%" data-unit="\mathrm{V}" data-label="a)\ U_\text{eff} ="></div>
+<div class="check" data-answer="8.49" data-tol="1%" data-unit="\mathrm{V}" data-label="b)\ U_\text{eff} ="></div>
+<div class="check" data-answer="2" data-tol="1%" data-label="c)\ P_\text{négyszög}/P_\text{szinusz} ="></div>
+<details class="hint"><p>Az effektív érték a négyzet átlagának gyöke: $U_\text{eff} = \sqrt{\overline{U^2}}$. Az $U_0/\sqrt2$ csak szinuszos jelre érvényes!</p></details>
+<details class="solution"><p>a) Az $U^2$ mindig $144\unit{V^2}$, ezért az átlaga is ennyi, $U_\text{eff} = 12\unit{V}$. (A feszültség <em>átlaga</em> viszont nulla.)</p>
+<p>b) Az $U^2$ az idő felében $144\unit{V^2}$, a másik felében $0$, az átlaga $72\unit{V^2}$, így $U_\text{eff} = \sqrt{72}\unit{V} \approx 8{,}49\unit{V}$. (A feszültség átlaga $6\unit{V}$ – az effektív érték nagyobb az átlagnál.)</p>
+<p>c) Ellenálláson $\overline P = U_\text{eff}^2/R$. A négyszögjelnél $U_\text{eff}^2 = 144\unit{V^2}$, a szinuszos jelnél $(12/\sqrt2)^2 = 72\unit{V^2}$: a négyszögjel kétszer akkora teljesítményt ad. Érthető: a négyszögjel végig a csúcsértékén van, a szinuszos jel csak egy-egy pillanatra.</p></details>
+</div>
+
+<div class="exercise" data-key="20" data-difficulty="2" data-title="Milyen gyorsan változik a hálózati feszültség?">
+<p>a) Legfeljebb mekkora sebességgel változik a hálózati feszültség? b) Melyik pillanatban a legnagyobb ez a változási sebesség? c) Ha a feszültség végig ezzel a legnagyobb sebességgel nőne, mennyi idő alatt érne nulláról a csúcsértékre?</p>
+<div class="check" data-answer="1.02e5" data-tol="1%" data-unit="\mathrm{V/s}" data-label="a)\ \left(\tfrac{\Delta U}{\Delta t}\right)_\text{max} ="></div>
+<p>b) A változási sebesség akkor a legnagyobb, amikor a feszültség</p>
+<ul class="mc">
+<li data-correct>éppen nulla (nullátmenetkor).</li>
+<li data-why="A csúcson a feszültség egy pillanatra megáll (a forgó pont a kör tetején vízszintesen mozog): ott a változási sebesség nulla.">éppen a csúcsán van.</li>
+<li data-why="A változási sebesség $\omega U_0\cos\omega t$; a $\cos$ ott a legnagyobb abszolút értékű, ahol a $\sin$ nulla, nem a csúcsérték felénél.">éppen a csúcsérték felénél tart.</li>
+</ul>
+<div class="check" data-answer="3.18" data-tol="1%" data-unit="\mathrm{ms}" data-label="c)\ t ="></div>
+<details class="hint"><p>Az $U_0\sin\omega t$ változási sebessége $\omega U_0\cos\omega t$. A csúcsfeszültség $U_0 = \sqrt2\cdot 230\unit{V}$.</p></details>
+<details class="solution"><p>a) $U_0 = \sqrt2\cdot 230\unit{V} \approx 325\unit{V}$, $\omega = 314{,}2\unit{1/s}$. A változási sebesség $\omega U_0\cos\omega t$, legnagyobb értéke</p>
+$$\omega U_0 = 314{,}2\unit{1/s}\cdot 325\unit{V} \approx 1{,}02\cdot 10^5\unit{V/s}.$$
+<p>b) Ahol $\abs{\cos\omega t} = 1$, vagyis $\sin\omega t = 0$: a feszültség nullátmenetekor (a forgó pont ekkor a kör jobb vagy bal szélén függőlegesen mozog, 3. ábra).</p>
+<p>c) $t = U_0/(\omega U_0) = 1/\omega \approx 3{,}18\unit{ms}$. A valóságban a feszültség a negyed periódus, $5\unit{ms}$ alatt éri el a csúcsot, mert közben egyre lassabban nő.</p></details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="2" data-title="Tekercs egyen- és váltakozó áramon">
+<p>Egy tekercsen $12\unit{V}$ egyenfeszültségnél $0{,}60\unit{A}$, $12\unit{V}$ effektív értékű, $50\unit{Hz}$-es váltakozó feszültségnél $0{,}24\unit{A}$ áram folyik. Mekkora a tekercs induktivitása, és mennyivel siet a feszültség az áramhoz képest a váltakozó áramú esetben?</p>
+<div class="check" data-answer="0.146" data-tol="1%" data-unit="\mathrm{H}" data-label="L ="></div>
+<div class="check" data-answer="66.4" data-tol="0.5" data-unit="^\circ" data-label="\varphi ="></div>
+<details class="hint"><p>Egyenáramon csak a huzal $R$ ellenállása számít. Váltakozó áramon a tekercs soros RL-kör: $Z = \sqrt{R^2 + X_L^2}$.</p></details>
+<details class="solution"><p>$R = 12/0{,}60\unit{\Omega} = 20\unit{\Omega}$, $Z = 12/0{,}24\unit{\Omega} = 50\unit{\Omega}$. Ebből</p>
+$$\begin{aligned} X_L &amp;= \sqrt{50^2 - 20^2}\unit{\Omega} \approx 45{,}8\unit{\Omega},\\ L &amp;= \frac{X_L}{2\pi f} = \frac{45{,}8}{314{,}2}\unit{H} \approx 0{,}146\unit{H}. \end{aligned}$$
+<p>$\operatorname{tg}\varphi = X_L/R = 2{,}29$, $\varphi \approx 66{,}4^\circ$ (vagy $\cos\varphi = R/Z = 0{,}40$).</p></details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="2" data-tag="klasszikus" data-title="Izzó kondenzátorral">
+<p>Egy $110\unit{V}$-os, $60\unit{W}$-os izzót a $230\unit{V}$-os hálózatról szeretnénk üzemeltetni úgy, hogy egy kondenzátort kötünk vele sorba. Mekkora kapacitás kell? (Az izzó ellenállását tekintsük állandónak.)</p>
+<div class="check" data-answer="8.60e-6" data-tol="1%" data-unit="\mathrm{F}" data-label="C ="></div>
+<p>Miért jobb a kondenzátor, mint egy soros ellenállás?</p>
+<ul class="mc">
+<li data-why="Nem kisebb: a kondenzátoron kb. $202\unit{V}$ van, többet, mint a soros ellenálláson eső $120\unit{V}$. A különbség az energiában van.">Mert a kondenzátoron kisebb a feszültség, mint az ellenálláson volna.</li>
+<li data-correct>Mert az ideális kondenzátor átlagosan nem vesz fel energiát, a soros ellenálláson viszont kb. $65\unit{W}$ hő termelődne.</li>
+<li data-why="Az áramot mindkét megoldásban az izzó adatai szabják meg: $0{,}545\unit{A}$ kell, különben az izzó nem a névleges teljesítményén világít.">Mert kondenzátorral kisebb áram folyik az izzón.</li>
+</ul>
+<details class="hint"><p>Az izzó árama és feszültsége adott. Az izzó és a kondenzátor feszültségének fazora merőleges egymásra.</p></details>
+<details class="solution"><p>Az izzó árama $I = 60/110\unit{A} \approx 0{,}545\unit{A}$. A fazorábrán az izzó $110\unit{V}$-ja és a kondenzátor $U_C$-je merőleges, az átfogó a $230\unit{V}$:</p>
+$$\begin{aligned} U_C &amp;= \sqrt{230^2 - 110^2}\unit{V} \approx 202\unit{V},\\ X_C &amp;= \frac{U_C}{I} \approx 370\unit{\Omega},\\ C &amp;= \frac{1}{2\pi f X_C} \approx 8{,}60\unit{\mu F}. \end{aligned}$$
+<p>(Az $U_C = 230 - 110 = 120\unit{V}$ hibás: a feszültségek nem adódnak össze egyszerűen.) Egy soros ellenálláson $120\unit{V}$ esne, és $0{,}545\unit{A}$-nél $65\unit{W}$ hő termelődne benne – több, mint amennyit az izzó felvesz. Az ideális kondenzátor nem melegszik, átlagosan nem vesz fel energiát.</p></details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="2" data-title="Három feszültségmérő">
+<p>Egy soros RLC-kör elemein a feszültségmérők $U_R = 30\unit{V}$-ot, $U_L = 80\unit{V}$-ot és $U_C = 40\unit{V}$-ot mutatnak. a) Mekkora a forrás feszültsége? b) Milyen jellegű a kör?</p>
+<div class="check" data-answer="50" data-tol="1%" data-unit="\mathrm{V}" data-label="a)\ U ="></div>
+<ul class="mc">
+<li data-correct>induktív jellegű</li>
+<li data-why="Kapacitív jellegű akkor lenne, ha a kondenzátor feszültsége lenne a nagyobb: $U_C \gt U_L$.">kapacitív jellegű</li>
+<li data-why="Rezonanciában $U_L = U_C$ volna, és a forrás feszültsége egyenlő lenne $U_R$-rel.">rezonanciában van</li>
+</ul>
+<details class="hint"><p>Rajzold fel a fazorábrát: $U_L$ fölfelé, $U_C$ lefelé, $U_R$ vízszintesen.</p></details>
+<details class="solution"><p>a) $U = \sqrt{U_R^2 + (U_L - U_C)^2} = \sqrt{30^2 + 40^2}\unit{V} = 50\unit{V}$ (nem $150\unit{V}$!). b) $U_L \gt U_C$, tehát $X_L \gt X_C$: a kör induktív jellegű, a feszültség siet; $\cos\varphi = 30/50 = 0{,}6$, $\varphi \approx 53^\circ$.</p></details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="2" data-title="Hangolás egy adóra">
+<p>Egy rádió hangolókörében a tekercs induktivitása $0{,}20\unit{mH}$. a) Mekkora kapacitásnál rezonál a kör az $1{,}0\unit{MHz}$-es adóra? b) Melyik frekvenciára hangol a kör, ha a kapacitást kétszeresére növeljük?</p>
+<div class="check" data-answer="1.27e-10" data-tol="1%" data-unit="\mathrm{F}" data-label="a)\ C ="></div>
+<div class="check" data-answer="707" data-tol="1%" data-unit="\mathrm{kHz}" data-label="b)\ f ="></div>
+<details class="hint"><p>$C = 1/(4\pi^2 f_0^2 L)$; $f_0 \sim 1/\sqrt C$.</p></details>
+<details class="solution"><p>a) $C = \dfrac{1}{4\pi^2\cdot (10^6)^2\cdot 2{,}0\cdot 10^{-4}}\unit{F} \approx 1{,}27\cdot 10^{-10}\unit{F} = 127\unit{pF}$. b) $f_0 \sim 1/\sqrt C$, így $f = 1{,}0\unit{MHz}/\sqrt2 \approx 707\unit{kHz}$.</p></details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="2" data-title="A motor adattáblája">
+<p>Egy motor adattábláján ez áll: $230\unit{V}$, $5{,}0\unit{A}$, $\cos\varphi = 0{,}80$. Mekkora a hatásos és a meddő teljesítménye? Hány kWh energiát fogyaszt két óra alatt?</p>
+<div class="check" data-answer="920" data-tol="1%" data-unit="\mathrm{W}" data-label="P ="></div>
+<div class="check" data-answer="690" data-tol="1%" data-unit="\mathrm{var}" data-label="P_\text{m} ="></div>
+<div class="check" data-answer="1.84" data-tol="1%" data-unit="\mathrm{kWh}" data-label="W ="></div>
+<details class="hint"><p>$\sin\varphi = \sqrt{1 - \cos^2\varphi}$. A villanyóra a hatásos teljesítményt méri.</p></details>
+<details class="solution"><p>$S = 230\cdot 5{,}0\unit{VA} = 1150\unit{VA}$, $P = S\cos\varphi = 920\unit{W}$, $\sin\varphi = 0{,}60$, $P_\text{m} = 690\unit{var}$ (és valóban $920^2 + 690^2 = 1150^2$). Két óra alatt $W = 0{,}92\unit{kW}\cdot 2\unit{h} = 1{,}84\unit{kWh}$.</p></details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="2" data-title="A rezonancián túl">
+<p>Egy soros RLC-kör pontosan rezonanciában működik. A forrás feszültségét változatlanul hagyva a frekvenciát kissé megnöveljük. Melyik állítás igaz?</p>
+<ul class="mc">
+<li data-why="A rezonanciában a legnagyobb az áram, onnan bármerre elhangolva csökken.">Az áram nő, és a kör kapacitív jellegű lesz.</li>
+<li data-correct>Az áram csökken, és a kör induktív jellegű lesz.</li>
+<li data-why="A frekvencia növelésével $X_L$ nő, $X_C$ csökken, tehát $X_L \gt X_C$ lesz: induktív jelleg.">Az áram csökken, és a kör kapacitív jellegű lesz.</li>
+<li data-why="Az impedancia $Z = \sqrt{R^2 + (X_L - X_C)^2}$ rezonanciában a legkisebb, ezért elhangoláskor nő, az áram pedig csökken.">Az áram nem változik, csak a fázisszög.</li>
+</ul>
+<details class="solution"><p>Rezonanciában $X_L = X_C$, $Z = R$ a legkisebb. Nagyobb frekvencián $X_L = \omega L$ nő, $X_C = 1/(\omega C)$ csökken: $X_L - X_C \gt 0$, a $Z$ nő, az áram csökken, és a feszültség sietni kezd az áramhoz képest (induktív jelleg). Lásd a 6–8. ábrát.</p></details>
+</div>
+
+<div class="exercise" data-key="13" data-difficulty="2" data-title="Csillag vagy háromszög?">
+<p>Három egyforma, $100\unit{\Omega}$-os fűtőszálat kötünk a háromfázisú hálózatra. Mekkora az összteljesítmény, ha a) mindegyiket egy fázis és a nullavezető közé kötjük (csillagkapcsolás), b) mindegyiket két fázis közé kötjük (háromszögkapcsolás, a vonali feszültség $400\unit{V}$)?</p>
+<div class="check" data-answer="1587" data-tol="1%" data-unit="\mathrm{W}" data-label="a)\ P ="></div>
+<div class="check" data-answer="4800" data-tol="1%" data-unit="\mathrm{W}" data-label="b)\ P ="></div>
+<details class="hint"><p>Ellenálláson $P = U^2/R$ effektív értékekkel.</p></details>
+<details class="solution"><p>a) Mindegyik szálon $230\unit{V}$: $P = 3\cdot 230^2/100\unit{W} \approx 1587\unit{W}$. b) Mindegyiken $400\unit{V}$: $P = 3\cdot 400^2/100\unit{W} = 4800\unit{W}$. A teljesítmény háromszoros, mert $(\sqrt3)^2 = 3$. Így kapcsolható át egy háromfázisú kályha alacsonyabb és magasabb fokozatra.</p></details>
+</div>
+
+<div class="exercise" data-key="14" data-difficulty="2" data-title="Üresen járó transzformátor">
+<p>Egy transzformátor primer tekercsének induktivitása $8{,}0\unit{H}$. Mekkora áramot vesz fel a hálózatból, ha a szekunder kör nyitott (a veszteségeket hanyagoljuk el)? Mekkora ekkor a hatásos teljesítmény?</p>
+<div class="check" data-answer="0.0915" data-tol="1%" data-unit="\mathrm{A}" data-label="I ="></div>
+<div class="check" data-answer="0" data-tol="0.5" data-unit="\mathrm{W}" data-label="P ="></div>
+<details class="hint"><p>Nyitott szekunder körnél a primer tekercs egy ideális tekercs a hálózaton.</p></details>
+<details class="solution"><p>$X_L = 314{,}2\cdot 8{,}0\unit{\Omega} \approx 2513\unit{\Omega}$, $I = 230/2513\unit{A} \approx 0{,}0915\unit{A} = 91{,}5\unit{mA}$. Az áram $90^\circ$-kal késik, $\cos\varphi = 0$, a hatásos teljesítmény nulla. A valódi transzformátor üresjárásban is fogyaszt egy keveset: a vasveszteség és a huzal ellenállása miatt a $\varphi$ kicsit kisebb $90^\circ$-nál.</p></details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="3" data-title="Soros RLC-kör számolva">
+<p>Egy $R = 40\unit{\Omega}$-os ellenállást, egy $L = 0{,}15\unit{H}$-s tekercset és egy $C = 47\unit{\mu F}$-os kondenzátort sorba kötünk, és $24\unit{V}$ effektív feszültségű, $50\unit{Hz}$-es forrásra kapcsoljuk. a) Mekkora az áram? b) Mekkora a kondenzátor feszültsége? c) Mekkora a fázisszög (előjelesen)? d) Mekkora a hatásos teljesítmény? e) Milyen frekvencián lenne rezonancia?</p>
+<div class="check" data-answer="0.533" data-tol="1%" data-unit="\mathrm{A}" data-label="a)\ I ="></div>
+<div class="check" data-answer="36.1" data-tol="1%" data-unit="\mathrm{V}" data-label="b)\ U_C ="></div>
+<div class="check" data-answer="-27.3" data-tol="0.5" data-unit="^\circ" data-label="c)\ \varphi ="></div>
+<div class="check" data-answer="11.4" data-tol="1%" data-unit="\mathrm{W}" data-label="d)\ P ="></div>
+<div class="check" data-answer="59.9" data-tol="1%" data-unit="\mathrm{Hz}" data-label="e)\ f_0 ="></div>
+<details class="hint"><p>Kövesd a „Soros váltakozó áramú kör számolása” dobozt. A hatásos teljesítmény $I^2R$ vagy $UI\cos\varphi$.</p></details>
+<details class="solution">
+$$\begin{aligned} X_L &amp;= 314{,}2\cdot 0{,}15\unit{\Omega} \approx 47{,}1\unit{\Omega},\\ X_C &amp;= \frac{1}{314{,}2\cdot 47\cdot 10^{-6}}\unit{\Omega} \approx 67{,}7\unit{\Omega},\\ X_L - X_C &amp;\approx -20{,}6\unit{\Omega}. \end{aligned}$$
+<p>a) $Z = \sqrt{40^2 + 20{,}6^2}\unit{\Omega} \approx 45{,}0\unit{\Omega}$, $I = 24/45{,}0\unit{A} \approx 0{,}533\unit{A}$.</p>
+<p>b) $U_C = IX_C \approx 36{,}1\unit{V}$ – több, mint a forrás feszültsége.</p>
+<p>c) $\operatorname{tg}\varphi = -20{,}6/40$, $\varphi \approx -27{,}3^\circ$: a kör kapacitív jellegű, a feszültség késik az áramhoz képest.</p>
+<p>d) $P = I^2R = 0{,}533^2\cdot 40\unit{W} \approx 11{,}4\unit{W}$; ugyanez $UI\cos\varphi = 24\cdot 0{,}533\cdot 0{,}889\unit{W}$.</p>
+<p>e) A rezonanciafrekvencia</p>
+$$f_0 = \frac{1}{2\pi\sqrt{0{,}15\cdot 47\cdot 10^{-6}}}\unit{Hz} \approx 59{,}9\unit{Hz}.$$
+<p>Az $50\unit{Hz}$ ez alatt van, ezért kapacitív jellegű a kör.</p></details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="3" data-title="A fénycső fojtótekercse">
+<p>Egy régi fénycső üzem közben ellenállásként viselkedik: $100\unit{V}$ feszültségnél $0{,}40\unit{A}$ áramot vesz fel. A hálózatra egy vele sorba kötött (ideális) fojtótekercs révén kapcsolják. a) Mekkora a tekercs induktivitása? b) Mekkora a teljesítménytényező a hálózat felől nézve?</p>
+<div class="check" data-answer="1.65" data-tol="1%" data-unit="\mathrm{H}" data-label="a)\ L ="></div>
+<div class="check" data-answer="0.435" data-tol="1%" data-label="b)\ \cos\varphi ="></div>
+<details class="hint"><p>Mint az izzó a kondenzátorral, csak most tekercs a soros elem. $\cos\varphi = U_R/U$.</p></details>
+<details class="solution"><p>a) $U_L = \sqrt{230^2 - 100^2}\unit{V} \approx 207\unit{V}$, $X_L = 207/0{,}40\unit{\Omega} \approx 518\unit{\Omega}$, $L = X_L/(2\pi f) \approx 1{,}65\unit{H}$. b) $\cos\varphi = 100/230 \approx 0{,}435$. Ez rossz teljesítménytényező: a $40\unit{W}$ hatásos teljesítményhez $92\unit{VA}$ látszólagos teljesítmény tartozik. Ezért tettek a fénycsöves lámpatestekbe fázisjavító kondenzátort is.</p></details>
+</div>
+
+<h3>Nem kötelező versenyrész</h3>
+
+<div class="exercise" data-key="15" data-difficulty="4" data-title="A fekete doboz">
+<p>Egy dobozban sorba kötött ellenállás és kondenzátor van. $100\unit{V}$ effektív feszültségű, $50\unit{Hz}$-es forrásra kapcsolva $2{,}0\unit{A}$, ugyanekkora feszültségű, $100\unit{Hz}$-es forrásra kapcsolva $3{,}0\unit{A}$ áram folyik. Mekkora az ellenállás és a kapacitás?</p>
+<div class="check" data-answer="25.5" data-tol="1%" data-unit="\Omega" data-label="R ="></div>
+<div class="check" data-answer="7.40e-5" data-tol="1%" data-unit="\mathrm{F}" data-label="C ="></div>
+<details class="hint"><p>Jelöld $X$-szel az $50\unit{Hz}$-es kapacitív ellenállást; $100\unit{Hz}$-en ez $X/2$. Két egyenlet: $R^2 + X^2 = 50^2$ és $R^2 + X^2/4 = (100/3)^2$.</p></details>
+<details class="solution"><p>A két impedancia $Z_1 = 50\unit{\Omega}$ és $Z_2 = 33{,}3\unit{\Omega}$. A két egyenletet kivonva</p>
+$$\tfrac34 X^2 = 2500 - 1111\quad\Longrightarrow\quad X \approx 43{,}0\unit{\Omega},$$
+<p>és $R = \sqrt{2500 - 1852}\unit{\Omega} \approx 25{,}5\unit{\Omega}$. A kapacitás $C = 1/(2\pi\cdot 50\cdot 43{,}0)\unit{F} \approx 74\unit{\mu F}$. Ellenőrzés: $100\unit{Hz}$-en $Z = \sqrt{25{,}5^2 + 21{,}5^2}\unit{\Omega} \approx 33{,}3\unit{\Omega}$. ✓ (Ha a dobozban tekercs lett volna, nagyobb frekvencián csökkent volna az áram.)</p></details>
+</div>
+
+<div class="exercise" data-key="16" data-difficulty="4" data-title="A szomszédos adó">
+<p>A versenyrész példájában szereplő hangolókör ($L = 0{,}20\unit{mH}$, $R = 10\unit{\Omega}$, $f_0 = 1{,}0\unit{MHz}$) antennájában két adó ugyanakkora feszültséget kelt: az egyik $1{,}000\unit{MHz}$-en, a másik $9\unit{kHz}$-cel feljebb. Hányad része a második adó árama az elsőének?</p>
+<div class="check" data-answer="0.405" data-tol="1.5%" data-label="I_2/I_1 ="></div>
+<details class="hint"><p>Rezonancia közelében $X_L - X_C \approx 2L\,(\omega - \omega_0)$.</p></details>
+<details class="solution"><p>$\omega - \omega_0 = 2\pi\cdot 9000\unit{1/s}$, így $X_L - X_C \approx 2\cdot 2{,}0\cdot 10^{-4}\cdot 2\pi\cdot 9000\unit{\Omega} \approx 22{,}6\unit{\Omega}$. Az áramok aránya a két impedancia fordított aránya:</p>
+$$\frac{I_2}{I_1} = \frac{R}{\sqrt{R^2 + 22{,}6^2}} = \frac{10}{24{,}7} \approx 0{,}40 .$$
+<p>(Pontos számolással $0{,}406$.) A teljesítmény ennek négyzetével, kb. hatodára csökken: ez a kör még nem választja el elég jól a két adót. A valódi vevőkben több hangolt kör van egymás után.</p></details>
+</div>
+
+<div class="exercise" data-key="17" data-difficulty="4" data-title="Állandó teljesítmény három fázisból">
+<p>Mutasd meg, hogy $\sin^2\alpha + \sin^2(\alpha - 120^\circ) + \sin^2(\alpha + 120^\circ) = \frac32$ minden $\alpha$-ra! Mit jelent ez egy háromfázisú hálózatra kötött, három egyforma ellenállásból álló fogyasztóra?</p>
+<details class="hint"><p>Használd a $\sin^2 x = \frac12 - \frac12\cos 2x$ azonosságot, majd azt, hogy három, $120^\circ$-onként eltolt koszinusz összege nulla (fazorok!).</p></details>
+<details class="solution"><p>Az azonosság szerint a bal oldal</p>
+$$\begin{aligned} \frac32 - \frac12\big[\cos 2\alpha &amp;+ \cos(2\alpha - 240^\circ) \\ &amp;+ \cos(2\alpha + 240^\circ)\big]. \end{aligned}$$
+<p>A zárójelben három egyforma amplitúdójú, $240^\circ$-onként eltolt rezgés áll; a $240^\circ$ ugyanaz, mint $-120^\circ$, tehát a három fazor $120^\circ$-onként áll, és összegük nulla. Így a bal oldal minden $\alpha$-ra $\frac32$.</p>
+<p>Egy ellenálláson a pillanatnyi teljesítmény $(U_0^2/R)\sin^2\alpha$. A három fázis együttes pillanatnyi teljesítménye ezért $\frac32 U_0^2/R = 3\,U_\text{eff}^2/R$, időben állandó. Egyetlen fázis teljesítménye $100\unit{Hz}$-cel lüktet, a háromé együtt nem: a háromfázisú motor egyenletes nyomatékkal, rezgésmentesen jár.</p></details>
+</div>
+
+<div class="exercise" data-key="18" data-difficulty="4" data-tag="klasszikus" data-title="Nulla áram a hálózatból">
+<p>Egy $0{,}50\unit{H}$-s ideális tekercset és egy kondenzátort <em>párhuzamosan</em> kötünk a hálózatra. a) Mekkora kapacitásnál nulla a hálózatból felvett áram? b) Mekkora ekkor az áram a tekercsben?</p>
+<div class="check" data-answer="2.03e-5" data-tol="1%" data-unit="\mathrm{F}" data-label="a)\ C ="></div>
+<div class="check" data-answer="1.46" data-tol="1%" data-unit="\mathrm{A}" data-label="b)\ I_L ="></div>
+<details class="hint"><p>A két ágon ugyanaz a feszültség. A tekercs árama $90^\circ$-kal késik, a kondenzátoré $90^\circ$-kal siet: a két áramfazor ellentétes.</p></details>
+<details class="solution"><p>a) A két áram fazora ellentétes irányú, ezért a hálózati áram akkor nulla, ha egyenlő nagyok: $U/X_L = U/X_C$, azaz $X_L = X_C$, ugyanaz a rezonanciafeltétel. $C = 1/(\omega^2 L) = 1/(314{,}2^2\cdot 0{,}50)\unit{F} \approx 20{,}3\unit{\mu F}$.</p>
+<p>b) $I_L = 230/157\unit{A} \approx 1{,}46\unit{A}$, és ugyanennyi folyik a kondenzátorban is. A két ágban tehát jelentős áram kering, a hálózatból mégsem jön áram: amikor a tekercs árama „befelé” folyik, a kondenzátoré éppen „kifelé”, a töltés a két elem között áramlik ide-oda. A párhuzamos LC-kör a rezonanciafrekvencián végtelen nagy impedanciájú – ez a soros kör „fordítottja”. Sorosan a jelútba kötve ezért a rezonanciafrekvenciájú jelet zárja ki (sávzáró szűrő); párhuzamosan a jelre kötve viszont rajta a rezonanciafrekvencián a legnagyobb a feszültség – ezért hangolókörként is használják.</p></details>
+</div>
+
+<div class="exercise" data-key="19" data-difficulty="5" data-title="Mekkora ellenállás veszi fel a legtöbbet?">
+<p>Egy $0{,}10\unit{H}$-s ideális tekercset és egy változtatható $R$ ellenállást sorba kötünk, és a hálózatra kapcsoljuk. Milyen $R$-nél lesz a hatásos teljesítmény a legnagyobb, és mekkora ez a legnagyobb teljesítmény? Mekkora ekkor a fázisszög?</p>
+<div class="check" data-answer="31.4" data-tol="1%" data-unit="\Omega" data-label="R ="></div>
+<div class="check" data-answer="842" data-tol="1%" data-unit="\mathrm{W}" data-label="P_\text{max} ="></div>
+<div class="check" data-answer="45" data-tol="0.5" data-unit="^\circ" data-label="\varphi ="></div>
+<details class="hint"><p>$P = I^2R = \dfrac{U^2R}{R^2 + X^2}$. Oszd el a számlálót és a nevezőt $R$-rel, és keresd meg az $R + X^2/R$ összeg minimumát. Ehhez írd fel $R + X^2/R - 2X$-et egy teljes négyzetként!</p></details>
+<details class="solution"><p>$X = X_L = 314{,}2\cdot 0{,}10\unit{\Omega} \approx 31{,}4\unit{\Omega}$, és</p>
+$$P = \frac{U^2 R}{R^2 + X^2} = \frac{U^2}{R + \dfrac{X^2}{R}} .$$
+<p>A $P$ ott a legnagyobb, ahol a nevező, $R + X^2/R$ a legkisebb. Teljes négyzetté alakítva</p>
+$$R + \frac{X^2}{R} - 2X = \left(\sqrt R - \frac{X}{\sqrt R}\right)^2 \ge 0,$$
+<p>tehát $R + X^2/R \ge 2X$, és egyenlőség akkor van, ha a zárójel nulla: $\sqrt R = X/\sqrt R$, azaz $R = X$. (Ez a számtani és a mértani közép közti egyenlőtlenség egy esete: a két pozitív tag szorzata, $X^2$ állandó.) Tehát $R = 31{,}4\unit{\Omega}$-nál</p>
+$$P_\text{max} = \frac{U^2}{2X} = \frac{230^2}{2\cdot 31{,}4}\unit{W} \approx 842\unit{W}.$$
+<p>Ekkor $\operatorname{tg}\varphi = X/R = 1$, $\varphi = 45^\circ$, $\cos\varphi = 1/\sqrt2$. Kisebb $R$-nél az áram nagy, de a teljesítménytényező kicsi; nagyobb $R$-nél kicsi az áram. Az egyenáramú párja a <a href="L3-elek-03-halozatok-meromuszerek.html">teljesítményillesztés</a>: ott a külső ellenállás akkor kapja a legtöbb teljesítményt, ha egyenlő a telep belső ellenállásával; itt a tekercs $X$ reaktanciája játssza a belső ellenállás szerepét.</p></details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

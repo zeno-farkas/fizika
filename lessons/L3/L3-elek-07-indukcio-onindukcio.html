@@ -1,0 +1,845 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indukció haladó szinten, önindukció</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+function hu(x, d) { return Fig.hu(x, d); }
+function huT(x, d) { return Fig.huText(x, d); }
+const IND = {
+  // 1–2. ábra: egy menet fluxusa (mWb) egy elhaladó mágnes miatt, és változási sebessége (mWb/s)
+  N: 100, P0: 0.5, t0: 0.5, w: 0.12,
+  phi(t) { const u = (t - this.t0) / this.w; return this.P0 / Math.pow(1 + u * u, 1.5); },
+  dphi(t) { const u = (t - this.t0) / this.w; return -3 * this.P0 * u / (this.w * Math.pow(1 + u * u, 2.5)); },
+  // 3–4. ábra: becsúszó keret (a = 0,1 m, m = 20 g, R = 0,02 Ω, v0 = 2 m/s); s: az elülső oldal behatolása (m)
+  keret(t, B) {
+    const v0 = 2, a = 0.1, k = 25 * B * B, t0 = 0.025;
+    if (t < t0) return { s: -0.05 + v0 * t, v: v0 };
+    const tt = t - t0, s = (v0 / k) * (1 - Math.exp(-k * tt));
+    if (k * a >= v0 || s < a) return { s, v: v0 - k * s };
+    const te = -Math.log(1 - k * a / v0) / k, v1 = v0 - k * a;
+    return { s: a + v1 * (tt - te), v: v1 };
+  },
+  // vasmagos keret két tekerccsel (10. és 11. ábra); visszaadja a tekercsek kivezetéseit
+  core(f, n1, n2, o = {}) {
+    const c1 = { r: 0.62, turns: n1, color: 'brown', width: 2 }, c2 = { r: 0.62, turns: n2, color: 'brown', width: n2 > 10 ? 1.4 : 2 };
+    const a1 = [-1.8, 1.25], b1 = [-1.8, -1.25], a2 = [1.8, -1.25], b2 = [1.8, 1.25];
+    f.solenoid(a1, b1, Object.assign({ part: 'back' }, c1));
+    f.solenoid(a2, b2, Object.assign({ part: 'back' }, c2));
+    f.rect([-2.2, -2.2], 4.4, 4.4, { color: 'gray', width: 1.4, fill: 'gray', fillOpacity: 0.3 });
+    f.rect([-1.4, -1.4], 2.8, 2.8, { color: 'gray', width: 1.4, fill: 'fill' });
+    const p = f.solenoid(a1, b1, Object.assign({ part: 'front' }, c1));
+    const s = f.solenoid(a2, b2, Object.assign({ part: 'front' }, c2));
+    return { p, s };
+  }
+};
+</script>
+</head>
+<body data-lesson="L3-elek-07-indukcio-onindukcio">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Fék, amely nem kopik, és szikra a semmiből</h2>
+<p>A hullámvasutak és egyes vonatok fékje mágnesekkel lassít, súrlódás és kopás nélkül. Egy erős mágnes másodpercekig ereszkedik egy egyméteres alumíniumcsőben, pedig az alumíniumot a mágnes nem vonzza. Az autó gyújtótekercse a $12\unit{V}$-os akkumulátorból több tízezer voltos szikrát kelt. Egy MR-készülék tekercsének mágneses mezőjében annyi energia van, mint egy száguldó autóban.</p>
+<p>Mindegyik jelenséget ismered már kvalitatívan az <a href="../L2/L2-elek-06-elektromagneses-indukcio.html">elektromágneses indukcióról szóló leckéből</a>: Faraday törvénye, Lenz törvénye, örvényáramok, önindukció. A <a href="../L2/L2-elek-08-rezgokor-em-hullamok.html">rezgőkörös leckében</a> megismerted az önindukciós együtthatót és a tekercs energiáját. Most mindezt számoljuk is. Felhasználjuk a <a href="L3-elek-06-magneses-mezo-forrasai.html">tekercs mágneses mezőjét</a>, valamint a <a href="L3-mat-02-valtozasi-sebesseg-terulet.html">változási sebességet és a görbe alatti területet</a>, mert az indukció lényegében egy változási sebességről szól.</p>
+<div class="box note"><p>A lecke adatai: $\mu_0 = 4\pi\cdot 10^{-7}\unit{V\cdot s/(A\cdot m)}$ (ugyanez $\mathrm{T\cdot m/A}$-ben), $\varepsilon_0 = 8{,}85\cdot 10^{-12}\unit{A\cdot s/(V\cdot m)}$; fajlagos ellenállás: réz $1{,}7\cdot 10^{-8}\unit{\Omega\cdot m}$, alumínium $2{,}7\cdot 10^{-8}\unit{\Omega\cdot m}$; $g = 9{,}81\unit{m/s^2}$.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az indukált feszültség a fluxus változási sebessége</h2>
+<p>Faraday törvénye szerint egy $N$ menetes tekercsben $U_\text{i} = -N\,\Delta\Phi/\Delta t$ feszültség indukálódik, ha minden menet fluxusa $\Delta t$ alatt $\Delta\Phi$-vel változik. Ha a fluxus nem egyenletesen változik, ez a $\Delta t$ alatti <em>átlagos</em> feszültség. A pillanatnyi feszültséget ugyanúgy kapjuk meg, mint a pillanatnyi sebességet: egyre rövidebb időtartamot veszünk, és a húr meredeksége az érintő meredekségéhez tart.</p>
+<div class="box law" data-title="Faraday törvénye pillanatnyi értékekkel">
+<p>Az indukált feszültség a $t$ pillanatban</p>
+$$U_\text{i} = -N\,\frac{\Delta\Phi}{\Delta t}, \quad\text{ahol}\quad \Delta t \to 0 .$$
+<p>A $\Delta\Phi/\Delta t$ itt a fluxus pillanatnyi változási sebessége: a $\Phi\text{–}t$ grafikon érintőjének meredeksége a $t$ pillanatban (ahogy a <a href="L3-mat-02-valtozasi-sebesseg-terulet.html">pillanatnyi sebesség</a> is $\Delta x/\Delta t$, ha $\Delta t \to 0$). A $\Phi\text{–}t$ grafikon ott a legmeredekebb, ahol a feszültség a legnagyobb; ahol a fluxus a legnagyobb vagy a legkisebb (vízszintes érintő), ott a feszültség nulla.</p>
+</div>
+<p>Az 1. és a 2. ábrán egy mágnes halad el egy $100$ menetes tekercs előtt. Mozgasd a pillanatot, és figyeld, hogyan követi a feszültség az érintő meredekségét!</p>
+
+<figure class="fig" id="f-fluxt"><figcaption>1. ábra. Egy menet fluxusa, miközben egy mágnes elhalad a tekercs előtt (a bal felső vázlaton a mágnes a tekercs fölött halad el; $t = 0{,}5\unit{s}$-kor van a legközelebb, ekkor a legnagyobb a fluxus). A narancs egyenes a görbe érintője a kiválasztott pillanatban; a meredeksége a fluxus változási sebessége. A kiírt feszültség ennek $(-N)$-szerese ($N = 100$).</figcaption></figure>
+<script>
+Fig.make('#f-fluxt', { x: [-0.14, 1.12], y: [-0.13, 0.74], width: 520, height: 250, share: 'fx',
+  alt: 'Egy menet fluxusa az idő függvényében, érintővel a kiválasztott pillanatban',
+  params: { t: { min: 0.1, max: 0.9, value: 0.38, step: 0.02, label: 't', unit: 's', format: v => huT(v, 2), animate: true, speed: 0.08 } } }, (f, p) => {
+  f.axes({ xticks: 0.2, yticks: 0.2, xlabel: 't\\,(\\mathrm{s})', ylabel: '\\Phi\\,(\\mathrm{mWb})', xrange: [0, 1.06], yrange: [0, 0.68] });
+  f.plot(t => IND.phi(t), { domain: [0, 1.02], color: 'blue', width: 2.4, samples: 300 });
+  const t = p.t, y = IND.phi(t), s = IND.dphi(t), h = 0.14;
+  f.clip({ rect: [[0, -0.02], 1.06, 0.7] }, () => f.line([t - h, y - s * h], [t + h, y + s * h], { color: 'orange', width: 2.2 }));
+  f.point([t, y], { color: 'orange', r: 4.5 });
+  const U = -IND.N * s * 1e-3;
+  f.text([0.86, 0.62], 'U_\\text{i} = ' + hu(U, 3) + '\\,\\mathrm{V}', { anchor: 'c', bg: true, size: 15 });
+  // kis vázlat: a mágnes (északi pólusával lefelé) a tekercs fölött halad el; t = 0,5 s-kor van legközelebb
+  const xm = 0.2 + (t - 0.5) * 0.34;
+  f.solenoid([0.2, 0.37], [0.2, 0.45], { r: 0.055, turns: 3, color: 'brown', width: 1.6 });
+  f.line([0.03, 0.535], [0.37, 0.535], { color: 'muted', dash: '3 3', width: 1 });
+  f.magnet([xm, 0.58], [xm, 0.49], { w: 0.05, labels: false });
+  f.arrow([xm + 0.035, 0.535], [xm + 0.1, 0.535], { color: 'blue', width: 1.8, head: 7 });
+});
+</script>
+
+<figure class="fig" id="f-fluxu"><figcaption>2. ábra. A tekercs feszültsége ugyanebben az időtartamban (az 1. ábra csúszkájával). Amíg a fluxus nő, a feszültség negatív; a fluxus csúcsán nulla; amíg a fluxus csökken, pozitív.</figcaption></figure>
+<script>
+Fig.make('#f-fluxu', { x: [-0.14, 1.12], y: [-0.56, 0.56], width: 520, height: 250, share: 'fx',
+  alt: 'Az indukált feszültség az idő függvényében, a kiválasztott pillanat pontjával' }, (f, p) => {
+  f.axes({ xticks: 0.2, yticks: 0.2, xlabel: 't\\,(\\mathrm{s})', ylabel: 'U_\\text{i}\\,(\\mathrm{V})', xrange: [0, 1.06], yrange: [-0.46, 0.5], xtickLabels: 'bottom' });
+  f.plot(t => -IND.N * IND.dphi(t) * 1e-3, { domain: [0, 1.02], color: 'purple', width: 2.4, samples: 300 });
+  f.point([p.t, -IND.N * IND.dphi(p.t) * 1e-3], { color: 'orange', r: 4.5 });
+});
+</script>
+
+<p>A görbe alatti terület is jelent valamit. A <a href="L3-mat-02-valtozasi-sebesseg-terulet.html">változási sebesség és a terület kapcsolata</a> szerint a változási sebesség grafikonja alatti terület a teljes megváltozás, ezért az $U_\text{i}\text{–}t$ grafikon alatti (előjeles) terület $-N\,\Delta\Phi$. Ha a tekercs egy $R$ ellenállású körbe van kötve, az áram $I = U_\text{i}/R$, és az átfolyó töltés az $I\text{–}t$ grafikon alatti terület: $Q = \Sigma I\,\Delta t$, nagysága $N\,\abs{\Delta\Phi}/R$, akármilyen gyorsan változott a fluxus. A 2. ábra két hulláma egyenlő területű: a fluxus ugyanannyit nő, mint amennyit utána csökken.</p>
+
+<div class="box example" data-title="Négyzetesen növekvő mező">
+<p>Egy $N = 200$ menetes, $A = 5{,}0\unit{cm^2}$ keresztmetszetű tekercs tengelye párhuzamos egy homogén mágneses mezővel, amelynek indukciója $B = c\cdot t^2$ szerint nő, $c = 0{,}30\unit{T/s^2}$. a) Mekkora a feszültség $t = 1{,}5\unit{s}$-kor? b) Mekkora az átlagos feszültség a $[0;\ 2\unit{s}]$ időtartamban, és melyik pillanatban egyenlő vele a pillanatnyi feszültség?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>a) Egy menet fluxusa $\Phi = A c\, t^2$. Az $x = A_0 t^2$ alakú parabola érintőjének meredeksége <a href="L3-mat-02-valtozasi-sebesseg-terulet.html">$2A_0 t$</a>, tehát a fluxus változási sebessége $2Ac\,t$, és</p>
+$$\begin{aligned} \abs{U_\text{i}} &amp;= N\cdot 2Ac\,t \\ &amp;= 200\cdot 2\cdot 5{,}0\cdot 10^{-4}\cdot 0{,}30\cdot 1{,}5\unit{V} \\ &amp;= 0{,}090\unit{V}. \end{aligned}$$
+<p>b) $\Delta\Phi = A c\cdot (2\unit{s})^2 = 6{,}0\cdot 10^{-4}\unit{Wb}$, így az átlag $N\,\Delta\Phi/\Delta t = 0{,}060\unit{V}$. A pillanatnyi feszültség $N\cdot 2Act = 0{,}060\unit{V}$-ból $t = 1{,}0\unit{s}$: parabolánál az időtartam közepén egyezik az érintő meredeksége a húréval.</p>
+</details>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Mágneses mezőbe becsúszó keret</h2>
+<p>Egy $a$ oldalú, $R$ ellenállású, $m$ tömegű négyzet alakú drótkeret $v$ sebességgel halad egy éles határú, homogén mágneses mező felé; a mező merőleges a keret síkjára (3. ábra). A mozgásnak három szakasza van.</p>
+<ol>
+<li><strong>Belépés.</strong> Ha az elülső oldal $s$ mélyen van a mezőben, a fluxus $\Phi = B a s$, és $s$ változási sebessége $v$, ezért $U_\text{i} = B a v$ – ugyanaz, mint a mezőben mozgó elülső oldal mozgási indukciója ($Blv$). Az áram $I = Bav/R$. A mezőben lévő oldalra $F = BIa$ erő hat, Lenz törvénye szerint a mozgással szemben:
+$$F = \frac{B^2 a^2 v}{R}.$$
+(A két oldalsó él mezőbe nyúló darabjára ható erők ellentétesek, kiejtik egymást.)</li>
+<li><strong>Teljesen bent.</strong> A fluxus $Ba^2$, állandó: nincs áram, nincs fékezőerő, pedig a keret a mezőben mozog. (Mindkét függőleges oldalban indukálódik $Bav$, de a körben ezek kioltják egymást.)</li>
+<li><strong>Kilépés.</strong> A fluxus csökken, az áram ellentétes irányú, az erő ismét fékez.</li>
+</ol>
+
+<h3>Energiamérleg állandó sebességnél</h3>
+<p>Ha a keretet állandó $v$ sebességgel húzzuk be, a húzóerő ugyanakkora, mint a fékezőerő, és a teljesítménye</p>
+$$P = F v = \frac{B^2 a^2 v^2}{R} = \frac{(Bav)^2}{R} = I^2 R .$$
+<p>A mechanikai munka tehát teljes egészében Joule-hővé alakul. A belépés közben végzett munka $W = F a = B^2 a^3 v/R$: <em>gyorsabban</em> behúzva a keretet több hő keletkezik. Az átfolyó töltés viszont $Q = \Delta\Phi/R = Ba^2/R$, ez nem függ a sebességtől.</p>
+
+<div class="box method" data-title="Mozgó vezető a mágneses mezőben">
+<ol>
+<li>Írd fel a fluxust a helyzet függvényében, és ebből az indukált feszültséget (fluxusváltozási sebesség, vagy $U_\text{i} = Blv$ a mezőben mozgó szakaszra).</li>
+<li>Az áram $I = U_\text{i}/R$, a mezőben lévő szakaszra ható erő $F = BIl$; az irányát Lenz törvénye adja: mindig fékez.</li>
+<li>Energiamérleg: a mozgási energia csökkenése és a külső erők munkája együtt a Joule-hő. Állandó sebességnél $Fv = I^2R$.</li>
+<li>Az átfolyó töltés $Q = \abs{\Delta\Phi}/R$, a mozgás részleteitől független.</li>
+</ol>
+</div>
+
+<h3>A szabadon becsúszó keret</h3>
+<p>Most ne húzzuk a keretet: $v_0$ sebességgel érkezik, és belépés közben csak a mágneses erő hat rá. Az erő a sebességgel arányos, ezért a mozgás nem egyenletesen lassuló. Egy rövid $\Delta t$ alatt azonban a <a href="../L2/L2-mech-10-lendulet.html">lendület</a> változása az erőlökéssel egyenlő:</p>
+$$m\,\Delta v = -F\,\Delta t = -\frac{B^2 a^2}{R}\,v\,\Delta t = -\frac{B^2 a^2}{R}\,\Delta s ,$$
+<p>hiszen $v\,\Delta t$ éppen a $\Delta s$ elmozdulás. A rövid szakaszokat összeadva (ahogy a $v\text{–}t$ grafikon alatti terület adja az elmozdulást):</p>
+<div class="box law" data-title="Sebességgel arányos fékezés">
+$$m\,(v - v_0) = -\frac{B^2 a^2}{R}\cdot s$$
+<p>A sebesség az <em>úttal</em> arányosan csökken, nem az idővel. Ugyanez igaz minden olyan fékezésre, ahol az erő a sebességgel arányos ($F = k v$): $m\,\Delta v = -k\,\Delta s$.</p>
+</div>
+
+<figure class="fig" id="f-keret"><figcaption>3. ábra. Becsúszó keret felülnézetben ($a = 10\unit{cm}$, $m = 20\unit{g}$, $R = 0{,}020\unit{\Omega}$, $v_0 = 2{,}0\unit{m/s}$; a mező a lap síkjába befelé mutat). A sötétebb terület a keret mezőbe nyúló része: ennek fluxusa nő. Narancs: az indukált áram (az óramutató járásával ellentétesen kering, a mezője kifelé mutat), zöld: a fékezőerő. A mozgás erősen lassítva játszódik le. Erős mezőben a keret be sem jut teljesen!</figcaption></figure>
+<script>
+Fig.make('#f-keret', { x: [0.4, 11.3], y: [-2.3, 3.6], width: 560, share: 'kr',
+  alt: 'Négyzetes keret csúszik be egy mágneses mezőbe, áram- és erőnyilakkal',
+  params: { t: { min: 0, max: 0.17, value: 0.06, step: 0.005, label: 't', unit: 's', format: v => huT(v, 3), animate: true, speed: 0.025, loop: false },
+            B: { min: 0.2, max: 1, value: 0.5, step: 0.1, label: 'B', unit: 'T', format: v => huT(v, 1) } } }, (f, p) => {
+  const V = Fig.V, st = IND.keret(p.t, p.B), X = 4 + st.s / 0.05, Xb = X - 2;
+  const v = st.v, I = st.s > 0 && st.s < 0.1 ? p.B * 0.1 * v / 0.02 : 0, F = p.B * I * 0.1;
+  f.rect([4, -2.05], 7.1, 4.1, { color: 'blue', width: 1.2, dash: '5 4', fill: 'blue', fillOpacity: 0.07 });
+  if (X > 4) f.rect([Math.max(4, Xb), -1], X - Math.max(4, Xb), 2, { color: 'none', fill: 'teal', fillOpacity: 0.25 });
+  for (let x = 4.5; x < 11; x += 1) for (const y of [-1.5, -0.5, 0.5, 1.5]) {
+    const inner = Math.abs(y) < 1;
+    if (inner && (Math.abs(x - X) < 0.35 || Math.abs(x - Xb) < 0.35)) continue;
+    if (v > 0.15 && y > 1 && x > X - 0.3 && x < X + 0.5 * v + 0.9) continue;
+    // a keret belsejében halványan (ott a nyilak a fontosak; a türkiz terület is jelzi a mezőt)
+    const inside = inner && x > Xb && x < X;
+    if (inside) f.group(() => f.fieldMark([x, y], 'cross', { r: f.u(5.5), color: 'blue' }), { opacity: 0.3 });
+    else f.fieldMark([x, y], 'cross', { r: f.u(5.5), color: 'blue' });
+  }
+  f.text([7.55, 2.05], '\\vec B\\ \\text{(befelé)}', { anchor: 'n', color: 'blue', size: 14 });
+  f.rect([Xb, -1], 2, 2, { color: 'brown', width: 3.2 });
+  if (I > 1e-6) {
+    const o = 0.27;
+    f.arrow([X - o, -0.35], [X - o, 0.35], { color: 'orange', width: 2.2 });
+    f.arrow([X - 0.7, 1 - o], [X - 1.3, 1 - o], { color: 'orange', width: 2.2 });
+    f.arrow([Xb + o, 0.35], [Xb + o, -0.35], { color: 'orange', width: 2.2 });
+    f.arrow([X - 1.3, -1 + o], [X - 0.7, -1 + o], { color: 'orange', width: 2.2 });
+    f.text([X - 1, 1 - o], 'I', { anchor: 's', color: 'orange', offset: 5, bg: true });
+    const L = Math.min(2.4 * F, 1.9);
+    if (L > 0.05) {
+      f.arrow([X, -0.45], [X - L, -0.45], { color: 'green', width: 2.6, head: 'fit' });
+    }
+  }
+  if (v > 0.15) {
+    f.arrow([X, 1.5], [X + 0.5 * v, 1.5], { color: 'blue', width: 2.4, head: 'fit' });
+    f.text([X + 0.5 * v, 1.5], '\\vec v', { anchor: 'e', color: 'blue', bg: true });
+  }
+  f.text([5.85, 3.15], 'v = ' + hu(v, 2) + '\\,\\mathrm{m/s},\\quad I = ' + hu(I, 2) + '\\,\\mathrm{A},\\quad F = ' + hu(F, 3) + '\\,\\mathrm{N}', { anchor: 'c', size: 14 });
+});
+</script>
+
+<figure class="fig" id="f-keret-v"><figcaption>4. ábra. A keret sebessége az elülső oldal $s$ behatolási mélységének függvényében (a 3. ábra csúszkáival). Belépés közben a sebesség egyenes mentén csökken; amikor a keret teljesen bent van ($s = a$), a sebesség állandó. (A belépés előtt a sebesség $v_0$.)</figcaption></figure>
+<script>
+Fig.make('#f-keret-v', { x: [-4.5, 33], y: [-0.4, 2.65], width: 520, height: 230, share: 'kr',
+  alt: 'A keret sebessége a behatolási mélység függvényében' }, (f, p) => {
+  f.axes({ xticks: 5, yticks: 0.5, xlabel: 's\\,(\\mathrm{cm})', ylabel: 'v\\,(\\mathrm{m/s})', xrange: [0, 31], yrange: [0, 2.45] });
+  const k = 25 * p.B * p.B, v0 = 2, sStop = Math.min(0.1, v0 / k), v1 = v0 - k * sStop;
+  const pts = [[0, v0], [100 * sStop, v1]];
+  if (sStop >= 0.1 - 1e-9 && v1 > 0) pts.push([30, v1]);
+  f.line([10, 0], [10, 2.3], { color: 'muted', dash: '5 4', width: 1.2 });
+  f.text([10, 2.3], 's = a', { anchor: 'e', size: 13, color: 'muted' });
+  f.polyline(pts, { color: 'blue', width: 2.6 });
+  const st = IND.keret(p.t, p.B);
+  if (st.s >= 0) f.point([100 * st.s, st.v], { color: 'orange', r: 4.5 });
+});
+</script>
+
+<div class="box example" data-title="A becsúszó keret számokkal">
+<p>A 3. ábra keretére ($a = 10\unit{cm}$, $m = 20\unit{g}$, $R = 0{,}020\unit{\Omega}$, $v_0 = 2{,}0\unit{m/s}$, $B = 0{,}50\unit{T}$) számítsd ki: a) az áramot, a fékezőerőt és a lassulást a belépés kezdetén; b) a sebességet, amikor a keret már teljesen bent van; c) a keletkező hőt és az átfolyó töltést! d) Legalább mekkora $v_0$ kell, hogy a keret teljesen bejusson?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>a) A belépés kezdetén</p>
+$$\begin{aligned} I_0 &amp;= \frac{B a v_0}{R} = \frac{0{,}50\cdot 0{,}10\cdot 2{,}0}{0{,}020}\unit{A} \\ &amp;= 5{,}0\unit{A}, \end{aligned}$$
+<p>$F_0 = B I_0 a = 0{,}25\unit{N}$, a lassulás $F_0/m = 12{,}5\unit{m/s^2}$.</p>
+<p>b) A belépés útja $s = a$, ezért</p>
+$$\begin{aligned} \Delta v &amp;= \frac{B^2 a^2\cdot a}{m R} = \frac{0{,}25\cdot 0{,}010\cdot 0{,}10}{0{,}020\cdot 0{,}020}\unit{m/s} \\ &amp;= 0{,}625\unit{m/s}, \end{aligned}$$
+<p>így $v_1 = 2{,}0 - 0{,}625 \approx 1{,}38\unit{m/s}$.</p>
+<p>c) A hő a mozgási energia csökkenése: $Q_\text{hő} = \tfrac12 m (v_0^2 - v_1^2) = \tfrac12\cdot 0{,}020\cdot (4{,}0 - 1{,}89)\unit{J} \approx 21\unit{mJ}$. A töltés $Q = Ba^2/R = 0{,}50\cdot 0{,}010/0{,}020\unit{C} = 0{,}25\unit{C}$.</p>
+<p>d) A keret akkor jut be teljesen, ha a teljes $\Delta v = 0{,}625\unit{m/s}$ csökkenés belefér: $v_0 \gt 0{,}625\unit{m/s}$. Lassabb keret $s = m v_0 R/(B^2a^2)$ mélységben megáll, és ott is marad (nyugalomban nincs fékezőerő, de hajtóerő sincs).</p>
+</details>
+</div>
+
+<div class="box warn" data-title="Gyakori hibák">
+<ul>
+<li>„A mezőben mozgó keretben mindig folyik áram.” Csak akkor, ha a fluxusa változik; a teljesen bent lévő keretben nem.</li>
+<li>„A fékezőerő állandó, használjuk az egyenletesen lassuló mozgás képleteit.” Nem: $F \sim v$. Ilyenkor az $m\,\Delta v = -k\,\Delta s$ összefüggés és az energiamérleg segít.</li>
+<li>„A hő nem függ attól, milyen gyorsan húzzuk a keretet.” Állandó sebességű húzásnál a hő a sebességgel arányos; az átfolyó töltés nem függ tőle.</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Örvényáramok számolva</h2>
+<h3>Mágnes az alumíniumcsőben</h3>
+<p>Ejtsünk egy erős, korong alakú mágnest egy függőleges alumíniumcsőbe, északi pólusával lefelé (5. ábra). A cső falát gondolatban vágjuk fel vékony, $\Delta z$ magas gyűrűkre. Mindegyik gyűrű egy-egy menet: amikor a mágnes elhalad mellette, a fluxusa először nő, aztán csökken, és örvényáram indul benne. A mágnes alatt és fölött az áram ellentétes irányban kering, és Lenz törvénye szerint mindkettő fékezi a mágnest.</p>
+
+<figure class="fig" id="f-cso"><figcaption>5. ábra. Mágnes esik egy alumíniumcsőben (a cső tengelyén átmenő metszet). Kék: a mágnes indukcióvonalai; a csőfalnál a mezőnek sugárirányú ($B_r$) összetevője van (türkiz, a jobb falnál berajzolva): a mágnes alatt kifelé, fölötte befelé mutat. Narancs: az örvényáramok iránya a falban ($\odot$ felénk, $\otimes$ tőlünk); a mágnes alatt és fölött ellentétes. Zöld: a csőfal árama által a mágnesre kifejtett fékezőerő.</figcaption></figure>
+<script>
+Fig.make('#f-cso', { x: [-2.7, 2.7], y: [-2.75, 2.45], width: 380,
+  alt: 'Mágnes alumíniumcsőben, indukcióvonalakkal és örvényáramokkal' }, f => {
+  const V = Fig.V;
+  // dipólus indukcióvonalai: r = C·sin²θ (θ a függőlegestől)
+  f.clip({ rect: [[-2.7, -2.25], 5.4, 4.5] }, () => {
+    for (const C of [1.3, 2.0, 3.2, 5.5]) for (const sg of [1, -1]) {
+      const pts = [];
+      for (let i = 4; i <= 176; i += 2) { const th = i * Math.PI / 180, r = C * Math.pow(Math.sin(th), 2); pts.push([sg * r * Math.sin(th), r * Math.cos(th)]); }
+      f.polyline(pts, { color: 'blue', width: 1.2, opacity: 0.7 });
+    }
+  });
+  for (const C of [2.0, 3.2]) for (const sg of [1, -1]) f.arrow([sg * C, -0.15], [sg * C, 0.15], { color: 'blue', width: 1.2, head: 8 });
+  for (const sg of [1, -1]) f.rect([sg > 0 ? 0.82 : -0.97, -2.25], 0.15, 4.5, { color: 'gray', width: 1, fill: 'gray', fillOpacity: 0.55 });
+  f.rect([-0.6, -0.55], 1.2, 1.1, { color: 'none', fill: 'fill' });
+  f.magnet([0, 0.55], [0, -0.55], { w: 1.2, size: 14 });
+  for (const y of [-0.95, -1.35]) { f.fieldMark([-0.895, y], 'dot', { r: f.u(6), color: 'orange' }); f.fieldMark([0.895, y], 'cross', { r: f.u(6), color: 'orange' }); }
+  for (const y of [0.95, 1.35]) { f.fieldMark([-0.895, y], 'cross', { r: f.u(6), color: 'orange' }); f.fieldMark([0.895, y], 'dot', { r: f.u(6), color: 'orange' }); }
+  f.arrow([0, -0.6], [0, -1.6], { color: 'blue', width: 2.6 });
+  f.text([0, -1.6], '\\vec v', { anchor: 's', color: 'blue', bg: true });
+  f.arrow([0, 0.6], [0, 1.6], { color: 'green', width: 2.6 });
+  f.text([0, 1.6], '\\vec F_\\text{fék}', { anchor: 'n', color: 'green', bg: true });
+  f.text([0, -2.25], '\\text{alumíniumcső}', { anchor: 's', size: 13 });
+  // a mező a jobb falnál: B és sugárirányú összetevője (alul kifelé, fölül befelé)
+  f.arrow([0.97, -1.15], [1.62, -1.54], { color: 'blue', width: 2.4 });
+  f.text([1.62, -1.54], '\\vec B', { anchor: 'se', color: 'blue', bg: true, offset: 2 });
+  f.line([1.62, -1.15], [1.62, -1.54], { color: 'teal', width: 1.2, dash: '3 3' });
+  f.arrow([0.97, -1.15], [1.62, -1.15], { color: 'teal', width: 2.4 });
+  f.text([1.62, -1.15], 'B_r', { anchor: 'e', color: 'teal', bg: true, offset: 4 });
+  f.arrow([1.62, 1.15], [0.97, 1.15], { color: 'teal', width: 2.4 });
+  f.text([1.62, 1.15], 'B_r', { anchor: 'e', color: 'teal', bg: true, offset: 4 });
+});
+</script>
+
+<p>Mekkora a fékezés? Egy $r$ sugarú gyűrű a mágnes helyén, a mágneshez képest $v$ sebességgel mozog, és a mező sugárirányú $B_r$ összetevőjét „metszi” – mint a <a href="../L2/L2-elek-06-elektromagneses-indukcio.html">dinamikus mikrofon</a> tekercse a sugárirányú mezőben. A gyűrű feszültsége tehát $U = B_r\cdot 2\pi r\cdot v$. A gyűrű ellenállása (<a href="../L2/L2-elek-04-egyenaramu-halozatok.html">$R = \rho l/A$</a>, a hossz $2\pi r$, a keresztmetszet $d\cdot\Delta z$, ahol $d$ a falvastagság) $R_\text{gy} = \rho\, 2\pi r/(d\,\Delta z)$. A gyűrűben fejlődő hő teljesítménye</p>
+$$P_\text{gy} = \frac{U^2}{R_\text{gy}} = \frac{v^2}{\rho}\, B_r^2\cdot\underbrace{2\pi r\, d\,\Delta z}_{\Delta V}.$$
+<p>A $\Delta V$ a gyűrű térfogata. Az összes gyűrűre összegezve a fékezés teljesítménye</p>
+$$P = \frac{v^2}{\rho}\cdot K, \qquad K = \sum B_r^2\,\Delta V ,$$
+<p>ahol $K$ csak a mágnestől és a cső méreteitől függ. A fékezőerő $F = P/v = Kv/\rho$: <em>a sebességgel arányos</em>, mint a becsúszó keretnél. A mágnes addig gyorsul, amíg a fékezőerő el nem éri a nehézségi erőt: ez a <a href="../L2/L2-elek-06-elektromagneses-indukcio.html">határsebesség</a>, mint a mágneses mezőben leeső rúdnál. Ekkor a helyzeti energia csökkenése teljes egészében a csőfalat melegíti:</p>
+<div class="box law" data-title="Mágnes a fémcsőben">
+$$m g v_\text{h} = \frac{K v_\text{h}^2}{\rho}\quad\Longrightarrow\quad v_\text{h} = \frac{m g\,\rho}{K}.$$
+</div>
+<p>Ebből sok minden kiolvasható. A határsebesség a fajlagos ellenállással arányos: rézcsőben (kisebb $\rho$) lassabban esik a mágnes, mint alumíniumban. Vastagabb falnál $K$ nagyobb, a mágnes lassabb. Ha a mágneshez nem mágneses nehezéket ragasztunk, $m$ nő, $K$ nem, a mágnes gyorsabban esik. Műanyag csőben $\rho$ gyakorlatilag végtelen: szabadesés. A hosszában felhasított csőben a gyűrűáram nem tud körbefolyni, a mágnes szinte szabadon esik.</p>
+
+<figure class="fig" id="f-cso-x"><figcaption>6. ábra. A mágnes által megtett út az idő függvényében egy $1\unit{m}$ hosszú, $8\unit{mm}$ sugarú csőben, a „Mennyi ideig esik a mágnes?” példa adataival (szürke: műanyag cső, szabadesés). A fémcsövekben a mágnes néhány milliméteren belül eléri a határsebességet, utána egyenletesen esik. A modellben a sugárirányú mező a falvastagságtól független. Változtasd a falvastagságot!</figcaption></figure>
+<script>
+Fig.make('#f-cso-x', { x: [-2.2, 14.3], y: [-0.17, 1.27], width: 520, height: 250,
+  alt: 'A mágnes esési útja az idő függvényében műanyag, alumínium és réz csőben',
+  params: { d: { min: 0.5, max: 1.5, value: 1, step: 0.5, label: 'd', unit: 'mm', format: v => huT(v, 1) } } }, (f, p) => {
+  f.axes({ xticks: 2, yticks: 0.2, xlabel: 't\\,(\\mathrm{s})', ylabel: 's\\,(\\mathrm{m})', xrange: [0, 13.6], yrange: [0, 1.18] });
+  f.line([0, 1], [13.2, 1], { color: 'muted', dash: '4 4', width: 1 });
+  const K = 0.15 * 0.15 * 2 * Math.PI * 0.008 * (p.d / 1000) * 0.014, mg = 0.012 * 9.81;
+  f.plot(t => 0.5 * 9.81 * t * t, { domain: [0, Math.sqrt(2 / 9.81)], color: 'gray', width: 2.2 });
+  f.text([13.4, 0.78], '\\text{műanyag: }' + hu(Math.sqrt(2 / 9.81), 2) + '\\,\\mathrm{s}', { anchor: 'w', size: 13, color: 'gray' });
+  const mats = [['\\text{alumínium: }', 2.7e-8, 'teal'], ['\\text{réz: }', 1.7e-8, 'orange']];
+  mats.forEach(([name, rho, col], i) => {
+    const vh = mg * rho / K, T = 1 / vh;
+    f.line([0, 0], [T, 1], { color: col, width: 2.4 });
+    f.point([T, 1], { color: col, r: 3.5 });
+    f.text([13.4, 0.6 - 0.18 * i], name + hu(T, 1) + '\\,\\mathrm{s}', { anchor: 'w', size: 13, color: col });
+  });
+});
+</script>
+
+<div class="box example" data-title="Mennyi ideig esik a mágnes?">
+<p>Egy $m = 12\unit{g}$ tömegű mágnes egy alumíniumcsőben esik; a cső fala $d = 1{,}0\unit{mm}$ vastag, közepes sugara $r = 8{,}0\unit{mm}$. Egyszerű modellünkben a csőfalban a mágnes körüli $h = 1{,}4\unit{cm}$ magas sávban a sugárirányú mező $B_r \approx 0{,}15\unit{T}$, azon kívül elhanyagolható. Mekkora a határsebesség, és mennyi idő alatt esik át a mágnes egy $1{,}0\unit{m}$ hosszú csövön? Mennyi lenne ugyanez rézcsőben?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>A sáv térfogata $V = 2\pi r d h = 2\pi\cdot 0{,}0080\cdot 0{,}0010\cdot 0{,}014\unit{m^3} \approx 7{,}04\cdot 10^{-7}\unit{m^3}$, így $K = B_r^2 V \approx 1{,}58\cdot 10^{-8}\unit{T^2 m^3}$.</p>
+$$\begin{aligned} v_\text{h} &amp;= \frac{m g\rho}{K} = \frac{0{,}012\cdot 9{,}81\cdot 2{,}7\cdot 10^{-8}}{1{,}58\cdot 10^{-8}}\unit{m/s} \\ &amp;\approx 0{,}20\unit{m/s}. \end{aligned}$$
+<p>Az $1{,}0\unit{m}$-es csövön kb. $5{,}0\unit{s}$ alatt esik át (a gyorsulási szakasz elhanyagolható: a $v_\text{h}/g \approx 0{,}02\unit{s}$ idő alatt eléri a határsebességet). Rézben a határsebesség $\rho_\text{Cu}/\rho_\text{Al} = 1{,}7/2{,}7$-szeres, $0{,}13\unit{m/s}$, az esési idő kb. $7{,}9\unit{s}$. A csőfal fűtőteljesítménye alumíniumban $m g v_\text{h} \approx 24\unit{mW}$, egy gyűrű feszültsége pedig csak $B_r\cdot 2\pi r\cdot v_\text{h} \approx 1{,}5\unit{mV}$ – de a vastag fémgyűrű ellenállása is parányi.</p>
+</details>
+</div>
+
+<h3>Az örvényáramú fék</h3>
+<p>A hullámvasút örvényáramú fékjében a kocsira szerelt rézlemez erős mágnesek pólusai között halad át. A lemez mezőben lévő darabja (mondjuk $b$ hosszú a mozgás irányában, $c$ magas és $d$ vastag; 7. ábra) úgy viselkedik, mint egy $c$ hosszú, mozgó rúd: feszültsége $Bcv$, ellenállása $\rho c/(bd)$. Ha a lemez többi részén visszafolyó áram útjának ellenállását elhanyagoljuk, az áram $I = Bvbd/\rho$, a fékezőerő pedig</p>
+$$F = BIc = \frac{B^2\,(bcd)}{\rho}\,v = k\,v .$$
+
+<figure class="fig" id="f-fek"><figcaption>7. ábra. Az örvényáramú fék felülnézetben. A rézlemez $\vec v$ sebességgel halad; a türkiz $b\times c$ téglalap a pólus alatti rész, itt a mező a lap síkjába befelé mutat. Ebben a részben az indukált áram ($I$) keresztben folyik, mint egy mozgó rúdban, és a lemez mezőn kívüli részén két hurokban folyik vissza (narancs). A mezőben folyó áramra ható erő a mozgással ellentétes: fékez.</figcaption></figure>
+<script>
+Fig.make('#f-fek', { x: [-0.4, 9.6], y: [-2.6, 2.0], width: 480,
+  alt: 'Rézlemez halad egy mágnes pólusa alatt; az örvényáram a pólus alatt keresztben folyik, a lemez többi részén két hurokban vissza' }, f => {
+  f.rect([0.2, -1.7], 7.6, 3.4, { color: 'brown', width: 1.6, fill: 'orange', fillOpacity: 0.12 });
+  f.rect([3.2, -1], 1.6, 2, { color: 'teal', width: 1.4, dash: '5 3', fill: 'teal', fillOpacity: 0.22 });
+  for (const x of [3.45, 4.55]) for (const y of [-0.7, 0.7]) f.fieldMark([x, y], 'cross', { r: f.u(5), color: 'blue' });
+  const lobe = sg => [[4, 1], [4 - sg * 1.0, 1.35], [4 - sg * 2.4, 1.1], [4 - sg * 2.8, 0], [4 - sg * 2.4, -1.1], [4 - sg * 1.0, -1.35], [4, -1]];
+  for (const sg of [1, -1]) {
+    f.curve(lobe(sg), { color: 'orange', width: 2 });
+    f.arrow([4 - sg * 2.8, 0.12], [4 - sg * 2.8, -0.02], { color: 'orange', width: 2 });
+  }
+  f.arrow([4, -1], [4, 1], { color: 'orange', width: 2.6 });
+  f.text([4, 0], 'I', { anchor: 'w', color: 'orange', bg: true, offset: 6 });
+  f.dim([3.2, -1], [4.8, -1], 'b', { offset: -1.05 });
+  f.dim([4.8, -1], [4.8, 1], 'c', { offset: 0, labelAt: 'e' });
+  f.arrow([8.1, 0], [9.1, 0], { color: 'blue', width: 2.6 });
+  f.text([8.6, 0], '\\vec v', { anchor: 'n', color: 'blue', offset: 6 });
+  f.text([0.2, -1.7], '\\text{rézlemez}', { anchor: 'se', size: 13 });
+});
+</script>
+
+<p>(A valódi $k$ ennél kisebb, mert a visszafolyó áramnak is van ellenállása.) A lényeg most is a sebességgel arányos erő. Ennek két fontos következménye van. Az örvényáramú fék nagy sebességnél erősen fékez, de nyugalomban egyáltalán nem: álló kocsit nem tud megtartani, a végső megállításhoz és a rögzítéshez mechanikus fék kell. A fékút pedig az $m\,\Delta v = -k\,\Delta s$ összefüggésből egyszerűen számolható.</p>
+
+<div class="box example" data-title="A hullámvasút fékje">
+<p>Egy $1000\unit{kg}$ tömegű kocsi $20\unit{m/s}$ sebességgel ér a fékszakaszra; az örvényáramú fék állandója mérés szerint $k = 500\unit{N\cdot s/m}$. Milyen hosszú fékszakasz kell, hogy a kocsi $5{,}0\unit{m/s}$-ra lassuljon? Mekkora a legnagyobb lassulás, és mennyi hő keletkezik?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>$\Delta s = m\,\abs{\Delta v}/k = 1000\cdot 15/500\unit{m} = 30\unit{m}$. A legnagyobb erő a belépéskor van: $F = kv_0 = 10\unit{kN}$, a lassulás $10\unit{m/s^2}$, kb. $g$. A hő a mozgási energia csökkenése: $\tfrac12\cdot 1000\cdot (20^2 - 5^2)\unit{J} = 187{,}5\unit{kJ}$, ez a rézlemezeket melegíti.</p>
+</details>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Önindukció</h2>
+<p>Az <a href="../L2/L2-elek-06-elektromagneses-indukcio.html">indukciós leckéből</a> tudod, hogy a tekercs akadályozza a saját áramának <em>változását</em>: bekapcsoláskor a tekercses ágban az izzó késve gyullad fel, kikapcsoláskor szikra pattan. Most ezt pontosan megfogalmazzuk.</p>
+
+<h3>Az önindukciós feszültség a fluxusból</h3>
+<p>Az $I$ áramú tekercs mezője a saját meneteit is átjárja. Vasmag nélkül (vagy telítetlen vasmaggal jó közelítéssel) a mező mindenütt arányos az árammal, ezért minden menet fluxusa, és így az $N\Phi$ szorzat is arányos $I$-vel.</p>
+<div class="box def" data-title="Önindukciós együttható (induktivitás)">
+$$L = \frac{N\Phi}{I}$$
+<p>Ha a tekercs árama változik, Faraday törvénye szerint</p>
+$$U_\text{ön} = -N\,\frac{\Delta\Phi}{\Delta t} = -L\,\frac{\Delta I}{\Delta t}.$$
+<p>Mértékegysége a henry: $1\unit{H} = 1\unit{Wb/A} = 1\unit{V\cdot s/A}$. Az $L$ a tekercs alakjától, menetszámától és a vasmagtól függ; vasmag nélkül az áramtól nem függ – ahogy a kondenzátor $C = Q/U$ kapacitása sem függ a töltéstől.</p>
+</div>
+<p>A $\Delta I/\Delta t$ itt is pillanatnyi változási sebesség ($\Delta t \to 0$): az $I\text{–}t$ grafikon érintőjének meredeksége. Az önindukciós feszültség tehát nem az áramtól, hanem annak változásától függ – állandó áramnál nulla.</p>
+
+<h3>Az áram bekapcsolása</h3>
+<p>Kössünk egy $L$ induktivitású tekercset (a huzal ellenállásával együtt $R$ ellenállású kört alkotva) egy $U_0$ feszültségű telepre. A <a href="../L2/L2-elek-04-egyenaramu-halozatok.html">huroktörvény</a> szerint a telep feszültsége az ellenálláson és a tekercsen „esik”. A tekercs kivezetései közti feszültség (az áram irányában mérve) az önindukciós feszültség ellentettje, $L\,\Delta I/\Delta t$: az önindukciós feszültség a telep ellen dolgozik, ezért a telep feszültségéből ennyi „fogy el” a tekercsen. Így</p>
+$$U_0 = R I + L\,\frac{\Delta I}{\Delta t}\quad\Longrightarrow\quad \frac{\Delta I}{\Delta t} = \frac{U_0 - RI}{L}.$$
+<p>A bekapcsolás pillanatában $I = 0$, az áram $U_0/L$ sebességgel kezd nőni. Ahogy nő, az ellenálláson egyre nagyobb feszültség esik, a növekedés lassul, és az áram az $I_\text{v} = U_0/R$ végső értékhez közelít. Ha végig a kezdeti sebességgel nőne, $\tau = I_\text{v}/(U_0/L) = L/R$ idő alatt érné el – ez a kör <strong>időállandója</strong> (8. ábra).</p>
+<p>Milyen a pontos görbe? Mivel $U_0 = R I_\text{v}$, a fenti egyenlet így is írható:</p>
+$$\frac{\Delta I}{\Delta t} = \frac{R\,(I_\text{v} - I)}{L} = \frac{I_\text{v} - I}{\tau}.$$
+<p>Az áram növekedésének üteme tehát arányos azzal, ami még hiányzik a végső értékhez. Az $I_\text{v} - I$ hiány ugyanilyen ütemben <em>csökken</em>: változási sebessége $-(I_\text{v} - I)/\tau$, vagyis arányos önmagával. Az <a href="L3-mat-03-exponencialis-logaritmus.html">exponenciális függvényről szóló leckéből</a> tudod, hogy az ilyen mennyiség exponenciálisan csökken, $\tau$ időállandóval: $I_\text{v} - I = I_\text{v}\,\e^{-t/\tau}$. Ebből</p>
+$$I = I_\text{v}\left(1 - \e^{-t/\tau}\right).$$
+<p>A hiány $\tau$ alatt az $\e$-ed részére, kb. $37\,\%$-ra csökken, vagyis az áram a végső érték kb. $63\,\%$-át éri el; $5\tau$ alatt már több mint $99\,\%$-át. Ugyanilyen görbe írja le a kondenzátor feltöltődését is (<a href="L3-elek-02-kondenzatorok-rc-kor.html">RC-kör</a>, ott $\tau = RC$).</p>
+
+<figure class="fig" id="f-rl"><figcaption>8. ábra. Az áram bekapcsolás után egy $U_0 = 12\unit{V}$, $R = 6{,}0\unit{\Omega}$ körben. A narancs szaggatott egyenes a görbe érintője $t = 0$-ban (meredeksége $U_0/L$); ez $\tau = L/R$ idő alatt érné el a végső áramot. Nagyobb induktivitásnál lassabban nő az áram, a végső érték ugyanaz.</figcaption></figure>
+<script>
+Fig.make('#f-rl', { x: [-0.065, 0.43], y: [-0.38, 2.72], width: 500, height: 250,
+  alt: 'Az áramerősség növekedése bekapcsolás után tekercses körben',
+  params: { L: { min: 0.1, max: 0.6, value: 0.3, step: 0.1, label: 'L', unit: 'H', format: v => huT(v, 1) } } }, (f, p) => {
+  f.axes({ xticks: 0.1, yticks: 0.5, xlabel: 't\\,(\\mathrm{s})', ylabel: 'I\\,(\\mathrm{A})', xrange: [0, 0.415], yrange: [0, 2.6] });
+  const tau = p.L / 6;
+  f.line([0, 2], [0.41, 2], { color: 'muted', dash: '5 4', width: 1.2 });
+  f.text([0.41, 2], 'I_\\text{v} = U_0/R', { anchor: 'nw', size: 13, color: 'muted', bg: true });
+  f.line([0, 0], [tau, 2], { color: 'orange', dash: '6 4', width: 1.8 });
+  f.line([tau, 0], [tau, 2], { color: 'orange', dash: '2 3', width: 1.2 });
+  f.text([tau, 0], '\\tau', { anchor: 'ne', color: 'orange', size: 15, offset: 4 });
+  f.plot(t => 2 * (1 - Math.exp(-t / tau)), { domain: [0, 0.41], color: 'blue', width: 2.6 });
+  f.text([0.28, 1.2], '\\tau = ' + hu(tau * 1000, 0) + '\\,\\mathrm{ms}', { anchor: 'c', size: 14, bg: true });
+  f.text([0.28, 0.85], '\\text{kezdetben } \\Delta I/\\Delta t = ' + hu(12 / p.L, 0) + '\\,\\mathrm{A/s}', { anchor: 'c', size: 14, bg: true });
+});
+</script>
+
+<h3>Az áram kikapcsolása</h3>
+<p>A tekercs árama nem tűnhet el egy pillanat alatt, hiszen végtelen nagy változási sebességhez végtelen feszültség kellene. Ha a tekercs mellé párhuzamosan egy $R_2$ ellenállást kötünk (9. ábra), a kapcsoló nyitásakor a tekercs $I_0$ árama még egy darabig ugyanabban az irányban folyik tovább, most $R_2$-n át – az $R_2$-ben tehát a korábbival <em>ellentétes</em> irányban. Az $R_2$ feszültsége az első pillanatban $I_0 R_2$ – ez akár sokszorosa is lehet a telep feszültségének.</p>
+
+<figure class="fig" id="f-rlki"><figcaption>9. ábra. Tekercs (induktivitása $L$, huzalának ellenállása $R$) és vele párhuzamosan egy $R_2$ ellenállás. Narancs: az áram iránya. Zárt kapcsolónál a telep hajtja az áramot mindkét ágban. Nyitás után a tekercs árama ugyanabban az irányban folyik tovább, és $R_2$-n át záródik: ott most fölfelé folyik.</figcaption></figure>
+<script>
+Fig.make('#f-rlki', { x: [-1.6, 7.4], y: [-2.15, 2.65], width: 460,
+  alt: 'Telep, kapcsoló, tekercs és vele párhuzamos ellenállás; az áram iránya zárt kapcsolónál és nyitás után',
+  params: { k: { min: 0, max: 1, value: 0, step: 1, label: '\\text{állapot}', format: v => ['zárva', 'nyitás után'][Math.round(v)] } } }, (f, p) => {
+  const k = Math.round(p.k), O = { color: 'orange', width: 2.4 };
+  f.wire([[0, 0.6], [0, 1.5], [0.7, 1.5]]);
+  f.switch([0.7, 1.5], [2.2, 1.5], { closed: k === 0, label: 'K', labelAt: 'n' });
+  f.wire([[2.2, 1.5], [5.6, 1.5]]);
+  f.battery([0, 0.6], [0, -0.6], { label: 'U_0', labelAt: 'w' });
+  f.wire([[5.6, -1.5], [0, -1.5], [0, -0.6]]);
+  f.inductor([3.4, 1.5], [3.4, 0], { label: 'L', labelAt: 'w' });
+  f.resistor([3.4, 0], [3.4, -1.5], { label: 'R', labelAt: 'w' });
+  f.resistor([5.6, 1.5], [5.6, -1.5], { label: 'R_2', labelAt: 'w' });
+  f.node([3.4, 1.5]); f.node([3.4, -1.5]);
+  f.arrow([3.95, 0.8], [3.95, -0.8], O);
+  f.text([3.95, 0], 'I_0', { anchor: 'e', color: 'orange', offset: 5 });
+  if (k === 0) {
+    f.arrow([2.4, 1.85], [3.2, 1.85], O);
+    f.arrow([6.15, 0.45], [6.15, -0.45], { color: 'orange', width: 1.6 });
+  } else {
+    f.arrow([5.2, 1.85], [3.8, 1.85], O);
+    f.arrow([3.8, -1.85], [5.2, -1.85], O);
+    f.arrow([6.15, -0.8], [6.15, 0.8], O);
+  }
+  f.text([3, 2.4], k === 0 ? '\\text{zárt kapcsoló: a telep hajtja az áramot}' : '\\text{nyitás után: a tekercs hajtja az áramot}', { anchor: 'c', size: 14 });
+});
+</script>
+
+<p>Ha nincs $R_2$, a nyíló kapcsoló légrése veszi át a szerepét: óriási $R_2$ – óriási feszültség, szikra. A tekercsben tárolt energia eközben hővé (és fénnyé) alakul.</p>
+<div class="box caution"><p>Nagy induktivitású tekercs (elektromágnes, relé, motor) áramának megszakításakor kis telepfeszültségből is életveszélyes feszültség keletkezhet. Kikapcsolás közben ne érj a tekercs kivezetéseihez!</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Kölcsönös indukció és a gyújtótekercs</h2>
+<p>Ha két tekercs egymás közelében van, az egyik áramának mezője a másikon is áthalad. Az első tekercs áramának változása ezért a második tekercs fluxusát is megváltoztatja, és abban is feszültséget indukál. Ez a <strong>kölcsönös indukció</strong>. A második tekercs feszültsége az első áramának változási sebességével arányos, és annál nagyobb, minél nagyobb része halad át az első tekercs fluxusának a másodikon: közös vasmaggal szinte az egész. A hatás kölcsönös: a második tekercs áramának változása ugyanígy feszültséget indukál az elsőben. (Számszerű leírása, a kölcsönös induktivitás, a <a href="../L4/L4-elek-06-indukcio-verseny.html">versenyszintű indukciós leckében</a> következik.)</p>
+<p>Faraday 1831-ben éppen így fedezte fel az indukciót: egy vasgyűrűre két tekercset csévélt, és azt tapasztalta, hogy a második tekercsre kötött árammérő csak az első tekercs áramának be- és kikapcsolásakor tér ki, állandó áramnál nem (10. ábra).</p>
+
+<figure class="fig" id="f-faraday"><figcaption>10. ábra. Két tekercs közös vasmagon. A bal oldali (első) tekercs a telepre kapcsolható; a jobb oldalira (második) középállású árammérő van kötve. A lila nyíl a vasmag fluxusa (bekapcsoláskor még gyenge, de nő; kikapcsoláskor fogy). Lépkedj végig az állapotokon: az árammérő csak akkor tér ki, amikor a fluxus változik.</figcaption></figure>
+<script>
+Fig.make('#f-faraday', { x: [-5.6, 5.6], y: [-2.75, 3.1], width: 520,
+  alt: 'Két tekercs közös vasmagon, telepre kapcsolható első és árammérős második tekerccsel',
+  params: { k: { min: 0, max: 3, value: 1, step: 1, label: '\\text{állapot}', format: v => ['nyitva', 'bekapcsolás', 'állandó áram', 'kikapcsolás'][Math.round(v)] } } }, (f, p) => {
+  const k = Math.round(p.k), on = k === 1 || k === 2;
+  const c = IND.core(f, 5, 5);
+  f.wire([c.p.start, [-4.4, 1.25]]);
+  f.switch([-4.4, 1.25], [-4.4, -0.05], { closed: on, label: 'K', labelAt: 'w' });
+  f.battery([-4.4, -0.05], [-4.4, -1.25], { label: 'U_0', labelAt: 'w' });
+  f.wire([[-4.4, -1.25], c.p.end]);
+  f.wire([c.s.start, [4.3, -1.25]]);
+  f.meter([4.3, -1.25], [4.3, 1.25], 'G', { needle: [0, 38, 0, -38][k], r: 18 });
+  f.wire([[4.3, 1.25], c.s.end]);
+  if (k > 0) {
+    const op = k === 2 ? 1 : k === 1 ? 0.7 : 0.4, h = k === 1 ? 0.45 : 0.9;
+    f.arrow([h, 1.8], [-h, 1.8], { color: 'purple', width: 2.6, opacity: op });
+    f.arrow([-h, -1.8], [h, -1.8], { color: 'purple', width: 2.6, opacity: op });
+    f.text([0, 1.1], '\\Phi', { anchor: 'c', color: 'purple' });
+  }
+  f.text([0, 2.75], ['\\text{nincs áram, nincs fluxus}', '\\text{a fluxus nő}', '\\text{a fluxus állandó}', '\\text{a fluxus csökken}'][k], { anchor: 'c', size: 14 });
+});
+</script>
+
+<p>A kölcsönös indukció működteti a transzformátort (<a href="../L2/L2-elek-07-valtakozo-aram-transzformator.html">ott</a> a váltakozó áram fluxusa változik folyamatosan), a mobiltelefon vezeték nélküli töltőjét, a fémkeresőt és az autó gyújtótekercsét.</p>
+
+<h3>A gyújtótekercs számolva</h3>
+<p>A gyújtótekercs két tekercs közös vasmagon (11. ábra): a primer tekercs néhány száz menetes, a szekunder ennek kb. százszorosa, több tízezer menetes. A primer kör a $12\unit{V}$-os akkumulátorra kapcsolódik, és benne az áram az időállandónak megfelelő idő alatt felépül. A gyújtás pillanatában az elektronika (régen a mechanikus megszakító) nagyon gyorsan megszakítja a primer áramot. A vasmag fluxusa hirtelen összeomlik, és ez a változás <em>mindkét</em> tekercs minden menetében ugyanakkora feszültséget indukál. A tekercsek feszültségének aránya ezért – mint a transzformátornál – a menetszámok aránya:</p>
+$$\frac{U_2}{U_1} = \frac{N_2}{N_1}.$$
+<p>A primer oldalon az önindukció néhány száz voltot ad, a szekunder oldalon ez a menetszám-aránnyal felszorozva több tízezer volt – elég ahhoz, hogy a gyertya elektródái között átüssön a szikra.</p>
+
+<figure class="fig" id="f-gyujto"><figcaption>11. ábra. A gyújtótekercs elve. Bal oldalt a primer kör (akkumulátor, $K$ megszakító, kevés menetes tekercs), jobb oldalt a szekunder tekercs sok menettel és a gyújtógyertya. A megszakító nyitásakor a fluxus gyors csökkenése a szekunder tekercsben nagy feszültséget indukál, és a gyertya szikraközén átüt a szikra.</figcaption></figure>
+<script>
+Fig.make('#f-gyujto', { x: [-5.6, 5.9], y: [-2.85, 2.6], width: 540,
+  alt: 'Gyújtótekercs: primer kör megszakítóval, szekunder tekercs gyújtógyertyával' }, f => {
+  const c = IND.core(f, 4, 13);
+  f.wire([c.p.start, [-4.4, 1.25]]);
+  f.switch([-4.4, 1.25], [-4.4, -0.05], { closed: false, label: 'K', labelAt: 'w' });
+  f.battery([-4.4, -0.05], [-4.4, -1.25], { label: '12\\,\\mathrm{V}', labelAt: 'w' });
+  f.wire([[-4.4, -1.25], c.p.end]);
+  f.wire([c.s.end, [4.2, 1.25], [4.2, 0.2]]);
+  f.wire([c.s.start, [4.2, -1.25], [4.2, -0.2]]);
+  f.line([3.95, 0.2], [4.45, 0.2], { width: 3 }); f.line([3.95, -0.2], [4.45, -0.2], { width: 3 });
+  f.polyline([[4.2, 0.17], [4.08, 0.06], [4.3, -0.02], [4.12, -0.1], [4.2, -0.17]], { color: 'orange', width: 2 });
+  f.text([4.5, 0], '\\text{gyertya}', { anchor: 'e', size: 13 });
+  f.text([-1.8, -2.25], 'N_1', { anchor: 's', size: 15 });
+  f.text([1.8, -2.25], 'N_2', { anchor: 's', size: 15 });
+  f.arrow([0.9, 1.8], [-0.9, 1.8], { color: 'purple', width: 2.4 });
+  f.text([0, 1.1], '\\Phi', { anchor: 'c', color: 'purple' });
+});
+</script>
+
+<div class="box example" data-title="Honnan jön a 36 kV?">
+<p>Egy gyújtótekercs primer tekercsének induktivitása $L = 6{,}0\unit{mH}$, ellenállása $R = 1{,}5\unit{\Omega}$; az akkumulátor $12\unit{V}$-os, a menetszámok aránya $N_2/N_1 = 100$. a) Mekkora a primer kör időállandója és a végső árama? b) A gyújtás pillanatában a primer áram $6{,}0\unit{A}$, és a megszakítás $0{,}10\unit{ms}$ alatt megy végbe. Mekkora átlagos feszültség indukálódik a primer és a szekunder tekercsben? c) Mennyi energiát tárolt a tekercs?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>a) $\tau = L/R = 6{,}0\cdot 10^{-3}/1{,}5\unit{s} = 4{,}0\unit{ms}$, $I_\text{v} = 12/1{,}5\unit{A} = 8{,}0\unit{A}$. Ha a primer áram bekapcsolása és a gyújtás között csak néhány ms telik el, az áram nem éri el a végső értéket: a $6{,}0\unit{A}$ (a végső érték $75\,\%$-a) kb. $1{,}4\tau \approx 5{,}5\unit{ms}$ alatt épül fel, hiszen $\e^{-t/\tau} = 0{,}25$-ből $t = \tau\ln 4$.</p>
+<p>b) A primer tekercs átlagos feszültsége</p>
+$$\begin{aligned} \abs{U_1} &amp;= L\,\frac{\abs{\Delta I}}{\Delta t} = 6{,}0\cdot 10^{-3}\cdot\frac{6{,}0}{1{,}0\cdot 10^{-4}}\unit{V} \\ &amp;= 360\unit{V}, \end{aligned}$$
+<p>és $U_2 = 100\cdot U_1 = 36\unit{kV}$.</p>
+<p>c) $E_L = \tfrac12 L I^2 = \tfrac12\cdot 6{,}0\cdot 10^{-3}\cdot 6{,}0^2\unit{J} \approx 0{,}11\unit{J}$. Ez az energia jut a szikrába. (A valóságban a szekunder feszültség csak addig nő, amíg a szikraköz át nem üt; ez néhányszor tíz kilovolt.)</p>
+</details>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az induktivitás kiszámítása</h2>
+<p>A definícióból ($L = N\Phi/I$) bármilyen tekercs induktivitása kiszámítható, ha ismerjük a mezőjét. A <a href="L3-elek-06-magneses-mezo-forrasai.html">hosszú tekercs</a> belsejében a mező homogén (12. ábra):</p>
+$$B = \frac{\mu_0 N I}{l}, \qquad \Phi = B A = \frac{\mu_0 N A}{l}\, I .$$
+<p>Ebből</p>
+<div class="box law" data-title="Hosszú tekercs induktivitása">
+$$L = \frac{N\Phi}{I} = \frac{\mu_0 N^2 A}{l},$$
+<p>vasmaggal, amely a tekercset kitölti:</p>
+$$L = \frac{\mu_\text{r}\mu_0 N^2 A}{l}.$$
+</div>
+<p>Miért $N^2$? Kétszer annyi menet (ugyanakkora hosszon) kétszer akkora mezőt kelt, és ezt a mezőt kétszer annyi menet fogja körül. A <a href="../L2/L2-elek-08-rezgokor-em-hullamok.html">rezgőkörös leckében</a> ugyanígy jutottunk el a képlethez. A vasmagos változat a $B = \mu_\text{r} B_0$ összefüggésből jön, ha a vas a tekercset teljesen kitölti (vagy zárt vasmag van), és nincs telítésben; telítés közelében $L$ már az áramtól is függ. Rövid tekercsnél a képlet túlbecsül, mert a végeken a mező gyengébb.</p>
+
+<figure class="fig" id="f-tekercs"><figcaption>12. ábra. Hosszú tekercs oldalnézetben ($N$ menet, $l$ hossz, $A$ keresztmetszet, narancs: az áram iránya az elülső meneteken). A belsejében a mező homogén, $B = \mu_0 N I/l$ (a végeken a mező szétnyílik és gyengül). Minden menet ugyanazt a $\Phi = BA$ fluxust fogja körül (türkiz: egy menet felülete), a tekercs együtt $N\Phi$-t.</figcaption></figure>
+<script>
+Fig.make('#f-tekercs', { x: [-4.3, 4.6], y: [-2.35, 2.05], width: 480,
+  alt: 'Hosszú tekercs homogén belső mezővel, a hossz és a keresztmetszet jelölésével' }, f => {
+  f.solenoid([-3, 0], [3, 0], { r: 1.1, turns: 12, part: 'back', color: 'brown' });
+  f.ellipse([1.25, 0], 0.32, 1.1, { color: 'teal', width: 1.6, fill: 'teal', fillOpacity: 0.18 });
+  for (const y of [-0.6, 0, 0.6]) f.arrow([-2.9, y], [3.05, y], { color: 'blue', width: 1.6, head: 9 });
+  // a végeken szétnyíló, gyengülő mező
+  for (const sg of [1, -1]) {
+    f.curve([[3.05, sg * 0.6], [3.5, sg * 0.75], [3.9, sg * 1.05]], { color: 'blue', width: 1.2, opacity: 0.45 });
+    f.curve([[-3.6, sg * 1.05], [-3.25, sg * 0.75], [-2.9, sg * 0.6]], { color: 'blue', width: 1.2, opacity: 0.45 });
+  }
+  f.solenoid([-3, 0], [3, 0], { r: 1.1, turns: 12, part: 'front', color: 'brown' });
+  f.text([3.05, 0], '\\vec B', { anchor: 'e', color: 'blue', bg: true, offset: 8 });
+  f.text([1.25, 1.1], 'A', { anchor: 'n', color: 'teal', offset: 6 });
+  // a huzal kivezetései: az áram a jobb végen lép be (az elülső meneteken lefelé folyik → B jobbra mutat)
+  f.wire([[3, -1.1], [3, -1.5]], { color: 'brown' }); f.wire([[-3, -1.1], [-3, -1.5]], { color: 'brown' });
+  f.arrow([3.3, -1.55], [3.3, -1.15], { color: 'orange', width: 2.2 });
+  f.text([3.3, -1.35], 'I', { anchor: 'e', color: 'orange', offset: 4 });
+  f.arrow([-2.7, -1.15], [-2.7, -1.55], { color: 'orange', width: 2.2 });
+  f.dim([-3, -1.85], [3, -1.85], 'l', { offset: 0, labelAt: 's' });
+});
+</script>
+
+<div class="box example" data-title="Légmagos és vasmagos tekercs">
+<p>Egy $20\unit{cm}$ hosszú, $3{,}0\unit{cm}$ átmérőjű tekercsen $600$ menet van. a) Mekkora az induktivitása légmaggal? b) És ha egy $\mu_\text{r} = 1500$-as, a tekercset kitöltő vasmagot teszünk bele? c) Hányszorosára nő a légmagos induktivitás, ha ugyanilyen hosszon kétszer annyi menetet csévélünk fel?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>a) $A = \pi\cdot 0{,}015^2\unit{m^2} \approx 7{,}07\cdot 10^{-4}\unit{m^2}$, és</p>
+$$\begin{aligned} L &amp;= \frac{4\pi\cdot 10^{-7}\cdot 600^2\cdot 7{,}07\cdot 10^{-4}}{0{,}20}\unit{H} \\ &amp;\approx 1{,}6\cdot 10^{-3}\unit{H} = 1{,}6\unit{mH}. \end{aligned}$$
+<p>b) $L' = 1500\cdot 1{,}6\unit{mH} \approx 2{,}4\unit{H}$. c) Négyszeresére, $6{,}4\unit{mH}$-ra.</p>
+</details>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Energia a tekercsben és a mágneses mezőben</h2>
+<h3>A tekercs energiája</h3>
+<p>Amíg a tekercs árama nő, a telepnek az önindukciós feszültség ellen munkát kell végeznie: egy rövid $\Delta t$ alatt $\Delta W = (L\,\Delta I/\Delta t)\cdot I\,\Delta t = L I\,\Delta I$. Ez az $LI\text{–}I$ grafikon alatti keskeny csík területe; a csíkok összege a <a href="L3-mat-02-valtozasi-sebesseg-terulet.html">görbe alatti terület</a>, itt egy háromszög (a <a href="../L2/L2-elek-08-rezgokor-em-hullamok.html">rezgőkörös lecke</a> 1. ábrája):</p>
+$$E_L = \tfrac12 L I^2 .$$
+<p>Kikapcsoláskor pontosan ennyi energia szabadul fel: ez melegíti a párhuzamos ellenállást, vagy ez táplálja a szikrát.</p>
+
+<h3>A mágneses mező energiasűrűsége</h3>
+<p>Hol van ez az energia? Írjuk be a hosszú tekercs induktivitását, és rendezzük át a kifejezést úgy, hogy a mező jelenjen meg benne:</p>
+$$\begin{aligned} E_L &amp;= \frac12\cdot\frac{\mu_0 N^2 A}{l}\, I^2 = \frac{1}{2\mu_0}\left(\frac{\mu_0 N I}{l}\right)^2 A l \\ &amp;= \frac{B^2}{2\mu_0}\cdot V, \end{aligned}$$
+<p>ahol $V = Al$ a tekercs belsejének térfogata, ahol a mező van. Az energia tehát egyenletesen oszlik el a mezőben.</p>
+<div class="box law" data-title="A mágneses mező energiasűrűsége">
+$$w_\text{m} = \frac{B^2}{2\mu_0}\qquad\left(\mathrm{J/m^3}\right)$$
+<p>Ez nemcsak a tekercsben, hanem minden mágneses mezőben igaz; inhomogén mezőben kis térfogatokra bontva összegezzük az energiát. (Vasmagban, telítés alatt $w_\text{m} = B^2/(2\mu_\text{r}\mu_0)$, ezért a vasban alig van energia: ha a vasmagban légrés van, a tekercs energiájának nagy része a légrésben ül.)</p>
+</div>
+
+<h3>Összevetés az elektromos mezővel</h3>
+<p>A <a href="../L2/L2-elek-03-kondenzator.html">síkkondenzátornál</a> ugyanez a gondolatmenet: $C = \varepsilon_0 A/d$ és $U = Ed$, így</p>
+$$E_C = \frac12 C U^2 = \frac12\cdot\frac{\varepsilon_0 A}{d}\,(Ed)^2 = \frac{\varepsilon_0 E^2}{2}\cdot A d ,$$
+<p>(itt $E$ a térerősség, $E_C$ a kondenzátor energiája), vagyis az elektromos mező energiasűrűsége $w_\text{e} = \tfrac12\varepsilon_0 E^2$ (dielektrikummal $\tfrac12\varepsilon_\text{r}\varepsilon_0 E^2$, lásd a <a href="L3-elek-02-kondenzatorok-rc-kor.html">kondenzátorokról szóló haladó leckét</a>).</p>
+<table>
+<thead><tr><th></th><th>elektromos</th><th>mágneses</th></tr></thead>
+<tbody>
+<tr><td>tároló elem</td><td>kondenzátor, $C$</td><td>tekercs, $L$</td></tr>
+<tr><td>energia</td><td>$\tfrac12 C U^2$</td><td>$\tfrac12 L I^2$</td></tr>
+<tr><td>energiasűrűség</td><td>$\tfrac12\varepsilon_0 E^2$</td><td>$\dfrac{B^2}{2\mu_0}$</td></tr>
+<tr><td>anyag hatása</td><td>$\varepsilon_\text{r}$</td><td>$\mu_\text{r}$</td></tr>
+</tbody>
+</table>
+<p>A számok tanulságosak. Egy $1\unit{T}$-s mező energiasűrűsége $1/(2\cdot 4\pi\cdot 10^{-7})\unit{J/m^3} \approx 4\cdot 10^5\unit{J/m^3}$. A levegőben legfeljebb kb. $3\unit{MV/m}$ térerősség lehet (felette átüt), ennek energiasűrűsége $\tfrac12\cdot 8{,}85\cdot 10^{-12}\cdot (3\cdot 10^6)^2\unit{J/m^3} \approx 40\unit{J/m^3}$ – tízezerszer kevesebb. Ezért dolgoznak a motorok, generátorok és transzformátorok mágneses mezővel.</p>
+
+<div class="box example" data-title="Energia az MR-készülékben">
+<p>Egy MR-készülék tekercsének belsejében $B = 1{,}5\unit{T}$ a mező, a belső tér kb. $0{,}90\unit{m}$ átmérőjű és $1{,}6\unit{m}$ hosszú henger. Becsüld meg a mezőben tárolt energiát!</p>
+<details class="solution"><summary>Megoldás</summary>
+$$w_\text{m} = \frac{1{,}5^2}{2\cdot 4\pi\cdot 10^{-7}}\unit{J/m^3} \approx 9{,}0\cdot 10^5\unit{J/m^3},$$
+<p>a térfogat $\pi\cdot 0{,}45^2\cdot 1{,}6\unit{m^3} \approx 1{,}0\unit{m^3}$, így $E \approx 0{,}9\unit{MJ}$ (a tekercsen kívüli mező energiáját nem számoltuk). Ennyi mozgási energiája van egy $1000\unit{kg}$-os autónak kb. $150\unit{km/h}$-nál. Ha a szupravezetés hirtelen megszűnik, ez az energia néhány másodperc alatt hővé alakul, és elforralja a hűtő hélium egy részét.</p>
+</details>
+</div>
+
+<h3>Mágneses nyomás és az elektromágnes tartóereje</h3>
+<p>Az energiasűrűségből erő is kiszámítható. Egy patkó alakú elektromágnes két pólusához egy vasdarab tapad (13. ábra). Húzzuk el a vasat egy kicsit, $\Delta x$-szel, gondolatban olyan gyorsan, hogy a tekercs fluxusa közben ne változhasson meg: a tekercs önindukciója miatt a fluxus (és vele $B$) rövid idő alatt nem változik. Ekkor nincs indukált feszültség, a telep nem végez többletmunkát, és a mi munkánk teljes egészében a mező energiáját növeli. Mindkét pólusnál egy $A\,\Delta x$ térfogatú új légrés keletkezik, benne $B^2/(2\mu_0)$ energiasűrűséggel (a vasban lévő energia elhanyagolható):</p>
+$$F\,\Delta x = 2\cdot\frac{B^2}{2\mu_0}\, A\,\Delta x\quad\Longrightarrow\quad F = 2\cdot\frac{B^2 A}{2\mu_0}.$$
+<p>Egy pólus tehát $B^2 A/(2\mu_0)$ erővel tartja a vasat: a pólusfelületre egységnyi felületenként $B^2/(2\mu_0)$ nagyságú húzóerő hat. Az erő csak a pillanatnyi $B$-től függ, ezért lassú húzásnál és állandó mágnesnél is ugyanekkora (ott csak az energiamérleg bonyolultabb, mert a fluxus is változik). Az erő és a felület hányadosa a <a href="../L1/L1-mech-06-nyomas.html">nyomásnál</a> megismert $p = F/A$ alakú mennyiség, ezért a $B^2/(2\mu_0)$-t <strong>mágneses nyomásnak</strong> is nevezik: az indukcióvonalak hosszuk mentén húznak, rájuk merőlegesen pedig ekkora nyomással tolnak (lásd a <a href="#f15">„Mi feszíti szét a tekercset?”</a> feladatot). $A = 10\unit{cm^2}$-es pólusokkal és $B = 1{,}0\unit{T}$-val egy pólus kb. $400\unit{N}$-nal, a kettő együtt kb. $800\unit{N}$-nal tart.</p>
+
+<figure class="fig" id="f-tartoero"><figcaption>13. ábra. Patkó alakú elektromágnes és a hozzá tapadó vasdarab (a légrés a rajzon nagyítva). Türkiz: a bal pólus homlokfelülete, ennek területe $A$ (a metszetben csak egy szakasz látszik belőle). A lila szaggatott vonal a fluxus útja: a vasban és a két légrésen át záródik. A vas $\Delta x$-szel való elhúzásakor mindkét légrés $A\,\Delta x$ térfogattal nő.</figcaption></figure>
+<script>
+Fig.make('#f-tartoero', { x: [-3.4, 4.3], y: [-2.75, 2.75], width: 400,
+  alt: 'Patkó alakú elektromágnes, alatta kis légréssel a vasdarab' }, f => {
+  f.solenoid([-1.0, 1.5], [1.0, 1.5], { r: 0.72, turns: 6, part: 'back', color: 'brown', width: 2 });
+  f.polygon([[-2.4, -1.0], [-2.4, 2.0], [2.4, 2.0], [2.4, -1.0], [1.4, -1.0], [1.4, 1.0], [-1.4, 1.0], [-1.4, -1.0]], { color: 'gray', width: 1.4, fill: 'gray', fillOpacity: 0.3 });
+  f.solenoid([-1.0, 1.5], [1.0, 1.5], { r: 0.72, turns: 6, part: 'front', color: 'brown', width: 2 });
+  f.rect([-2.4, -1.95], 4.8, 0.6, { color: 'gray', width: 1.4, fill: 'gray', fillOpacity: 0.5 });
+  f.polyline([[-1.9, 1.5], [-1.9, -1.65], [1.9, -1.65], [1.9, 1.5], [-1.9, 1.5]], { color: 'purple', width: 1.6, dash: '6 4' });
+  f.arrow([-1.9, 0.2], [-1.9, -0.4], { color: 'purple', width: 1.6, head: 9 });
+  f.arrow([1.9, -0.4], [1.9, 0.2], { color: 'purple', width: 1.6, head: 9 });
+  f.dim([2.4, -1.35], [2.4, -1.0], '\\Delta x', { offset: 0.35, labelAt: 'e' });
+  f.line([-2.4, -1.0], [-1.4, -1.0], { color: 'teal', width: 4 });
+  f.text([-2.4, -1.0], 'A', { anchor: 'w', color: 'teal', offset: 6 });
+  f.arrow([0, -1.95], [0, -1.15], { color: 'green', width: 2.6 });
+  f.text([0, -1.2], '\\vec F', { anchor: 'e', color: 'green', bg: true, offset: 6 });
+  f.text([0, -1.95], '\\text{vasdarab}', { anchor: 's', size: 13 });
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Versenyrész (nem kötelező)</h2>
+<p>Két klasszikus gondolatmenet: a lendület és az energia együttes használata, illetve egy kondenzátor, amely a mozgó rúd „tömegét” növeli.</p>
+
+<div class="box example" data-title="Két rúd a síneken">
+<p>Két vízszintes, párhuzamos sínen ($l = 20\unit{cm}$) két egyforma, $m = 20\unit{g}$ tömegű rúd fekszik, a kör teljes ellenállása $R = 0{,}050\unit{\Omega}$ (14. ábra). A függőleges mező $B = 0{,}50\unit{T}$. Az egyik rudat $v_0 = 1{,}0\unit{m/s}$ sebességgel a másik felé lökjük. a) Mekkora lesz a rudak végső sebessége, és mennyi hő keletkezik? b) Legalább milyen messze kellett lenniük egymástól, hogy ne ütközzenek?</p>
+<figure class="fig" id="f-ketrud"><figcaption>14. ábra. Két rúd a sínpáron, felülnézetben (a mező a lap síkjába befelé mutat). Az 1. rudat meglökjük; a két rúd egy közös áramkört alkot.</figcaption></figure>
+<script>
+Fig.make('#f-ketrud', { x: [-0.6, 10.0], y: [-1.95, 2.1], width: 480,
+  alt: 'Két rúd egy sínpáron mágneses mezőben, az egyik meglökve' }, f => {
+  for (let x = 0.4; x < 9.4; x += 1) for (const y of [-0.5, 0.5]) if (Math.abs(x - 2.5) > 0.4 && Math.abs(x - 6.5) > 0.4) f.fieldMark([x, y], 'cross', { r: f.u(5.5), color: 'blue' });
+  f.line([-0.4, 1.1], [9.4, 1.1], { color: 'gray', width: 4 });
+  f.line([-0.4, -1.1], [9.4, -1.1], { color: 'gray', width: 4 });
+  f.line([2.5, -1.4], [2.5, 1.4], { color: 'brown', width: 6 });
+  f.line([6.5, -1.4], [6.5, 1.4], { color: 'brown', width: 6 });
+  f.text([2.5, -1.4], '1', { anchor: 's', size: 14 });
+  f.text([6.5, -1.4], '2', { anchor: 's', size: 14 });
+  f.arrow([2.5, 0], [4.0, 0], { color: 'blue', width: 2.6 });
+  f.text([4.0, 0], '\\vec v_0', { anchor: 'e', color: 'blue', bg: true });
+  f.dim([2.5, 1.45], [6.5, 1.45], 'D', { offset: 0, labelAt: 'n' });
+  f.dim([9.0, -1.1], [9.0, 1.1], 'l', { offset: 0, labelAt: 'e' });
+});
+</script>
+<details class="solution"><summary>Megoldás</summary>
+<p>a) A két rúdban ugyanaz az áram folyik, ellentétes irányban, ezért a rájuk ható mágneses erők egyenlő nagyságúak és ellentétesek: az 1. rudat fékezi, a 2.-at gyorsítja. A két rúd együttes lendülete ezért megmarad. Áram addig folyik, amíg a rudak közti terület (a fluxus) változik, vagyis amíg a sebességük különbözik. Végül közös sebességgel haladnak: $2mv = mv_0$, $v = v_0/2 = 0{,}50\unit{m/s}$. A hő a mozgási energia vesztesége:</p>
+$$\begin{aligned} Q_\text{hő} &amp;= \tfrac12 m v_0^2 - 2\cdot\tfrac12 m\left(\tfrac{v_0}{2}\right)^2 \\ &amp;= \tfrac14 m v_0^2 = 5{,}0\unit{mJ}. \end{aligned}$$
+<p>b) Ha a sebességkülönbség $u$, a hurok területe $l\,u$ ütemben csökken, $I = Blu/R$, és a 2. rúdra $F = B^2l^2u/R$ erő hat. Egy rövid idő alatt $m\,\Delta v_2 = (B^2l^2/R)\,u\,\Delta t$, és $u\,\Delta t$ éppen a távolság csökkenése. Összegezve: $m v_0/2 = (B^2l^2/R)\cdot\Delta D$, tehát</p>
+$$\begin{aligned} \Delta D &amp;= \frac{m v_0 R}{2B^2 l^2} = \frac{0{,}020\cdot 1{,}0\cdot 0{,}050}{2\cdot 0{,}25\cdot 0{,}040}\unit{m} \\ &amp;= 0{,}050\unit{m}. \end{aligned}$$
+<p>A rudaknak legalább $5{,}0\unit{cm}$-re kellett lenniük egymástól.</p>
+</details>
+</div>
+
+<div class="box example" data-title="Kondenzátor a sínek végén">
+<p>Két vízszintes sín végeit egy $C = 50\unit{mF}$-os (szuper)kondenzátor köti össze; a sínek távolsága $l = 0{,}50\unit{m}$, a függőleges mező $B = 0{,}80\unit{T}$ (15. ábra). Az $m = 20\unit{g}$ tömegű rudat nyugalomból állandó, $F = 0{,}056\unit{N}$ erővel húzzuk. Hogyan mozog a rúd? Az ellenállások és a súrlódás elhanyagolhatók.</p>
+<figure class="fig" id="f-kond"><figcaption>15. ábra. Sínpár, amelynek végeit kondenzátor köti össze, felülnézetben (a mező a lap síkjába befelé mutat). A rudat állandó $\vec F$ erővel húzzuk.</figcaption></figure>
+<script>
+Fig.make('#f-kond', { x: [-0.9, 10.0], y: [-1.75, 1.75], width: 480,
+  alt: 'Sínpár kondenzátorral a végén, rajta húzott rúd mágneses mezőben' }, f => {
+  for (let x = 1.6; x < 9.4; x += 1) for (const y of [-0.5, 0.5]) if (Math.abs(x - 5) > 0.4) f.fieldMark([x, y], 'cross', { r: f.u(5.5), color: 'blue' });
+  f.line([0.4, 1.1], [9.4, 1.1], { color: 'gray', width: 4 });
+  f.line([0.4, -1.1], [9.4, -1.1], { color: 'gray', width: 4 });
+  f.capacitor([0.4, 1.1], [0.4, -1.1], { label: 'C', labelAt: 'w' });
+  f.line([5, -1.4], [5, 1.4], { color: 'brown', width: 6 });
+  f.text([5, -1.4], 'm', { anchor: 's', size: 14 });
+  f.arrow([5, 0], [6.6, 0], { color: 'green', width: 2.6 });
+  f.text([6.6, 0], '\\vec F', { anchor: 'e', color: 'green', bg: true });
+  f.dim([9.0, -1.1], [9.0, 1.1], 'l', { offset: 0, labelAt: 'e' });
+});
+</script>
+<details class="solution"><summary>Megoldás</summary>
+<p>Ellenállás nélkül a kondenzátor feszültsége minden pillanatban egyenlő a rúd indukált feszültségével: $U = Blv$, a töltése $Q = CBlv$. Az áram a töltés változási sebessége: $I = CBl\cdot(\text{a }v\text{ változási sebessége}) = CBla$. A rúdra $BIl = CB^2l^2\,a$ fékezőerő hat, ezért</p>
+$$F - CB^2l^2\,a = m a\ \ \Rightarrow\ \ a = \frac{F}{m + CB^2l^2}.$$
+<p>A gyorsulás <em>állandó</em>: a rúd egyenletesen gyorsul, mintha a tömege $CB^2l^2 = 0{,}050\cdot 0{,}64\cdot 0{,}25\unit{kg} = 8{,}0\unit{g}$-mal nagyobb volna. $a = 0{,}056/0{,}028\unit{m/s^2} = 2{,}0\unit{m/s^2}$, az áram állandó, $I = CBla = 0{,}040\unit{A}$.</p>
+<p>Energiamérleg $1{,}5\unit{s}$ után: $v = 3{,}0\unit{m/s}$, $s = 2{,}25\unit{m}$, a húzóerő munkája $0{,}126\unit{J}$. A rúd mozgási energiája $\tfrac12\cdot 0{,}020\cdot 9{,}0\unit{J} = 0{,}090\unit{J}$, a kondenzátoré ($U = Blv = 1{,}2\unit{V}$) $\tfrac12\cdot 0{,}050\cdot 1{,}44\unit{J} = 0{,}036\unit{J}$; összesen $0{,}126\unit{J}$ ✓.</p>
+</details>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li><strong>Faraday-törvény pillanatnyi értékekkel:</strong> $U_\text{i} = -N\,\Delta\Phi/\Delta t$, ahol $\Delta t \to 0$: a $\Phi\text{–}t$ grafikon érintőjének meredeksége szorozva $(-N)$-nel. Az $U_\text{i}\text{–}t$ grafikon alatti terület $-N\Delta\Phi$; az átfolyó töltés $Q = N\abs{\Delta\Phi}/R$.</li>
+<li><strong>Mozgó keret, rúd:</strong> $I = Blv/R$, fékezőerő $F = B^2l^2v/R$; állandó sebességnél $Fv = I^2R$. Szabad mozgásnál $m\,\Delta v = -(B^2l^2/R)\,\Delta s$: a sebesség az úttal arányosan csökken.</li>
+<li><strong>Örvényáramok:</strong> a fékezőerő a sebességgel arányos ($F = kv$). Fémcsőben eső mágnes: $P = Kv^2/\rho$, határsebesség $v_\text{h} = mg\rho/K$. Az örvényáramú fék nyugalomban nem tart.</li>
+<li><strong>Önindukció:</strong> $L = N\Phi/I$, $U_\text{ön} = -L\,\Delta I/\Delta t$, $1\unit{H} = 1\unit{V\cdot s/A}$. Bekapcsoláskor az áram $U_0/L$ sebességgel indul, és exponenciálisan közelít az $U_0/R$ értékhez: $I = I_\text{v}(1 - \e^{-t/\tau})$, az időállandó $\tau = L/R$. Kikapcsoláskor nagy feszültség keletkezhet.</li>
+<li><strong>Kölcsönös indukció:</strong> az egyik tekercs áramának változása a másikban feszültséget indukál; közös vasmagon $U_2/U_1 = N_2/N_1$ (transzformátor, gyújtótekercs).</li>
+<li><strong>Hosszú tekercs:</strong> $L = \mu_\text{r}\mu_0 N^2 A/l$.</li>
+<li><strong>Energia:</strong> $E_L = \tfrac12 LI^2$; energiasűrűség $w_\text{m} = B^2/(2\mu_0)$, az elektromos mezőé $w_\text{e} = \tfrac12\varepsilon_0E^2$. A $B^2/(2\mu_0)$ egyben mágneses nyomás: egy pólus tartóereje $B^2A/(2\mu_0)$.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>Az adatok a lecke elején lévő megjegyzésben találhatók. A vezetékek és a sínek ellenállása elhanyagolható, ha a feladat mást nem mond.</p>
+<h3>Emelt érettségi szint</h3>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Négyzetesen növő mező">
+<p>Egy $50$ menetes, $20\unit{cm^2}$ keresztmetszetű tekercs tengelye párhuzamos egy homogén mágneses mezővel, amelynek indukciója $B = 0{,}40\unit{T/s^2}\cdot t^2$ szerint nő. Mekkora feszültség indukálódik a tekercsben $t = 2{,}0\unit{s}$-kor?</p>
+<div class="check" data-answer="0.16" data-tol="1%" data-unit="\mathrm{V}" data-label="\abs{U_\text{i}} ="></div>
+<details class="hint"><p>A fluxus $\Phi = A\cdot 0{,}40\cdot t^2$; az $A_0t^2$ parabola érintőjének meredeksége $2A_0t$.</p></details>
+<details class="solution"><p>A fluxus változási sebessége $2\cdot A\cdot 0{,}40\unit{T/s^2}\cdot t$, így $\abs{U_\text{i}} = N\cdot 2\cdot A\cdot 0{,}40\cdot t = 50\cdot 2\cdot 20\cdot 10^{-4}\cdot 0{,}40\cdot 2{,}0\unit{V} = 0{,}16\unit{V}$.</p></details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="1" data-title="Keret a mező belsejében">
+<p>Egy drótkeret állandó sebességgel halad egy nagy kiterjedésű, homogén mágneses mezőben, végig teljesen a mezőn belül; a sebesség a keret síkjában van, a mező merőleges a síkra. Folyik-e áram a keretben?</p>
+<ul class="mc">
+<li data-why="A keret oldalaiban valóban indukálódik feszültség, de a két szemközti oldalé a körben kioltja egymást.">igen, mert a keret oldalai mozognak a mezőben</li>
+<li data-correct>nem, mert a keret fluxusa nem változik</li>
+<li data-why="A sebesség nagysága nem számít: amíg a keret teljesen a homogén mezőben van, a fluxus állandó.">csak akkor, ha elég gyorsan mozog</li>
+</ul>
+<details class="solution"><p>A keret fluxusa $BA$, állandó, ezért az indukált feszültség a körben nulla. A két, mozgásra merőleges oldalban egyenként $Blv$ indukálódik, de a körön körbehaladva ezek ellentétes előjellel adódnak össze. (Az áram a mező szélén, be- és kilépéskor folyik.)</p></details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="1" data-title="Faraday gyűrűje">
+<p>A 10. ábra elrendezésében a kapcsolót zárjuk, majd percekig zárva tartjuk. Mikor tér ki az árammérő mutatója?</p>
+<ul class="mc">
+<li data-why="Állandó áramnál a fluxus állandó, a második tekercsben nem indukálódik feszültség.">végig, amíg a kapcsoló zárva van</li>
+<li data-correct>csak a zárás pillanatában (és később a nyitáskor, ellenkező irányba)</li>
+<li data-why="A két tekercs között nincs vezetői kapcsolat; csak a fluxus változása hat.">soha, mert a két tekercs nincs összekötve</li>
+</ul>
+<details class="solution"><p>A második tekercsben csak akkor indukálódik feszültség, ha a fluxusa változik, vagyis amikor az első tekercs árama nő (zárás) vagy csökken (nyitás). A két esetben a kitérés ellentétes irányú.</p></details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Keret kihúzása a mezőből">
+<p>Egy $20\unit{cm}$ oldalú, $0{,}40\unit{\Omega}$ ellenállású négyzetes keret egy $0{,}30\unit{T}$ indukciójú homogén mezőben fekszik, síkja merőleges a mezőre. Egyik oldalával párhuzamosan, állandó $1{,}5\unit{m/s}$ sebességgel kihúzzuk a mezőből. a) Mekkora az áram? b) Mekkora erővel kell húzni? c) Mennyi munkát végzünk, amíg a keret kiér?</p>
+<div class="check" data-answer="0.225" data-tol="1%" data-unit="\mathrm{A}" data-label="a)\ I ="></div>
+<div class="check" data-answer="0.0135" data-tol="1%" data-unit="\mathrm{N}" data-label="b)\ F ="></div>
+<div class="check" data-answer="0.0027" data-tol="1%" data-unit="\mathrm{J}" data-label="c)\ W ="></div>
+<details class="hint"><p>Kihúzás közben a mezőben maradó hátsó oldal $Bav$ feszültséget indukál. A munka $F\cdot a$, és ez egyenlő a Joule-hővel.</p></details>
+<details class="solution"><p>a) $U_\text{i} = Bav = 0{,}30\cdot 0{,}20\cdot 1{,}5\unit{V} = 0{,}090\unit{V}$, $I = 0{,}090/0{,}40\unit{A} = 0{,}225\unit{A}$. b) $F = BIa = 0{,}30\cdot 0{,}225\cdot 0{,}20\unit{N} = 13{,}5\unit{mN}$. c) $W = Fa = 2{,}7\unit{mJ}$. Ellenőrzés: a kihúzás $a/v = 0{,}133\unit{s}$-ig tart, $I^2R\cdot t = 0{,}0506\cdot 0{,}40\cdot 0{,}133\unit{J} = 2{,}7\unit{mJ}$ ✓. Kétszer gyorsabb húzásnál a munka kétszeres lenne.</p></details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="2" data-title="Hány menet kell?">
+<p>Egy $12\unit{cm}$ hosszú, $3{,}0\unit{cm}$ átmérőjű, légmagos tekercs induktivitása $2{,}0\unit{mH}$ legyen. Hány menetet kell feltekercselni?</p>
+<div class="check" data-answer="520" data-tol="1%" data-label="N ="></div>
+<details class="hint"><p>$L = \mu_0N^2A/l$, ebből $N = \sqrt{Ll/(\mu_0 A)}$.</p></details>
+<details class="solution"><p>$A = \pi\cdot 0{,}015^2\unit{m^2} = 7{,}07\cdot 10^{-4}\unit{m^2}$, és</p>
+$$\begin{aligned} N &amp;= \sqrt{\frac{L l}{\mu_0 A}} = \sqrt{\frac{2{,}0\cdot 10^{-3}\cdot 0{,}12}{4\pi\cdot 10^{-7}\cdot 7{,}07\cdot 10^{-4}}} \\ &amp;\approx 520 . \end{aligned}$$
+<p>Kb. $520$ menetet kell feltekercselni.</p></details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="2" data-title="Kettévágott tekercs">
+<p>Egy $L$ induktivitású, hosszú, légmagos tekercset középen kettévágunk. Mekkora az egyik fél induktivitása (ha még mindig hosszú tekercsnek tekinthető)?</p>
+<ul class="mc">
+<li data-why="A menetszám a felére csökken ($N^2$ negyedére), de a hossz is a felére, ez kétszeres szorzót ad.">$L/4$</li>
+<li data-correct>$L/2$</li>
+<li data-why="A menetsűrűség és így a mező valóban nem változik, de feleannyi menet fogja körül, és a térfogat is fele.">$L$</li>
+<li>$2L$</li>
+</ul>
+<details class="solution">
+$$L' = \frac{\mu_0 (N/2)^2 A}{l/2} = \frac12\cdot\frac{\mu_0 N^2 A}{l} = \frac{L}{2}.$$
+<p>Energiával is látszik: ugyanakkora áramnál a mező ugyanakkora, de feleakkora térfogatban van, így az energia, és vele $L$ is, fele.</p></details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="2" data-title="Energia a tekercsben – kétféleképpen">
+<p>Egy $40\unit{cm}$ hosszú, $4{,}0\unit{cm}$ átmérőjű, $800$ menetes légmagos tekercsben $3{,}0\unit{A}$ folyik. a) Mekkora benne a mágneses indukció? b) Mekkora a mező energiasűrűsége? c) Mennyi a mezőben tárolt energia? Ellenőrizd az eredményt a $\tfrac12LI^2$ képlettel!</p>
+<div class="check" data-answer="7.54" data-tol="1%" data-unit="\mathrm{mT}" data-label="a)\ B ="></div>
+<div class="check" data-answer="22.6" data-tol="1%" data-unit="\mathrm{J/m^3}" data-label="b)\ w_\text{m} ="></div>
+<div class="check" data-answer="11.4" data-tol="1%" data-unit="\mathrm{mJ}" data-label="c)\ E ="></div>
+<details class="hint"><p>$B = \mu_0NI/l$, $w_\text{m} = B^2/(2\mu_0)$, a térfogat $A\cdot l$.</p></details>
+<details class="solution"><p>a) és b)</p>
+$$\begin{aligned} B &amp;= 4\pi\cdot 10^{-7}\cdot\frac{800}{0{,}40}\cdot 3{,}0\unit{T} \approx 7{,}54\unit{mT}, \\ w_\text{m} &amp;= \frac{(7{,}54\cdot 10^{-3})^2}{2\cdot 4\pi\cdot 10^{-7}}\unit{J/m^3} \approx 22{,}6\unit{J/m^3}. \end{aligned}$$
+<p>c)</p>
+$$\begin{aligned} V &amp;= \pi\cdot 0{,}020^2\cdot 0{,}40\unit{m^3} = 5{,}03\cdot 10^{-4}\unit{m^3}, \\ E &amp;= w_\text{m}V \approx 11{,}4\unit{mJ}. \end{aligned}$$
+<p>Ellenőrzés: $L = \mu_0N^2A/l = 2{,}53\unit{mH}$, és $\tfrac12LI^2 = \tfrac12\cdot 2{,}53\cdot 10^{-3}\cdot 9{,}0\unit{J} \approx 11{,}4\unit{mJ}$, egyezik.</p></details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="2" data-title="Réz vagy alumínium?">
+<p>Egy mágnes egy $1{,}0\unit{m}$ hosszú alumíniumcsövön $5{,}0\unit{s}$ alatt esik át. a) Mennyi idő alatt esne át egy ugyanilyen méretű rézcsövön? b) És egy ugyanilyen alumíniumcsövön, amelynek fala kétszer olyan vastag (a fal a cső sugarához képest vékony, így a közepes sugár gyakorlatilag ugyanaz)? A b) részben tételezd fel, hogy a sugárirányú mező a vastagabb falban is ugyanakkora, mint a vékonyban.</p>
+<div class="check" data-answer="7.94" data-tol="2%" data-unit="\mathrm{s}" data-label="a)\ t ="></div>
+<div class="check" data-answer="10" data-tol="2%" data-unit="\mathrm{s}" data-label="b)\ t ="></div>
+<details class="hint"><p>$v_\text{h} = mg\rho/K$, ahol $K$ a csőfal térfogatával arányos. Az esési idő $1/v_\text{h}$-val arányos.</p></details>
+<details class="solution"><p>a) A határsebesség $\rho$-val arányos, az esési idő fordítottan: $t_\text{Cu} = 5{,}0\cdot 2{,}7/1{,}7\unit{s} \approx 7{,}9\unit{s}$. b) Vékony falnál a fal mágnes körüli sávjának térfogata $2\pi r\cdot d\cdot h$, a $d$ falvastagsággal arányos. Kétszeres falvastagságnál így (azonos mezővel) $K$ kétszeres, a határsebesség fele: $t = 10\unit{s}$. Valójában a mágnes mezője kifelé gyorsan gyengül, a fal külső része kevésbé fékez, ezért a mért idő ennél valamivel rövidebb.</p></details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="3" data-title="Bekapcsolás">
+<p>Egy $L = 0{,}30\unit{H}$-es tekercset (a körben összesen $R = 6{,}0\unit{\Omega}$) egy $12\unit{V}$-os telepre kapcsolunk. a) Milyen gyorsan nő az áram a bekapcsolás pillanatában? b) Mekkora a végső áram és az időállandó? c) Milyen gyorsan nő az áram, amikor $1{,}0\unit{A}$?</p>
+<div class="check" data-answer="40" data-tol="1%" data-unit="\mathrm{A/s}" data-label="a)\ \Delta I/\Delta t ="></div>
+<div class="check" data-answer="2" data-tol="1%" data-unit="\mathrm{A}" data-label="b)\ I_\text{v} ="></div>
+<div class="check" data-answer="50" data-tol="1%" data-unit="\mathrm{ms}" data-label="b)\ \tau ="></div>
+<div class="check" data-answer="20" data-tol="1%" data-unit="\mathrm{A/s}" data-label="c)\ \Delta I/\Delta t ="></div>
+<details class="hint"><p>$\Delta I/\Delta t = (U_0 - RI)/L$.</p></details>
+<details class="solution"><p>a) $I = 0$-nál $\Delta I/\Delta t = U_0/L = 12/0{,}30\unit{A/s} = 40\unit{A/s}$. b) $I_\text{v} = U_0/R = 2{,}0\unit{A}$, $\tau = L/R = 0{,}050\unit{s} = 50\unit{ms}$. c) $\Delta I/\Delta t = (12 - 6{,}0\cdot 1{,}0)/0{,}30\unit{A/s} = 20\unit{A/s}$: a végső áram felénél a növekedés sebessége is a kezdetinek a fele.</p></details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="3" data-title="Kikapcsolás párhuzamos ellenállással">
+<p>Egy $L = 0{,}50\unit{H}$-es, $10\unit{\Omega}$ ellenállású tekercs egy $20\unit{V}$-os telepre van kötve, vele párhuzamosan egy $1000\unit{\Omega}$-os ellenállás (mint a 9. ábrán). A telepet lekapcsoljuk. a) Mekkora az ellenállás feszültsége közvetlenül a lekapcsolás után? b) Mennyi hő fejlődik ezután az $1000\unit{\Omega}$-os ellenálláson?</p>
+<div class="check" data-answer="2000" data-tol="1%" data-unit="\mathrm{V}" data-label="a)\ U ="></div>
+<div class="check" data-answer="0.99" data-tol="1%" data-unit="\mathrm{J}" data-label="b)\ Q_\text{hő} ="></div>
+<details class="hint"><p>A tekercs árama nem változhat ugrásszerűen. Lekapcsolás után a tekercs és a két ellenállás egy soros kört alkot; a hő az ellenállások arányában oszlik meg.</p></details>
+<details class="solution"><p>a) A tekercs árama $20/10\unit{A} = 2{,}0\unit{A}$; lekapcsolás után ez folyik tovább az $1000\unit{\Omega}$-on: $U = 2{,}0\cdot 1000\unit{V} = 2000\unit{V}$ – százszorosa a telep feszültségének! b) A tárolt energia $\tfrac12LI^2 = \tfrac12\cdot 0{,}50\cdot 4{,}0\unit{J} = 1{,}0\unit{J}$. Ugyanaz az áram folyik a tekercs huzalán és az ellenálláson, ezért a hő az ellenállásuk arányában oszlik meg: $Q_\text{hő} = 1{,}0\unit{J}\cdot 1000/1010 \approx 0{,}99\unit{J}$.</p></details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="3" data-title="Örvényáramú liftfék">
+<p>Egy $600\unit{kg}$ tömegű liftfülke vészfékét örvényáramú fék adja, amelynek fékezőereje $F = k v$, $k = 3000\unit{N\cdot s/m}$. A kötél elszakad. a) Mekkora sebességre gyorsul fel legfeljebb a fülke? b) Mekkora ekkor a fék hőteljesítménye? (A súrlódás elhanyagolható.)</p>
+<div class="check" data-answer="1.96" data-tol="1%" data-unit="\mathrm{m/s}" data-label="a)\ v_\text{h} ="></div>
+<div class="check" data-answer="11.5" data-tol="1%" data-unit="\mathrm{kW}" data-label="b)\ P ="></div>
+<details class="hint"><p>Határsebességnél a fékezőerő egyenlő a nehézségi erővel.</p></details>
+<details class="solution"><p>a) $kv_\text{h} = mg$, $v_\text{h} = 600\cdot 9{,}81/3000\unit{m/s} \approx 1{,}96\unit{m/s}$. b) $P = mgv_\text{h} = 5886\cdot 1{,}96\unit{W} \approx 11{,}5\unit{kW}$ – a helyzeti energia csökkenése teljes egészében hővé alakul. Az örvényáramú fék tehát nem állítja meg a fülkét, csak biztonságos sebességre korlátozza; a megállításhoz mechanikus fék kell.</p></details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="3" data-title="Egyenlő energiasűrűség">
+<p>Mekkora elektromos térerősség energiasűrűsége egyenlő egy $1{,}0\unit{T}$-s mágneses mezőével? Létrehozható-e ilyen elektromos mező levegőben?</p>
+<div class="check" data-answer="3.0e8" data-tol="1%" data-unit="\mathrm{V/m}" data-label="E ="></div>
+<details class="hint"><p>$\tfrac12\varepsilon_0E^2 = B^2/(2\mu_0)$.</p></details>
+<details class="solution">
+$$\begin{aligned} E &amp;= \frac{B}{\sqrt{\varepsilon_0\mu_0}} \\ &amp;= \frac{1{,}0}{\sqrt{8{,}85\cdot 10^{-12}\cdot 4\pi\cdot 10^{-7}}}\unit{V/m} \\ &amp;\approx 3{,}0\cdot 10^8\unit{V/m}. \end{aligned}$$
+<p>Ez százszor több, mint amit a levegő kibír (kb. $3\cdot 10^6\unit{V/m}$), az energiasűrűség pedig ennek négyzete, tízezerszer több: ilyen mező levegőben nem hozható létre. Érdekesség: $1/\sqrt{\varepsilon_0\mu_0}$ éppen a fénysebesség – erre az <a href="L3-elek-09-rezgokor-em-hullamok.html">elektromágneses hullámokról szóló leckében</a> visszatérünk.</p></details>
+</div>
+
+<h3>Nem kötelező versenyrész</h3>
+
+<div class="exercise" data-key="13" data-difficulty="4" data-tag="klasszikus" data-title="Hol áll meg a rúd?">
+<p>Két vízszintes sín távolsága $l = 20\unit{cm}$, végüket $R = 0{,}10\unit{\Omega}$ ellenállás köti össze; a függőleges mező $B = 0{,}50\unit{T}$. A síneken fekvő $50\unit{g}$-os rudat $2{,}0\unit{m/s}$ sebességgel meglökjük. a) Mekkora utat tesz meg a rúd, amíg megáll? b) Mennyi töltés halad át eközben az ellenálláson? (Súrlódás nincs.)</p>
+<div class="check" data-answer="1.0" data-tol="1%" data-unit="\mathrm{m}" data-label="a)\ s ="></div>
+<div class="check" data-answer="1.0" data-tol="1%" data-unit="\mathrm{C}" data-label="b)\ Q ="></div>
+<details class="hint"><p>Használd az $m\,\Delta v = -(B^2l^2/R)\,\Delta s$ összefüggést a teljes megállásig. A töltés a fluxusváltozásból jön.</p></details>
+<details class="solution"><p>a) A megállásig $m v_0 = (B^2l^2/R)\,s$, így</p>
+$$\begin{aligned} s &amp;= \frac{m v_0 R}{B^2l^2} = \frac{0{,}050\cdot 2{,}0\cdot 0{,}10}{0{,}25\cdot 0{,}040}\unit{m} \\ &amp;= 1{,}0\unit{m}. \end{aligned}$$
+<p>(Bár a rúd sebessége egyre lassabban csökken, és csak „végtelen idő” alatt áll meg, a megtett út véges.) b) A hurok területe $ls$-sel nőtt: $Q = Bls/R = 0{,}50\cdot 0{,}20\cdot 1{,}0/0{,}10\unit{C} = 1{,}0\unit{C}$. A hő a teljes mozgási energia, $0{,}10\unit{J}$.</p></details>
+</div>
+
+<div class="exercise" data-key="14" data-difficulty="4" data-title="Emelőmágnes">
+<p>Egy patkó alakú elektromágnes két pólusának felülete egyenként $4{,}0\unit{cm^2}$. Mekkora mágneses indukció kell a pólusok és a hozzájuk tapadó vaslap között, hogy a mágnes egy $50\unit{kg}$ tömegű vaslapot megtartson? Megvalósítható-e ez vasmaggal?</p>
+<div class="check" data-answer="1.24" data-tol="2%" data-unit="\mathrm{T}" data-label="B ="></div>
+<details class="hint"><p>Egy pólus tartóereje $B^2A/(2\mu_0)$, és két pólus van.</p></details>
+<details class="solution"><p>$2\cdot B^2A/(2\mu_0) = mg$, így</p>
+$$\begin{aligned} B &amp;= \sqrt{\frac{\mu_0\, m g}{A}} = \sqrt{\frac{4\pi\cdot 10^{-7}\cdot 490{,}5}{4{,}0\cdot 10^{-4}}}\unit{T} \\ &amp;\approx 1{,}24\unit{T}. \end{aligned}$$
+<p>Ez a vas kb. $2\unit{T}$-s telítési indukciója alatt van, tehát megvalósítható – feltéve, hogy a vaslap simán, légrés nélkül illeszkedik. Már egy vékony légrés (festék, rozsda) is sokkal nagyobb áramot kívánna ugyanehhez a mezőhöz.</p></details>
+</div>
+
+<div class="exercise" data-key="15" data-difficulty="4" data-title="Mi feszíti szét a tekercset?">
+<p>Egy MR-készülék szupravezető tekercsében a mező $1{,}5\unit{T}$, kívül (a tekercs mellett) jó közelítéssel nulla. Mekkora nyomás feszíti kifelé a tekercs meneteit? Add meg atmoszférában is ($1\unit{atm} \approx 1{,}0\cdot 10^5\unit{Pa}$)!</p>
+<div class="check" data-answer="8.95e5" data-tol="1%" data-unit="\mathrm{Pa}" data-label="p ="></div>
+<details class="hint"><p>Képzeld el, hogy a tekercs palástja kicsit kitágul! Állandó fluxusnál hogyan változik a mező energiája? Ugyanaz a gondolatmenet, mint az elektromágnes tartóerejénél.</p></details>
+<details class="solution"><p>A szupravezető tekercs fluxusa valóban állandó: ellenállás nélküli zárt körben a huroktörvény szerint az indukált feszültség nulla ($RI = 0$), tehát a fluxus nem változhat. Tartsuk tehát állandónak a tekercs fluxusát ($\Phi = BA$), és képzeljük el, hogy a keresztmetszet $A$-ról $A + \delta A$-ra nő ($\delta A \ll A$). A mező energiája</p>
+$$E = \frac{B^2}{2\mu_0}\,A l = \frac{\Phi^2 l}{2\mu_0 A},$$
+<p>ez a tágulással csökken:</p>
+$$\begin{aligned} E_1 - E_2 &amp;= \frac{\Phi^2 l}{2\mu_0}\left(\frac1A - \frac{1}{A + \delta A}\right) \\ &amp;\approx \frac{\Phi^2 l\,\delta A}{2\mu_0 A^2} = \frac{B^2}{2\mu_0}\,l\,\delta A . \end{aligned}$$
+<p>A felszabaduló energia a meneteket kifelé toló erők munkája. A nyomás a felületre merőleges erő osztva a felülettel, <a href="../L1/L1-mech-06-nyomas.html">$p = F/A$</a>. Ha egy $A_\text{f}$ felületű falat a $p$ nyomás $\Delta x$-szel kitol, a munkája $F\,\Delta x = p\,A_\text{f}\,\Delta x = p\,\Delta V$ (mint a gáz munkája az <a href="../L2/L2-hotan-04-elso-fotetel.html">első főtételnél</a>). Itt a térfogat $\Delta V = l\,\delta A$-val nőtt, tehát</p>
+$$p = \frac{B^2}{2\mu_0} = \frac{1{,}5^2}{2\cdot 4\pi\cdot 10^{-7}}\unit{Pa} \approx 9{,}0\cdot 10^5\unit{Pa},$$
+<p>kb. $9\unit{atm}$: a mágneses mező energiasűrűsége nyomásként hat. Ezért kell a meneteket erős szerkezettel összefogni.</p></details>
+</div>
+
+<div class="exercise" data-key="16" data-difficulty="5" data-tag="klasszikus" data-title="Két különböző rúd">
+<p>Két vízszintes sínen ($l = 20\unit{cm}$, $B = 0{,}50\unit{T}$ függőleges mező, a kör teljes ellenállása $0{,}10\unit{\Omega}$) egy $30\unit{g}$-os és egy $60\unit{g}$-os rúd fekszik. A könnyebbet $3{,}0\unit{m/s}$ sebességgel a nehezebb felé lökjük. a) Mekkora lesz a közös végsebesség? b) Mennyi hő keletkezik? c) Legalább milyen távol kellett lenniük, hogy ne ütközzenek?</p>
+<div class="check" data-answer="1.0" data-tol="1%" data-unit="\mathrm{m/s}" data-label="a)\ v ="></div>
+<div class="check" data-answer="0.09" data-tol="1%" data-unit="\mathrm{J}" data-label="b)\ Q_\text{hő} ="></div>
+<div class="check" data-answer="0.6" data-tol="1%" data-unit="\mathrm{m}" data-label="c)\ \Delta D ="></div>
+<details class="hint"><p>A két rúdra ható mágneses erő egyenlő és ellentétes: a lendület megmarad. A távolsághoz írd fel a nehezebb rúd lendületváltozását, mint a „Két rúd a síneken” példában.</p></details>
+<details class="solution"><p>a) $m_1v_0 = (m_1 + m_2)v$, $v = 0{,}030\cdot 3{,}0/0{,}090\unit{m/s} = 1{,}0\unit{m/s}$. b) $Q_\text{hő} = \tfrac12\cdot 0{,}030\cdot 9{,}0 - \tfrac12\cdot 0{,}090\cdot 1{,}0\unit{J} = 0{,}135 - 0{,}045\unit{J} = 0{,}090\unit{J}$: a kezdeti energia kétharmada. c) A nehezebb rúdra $m_2\,\Delta v_2 = (B^2l^2/R)\,\Delta D$, ahol $\Delta D$ a távolság csökkenése:</p>
+$$\begin{aligned} \Delta D &amp;= \frac{m_2 v R}{B^2l^2} = \frac{0{,}060\cdot 1{,}0\cdot 0{,}10}{0{,}25\cdot 0{,}040}\unit{m} \\ &amp;= 0{,}60\unit{m}. \end{aligned}$$
+</details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

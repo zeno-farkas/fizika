@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A körmozgás dinamikája</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+</head>
+<body data-lesson="L2-mech-09-korozgas-dinamika">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Merre repül a kő?</h2>
+<p>Dávid parittyával győzte le Góliátot; a kalapácsvetők ma is így dobnak. A követ egy kötélen körbe-körbe forgatjuk, majd egy pillanatban elengedjük. <strong>Merre repül tovább?</strong> Sokan azt mondják: „kifelé, a kör középpontjától elfelé”, mások szerint „még egy darabig kanyarodik”. Mindkettő téves.</p>
+<p>Az <a href="L2-mech-08-korozgas-kinematika.html">előző leckében</a> láttuk, hogy a körpályán mozgó test sebessége érintő irányú, gyorsulása pedig a kör középpontja felé mutat. Newton I. törvénye szerint ha a testre nem hat erő (vagy az erők eredője nulla), akkor <em>egyenes vonalban</em>, egyenletesen mozog. Az elengedés pillanatától a kötél már nem húzza a követ, ezért a kő abba az irányba halad tovább, amerre éppen mozgott: <strong>a kör érintője mentén</strong> (1. ábra). (Felülnézetben; a nehézségi erő a követ közben lefelé is gyorsítja, de ez a vízszintes irányon nem változtat.)</p>
+
+<figure class="fig" id="f-parittya"><figcaption>1. ábra. A parittya felülnézetben. A kő az óramutató járásával ellentétesen kering; a szürke pontok a korábbi helyzetei egyenlő időközönként. Az elengedésig a kötél befelé húzza a követ (piros, $\vec K$); utána már nem, és a kő a sebességvektor ($\vec v$) irányában, egyenes vonalban repül tovább – a kék pontok ugyanakkora időközönként. A piros szaggatott „kifelé” út téves. Állítsd az elengedés helyét!</figcaption></figure>
+<script>
+Fig.make('#f-parittya', { x: [-4.4, 4.4], y: [-3.4, 3.4], width: 520,
+  params: { phi: { min: 0, max: 345, value: 30, step: 15, label: '\\text{elengedés}', unit: '°' } } }, (f, p) => {
+  const V = Fig.V, O = [0, 0], r = 1.8, P = V.polar(r, p.phi), dir = V.polar(1, p.phi + 90);
+  const ds = r * Math.PI / 6;
+  const inBox = q => Math.abs(q[0]) < 4.15 && Math.abs(q[1]) < 3.15;
+  f.circle(O, r, { color: 'gray', width: 1.3, dash: '5 4' });
+  for (let k = 1; k <= 4; k++) f.point(V.polar(r, p.phi - 30 * k), { r: 3.2, color: 'gray' });
+  let t = 0; while (inBox(V.add(P, V.mul(dir, t + 0.05)))) t += 0.05;
+  f.line(P, V.add(P, V.mul(dir, t)), { color: 'blue', width: 1.3, dash: '6 4' });
+  for (let k = 1; k <= 4; k++) { const Q = V.add(P, V.mul(dir, ds * k)); if (inBox(Q)) f.point(Q, { r: 3.6, color: 'blue' }); }
+  const W = V.polar(3.0, p.phi);
+  f.line(P, W, { color: 'red', width: 1.4, dash: '3 4', opacity: 0.75 });
+  f.text(W, '\\text{kifelé?}', { anchor: V.polar(1, p.phi), color: 'red', size: 14, offset: 4 });
+  f.line(O, P, { color: 'brown', width: 1.6 });
+  f.arrow(P, V.add(P, V.polar(0.85, p.phi + 180)), { color: 'red', width: 2.4, label: '\\vec K', at: 'end', side: 'right' });
+  f.arrow(P, V.add(P, V.mul(dir, 0.7)), { color: 'blue', width: 2.6, label: '\\vec v', at: 'end', side: 'right' });
+  f.point(O, { r: 4 });
+  f.text(O, '\\text{kéz}', { anchor: V.polar(1, p.phi + 180), offset: 8, size: 14 });
+  f.ball(P, 0.15, { fill: 'gray' });
+});
+</script>
+
+<p>A kő tehát nem azért kering, mert „valami kifelé húzza, és a kötél ezt ellensúlyozza”, hanem mert <strong>a kötél folyamatosan befelé húzza</strong>, és ezzel minden pillanatban kicsit elfordítja a sebességét. Ha ez a befelé húzás megszűnik, a fordítás is megszűnik. Ebben a leckében azt vizsgáljuk, mekkora befelé mutató erő kell egy adott körmozgáshoz, és honnan származik ez az erő a kanyarodó autónál, a hullámvasútnál vagy a körhintánál.</p>
+<p>Felhasználjuk a <a href="L2-mech-05-newton-torvenyek.html">dinamika alapegyenletét</a>, az <a href="L2-mech-06-erotorvenyek-newton-3.html">erőtörvényeket és a szabadtest-ábrát</a>, az erők <a href="L2-mech-07-dinamikai-feladatok.html">komponensekre bontását</a> és a <a href="L2-mat-05-derekszogu-trigonometria.html">szögfüggvényeket</a>.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A centripetális erő: a valódi erők eredője</h2>
+<p>Newton II. törvénye, $\sum\vec F = m\vec a$, minden mozgásra érvényes, a körmozgásra is. Egyenletes körmozgásnál a gyorsulás nagysága $a_\text{cp} = v^2/r$, iránya a kör középpontja felé mutat. Akkor viszont a testre ható erők <strong>eredőjének</strong> is a középpont felé kell mutatnia, és a nagysága:</p>
+<div class="box law" data-title="A körmozgás dinamikai feltétele">
+<p>Ha egy $m$ tömegű test $r$ sugarú körpályán $v$ sebességgel (vagy $\omega$ szögsebességgel) mozog, akkor a rá ható erők eredőjének a kör középpontja felé mutató (befelé irányuló) komponense</p>
+$$\sum F_\text{befelé} = m\,\frac{v^2}{r} = m\,\omega^2 r .$$
+<p>Ezt a befelé mutató eredő erőt nevezzük <strong>centripetális erőnek</strong>. Egyenletes körmozgásnál az erők érintő irányú komponenseinek összege nulla.</p>
+</div>
+<p>A befelé irányt választjuk pozitívnak: a középpont felé mutató erők (és erőkomponensek) pozitívak, a kifelé mutatók negatívak. Ha például a testre befelé $F_1$, kifelé $F_2$ erő hat, akkor $F_1 - F_2 = mv^2/r$.</p>
+
+<div class="box warn" data-title="A centripetális erő nem új erőfajta">
+<p>A centripetális erő nem egy újabb erő a nehézségi erő, a nyomóerő, a kötélerő és a súrlódás mellett, hanem <strong>ezek eredője</strong> (pontosabban: eredőjük befelé mutató komponense). Ezért a szabadtest-ábrára <em>nem</em> rajzolunk külön „centripetális erő” nyilat – csak a valódi, megnevezhető kifejtőjű erőket. Az ellenőrző kérdés most is: „ki fejti ki?” A centripetális erőt senki sem fejti ki külön; az egyes esetekben más-más valódi erő vagy erők eredője játssza ezt a szerepet.</p>
+</div>
+
+<p>Az alábbi táblázat néhány esetet mutat. A következő szakaszokban mindegyiket részletesen kiszámoljuk.</p>
+<table class="compact">
+  <thead><tr><th>helyzet</th><th>mi adja a befelé mutató erőt?</th><th>kifejtője</th></tr></thead>
+  <tbody>
+    <tr><td>a Hold a Föld körül</td><td>gravitációs vonzás</td><td>a Föld</td></tr>
+    <tr><td>kő kötélen, vízszintes asztalon</td><td>kötélerő</td><td>a kötél</td></tr>
+    <tr><td>autó vízszintes kanyarban</td><td>tapadási súrlódás</td><td>az út</td></tr>
+    <tr><td>autó döntött kanyarban</td><td>a nyomóerő vízszintes komponense (és a súrlódás)</td><td>az út</td></tr>
+    <tr><td>hullámvasút a hurok tetején</td><td>nehézségi erő + nyomóerő</td><td>a Föld és a pálya</td></tr>
+    <tr><td>kúpinga, láncos körhinta</td><td>a kötélerő vízszintes komponense</td><td>a kötél</td></tr>
+    <tr><td>ruha a mosógép dobjában</td><td>a dob falának nyomóereje</td><td>a dob</td></tr>
+  </tbody>
+</table>
+<p>A Holdnál például a <a href="L2-mech-08-korozgas-kinematika.html">kinematikai leckében</a> kiszámolt $a_\text{cp} \approx 2{,}72\cdot 10^{-3}\unit{m/s^2}$ gyorsulásból és a Hold $7{,}35\cdot 10^{22}\unit{kg}$ tömegéből a Föld vonzóereje $F = m a_\text{cp} \approx 2{,}0\cdot 10^{20}\unit{N}$. Ennek az erőnek a törvényét a <a href="L2-csill-01-gravitacio-kepler.html">gravitációs leckében</a> ismerjük meg.</p>
+
+<div class="box def" data-title="Körmozgásos feladatok megoldása lépésről lépésre">
+<ol>
+<li><strong>A pálya:</strong> hol van a kör, hol a <em>középpontja</em>, mekkora a sugara? (A kúpingánál például a kör vízszintes, és a középpontja nem a felfüggesztési pont!)</li>
+<li><strong>Szabadtest-ábra:</strong> csak valódi erők – nehézségi erő és az érintkezési erők. Külön centripetális erő nincs.</li>
+<li><strong>Tengelyek:</strong> az egyik mutasson a kör középpontja felé (befelé), a másik legyen erre merőleges (általában függőleges).</li>
+<li><strong>Egyenletek:</strong> befelé $\sum F_\text{befelé} = mv^2/r$; a merőleges irányban $\sum F = 0$, ha arra nincs gyorsulás.</li>
+<li><strong>Megoldás és ellenőrzés:</strong> mértékegység, határesetek ($v \to 0$, $\alpha \to 0$), észszerű-e a szám.</li>
+</ol>
+</div>
+
+<div class="box example" data-title="Korong fonálon">
+<p>Egy $0{,}20\unit{kg}$ tömegű korongot a súrlódásmentes, vízszintes asztalon egy $0{,}80\unit{m}$ hosszú fonálon körbe forgatunk; fél másodpercenként tesz meg egy kört. a) Mekkora erő feszíti a fonalat? b) A fonál $60\unit{N}$-nál elszakad. Mekkora lehet legfeljebb a korong sebessége?</p>
+<p><strong>Megoldás.</strong> A pálya vízszintes, $r = 0{,}80\unit{m}$ sugarú kör. Függőlegesen a nehézségi erő és az asztal nyomóereje kiegyenlíti egymást; vízszintesen csak a fonál ereje hat, és befelé mutat. a) $\omega = 2\pi/T = 2\pi/0{,}5\unit{s} \approx 12{,}57\unit{1/s}$, így</p>
+$$\begin{aligned} K &amp;= m\omega^2 r = 0{,}20\unit{kg}\cdot(12{,}57\unit{1/s})^2\cdot 0{,}80\unit{m} \\ &amp;\approx 25\unit{N}. \end{aligned}$$
+<p>b) $K_\text{max} = m v_\text{max}^2/r$, ebből</p>
+$$\begin{aligned} v_\text{max} &amp;= \sqrt{\frac{K_\text{max}\, r}{m}} = \sqrt{\frac{60\cdot 0{,}80}{0{,}20}}\unit{m/s} \\ &amp;\approx 15{,}5\unit{m/s}. \end{aligned}$$
+<p>(Az a) esetben $v = \omega r \approx 10{,}1\unit{m/s}$ volt.) Ha a fonál elszakad, a korong az 1. ábra szerint érintőlegesen csúszik tovább.</p>
+</div>
+
+<div class="box note"><p><strong>Ha a sebesség nagysága változik.</strong> A $\sum F_\text{befelé} = mv^2/r$ feltétel akkor is érvényes, ha a test sebessége közben nő vagy csökken (például függőleges körpályán): ekkor $v$ a <em>pillanatnyi</em> sebesség. Az erők érintő irányú komponensei a sebesség nagyságát változtatják, a befelé mutató komponensek az irányát.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Létezik-e centrifugális erő?</h2>
+<p>A kanyarodó autóban „kifelé nyom valami”, a körhinta „kifelé húz”. Ezt a hétköznapi nyelv centrifugális (középponttól elfelé mutató) erőnek hívja. Nézzük meg, mi történik valójában – az út mellől, egy <a href="L2-mech-05-newton-torvenyek.html">inerciarendszerből</a> nézve (2. ábra).</p>
+
+<figure class="fig" id="f-utas"><figcaption>2. ábra. Kanyarodó autó felülnézetben, két egymás utáni helyzetben ($A$, majd $B$). Ha semmi sem tartaná, az utas a tehetetlensége miatt egyenesen haladna tovább (kék szaggatott vonal), és $B$-nél már az autón kívül lenne (üres kör). Az autó azonban „alatta” fordul el: a kocsi ajtaja (vagy az ülés oldala) beleütközik, és <strong>befelé</strong> tolja ($\vec F_\text{ny}$). Kifelé mutató erő az utasra nem hat.</figcaption></figure>
+<script>
+Fig.make('#f-utas', { x: [-4.3, 4.3], y: [1.1, 5.4], width: 560 }, f => {
+  const V = Fig.V, R = 4, O = [0, 0];
+  f.arc(O, 3.35, 42, 138, { color: 'fg', width: 1.6 });
+  f.arc(O, 4.65, 46, 134, { color: 'fg', width: 1.6 });
+  f.arc(O, R, 44, 136, { color: 'muted', width: 1.1, dash: '8 6' });
+  const a = 60, b = 90, A = V.polar(R, a), B = V.polar(R, b), dir = V.polar(1, a + 90);
+  const s = R * (b - a) * Math.PI / 180, G = V.add(A, V.mul(dir, s));
+  f.box(A, 1.3, 0.8, { angle: a - 90, fill: 'red', fillOpacity: 0.15 });
+  f.box(B, 1.3, 0.8, { angle: b - 90, fill: 'red', fillOpacity: 0.15 });
+  f.line(A, V.add(A, V.mul(dir, s + 0.55)), { color: 'blue', width: 1.6, dash: '6 4' });
+  f.point(A, { r: 4.5, color: 'blue' });
+  f.point(G, { r: 5, color: 'blue', hollow: true });
+  f.text(G, '\\text{itt lenne}', { anchor: 'ne', color: 'blue', size: 14, offset: 6 });
+  const Pb = V.add(B, V.polar(0.26, b));
+  f.point(Pb, { r: 4.5, color: 'blue' });
+  f.arrow(Pb, V.add(Pb, V.polar(0.6, b + 180)), { color: 'green', width: 2.6 });
+  f.text(V.add(Pb, V.polar(0.3, b + 180)), '\\vec F_\\text{ny}', { anchor: 'e', color: 'green', offset: 7, bg: true });
+  f.text(V.polar(3.35, a), 'A', { anchor: V.polar(1, a + 180), offset: 7 });
+  f.text(V.polar(3.35, b), 'B', { anchor: V.polar(1, b + 180), offset: 7 });
+  f.arrow([-1.5, 2.85], [-1.5, 1.4], { color: 'muted', width: 1.6 });
+  f.text([-1.5, 2.1], '\\text{a kanyar közepe felé}', { anchor: 'e', color: 'muted', size: 14, offset: 7 });
+});
+</script>
+
+<p>Az utas a tehetetlensége miatt egyenesen menne tovább. Az autó kanyarodik, ezért a kocsi oldala útjába kerül, és nyomóerővel befelé löki – ez az erő tartja az utast körpályán. Amit „kifelé nyomásnak” érzünk, az valójában a <strong>tehetetlenségünk</strong>: a testünk nem akar kanyarodni, ezért a kocsi oldalának kell befelé nyomnia. Newton III. törvénye szerint közben mi is nyomjuk az ajtót kifelé – de ez az erő az <em>ajtóra</em> hat, nem ránk.</p>
+
+<div class="box warn" data-title="A „centrifugális erő” tévképzete">
+<p>Inerciarendszerből nézve <strong>a körpályán mozgó testre nem hat kifelé mutató „centrifugális erő”</strong>. Ha hatna, és kiegyenlítené a befelé húzó erőt, akkor az eredő erő nulla lenne, és a test egyenes vonalban mozogna – nem körpályán! Az elszakadó parittyából a kő sem kifelé repül, hanem érintőlegesen (1. ábra).</p>
+<p>A forgó testtel együtt forgó megfigyelő (a körhintán ülő gyerek) leírásában valóban szokás bevezetni egy kifelé mutató „tehetetlenségi erőt”; ezt a <a href="../L3/L3-mech-03-gyorsulo-rendszerek.html">gyorsuló vonatkoztatási rendszerekről</a> szóló leckében tárgyaljuk. Ebben a leckében mindig a talajhoz rögzített inerciarendszerben számolunk, és ott ilyen erő nincs.</p>
+</div>
+
+<h3>Három jelenség magyarázata</h3>
+<ul>
+  <li><strong>Mosógép centrifugálása.</strong> A dob fala befelé nyomja a ruhát, így az körpályán marad. A ruhából kipréselődő vízcseppet viszont ott, ahol a dobon lyuk van, semmi sem nyomja befelé, ezért érintőlegesen tovább repül – ki a lyukon.</li>
+  <li><strong>Laboratóriumi centrifuga.</strong> A kémcsőben a folyadék minden kis részét a körülötte lévő folyadék nyomása tartja körpályán. Egy ugyanakkora térfogatú, de sűrűbb részecskére ugyanekkora nyomóerő jut, holott nagyobb tömege miatt nagyobb befelé mutató erő kellene neki. Ezért nem tud a folyadékkal együtt körözni: kifelé „lemarad”, és a cső aljára ülepedik. Ugyanígy süllyed le a kavics a vízben: a <a href="../L1/L1-mech-09-felhajtoero.html">felhajtóerő</a> kisebb a nehézségi erejénél. A centrifugában a szükséges gyorsulás a nehézségi gyorsulás ezerszerese is lehet, ezért az ülepedés percek alatt végbemegy.</li>
+  <li><strong>Lebegés az űrállomáson.</strong> Az előző lecke feladatában kiszámoltuk: a Nemzetközi Űrállomás centripetális gyorsulása kb. $8{,}6\unit{m/s^2}$. Ezt a Föld vonzása adja, amely $400\unit{km}$ magasan még majdnem akkora, mint a felszínen. Az űrhajósnak ugyanekkora gyorsulásra van szüksége, és ezt a vonzás egymagában biztosítja; az állomás padlójának nem kell nyomnia őt. A nyomóerő, és vele a <a href="L2-mech-06-erotorvenyek-newton-3.html">súly</a> nulla – mint a szabadesésben. Az űrhajós tehát nem azért lebeg, mert ott „nincs gravitáció”, hanem mert ő és az állomás együtt, folyamatosan „esik” a Föld körül.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Kanyarodó autó vízszintes úton</h2>
+<p>Egy $m$ tömegű autó vízszintes úton, $r$ sugarú kanyarban, $v$ sebességgel halad. A kör vízszintes, a középpontja a kanyar belső oldalán van. A szabadtest-ábrán (3. ábra, hátulnézet) három erő szerepel: a nehézségi erő ($mg$, lefelé), az út nyomóereje ($F_\text{ny}$, felfelé) és az út súrlódási ereje ($F_\text{tap}$, vízszintesen, a kanyar közepe felé).</p>
+<p>A súrlódás itt <strong>tapadási</strong> súrlódás, mert a gördülő kerék úttal érintkező pontja egy pillanatra áll (lásd a <a href="L2-mech-08-korozgas-kinematika.html">guruló kerék</a> példáját): a gumi nem csúszik az aszfalton, csak „kapaszkodik” bele. A két egyenlet:</p>
+$$\begin{aligned} \text{függőlegesen: } &amp; F_\text{ny} - mg = 0, \\ \text{befelé: } &amp; F_\text{tap} = m\frac{v^2}{r}. \end{aligned}$$
+<p>A tapadási súrlódás azonban nem lehet akármekkora: $F_\text{tap} \le \mu_0 F_\text{ny} = \mu_0 mg$. Az autó tehát csak akkor marad a körpályán, ha</p>
+$$m\frac{v^2}{r} \le \mu_0 m g \quad\Rightarrow\quad v \le v_\text{max} = \sqrt{\mu_0\, g\, r}.$$
+
+<figure class="fig" id="f-kanyar"><figcaption>3. ábra. Autó vízszintes kanyarban, hátulról nézve ($m = 1000\unit{kg}$, $r = 50\unit{m}$). A kanyar közepe balra van. A körpályához $mv^2/r$ befelé mutató erő kell, ezt egyedül a tapadási súrlódás (zöld) adhatja, legfeljebb $\mu_0 mg$ nagyságban. Ha több kellene (szürke szaggatott rész), az autó kisodródik. Változtasd a sebességet és az útviszonyokat ($\mu_0$: száraz aszfalt kb. $0{,}8$, vizes $0{,}4$, jeges $0{,}1$)!</figcaption></figure>
+<script>
+Fig.make('#f-kanyar', { x: [-4.4, 6.4], y: [-1.05, 3.4], width: 560,
+  params: { v: { min: 20, max: 100, value: 60, step: 5, label: 'v', unit: 'km/h' },
+            mu: { min: 0.1, max: 1, value: 0.7, step: 0.05, label: '\\mu_0', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const V = Fig.V, g = 9.81, r = 50, m = 1000, v = p.v / 3.6, need = v * v / (r * g), k = 1.3;
+  const slip = need > p.mu + 1e-9, Ft = Math.min(need, p.mu);
+  f.ground([-4.2, 0], [2.3, 0]);
+  f.rect([-1.38, 0], 0.5, 0.62, { fill: 'ink', color: 'fg', width: 1.2 });
+  f.rect([0.88, 0], 0.5, 0.62, { fill: 'ink', color: 'fg', width: 1.2 });
+  f.rect([-1.5, 0.36], 3.0, 0.95, { fill: 'red', fillOpacity: 0.12, color: 'fg', width: 1.5 });
+  f.polygon([[-1.1, 1.31], [-0.75, 1.9], [0.75, 1.9], [1.1, 1.31]], { fill: 'blue', fillOpacity: 0.08, color: 'fg', width: 1.5 });
+  const C = [0, 0.95];
+  f.arrow(C, [0, 0.95 - k], { color: 'red', width: 2.6 });
+  f.text([0, 0.95 - k], 'm\\vec g', { anchor: 'e', color: 'red', offset: 6, bg: true });
+  f.arrow(C, [0, 0.95 + k], { color: 'blue', width: 2.6 });
+  f.text([0, 0.95 + k], '\\vec F_\\text{ny}', { anchor: 'n', color: 'blue', offset: 6 });
+  if (slip) f.line([-k * Ft, 0.95], [-k * need, 0.95], { color: 'gray', width: 2.6, dash: '4 3' });
+  f.arrow(C, [-k * Ft, 0.95], { color: 'green', width: 2.8 });
+  f.text([-k * Ft / 2, 0.95], '\\vec F_\\text{tap}', { anchor: 'n', color: 'green', offset: 8, bg: true });
+  f.point(C, { r: 3.5 });
+  f.arrow([-2.2, 2.75], [-4.1, 2.75], { color: 'muted', width: 1.6 });
+  f.text([-3.15, 2.75], '\\text{a kanyar közepe}', { anchor: 'n', color: 'muted', size: 13, offset: 6 });
+  const X = 2.75, kN = x => Fig.hu(x * m * g / 1000, 2) + '\\unit{kN}';
+  f.text([X, 3.0], 'm\\,\\dfrac{v^2}{r} = ' + kN(need), { anchor: 'e', offset: 0, size: 15 });
+  f.text([X, 2.15], '\\mu_0\\, m g = ' + kN(p.mu), { anchor: 'e', offset: 0, size: 15, color: 'green' });
+  f.text([X, 1.45], 'v_\\text{max} = ' + Fig.hu(Math.sqrt(p.mu * g * r) * 3.6, 0) + '\\unit{km/h}', { anchor: 'e', offset: 0, size: 15 });
+  f.text([X, 0.8], slip ? '\\text{kisodródik!}' : '\\text{bevehető}', { anchor: 'e', offset: 0, size: 15, color: slip ? 'red' : 'green' });
+});
+</script>
+
+<p>Figyeld meg: <strong>a tömeg kiesett</strong> – egy teherautó és egy kisautó ugyanakkora sebességgel veheti be ugyanazt a kanyart (ha a gumik egyformán tapadnak). A legnagyobb sebesség a sugár négyzetgyökével arányos: kétszer akkora sebességhez <em>négyszer</em> akkora sugarú kanyar kell.</p>
+
+<div class="box example" data-title="Száraz, vizes és jeges úton">
+<p>Mekkora sebességgel vehető be egy $50\unit{m}$ sugarú, vízszintes kanyar száraz ($\mu_0 = 0{,}8$), vizes ($\mu_0 = 0{,}4$) és jeges ($\mu_0 = 0{,}1$) úton?</p>
+<p><strong>Megoldás.</strong> $v_\text{max} = \sqrt{\mu_0 g r}$:</p>
+$$\begin{aligned} \text{száraz: } v &amp;= \sqrt{0{,}8\cdot 9{,}81\cdot 50}\unit{m/s} \\ &amp;\approx 19{,}8\unit{m/s} \approx 71\unit{km/h}, \\ \text{vizes: } v &amp;= \sqrt{0{,}4\cdot 9{,}81\cdot 50}\unit{m/s} \\ &amp;\approx 14{,}0\unit{m/s} \approx 50\unit{km/h}, \\ \text{jeges: } v &amp;= \sqrt{0{,}1\cdot 9{,}81\cdot 50}\unit{m/s} \\ &amp;\approx 7{,}0\unit{m/s} \approx 25\unit{km/h}. \end{aligned}$$
+<p>Jeges úton ugyanez a kanyar csak lépésben vehető be biztonságosan! Ha az autó megcsúszik, a tapadási súrlódás helyére a még kisebb csúszási súrlódás ($\mu \lt \mu_0$) lép, ezért a megcsúszott autót még nehezebb visszatartani. Ezért fontos a blokkolásgátló (ABS): fékezéskor sem engedi a kereket megcsúszni.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Döntött kanyar</h2>
+<p>Az autópálya-felhajtókat, a kerékpáros versenypályákat (velodromokat) és a bobpályák kanyarjait <strong>megdöntik</strong>: a kanyar külső széle magasabban van. Miért? A ferde útfelület nyomóereje merőleges a felületre, tehát kissé a kanyar közepe felé dől – így már a nyomóerőnek is van befelé mutató komponense.</p>
+<p>Vizsgáljuk először a súrlódás nélküli esetet (például jeges pályát)! Az $\alpha$ szöggel megdöntött úton az autóra a nehézségi erő és a nyomóerő hat. A nyomóerő $\alpha$ szöget zár be a függőlegessel. Felbontva <a href="L2-mat-06-vektorok.html">komponensekre</a>:</p>
+$$\begin{aligned} \text{függőlegesen: } &amp; F_\text{ny}\cos\alpha - mg = 0, \\ \text{befelé (vízszintesen): } &amp; F_\text{ny}\sin\alpha = m\frac{v^2}{r}. \end{aligned}$$
+<p>A második egyenletet elosztva az elsőből kapott $F_\text{ny}\cos\alpha = mg$ egyenlettel, a $\operatorname{tg}\alpha = \sin\alpha/\cos\alpha$ összefüggést felhasználva:</p>
+<div class="box law" data-title="Döntött kanyar súrlódás nélkül">
+$$\operatorname{tg}\alpha = \frac{v^2}{g\,r}, \qquad\text{azaz}\qquad v_0 = \sqrt{g\,r\operatorname{tg}\alpha}.$$
+<p>Ennél a $v_0$ „tervezési sebességnél” a kanyar súrlódás nélkül is bevehető. A nyomóerő ekkor $F_\text{ny} = mg/\cos\alpha$, nagyobb a nehézségi erőnél.</p>
+</div>
+
+<figure class="fig" id="f-dontott"><figcaption>4. ábra. Autó $\alpha$ szögben megdöntött kanyarban ($r = 80\unit{m}$, $m = 1000\unit{kg}$), hátulról nézve; a kanyar közepe balra van. Piros: nehézségi erő, kék: nyomóerő, zöld: tapadási súrlódás (ha szükséges). A narancs szaggatott nyíl a három erő eredője: mindig vízszintes, a kanyar közepe felé mutat, nagysága $mv^2/r$. Keresd meg minden szöghöz azt a sebességet, amelynél nincs szükség súrlódásra!</figcaption></figure>
+<script>
+Fig.make('#f-dontott', { x: [-4.7, 4.7], y: [-2.5, 4.9], width: 520,
+  params: { al: { min: 0, max: 35, value: 20, step: 1, label: '\\alpha', unit: '°' },
+            v: { min: 20, max: 120, value: 60, step: 5, label: 'v', unit: 'km/h' } } }, (f, p) => {
+  const V = Fig.V, g = 9.81, r = 80, m = 1000, rad = p.al * Math.PI / 180, s = Math.sin(rad), c = Math.cos(rad);
+  const v = p.v / 3.6, A = v * v / (r * g), k = 1.25;
+  const d = [c, s], n = [-s, c], at = (u, w) => V.add(V.mul(d, u), V.mul(n, w));
+  const P0 = at(-3.9, 0), P1 = at(3.9, 0);
+  f.polygon([P0, P1, [P1[0], -2.45], [P0[0], -2.45]], { fill: 'gray', fillOpacity: 0.15, color: 'none' });
+  f.line(P0, P1, { width: 2.2 });
+  if (p.al >= 6) {
+    f.line(P0, [P0[0] + 1.9, P0[1]], { color: 'muted', width: 1.1, dash: '4 3' });
+    f.angle(P0, [P0[0] + 1, P0[1]], P1, { r: 1.4 });
+    f.text(V.add(P0, V.polar(1.8, p.al / 2)), '\\alpha', { bg: true });
+  }
+  const rect = (u0, w0, du, dw, o) => f.polygon([at(u0, w0), at(u0 + du, w0), at(u0 + du, w0 + dw), at(u0, w0 + dw)], o);
+  rect(-1.38, 0, 0.5, 0.62, { fill: 'ink', color: 'fg', width: 1.2 });
+  rect(0.88, 0, 0.5, 0.62, { fill: 'ink', color: 'fg', width: 1.2 });
+  rect(-1.5, 0.36, 3.0, 0.95, { fill: 'red', fillOpacity: 0.12, color: 'fg', width: 1.5 });
+  f.polygon([at(-1.1, 1.31), at(-0.75, 1.9), at(0.75, 1.9), at(1.1, 1.31)], { fill: 'blue', fillOpacity: 0.08, color: 'fg', width: 1.5 });
+  const C = at(0, 0.95);
+  const N = c + A * s, S = s - A * c;          // mg egységben; S > 0: felfelé a lejtőn
+  f.arrow(C, V.add(C, [-k * A, 0]), { color: 'orange', width: 2.2, dash: '5 4' });
+  f.arrow(C, V.add(C, [0, -k]), { color: 'red', width: 2.6 });
+  f.arrow(C, V.add(C, V.mul(n, k * N)), { color: 'blue', width: 2.6 });
+  if (Math.abs(S) > 0.03) f.arrow(C, V.add(C, V.mul(d, k * S)), { color: 'green', width: 2.6 });
+  f.text(V.add(C, [0, -k]), 'm\\vec g', { anchor: 's', color: 'red', offset: 5, bg: true });
+  f.text(V.add(C, V.mul(n, k * N)), '\\vec F_\\text{ny}', { anchor: 'n', color: 'blue', offset: 6 });
+  if (Math.abs(S) > 0.03) f.text(V.add(C, V.mul(d, k * S)), '\\vec F_\\text{tap}', { anchor: S > 0 ? 'e' : 'sw', color: 'green', offset: 6, bg: true });
+  if (A > 0.25) f.text(V.add(C, [-k * A, 0]), '\\Sigma\\vec F', { anchor: 'w', color: 'orange', offset: 6, bg: true });
+  f.point(C, { r: 3.5 });
+  const X = -4.55, v0 = Math.sqrt(g * r * Math.tan(rad)) * 3.6;
+  f.text([X, 4.55], 'v_0 = \\sqrt{g r \\operatorname{tg}\\alpha} = ' + Fig.hu(v0, 0) + '\\unit{km/h}', { anchor: 'e', offset: 0, size: 15 });
+  const msg = Math.abs(S) <= 0.03 ? '\\text{nem kell súrlódás}' : p.al === 0 ? '\\text{a súrlódás befelé mutat}' : S > 0 ? '\\text{lassú: a súrlódás felfelé mutat}' : '\\text{gyors: a súrlódás lefelé mutat}';
+  f.text([X, 3.95], msg, { anchor: 'e', offset: 0, size: 15, color: 'green' });
+  f.text([X, 3.35], 'F_\\text{tap} = ' + Fig.hu(Math.abs(S) * m * g / 1000, 2) + '\\unit{kN}', { anchor: 'e', offset: 0, size: 15, color: 'green' });
+});
+</script>
+
+<p>Ha az autó a tervezési sebességnél gyorsabban halad, a nyomóerő befelé mutató komponense kevés: ekkor a tapadási súrlódás a lejtőn <em>lefelé</em> (a kanyar közepe felé) hat, és kipótolja a hiányt. Ha lassabban halad, a nyomóerő befelé mutató komponense túl nagy, és az autó lecsúszna a lejtőn; ekkor a súrlódás <em>felfelé</em> mutat. A döntött kanyar tehát a súrlódással együtt egy egész sebességtartományban bevehető (lásd a versenyrészt).</p>
+
+<div class="box example" data-title="Az autópálya-felhajtó">
+<p>Egy $120\unit{m}$ sugarú autópálya-felhajtót $72\unit{km/h}$ sebességre terveznek úgy, hogy jeges úton (súrlódás nélkül) is bevehető legyen. Mekkora szögben kell megdönteni? Hányszorosa ekkor a nyomóerő a nehézségi erőnek?</p>
+<p><strong>Megoldás.</strong> $v = 20\unit{m/s}$, és</p>
+$$\begin{aligned} \operatorname{tg}\alpha &amp;= \frac{v^2}{g r} = \frac{(20\unit{m/s})^2}{9{,}81\unit{m/s^2}\cdot 120\unit{m}} \\ &amp;\approx 0{,}340 \quad\Rightarrow\quad \alpha \approx 18{,}8^\circ. \end{aligned}$$
+<p>$F_\text{ny}/mg = 1/\cos 18{,}8^\circ \approx 1{,}06$: az utasokat az ülés $6\%$-kal erősebben nyomja, mint egyenes úton. A tömeg itt is kiesett, így a tervezési sebesség minden járműre ugyanaz.</p>
+</div>
+
+<div class="box history"><p><strong>Kanyarodó repülőgép.</strong> A repülőgép kanyarodáskor bedönti a szárnyait. A szárnyra ható felhajtóerő merőleges a szárnyra, ezért ugyanúgy megdől, mint a döntött úton a nyomóerő – a számolás is ugyanaz: $\operatorname{tg}\alpha = v^2/(gr)$. Egy $900\unit{km/h}$-val haladó utasszállító $25^\circ$-os bedöntéssel kb. $14\unit{km}$ sugarú kört ír le.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Függőleges körpálya: a hurok</h2>
+<p>A hullámvasút kocsija egy $r$ sugarú, függőleges síkú hurkon halad át; a kocsi a pálya <em>belső</em> oldalán fut. A sebessége most nem állandó – felfelé lassul, lefelé gyorsul –, de minden pillanatban érvényes a $\sum F_\text{befelé} = mv^2/r$ feltétel a pillanatnyi sebességgel.</p>
+
+<h3>A hurok tetején</h3>
+<p>A tetőponton a kör középpontja <em>lefelé</em> van. A kocsira a nehézségi erő lefelé hat, és a pálya – amely most fölötte van – szintén lefelé nyomja. Mindkét erő befelé mutat:</p>
+$$mg + F_\text{ny} = m\frac{v^2}{r} \quad\Rightarrow\quad F_\text{ny} = m\frac{v^2}{r} - mg .$$
+<p>A pálya csak nyomni tud, húzni nem: $F_\text{ny} \ge 0$. Ebből $mv^2/r \ge mg$, vagyis</p>
+<div class="box law" data-title="Kritikus sebesség a tetőponton">
+$$v \ge v_\text{krit} = \sqrt{g\,r}.$$
+<p>A kritikus sebességnél a nyomóerő éppen nulla: a kocsit egyedül a nehézségi erő tartja körpályán, „súlytalan” egy pillanatra. Ha a tetőn lassabban haladna, a nehézségi erő több befelé mutató erőt adna, mint amennyi a körpályához kell, ezért a kocsi még a tető előtt leválna a pályáról, és hajítási pályán zuhanna lefelé.</p>
+</div>
+
+<h3>A hurok alján</h3>
+<p>Az alsó ponton a középpont <em>fölfelé</em> van. A nyomóerő befelé (felfelé), a nehézségi erő kifelé (lefelé) mutat:</p>
+$$F_\text{ny} - mg = m\frac{v^2}{r} \quad\Rightarrow\quad F_\text{ny} = mg + m\frac{v^2}{r} .$$
+<p>A nyomóerő itt <em>nagyobb</em> a nehézségi erőnél: az utasok „elnehezülnek”, az ülés erősebben nyomja őket. Ugyanezt érezzük a hintán a legalsó ponton, vagy a liftben induláskor felfelé.</p>
+
+<figure class="fig" id="f-hurok"><figcaption>5. ábra. Hullámvasút-hurok ($r = 10\unit{m}$, súrlódás nélkül). A kocsi az alsó ponton $v_\text{alsó}$ sebességgel lép be; feljebb a sebessége az energiamegmaradás szerint csökken. Piros: nehézségi erő, kék: a pálya nyomóereje (a kör középpontja felé). Ha a nyomóerő nullára csökken, a kocsi leválik a pályáról, és hajítási pályán (narancs szaggatott vonal) esik tovább. Indítsd el a lejátszást, majd csökkentsd a belépési sebességet $22\unit{m/s}$ alá!</figcaption></figure>
+<script>
+Fig.make('#f-hurok', { x: [-3.1, 6.7], y: [-2.95, 2.85], width: 560,
+  params: { psi: { min: 0, max: 360, value: 135, step: 5, label: '\\text{helyzet}', unit: '°', animate: true, speed: 60 },
+            vb: { min: 16, max: 24, value: 23, step: 0.5, label: 'v_\\text{alsó}', unit: 'm/s', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const V = Fig.V, g = 9.81, Rr = 10, R = 2.55, sc = R / Rr, k = 0.42, O = [0, 0];
+  const v2 = ps => p.vb * p.vb - 2 * g * Rr * (1 - Math.cos(ps * Math.PI / 180));
+  const Nf = ps => v2(ps) / (g * Rr) + Math.cos(ps * Math.PI / 180);   // mg egységben
+  f.ground([-3.0, -R], [3.0, -R]);
+  f.circle(O, R, { color: 'fg', width: 2.6 });
+  f.point(O, { r: 3, color: 'muted' });
+  const cs = (2 * g - p.vb * p.vb / Rr) / (3 * g), leaves = cs > -1;
+  const psL = leaves ? Math.acos(cs) * 180 / Math.PI : 400;
+  const off = p.psi > psL && p.psi < 360 - psL;
+  const car = (ps, o) => { const C = V.polar(R - 0.21, ps - 90); f.box(C, 0.56, 0.34, Object.assign({ angle: ps }, o)); return C; };
+  if (!off) {
+    const C = car(p.psi, { fill: 'red', fillOpacity: 0.35 });
+    const N = Nf(p.psi), u = V.norm(V.sub(O, C));
+    const tg = V.polar(0.11, p.psi), Cg = V.add(C, tg), Cn = V.sub(C, tg);
+    f.arrow(Cg, V.add(Cg, [0, -k]), { color: 'red', width: 2.4 });
+    if (N > 0.02) f.arrow(Cn, V.add(Cn, V.mul(u, k * N)), { color: 'blue', width: 2.4 });
+  } else {
+    const L = V.polar(R, psL - 90), vs = Math.sqrt(Math.max(0, v2(psL))), u = V.polar(1, psL);
+    const pts = []; let X = L[0] / sc, Y = L[1] / sc;
+    for (let i = 0; i < 400; i++) {
+      const t = i * 0.01, x = X + vs * u[0] * t, y = Y + vs * u[1] * t - g * t * t / 2;
+      pts.push([x * sc, y * sc]);
+      if (i > 5 && Math.hypot(x, y) >= Rr) break;
+    }
+    f.polyline(pts, { color: 'orange', width: 2.2, dash: '6 4' });
+    car(psL, { fill: 'red', fillOpacity: 0.12, opacity: 0.6 });
+    f.point(L, { r: 4, color: 'red' });
+  }
+  const X0 = 3.2;
+  f.text([X0, 2.2], 'v_\\text{krit} = \\sqrt{g r} = 9{,}9\\unit{m/s}', { anchor: 'e', offset: 0, size: 15, color: 'muted' });
+  if (!off) {
+    f.text([X0, 1.4], 'v = ' + Fig.hu(Math.sqrt(v2(p.psi)), 1) + '\\unit{m/s}', { anchor: 'e', offset: 0, size: 15 });
+    f.text([X0, 0.75], 'F_\\text{ny} = ' + Fig.hu(Nf(p.psi), 2) + '\\, mg', { anchor: 'e', offset: 0, size: 15, color: 'blue' });
+  } else {
+    f.text([X0, 1.4], '\\text{leválik a pályáról}', { anchor: 'e', offset: 0, size: 15, color: 'red' });
+    f.text([X0, 0.75], '\\text{itt: } F_\\text{ny} = 0', { anchor: 'e', offset: 0, size: 15, color: 'red' });
+  }
+  f.text([X0, -0.2], leaves ? '\\text{nem jut át a hurkon}' : '\\text{átjut a hurkon}', { anchor: 'e', offset: 0, size: 15, color: leaves ? 'red' : 'green' });
+});
+</script>
+
+<div class="box example" data-title="Mekkora sebességgel kell a hurokba lépni?">
+<p>A hurok sugara $r = 10\unit{m}$. a) Mekkora a kritikus sebesség a tetőn? b) Legalább mekkora sebességgel kell a kocsinak az alsó pontra érkeznie, és mekkora ekkor ott a nyomóerő? c) Legalább milyen magasról kell a kocsinak álló helyzetből elindulnia? (A súrlódás elhanyagolható.)</p>
+<p><strong>Megoldás.</strong> a) $v_\text{krit} = \sqrt{9{,}81\cdot 10}\unit{m/s} \approx 9{,}9\unit{m/s} \approx 36\unit{km/h}$.</p>
+<p>b) Az alsó ponttól a tetőig a kocsi $2r$ magasra emelkedik. Az <a href="../L1/L1-mech-11-munka-energia-teljesitmeny.html">energiamegmaradás</a> szerint (súrlódás nélkül) a mozgási energia csökkenése egyenlő a helyzeti energia növekedésével:</p>
+$$\tfrac12 m v_\text{alsó}^2 = \tfrac12 m v_\text{tető}^2 + mg\cdot 2r .$$
+<p>A kritikus esetben $v_\text{tető}^2 = gr$, így $v_\text{alsó}^2 = gr + 4gr = 5gr$:</p>
+$$\begin{aligned} v_\text{alsó} &amp;= \sqrt{5 g r} = \sqrt{5\cdot 9{,}81\cdot 10}\unit{m/s} \\ &amp;\approx 22{,}1\unit{m/s}. \end{aligned}$$
+<p>A nyomóerő az alján $F_\text{ny} = mg + m\cdot 5gr/r = 6\,mg$ – hatszorosa a nehézségi erőnek!</p>
+<p>c) Álló helyzetből $h$ magasról indulva az alsó pontra érve $mgh = \tfrac12 m v_\text{alsó}^2$, ebből $h = v_\text{alsó}^2/(2g) = 5r/2$:</p>
+$$h_\text{min} = 2{,}5\, r = 25\unit{m}.$$
+<p>Vagyis a hurok tetejénél ($20\unit{m}$) fél sugárral magasabbról kell indulni. A valódi hullámvasutaknál a súrlódás és a légellenállás miatt ennél is magasabbról.</p>
+</div>
+
+<div class="box note"><p><strong>Miért nem kör alakúak a valódi hurkok?</strong> A b) részben láttuk: a kör alakú hurok alján $6\,mg$ nyomóerő lépne fel, ami a legtöbb utas számára már kellemetlen, sőt veszélyes. Ezért a mai hullámvasutak hurkai csepp alakúak: alul nagy sugarúak (ott kisebb a $v^2/r$), felül szűkek (ott kisebb sebesség is elég).</p></div>
+
+<div class="box experiment" data-title="Vödör víz körben">
+<p>Egy félig telt, erős fülű vödröt (a szabadban!) lendítsd meg, és forgasd függőleges körben, kinyújtott karral. Ha elég gyorsan forgatod, a víz a tetőponton sem folyik ki. A tetőn a vizet a nehézségi erő és a vödör alja együtt tartja körpályán; ha $v \ge \sqrt{gr}$, a vödör aljának nyomnia kell a vizet, tehát a víz „belül marad”. Kb. $0{,}9\unit{m}$-es sugárnál $v_\text{krit} \approx 3{,}0\unit{m/s}$, ami körülbelül $1{,}9\unit{s}$-os periódusidőnek felel meg – ennél gyorsabban kell forgatni.</p>
+</div>
+
+<div class="box warn" data-title="Gyakori hibák a függőleges körpályánál">
+<ul>
+  <li><strong>„A tetőn a nehézségi erő és egy kifelé mutató erő egyensúlyt tart.”</strong> Nincs egyensúly: a kocsi gyorsul (lefelé, a középpont felé). A tetőn mindkét erő lefelé mutat.</li>
+  <li><strong>„A kritikus sebességnél a kocsira nem hat erő.”</strong> A nehézségi erő hat rá ($mg$), csak a nyomóerő nulla.</li>
+  <li><strong>„A nyomóerő mindig $mg$.”</strong> Csak vízszintes, egyenes úton nyugalomban vagy egyenletes mozgásban. Körpályán az alján nagyobb, a tetőn (és a bukkanó tetején) kisebb.</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A kúpinga</h2>
+<p>Egy $L$ hosszú fonálra kötött kis testet úgy lendítünk meg, hogy vízszintes körpályán keringjen; a fonál közben egy kúp palástját súrolja – ez a <strong>kúpinga</strong>. A láncos körhinta ülései is így mozognak. Ha a fonál $\alpha$ szöget zár be a függőlegessel, akkor a test körpályájának sugara $r = L\sin\alpha$, és a kör középpontja <em>a felfüggesztési pont alatt</em>, a test magasságában van.</p>
+<p>A testre két erő hat: a nehézségi erő ($mg$) és a fonál ereje ($K$), utóbbi a fonál mentén, a felfüggesztés felé. A kötélerő vízszintes komponense mutat befelé, a függőleges komponense tart egyensúlyt a nehézségi erővel:</p>
+$$\begin{aligned} \text{függőlegesen: } &amp; K\cos\alpha = mg, \\ \text{befelé: } &amp; K\sin\alpha = m\omega^2 r = m\omega^2 L\sin\alpha . \end{aligned}$$
+<p>A második egyenletből $\sin\alpha$-val egyszerűsítve (ha $\alpha \ne 0$) $K = m\omega^2 L$; ezt az elsőbe írva:</p>
+<div class="box law" data-title="A kúpinga">
+$$\cos\alpha = \frac{g}{\omega^2 L}, \qquad K = m\omega^2 L = \frac{mg}{\cos\alpha}.$$
+<p>A kitérés szöge a szögsebességtől (fordulatszámtól) és a fonál hosszától függ, <strong>a test tömegétől nem</strong>. Minél gyorsabban forog, annál jobban kitér, de $90^\circ$-ot sosem ér el: a kötélerő függőleges komponensének mindig tartania kell a testet.</p>
+</div>
+<p>Mivel $\cos\alpha \le 1$, a kúpinga csak $\omega^2 \ge g/L$ esetén lehetséges. Kisebb szögsebességnél nincs kitérés: a test a fonál alatt függ. A határ fordulatszám $n_\text{min} = \frac{1}{2\pi}\sqrt{g/L}$; $L = 1\unit{m}$-nél ez kb. $0{,}50\unit{1/s}$ (6. és 7. ábra).</p>
+
+<figure class="fig" id="f-kupinga"><figcaption>6. ábra. Kúpinga oldalnézetben ($L = 1\unit{m}$). A test vízszintes körön kering (szaggatott ellipszis: a kör ferdén nézve), a kör középpontja a felfüggesztés alatt, a test magasságában van. Piros: nehézségi erő, kék: kötélerő, narancs szaggatott: a kettő eredője – vízszintes, a tengely felé mutat. Növeld a fordulatszámot!</figcaption></figure>
+<script>
+Fig.make('#f-kupinga', { x: [-5.3, 4.3], y: [-0.95, 3.75], width: 560, share: 'kup',
+  params: { n: { min: 0.4, max: 1, value: 0.7, step: 0.02, label: 'n', unit: '1/s', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const V = Fig.V, g = 9.81, L = 3, S = [0, 3.35], w = 2 * Math.PI * p.n, k = 0.55;
+  const cosA = Math.min(1, g / (w * w)), A = Math.acos(cosA), r = L * Math.sin(A), yb = S[1] - L * cosA, B = [r, yb], Cc = [0, yb];
+  f.ground([-1.1, S[1]], [1.1, S[1]], { side: 'above' });
+  f.line(S, [0, -0.75], { color: 'muted', width: 1.2, dash: '6 4' });
+  if (r > 0.05) {
+    f.ellipse(Cc, r, 0.2 * r, { a0: 0, a1: 180, color: 'muted', width: 1.2, dash: '3 4' });
+    f.ellipse(Cc, r, 0.2 * r, { a0: 180, a1: 360, color: 'gray', width: 1.6, dash: '6 4' });
+    f.line(Cc, B, { color: 'muted', width: 1.1 });
+  }
+  f.line(S, B, { color: 'brown', width: 1.8 });
+  if (A > 0.2) {
+    f.angle(S, Cc, B, { r: 0.8 });
+    f.text(V.add(S, V.polar(1.08, -90 + A * 90 / Math.PI)), '\\alpha', { bg: true });
+  }
+  f.arrow(B, V.add(B, [0, -k]), { color: 'red', width: 2.6 });
+  f.text(V.add(B, [0, -k]), 'm\\vec g', { anchor: r < 0.3 ? 'e' : 's', color: 'red', offset: 5 });
+  const Kt = V.add(B, V.mul(V.norm(V.sub(S, B)), k / cosA));
+  f.arrow(B, Kt, { color: 'blue', width: 2.6 });
+  const uK = V.norm(V.sub(S, B));
+  f.text(V.lerp(B, Kt, 0.6), '\\vec K', { anchor: r < 0.3 ? 'e' : [-uK[1], uK[0]].map(x => -x), color: 'blue', offset: 8 });
+  if (r > 0.3) {
+    f.arrow(B, V.add(B, [-k * Math.tan(A), 0]), { color: 'orange', width: 2.2, dash: '5 4' });
+    f.text(V.add(B, [-k * Math.tan(A) / 2, 0]), '\\Sigma\\vec F', { anchor: 's', color: 'orange', offset: 6, bg: true });
+  }
+  f.ball(B, 0.14, { fill: 'gray' });
+  const X = -5.15;
+  f.text([X, 1.5], '\\alpha = ' + Fig.hu(A * 180 / Math.PI, 1) + '^\\circ', { anchor: 'e', offset: 0, size: 15 });
+  f.text([X, 0.85], 'r = ' + Fig.hu(r / 3, 2) + '\\unit{m}', { anchor: 'e', offset: 0, size: 15 });
+  f.text([X, 0.2], 'K = ' + Fig.hu(1 / cosA, 2) + '\\, mg', { anchor: 'e', offset: 0, size: 15, color: 'blue' });
+  if (A < 1e-6) f.text([X, -0.5], 'n \\lt n_\\text{min}\\text{: nem tér ki}', { anchor: 'e', offset: 0, size: 15, color: 'red' });
+});
+</script>
+
+<figure class="fig" id="f-kupgraf"><figcaption>7. ábra. A kúpinga kitérési szöge a fordulatszám függvényében ($L = 1\unit{m}$). Az $n_\text{min} \approx 0{,}50\unit{1/s}$ alatt nincs kitérés; fölötte a szög gyorsan nő, majd egyre lassabban közelít a $90^\circ$-hoz. A piros pont a 6. ábra csúszkájának állása.</figcaption></figure>
+<script>
+Fig.make('#f-kupgraf', { x: [-0.24, 1.44], y: [-17, 110], width: 480, height: 300, share: 'kup' }, (f, p) => {
+  const g = 9.81, nmin = Math.sqrt(g) / (2 * Math.PI);
+  const al = n => n <= nmin ? 0 : Math.acos(g / (4 * Math.PI * Math.PI * n * n)) * 180 / Math.PI;
+  f.axes({ xticks: 0.2, yticks: 15, grid: true, xrange: [0, 1.24], yrange: [0, 100], xlabel: 'n\\,(\\mathrm{1/s})', ylabel: '\\alpha\\,({}^\\circ)', xlabelAt: 'end', ylabelAt: 'end', xtickFormat: v => Fig.hu(v, 1) });
+  f.line([0, 90], [1.2, 90], { color: 'muted', width: 1.2, dash: '5 4' });
+  f.plot(al, { domain: [0, 1.2], samples: 500, color: 'blue', width: 2.6 });
+  f.line([nmin, 0], [nmin, 40], { color: 'muted', width: 1.1, dash: '3 3' });
+  f.text([nmin, 40], 'n_\\text{min}', { anchor: 'n', offset: 4, color: 'muted' });
+  f.point([p.n, al(p.n)], { r: 5, color: 'red' });
+});
+</script>
+
+<div class="box example" data-title="Kúpinga másodpercenként egy fordulattal">
+<p>Egy $0{,}20\unit{kg}$-os testet $1{,}0\unit{m}$ hosszú fonálon kúpingaként forgatunk, másodpercenként egy fordulattal. Mekkora szöget zár be a fonál a függőlegessel, és mekkora a kötélerő?</p>
+<p><strong>Megoldás.</strong> $\omega = 2\pi n = 2\pi\unit{1/s} \approx 6{,}28\unit{1/s}$, így</p>
+$$\begin{aligned} \cos\alpha &amp;= \frac{g}{\omega^2 L} = \frac{9{,}81}{6{,}283^2\cdot 1{,}0} \approx 0{,}248, \\ \alpha &amp;\approx 75{,}6^\circ. \end{aligned}$$
+$$K = m\omega^2 L = 0{,}20\cdot 6{,}283^2\cdot 1{,}0\unit{N} \approx 7{,}9\unit{N}.$$
+<p>Ellenőrzés: $K = mg/\cos\alpha = 1{,}962\unit{N}/0{,}2485 \approx 7{,}9\unit{N}$ ✓. A kötélerő a nehézségi erő kb. négyszerese.</p>
+</div>
+
+<div class="box note"><p><strong>A kúpinga periódusideje.</strong> A $\cos\alpha = g/(\omega^2 L)$ képletből $\omega^2 = g/(L\cos\alpha)$. Itt $h = L\cos\alpha$ a felfüggesztési pont magassága a körpálya síkja fölött, ezért $T = 2\pi/\omega = 2\pi\sqrt{h/g}$: a periódusidő csak ettől a magasságtól függ. A fenti példában $h \approx 0{,}25\unit{m}$, és valóban $T = 2\pi\sqrt{0{,}2485/9{,}81}\unit{s} \approx 1{,}0\unit{s}$.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Versenyrész (nem kötelező)</h2>
+<p>Az alábbi példák Mikola- és KöMaL-típusú gondolatmeneteket mutatnak be, csak az eddig tanultakkal.</p>
+
+<div class="box example" data-title="Döntött kanyar súrlódással">
+<p>Egy $r = 100\unit{m}$ sugarú kanyart $\alpha = 15^\circ$-ban döntöttek meg. Milyen sebességtartományban vehető be a kanyar a) száraz úton ($\mu_0 = 0{,}5$), b) jeges úton ($\mu_0 = 0{,}1$)?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p><strong>Legnagyobb sebesség:</strong> az autó kifelé (felfelé) csúszna, ezért a súrlódás lefelé, a lejtő mentén hat, és a legnagyobb értékét veszi fel: $F_\text{tap} = \mu_0 F_\text{ny}$. A nyomóerő és a súrlódás komponensei:</p>
+<p>függőlegesen és befelé:</p>
+$$\begin{aligned} F_\text{ny}\cos\alpha - \mu_0 F_\text{ny}\sin\alpha &amp;= mg, \\ F_\text{ny}\sin\alpha + \mu_0 F_\text{ny}\cos\alpha &amp;= m\frac{v^2}{r}. \end{aligned}$$
+<p>A két egyenletet elosztva egymással $F_\text{ny}$ és $m$ kiesik:</p>
+$$v_\text{max}^2 = g r\,\frac{\sin\alpha + \mu_0\cos\alpha}{\cos\alpha - \mu_0\sin\alpha}.$$
+<p><strong>Legkisebb sebesség:</strong> az autó befelé (lefelé) csúszna, a súrlódás felfelé mutat; ugyanígy $\mu_0$ előjelét megfordítva:</p>
+$$v_\text{min}^2 = g r\,\frac{\sin\alpha - \mu_0\cos\alpha}{\cos\alpha + \mu_0\sin\alpha}.$$
+<p>a) $\mu_0 = 0{,}5$: $v_\text{max}^2 = 981\cdot\dfrac{0{,}259 + 0{,}483}{0{,}966 - 0{,}129}\unit{m^2/s^2} \approx 870\unit{m^2/s^2}$, $v_\text{max} \approx 29{,}5\unit{m/s} \approx 106\unit{km/h}$. A $v_\text{min}^2$ számlálója negatív ($\operatorname{tg}15^\circ \lt 0{,}5$): az autó álló helyzetben sem csúszik le, alsó határ nincs.</p>
+<p>b) $\mu_0 = 0{,}1$: $v_\text{max}^2 \approx 981\cdot\dfrac{0{,}355}{0{,}940} \approx 371\unit{m^2/s^2}$, $v_\text{max} \approx 19{,}3\unit{m/s} \approx 69\unit{km/h}$; $v_\text{min}^2 \approx 981\cdot\dfrac{0{,}162}{0{,}992} \approx 160\unit{m^2/s^2}$, $v_\text{min} \approx 12{,}7\unit{m/s} \approx 46\unit{km/h}$. Jeges úton tehát a <em>túl lassú</em> autó is bajba kerül: befelé lecsúszik a kanyar belső széle felé! (Ellenőrzés: $\mu_0 = 0$ esetén mindkét képlet a $v_0^2 = gr\operatorname{tg}\alpha$ értéket adja; $\alpha = 0$-nál $v_\text{max}^2 = \mu_0 g r$, a vízszintes kanyar képlete. ✓)</p>
+</details>
+</div>
+
+<div class="box example" data-title="Függőleges kör fonálon: 6 mg">
+<p>Egy $m$ tömegű kis testet fonálon függőleges körben forgatunk (a légellenállás elhanyagolható). Mutasd meg, hogy a fonálerő a legalsó és a legfelső pontban mindig $6mg$-vel tér el – akármekkora a sebesség!</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>A legfelső pontban a fonálerő és a nehézségi erő is lefelé, befelé mutat: $K_\text{f} + mg = mv_\text{f}^2/r$. A legalsó pontban a fonálerő befelé (felfelé), a nehézségi erő kifelé: $K_\text{a} - mg = mv_\text{a}^2/r$. Kivonva:</p>
+$$K_\text{a} - K_\text{f} = 2mg + \frac{m}{r}\left(v_\text{a}^2 - v_\text{f}^2\right).$$
+<p>Az energiamegmaradás szerint $\tfrac12 m v_\text{a}^2 = \tfrac12 m v_\text{f}^2 + mg\cdot 2r$, azaz $v_\text{a}^2 - v_\text{f}^2 = 4gr$. Behelyettesítve:</p>
+$$K_\text{a} - K_\text{f} = 2mg + 4mg = 6mg .$$
+<p>A sebesség valóban kiesett. Ha tehát egy fonál legfeljebb $7mg$-t bír ki, akkor csak úgy forgatható vele a test függőleges körben, hogy a tetőn $K_\text{f} \le mg$, vagyis $v_\text{f}^2 \le 2gr$ legyen – és a fonál lazulásának elkerüléséhez $v_\text{f}^2 \ge gr$ is kell.</p>
+</details>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Alapegyenlet:</strong> körpályán $\sum F_\text{befelé} = mv^2/r = m\omega^2 r$; a befelé mutató eredő erő a <strong>centripetális erő</strong>. Nem külön erőfajta, hanem a valódi erők eredője – a szabadtest-ábrára nem rajzoljuk külön.</li>
+  <li>Ha a befelé mutató erő megszűnik, a test az <strong>érintő</strong> mentén, egyenesen halad tovább (nem kifelé).</li>
+  <li>Inerciarendszerben <strong>nincs centrifugális erő</strong>; a „kifelé nyomás” érzése a tehetetlenségünk következménye.</li>
+  <li>Megoldási lépések: a kör és a középpontja; szabadtest-ábra; tengelyek befelé és merőlegesen; egyenletek.</li>
+</ul>
+<table class="compact">
+  <thead><tr><th>helyzet</th><th>egyenlet</th><th>eredmény</th></tr></thead>
+  <tbody>
+    <tr><td>vízszintes kanyar</td><td>$F_\text{tap} = mv^2/r \le \mu_0 mg$</td><td>$v_\text{max} = \sqrt{\mu_0 g r}$</td></tr>
+    <tr><td>döntött kanyar, súrlódás nélkül</td><td>$F_\text{ny}\sin\alpha = mv^2/r$, $F_\text{ny}\cos\alpha = mg$</td><td>$\operatorname{tg}\alpha = v^2/(gr)$</td></tr>
+    <tr><td>hurok teteje</td><td>$mg + F_\text{ny} = mv^2/r$</td><td>$v_\text{krit} = \sqrt{gr}$</td></tr>
+    <tr><td>hurok alja</td><td>$F_\text{ny} - mg = mv^2/r$</td><td>$F_\text{ny} \gt mg$</td></tr>
+    <tr><td>kúpinga</td><td>$K\cos\alpha = mg$, $K\sin\alpha = m\omega^2 r$</td><td>$\cos\alpha = g/(\omega^2 L)$</td></tr>
+  </tbody>
+</table>
+<p>A tömeg a kanyar-, hurok- és kúpingafeladatokban kiesik: a határsebességek és a szögek minden testre ugyanazok.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>A feladatokban $g = 9{,}81\unit{m/s^2}$.</p>
+
+<div class="exercise" data-difficulty="1" data-title="Korong a jégen">
+  <p>Egy $0{,}30\unit{kg}$-os korongot a súrlódásmentes jégen $0{,}60\unit{m}$ hosszú zsinóron forgatunk körbe, $4{,}0\unit{m/s}$ sebességgel. Mekkora erő feszíti a zsinórt?</p>
+  <div class="check" data-answer="8" data-tol="1%" data-unit="\mathrm{N}" data-label="K ="></div>
+  <details class="hint"><p>Vízszintesen csak a zsinór ereje hat, ez adja a centripetális erőt.</p></details>
+  <details class="solution"><p>$K = mv^2/r = 0{,}30\cdot 4{,}0^2/0{,}60\unit{N} = 8{,}0\unit{N}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Autó a kanyarban">
+  <p>Egy $1200\unit{kg}$-os autó $54\unit{km/h}$ sebességgel halad egy $40\unit{m}$ sugarú vízszintes kanyarban. a) Mekkora tapadási súrlódási erő tartja körpályán? b) Legalább mekkora tapadási súrlódási együttható szükséges ehhez?</p>
+  <div class="check" data-answer="6750" data-tol="1%" data-unit="\mathrm{N}" data-label="a)\ F_\text{tap} ="></div>
+  <div class="check" data-answer="0.573" data-tol="1%" data-label="b)\ \mu_0 \ge"></div>
+  <details class="hint"><p>$54\unit{km/h} = 15\unit{m/s}$. A b) részhez: $F_\text{tap} \le \mu_0 mg$.</p></details>
+  <details class="solution"><p>a) $F_\text{tap} = mv^2/r = 1200\cdot 15^2/40\unit{N} = 6750\unit{N}$. b) $\mu_0 \ge F_\text{tap}/(mg) = v^2/(gr) = 225/(9{,}81\cdot 40) \approx 0{,}57$. Ez száraz aszfalton rendben van, vizes úton ($\mu_0 \approx 0{,}4$) az autó kisodródna.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Körforgalom esőben">
+  <p>Egy körforgalomban a sáv sugara $25\unit{m}$, az úttest vízszintes. Esőben a tapadási súrlódási együttható $0{,}35$. Legfeljebb mekkora sebességgel haladhat benne egy autó (km/h-ban)?</p>
+  <div class="check" data-answer="33.35" data-tol="1%" data-unit="\mathrm{km/h}" data-label="v_\text{max} ="></div>
+  <details class="hint"><p>$v_\text{max} = \sqrt{\mu_0 g r}$; a tömegre nincs szükség.</p></details>
+  <details class="solution"><p>$v_\text{max} = \sqrt{0{,}35\cdot 9{,}81\cdot 25}\unit{m/s} = \sqrt{85{,}8}\unit{m/s} \approx 9{,}26\unit{m/s} \approx 33\unit{km/h}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="A bukkanó teteje">
+  <p>Egy $1000\unit{kg}$-os autó egy domború bukkanón halad át, amelynek a teteje $40\unit{m}$ sugarú körívnek tekinthető. a) Mekkora erővel nyomja az út az autót a tetőn, ha a sebessége $54\unit{km/h}$? b) Mekkora sebességnél (km/h) válnának el a kerekek az úttól?</p>
+  <div class="check" data-answer="4185" data-tol="1%" data-unit="\mathrm{N}" data-label="a)\ F_\text{ny} ="></div>
+  <div class="check" data-answer="71.3" data-tol="1%" data-unit="\mathrm{km/h}" data-label="b)\ v ="></div>
+  <details class="hint"><p>A tetőn a kör középpontja lefelé van: a nehézségi erő befelé, a nyomóerő kifelé mutat. $mg - F_\text{ny} = mv^2/r$.</p></details>
+  <details class="solution"><p>a) $F_\text{ny} = m\left(g - \dfrac{v^2}{r}\right) = 1000\cdot(9{,}81 - 225/40)\unit{N} = 1000\cdot 4{,}185\unit{N} \approx 4190\unit{N}$, kevesebb mint a fele a nehézségi erőnek – az utasok „könnyebbnek” érzik magukat. b) $F_\text{ny} = 0$, ha $v^2 = gr$: $v = \sqrt{9{,}81\cdot 40}\unit{m/s} \approx 19{,}8\unit{m/s} \approx 71\unit{km/h}$. Ennél gyorsabban az autó „elugrik” – és közben nem tud kormányozni és fékezni, mert nincs tapadás.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Vödör víz">
+  <p>Egy vödör vizet függőleges körben forgatunk; a víz felszínének középpontja $1{,}0\unit{m}$-es sugarú körön mozog. Legalább hány fordulatot kell percenként megtenni, hogy a víz a tetőponton se folyjon ki? (Tegyük fel, hogy a tetőn a sebesség ugyanakkora, mint egyenletes forgatásnál.)</p>
+  <div class="check" data-answer="29.9" data-tol="1%" data-unit="\mathrm{1/min}" data-label="n_\text{min} ="></div>
+  <details class="hint"><p>A tetőn $v \ge \sqrt{gr}$; a periódusidő $T = 2\pi r/v$.</p></details>
+  <details class="solution"><p>$v_\text{krit} = \sqrt{9{,}81\cdot 1{,}0}\unit{m/s} \approx 3{,}13\unit{m/s}$. $T = 2\pi r/v = 6{,}283/3{,}132\unit{s} \approx 2{,}01\unit{s}$, így $n = 1/T \approx 0{,}498\unit{1/s} \approx 29{,}9\unit{1/min}$ – percenként legalább kb. 30 fordulat.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Velodrom">
+  <p>Egy kerékpáros versenypálya kanyarjának sugara $40\unit{m}$, a pályát $42^\circ$-ban döntötték meg. Mekkora sebességnél (km/h) nincs szükség súrlódásra? Hányszorosa ekkor a nyomóerő a kerékpárosra (és kerékpárjára) ható nehézségi erőnek?</p>
+  <div class="check" data-answer="67.7" data-tol="1%" data-unit="\mathrm{km/h}" data-label="v_0 ="></div>
+  <div class="check" data-answer="1.346" data-tol="1%" data-label="F_\text{ny}/(mg) ="></div>
+  <details class="hint"><p>$\operatorname{tg}\alpha = v^2/(gr)$ és $F_\text{ny}\cos\alpha = mg$.</p></details>
+  <details class="solution"><p>$v_0 = \sqrt{g r\operatorname{tg}\alpha} = \sqrt{9{,}81\cdot 40\cdot 0{,}9004}\unit{m/s} = \sqrt{353{,}3}\unit{m/s} \approx 18{,}8\unit{m/s} \approx 67{,}7\unit{km/h}$ – ez a pályakerékpárosok versenysebessége. $F_\text{ny}/(mg) = 1/\cos 42^\circ \approx 1{,}35$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Kúpinga mérése">
+  <p>Egy $0{,}50\unit{kg}$-os testet $1{,}2\unit{m}$ hosszú fonálon kúpingaként forgatunk; a fonál $30^\circ$-os szöget zár be a függőlegessel. Mekkora a kötélerő és a periódusidő?</p>
+  <div class="check" data-answer="5.664" data-tol="1%" data-unit="\mathrm{N}" data-label="K ="></div>
+  <div class="check" data-answer="2.045" data-tol="1%" data-unit="\mathrm{s}" data-label="T ="></div>
+  <details class="hint"><p>A függőleges egyenletből $K$, a vízszintesből $\omega$. A pálya sugara $r = L\sin\alpha$.</p></details>
+  <details class="solution"><p>$K = mg/\cos\alpha = 0{,}50\cdot 9{,}81/0{,}866\unit{N} \approx 5{,}66\unit{N}$. A $\cos\alpha = g/(\omega^2 L)$ képletből $\omega^2 = g/(L\cos\alpha) = 9{,}81/(1{,}2\cdot 0{,}866) \approx 9{,}44\unit{1/s^2}$, $\omega \approx 3{,}07\unit{1/s}$, $T = 2\pi/\omega \approx 2{,}05\unit{s}$. (Ugyanez $T = 2\pi\sqrt{h/g}$-vel, $h = L\cos\alpha \approx 1{,}04\unit{m}$: $T \approx 2{,}05\unit{s}$ ✓.)</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="A pilóta a zuhanás kivétele után">
+  <p>Egy vadászgép a zuhanásból $500\unit{m}$ sugarú függőleges körív mentén emelkedik ki; a legalsó ponton a sebessége $150\unit{m/s}$. Hányszorosa a $80\unit{kg}$-os pilótát az üléshez nyomó erő a pilóta nehézségi erejének? Mekkora ez az erő?</p>
+  <div class="check" data-answer="5.587" data-tol="1%" data-label="F_\text{ny}/(mg) ="></div>
+  <div class="check" data-answer="4385" data-tol="1%" data-unit="\mathrm{N}" data-label="F_\text{ny} ="></div>
+  <details class="hint"><p>Ugyanaz, mint a hurok alján: $F_\text{ny} - mg = mv^2/r$.</p></details>
+  <details class="solution"><p>$F_\text{ny} = m\left(g + \dfrac{v^2}{r}\right) = 80\cdot(9{,}81 + 45)\unit{N} \approx 4385\unit{N}$, ami $1 + \dfrac{v^2}{gr} = 1 + \dfrac{22\,500}{4905} \approx 5{,}6$-szerese a nehézségi erőnek. Ilyenkor a pilóta vére a fejéből a lába felé „lemarad” – a szív alig tudja felpumpálni, ezért visel a pilóta a lábát és hasát összeszorító nyomóruhát.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Láncos körhinta">
+  <p>A láncos körhinta $5{,}0\unit{m}$ hosszú láncai a tengelytől $3{,}0\unit{m}$-re vannak felfüggesztve. Forgás közben a láncok $40^\circ$-os szöget zárnak be a függőlegessel. a) Mekkora a forgás periódusideje? b) Mekkora erő feszíti egy ülés láncát, ha az ülés az utassal együtt $60\unit{kg}$?</p>
+  <div class="check" data-answer="5.459" data-tol="1%" data-unit="\mathrm{s}" data-label="a)\ T ="></div>
+  <div class="check" data-answer="768.4" data-tol="1%" data-unit="\mathrm{N}" data-label="b)\ K ="></div>
+  <details class="hint"><p>Rajzolj ábrát! A körpálya sugara most nem $L\sin\alpha$, hanem $3{,}0\unit{m} + L\sin\alpha$. A két egyenlet: $K\cos\alpha = mg$, $K\sin\alpha = m\omega^2 r$.</p></details>
+  <details class="solution"><p>A pálya sugara $r = 3{,}0 + 5{,}0\cdot\sin 40^\circ \approx 3{,}0 + 3{,}21 = 6{,}21\unit{m}$. A két egyenletet elosztva: $\operatorname{tg}\alpha = \omega^2 r/g$, így $\omega^2 = g\operatorname{tg}\alpha/r = 9{,}81\cdot 0{,}8391/6{,}214 \approx 1{,}325\unit{1/s^2}$, $\omega \approx 1{,}151\unit{1/s}$, $T = 2\pi/\omega \approx 5{,}46\unit{s}$. b) $K = mg/\cos\alpha = 60\cdot 9{,}81/0{,}766\unit{N} \approx 768\unit{N}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Hullámvasút">
+  <p>Egy hullámvasút kocsija álló helyzetből indul $22\unit{m}$ magasról, és egy $8{,}0\unit{m}$ sugarú kör alakú hurkon halad át (a magasságot a hurok legalsó pontjától mérjük, a súrlódás elhanyagolható). a) Hányszorosa a nyomóerő a nehézségi erőnek a hurok tetején? b) És az alján? c) Legalább milyen magasról kellene indulnia?</p>
+  <div class="check" data-answer="0.5" data-tol="1%" data-label="a)\ F_\text{ny}/(mg) ="></div>
+  <div class="check" data-answer="6.5" data-tol="1%" data-label="b)\ F_\text{ny}/(mg) ="></div>
+  <div class="check" data-answer="20" data-tol="1%" data-unit="\mathrm{m}" data-label="c)\ h_\text{min} ="></div>
+  <details class="hint"><p>Energiamegmaradás: a tetőn $v^2 = 2g(h - 2r)$, az alján $v^2 = 2gh$. Utána a tetőn $mg + F_\text{ny} = mv^2/r$, az alján $F_\text{ny} - mg = mv^2/r$.</p></details>
+  <details class="solution"><p>a) A tetőn $v^2 = 2g(22 - 16)\unit{m} = 12g\unit{m}$, így $\dfrac{F_\text{ny}}{mg} = \dfrac{v^2}{gr} - 1 = \dfrac{12}{8} - 1 = 0{,}5$. b) Az alján $v^2 = 44g\unit{m}$, $\dfrac{F_\text{ny}}{mg} = 1 + \dfrac{44}{8} = 6{,}5$. c) $h_\text{min} = 2{,}5\,r = 20\unit{m}$ (a kidolgozott példa szerint).</p></details>
+</div>
+
+<div class="exercise" data-difficulty="5" data-title="Gyöngy a forgó karikán">
+  <p>Egy $R = 20\unit{cm}$ sugarú drótkarikát függőleges átmérője körül forgatunk, másodpercenként $2{,}0$ fordulattal. A karikára fűzött kis gyöngy súrlódás nélkül csúszhat rajta. a) Milyen helyzetben kering együtt a gyöngy a karikával (mekkora szöget zár be a karika középpontjából a gyönggyel húzott sugár a lefelé mutató függőlegessel)? b) Legalább mekkora fordulatszámnál mozdul ki a gyöngy a legalsó pontból?</p>
+  <div class="check" data-answer="71.9" data-tol="1%" data-unit="^\circ" data-label="a)\ \theta ="></div>
+  <div class="check" data-answer="1.115" data-tol="1%" data-unit="\mathrm{1/s}" data-label="b)\ n_\text{min} ="></div>
+  <details class="hint"><p>A karika nyomóereje a karika középpontja felé mutat – pontosan úgy, mint a kúpingánál a kötélerő a felfüggesztés felé. A gyöngy pályája vízszintes kör, sugara $R\sin\theta$.</p></details>
+  <details class="solution"><p>a) A gyöngyre a nehézségi erő és a karika $F_\text{ny}$ nyomóereje hat; ez a karika középpontja felé mutat, $\theta$ szöget zár be a függőlegessel. Ez ugyanaz a helyzet, mint a kúpinga $L = R$ hosszú fonállal: $F_\text{ny}\cos\theta = mg$, $F_\text{ny}\sin\theta = m\omega^2 R\sin\theta$, így $\cos\theta = g/(\omega^2 R)$. $\omega = 2\pi\cdot 2{,}0 \approx 12{,}57\unit{1/s}$, $\cos\theta = 9{,}81/(157{,}9\cdot 0{,}20) \approx 0{,}311$, $\theta \approx 71{,}9^\circ$. b) Megoldás csak $\omega^2 R \ge g$ esetén van: $n_\text{min} = \dfrac{1}{2\pi}\sqrt{g/R} = \dfrac{1}{2\pi}\sqrt{49{,}05}\unit{1/s} \approx 1{,}11\unit{1/s}$. Ennél lassabb forgásnál a gyöngy a legalsó ponton marad.</p></details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

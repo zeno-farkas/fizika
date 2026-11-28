@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mérési hibák és az eredmény megadása</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+</head>
+<body data-lesson="L2-meres-01-meresi-hibak">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Tíz stopper, tíz eredmény</h2>
+<p>A fizikaszertárban egy fonálinga leng. Tíz diák stopperrel méri ugyanazt: mennyi ideig tart <strong>tíz teljes lengés</strong>. (Azért tízet mérnek, mert a <a href="../L1/L1-meres-02-alapmennyisegek-merese.html">reakcióidő</a> okozta tévedés így tíz lengés között oszlik meg – ezt a „mérj sokat egyszerre” trükköt már ismered.) Az eredmények másodpercben:</p>
+<table>
+<tr><th>diák</th><td>1.</td><td>2.</td><td>3.</td><td>4.</td><td>5.</td></tr>
+<tr><th>$t_{10}$ (s)</th><td>14,3</td><td>14,1</td><td>14,5</td><td>14,2</td><td>13,9</td></tr>
+<tr><th>diák</th><td>6.</td><td>7.</td><td>8.</td><td>9.</td><td>10.</td></tr>
+<tr><th>$t_{10}$ (s)</th><td>14,4</td><td>14,2</td><td>14,0</td><td>14,5</td><td>13,9</td></tr>
+</table>
+<p>Ugyanaz az inga, ugyanaz a tíz lengés – mégis tíz különböző szám. Egyik diák sem „rontotta el”: a mérés természetéhez tartozik, hogy az eredmények <strong>szórnak</strong>. A kérdés az, mit kezdjünk ezzel. Ha azt írjuk le, hogy „a tíz lengés ideje $14{,}2\unit{s}$”, akkor elhallgatjuk, mennyire bízhatunk ebben a számban. Egy mérési eredmény akkor teljes, ha azt is megmondja, <em>mekkora a bizonytalansága</em>.</p>
+
+<figure class="fig" id="f-inga"><figcaption>1. ábra. A tíz mérés pontdiagramja. Minden sor egy diák eredménye. A zöld szaggatott vonal az eddig figyelembe vett mérések átlaga, a halványzöld sáv az átlag körül a legnagyobb eltérésnyi tartomány. Húzd a csúszkát: hány mérést veszünk figyelembe? Néhány mérés után az átlag alig mozdul, a sáv pedig nagyjából állandó szélességű lesz.</figcaption></figure>
+<script>
+Fig.make('#f-inga', { x: [13.5, 15.05], y: [-1.4, 11.6], width: 560, height: 400,
+  params: { n: { min: 1, max: 10, value: 10, step: 1, label: '\\text{mérések száma}' } } }, (f, p) => {
+  const t = [14.3, 14.1, 14.5, 14.2, 13.9, 14.4, 14.2, 14.0, 14.5, 13.9];
+  const used = t.slice(0, p.n);
+  const avg = used.reduce((s, v) => s + v, 0) / p.n;
+  const dev = Math.max(...used.map(v => Math.abs(v - avg)));
+  // sáv: átlag ± legnagyobb eltérés
+  if (dev > 1e-9) f.rect([avg - dev, 0], 2 * dev, 10.6, { fill: 'green', fillOpacity: 0.13, color: 'none' });
+  // tengely
+  for (let k = 0; k <= 8; k++) {
+    const x = 13.7 + 0.1 * k;
+    f.line([x, 0], [x, 10.6], { color: 'grid', width: 1 });
+    f.line([x, -0.15], [x, 0.15], { width: 1.2 });
+    if (k % 2 === 0) f.text([x, 0], Fig.hu(x, 1), { anchor: 's', size: 13, offset: 8 });
+  }
+  f.arrow([13.62, 0], [14.62, 0], { width: 1.5, head: 9 });
+  f.text([14.62, 0], 't_{10}\\,(\\mathrm{s})', { anchor: 'e', size: 14, offset: 6 });
+  t.forEach((v, i) => {
+    const y = 10 - i, on = i < p.n;
+    f.text([13.62, y], (i + 1) + '.', { anchor: 'w', size: 13, color: 'muted', offset: 2 });
+    f.point([v, y], { r: 4.5, color: on ? 'blue' : 'muted', hollow: !on, opacity: on ? 1 : 0.6 });
+  });
+  f.line([avg, 0], [avg, 10.7], { color: 'green', width: 2, dash: '7 4' });
+  f.text([avg, 10.7], '\\text{átlag}', { anchor: 'n', size: 14, color: 'green', offset: 3 });
+  f.text([14.66, 9.2], '\\text{átlag: }' + Fig.hu(avg, 2) + '\\unit{s}', { anchor: 'e', size: 14, color: 'green' });
+  f.text([14.66, 8.0], '\\text{legnagyobb}', { anchor: 'e', size: 14, color: 'green' });
+  f.text([14.66, 7.1], '\\text{eltérés: }' + Fig.hu(dev, 2) + '\\unit{s}', { anchor: 'e', size: 14, color: 'green' });
+});
+</script>
+
+<p>Ebben a leckében megtanulod:</p>
+<ul>
+  <li>miben különbözik a <strong>véletlen</strong> és a <strong>rendszeres</strong> hiba, és melyik ellen mit lehet tenni,</li>
+  <li>mi az <strong>abszolút</strong> és a <strong>relatív hiba</strong>, és hogyan írjuk le az eredményt $x \pm \Delta x$ alakban,</li>
+  <li>hogyan becsüljük a hibát egyetlen leolvasásból és ismételt mérésből,</li>
+  <li>hogyan <strong>terjed</strong> a hiba, ha mért adatokból összeget, különbséget, szorzatot vagy hányadost számolunk (például sűrűséget vagy sebességet),</li>
+  <li>hány <strong>értékes jegyet</strong> szabad megadni a végeredményben.</li>
+</ul>
+<p>Az átlagot, a legnagyobb eltérést és az értelmes kerekítést az <a href="../L1/L1-meres-02-alapmennyisegek-merese.html">alapmennyiségek méréséről szóló leckében</a> már szemléletesen megismerted. Az <a href="L2-mat-01-normalalak-becsles.html">értékes jegyeket és a normálalakot</a> a matematikai alapozó leckéből ismered. Most mindezt pontos szabályokká fogjuk össze.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Véletlen és rendszeres hiba</h2>
+<p>Minden mérés eltér egy kicsit a mért mennyiség <strong>valódi értékétől</strong>. Ezt a valódi értéket sosem ismerjük pontosan – éppen ezért mérünk. Az eltérésnek azonban kétféle, nagyon különböző oka lehet.</p>
+
+<div class="box def" data-title="Véletlen és rendszeres hiba">
+<p><strong>Véletlen hiba</strong>: mérésről mérésre más, egyszer pozitív, máskor negatív, és előre nem tudjuk, mekkora lesz. Ez okozza az eredmények szórását. Példák: a reakcióidő ingadozása, a leolvasás bizonytalansága, a huzat, a rezgő asztal.</p>
+<p><strong>Rendszeres (szisztematikus) hiba</strong>: minden mérésnél ugyanabba az irányba, nagyjából ugyanannyival tolja el az eredményt. Példák: elcsúszott nullpont, rossz szögből történő leolvasás, pontatlanul kalibrált (rosszul beállított) műszer, a modell egy elhanyagolt hatása.</p>
+</div>
+
+<p>A különbség döntő: a véletlen hibák az <strong>átlagolásnál</strong> nagyrészt kiegyenlítik egymást, a rendszeres hiba viszont <strong>minden mérésben</strong> ott van, így az átlagban is. A 2. ábrán ezt kipróbálhatod.</p>
+
+<figure class="fig" id="f-ketfele"><figcaption>2. ábra. Tizenkét mérés ugyanarra a mennyiségre. A piros vonal a valódi érték ($14{,}20\unit{s}$), a kék pontok a mérések, a zöld szaggatott vonal az átlaguk. A „véletlen” csúszka a szórást, a „rendszeres” csúszka a minden mérést egyformán eltoló hibát állítja. Figyeld meg: a szórás nem mozdítja el az átlagot, a rendszeres hiba viszont pontosan ugyanannyival tolja el az átlagot, mint az egyes méréseket.</figcaption></figure>
+<script>
+Fig.make('#f-ketfele', { x: [12.75, 15.85], y: [-0.5, 1.82], width: 560,
+  params: { r: { min: 0, max: 0.4, value: 0.2, step: 0.05, label: '\\text{véletlen}', unit: 's', format: v => Fig.huText(v, 2) },
+            s: { min: -0.6, max: 0.6, value: 0, step: 0.05, label: '\\text{rendszeres}', unit: 's', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const z = [0.3, -1.1, 0.8, -0.2, 1.5, -0.7, 0.1, -1.4, 0.6, 1.0, -0.5, -0.4];   // átlaguk pontosan 0
+  const T0 = 14.2, avg = T0 + p.s;
+  for (let k = 0; k <= 12; k++) {
+    const x = 13.0 + 0.2 * k;
+    f.line([x, 0], [x, 1.45], { color: 'grid', width: 1 });
+    f.line([x, -0.03], [x, 0.03], { width: 1.2 });
+    if (k % 2 === 0) f.text([x, 0], Fig.hu(x, 1), { anchor: 's', size: 13, offset: 7 });
+  }
+  f.arrow([12.85, 0], [15.55, 0], { width: 1.5, head: 9 });
+  f.text([15.55, 0], 't_{10}\\,(\\mathrm{s})', { anchor: 'n', size: 14, offset: 6 });
+  f.line([T0, 0], [T0, 1.6], { color: 'red', width: 2.2 });
+  f.text([T0, 1.6], '\\text{valódi érték}', { anchor: 'n', size: 14, color: 'red', offset: 2 });
+  z.forEach((v, i) => f.point([T0 + p.s + p.r * v, 0.15 + 0.1 * i], { r: 4.5, color: 'blue' }));
+  f.line([avg, 0], [avg, 1.45], { color: 'green', width: 2, dash: '7 4' });
+  if (Math.abs(p.s) > 0.01) {
+    f.arrow([T0, 1.5], [avg, 1.5], { color: 'orange', width: 2, head: 8 });
+  }
+  f.text([12.8, -0.36], '\\text{átlag: } ' + Fig.hu(avg, 2) + '\\unit{s}\\quad \\text{átlag} - \\text{valódi} = ' + Fig.hu(p.s, 2) + '\\unit{s}', { anchor: 'e', size: 14, color: 'green' });
+});
+</script>
+
+<div class="box warn" data-title="Gyakori tévedés">
+<p>„Ha elég sokszor mérek és átlagolok, az eredmény pontos lesz.” – Ez csak a <em>véletlen</em> hibára igaz. Ha a mérleg üresen $0{,}4\unit{g}$-ot mutat, akkor ezer mérés átlaga is $0{,}4\unit{g}$-mal több lesz a valódi tömegnél. A rendszeres hibát nem átlagolással, hanem <strong>gondos mérési eljárással</strong> lehet megszüntetni: nullázással (tárázással), helyes leolvasással, másik módszerrel vagy másik műszerrel végzett ellenőrzéssel.</p>
+</div>
+
+<div class="box note">
+<p><strong>Durva hiba (tévedés).</strong> A tizenegyedik diák $12{,}8\unit{s}$-ot mért – kiderült, hogy csak kilenc lengést számolt. Az ilyen nyilvánvalóan elrontott mérés nem „hiba” a fenti értelemben, hanem tévedés. Ha meg tudjuk nevezni az okát (elszámolás, elírás, rossz egység), a mérést kihagyjuk, de a jegyzőkönyvben megjegyezzük, miért.</p>
+</div>
+
+<h3>Elcsúszott nullpont</h3>
+<p>A leggyakoribb rendszeres hiba az, hogy a műszer nem nulláról indul. A digitális mérleg üresen is mutat valamit, ha nem nulláztuk. Az árammérő mutatója kicsit a nulla mellett áll. A vonalzó vége kopott, vagy a 0 jel beljebb van a szélénél.</p>
+
+<figure class="fig" id="f-nullpont"><figcaption>3. ábra. A vonalzó 0 jele $4\unit{mm}$-rel beljebb van, mint a vonalzó vége. Ha a vonalzó <em>végét</em> illesztjük a test széléhez, a test másik végénél $7{,}2\unit{cm}$-t olvasunk le, pedig a test $7{,}6\unit{cm}$ hosszú. Ezzel a vonalzóval így minden mérés $4\unit{mm}$-rel kisebb lesz a valódinál: ez rendszeres hiba.</figcaption></figure>
+<script>
+Fig.make('#f-nullpont', { x: [-0.6, 10.0], y: [-1.75, 2.55], width: 560 }, f => {
+  const z = 0.4, L = 7.6;
+  // test
+  f.rect([0, -0.7], L, 0.7, { fill: 'red', fillOpacity: 0.22, width: 1.6 });
+  f.text([L / 2, -0.35], '\\text{test}', { anchor: 'c', size: 14 });
+  // vonalzó
+  f.rect([0, 0], 9.3, 1.1, { fill: 'yellow', fillOpacity: 0.28, width: 1.5 });
+  for (let k = 0; k <= 88; k++) {
+    const x = z + k / 10, Lt = k % 10 === 0 ? 0.48 : (k % 5 === 0 ? 0.34 : 0.22);
+    f.line([x, 1.1], [x, 1.1 - Lt], { width: k % 10 === 0 ? 1.6 : 1 });
+  }
+  for (let c = 0; c <= 8; c++) f.text([z + c, 0.58], String(c), { anchor: 's', size: 14, offset: 2 });
+  // a test vége és a leolvasás
+  f.line([L, -0.7], [L, 1.1], { color: 'blue', width: 2.2 });
+  f.text([L, 1.1], '\\text{leolvasva: } 7{,}2\\unit{cm}', { anchor: 'n', size: 14, color: 'blue', offset: 4 });
+  // a 0 jel eltolódása
+  f.line([0, 1.1], [0, 1.95], { color: 'muted', width: 1, dash: '3 3' });
+  f.line([z, 1.1], [z, 1.95], { color: 'muted', width: 1, dash: '3 3' });
+  f.dim([0, 1.85], [z, 1.85], '4\\unit{mm}', { offset: 0, color: 'orange', labelColor: 'orange', at: 'end' });
+  // valódi hossz
+  f.dim([0, -1.2], [L, -1.2], '\\text{valódi hossz: } 7{,}6\\unit{cm}', { offset: 0, color: 'red', labelColor: 'red', labelAt: 'c' });
+});
+</script>
+
+<p>Ha tudjuk, mekkora a nullpont eltolódása, utólag <strong>korrigálhatunk</strong>: a $7{,}2\unit{cm}$-hez hozzáadjuk a $0{,}4\unit{cm}$-t. Még jobb, ha eleve a 0 jeltől mérünk, a mérleget nullázzuk (tárázzuk), a mutatós műszert a mérés előtt nullára állítjuk.</p>
+
+<h3>Parallaxis: ferdén nézve máshol látjuk</h3>
+<p>Ha a skála és a leolvasandó jel (a test széle, a mutató, a folyadékszint) nem ugyanabban a síkban van, akkor a leolvasott érték attól függ, honnan nézünk. Ezt a jelenséget <strong>parallaxisnak</strong> nevezzük. A mérőhengernél már találkoztál vele: felülről nézve többet, alulról nézve kevesebbet olvasunk le. A 4. ábrán egy vastag vonalzót látsz oldalnézetből: a skála a vonalzó tetején van, a test széle pedig lent, az asztalon.</p>
+
+<figure class="fig" id="f-parallax"><figcaption>4. ábra. Parallaxis oldalnézetből (a vonalzó vastagságát erősen nagyítottuk). A test széle a $5{,}0\unit{cm}$-es jel alatt van. A szemből a test széléhez húzott látóvonal (szaggatott) ott metszi a skálát, ahol a leolvasást „látjuk”. Mozgasd a szemet! Csak akkor kapjuk a helyes értéket, ha a szem pontosan a test széle fölött van, vagyis merőlegesen nézünk a skálára.</figcaption></figure>
+<script>
+Fig.make('#f-parallax', { x: [0.2, 9.0], y: [-0.4, 5.3], width: 560,
+  params: { e: { min: 2, max: 8, value: 6.5, step: 0.25, label: '\\text{a szem helye}', unit: 'cm', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const H = 4, h = 0.8, x0 = 5;
+  const yt = 0.14;                              // a test teteje (a szélének felső pontja)
+  const xr = p.e + (x0 - p.e) * (H - h) / (H - yt);   // ahol a látóvonal a skála síkját metszi
+  f.ground([0.2, 0], [9.0, 0]);
+  f.rect([0.35, 0], x0 - 0.35, 0.14, { fill: 'red', fillOpacity: 0.5, color: 'red', width: 1.2 });
+  f.text([0.75, 0.14], '\\text{test}', { anchor: 'n', size: 13, color: 'red', offset: 4 });
+  // vonalzó
+  f.rect([1.2, 0.14], 7.6, h - 0.14, { fill: 'yellow', fillOpacity: 0.28, width: 1.5 });
+  for (let k = 0; k <= 74; k++) {
+    const x = 1.3 + k / 10, m = Math.round(x * 10);
+    const Lt = m % 10 === 0 ? 0.28 : (m % 5 === 0 ? 0.2 : 0.12);
+    f.line([x, h], [x, h - Lt], { width: m % 10 === 0 ? 1.5 : 0.9 });
+  }
+  for (let c = 2; c <= 8; c++) f.text([c, h], String(c), { anchor: 'n', size: 13, offset: 3, bg: true });
+  // merőleges (helyes) irány
+  f.line([x0, 0.14], [x0, h], { color: 'green', width: 1.3, dash: '2 4' });
+  f.line([x0, h + 0.5], [x0, H - 0.35], { color: 'green', width: 1.3, dash: '2 4' });
+  // látóvonal
+  f.line([p.e, H - 0.25], [x0, 0.14], { color: 'blue', width: 1.6, dash: '6 4' });
+  f.point([x0, 0.14], { r: 3.5, color: 'red' });
+  f.point([xr, h], { r: 4, color: 'blue' });
+  // szem
+  const ye = H;
+  f.polygon([[p.e - 0.45, ye], [p.e - 0.18, ye + 0.2], [p.e + 0.18, ye + 0.2], [p.e + 0.45, ye], [p.e + 0.18, ye - 0.2], [p.e - 0.18, ye - 0.2]], { fill: 'fill', width: 1.5 });
+  f.circle([p.e, ye - 0.06], 0.12, { fill: 'blue', color: 'blue', width: 1 });
+  const err = xr - x0;
+  const col = Math.abs(err) < 0.005 ? 'green' : 'blue';
+  f.text([0.25, 4.9], '\\text{leolvasva: }' + Fig.hu(xr, 2) + '\\unit{cm}\\quad\\text{eltérés: }' + (err > 0.005 ? '+' : '') + Fig.hu(err, 2) + '\\unit{cm}', { anchor: 'e', size: 14, color: col });
+});
+</script>
+
+<p>A parallaxis rendszeres hiba, ha mindig ugyanonnan nézünk (például a diák mindig balról olvas le, mert ott ül). Ellenszere: a skálára <strong>merőlegesen</strong> nézünk, a vékony skálaélt közvetlenül a mért tárgyhoz illesztjük. Az igényes mutatós műszerek skálája mellett ezért van egy keskeny tükörcsík: ha a mutató eltakarja a saját tükörképét, akkor merőlegesen nézünk.</p>
+
+<table>
+<tr><th>véletlen hiba</th><th>rendszeres hiba</th></tr>
+<tr><td>a reakcióidő ingadozása</td><td>a 0 jel nem a vonalzó végén van</td></tr>
+<tr><td>a leolvasás bizonytalansága két vonalka között</td><td>mindig felülről nézzük a mérőhengert</td></tr>
+<tr><td>huzat, rezgő asztal</td><td>nem nullázott mérleg</td></tr>
+<tr><td>a mérést szórásként, ismétléssel vesszük észre</td><td>ismétléssel <em>nem</em> vesszük észre, csak más módszerrel</td></tr>
+</table>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Abszolút és relatív hiba; az eredmény megadása</h2>
+<p>A gyakorlatban a valódi értéket nem ismerjük, ezért a hibát sem ismerjük pontosan – csak <em>becsülni</em> tudjuk, legfeljebb mennyivel térhet el az eredmény a valódi értéktől. A rendszeres hibákat igyekszünk megszüntetni vagy korrigálni; a továbbiakban a megmaradó, főleg véletlen hibák becsléséről lesz szó.</p>
+
+<div class="box def" data-title="Abszolút hiba, az eredmény alakja">
+<p>Egy $x$ mennyiség mérésének <strong>abszolút hibája</strong> $\Delta x$: egy becslés arra, hogy legfeljebb mennyivel térhet el a mért érték a valódi értéktől. Az abszolút hiba mindig pozitív, és <strong>ugyanaz a mértékegysége</strong>, mint $x$-nek. A mérési eredményt így adjuk meg:</p>
+$$x \pm \Delta x, \qquad \text{például}\quad \ell = (7{,}6 \pm 0{,}1)\unit{cm}.$$
+<p>Ez azt jelenti: a valódi érték (jó eséllyel) az $x - \Delta x$ és $x + \Delta x$ közötti tartományban van, itt $7{,}5\unit{cm}$ és $7{,}7\unit{cm}$ között.</p>
+</div>
+
+<div class="box note">
+<p>A $\Delta$ jelet eddig <a href="../L1/L1-mech-03-valtozo-mozgas.html">változás</a> jelölésére használtuk (például $\Delta t$ = eltelt idő). A hibaszámításban $\Delta x$ mást jelent: <em>nem változás, hanem bizonytalanság</em>. A szövegkörnyezetből mindig kiderül, melyikről van szó. Figyeld meg a zárójelet is: $(7{,}6 \pm 0{,}1)\unit{cm}$ – a mértékegység mindkét számra vonatkozik.</p>
+</div>
+
+<div class="box def" data-title="Relatív hiba">
+<p>A <strong>relatív hiba</strong> az abszolút hiba és a mért érték hányadosa:</p>
+$$\frac{\Delta x}{x}.$$
+<p>Mértékegysége nincs (a két egység kiesik), ezért általában százalékban adjuk meg. A relatív hiba megmutatja, hogy <em>a mért értékhez képest</em> mekkora a bizonytalanság.</p>
+</div>
+
+<div class="box example" data-title="Melyik mérés pontosabb?">
+<p>Egy hangya hosszát $(4{,}0 \pm 0{,}5)\unit{mm}$-nek, a tanterem hosszát $(8{,}50 \pm 0{,}05)\unit{m}$-nek mértük. Melyik mérés a pontosabb?</p>
+<p><strong>Megoldás.</strong> Az abszolút hibák összehasonlítása félrevezető: a $0{,}5\unit{mm}$ sokkal kisebb, mint az $5\unit{cm}$. A relatív hibák:</p>
+$$\text{hangya:}\quad \frac{0{,}5\unit{mm}}{4{,}0\unit{mm}} = 0{,}125 = 12{,}5\%,$$
+$$\text{terem:}\quad \frac{0{,}05\unit{m}}{8{,}50\unit{m}} \approx 0{,}0059 \approx 0{,}6\%.$$
+<p>A tanterem mérése tehát <strong>sokkal pontosabb</strong>: a mért értékhez képest hússzor kisebb a bizonytalansága. Fél milliméter egy hangyán nagy tévedés, öt centi egy teremnél kicsi.</p>
+</div>
+
+<h3>Mekkora a hiba egyetlen leolvasásnál?</h3>
+<p>Skáláról leolvasva a legközelebbi vonalkát választjuk, így legfeljebb <strong>fél beosztást</strong> tévedhetünk. Digitális kijelzőnél (mérleg, hőmérő) a hibát az <strong>utolsó jegy egységének</strong> vesszük: ha a mérleg $54{,}2\unit{g}$-ot mutat, akkor $\Delta m = 0{,}1\unit{g}$. (A gyártó a műszer leírásában ennél nagyobb hibát is megadhat; ilyenkor azt használjuk.)</p>
+<p>A milliméteres vonalzóval mért hossz valójában <strong>két</strong> leolvasás különbsége (a test elejénél és végénél), mindkettő $\pm 0{,}5\unit{mm}$. Hamarosan látni fogjuk, hogy ilyenkor a két hiba összeadódik: $\Delta\ell = 1\unit{mm}$. Ezért mondtuk eddig is, hogy a vonalzó „milliméterre pontos”.</p>
+<p>A <a href="L2-mat-01-normalalak-becsles.html">normálalak-leckében</a> az oldalak hibáját még fél milliméternek vettük. Ott csak a test végénél olvastunk le, az elejét pontosan a 0 jelhez igazítottnak tekintettük. Ha mindkét végén leolvasunk (vagy a 0 illesztése is bizonytalan), a két fél milliméter összeadódik.</p>
+
+<h3>Mekkora a hiba ismételt mérésnél?</h3>
+<p>Ha a mérést többször megismételjük, a hibát a mérésekből magukból becsülhetjük meg.</p>
+
+<div class="box law" data-title="Ismételt mérés kiértékelése">
+<ol>
+  <li>A mért érték az ismételt mérések <strong>átlaga</strong>: $\bar x = \dfrac{x_1 + x_2 + \ldots + x_n}{n}$.</li>
+  <li>Minden mérésre kiszámoljuk az <strong>eltérést</strong>: $x_i - \bar x$.</li>
+  <li>Az abszolút hiba becslése a <strong>legnagyobb eltérés</strong> (előjel nélkül): $\Delta x = \max\left|x_i - \bar x\right|$.</li>
+  <li>Ha ez kisebb lenne, mint a műszer leolvasási hibája (például mind a négy mérés pontosan ugyanannyi lett), akkor a leolvasási hibát vesszük.</li>
+</ol>
+</div>
+<p>Itt $x_1, x_2, \ldots, x_n$ az 1., 2., …, $n$-edik mérés eredménye, $x_i$ pedig ezek közül bármelyik (az $i$-edik). A $\max$ jelentése: a felsorolt számok közül a legnagyobb. Az $\bar x$ (olvasd: „x átlag”) a fizikusok szokásos jele az átlagra, az $\left|\ldots\right|$ pedig az abszolút érték, vagyis az előjel nélküli szám: $\left|-0{,}3\right| = 0{,}3$.</p>
+
+<div class="box example" data-title="Az inga periódusideje">
+<p>Értékeljük ki a bevezető tíz mérését! Mekkora az inga <a href="../L1/L1-rezg-01-rezges-hang.html">periódusideje</a>, és mekkora a hibája?</p>
+<p><strong>Megoldás.</strong> A tíz mérés összege $142{,}0\unit{s}$, az átlag</p>
+$$\bar t_{10} = \frac{142{,}0\unit{s}}{10} = 14{,}20\unit{s}.$$
+<p>Az eltérések (másodpercben): $+0{,}1$; $-0{,}1$; $+0{,}3$; $0$; $-0{,}3$; $+0{,}2$; $0$; $-0{,}2$; $+0{,}3$; $-0{,}3$. A legnagyobb eltérés $0{,}3\unit{s}$, így</p>
+$$t_{10} = (14{,}2 \pm 0{,}3)\unit{s}.$$
+<p>Egy lengés ennek tizede. Ha egy mennyiséget egy pontosan ismert számmal (itt 10-zel) osztunk, a hibáját is ugyanazzal a számmal kell osztani – hiszen a tíz lengés teljes bizonytalansága oszlik el a tíz lengés között:</p>
+$$T = \frac{t_{10}}{10} = (1{,}42 \pm 0{,}03)\unit{s},$$
+$$\frac{\Delta T}{T} = \frac{0{,}03}{1{,}42} \approx 2\%.$$
+<p>A relatív hiba nem változott az osztástól: $0{,}3/14{,}2$ is kb. $2\%$.</p>
+</div>
+
+<div class="box note">
+<p>A legnagyobb eltérés <strong>óvatos</strong> (inkább túl nagy, mint túl kicsi) hibabecslés: az átlag ennél valójában megbízhatóbb, hiszen benne a véletlen hibák részben kiegyenlítik egymást. A felsőbb évfolyamokon a mérési adatok kiértékelésénél majd finomabb módszert is tanulunk; középszinten a legnagyobb eltérés a megszokott becslés.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Hogyan terjed a hiba?</h2>
+<p>Sok mennyiséget nem közvetlenül mérünk, hanem mért adatokból <em>számolunk</em> ki: a <a href="../L1/L1-mech-01-suruseg.html">sűrűséget</a> a tömegből és a térfogatból ($\rho = m/V$), a <a href="../L1/L1-mech-02-egyenletes-mozgas.html">sebességet</a> az útból és az időből ($v = s/t$). Ha a bemenő adatok bizonytalanok, a kiszámolt eredmény is az. De mennyire?</p>
+<p>A gondolatmenet mindig ugyanaz: megkeressük a <strong>legrosszabb esetet</strong>, amikor minden hiba ugyanabba az irányba „húz”. Az így kapott hiba <strong>felső becslés</strong> abban az értelemben, hogy a legrosszabb esetet nézzük: a valóságban a hibák gyakran részben kiegyenlítik egymást. (Szorzatnál és hányadosnál egy kicsi tagot majd elhagyunk, ezért ott a pontos legrosszabb eset egy hajszállal nagyobb is lehet. Néhány százalékos hibáknál ez nem számít.)</p>
+
+<h3>Összeg és különbség</h3>
+<p>Két rudat egymás után fektetünk: az egyik hossza $a \pm \Delta a$, a másiké $b \pm \Delta b$. Az együttes hossz akkor a legnagyobb, ha mindkét rúd a lehető leghosszabb, és akkor a legkisebb, ha mindkettő a lehető legrövidebb:</p>
+$$\begin{aligned} \text{legnagyobb:}\quad &(a + \Delta a) + (b + \Delta b) \\ &= (a + b) + (\Delta a + \Delta b), \\ \text{legkisebb:}\quad &(a - \Delta a) + (b - \Delta b) \\ &= (a + b) - (\Delta a + \Delta b). \end{aligned}$$
+
+<figure class="fig" id="f-osszeg"><figcaption>5. ábra. Két rúd együttes hossza a legrosszabb esetekben (a hibákat erősen nagyítva). Felül mindkét rúd a lehető leghosszabb, alul a lehető legrövidebb. A szaggatott vonal az $a + b$ értéknél van. A két szélső eset különbsége $2(\Delta a + \Delta b)$, vagyis az összeg hibája $\Delta a + \Delta b$. Húzd a csúszkákat!</figcaption></figure>
+<script>
+Fig.make('#f-osszeg', { x: [-1.3, 12.2], y: [-0.75, 4.5], width: 560,
+  params: { da: { min: 0.1, max: 0.6, value: 0.3, step: 0.05, label: '\\Delta a', unit: 'cm', format: v => Fig.huText(v, 2) },
+            db: { min: 0.1, max: 0.6, value: 0.5, step: 0.05, label: '\\Delta b', unit: 'cm', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const a = 6, b = 4, H = 0.65, E = p.da + p.db;
+  const row = (y, sgn, name) => {
+    const la = a + sgn * p.da, lb = b + sgn * p.db;
+    f.rect([0, y], la, H, { fill: 'blue', fillOpacity: 0.25, width: 1.5, color: 'blue' });
+    f.rect([la, y], lb, H, { fill: 'green', fillOpacity: 0.25, width: 1.5, color: 'green' });
+    f.text([la / 2, y + H / 2], sgn > 0 ? 'a + \\Delta a' : 'a - \\Delta a', { anchor: 'c', size: 14, color: 'blue' });
+    f.text([la + lb / 2, y + H / 2], sgn > 0 ? 'b + \\Delta b' : 'b - \\Delta b', { anchor: 'c', size: 14, color: 'green' });
+    f.text([-0.15, y + H / 2], name, { anchor: 'w', size: 13, color: 'muted' });
+  };
+  row(2.6, 1, '\\text{max.}');
+  row(1.0, -1, '\\text{min.}');
+  f.line([0, 0.3], [0, 4.1], { color: 'fg', width: 1.2 });
+  f.line([a + b, 0.3], [a + b, 4.1], { color: 'muted', width: 1.3, dash: '6 4' });
+  f.text([a + b, 4.1], 'a + b', { anchor: 'n', size: 14, color: 'muted', offset: 2 });
+  // a két szélső végpont
+  f.line([a + b - E, 1.0], [a + b - E, 0.05], { color: 'red', width: 1, dash: '3 3' });
+  f.line([a + b + E, 2.6], [a + b + E, 0.05], { color: 'red', width: 1, dash: '3 3' });
+  f.dim([a + b - E, 0.15], [a + b + E, 0.15], '', { offset: 0, color: 'red' });
+  f.text([a + b, 0.15], '2(\\Delta a + \\Delta b) = ' + Fig.hu(2 * E, 1) + '\\unit{cm}', { anchor: 's', size: 14, color: 'red', offset: 6 });
+});
+</script>
+
+<p>Különbségnél sem a hibák különbsége a hiba! A $b - a$ akkor a legnagyobb, ha $b$ a lehető legnagyobb és $a$ a lehető legkisebb: $(b + \Delta b) - (a - \Delta a) = (b - a) + (\Delta a + \Delta b)$. A hibák tehát ilyenkor is <strong>összeadódnak</strong>.</p>
+
+<div class="box law" data-title="Hibaterjedés összegben és különbségben">
+<p>Összeadásnál és kivonásnál az <strong>abszolút hibák</strong> adódnak össze:</p>
+$$\Delta(a + b) = \Delta a + \Delta b,$$
+$$\Delta(a - b) = \Delta a + \Delta b.$$
+<p>Ha egy mennyiséget egy pontosan ismert $k$ számmal szorzunk, a hibája is $k$-szoros lesz: $\Delta(k\cdot a) = k\cdot\Delta a$. (A $k\cdot a$ ugyanis $k$ darab $a$ összege.)</p>
+</div>
+
+<div class="box example" data-title="Kiszorításos térfogatmérés">
+<p>Egy mérőhenger legkisebb beosztása $1\unit{cm^3}$. Vízbe merítjük a követ: a vízszint $50\unit{cm^3}$-ről $70\unit{cm^3}$-re emelkedik. Mekkora a kő térfogata és annak hibája?</p>
+<p><strong>Megoldás.</strong> Mindkét leolvasás hibája fél beosztás: $V_1 = (50{,}0 \pm 0{,}5)\unit{cm^3}$, $V_2 = (70{,}0 \pm 0{,}5)\unit{cm^3}$. A különbség hibája a két hiba összege:</p>
+$$V = V_2 - V_1 = 20\unit{cm^3},$$
+$$\Delta V = 0{,}5\unit{cm^3} + 0{,}5\unit{cm^3} = 1\unit{cm^3}.$$
+<p>Tehát $V = (20 \pm 1)\unit{cm^3}$. A leolvasások relatív hibája csak kb. $1\%$ volt, a különbségé viszont $1/20 = 5\%$!</p>
+</div>
+
+<div class="box warn" data-title="Két csapda a különbségnél">
+<ul>
+  <li><strong>Nem vonjuk ki a hibákat.</strong> A $\Delta(V_2 - V_1) = 0{,}5 - 0{,}5 = 0$ képtelenség lenne: két bizonytalan számból nem lesz pontos különbség.</li>
+  <li><strong>Közeli számok különbsége nagyon pontatlan.</strong> Ha $a$ és $b$ közel van egymáshoz, a különbségük kicsi, a hibája viszont $\Delta a + \Delta b$ marad – a relatív hiba megugrik. Ha lehet, a kis különbséget mérjük közvetlenül, finomabb eszközzel (lásd a cső falvastagságáról szóló feladatot).</li>
+</ul>
+</div>
+
+<h3>Szorzat</h3>
+<p>Egy téglalap oldalait mértük: $a \pm \Delta a$ és $b \pm \Delta b$. A terület akkor a legnagyobb, ha mindkét oldal a lehető legnagyobb. Bontsuk fel a zárójelet:</p>
+$$(a + \Delta a)(b + \Delta b) = a b + b\,\Delta a + a\,\Delta b + \Delta a\,\Delta b.$$
+<p>A 6. ábra megmutatja, mit jelentenek ezek a tagok: az eredeti téglalaphoz két keskeny csík ($b\,\Delta a$ és $a\,\Delta b$) és egy pici sarok ($\Delta a\,\Delta b$) adódik.</p>
+
+<figure class="fig" id="f-szorzat"><figcaption>6. ábra. Az $a = 6\unit{cm}$, $b = 4\unit{cm}$ oldalú téglalap területe, ha mindkét oldal a hibájával megnő. A narancs csík területe $b\,\Delta a$, a zöldé $a\,\Delta b$, a piros sarok $\Delta a\,\Delta b$. A sarok a két csíkhoz képest elhanyagolhatóan kicsi, ha a hibák kicsik. Az ábra alján a relatív hibák: a terület relatív hibája jó közelítéssel a két oldal relatív hibájának összege.</figcaption></figure>
+<script>
+Fig.make('#f-szorzat', { x: [-1.0, 10.0], y: [-2.65, 5.9], width: 560,
+  params: { da: { min: 0, max: 0.6, value: 0.3, step: 0.05, label: '\\Delta a', unit: 'cm', format: v => Fig.huText(v, 2) },
+            db: { min: 0, max: 0.6, value: 0.4, step: 0.05, label: '\\Delta b', unit: 'cm', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const a = 6, b = 4, da = p.da, db = p.db;
+  f.rect([0, 0], a, b, { fill: 'blue', fillOpacity: 0.15, width: 1.6, color: 'blue' });
+  if (da > 0) f.rect([a, 0], da, b, { fill: 'orange', fillOpacity: 0.5, width: 1.2, color: 'orange' });
+  if (db > 0) f.rect([0, b], a, db, { fill: 'green', fillOpacity: 0.45, width: 1.2, color: 'green' });
+  if (da > 0 && db > 0) f.rect([a, b], da, db, { fill: 'red', fillOpacity: 0.7, width: 1.2, color: 'red' });
+  f.text([a / 2, b / 2], 'a\\cdot b = 24\\unit{cm^2}', { anchor: 'c', size: 15, color: 'blue' });
+  f.text([a + da, b / 2], 'b\\,\\Delta a = ' + Fig.hu(b * da, 1) + '\\unit{cm^2}', { anchor: 'e', size: 14, color: 'orange', offset: 6 });
+  f.text([a / 2, b + db], 'a\\,\\Delta b = ' + Fig.hu(a * db, 1) + '\\unit{cm^2}', { anchor: 'n', size: 14, color: 'green', offset: 4 });
+  f.text([a + da, b + db], '\\Delta a\\,\\Delta b = ' + Fig.hu(da * db, 2) + '\\unit{cm^2}', { anchor: 'ne', size: 13, color: 'red', offset: 3 });
+  f.dim([0, 0], [a, 0], 'a', { offset: -0.4 });
+  f.dim([0, 0], [0, b], 'b', { offset: 0.4 });
+  const ra = 100 * da / a, rb = 100 * db / b;
+  f.text([-0.9, -1.45], '\\Delta a/a + \\Delta b/b = ' + Fig.hu(ra, 1) + '\\% + ' + Fig.hu(rb, 1) + '\\% = ' + Fig.hu(ra + rb, 1) + '\\%', { anchor: 'e', size: 15 });
+  const exact = 100 * ((a + da) * (b + db) - a * b) / (a * b);
+  f.text([-0.9, -2.2], '\\text{a terület pontos növekedése: } ' + Fig.hu(exact, 1) + '\\%', { anchor: 'e', size: 15, color: 'muted' });
+});
+</script>
+
+<p>Ha a hibák kicsik (néhány százalék), a $\Delta a\,\Delta b$ sarok elhanyagolható. Például $\Delta a = 0{,}1\unit{cm}$ és $\Delta b = 0{,}1\unit{cm}$ esetén a csíkok $0{,}4$ és $0{,}6\unit{cm^2}$-esek, a sarok csak $0{,}01\unit{cm^2}$. Így a terület hibája</p>
+$$\Delta T \approx b\,\Delta a + a\,\Delta b.$$
+<p>Osszuk el mindkét oldalt $T = a b$-vel! A jobb oldalon $\dfrac{b\,\Delta a}{a b} = \dfrac{\Delta a}{a}$ és $\dfrac{a\,\Delta b}{a b} = \dfrac{\Delta b}{b}$, tehát</p>
+$$\frac{\Delta T}{T} \approx \frac{\Delta a}{a} + \frac{\Delta b}{b}.$$
+<p>Szorzatnál tehát nem az abszolút, hanem a <strong>relatív</strong> hibák adódnak össze. Ez érthető is: az $m = \rho\cdot V$ szorzatban a $\mathrm{g/cm^3}$-ben és a $\mathrm{cm^3}$-ben mért hibákat nem is lehetne összeadni, a százalékokat viszont igen.</p>
+
+<h3>Hányados</h3>
+<p>A $\rho = m/V$ hányados akkor a legnagyobb, ha a számláló a lehető legnagyobb, a nevező pedig a lehető legkisebb. Egy számpéldán könnyen ellenőrizhetjük, mennyi a hiba: legyen $m = 100\unit{g}$, $\Delta m = 2\unit{g}$ ($2\%$), $V = 50\unit{cm^3}$, $\Delta V = 1{,}5\unit{cm^3}$ ($3\%$). Ekkor $\rho = 2{,}000\unit{g/cm^3}$, és a legrosszabb esetekben</p>
+$$\frac{102\unit{g}}{48{,}5\unit{cm^3}} \approx 2{,}103\unit{g/cm^3},$$
+$$\frac{98\unit{g}}{51{,}5\unit{cm^3}} \approx 1{,}903\unit{g/cm^3}.$$
+<p>Az eltérés felfelé $5{,}2\%$, lefelé $4{,}9\%$ – mindkettő nagyon közel van a $2\% + 3\% = 5\%$-hoz (az eltérés az alább elhagyott, nagyon kicsi tagokból jön). Hányadosnál tehát szintén a <strong>relatív hibák adódnak össze</strong> (és nem vonódnak ki!).</p>
+
+<div class="box math" data-title="Miért adódnak össze hányadosnál is?">
+<p>Jelölje $\varepsilon$ (görög epszilon) a nevező relatív hibáját, ez egy kis szám (például $0{,}03$). A legkisebb nevező $V(1 - \varepsilon)$. Vegyük észre, hogy</p>
+$$(1 - \varepsilon)(1 + \varepsilon) = 1 - \varepsilon^2 \approx 1,$$
+<p>hiszen $\varepsilon^2$ nagyon kicsi ($0{,}03^2 = 0{,}0009$). Osszuk el mindkét oldalt $(1 - \varepsilon)$-nal:</p>
+$$1 + \varepsilon \approx \frac{1}{1 - \varepsilon}.$$
+<p>A nevezőt $\varepsilon$ résszel <em>csökkentve</em> tehát a hányados kb. $\varepsilon$ résszel <em>nő</em>. Jelölje $\delta$ (görög delta) a számláló relatív hibáját; a legnagyobb számláló $m(1 + \delta)$. A legrosszabb esetben</p>
+$$\begin{aligned} \rho_{\max} &= \frac{m(1 + \delta)}{V(1 - \varepsilon)} \approx \rho\,(1 + \delta)(1 + \varepsilon) \\ &= \rho\,(1 + \delta + \varepsilon + \delta\varepsilon) \\ &\approx \rho\,(1 + \delta + \varepsilon), \end{aligned}$$
+<p>mert a $\delta\varepsilon$ szorzat elhanyagolhatóan kicsi, ugyanúgy, mint a téglalap sarka a 6. ábrán. A hányados relatív hibája tehát $\delta + \varepsilon$.</p>
+</div>
+
+<div class="box law" data-title="Hibaterjedés szorzatban és hányadosban">
+<p>Szorzásnál és osztásnál a <strong>relatív hibák</strong> adódnak össze (a legrosszabb eset jó közelítése, kis hibákra): ha $y = a\cdot b$ vagy $y = a/b$, akkor</p>
+$$\frac{\Delta y}{y} \approx \frac{\Delta a}{a} + \frac{\Delta b}{b}.$$
+<p>Több tényezőre ugyanígy: $V = a\cdot b\cdot c$ esetén $\dfrac{\Delta V}{V} \approx \dfrac{\Delta a}{a} + \dfrac{\Delta b}{b} + \dfrac{\Delta c}{c}$. Speciálisan egy kocka térfogatára, $V = a^3 = a\cdot a\cdot a$:</p>
+$$\frac{\Delta V}{V} \approx 3\cdot\frac{\Delta a}{a}.$$
+<p>Pontosan ismert számmal (például $10$-zel vagy $2$-vel) való szorzás vagy osztás a relatív hibát nem változtatja meg.</p>
+</div>
+
+<p>A gyakorlati menet: kiszámoljuk a relatív hibát, majd visszaszorozzuk: $\Delta y = y\cdot\dfrac{\Delta y}{y}$.</p>
+
+<div class="box warn" data-title="Tipikus hibák a hibaterjedésnél">
+<ul>
+  <li><strong>Szorzatnál az abszolút hibák összeadása</strong>: $\Delta(a\cdot b) = \Delta a + \Delta b$ hibás – már a mértékegység is elárulja ($\mathrm{cm} + \mathrm{cm} \ne \mathrm{cm^2}$).</li>
+  <li><strong>Hányadosnál a relatív hibák kivonása</strong>: a hibák sosem csökkentik egymást a legrosszabb esetben.</li>
+  <li><strong>A kocka élének hibáját egyszer számolni</strong>: $V = a^3$-nál a relatív hiba háromszoros, mert az él háromszor szerepel a szorzatban.</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Kidolgozott példa: a sűrűség hibája</h2>
+
+<div class="box example" data-title="Miből van a kis henger?">
+<p>Egy kis fémhenger tömegét digitális mérlegen mértük: a kijelző $54{,}2\unit{g}$-ot mutat. A térfogatát kiszorításos módszerrel, $1\unit{cm^3}$-es beosztású mérőhengerrel határoztuk meg: a vízszint $50\unit{cm^3}$-ről $70\unit{cm^3}$-re emelkedett. Mekkora a henger sűrűsége, és mekkora ennek a hibája? Lehet-e alumínium ($2{,}70\unit{g/cm^3}$)? Lehet-e vas ($7{,}87\unit{g/cm^3}$)?</p>
+<p><strong>1. A mért adatok a hibájukkal.</strong> A digitális mérlegnél az utolsó jegy egysége a hiba: $m = (54{,}2 \pm 0{,}1)\unit{g}$. A térfogat az előző példa szerint $V = (20 \pm 1)\unit{cm^3}$.</p>
+<p><strong>2. A sűrűség.</strong></p>
+$$\rho = \frac{m}{V} = \frac{54{,}2\unit{g}}{20\unit{cm^3}} = 2{,}71\unit{g/cm^3}.$$
+<p><strong>3. A relatív hibák.</strong></p>
+$$\begin{aligned} \frac{\Delta m}{m} &= \frac{0{,}1}{54{,}2} \approx 0{,}0018 = 0{,}18\%, \\ \frac{\Delta V}{V} &= \frac{1}{20} = 0{,}05 = 5\%, \\ \frac{\Delta\rho}{\rho} &\approx 0{,}18\% + 5\% \approx 5{,}2\%. \end{aligned}$$
+<p><strong>4. Az abszolút hiba.</strong></p>
+$$\begin{aligned} \Delta\rho &= \rho\cdot\frac{\Delta\rho}{\rho} \approx 2{,}71\unit{g/cm^3}\cdot 0{,}052 \\ &\approx 0{,}14\unit{g/cm^3}. \end{aligned}$$
+<p><strong>5. Az eredmény.</strong> A hiba első jegye 1, ezért két jegyet hagyunk meg (lásd a következő szakaszt): egy jegyre kerekítve ($0{,}1$) a sáv 30%-kal szűkebb lenne a becsültnél. A sűrűséget ugyanazon a helyi értéken, a századokig adjuk meg:</p>
+$$\rho = (2{,}71 \pm 0{,}14)\unit{g/cm^3}.$$
+<p><strong>6. Következtetés.</strong> A valódi érték a $2{,}57$–$2{,}85\unit{g/cm^3}$ tartományban van. Az alumínium $2{,}70\unit{g/cm^3}$-es sűrűsége ebbe bőven beleesik, a vasé messze kívül van (7. ábra). A henger tehát lehet alumínium, vas biztosan nem.</p>
+<p><strong>Ellenőrzés a legrosszabb esetekkel:</strong> $54{,}3/19 \approx 2{,}86$ és $54{,}1/21 \approx 2{,}58$. Ez megfelel a $2{,}71 \pm 0{,}14$ tartománynak (a felső széle a már említett hajszállal nagyobb).</p>
+</div>
+
+<figure class="fig" id="f-surusegsav"><figcaption>7. ábra. A mért sűrűség hibasávja néhány fém sűrűsége mellett. Felül a teljes skála, alul a $2{,}2$–$3{,}2\unit{g/cm^3}$ közötti rész kinagyítva. A csúszkával a mérőhenger beosztását állíthatod: mindkét leolvasás hibája fél beosztás, így $\Delta V$ éppen egy beosztás. Finomabb beosztásnál a sáv szűkül, de az alumínium mindhárom esetben benne van, a vas és a cink pedig messze kívül.</figcaption></figure>
+<script>
+Fig.make('#f-surusegsav', { x: [-0.3, 10.0], y: [-3.55, 1.45], width: 560,
+  params: { k: { min: 0, max: 2, value: 1, step: 1, label: '\\text{beosztás}', unit: 'cm³', format: v => ['0,5', '1', '2'][v] } } }, (f, p) => {
+  const dV = [0.5, 1, 2][p.k];
+  const rho = 54.2 / 20, rel = 0.1 / 54.2 + dV / 20, d = rho * rel;
+  const met = [['Mg', 1.74], ['Al', 2.70], ['Zn', 7.14], ['Fe', 7.87]];
+  // felső, teljes tengely: 0..9 g/cm3 -> x = 0.4 + 1.0 * rho
+  const X = r => 0.4 + r;
+  f.rect([X(rho - d), -0.18], 2 * d, 0.36, { fill: 'blue', fillOpacity: 0.3, color: 'blue', width: 1 });
+  f.arrow([X(0) - 0.2, 0], [X(9) + 0.4, 0], { width: 1.4, head: 9 });
+  for (let r = 0; r <= 9; r++) {
+    f.line([X(r), -0.1], [X(r), 0.1], { width: 1.2 });
+    f.text([X(r), -0.1], String(r), { anchor: 's', size: 14, offset: 3 });
+  }
+  met.forEach(([n, r], i) => {
+    f.line([X(r), 0], [X(r), 0.5], { color: 'red', width: 1.6 });
+    f.text([X(r), 0.5], '\\text{' + n + '}', { anchor: i === 2 ? 'nw' : (i === 3 ? 'ne' : 'n'), size: 15, color: 'red', offset: 2 });
+  });
+  f.point([X(rho), 0], { r: 4, color: 'blue' });
+  f.text([X(9) + 0.45, 0], '\\rho\\,(\\mathrm{g/cm^3})', { anchor: 'n', size: 14, offset: 4 });
+  // alsó, nagyított tengely: 2,2..3,2 -> x = 0.4 + 9 * (rho - 2.2)
+  const Z = r => 0.4 + 9 * (r - 2.2), yz = -2.3;
+  f.line([X(2.2), -0.55], [Z(2.2), yz + 0.45], { color: 'muted', width: 1, dash: '3 3' });
+  f.line([X(3.2), -0.55], [Z(3.2), yz + 0.45], { color: 'muted', width: 1, dash: '3 3' });
+  f.rect([Z(rho - d), yz - 0.22], 18 * d, 0.44, { fill: 'blue', fillOpacity: 0.3, color: 'blue', width: 1 });
+  f.arrow([Z(2.2) - 0.2, yz], [Z(3.2) + 0.4, yz], { width: 1.4, head: 9 });
+  for (let j = 0; j <= 10; j++) {
+    const r = 2.2 + 0.1 * j;
+    f.line([Z(r), yz - (j % 5 ? 0.07 : 0.12)], [Z(r), yz + (j % 5 ? 0.07 : 0.12)], { width: 1.1 });
+    if (j % 2 === 0) f.text([Z(r), yz - 0.12], Fig.hu(r, 1), { anchor: 's', size: 14, offset: 3 });
+  }
+  f.line([Z(2.70), yz], [Z(2.70), yz + 0.75], { color: 'red', width: 1.6 });
+  f.text([Z(2.70), yz + 0.75], '\\text{Al: } 2{,}70', { anchor: 'n', size: 15, color: 'red', offset: 2 });
+  f.point([Z(rho), yz], { r: 4, color: 'blue' });
+  f.text([Z(rho - d), yz + 0.25], Fig.hu(rho - d, 2), { anchor: 'nw', size: 14, color: 'blue', offset: 2 });
+  f.text([Z(rho + d), yz + 0.25], Fig.hu(rho + d, 2), { anchor: 'ne', size: 14, color: 'blue', offset: 2 });
+  f.text([Z(2.2) - 0.2, -3.25], '\\Delta V = ' + Fig.hu(dV, 1) + '\\unit{cm^3}:\\quad \\rho = (2{,}71 \\pm ' + Fig.hu(d, 2) + ')\\unit{g/cm^3}', { anchor: 'e', size: 15, color: 'blue' });
+});
+</script>
+
+<div class="box note">
+<p><strong>Hol érdemes javítani?</strong> A teljes $5{,}2\%$-ból $5\%$ a térfogatmérésből jön, a tömegmérés szinte semmit sem számít. Egy tízszer pontosabb mérleg gyakorlatilag semmit sem javítana az eredményen. Pontosabb térfogatmérés (szűkebb, finomabb beosztású mérőhenger, vagy nagyobb darab ugyanabból a fémből) viszont igen. Mindig a <strong>legnagyobb relatív hibájú</strong> mérést kell javítani. (A 7. ábrán a fél köbcentis beosztás a sávot majdnem felére szűkíti.)</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Hány értékes jegyet adjunk meg?</h2>
+<p>A számológép $54{,}2 : 20$-ra $2{,}71$-et ad, $54{,}2 : 19{,}7$-re pedig $2{,}751269035\ldots$-t. Ha a hiba már a tizedekben ott van, a századok, ezredek leírása <strong>hamis pontosság</strong>: olyan tudást állít, amelyet a mérés nem adott meg. A hibának és az értékes jegyeknek összhangban kell lenniük.</p>
+
+<div class="box law" data-title="Az eredmény helyes leírása">
+<ol>
+  <li>Az abszolút hibát <strong>egy értékes jegyre</strong> kerekítjük. (Ha ez a jegy 1, két jegy is maradhat, például $\pm 0{,}14$: a $\pm 0{,}1$ már 30%-kal szűkebb sávot adna. Ha a következtetés a sáv szélén múlik, maradjon a két jegy; egyébként az egy jegy is elég.)</li>
+  <li>A mért értéket úgy kerekítjük, hogy <strong>utolsó jegye ugyanazon a helyi értéken</strong> álljon, mint a hiba jegye.</li>
+  <li>Az érték és a hiba mértékegysége közös; nagyon nagy vagy kicsi számnál normálalakot használunk, közös 10-hatvánnyal.</li>
+</ol>
+</div>
+
+<div class="box example" data-title="Kerekítsük helyesen!">
+<table>
+<tr><th>számolt</th><th>helyesen leírva</th></tr>
+<tr><td>$2{,}7134 \pm 0{,}1405$</td><td>$2{,}71 \pm 0{,}14$ vagy $2{,}7 \pm 0{,}1$</td></tr>
+<tr><td>$9{,}8162 \pm 0{,}0347$</td><td>$9{,}82 \pm 0{,}03$</td></tr>
+<tr><td>$1523 \pm 38$</td><td>$(1{,}52 \pm 0{,}04)\cdot 10^3$</td></tr>
+<tr><td>$0{,}004468 \pm 0{,}00021$</td><td>$(4{,}5 \pm 0{,}2)\cdot 10^{-3}$</td></tr>
+</table>
+<p>(Az utolsó két sorban például méterben.) A harmadik sorban a „$1520 \pm 40$” is jó, de a normálalak egyértelműbb: belőle látszik, hogy a 0 a végén nem mért jegy, hanem csak helykitöltő.</p>
+</div>
+
+<h3>Ha nincs kiírva a hiba</h3>
+<p>Sokszor csak egy számot írunk le, hibával együtt nem. Ilyenkor a szokás az, amit <a href="../L1/L1-meres-02-alapmennyisegek-merese.html">már tanultunk</a>: <strong>az utolsó leírt jegy bizonytalan</strong>, a korábbiak biztosak. Ezért a $2{,}5\unit{m}$ és a $2{,}50\unit{m}$ fizikában nem ugyanaz! Az első kb. tized méterre pontos, a második centiméterre. Ha a vonalzóval $12\unit{cm}$-t mértünk, úgy írjuk: $12{,}0\unit{cm}$ – a nulla mérési adat.</p>
+
+<p>Ebből egy gyors hüvelykujjszabály következik, amely a hibaterjedésből adódik:</p>
+<ul>
+  <li><strong>Szorzásnál, osztásnál</strong> az eredményt annyi értékes jegyre adjuk meg, ahány értékes jegyű a <em>legkevésbé pontos</em> adat. (A relatív hibák adódnak össze, a legnagyobb dönt.) Például $3{,}52\unit{m} \cdot 2{,}1\unit{m} = 7{,}392\unit{m^2} \approx 7{,}4\unit{m^2}$.</li>
+  <li><strong>Összeadásnál, kivonásnál</strong> a <em>helyi érték</em> számít: az eredmény addig a helyi értékig pontos, ameddig a legdurvább adat. (Az abszolút hibák adódnak össze.) Például $12{,}35\unit{m} + 4{,}2\unit{m} = 16{,}55\unit{m} \approx 16{,}6\unit{m}$.</li>
+</ul>
+<p>Közbülső számolásokban tarts meg egy-két jegyet a szükségesnél többet, és csak a végeredményt kerekítsd – különben a kerekítési hibák felhalmozódnak.</p>
+
+<div class="box warn" data-title="Hamis pontosság">
+<ul>
+  <li>„$\rho = 2{,}7134 \pm 0{,}1\unit{g/cm^3}$”: a hiba szerint már a tizedes is bizonytalan, mit jelentene akkor a négy tizedesjegy? Helyesen: $2{,}7 \pm 0{,}1$.</li>
+  <li>„$\rho = 2{,}7 \pm 0{,}1405\unit{g/cm^3}$”: a hibát sem ismerjük ezreléknyi pontossággal – hiszen maga is becslés.</li>
+  <li>„$v = 8\unit{m/s}$”, amikor a mérésből $8{,}0 \pm 0{,}1\unit{m/s}$ jön ki: a nulla elhagyása <em>pontatlanabbnak</em> mutatja az eredményt, mint amilyen.</li>
+</ul>
+</div>
+
+<div class="box experiment" data-title="A mérési jegyzőkönyv">
+<p>Egy mérésről készült jegyzőkönyv akkor jó, ha más is meg tudja ismételni és ellenőrizni a mérést. Tartalmazza:</p>
+<ol>
+  <li>mit mérünk, milyen eszközökkel (legkisebb beosztással, méréshatárral);</li>
+  <li>a mért adatokat táblázatban, mértékegységgel, a leolvasott pontossággal;</li>
+  <li>a számolást: átlag, eltérések, hibabecslés, hibaterjedés;</li>
+  <li>az eredményt $x \pm \Delta x$ alakban, a relatív hibával együtt;</li>
+  <li>a lehetséges rendszeres hibák felsorolását, és egy mondatot arról, melyik mérés korlátozta leginkább a pontosságot.</li>
+</ol>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Véletlen hiba</strong>: mérésről mérésre más; átlagolással csökkenthető. <strong>Rendszeres hiba</strong>: mindig egy irányba tol (elcsúszott nullpont, parallaxis); átlagolással nem tűnik el, gondos eljárással kell kiküszöbölni.</li>
+  <li><strong>Az eredmény alakja</strong>: $x \pm \Delta x$. Az <strong>abszolút hiba</strong> $\Delta x$ mértékegysége ugyanaz, mint $x$-é; a <strong>relatív hiba</strong> $\Delta x / x$, általában százalékban.</li>
+  <li><strong>Egyszeri leolvasás</strong>: fél beosztás; digitális kijelző: az utolsó jegy egysége. <strong>Ismételt mérés</strong>: az érték az átlag, a hiba a legnagyobb eltérés az átlagtól.</li>
+  <li><strong>Hibaterjedés</strong> (a legrosszabb eset becslése):</li>
+</ul>
+<table>
+<tr><th>művelet</th><th>a hiba becslése</th></tr>
+<tr><td>$a + b$, $a - b$</td><td>abszolút hibák: $\Delta a + \Delta b$</td></tr>
+<tr><td>$a\cdot b$, $a / b$</td><td>relatív hibák: $\dfrac{\Delta a}{a} + \dfrac{\Delta b}{b}$</td></tr>
+<tr><td>$a^3$</td><td>relatív hiba: $3\cdot\dfrac{\Delta a}{a}$</td></tr>
+<tr><td>$k\cdot a$ ($k$ pontos szám)</td><td>$\Delta(k a) = k\,\Delta a$, a relatív hiba nem változik</td></tr>
+</table>
+<ul>
+  <li><strong>Kerekítés</strong>: a hiba egy értékes jegyre, az érték utolsó jegye a hiba helyi értékén. Hiba nélküli számnál az utolsó leírt jegy a bizonytalan.</li>
+  <li>Mindig a <strong>legnagyobb relatív hibájú</strong> mérést érdemes javítani.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="Véletlen vagy rendszeres?">
+<p>Melyik véletlen, melyik rendszeres hiba?</p>
+<ol type="a">
+  <li>A konyhai mérleg üresen $3\unit{g}$-ot mutat.</li>
+  <li>A stopperrel mért idők a reakcióidő ingadozása miatt szórnak.</li>
+  <li>Egy diák a mérőhenger skáláját mindig állva, felülről olvassa le.</li>
+  <li>A nyári melegben kitágult acél mérőszalaggal mérünk.</li>
+  <li>A mérőhenger leolvasásánál a vízszint két vonalka közé esik, és egyszer a felsőt, másszor az alsót választjuk.</li>
+</ol>
+<details class="hint"><p>Kérdezd meg: minden mérést ugyanabba az irányba tol el, vagy egyszer ide, egyszer oda?</p></details>
+<details class="solution">
+<p>a) Rendszeres: minden mérés $3\unit{g}$-mal több (nullpont-hiba). b) Véletlen. c) Rendszeres: felülről nézve mindig többet olvas le (parallaxis). d) Rendszeres: a kitágult szalag beosztásai hosszabbak a valódinál, ezért minden hosszt egy kicsit <em>kisebbnek</em> mér. e) Véletlen.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Relatív hiba">
+<p>Egy tanuló a magasságát $(162 \pm 1)\unit{cm}$-nek, egy füzetlap vastagságát $(0{,}09 \pm 0{,}01)\unit{mm}$-nek mérte. Számold ki mindkét mérés relatív hibáját százalékban! Melyik a pontosabb?</p>
+<div class="check" data-answer="0.62" data-tol="0.02" data-unit="\%" data-label="a)\ \text{magasság:}"></div>
+<div class="check" data-answer="11.1" data-tol="0.2" data-unit="\%" data-label="b)\ \text{lap:}"></div>
+<details class="hint"><p>Relatív hiba: $\Delta x / x$, szorozva 100-zal.</p></details>
+<details class="solution">
+<p>Magasság: $1/162 \approx 0{,}0062 = 0{,}62\%$. Füzetlap: $0{,}01/0{,}09 \approx 0{,}111 = 11{,}1\%$. A magasság mérése a pontosabb, kb. tizennyolcszor kisebb a relatív hibája – pedig az abszolút hibája ($1\unit{cm}$) ezerszer nagyobb.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Ötször gurítva">
+<p>Egy golyó lejtőn való legurulásának idejét ötször mértük: $2{,}31\unit{s}$; $2{,}45\unit{s}$; $2{,}38\unit{s}$; $2{,}29\unit{s}$; $2{,}42\unit{s}$. Add meg az eredményt $t \pm \Delta t$ alakban, és számold ki a relatív hibát!</p>
+<div class="check" data-answer="2.37" data-tol="0.005" data-unit="\mathrm{s}" data-label="\bar t ="></div>
+<div class="check" data-answer="0.08" data-tol="0.005" data-unit="\mathrm{s}" data-label="\Delta t ="></div>
+<div class="check" data-answer="3.4" data-tol="0.2" data-unit="\%" data-label="\Delta t / t ="></div>
+<details class="hint"><p>Átlag, majd minden mérés eltérése az átlagtól; a legnagyobb (előjel nélkül) a hiba.</p></details>
+<details class="solution">
+<p>Az összeg $11{,}85\unit{s}$, az átlag $11{,}85/5 = 2{,}37\unit{s}$. Az eltérések: $-0{,}06$; $+0{,}08$; $+0{,}01$; $-0{,}08$; $+0{,}05$ (s). A legnagyobb $0{,}08\unit{s}$, tehát</p>
+$$t = (2{,}37 \pm 0{,}08)\unit{s},$$
+$$\frac{\Delta t}{t} = \frac{0{,}08}{2{,}37} \approx 3{,}4\%.$$
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Az A4-es lap kerülete">
+<p>Egy A4-es lap oldalait milliméteres vonalzóval mértük: $a = (21{,}0 \pm 0{,}1)\unit{cm}$, $b = (29{,}7 \pm 0{,}1)\unit{cm}$. Mekkora a lap kerülete és annak hibája? Mekkora a területe és annak hibája?</p>
+<div class="check" data-answer="101.4" data-tol="0.05" data-unit="\mathrm{cm}" data-label="K ="></div>
+<div class="check" data-answer="0.4" data-tol="0.01" data-unit="\mathrm{cm}" data-label="\Delta K ="></div>
+<div class="check" data-answer="5" data-tol="0.2" data-unit="\mathrm{cm^2}" data-label="\Delta T ="></div>
+<details class="hint"><p>$K = 2a + 2b$: az abszolút hibák adódnak össze, a 2-es szorzó a hibát is kétszerezi. A terület szorzat: ott a relatív hibák adódnak össze.</p></details>
+<details class="solution">
+<p><strong>Kerület.</strong> $K = 2\cdot 21{,}0 + 2\cdot 29{,}7 = 101{,}4\unit{cm}$. A hiba: $\Delta K = 2\cdot 0{,}1 + 2\cdot 0{,}1 = 0{,}4\unit{cm}$, tehát $K = (101{,}4 \pm 0{,}4)\unit{cm}$.</p>
+<p><strong>Terület.</strong> $T = 21{,}0\cdot 29{,}7 = 623{,}7\unit{cm^2}$. A relatív hiba:</p>
+$$\begin{aligned} \frac{\Delta T}{T} &\approx \frac{0{,}1}{21{,}0} + \frac{0{,}1}{29{,}7} \\ &\approx 0{,}48\% + 0{,}34\% = 0{,}81\%, \end{aligned}$$
+<p>$\Delta T \approx 623{,}7\cdot 0{,}0081 \approx 5\unit{cm^2}$. Tehát $T = (624 \pm 5)\unit{cm^2}$ – ugyanaz, amire az <a href="../L1/L1-meres-02-alapmennyisegek-merese.html">L1-es leckében</a> szemléletesen jutottunk: az egyesek helyén már bizonytalan.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="A futó sebessége">
+<p>Egy futó $s = (100{,}0 \pm 0{,}2)\unit{m}$ távot tesz meg. Kézi stopperrel mért ideje $t = (12{,}5 \pm 0{,}2)\unit{s}$. Mekkora az átlagsebessége, és mekkora ennek a hibája? Melyik mérés pontosításával érdemes foglalkozni?</p>
+<div class="check" data-answer="8.0" data-tol="0.01" data-unit="\mathrm{m/s}" data-label="v ="></div>
+<div class="check" data-answer="0.14" data-tol="0.04" data-unit="\mathrm{m/s}" data-label="\Delta v ="></div>
+<details class="hint"><p>$v = s/t$ hányados: a relatív hibák adódnak össze.</p></details>
+<details class="solution">
+<p>$v = 100{,}0\unit{m} / 12{,}5\unit{s} = 8{,}0\unit{m/s}$. A relatív hibák:</p>
+$$\begin{aligned} \frac{\Delta s}{s} &= \frac{0{,}2}{100{,}0} = 0{,}2\%, \\ \frac{\Delta t}{t} &= \frac{0{,}2}{12{,}5} = 1{,}6\%, \\ \frac{\Delta v}{v} &\approx 0{,}2\% + 1{,}6\% = 1{,}8\%. \end{aligned}$$
+<p>$\Delta v \approx 8{,}0\cdot 0{,}018 \approx 0{,}14\unit{m/s}$, tehát $v = (8{,}00 \pm 0{,}14)\unit{m/s}$, egy jegyre kerekítve $(8{,}0 \pm 0{,}1)\unit{m/s}$. A hiba szinte teljes egészében az időmérésből jön: elektronikus időmérés (fénysorompó) kellene, a táv pontosabb lemérése szinte semmit sem érne.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Vaskocka vonalzóval és mérőhengerrel">
+<p>Egy kocka élét milliméteres vonalzóval mértük: $a = (3{,}0 \pm 0{,}1)\unit{cm}$; a tömege $m = (213{,}0 \pm 0{,}1)\unit{g}$. a) Mekkora a kocka sűrűsége és annak hibája? b) A térfogatot ezután $1\unit{cm^3}$-es beosztású mérőhengerrel, kiszorítással is megmértük: $V = (27 \pm 1)\unit{cm^3}$. Mekkora így a sűrűség hibája?</p>
+<div class="check" data-answer="7.9" data-tol="0.05" data-unit="\mathrm{g/cm^3}" data-label="a)\ \rho ="></div>
+<div class="check" data-answer="0.8" data-tol="0.05" data-unit="\mathrm{g/cm^3}" data-label="a)\ \Delta\rho ="></div>
+<div class="check" data-answer="0.3" data-tol="0.05" data-unit="\mathrm{g/cm^3}" data-label="b)\ \Delta\rho ="></div>
+<details class="hint"><p>$V = a^3$, ezért $\Delta V / V \approx 3\,\Delta a / a$. Utána $\rho = m/V$: a relatív hibák összeadódnak.</p></details>
+<details class="solution">
+<p>a) $V = 3{,}0^3 = 27\unit{cm^3}$, $\rho = 213{,}0/27 \approx 7{,}89\unit{g/cm^3}$. A relatív hibák:</p>
+$$\begin{aligned} \frac{\Delta V}{V} &\approx 3\cdot\frac{0{,}1}{3{,}0} = 10\%, \\ \frac{\Delta m}{m} &= \frac{0{,}1}{213{,}0} \approx 0{,}05\%, \end{aligned}$$
+<p>így $\Delta\rho/\rho \approx 10{,}05\%$, $\Delta\rho \approx 7{,}89\cdot 0{,}1005 \approx 0{,}79\unit{g/cm^3}$. Kerekítve: $\rho = (7{,}9 \pm 0{,}8)\unit{g/cm^3}$.</p>
+<p>b) $\Delta V/V = 1/27 \approx 3{,}7\%$, így $\Delta\rho/\rho \approx 3{,}75\%$, $\Delta\rho \approx 7{,}89\cdot 0{,}0375 \approx 0{,}30\unit{g/cm^3}$: $\rho = (7{,}9 \pm 0{,}3)\unit{g/cm^3}$. Kis kockánál a vonalzós élmérés hibája a köbre emelés miatt megháromszorozódik; a kiszorításos módszer itt jobb.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Mérési jegyzőkönyv javítása">
+<p>Péter egy fahasáb sűrűségét mérte. A jegyzőkönyvéből:</p>
+<table>
+<tr><th>mennyiség</th><th>mért érték</th></tr>
+<tr><td>$a$ (vonalzó)</td><td>$12{,}0 \pm 0{,}1\unit{cm}$</td></tr>
+<tr><td>$b$ (vonalzó)</td><td>$6{,}0 \pm 0{,}1\unit{cm}$</td></tr>
+<tr><td>$c$ (vonalzó)</td><td>$2{,}5 \pm 0{,}1\unit{cm}$</td></tr>
+<tr><td>$m$ (digitális mérleg)</td><td>$120{,}4 \pm 0{,}1\unit{g}$</td></tr>
+</table>
+<p>Péter számolása: „$V = 180\unit{cm^3}$, $\Delta V = 0{,}1 + 0{,}1 + 0{,}1 = 0{,}3\unit{cm^3}$. $\rho = 0{,}668888\unit{g/cm^3}$, $\Delta\rho = 0{,}3 + 0{,}1 = 0{,}4$. Eredmény: $\rho = 0{,}668888 \pm 0{,}4\unit{g/cm^3}$.” Keresd meg a hibákat, és add meg a helyes eredményt! Melyik élet kellene pontosabban megmérni?</p>
+<div class="check" data-answer="0.67" data-tol="0.005" data-unit="\mathrm{g/cm^3}" data-label="\rho ="></div>
+<div class="check" data-answer="0.04" data-tol="0.005" data-unit="\mathrm{g/cm^3}" data-label="\Delta\rho ="></div>
+<details class="hint"><p>A térfogat szorzat: a relatív hibák adódnak össze. A sűrűség hányados: megint a relatív hibák. Végül kerekíts!</p></details>
+<details class="solution">
+<p><strong>A hibák.</strong> (1) A térfogat szorzat, ezért nem az élek abszolút hibáit kell összeadni (ráadásul $\mathrm{cm}$-t kapott $\mathrm{cm^3}$ helyett). (2) A sűrűség hibájánál $\mathrm{cm^3}$-t és $\mathrm{g}$-ot adott össze – ez értelmetlen. (3) A $0{,}668888$ hamis pontosság, és nem illik a hibához.</p>
+<p><strong>Helyesen.</strong> $V = 12{,}0\cdot 6{,}0\cdot 2{,}5 = 180\unit{cm^3}$.</p>
+$$\begin{aligned} \frac{\Delta V}{V} &\approx \frac{0{,}1}{12{,}0} + \frac{0{,}1}{6{,}0} + \frac{0{,}1}{2{,}5} \\ &\approx 0{,}83\% + 1{,}67\% + 4{,}0\% = 6{,}5\%. \end{aligned}$$
+<p>$\rho = 120{,}4/180 \approx 0{,}669\unit{g/cm^3}$, és $\Delta\rho/\rho \approx 6{,}5\% + 0{,}08\% \approx 6{,}6\%$, így $\Delta\rho \approx 0{,}669\cdot 0{,}066 \approx 0{,}044\unit{g/cm^3}$.</p>
+$$\rho = (0{,}67 \pm 0{,}04)\unit{g/cm^3}.$$
+<p>A teljes hiba több mint felét a legrövidebb él, $c$ adja ($4\%$). Ezt kellene pontosabban mérni – például tíz egyforma hasábot egymásra rakva.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Hány lengést mérjünk?">
+<p>A kézi stopperes időmérés hibája (a két gombnyomás együtt) kb. $0{,}2\unit{s}$, függetlenül attól, hány lengést mérünk. Az inga periódusideje kb. $1{,}42\unit{s}$. a) Mekkora a periódusidő relatív hibája, ha egyetlen lengést mérünk? b) És ha tízet? c) Legalább hány lengést kell mérnünk, hogy a periódusidő relatív hibája $0{,}5\%$ alá menjen?</p>
+<div class="check" data-answer="14" data-tol="0.5" data-unit="\%" data-label="a)"></div>
+<div class="check" data-answer="1.4" data-tol="0.05" data-unit="\%" data-label="b)"></div>
+<div class="check" data-answer="29" data-tol="0" data-unit="\text{lengés}" data-label="c)"></div>
+<details class="hint"><p>$N$ lengés ideje kb. $N\cdot 1{,}42\unit{s}$, hibája $0{,}2\unit{s}$. A relatív hiba a $10$-zel vagy $N$-nel való osztástól nem változik.</p></details>
+<details class="solution">
+<p>a) $0{,}2/1{,}42 \approx 0{,}141 \approx 14\%$ – használhatatlanul pontatlan.</p>
+<p>b) $t_{10} \approx 14{,}2\unit{s}$, a relatív hiba $0{,}2/14{,}2 \approx 1{,}4\%$.</p>
+<p>c) $N$ lengésnél a relatív hiba $\dfrac{0{,}2}{N\cdot 1{,}42}$. Ennek $0{,}005$ alá kell mennie:</p>
+$$N \gt \frac{0{,}2}{0{,}005\cdot 1{,}42} \approx 28{,}2.$$
+<p>Tehát legalább $29$ lengést kell mérni (a gyakorlatban kerek számot, például $30$-at választunk). A tíz diák által mért nagyobb szórás ($\pm 0{,}3\unit{s}$) azt is jelzi, hogy a lengések számolása és a gombnyomás pillanata ennél is bizonytalanabb lehet.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="5" data-title="A cső falvastagsága">
+<p>Egy cső külső átmérője $D = (25{,}0 \pm 0{,}1)\unit{mm}$, belső átmérője $d = (23{,}0 \pm 0{,}1)\unit{mm}$. a) Mekkora a cső falvastagsága és annak hibája? b) Hasonlítsd össze a falvastagság relatív hibáját a két átmérőével! c) A falvastagságot közvetlenül is megmérhetjük egy $\pm 0{,}01\unit{mm}$ pontosságú csavarmikrométerrel. Mekkora így a relatív hiba?</p>
+<div class="check" data-answer="1.0" data-tol="0.01" data-unit="\mathrm{mm}" data-label="a)\ w ="></div>
+<div class="check" data-answer="0.1" data-tol="0.01" data-unit="\mathrm{mm}" data-label="a)\ \Delta w ="></div>
+<div class="check" data-answer="10" data-tol="0.3" data-unit="\%" data-label="b)\ \Delta w / w ="></div>
+<div class="check" data-answer="1" data-tol="0.05" data-unit="\%" data-label="c)\ \Delta w / w ="></div>
+<details class="hint"><p>A fal két oldalon van: $w = (D - d)/2$. Különbség: abszolút hibák összeadódnak; a 2-vel való osztás a hibát is felezi.</p></details>
+<details class="solution">
+<p>a) $D - d = 2{,}0\unit{mm}$, $\Delta(D - d) = 0{,}1 + 0{,}1 = 0{,}2\unit{mm}$. A falvastagság ennek fele:</p>
+$$w = \frac{D - d}{2} = 1{,}0\unit{mm},$$
+$$\Delta w = \frac{0{,}2\unit{mm}}{2} = 0{,}1\unit{mm}.$$
+<p>b) Az átmérők relatív hibája $0{,}1/25{,}0 = 0{,}4\%$ és $0{,}1/23{,}0 \approx 0{,}43\%$, a falvastagságé $0{,}1/1{,}0 = 10\%$ – több mint hússzor rosszabb! Két közeli, nagy szám különbsége kicsi, a hibája viszont nem lesz kisebb.</p>
+<p>c) $0{,}01\unit{mm}/1{,}0\unit{mm} = 1\%$, tízszer jobb. A kis mennyiséget érdemes közvetlenül, finom eszközzel mérni: a nagy átmérőkhöz nagy méréshatárú eszköz kell, a falvastagsághoz viszont elég egy kis méréshatárú, de nagyon finom beosztású is.</p>
+</details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

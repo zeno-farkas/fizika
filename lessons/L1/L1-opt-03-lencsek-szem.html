@@ -39,6 +39,20 @@ window.Opt = (() => {
   };
   // félegyenes p-ből d irányban az ábra széléig
   const half = (f, p, d, o) => seg(f, p, V.add(p, V.mul(V.norm(d), 500)), o);
+  // pont háttérrel írt felirattal (a sugarak sokszor a fókuszponton át haladnak, ne húzzák át a betűt)
+  const pt = (f, p, label, at = 's', o = {}) => {
+    f.point(p, Object.assign({ r: 3.5 }, o));
+    f.text(p, label, { anchor: at, color: o.color, offset: o.offset, bg: true });
+  };
+  // tárgy-/képnyíl háttérrel írt felirattal (a felirat helye ugyanaz, mint az objectArrow saját feliratáé)
+  const arrow = (f, x, h, o = {}) => {
+    const { label, at, labelAt, ...rest } = o;
+    f.objectArrow(x, h, rest);
+    if (!label) return;
+    let anchor = labelAt;
+    if (!anchor) { const sg = Math.sign(h) || 1; anchor = at === 'end' ? V.norm([-0.8 * sg, 0.6 * sg]) : [-sg, 0]; }
+    f.text([x, at === 'mid' ? h / 2 : h], label, { anchor, color: o.color || 'red', bg: true });
+  };
 
   // valódi alakú lencse: bal felület x = -d/2 + a1·y², jobb felület x = d/2 - a2·y² (a > 0: domború)
   const lensPoly = (x0, a1, a2, h, d, N = 90) => {
@@ -110,19 +124,21 @@ window.Opt = (() => {
       if (Q && !real && conv) seg(f, O, Q, { color: col[2], dash: true });
     }
     // fókuszpontok
-    const pl = (x, lab, at) => f.point([x, 0], { r: 3.5, label: lab, at });
+    const pl = (x, lab, at) => pt(f, [x, 0], lab, at);
     pl(-F, 'F', o.fAt ? o.fAt[0] : 's'); pl(F, "F'", o.fAt ? o.fAt[1] : 's');
     if (o.twoF) { pl(-2 * F, '2F', 's'); pl(2 * F, "2F'", 'n'); }
     // tárgy és kép
     const oa = o.objAt || (conv && t < F ? { at: 'mid', labelAt: 'e' } : { at: 'end' });
-    f.objectArrow(-t, T, Object.assign({ label: o.objLabel === undefined ? 'T' : o.objLabel }, oa));
+    arrow(f, -t, T, Object.assign({ label: o.objLabel === undefined ? 'T' : o.objLabel }, oa));
     const inView = Q && k > f.x0 && k < f.x1 && Math.abs(H) < Math.max(f.y1, -f.y0);
     // valódi kép: a felirat a képnyíl közepére, jobbra kerül (ott nem halad sugár)
-    const ia = o.imgAt || (conv && real ? { at: 'mid', labelAt: 'e' } : conv ? { at: 'end' } : { at: 'end', labelAt: 'se' });
-    if (inView) f.objectArrow(k, H, Object.assign({ color: 'purple', dash: real ? null : '6 4', label: o.imgLabel === undefined ? 'K' : o.imgLabel }, ia));
+    // kis valódi kép: a felirat a csúcs alá (a képnyíl közepe mellett a tengely és a sugarak futnak)
+    const ia = o.imgAt || (conv && real ? (Math.abs(H) < 1.2 ? { at: 'end', labelAt: 's' } : { at: 'mid', labelAt: 'e' })
+      : conv ? { at: 'end' } : { at: 'end', labelAt: 'se' });
+    if (inView) arrow(f, k, H, Object.assign({ color: 'purple', dash: real ? null : '6 4', label: o.imgLabel === undefined ? 'K' : o.imgLabel }, ia));
     return { k, H, real, inView };
   };
-  return { clip, seg, half, lensPoly, lensFocus, trace, build };
+  return { clip, seg, half, pt, arrow, lensPoly, lensFocus, trace, build };
 })();
 </script>
 </head>
@@ -261,8 +277,8 @@ Fig.make('#f-szoro', { x: [-6.0, 6.0], y: [-2.3, 2.1], width: 560 }, f => {
     f.ray(r.pts.concat([c[1]]));
     const s = (xF - last[0]) / r.d[0]; f.line(last, V.add(last, V.mul(r.d, s)), { color: 'orange', width: 1.2, dash: '5 4' });
   }
-  f.point([xF, 0], { r: 4.5, color: 'red', label: 'F', at: 'n', offset: 10 });
-  f.point([-xF, 0], { r: 3.5, label: "F'", at: 'n' });
+  Opt.pt(f, [xF, 0], 'F', 'n', { r: 4.5, color: 'red', offset: 10 });
+  Opt.pt(f, [-xF, 0], "F'", 'n');
   f.line([xF, -0.25], [xF, -1.8], { color: 'muted', width: 1, dash: '3 3' });
   f.dim([xF, -1.7], [0, -1.7], 'f', { offset: 0, labelAt: 's' });
 });
@@ -296,15 +312,15 @@ Fig.make('#f-nevezetes', { x: [-8, 8], y: [-3.1, 3.1], width: 560,
   params: { s: { min: 1, max: 4, value: 2, step: 1, label: '\\text{szabály}',
     format: v => ['1. párhuzamos', '2. fókuszon át', '3. középponton át', 'mindhárom'][v - 1] } } }, (f, p) => {
   const F = 3, col = ['orange', 'blue', 'green'][p.s - 1] || 'orange';
-  if (p.s === 4) { Opt.build(f, { F, t: 5.5, T: 1.8, lensH: 2.7, fAt: ['s', 'n'] }); return; }
+  if (p.s === 4) { Opt.build(f, { F, t: 5.5, T: 1.8, lensH: 2.7, fAt: ['sw', 'n'] }); return; }
   f.axis(0);
   f.lens(0, 2.7, { type: 'converging' });
   if (p.s === 1) for (const y of [2.1, 1.3, 0.6, -0.9, -1.7]) { Opt.seg(f, [-8, y], [0, y], { color: col }); Opt.half(f, [0, y], [F, -y], { color: col }); }
   if (p.s === 2) for (const y of [2.3, 1.4, 0.6, -1.0, -2.0]) { Opt.seg(f, [-4 * F, -3 * y], [0, y], { color: col }); Opt.half(f, [0, y], [1, 0], { color: col }); }
   // a 3. állásban a sugarak úgy választva, hogy ne fussanak át a fókuszpontok feliratán
   if (p.s === 3) for (const y of [2.6, -0.6, -1.4, -2.5]) { Opt.seg(f, [-8, y], [0, 0], { color: col }); Opt.half(f, [0, 0], [8, -y], { color: col }); }
-  f.point([-F, 0], { r: 3.5, label: 'F', at: p.s === 2 ? 'sw' : p.s === 3 ? 'n' : 's' });
-  f.point([F, 0], { r: 3.5, label: "F'", at: 's' });
+  Opt.pt(f, [-F, 0], 'F', p.s === 3 ? 'n' : 's');
+  Opt.pt(f, [F, 0], "F'", 's');
 });
 </script>
 
@@ -329,8 +345,8 @@ Fig.make('#f-nevezetes-szoro', { x: [-8, 8], y: [-3.1, 3.1], width: 560,
   if (p.s === 1) for (const y of [1.4, 0.7, -0.8]) { Opt.seg(f, [-8, y], [0, y], { color: col }); Opt.half(f, [0, y], [F, y], { color: col }); Opt.seg(f, [0, y], [-F, 0], { color: col, dash: true }); }
   if (p.s === 2) for (const y of [2.0, 1.0, -1.5]) { Opt.seg(f, [-8, y * (F + 8) / F], [0, y], { color: col }); Opt.half(f, [0, y], [1, 0], { color: col }); Opt.seg(f, [0, y], [F, 0], { color: col, dash: true, opacity: 0.6 }); }
   if (p.s === 3) for (const y of [2.6, -0.6, -1.4, -2.5]) { Opt.seg(f, [-8, y], [0, 0], { color: col }); Opt.half(f, [0, 0], [8, -y], { color: col }); }
-  f.point([-F, 0], { r: 3.5, label: 'F', at: p.s === 3 ? 'n' : 's' });
-  f.point([F, 0], { r: 3.5, label: "F'", at: 's' });
+  Opt.pt(f, [-F, 0], 'F', p.s === 3 ? 'n' : 's');
+  Opt.pt(f, [F, 0], "F'", 's');
 });
 </script>
 </section>
@@ -825,7 +841,7 @@ Fig.make('#f-meg4', { x: [-6.4, 6.6], y: [-1.6, 3.0], width: 520 }, f => {
 <script>
 Fig.make('#f-meg5', { x: [-7.2, 5.4], y: [-1.4, 4.3], width: 520 }, f => {
   f.grid(1);
-  Opt.build(f, { F: 3, t: 6, T: 3, type: 'div', lensH: 3.7, fAt: ['s', 's'] });
+  Opt.build(f, { F: 3, t: 6, T: 3, type: 'div', lensH: 3.7, fAt: ['s', 's'], imgAt: { at: 'mid', labelAt: 'e' } });
 });
 </script>
 <p>Az $F'$ felé tartó (kék) sugár a lencsét 1 cm magasan éri el, onnan a tengellyel párhuzamosan halad; visszafelé meghosszabbítva 1 cm magasan fut. A középponti (zöld) sugár egyenesen megy. A kettő a lencse előtt $k = 2\unit{cm}$-re metszi egymást, 1 cm magasan. (A párhuzamos sugár $F$-ből induló meghosszabbítása is itt halad át.)</p>

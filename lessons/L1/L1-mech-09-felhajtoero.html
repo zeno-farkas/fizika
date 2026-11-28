@@ -309,7 +309,10 @@ Fig.make('#f-helyettesito', { x: [-0.3, 14.3], y: [-0.5, 8.3], width: 540 }, f =
     f.point(c, { r: 3 });
     f.arrow(c, [c[0], c[1] + 1.2], { color: 'blue', width: 3, label: 'F_\\text{f}', labelAt: 'w', at: 0.55 });
     if (stone) f.arrow(c, [c[0], c[1] - 2.3], { color: 'red', width: 3, label: 'F_\\text{g}', labelAt: 'e' });
-    else f.arrow(c, [c[0], c[1] - 1.2], { color: 'red', width: 3, dash: '6 4', label: 'F_\\text{g,víz}', labelAt: 'e' });
+    else {
+      f.arrow(c, [c[0], c[1] - 1.2], { color: 'red', width: 3, dash: '6 4' });
+      f.text([c[0], c[1] - 1.2], 'F_\\text{g,víz}', { anchor: 'e', color: 'red', bg: true });   // a szaggatott körvonal fölé
+    }
   };
   draw([3.6, 3.9], false);
   draw([10.4, 3.9], true);
@@ -474,8 +477,9 @@ Fig.make('#f-harom-test', { x: [-0.4, 15.4], y: [-2.2, 9.6], width: 560 }, f => 
     f.rect([t.x - 1, cy - 1], 2, 2, { fill: t.fill, fillOpacity: 0.45, width: 1.6 });
     f.rect([t.x - 1, cy - 1], 2, Math.min(2, S - cy + 1), { fill: 'blue', fillOpacity: 0.16, color: 'none' });
     f.point([t.x, cy], { r: 3 });
-    f.arrow([t.x, cy], [t.x, cy - k * t.rho], { color: 'red', width: 3, label: 'F_\\text{g}', labelAt: 'e' });
-    f.arrow([t.x, cy], [t.x, cy + k * q], { color: 'blue', width: 3, label: 'F_\\text{f}', labelAt: 'e' });
+    const fl = t.rho < 1;                       // az úszó testnél a nyílhegy a doboz széle mellett van: a felirat a hegyen túlra kerül
+    f.arrow([t.x, cy], [t.x, cy - k * t.rho], { color: 'red', width: 3, label: 'F_\\text{g}', labelAt: fl ? 's' : 'e' });
+    f.arrow([t.x, cy], [t.x, cy + k * q], { color: 'blue', width: 3, label: 'F_\\text{f}', labelAt: fl ? 'n' : 'e' });
     f.text([t.x, 8.9], t.name, { anchor: 'c', size: 16 });
     f.text([t.x, -1.25], t.rel, { anchor: 'c', size: 15 });
   }
@@ -540,8 +544,15 @@ $$\frac{V_\text{be}}{V} = \frac{\rho_\text{t}}{\rho_\text{f}}.$$
     if (rt > rf) f.arrow([X + 2.4, cy + 0.6], [X + 2.4, cy - 0.9], { color: 'muted', width: 1.6, head: 8 });
     f.point([X, cy], { r: 3 });
     const Lg = k * rt, Lf = k * rf * q, big = Lg > 0.9;
-    f.arrow([X, cy], [X, cy - Lg], { color: 'red', width: 3, label: big ? 'F_\\text{g}' : null, labelAt: 'e', at: 0.6 });
-    f.arrow([X, cy], [X, cy + Lf], { color: 'blue', width: 3, label: big ? 'F_\\text{f}' : null, labelAt: 'w', at: 0.6 });
+    // a felirat a nyíl mentén oda kerül, ahol nem esik a doboz szélére vagy a vízfelszínre
+    const edges = [cy - H / 2, cy + H / 2, S];
+    // jelöltek: a nyíl mellett (t: a nyíl hányadánál), végül a nyílhegyen túl; [alja, teteje] a felirat sávja
+    const place = (L, side, tip) => [0.6, 0.45, 0.75, 0.3, 0.9].map(t => ({ at: t, labelAt: side, y: [cy + L * t - 0.4, cy + L * t + 0.4] }))
+      .concat([{ at: 'end', labelAt: tip, y: L > 0 ? [cy + L + 0.1, cy + L + 0.9] : [cy + L - 0.9, cy + L - 0.1] }])
+      .find(c => edges.every(e => e < c.y[0] || e > c.y[1]));
+    const pg = place(-Lg, 'e', 's'), pf = place(Lf, 'w', 'n');
+    f.arrow([X, cy], [X, cy - Lg], Object.assign({ color: 'red', width: 3, label: big && pg ? 'F_\\text{g}' : null }, pg));
+    f.arrow([X, cy], [X, cy + Lf], Object.assign({ color: 'blue', width: 3, label: big && pf ? 'F_\\text{f}' : null }, pf));
     const tx = 10.0;
     const an = anyag[rt.toFixed(2)], fn = foly[rf.toFixed(2)];
     f.text([tx, 11.6], '\\text{test' + (an ? ' (' + an + ')' : '') + ':}', { anchor: 'e', size: 14, color: 'muted' });
@@ -696,11 +707,11 @@ Fig.make('#f-ballon', { x: [-5.4, 9.4], y: [-2.6, 11.6], width: 440 }, f => {
   f.line([c[0] + 0.7, 3.6], [c[0] + 0.75, 1.9], { width: 1.2 });
   f.rect([c[0] - 0.85, 0.7], 1.7, 1.2, { fill: 'brown', fillOpacity: 0.45, width: 1.5 });
   f.polygon([[c[0] - 0.22, 2.3], [c[0], 3.2], [c[0] + 0.22, 2.3]], { fill: 'red', fillOpacity: 0.7, color: 'orange', width: 1.2 });
-  f.text([c[0] - 1.1, 8.9], '\\text{meleg levegő}', { anchor: 'c', size: 13 });
-  f.text([c[0] - 1.1, 8.0], '0{,}95\\unit{kg/m^3}', { anchor: 'c', size: 13 });
+  f.text([c[0] - 1.1, 8.9], '\\text{meleg levegő}', { anchor: 'c', size: 13, bg: true });
+  f.text([c[0] - 1.1, 8.0], '0{,}95\\unit{kg/m^3}', { anchor: 'c', size: 13, bg: true });
   f.text([-3.2, 11.2], '\\text{hideg levegő}', { anchor: 'c', size: 13, color: 'muted' });
   f.text([-3.2, 10.3], '1{,}2\\unit{kg/m^3}', { anchor: 'c', size: 13, color: 'muted' });
-  f.arrow([c[0] + 0.9, 6.3], [c[0] + 0.9, 9.8], { color: 'blue', width: 3, label: 'F_\\text{f}', labelAt: 'e' });
+  f.arrow([c[0] + 0.9, 6.3], [c[0] + 0.9, 9.8], { color: 'blue', width: 3, label: 'F_\\text{f}', labelAt: 'w' });
   f.arrow([c[0], 1.3], [c[0], -2.2], { color: 'red', width: 3, label: 'F_\\text{g}', labelAt: 'e' });
 });
 </script>

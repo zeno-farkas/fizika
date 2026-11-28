@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A kinetikus gázelmélet alapjai</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+</head>
+<body data-lesson="L2-hotan-03-kinetikus-gazelmelet">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Mit érez a nyomásmérő?</h2>
+<p>A biciklipumpa nyomásmérője egyenletesen, rezzenés nélkül mutatja a nyomást. Pedig a <a href="../L1/L1-hotan-01-anyag-reszecskei.html">részecskemodell</a> szerint a gumiban nincs semmi „egyenletes”: a levegő molekulái rendezetlenül cikáznak, és másodpercenként elképzelhetetlenül sokszor csapódnak a falnak. A <a href="../L1/L1-mech-08-legnyomas.html">légnyomás leckében</a> és a <a href="L2-hotan-02-gaztorvenyek.html">gáztörvényeknél</a> már kimondtuk, hogy a gáz nyomását ezek a becsapódások okozzák. Most ki is <em>számoljuk</em>.</p>
+<p>A cél: a molekulák tömegéből, számából és sebességéből levezetni a nyomást, majd az eredményt az állapotegyenlettel, a $pV = nRT$-vel összevetve megérteni, mit jelent a <strong>hőmérséklet</strong> a molekulák szintjén. Ehhez a mechanikából a <a href="L2-mech-10-lendulet.html">lendületet és az impulzustételt</a>, a <a href="L2-mech-11-munka-energia.html">mozgási energiát</a>, a matematikából a <a href="L2-mat-05-derekszogu-trigonometria.html">Pitagorasz-tételt</a> és a <a href="L2-mat-01-normalalak-becsles.html">normálalakot</a> használjuk. Ezt az elméletet, amely a gáz tulajdonságait a molekulák mozgásából vezeti le, <strong>kinetikus gázelméletnek</strong> nevezzük (<em>kinészisz</em> = mozgás).</p>
+<p>Emlékeztető a jelölésekre: a $p$ betű ebben a leckében mindig a <strong>nyomás</strong>, ezért a lendületet (impulzust) $I = m\cdot v$ jelöli. A hőmérséklet $T$, a gáztörvényekben mindig kelvinben.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az ideális gáz modellje</h2>
+<p>A valódi molekulák bonyolult alakú, egymást gyengén vonzó atomcsoportok. Ahhoz, hogy számolni tudjunk, egyszerűsített <a href="../L1/L1-meres-01-mi-a-fizika.html">modellt</a> készítünk, és utólag ellenőrizzük, hogy jól írja-e le a méréseket.</p>
+
+<div class="box def" data-title="Az ideális gáz modellje">
+<ol>
+  <li>A gáz nagyon sok, egyforma tömegű ($m$) molekulából áll, amelyek rendezetlenül, <strong>minden irányban egyforma eséllyel</strong> mozognak.</li>
+  <li>A molekulák mérete elhanyagolható az egymás közti távolságukhoz képest: <strong>pontszerűek</strong>.</li>
+  <li>A molekulák az ütközéseken kívül <strong>nem hatnak egymásra</strong> (nincs vonzás), és a nehézségi erő hatása is elhanyagolható. Két ütközés között ezért egyenes vonalú egyenletes mozgást végeznek (<a href="L2-mech-05-newton-torvenyek.html">Newton I. törvénye</a>).</li>
+  <li>Az ütközések (egymással és a fallal) <strong>tökéletesen rugalmasak</strong>: a mozgási energia nem vész el.</li>
+  <li>A molekulák mozgására a newtoni mechanika törvényei érvényesek.</li>
+</ol>
+</div>
+
+<p>Az 1. ábra egy ilyen modellgázt mutat egy dobozban. A szimulációban a golyók egymással nem ütköznek, csak a falakkal – a nyomás szempontjából ez mindegy, ahogy később látni fogjuk. Indítsd el, és figyeld a piros falat: a becsapódásokból összegyűlő lendület osztva az eltelt idővel az <strong>átlagos erő</strong>, amellyel a molekulák a falat nyomják.</p>
+
+<figure class="fig" id="f-szim"><figcaption>1. ábra. Modellgáz egy dobozban (síkban, önkényes egységekben, a molekulák tömege $m = 1$). A piros molekula sebességét nyíl mutatja. Alul: hány becsapódás érte eddig a piros falat, mekkora az eddigi átlagerő (összes átadott lendület / eltelt idő), és mekkora erőt jósol a következő szakasz képlete. Rövid idő alatt a kettő még eltér, hosszú idő alatt egyre jobban egyezik. A „sebesség” csúszka minden molekula sebességét ugyanannyiszorosára változtatja.</figcaption></figure>
+<script>
+(() => {
+  let s = 20231;
+  const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+  const W = 10, H = 6, r = 0.2;
+  const B = [];
+  for (let i = 0; i < 40; i++) B.push({ x: r + (W - 2 * r) * rnd(), y: r + (H - 2 * r) * rnd(), vx: 1.3 * gauss(), vy: 1.3 * gauss() });
+  B[0].vx = 1.6; B[0].vy = 0.9;
+  // visszaverődés egy [a, a+w] szakaszon: a "kiterített" u koordinátából a valódi hely és az irány
+  const refl = (u, a, w) => { const q = (((u - a) % (2 * w)) + 2 * w) % (2 * w); return q < w ? [a + q, 1] : [a + 2 * w - q, -1]; };
+  Fig.make('#f-szim', { x: [-0.4, 10.4], y: [-3.7, 6.4], width: 520,
+    params: { t: { min: 0, max: 100, value: 30, step: 0.05, label: 't', animate: true, speed: 5, format: v => Fig.huText(v, 1) },
+              k: { min: 0.5, max: 2, value: 1, step: 0.25, label: '\\text{sebesség}', format: v => '×' + Fig.huText(v, 2) },
+              N: { min: 5, max: 40, value: 20, step: 5, label: 'N' } } }, (f, p) => {
+    const a = r, w = W - 2 * r, b = W - r;
+    let hits = 0, dI = 0, th = 0, red = null;
+    f.rect([0, 0], W, H, { fill: 'blue', fillOpacity: 0.05, width: 2 });
+    f.line([W, 0], [W, H], { color: 'red', width: 5 });
+    for (let i = 0; i < p.N; i++) {
+      const M = B[i], vx = M.vx * p.k, vy = M.vy * p.k;
+      const ux = M.x + vx * p.t, uy = M.y + vy * p.t;
+      const [X, sx] = refl(ux, a, w), [Y, sy] = refl(uy, a, H - 2 * r);
+      const n = Math.abs(Math.floor((ux - b) / (2 * w)) - Math.floor((M.x - b) / (2 * w)));
+      hits += n; dI += n * 2 * Math.abs(vx); th += vx * vx / w;
+      if (i === 0) red = [X, Y, sx * vx, sy * vy];
+      else f.circle([X, Y], r, { fill: 'blue', color: 'blue', fillOpacity: 0.7, width: 1 });
+    }
+    f.arrow([red[0], red[1]], [red[0] + 0.75 * red[2], red[1] + 0.75 * red[3]], { color: 'red', width: 2.2, head: 9 });
+    f.circle([red[0], red[1]], r, { fill: 'red', color: 'red', fillOpacity: 0.95 });
+    const Fa = p.t > 0.5 ? Fig.hu(dI / p.t, 2) : '\\text{–}';
+    f.text([0, -0.75], '\\text{becsapódások a piros falon: }\\ ' + hits, { anchor: 'e', size: 15 });
+    f.text([0, -1.85], '\\text{átlagerő: }\\ \\frac{\\Sigma\\,\\Delta I}{t} = ' + Fa, { anchor: 'e', size: 15 });
+    f.text([0, -3.0], '\\text{a képlet szerint: }\\ \\Sigma\\,\\frac{m v_x^2}{L} = ' + Fig.hu(th, 2), { anchor: 'e', size: 15, color: 'red' });
+  });
+})();
+</script>
+
+<p>Mennyire jogos a 2. feltevés? Számoljuk ki!</p>
+
+<div class="box example" data-title="Milyen messze vannak egymástól a levegő molekulái?">
+<p>Hány molekula van $1\unit{m^3}$ levegőben $20\,{}^\circ\mathrm{C}$-on és $100\unit{kPa}$ nyomáson? Mekkora az átlagos távolságuk, ha egy molekula „mérete” kb. $0{,}3\unit{nm}$?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>Az <a href="L2-hotan-02-gaztorvenyek.html">állapotegyenletből</a> $n = \dfrac{pV}{RT}$, és a molekulák száma $N = n\cdot N_A$:</p>
+$$\begin{aligned} N &amp;= \frac{pV}{RT}\cdot N_A \\ &amp;= \frac{10^5\cdot 1}{8{,}31\cdot 293{,}15}\cdot 6{,}022\cdot 10^{23} \\ &amp;\approx 2{,}47\cdot 10^{25}.\end{aligned}$$
+<p>Képzeljük el, hogy minden molekulának egy $d$ élű kis kocka jut. Ezek együtt kitöltik az $1\unit{m^3}$-t, ezért $N\cdot d^3 = 1\unit{m^3}$, és</p>
+$$d = \sqrt[3]{\frac{1\unit{m^3}}{2{,}47\cdot 10^{25}}} \approx 3{,}4\cdot 10^{-9}\unit{m} = 3{,}4\unit{nm}.$$
+<p>A molekulák átlagos távolsága kb. tízszerese a méretüknek; a térfogatnak csak kb. $(0{,}3/3{,}4)^3 \approx 0{,}07\%$-át töltik ki. A „pontszerű molekula” légköri nyomáson jó közelítés. Nagy nyomáson (például $200$-szoros sűrítésnél a búvárpalackban) a távolság már csak kb. $0{,}6\unit{nm}$, ott a modell pontatlanabb.</p>
+</details>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Egy molekula ütközése a fallal</h2>
+<p>Kezdjük a legegyszerűbbel: egyetlen molekula egy $L$ hosszúságú, téglatest alakú dobozban. Vegyük fel az $x$ tengelyt merőlegesen a jobb oldali falra, és nézzük, mi történik az ütközéskor (2. ábra).</p>
+
+<figure class="fig" id="f-utkozes"><figcaption>2. ábra. Egy molekula rugalmasan ütközik a fallal. A fallal párhuzamos sebességkomponens ($v_y$) nem változik, a falra merőleges ($v_x$) az ellenkezőjére fordul. Bal oldalt a sebességvektorok közös kezdőpontból: a sebességváltozás $\Delta\vec v = \vec v^{\,\prime} - \vec v$ merőleges a falra, nagysága $2v_x$. A csúszkával a beesési szöget (a fal merőlegesével bezárt szöget) változtathatod.</figcaption></figure>
+<script>
+Fig.make('#f-utkozes', { x: [-0.6, 10.2], y: [-1.0, 6.9], width: 520,
+  params: { a: { min: 20, max: 60, value: 35, step: 5, label: '\\alpha', unit: '°' } } }, (f, p) => {
+  const V = Fig.V, ca = Math.cos(p.a * Math.PI / 180), sa = Math.sin(p.a * Math.PI / 180);
+  const xw = 8.8, C = [xw - 0.25, 2.6];
+  f.rect([xw, -0.6], 0.7, 7.2, { fill: 'hatch', color: 'none' });
+  f.line([xw, -0.6], [xw, 6.6], { width: 2.4 });
+  f.text([xw + 0.35, 6.6], '\\text{fal}', { anchor: 's', size: 14, bg: true });
+  f.line(C, [C[0] - 3.2, C[1]], { color: 'muted', dash: '4 4', width: 1.2 });
+  const uin = [ca, sa], uout = [-ca, sa];
+  const P1 = V.sub(C, V.mul(uin, 2.8)), P2 = V.add(C, V.mul(uout, 2.8));
+  f.line(P1, C, { color: 'gray', dash: '2 4', width: 1.4 });
+  f.line(C, P2, { color: 'gray', dash: '2 4', width: 1.4 });
+  f.angle(C, V.add(C, [-1, 0]), P1, { label: '\\alpha', r: 1.4 });
+  f.angle(C, P2, V.add(C, [-1, 0]), { label: '\\alpha', r: 1.4 });
+  f.arrow(P1, V.add(P1, V.mul(uin, 1.6)), { color: 'blue', width: 2.6, label: '\\vec v', labelAt: 'se' });
+  f.arrow(P2, V.add(P2, V.mul(uout, 1.6)), { color: 'green', width: 2.6, label: "\\vec v^{\\,\\prime}", labelAt: 'w' });
+  f.circle(P1, 0.25, { fill: 'blue', color: 'blue', fillOpacity: 0.85 });
+  f.circle(P2, 0.25, { fill: 'green', color: 'green', fillOpacity: 0.85 });
+  f.text(P1, '\\text{előtte}', { anchor: 'w', size: 13, offset: 18, color: 'blue' });
+  f.text(P2, '\\text{utána}', { anchor: 'ne', size: 13, offset: 12, color: 'green' });
+  // vektordiagram
+  const Q = [2.3, -0.2], s = 2.0;
+  const Tv = V.add(Q, V.mul(uin, s)), Tw = V.add(Q, V.mul(uout, s));
+  f.arrow(Q, Tv, { color: 'blue', width: 2.2 });
+  f.arrow(Q, Tw, { color: 'green', width: 2.2 });
+  f.arrow(Tv, Tw, { color: 'red', width: 2.4, label: '\\Delta\\vec v', labelAt: 'n' });
+  f.point(Q, { r: 3 });
+});
+</script>
+
+<p>Rugalmas ütközésnél a molekula ugyanakkora sebességgel pattan vissza, mint a fénysugár a tükörről: a beesési szög egyenlő a visszaverődési szöggel. A fallal párhuzamos $v_y$ (és a térben $v_z$) komponens nem változik, a falra merőleges $v_x$-ből $-v_x$ lesz. A molekula lendületének $x$ irányú változása:</p>
+$$\Delta I_x = m\cdot(-v_x) - m\cdot v_x = -2\,m\,v_x .$$
+<p>Az <a href="L2-mech-10-lendulet.html">impulzustétel</a> szerint ezt a lendületváltozást a fal által a molekulára kifejtett erő lökése okozta. <a href="L2-mech-06-erotorvenyek-newton-3.html">Newton III. törvénye</a> szerint a molekula ugyanekkora, ellentétes irányú erővel hat a falra – minden ütközés $2mv_x$ nagyságú lendületet ad át a falnak, kifelé.</p>
+
+<h3>Milyen gyakran ütközik?</h3>
+<p>A jobb falról visszapattanó molekula átrepül a bal falig, ott ismét megfordul, és visszatér. Közben az $x$ irányú sebességének nagysága végig $v_x$ (a többi falnak ütközve csak $v_y$ vagy $v_z$ fordul meg). Az oda-vissza út $2L$, így két egymást követő ütközés között a jobb falon</p>
+$$\Delta t = \frac{2L}{v_x}$$
+<p>idő telik el. A fal erőlökések sorozatát kapja (3. ábra). Egyetlen ütközés nagyon rövid, és közben nagy az erő; a fal (és a nyomásmérő) viszont csak az <strong>időbeli átlagot</strong> érzékeli. Az átlagos erő az az állandó erő, amelynek lökése $\Delta t$ idő alatt ugyanannyi, mint egy ütközésé: $F_\text{átl}\cdot\Delta t = 2mv_x$.</p>
+
+<figure class="fig" id="f-Ft"><figcaption>3. ábra. Egy molekula által a falra kifejtett erő az idő függvényében (nem méretarányos: a valóságban a csúcsok sokkal keskenyebbek és magasabbak). Minden csúcs alatti terület egy ütközés erőlökése, $2mv_x$. Az átlagerő az a vízszintes vonal, amely alatt egy $\Delta t$ hosszú szakaszon ugyanakkora a terület (a két narancssárga terület egyenlő).</figcaption></figure>
+<script>
+Fig.make('#f-Ft', { x: [-0.9, 11.9], y: [-1.2, 5.6], width: 520 }, f => {
+  f.arrow([0, 0], [11.4, 0], { width: 1.6 });
+  f.arrow([0, 0], [0, 5.3], { width: 1.6 });
+  f.text([11.4, 0], 't', { anchor: 's', offset: 8 });
+  f.text([0, 5.3], 'F', { anchor: 'e', offset: 8 });
+  const hw = 0.16, hgt = 4.0, avg = 2 * hw * hgt / 2;
+  f.rect([2, 0], 2, avg, { fill: 'orange', fillOpacity: 0.3, color: 'none' });
+  for (const t of [1, 3, 5, 7, 9]) {
+    const hl = t === 3;
+    f.rect([t - hw, 0], 2 * hw, hgt, { fill: hl ? 'orange' : 'red', fillOpacity: hl ? 0.75 : 0.45, color: hl ? 'orange' : 'red', width: 1.2 });
+  }
+  f.line([0, avg], [10.6, avg], { color: 'blue', width: 2.4, dash: '7 4' });
+  f.text([10.6, avg], 'F_\\text{átl}', { anchor: 'ne', color: 'blue', offset: 3 });
+  f.dim([5, 4.45], [7, 4.45], '\\Delta t = \\tfrac{2L}{v_x}', { offset: 0, labelAt: 'n' });
+  f.text([3, hgt], '\\text{terület: } 2mv_x', { anchor: 'n', size: 14, color: 'orange', offset: 6 });
+  f.text([1, 0], '\\text{ütközés}', { anchor: 's', size: 13, offset: 6 });
+});
+</script>
+
+<p>Ebből egyetlen molekula átlagos ereje a falra:</p>
+$$F_\text{átl} = \frac{2mv_x}{\Delta t} = \frac{2mv_x}{2L/v_x} = \frac{m\,v_x^2}{L}.$$
+<p>Az erő a sebesség <em>négyzetével</em> arányos, mert a sebesség kétszer szerepel: a gyorsabb molekula egyrészt nagyobb lendületet ad át ütközésenként, másrészt gyakrabban is ütközik. Kétszeres sebességnél az erő négyszeres – ezt az 1. ábra „sebesség” csúszkájával ki is próbálhatod.</p>
+
+<div class="box example" data-title="Egyetlen oxigénmolekula">
+<p>Egy oxigénmolekula egy $L = 10\unit{cm}$ élű kocka alakú dobozban mozog, sebességének falra merőleges komponense $v_x = 400\unit{m/s}$. Mekkora lendületet ad át egy ütközésben a falnak, hányszor ütközik vele másodpercenként, és mekkora átlagos erővel nyomja? ($M = 32\unit{g/mol}$)</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>Egy molekula tömege a moláris tömeg és az Avogadro-szám hányadosa:</p>
+$$\begin{aligned} m &amp;= \frac{M}{N_A} = \frac{0{,}032\unit{kg/mol}}{6{,}022\cdot 10^{23}\unit{1/mol}} \\ &amp;\approx 5{,}31\cdot 10^{-26}\unit{kg}.\end{aligned}$$
+<p>Egy ütközés lendületátadása: $2mv_x = 2\cdot 5{,}31\cdot 10^{-26}\cdot 400 \approx 4{,}25\cdot 10^{-23}\unit{kg\cdot m/s}$.</p>
+<p>Két ütközés között $\Delta t = 2L/v_x = 0{,}2\unit{m}/(400\unit{m/s}) = 5\cdot 10^{-4}\unit{s}$ telik el, tehát másodpercenként $2000$ ütközés éri a falat. Az átlagos erő:</p>
+$$\begin{aligned} F_\text{átl} &amp;= \frac{m v_x^2}{L} = \frac{5{,}31\cdot 10^{-26}\cdot 400^2}{0{,}1}\unit{N} \\ &amp;\approx 8{,}5\cdot 10^{-20}\unit{N}.\end{aligned}$$
+<p>Ez elképzelhetetlenül kicsi erő. A nyomás attól lesz mégis érezhető, hogy a dobozban (ha normál levegőnyomású oxigén van benne) kb. $2{,}5\cdot 10^{22}$ molekula ütközik ugyanígy.</p>
+</details>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Sok molekula: a nyomás képlete</h2>
+<p>Legyen most a dobozban $N$ molekula, a jobb oldali fal területe $A$, a doboz térfogata $V = A\cdot L$. Minden molekula a saját $v_x$ komponensével számolt erővel nyomja a falat, ezek összeadódnak:</p>
+$$F = \frac{m}{L}\left(v_{x1}^2 + v_{x2}^2 + \ldots + v_{xN}^2\right) = \frac{N m}{L}\cdot\overline{v_x^2},$$
+<p>ahol $\overline{v_x^2}$ a $v_x^2$ értékek <strong>átlaga</strong>: az összeg osztva $N$-nel. (A felülvonás itt és a továbbiakban az összes molekulára vett átlagot jelöli.) A nyomás az erő és a felület hányadosa:</p>
+$$p = \frac{F}{A} = \frac{N m\,\overline{v_x^2}}{A\cdot L} = \frac{N}{V}\cdot m\cdot\overline{v_x^2}.$$
+
+<h3>Honnan jön az egyharmad?</h3>
+<p>A $v_x$ csak a sebesség egyik komponense. A teljes sebesség nagyságát a három komponensből a 4. ábrán látható <strong>kétszeres Pitagorasz-tétellel</strong> kapjuk meg. A sebességvektort egy téglatest testátlójának képzeljük, amelynek élei $v_x$, $v_y$ és $v_z$.</p>
+
+<figure class="fig" id="f-testatlo"><figcaption>4. ábra. A $\vec v$ sebesség a téglatest testátlója, élei a három komponens. Az alaplapon a lila átló $v_{xy}$; a $v_x$, $v_y$, $v_{xy}$ derékszögű háromszögből $v_{xy}^2 = v_x^2 + v_y^2$. A $v_{xy}$, $v_z$, $v$ háromszög is derékszögű (a $v_z$ él merőleges az alaplapra), így $v^2 = v_{xy}^2 + v_z^2$.</figcaption></figure>
+<script>
+Fig.make('#f-testatlo', { x: [-1.0, 8.4], y: [-1.0, 5.2], width: 460 }, f => {
+  const w = 5, h = 3, d = 4;
+  const C = f.cube3d([0, 0], [w, h, d], { k: 0.55, angle: 35, fill: 'gray', fillOpacity: 0.07 });
+  const P = C.P, O = P(0, 0, 0), A = P(w, 0, 0), Bv = P(w, 0, d), T = P(w, h, d);
+  f.polygon([O, Bv, T], { fill: 'red', fillOpacity: 0.08, color: 'none' });
+  f.polygon([O, A, Bv], { fill: 'purple', fillOpacity: 0.1, color: 'none' });
+  f.line(O, Bv, { color: 'purple', dash: '6 4', width: 2.2 });
+  f.text(Fig.V.lerp(O, Bv, 0.62), 'v_{xy}', { anchor: 'nw', color: 'purple', offset: 2 });
+  f.arrow(O, A, { color: 'blue', width: 2.8 });
+  f.text(Fig.V.mid(O, A), 'v_x', { anchor: 's', color: 'blue', offset: 6 });
+  f.arrow(A, Bv, { color: 'green', width: 2.8 });
+  f.text(Fig.V.mid(A, Bv), 'v_y', { anchor: 'se', color: 'green', offset: 2 });
+  f.arrow(Bv, T, { color: 'orange', width: 2.8 });
+  f.text(Fig.V.mid(Bv, T), 'v_z', { anchor: 'e', color: 'orange', offset: 6 });
+  f.arrow(O, T, { color: 'red', width: 3.2 });
+  f.text(Fig.V.lerp(O, T, 0.55), '\\vec v', { anchor: 'nw', color: 'red', offset: 4 });
+  f.rightAngle(A, O, Bv, { color: 'purple' });
+  f.rightAngle(Bv, O, T, { color: 'red' });
+});
+</script>
+
+<p>A két lépést összevonva minden molekulára</p>
+$$v^2 = v_x^2 + v_y^2 + v_z^2 .$$
+<p>Ez minden molekulára igaz, ezért az átlagokra is: $\overline{v^2} = \overline{v_x^2} + \overline{v_y^2} + \overline{v_z^2}$. Most jön a modell 1. feltevése: a molekulák mozgásában <strong>egyik irány sincs kitüntetve</strong> (a doboz nem tudja, melyik élét neveztük $x$-nek). A három átlag tehát egyenlő, mindegyik a teljes $\overline{v^2}$ harmada:</p>
+$$\overline{v_x^2} = \overline{v_y^2} = \overline{v_z^2} = \frac{1}{3}\,\overline{v^2}.$$
+<p>Ezt a nyomás képletébe írva megkapjuk a kinetikus gázelmélet alapegyenletét.</p>
+
+<div class="box law" data-title="A gáz nyomása a molekulák mozgásából">
+$$p = \frac{1}{3}\cdot\frac{N}{V}\cdot m\cdot\overline{v^2},$$
+<p>ahol $N/V$ az egységnyi térfogatban lévő molekulák száma, $m$ egy molekula tömege, $\overline{v^2}$ a sebességnégyzetek átlaga. Mivel egy molekula átlagos (haladó mozgásból származó) mozgási energiája $\overline{E}_\text{m} = \frac12 m\overline{v^2}$, ugyanez</p>
+$$p = \frac{2}{3}\cdot\frac{N}{V}\cdot\overline{E}_\text{m}.$$
+</div>
+
+<p>A képlet a doboz alakjától sem függ: bármilyen edény felbontható sok kis téglatestre. A gáztörvények ismert összefüggései máris kiolvashatók belőle: ha a molekulák sebessége nem változik, és a térfogat felére csökken, $N/V$ kétszeres, tehát a nyomás is kétszeres (<a href="L2-hotan-02-gaztorvenyek.html">Boyle–Mariotte</a>).</p>
+
+<div class="box note" data-title="És a molekulák egymás közti ütközései?">
+<p>A valódi gázban a molekulák másodpercenként milliárdszor ütköznek egymással is, így egyik sem repül zavartalanul faltól falig. Az eredményt ez mégsem rontja el. Rugalmas ütközésben a molekulák lendületet és energiát cserélnek, de az összes lendület és az összes mozgási energia nem változik; ami az egyiktől elvész, azt a másik viszi tovább a fal felé. Nagyon sok molekula és ütközés átlagában ugyanannyi lendület érkezik a falra, mint ütközések nélkül. Az ütközéseknek fontos szerepük is van: ezek „keverik össze” az irányokat és a sebességeket, és teszik igazzá az egyenlő esélyű irányokról szóló feltevést.</p>
+</div>
+
+<p>Egy hasznos átírás: $N\cdot m$ a gáz teljes tömege, így $\dfrac{N m}{V} = \rho$ a gáz <a href="../L1/L1-mech-01-suruseg.html">sűrűsége</a>, és</p>
+$$p = \frac{1}{3}\,\rho\,\overline{v^2}.$$
+
+<div class="box example" data-title="Milyen gyorsak a levegő molekulái?">
+<p>A levegő sűrűsége $1{,}2\unit{kg/m^3}$, nyomása $100\unit{kPa}$. Mekkora a molekulák sebességnégyzeteinek átlaga, és ennek négyzetgyöke?</p>
+<details class="solution"><summary>Megoldás</summary>
+$$\overline{v^2} = \frac{3p}{\rho} = \frac{3\cdot 10^5\unit{Pa}}{1{,}2\unit{kg/m^3}} = 2{,}5\cdot 10^5\unit{\frac{m^2}{s^2}},$$
+<p>ennek négyzetgyöke $\sqrt{2{,}5\cdot 10^5}\unit{m/s} = 500\unit{m/s}$. (Egység: $\mathrm{Pa}/(\mathrm{kg/m^3}) = \frac{\mathrm{N}}{\mathrm{m^2}}\cdot\frac{\mathrm{m^3}}{\mathrm{kg}} = \frac{\mathrm{kg\cdot m}}{\mathrm{s^2}}\cdot\frac{\mathrm{m}}{\mathrm{kg}} = \mathrm{m^2/s^2}$.) Két nagyon hétköznapi adatból – a levegő nyomásából és sűrűségéből – megkaptuk, hogy a levegő molekulái <strong>puskagolyó-sebességgel</strong> száguldoznak: kb. másfélszer olyan gyorsan, mint a hang terjed a levegőben ($343\unit{m/s}$).</p>
+</details>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Mit jelent a hőmérséklet?</h2>
+<p>Két egyenletünk van ugyanarra a gázra. Az egyik a mérésekből leszűrt állapotegyenlet, a másik a modellből levezetett nyomásképlet $V$-vel szorozva:</p>
+$$pV = nRT, \qquad pV = \frac{2}{3}\,N\,\overline{E}_\text{m}.$$
+<p>Ha a modell jó, a két jobb oldal egyenlő. Írjuk az anyagmennyiséget a molekulák számával: $n = N/N_A$. Ekkor</p>
+$$\frac{N}{N_A}\,R\,T = \frac{2}{3}\,N\,\overline{E}_\text{m} \quad\Longrightarrow\quad \overline{E}_\text{m} = \frac{3}{2}\cdot\frac{R}{N_A}\cdot T .$$
+<p>A molekulák száma kiesett. Az $R/N_A$ hányados két univerzális állandó hányadosa, tehát maga is univerzális állandó, amely „egy molekulára” vonatkozik.</p>
+
+<div class="box def" data-title="Boltzmann-állandó">
+$$\begin{aligned} k &amp;= \frac{R}{N_A} = \frac{8{,}31\unit{J/(mol\cdot K)}}{6{,}022\cdot 10^{23}\unit{1/mol}} \\ &amp;\approx 1{,}38\cdot 10^{-23}\unit{\frac{J}{K}}.\end{aligned}$$
+<p>Az $R$ gázállandó egy mól gázra, a $k$ Boltzmann-állandó egyetlen molekulára vonatkozik. Vele az állapotegyenlet a molekulák számával is felírható: $nR = \frac{N}{N_A}R = Nk$, így</p>
+$$pV = N\,k\,T, \qquad p = \frac{N}{V}\,k\,T.$$
+</div>
+
+<div class="box law" data-title="A hőmérséklet mikroszkopikus jelentése">
+<p>Az ideális gáz molekuláinak átlagos (haladó mozgásból származó) mozgási energiája egyenesen arányos a gáz kelvinben mért hőmérsékletével:</p>
+$$\overline{E}_\text{m} = \frac{1}{2}\,m\,\overline{v^2} = \frac{3}{2}\,k\,T .$$
+</div>
+
+<p>Ez az egyenlet a lecke legfontosabb üzenete. A hőmérő tehát valójában a molekulák <strong>átlagos mozgási energiáját</strong> méri. Néhány következmény:</p>
+<ul>
+  <li>Az <a href="L2-hotan-01-homerseklet-hotagulas-kalorimetria.html">abszolút nulla fok</a> az a hőmérséklet, ahol (ebben a modellben) a molekulák haladó mozgása megszűnne. Negatív kelvin-hőmérséklet ezért nincs: a mozgási energia nem lehet negatív.</li>
+  <li>Az összefüggés <strong>nem függ a molekula fajtájától</strong>. Azonos hőmérsékleten egy hidrogén- és egy oxigénmolekula átlagosan ugyanakkora mozgási energiájú. A 16-szor nehezebb oxigénmolekula ezért lassabb: $\overline{v^2}$-e 16-od akkora, sebessége kb. negyedakkora.</li>
+  <li>A <a href="L2-hotan-02-gaztorvenyek.html">parciális nyomásnál</a> tanultuk, hogy egy gázkeverékben minden összetevő úgy viselkedik, mintha egyedül lenne. A $p = \frac{N}{V}kT$ alakból ez azonnal látszik: a nyomás csak a molekulák számától függ, a fajtájuktól nem – ez <a href="L2-hotan-02-gaztorvenyek.html">Avogadro törvénye</a> is.</li>
+  <li>Két gáz akkor van <a href="../L1/L1-hotan-03-ho-fajho.html">termikus egyensúlyban</a> (azonos hőmérsékleten), ha molekuláik átlagos mozgási energiája egyenlő. Ha különböző, az ütközések során a „melegebb” gáz molekulái átlagosan energiát adnak át a „hidegebbekének” – ez a hőátadás mikroszkopikus képe.</li>
+</ul>
+
+<div class="box example" data-title="Egy molekula energiája szobahőmérsékleten">
+<p>Mekkora egy levegőmolekula átlagos mozgási energiája $20\,{}^\circ\mathrm{C}$-on? Hányszorosára nő, ha a levegőt $313\,{}^\circ\mathrm{C}$-ra hevítjük?</p>
+<details class="solution"><summary>Megoldás</summary>
+$$\begin{aligned} \overline{E}_\text{m} &amp;= \frac32 kT = 1{,}5\cdot 1{,}38\cdot 10^{-23}\unit{\tfrac{J}{K}}\cdot 293{,}15\unit{K} \\ &amp;\approx 6{,}07\cdot 10^{-21}\unit{J}.\end{aligned}$$
+<p>$313\,{}^\circ\mathrm{C}$ az $586{,}15\unit{K}$, ami a $293{,}15\unit{K}$-nek éppen kétszerese: az átlagos mozgási energia is kétszeres. (A Celsius-fokok aránya, $313/20 \approx 16$, itt semmit sem jelent.)</p>
+</details>
+</div>
+
+<div class="box warn" data-title="Gyakori tévedések">
+<ul>
+  <li><strong>„Egy molekula hőmérséklete.”</strong> A hőmérséklet <em>átlagos</em> mennyiség: nagyon sok molekula együttes jellemzője. Egyetlen molekulának sebessége és energiája van, hőmérséklete nincs.</li>
+  <li><strong>„Melegebb gázban minden molekula gyorsabb.”</strong> Nem: a molekulák sebessége szétszórt (6. ábra). Egy hideg gázban is vannak gyors, egy melegben is lassú molekulák – csak az <em>átlag</em> nagyobb a melegebb gázban.</li>
+  <li><strong>„Azonos hőmérsékleten a molekulák egyforma gyorsak.”</strong> Azonos hőmérsékleten az átlagos <em>energiájuk</em> egyforma; a könnyebb molekulák gyorsabbak.</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Milyen gyorsak a molekulák?</h2>
+<p>A molekulák sebessége különböző, ezért valamilyen átlagos sebességgel jellemezzük őket. A képletekben a <em>sebességnégyzetek</em> átlaga szerepel, ezért kézenfekvő ennek négyzetgyökét használni.</p>
+
+<div class="box def" data-title="Négyzetes középsebesség">
+<p>A <strong>négyzetes középsebesség</strong> a sebességnégyzetek átlagának négyzetgyöke:</p>
+$$v_\text{nk} = \sqrt{\overline{v^2}} = \sqrt{\frac{v_1^2 + v_2^2 + \ldots + v_N^2}{N}}.$$
+<p>Ha minden molekula $v_\text{nk}$ sebességgel mozogna, ugyanakkora lenne az átlagos mozgási energia (és a nyomás), mint a valóságban.</p>
+</div>
+
+<div class="box example" data-title="Négy molekula">
+<p>Négy molekula sebessége $200$, $400$, $600$ és $800\unit{m/s}$. Mekkora az átlagsebességük, és mekkora a négyzetes középsebességük?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>Az átlagsebesség (a sebességek számtani közepe): $\dfrac{200 + 400 + 600 + 800}{4}\unit{m/s} = 500\unit{m/s}$.</p>
+$$\begin{aligned} \overline{v^2} &amp;= \frac{200^2 + 400^2 + 600^2 + 800^2}{4}\unit{\frac{m^2}{s^2}} \\ &amp;= \frac{1\,200\,000}{4}\unit{\frac{m^2}{s^2}} = 300\,000\unit{\frac{m^2}{s^2}},\end{aligned}$$
+<p>így $v_\text{nk} = \sqrt{300\,000}\unit{m/s} \approx 548\unit{m/s}$. A négyzetes középsebesség nagyobb, mint az átlagsebesség, mert a négyzetre emelés a gyors molekulákat jobban súlyozza. A két érték csak akkor egyenlő, ha minden molekula egyformán gyors. Tanulság: <strong>az átlag négyzete nem egyenlő a négyzetek átlagával</strong> ($500^2 \ne 300\,000$).</p>
+</details>
+</div>
+
+<p>A $\frac12 m\overline{v^2} = \frac32 kT$ egyenletből a négyzetes középsebesség kifejezhető. Ha a számlálót és a nevezőt is $N_A$-val szorozzuk, $m N_A = M$ a moláris tömeg, $k N_A = R$, ami kényelmesebb:</p>
+$$v_\text{nk} = \sqrt{\frac{3kT}{m}} = \sqrt{\frac{3RT}{M}} .$$
+<p>A négyzetes középsebesség tehát a hőmérséklet <strong>négyzetgyökével</strong> nő, és a moláris tömeg négyzetgyökével fordítottan arányos.</p>
+
+<div class="box example" data-title="Oxigén szobahőmérsékleten">
+<p>Mekkora az oxigénmolekulák ($M = 32\unit{g/mol}$) négyzetes középsebessége $20\,{}^\circ\mathrm{C}$-on? Hány fokon lenne ennek kétszerese?</p>
+<details class="solution"><summary>Megoldás</summary>
+$$\begin{aligned} v_\text{nk} &amp;= \sqrt{\frac{3RT}{M}} = \sqrt{\frac{3\cdot 8{,}31\cdot 293{,}15}{0{,}032}}\unit{m/s} \\ &amp;\approx 478\unit{m/s} \approx 1700\unit{km/h}.\end{aligned}$$
+<p>Figyelj: $M$-et $\mathrm{kg/mol}$-ban kell beírni! A kétszeres sebességhez négyszeres abszolút hőmérséklet kell: $4\cdot 293{,}15\unit{K} = 1172{,}6\unit{K}$, azaz kb. $899\,{}^\circ\mathrm{C}$.</p>
+</details>
+</div>
+
+<figure class="fig" id="f-vT"><figcaption>5. ábra. Néhány gáz molekuláinak négyzetes középsebessége a hőmérséklet függvényében ($v_\text{nk} = \sqrt{3RT/M}$, „fekvő” parabolák). A csúszkával választott hőmérsékleten a pontok és a bal felső értékek mutatják a sebességeket. A csúszka a 6. ábrát is vezérli.</figcaption></figure>
+<script>
+(() => {
+const R = 8.31, NA = 6.022e23, kB = R / NA;
+const gases = [['\\mathrm{H_2}', 2, 'blue', 'e'], ['\\mathrm{He}', 4, 'teal', 'e'], ['\\mathrm{O_2}', 32, 'red', 'ne'], ['\\mathrm{CO_2}', 44, 'brown', 'se']];
+const vnk = (T, M) => Math.sqrt(3 * R * T / (M / 1000));
+Fig.make('#f-vT', { x: [-190, 1250], y: [-520, 4150], width: 520, height: 360, share: 'T',
+  params: { T: { min: 100, max: 1000, value: 293, step: 1, label: 'T', unit: 'K' } } }, (f, p) => {
+  f.axes({ xticks: 200, yticks: 500, grid: true, xlabel: 'T\\,(\\mathrm{K})', ylabel: 'v_\\text{nk}\\,(\\mathrm{m/s})', xrange: [0, 1080], yrange: [0, 3950], xlabelAt: 'end' });
+  f.line([p.T, 0], [p.T, 3800], { color: 'muted', dash: '4 4', width: 1.2 });
+  gases.forEach(([name, M, c, an], i) => {
+    f.plot(T => vnk(T, M), { domain: [0, 1000], color: c, width: 2.2 });
+    f.text([1000, vnk(1000, M)], name, { anchor: an, color: c, size: 14, offset: 9 });
+    f.point([p.T, vnk(p.T, M)], { r: 4.5, color: c });
+    f.text([30, 3650 - 330 * (i + 1)], name + '{:}\\ ' + Fig.hu(vnk(p.T, M), 0) + '\\,\\mathrm{m/s}', { anchor: 'e', color: c, size: 14, bg: true });
+  });
+  f.text([30, 3650], 'T = ' + p.T + '\\,\\mathrm{K}', { anchor: 'e', size: 14, bg: true });
+});
+Fig.make('#f-eloszlas', { x: [-330, 2200], y: [-7, 43], width: 520, height: 330, share: 'T' }, (f, p) => {
+  f.axes({ xticks: 500, yticks: 10, grid: [250, 5], xlabel: 'v\\,(\\mathrm{m/s})', ylabel: '\\%', xrange: [0, 2100], yrange: [0, 41] });
+  const m = 0.032 / NA;
+  const fM = (v, T) => { const a = m / (2 * kB * T); return 4 * Math.PI * Math.pow(a / Math.PI, 1.5) * v * v * Math.exp(-a * v * v) * 1e4; };
+  f.plot(v => fM(v, 293), { domain: [0, 2000], color: 'gray', dash: '5 4', width: 1.6 });
+  const pts = []; for (let i = 0; i <= 200; i++) { const v = 10 * i; pts.push([v, fM(v, p.T)]); }
+  f.polygon([[0, 0], ...pts, [2000, 0]], { fill: 'red', fillOpacity: 0.12, color: 'none' });
+  f.polyline(pts, { color: 'red', width: 2.6 });
+  const vn = Math.sqrt(3 * kB * p.T / m);
+  f.line([vn, 0], [vn, fM(vn, p.T)], { color: 'red', dash: '4 3', width: 1.6 });
+  f.text([vn, fM(vn, p.T)], 'v_\\text{nk} = ' + Fig.hu(vn, 0) + '\\,\\mathrm{m/s}', { anchor: 'ne', color: 'red', size: 14, offset: 6, bg: true });
+  f.text([1150, 36], '\\mathrm{O_2},\\ T = ' + p.T + '\\,\\mathrm{K}', { anchor: 'e', color: 'red', size: 14, bg: true });
+  f.text([1150, 31], '\\text{szürke: } 293\\,\\mathrm{K}', { anchor: 'e', color: 'gray', size: 14, bg: true });
+});
+})();
+</script>
+<figure class="fig" id="f-eloszlas"><figcaption>6. ábra. Az oxigénmolekulák sebességeloszlása: a görbe megmutatja, hogy a molekulák hány százaléka esik egy-egy $100\unit{m/s}$ széles sebességsávba. A szürke szaggatott görbe $293\unit{K}$-hez tartozik. Melegítéskor a görbe jobbra tolódik és ellaposodik: több lesz a gyors molekula, de lassú is mindig marad. (A görbe képletét nem kell ismerni.)</figcaption></figure>
+
+<p>A sebességek eloszlását (6. ábra) a 20. század elején közvetlenül is megmérték: kemencéből kiáramló, vékony molekulanyalábot forgó, résekkel ellátott tárcsákon vezettek át, amelyek csak egy bizonyos sebességű molekulákat engedtek tovább. A mérések pontosan igazolták a gázelmélet jóslatait.</p>
+
+<div class="box history" data-title="Miért nincs hidrogén a légkörben?">
+<p>A Föld vonzásából való végleges kiszabaduláshoz kb. $11{,}2\unit{km/s}$ sebesség kell. A felső légkörben, ahol a hőmérséklet $1000\unit{K}$ körüli is lehet, a hidrogénmolekulák négyzetes középsebessége kb. $3{,}5\unit{km/s}$, a héliumatomoké $2{,}5\unit{km/s}$ – ez még kevés. A sebességeloszlás „farkában” azonban mindig van néhány sokkal gyorsabb részecske is, és ezek, ha felfelé repülnek, elszöknek. A hiányukat ütközések pótolják újabb gyors részecskékkel, és így évmilliárdok alatt a könnyű gázok szinte teljesen eltávoztak. A jóval nehezebb nitrogén- és oxigénmolekulák sokkal lassabbak, ezért maradt meg. A kisebb tömegű Holdon még a nehéz gázok is elszöktek – a Holdnak nincs légköre.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Belső energia és szabadsági fokok</h2>
+<p>A <a href="../L1/L1-hotan-03-ho-fajho.html">belső energia</a> az anyagot alkotó részecskék energiáinak összege. Az ideális gázban a molekulák nem vonzzák egymást, így nincs köztük helyzeti energia: a belső energia csak a molekulák mozgásából származik.</p>
+
+<h3>Egyatomos gáz</h3>
+<p>A nemesgázok (hélium, neon, argon) egyetlen atomból álló molekuláinak csak haladó mozgásuk van. Mindegyik átlagosan $\frac32 kT$ energiát hordoz, így $N$ atom belső energiája</p>
+$$E_\text{b} = N\cdot\frac32 kT = \frac32\,nRT = \frac32\,pV .$$
+<p>Az utolsó alakban felhasználtuk, hogy $Nk = nR$ és $nRT = pV$. Az ideális gáz belső energiája tehát <strong>csak a hőmérséklettől</strong> (és a gáz mennyiségétől) függ, a térfogattól nem. Például $1\unit{mol}$ hélium belső energiája $300\unit{K}$-en $\frac32\cdot 8{,}31\cdot 300\unit{J} \approx 3{,}74\unit{kJ}$.</p>
+
+<h3>Több atomból álló molekulák</h3>
+<p>A kétatomos molekula (pl. $\mathrm{N_2}$, $\mathrm{O_2}$) egy kis súlyzóhoz hasonlít. A haladó mozgáson kívül <strong>foroghat</strong> is: ilyenkor a két atom a közös középpont körül körpályán mozog, és a sebességük miatt mozgási energiájuk van, még ha a molekula középpontja áll is. Az energia tárolásának tehát több, egymástól független „csatornája” van (7. ábra).</p>
+
+<figure class="fig" id="f-szabfok"><figcaption>7. ábra. Szabadsági fokok. Bal alul a három független haladási irány; a molekula körül a független forgások. A kétatomos molekulának a tengelye körüli forgása nem számít: a (pontszerű) atomok ilyenkor alig mozognak. A csúszkával válts a molekulafajták között!</figcaption></figure>
+<script>
+(() => {
+const names = ['egyatomos', 'kétatomos', 'többatomos'];
+Fig.make('#f-szabfok', { x: [-5.4, 5.4], y: [-3.4, 3.7], width: 500,
+  params: { m: { min: 0, max: 2, value: 1, step: 1, label: '\\text{molekula}', format: v => names[v] } } }, (f, p) => {
+  const V = Fig.V, c = [1.0, 0.1];
+  // haladás: három irány
+  const O = [-4.3, -2.0];
+  f.arrow(O, [-3.0, -2.0], { color: 'blue', width: 2.2 });
+  f.arrow(O, [-4.3, -0.7], { color: 'blue', width: 2.2 });
+  f.arrow(O, [-3.45, -1.3], { color: 'blue', width: 2.2 });
+  f.text([-3.0, -2.0], 'x', { anchor: 'e', color: 'blue', size: 14, offset: 4 });
+  f.text([-4.3, -0.7], 'z', { anchor: 'n', color: 'blue', size: 14, offset: 3 });
+  f.text([-3.45, -1.3], 'y', { anchor: 'ne', color: 'blue', size: 14, offset: 2 });
+  f.text([-3.7, -2.0], '\\text{haladás: } 3', { anchor: 's', color: 'blue', size: 14, offset: 8 });
+  // forgások
+  const rot = p.m === 0 ? 0 : p.m === 1 ? 2 : 3;
+  if (p.m >= 1) {
+    f.line([c[0], c[1] - 2.0], [c[0], c[1] + 2.2], { color: 'muted', dash: '5 4', width: 1.2 });
+    f.arc(V.add(c, [0, -1.45]), 1.9, 200, 340, { ry: 0.42, color: 'green', width: 2.2, arrow: true });
+    f.arc(c, 1.65, 40, 140, { color: 'green', width: 2.2, arrow: true });
+  }
+  if (p.m === 2) {
+    f.line([c[0] - 2.6, c[1]], [c[0] + 2.6, c[1]], { color: 'muted', dash: '5 4', width: 1.2 });
+    f.arc(V.add(c, [2.25, 0]), 0.4, -70, 70, { ry: 1.2, color: 'green', width: 2.2, arrow: true });
+  }
+  // molekula
+  if (p.m === 0) f.ball(c, 0.5, { fill: 'purple', fillOpacity: 0.85 });
+  if (p.m === 1) {
+    const A = V.add(c, [-0.9, 0]), B = V.add(c, [0.9, 0]);
+    f.line(A, B, { width: 5, color: 'gray' });
+    f.ball(A, 0.42, { fill: 'red', fillOpacity: 0.85 }); f.ball(B, 0.42, { fill: 'red', fillOpacity: 0.85 });
+  }
+  if (p.m === 2) {
+    const H1 = V.add(c, V.polar(1.05, -142)), H2 = V.add(c, V.polar(1.05, -38));
+    f.line(c, H1, { width: 5, color: 'gray' }); f.line(c, H2, { width: 5, color: 'gray' });
+    f.ball(H1, 0.3, { fill: 'blue', fillOpacity: 0.85 }); f.ball(H2, 0.3, { fill: 'blue', fillOpacity: 0.85 });
+    f.ball(c, 0.5, { fill: 'red', fillOpacity: 0.85 });
+  }
+  if (rot) f.text([c[0] + 1.25, c[1] + 1.55], '\\text{forgás: } ' + rot, { anchor: 'ne', color: 'green', size: 14 });
+  f.text([-5.3, 3.3], 'f = 3 + ' + rot + ' = ' + (3 + rot), { anchor: 'e', size: 15 });
+  f.text([-5.3, 2.35], '\\overline{E} = \\tfrac{' + (3 + rot) + '}{2}\\,kT', { anchor: 'e', size: 15 });
+});
+})();
+</script>
+
+<div class="box def" data-title="Szabadsági fok">
+<p>Egy molekula <strong>szabadsági fokainak száma</strong> ($f$) az egymástól független mozgáslehetőségeinek száma, amelyekben energiát tárolhat:</p>
+<ul>
+  <li>egyatomos molekula (He, Ne, Ar): 3 haladási irány, $f = 3$;</li>
+  <li>kétatomos molekula ($\mathrm{H_2}$, $\mathrm{N_2}$, $\mathrm{O_2}$, levegő): 3 haladás + 2 forgás, $f = 5$;</li>
+  <li>többatomos, nem egyenes molekula ($\mathrm{H_2O}$, $\mathrm{CH_4}$): 3 haladás + 3 forgás, $f = 6$.</li>
+</ul>
+</div>
+
+<div class="box law" data-title="Az energia egyenletes eloszlása; az ideális gáz belső energiája">
+<p>A molekulák egymás közti ütközései az energiát egyenletesen elosztják a szabadsági fokok között: hőmérsékleti egyensúlyban <strong>minden szabadsági fokra átlagosan $\frac12 kT$ energia jut</strong>. Egy molekula átlagos energiája így $\frac{f}{2}kT$, és az ideális gáz belső energiája:</p>
+$$E_\text{b} = \frac{f}{2}\,N k T = \frac{f}{2}\,nRT = \frac{f}{2}\,pV .$$
+<p>Egyatomos gázra $E_\text{b} = \frac32 nRT$, kétatomosra $E_\text{b} = \frac52 nRT$.</p>
+</div>
+
+<p>A nyomást továbbra is csak a <em>haladó</em> mozgás okozza (a forgó molekula a falnak ütközve is csak a haladó lendületét adja át), ezért a $\overline{E}_\text{m} = \frac32 kT$ és a $v_\text{nk} = \sqrt{3RT/M}$ képlet a több atomos gázokra is érvényes. A forgás csak a belső energiát növeli.</p>
+
+<div class="box note">
+<p>Az $f = 5$ és $f = 6$ szobahőmérsékleten jó közelítés. A molekulákban az atomok rezeghetnek is, de ez a rezgés csak magas hőmérsékleten „ébred fel” (ennek oka a kvantumfizikában rejlik, amellyel később ismerkedünk meg). Ezért a $\mathrm{CO_2}$-hoz vagy a nagyon forró gázokhoz a képletünk csak közelítő.</p>
+</div>
+
+<div class="box example" data-title="A szoba levegőjének belső energiája">
+<p>A <a href="L2-hotan-02-gaztorvenyek.html">gáztörvények leckében</a> egy $60\unit{m^3}$-es, nem légmentes szobát fűtöttünk fel $15\,{}^\circ\mathrm{C}$-ról $25\,{}^\circ\mathrm{C}$-ra $100\unit{kPa}$ állandó nyomáson, és $2{,}4\unit{kg}$ levegő távozott. Mekkora a szobában lévő levegő belső energiája a fűtés előtt és után?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>A levegő kétatomos gáz, $f = 5$. A $\frac{f}{2}pV$ alak a legkényelmesebb:</p>
+$$\begin{aligned} E_\text{b} &amp;= \frac52\,pV = 2{,}5\cdot 10^5\unit{Pa}\cdot 60\unit{m^3} \\ &amp;= 1{,}5\cdot 10^7\unit{J} = 15\unit{MJ}.\end{aligned}$$
+<p>Ebben a képletben a hőmérséklet nem szerepel! Mivel $p$ és $V$ nem változott, a szobában lévő levegő belső energiája a fűtés után is $15\unit{MJ}$. A molekulák átlagos energiája ugyan $T$-vel arányosan nőtt, de ugyanilyen arányban kevesebb molekula maradt bent. A fűtés energiája a kiáramlott levegővel és a falakon át távozik a szobából – a bent maradt molekulák pedig gyorsabbak, ezért érezzük melegebbnek a levegőt.</p>
+</details>
+</div>
+
+<div class="box example" data-title="Megjósolható a hélium fajhője?">
+<p>Egy merev falú, lezárt tartályban hélium van. Mennyi energia kell $1\unit{kg}$ hélium $1\unit{K}$-nel való melegítéséhez? ($M = 4\unit{g/mol}$)</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>A tartály merev, a gáz nem tágul, így nem végez <a href="L2-mech-11-munka-energia.html">munkát</a>: a közölt hő teljes egészében a belső energiát növeli. $1\unit{kg}$ hélium $n = 1000/4 = 250\unit{mol}$, így</p>
+$$\begin{aligned} Q &amp;= \Delta E_\text{b} = \frac32\,nR\,\Delta T \\ &amp;= 1{,}5\cdot 250\cdot 8{,}31\cdot 1\unit{J} \approx 3116\unit{J}.\end{aligned}$$
+<p>A hélium (állandó térfogaton mért) <a href="../L1/L1-hotan-03-ho-fajho.html">fajhője</a> tehát $c = \dfrac{Q}{m\,\Delta T} \approx 3{,}12\unit{\frac{kJ}{kg\cdot K}}$ – és a táblázatokban mért érték valóban ennyi! A modellből tehát egy mérhető anyagjellemzőt is megkaptunk. (Állandó nyomáson a fajhő nagyobb, mert a táguló gáz munkát is végez – ezt a <a href="L2-hotan-04-elso-fotetel.html">hőtan I. főtételénél</a> tárgyaljuk.)</p>
+</details>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Versenyrész (nem kötelező)</h2>
+<p>Az alábbi példák Mikola- és KöMaL-típusú gondolatmeneteket mutatnak be, csak az eddig tanultakra építve.</p>
+
+<h3>Gyors becslés: a „hatodoló” modell</h3>
+<p>Versenyfeladatokban gyakran elég egy durvább, de átlátható modell: tegyük fel, hogy minden molekula ugyanakkora $v$ sebességgel mozog, és mindegyik a hat térirány (fel, le, jobbra, balra, előre, hátra) valamelyikébe, egyenlő arányban (8. ábra).</p>
+
+<figure class="fig" id="f-hatod"><figcaption>8. ábra. A falon lévő $A$ területű foltot $\Delta t$ idő alatt azok a molekulák érik el, amelyek a $v\,\Delta t$ hosszúságú hasábban vannak, és a fal felé mozognak (piros). A „hatodoló” modellben ez a hasábban lévő molekulák hatoda; a többiek (kék) más irányba haladnak: fel, le, balra, illetve a rajz síkjára merőlegesen, felénk vagy tőlünk.</figcaption></figure>
+<script>
+Fig.make('#f-hatod', { x: [-0.6, 10.6], y: [-1.5, 5.3], width: 500 }, f => {
+  const xw = 8.6;
+  f.rect([2.2, 0.6], xw - 2.2, 3.6, { fill: 'blue', fillOpacity: 0.07, dash: '6 4', width: 1.4 });
+  f.rect([xw, -0.4], 0.6, 5.4, { fill: 'hatch', color: 'none' });
+  f.line([xw, -0.4], [xw, 5.0], { width: 2.4 });
+  f.line([xw, 0.6], [xw, 4.2], { color: 'orange', width: 6 });
+  f.text([xw + 0.3, 5.0], '\\text{fal}', { anchor: 's', size: 14, bg: true });
+  f.text([xw, 2.4], 'A', { anchor: 'w', color: 'orange', offset: 10, bg: true });
+  f.dim([2.2, 0.6], [xw, 0.6], 'v\\,\\Delta t', { offset: -0.75 });
+  const mol = [[3.0, 3.4, 'r'], [6.2, 1.6, 'r'], [2.8, 1.4, 'u'], [4.4, 2.6, 'l'], [5.4, 3.6, 'd'], [7.3, 2.8, 'o'], [3.8, 1.0, 'i'], [5.0, 1.4, 'u'], [6.9, 3.8, 'l'], [3.4, 2.3, 'o'], [7.6, 1.3, 'd'], [6.0, 2.5, 'i']];
+  for (const [x, y, d] of mol) {
+    const red = d === 'r', c = red ? 'red' : 'blue';
+    const D = { r: [0.9, 0], l: [-0.9, 0], u: [0, 0.7], d: [0, -0.7] }[d];
+    if (D) f.arrow([x, y], [x + D[0], y + D[1]], { color: c, width: 1.8, head: 8 });
+    if (d === 'o') f.fieldMark([x, y], 'dot', { color: 'blue' });
+    else if (d === 'i') f.fieldMark([x, y], 'cross', { color: 'blue' });
+    else f.circle([x, y], 0.13, { fill: c, color: c, fillOpacity: 0.9 });
+  }
+});
+</script>
+
+<div class="box example" data-title="Az egyharmad másképp">
+<p>Vezesd le a gáz nyomását a „hatodoló” modellel! Becsüld meg, hány molekula ütközik másodpercenként $1\unit{cm^2}$ falfelülettel $20\,{}^\circ\mathrm{C}$-os, $100\unit{kPa}$ nyomású levegőben!</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>A hasáb térfogata $A\,v\,\Delta t$, benne $\frac{N}{V}\,A\,v\,\Delta t$ molekula van, ezek hatoda tart a fal felé. $\Delta t$ alatt tehát</p>
+$$Z = \frac16\cdot\frac{N}{V}\cdot A\,v\,\Delta t$$
+<p>molekula ütközik a folttal, mindegyik $2mv$ lendületet ad át. Az erő a lendületátadás osztva az idővel, a nyomás ennek $A$-ad része:</p>
+$$\begin{aligned} p &amp;= \frac{Z\cdot 2mv}{A\,\Delta t} = \frac16\cdot\frac{N}{V}\cdot 2mv^2 \\ &amp;= \frac13\cdot\frac{N}{V}\cdot m v^2 .\end{aligned}$$
+<p>Pontosan a kinetikus gázelmélet képletét kaptuk (ha $v^2$ helyett $\overline{v^2}$-et írunk): az egyharmad itt abból jön, hogy minden irányba a molekulák hatoda indul, és mindegyik ütközés kétszeres lendületet ad át.</p>
+<p>A becsléshez: $\dfrac{N}{V} = \dfrac{p}{kT} = \dfrac{10^5}{1{,}38\cdot 10^{-23}\cdot 293{,}15}\unit{m^{-3}} \approx 2{,}47\cdot 10^{25}\unit{m^{-3}}$, és $v \approx v_\text{nk} = \sqrt{3RT/M} \approx 502\unit{m/s}$ ($M = 29\unit{g/mol}$). Egy másodperc alatt $A = 10^{-4}\unit{m^2}$ felületre</p>
+$$Z \approx \frac16\cdot 2{,}47\cdot 10^{25}\cdot 10^{-4}\cdot 502 \approx 2\cdot 10^{23}$$
+<p>molekula csapódik. A pontosabb (a sebességek eloszlását figyelembe vevő) számolás kb. $2{,}9\cdot 10^{23}$-at ad: a durva modell a nagyságrendet jól adja.</p>
+</details>
+</div>
+
+<div class="box example" data-title="Hirtelen megálló tartály">
+<p>Egy hőszigetelt, héliummal töltött tartályt szállító kocsi $u = 100\unit{m/s}$ sebességről hirtelen megáll. Mennyivel melegszik fel a hélium, amikor a benne lévő áramlások elcsitulnak? ($M = 4\unit{g/mol}$; a tartály fala nem vesz fel energiát.)</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>Menet közben minden atom sebessége a rendezetlen hőmozgás és a közös, rendezett $u$ sebesség összege. Megálláskor a gáz a fal felé torlódik, majd az ütközések a rendezett mozgás energiáját szétosztják a rendezetlen mozgás között. A gáz egészének mozgási energiája, $\frac12 m_\text{gáz} u^2$, belső energiává alakul (energiamegmaradás):</p>
+$$\frac12\,n M u^2 = \frac32\,nR\,\Delta T \;\Rightarrow\; \Delta T = \frac{M u^2}{3R}.$$
+$$\Delta T = \frac{0{,}004\cdot 100^2}{3\cdot 8{,}31}\unit{K} \approx 1{,}6\unit{K}.$$
+<p>Az anyagmennyiség kiesett: az eredmény nem függ a gáz mennyiségétől. A $100\unit{m/s}$ ($360\unit{km/h}$) rendezett sebesség csak kis melegedést okoz, hiszen jóval kisebb a hélium atomjainak $v_\text{nk} \approx 1350\unit{m/s}$ hősebességénél.</p>
+</details>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Ideális gáz modellje:</strong> sok, pontszerű, rendezetlenül (minden irányban egyforma eséllyel) mozgó molekula, amelyek csak rugalmas ütközésekkel hatnak egymásra és a falra.</li>
+  <li>Egy ütközés $2mv_x$ lendületet ad át a falnak; két ütközés között $2L/v_x$ idő telik el, így egy molekula átlagos ereje $mv_x^2/L$.</li>
+  <li>A kétszeres Pitagorasz-tételből $v^2 = v_x^2 + v_y^2 + v_z^2$; az irányok egyenrangúsága miatt $\overline{v_x^2} = \frac13\overline{v^2}$.</li>
+</ul>
+$$p = \frac13\cdot\frac{N}{V}\cdot m\,\overline{v^2} = \frac23\cdot\frac{N}{V}\cdot\overline{E}_\text{m} = \frac13\,\rho\,\overline{v^2}$$
+<ul>
+  <li><strong>Boltzmann-állandó:</strong> $k = R/N_A \approx 1{,}38\cdot 10^{-23}\unit{J/K}$; az állapotegyenlet $pV = NkT$ alakban is írható.</li>
+  <li><strong>A hőmérséklet jelentése:</strong> a molekulák átlagos haladási mozgási energiája $\overline{E}_\text{m} = \frac32 kT$, a molekula fajtájától függetlenül.</li>
+  <li><strong>Négyzetes középsebesség:</strong> $v_\text{nk} = \sqrt{\overline{v^2}} = \sqrt{3kT/m} = \sqrt{3RT/M}$ (oxigén $20\,{}^\circ\mathrm{C}$-on: $478\unit{m/s}$). Nem azonos az átlagsebességgel.</li>
+  <li><strong>Belső energia:</strong> minden szabadsági fokra átlagosan $\frac12 kT$ jut; $E_\text{b} = \frac{f}{2}nRT = \frac{f}{2}pV$, ahol $f = 3$ (egyatomos), $5$ (kétatomos), $6$ (többatomos) – az ideális gáz belső energiája csak a hőmérséklettől és a gáz mennyiségétől függ.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>Ahol a feladat mást nem mond: $R = 8{,}31\unit{J/(mol\cdot K)}$, $N_A = 6{,}022\cdot 10^{23}\unit{1/mol}$, $k = 1{,}38\cdot 10^{-23}\unit{J/K}$, és $T(\mathrm{K}) = T({}^\circ\mathrm{C}) + 273{,}15$. Moláris tömegek: $\mathrm{He}$ $4$, $\mathrm{N_2}$ $28$, $\mathrm{O_2}$ $32$, $\mathrm{Ar}$ $40\unit{g/mol}$.</p>
+
+<div class="exercise" data-difficulty="1" data-title="Átlagos mozgási energia">
+  <p>Mekkora egy gázmolekula átlagos haladási mozgási energiája $27\,{}^\circ\mathrm{C}$-on? Függ-e ez attól, hogy milyen gázról van szó?</p>
+  <div class="check" data-answer="6.21" data-tol="1%" data-unit="\cdot 10^{-21}\,\mathrm{J}" data-label="\overline{E}_\text{m} ="></div>
+  <details class="hint"><p>$\overline{E}_\text{m} = \frac32 kT$, a hőmérséklet kelvinben.</p></details>
+  <details class="solution"><p>$T = 300{,}15\unit{K}$, $\overline{E}_\text{m} = 1{,}5\cdot 1{,}38\cdot 10^{-23}\cdot 300{,}15\unit{J} \approx 6{,}21\cdot 10^{-21}\unit{J}$. Nem függ a gáz fajtájától: azonos hőmérsékleten minden ideális gáz molekuláinak ugyanakkora az átlagos haladási mozgási energiája.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Nitrogén fagyponton">
+  <p>Mekkora a nitrogénmolekulák négyzetes középsebessége $0\,{}^\circ\mathrm{C}$-on?</p>
+  <div class="check" data-answer="493" data-tol="1%" data-unit="\mathrm{m/s}" data-label="v_\text{nk} ="></div>
+  <details class="hint"><p>$v_\text{nk} = \sqrt{3RT/M}$, $M$ kg/mol-ban.</p></details>
+  <details class="solution"><p>$$\begin{aligned} v_\text{nk} &amp;= \sqrt{\frac{3\cdot 8{,}31\cdot 273{,}15}{0{,}028}}\unit{m/s} \\ &amp;\approx 493\unit{m/s}.\end{aligned}$$</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Kétszeres hőmérséklet?">
+  <p>Egy gázt $27\,{}^\circ\mathrm{C}$-ról $327\,{}^\circ\mathrm{C}$-ra melegítünk. Hányszorosára nő a molekulák a) átlagos mozgási energiája, b) négyzetes középsebessége?</p>
+  <div class="check" data-answer="2" data-tol="1%" data-unit="" data-label="a)\ \overline{E}_2/\overline{E}_1 ="></div>
+  <div class="check" data-answer="1.414" data-tol="1%" data-unit="" data-label="b)\ v_2/v_1 ="></div>
+  <details class="hint"><p>Váltsd át kelvinre! Az energia $T$-vel, a sebesség $\sqrt{T}$-vel arányos.</p></details>
+  <details class="solution"><p>a) $T_1 = 300{,}15\unit{K}$, $T_2 = 600{,}15\unit{K}$, az arány $1{,}9995 \approx 2$: az átlagos mozgási energia kétszeresére nő (és nem a Celsius-fokok arányának megfelelő 12-szeresére!).</p>
+  <p>b) $v_\text{nk} \sim \sqrt{T}$, így a sebesség $\sqrt{2} \approx 1{,}41$-szeresére nő.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Hideg hélium">
+  <p>Hány kelvin hőmérsékletű héliumban akkora a négyzetes középsebesség, mint $20\,{}^\circ\mathrm{C}$-os oxigénben?</p>
+  <div class="check" data-answer="36.6" data-tol="1%" data-unit="\mathrm{K}" data-label="T_\mathrm{He} ="></div>
+  <details class="hint"><p>Egyenlő $v_\text{nk}$-nál $T/M$ egyenlő.</p></details>
+  <details class="solution"><p>$\sqrt{3RT_\mathrm{He}/M_\mathrm{He}} = \sqrt{3RT_\mathrm{O_2}/M_\mathrm{O_2}}$, ebből
+  $$\begin{aligned} T_\mathrm{He} &amp;= T_\mathrm{O_2}\cdot\frac{M_\mathrm{He}}{M_\mathrm{O_2}} = 293{,}15\unit{K}\cdot\frac{4}{32} \\ &amp;\approx 36{,}6\unit{K}.\end{aligned}$$
+  A nyolcszor könnyebb héliumatomok nyolcszor kisebb hőmérsékleten mozognak ugyanolyan gyorsan.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Héliumos léggömb">
+  <p>Egy léggömbben $5{,}0$ liter, $110\unit{kPa}$ nyomású hélium van. Mekkora a hélium belső energiája?</p>
+  <div class="check" data-answer="825" data-tol="1%" data-unit="\mathrm{J}" data-label="E_\text{b} ="></div>
+  <details class="hint"><p>Egyatomos gáz: $E_\text{b} = \frac32 nRT = \frac32 pV$. A hőmérsékletre nincs is szükség.</p></details>
+  <details class="solution"><p>$E_\text{b} = \frac32 pV = 1{,}5\cdot 110\,000\unit{Pa}\cdot 5{,}0\cdot 10^{-3}\unit{m^3} = 825\unit{J}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Molekulák egy köbcentiméterben">
+  <p>Hány molekula van $1\unit{cm^3}$ gázban $0\,{}^\circ\mathrm{C}$-on és $101{,}3\unit{kPa}$ nyomáson? Mekkora a molekulák átlagos távolsága (a molekulánként jutó kis kocka éle)?</p>
+  <div class="check" data-answer="2.69" data-tol="1%" data-unit="\cdot 10^{19}" data-label="N ="></div>
+  <div class="check" data-answer="3.34" data-tol="2%" data-unit="\mathrm{nm}" data-label="d ="></div>
+  <details class="hint"><p>$pV = NkT$, ebből $N$. A távolság: $d = \sqrt[3]{V/N}$.</p></details>
+  <details class="solution"><p>$$\begin{aligned} N &amp;= \frac{pV}{kT} = \frac{101\,300\cdot 10^{-6}}{1{,}38\cdot 10^{-23}\cdot 273{,}15} \\ &amp;\approx 2{,}69\cdot 10^{19}.\end{aligned}$$
+  $d = \sqrt[3]{\dfrac{10^{-6}\unit{m^3}}{2{,}69\cdot 10^{19}}} \approx 3{,}34\cdot 10^{-9}\unit{m} = 3{,}34\unit{nm}$. (Ez a Loschmidt-szám: minden gáz minden köbcentiméterében ennyi molekula van ilyen körülmények között.)</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Héliumtartály">
+  <p>Egy tartályban $2{,}0\unit{g}$ hélium van, atomjainak négyzetes középsebessége $1200\unit{m/s}$. a) Mekkora a gáz belső energiája? b) Mekkora a hőmérséklete?</p>
+  <div class="check" data-answer="1440" data-tol="1%" data-unit="\mathrm{J}" data-label="a)\ E_\text{b} ="></div>
+  <div class="check" data-answer="231" data-tol="1%" data-unit="\mathrm{K}" data-label="b)\ T ="></div>
+  <details class="hint"><p>a) Egyatomos gáznál a belső energia az atomok mozgási energiájának összege: $N\cdot\frac12 m\overline{v^2}$, és $N m$ a teljes tömeg. b) $v_\text{nk} = \sqrt{3RT/M}$.</p></details>
+  <details class="solution"><p>a) $E_\text{b} = \frac12\,(Nm)\,\overline{v^2} = 0{,}5\cdot 0{,}002\unit{kg}\cdot 1200^2\unit{m^2/s^2} = 1440\unit{J}$.</p>
+  <p>b) $$T = \frac{M\,v_\text{nk}^2}{3R} = \frac{0{,}004\cdot 1200^2}{3\cdot 8{,}31}\unit{K} \approx 231\unit{K}.$$
+  Ellenőrzés: $n = 0{,}5\unit{mol}$, $\frac32 nRT = 1{,}5\cdot 0{,}5\cdot 8{,}31\cdot 231 \approx 1440\unit{J}$. ✓</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Melegítés zárt tartályban">
+  <p>Egy merev falú, lezárt tartályban $10\unit{g}$ hélium van. Mennyi hőt kell közölni vele, hogy $20\,{}^\circ\mathrm{C}$-ról $80\,{}^\circ\mathrm{C}$-ra melegedjen?</p>
+  <div class="check" data-answer="1870" data-tol="1%" data-unit="\mathrm{J}" data-label="Q ="></div>
+  <details class="hint"><p>Merev tartály: a gáz nem végez munkát, a teljes hő a belső energiát növeli. $\Delta T$ kelvinben és Celsius-fokban ugyanannyi.</p></details>
+  <details class="solution"><p>$n = 10/4 = 2{,}5\unit{mol}$, $\Delta T = 60\unit{K}$:
+  $$\begin{aligned} Q &amp;= \Delta E_\text{b} = \frac32 nR\,\Delta T \\ &amp;= 1{,}5\cdot 2{,}5\cdot 8{,}31\cdot 60\unit{J} \approx 1870\unit{J}.\end{aligned}$$</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Ugyanannyi energia, kevesebb levegő">
+  <p>Egy $50\unit{m^3}$-es, nem légmentes teremben a nyomás $100\unit{kPa}$. a) Mekkora a terem levegőjének belső energiája $18\,{}^\circ\mathrm{C}$-on? b) És $24\,{}^\circ\mathrm{C}$-on? c) Hányszorosára nő eközben a levegőmolekulák átlagos energiája?</p>
+  <div class="check" data-answer="12.5" data-tol="1%" data-unit="\mathrm{MJ}" data-label="a)\ E_\text{b} ="></div>
+  <div class="check" data-answer="12.5" data-tol="1%" data-unit="\mathrm{MJ}" data-label="b)\ E_\text{b} ="></div>
+  <div class="check" data-answer="1.0206" data-tol="0.1%" data-unit="" data-label="c)\ \overline{E}_2/\overline{E}_1 ="></div>
+  <details class="hint"><p>Kétatomos gáz: $E_\text{b} = \frac52 pV$. Melyik mennyiség változik a fűtés során?</p></details>
+  <details class="solution"><p>a) és b) $E_\text{b} = \frac52 pV = 2{,}5\cdot 10^5\cdot 50\unit{J} = 12{,}5\unit{MJ}$ – mindkét hőmérsékleten, mert $p$ és $V$ nem változik.</p>
+  <p>c) $\dfrac{T_2}{T_1} = \dfrac{297{,}15}{291{,}15} \approx 1{,}0206$: a molekulák átlagos energiája kb. $2\%$-kal nő, a molekulák száma ugyanennyi arányban csökken.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Két nemesgáz összekeverése">
+  <p>Egy hőszigetelt tartály két részét fal választja el. Az egyik, $20$ literes részben $1{,}0\unit{mol}$ $300\unit{K}$-es hélium, a másik, $30$ literes részben $2{,}0\unit{mol}$ $450\unit{K}$-es argon van. A falat eltávolítjuk, a gázok elkeverednek. a) Mekkora lesz a közös hőmérséklet? b) Mekkora lesz a nyomás?</p>
+  <div class="check" data-answer="400" data-tol="1%" data-unit="\mathrm{K}" data-label="a)\ T ="></div>
+  <div class="check" data-answer="199.4" data-tol="1%" data-unit="\mathrm{kPa}" data-label="b)\ p ="></div>
+  <details class="hint"><p>A tartály hőszigetelt és merev: a két gáz belső energiájának összege nem változik. Mindkettő egyatomos.</p></details>
+  <details class="solution"><p>a) Energiamegmaradás:
+  $$\frac32 n_1 R T_1 + \frac32 n_2 R T_2 = \frac32 (n_1 + n_2) R T,$$
+  $$\begin{aligned} T &amp;= \frac{n_1 T_1 + n_2 T_2}{n_1 + n_2} \\ &amp;= \frac{300 + 900}{3}\unit{K} = 400\unit{K}.\end{aligned}$$
+  A közös hőmérséklet a molszámokkal súlyozott átlag. A molekulák szintjén: az ütközések addig cserélik az energiát, amíg a hélium- és az argonatomok átlagos mozgási energiája egyenlő nem lesz.</p>
+  <p>b) $p = \dfrac{(n_1 + n_2)RT}{V} = \dfrac{3\cdot 8{,}31\cdot 400}{0{,}050}\unit{Pa} \approx 199{,}4\unit{kPa}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Hélium és nitrogén">
+  <p>Egy hőszigetelt, merev tartályban $1{,}0\unit{mol}$ $300\unit{K}$-es hélium és $1{,}0\unit{mol}$ $500\unit{K}$-es nitrogén keveredik el. Mekkora lesz a közös hőmérséklet? Miért nem $400\unit{K}$?</p>
+  <div class="check" data-answer="425" data-tol="1%" data-unit="\mathrm{K}" data-label="T ="></div>
+  <details class="hint"><p>A nitrogén kétatomos: belső energiája $\frac52 nRT$.</p></details>
+  <details class="solution"><p>$$\frac32 R\cdot 300 + \frac52 R\cdot 500 = \left(\frac32 + \frac52\right) R\,T,$$
+  $$\begin{aligned} T &amp;= \frac{1{,}5\cdot 300 + 2{,}5\cdot 500}{4}\unit{K} \\ &amp;= \frac{1700}{4}\unit{K} = 425\unit{K}.\end{aligned}$$
+  A nitrogénmolekulák a forgásukban is tárolnak energiát, ezért ugyanakkora hőmérséklet-változáshoz több energiát adnak le vagy vesznek fel, mint a héliumatomok. A közös hőmérséklet így közelebb esik a nitrogén kezdeti hőmérsékletéhez.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="5" data-title="Fékező gáztartály">
+  <p>Mekkora sebességről kell hirtelen megállítani egy hőszigetelt, héliummal töltött tartályt, hogy a gáz hőmérséklete $1{,}0\unit{K}$-nel emelkedjen? Mekkora lenne ez a sebesség nitrogénnel töltött tartálynál? (A tartály fala nem vesz fel energiát.)</p>
+  <div class="check" data-answer="78.9" data-tol="1%" data-unit="\mathrm{m/s}" data-label="u_\mathrm{He} ="></div>
+  <div class="check" data-answer="38.5" data-tol="1%" data-unit="\mathrm{m/s}" data-label="u_\mathrm{N_2} ="></div>
+  <details class="hint"><p>Lásd a versenyrész „Hirtelen megálló tartály” példáját. A nitrogénnél a belső energia $\frac52 nRT$.</p></details>
+  <details class="solution"><p>A gáz rendezett mozgási energiája belső energiává alakul: $\frac12 nMu^2 = \frac{f}{2} nR\,\Delta T$, ebből $u = \sqrt{\dfrac{fR\,\Delta T}{M}}$.</p>
+  <p>Héliumra ($f = 3$): $u = \sqrt{\dfrac{3\cdot 8{,}31\cdot 1}{0{,}004}}\unit{m/s} \approx 78{,}9\unit{m/s}$.</p>
+  <p>Nitrogénre ($f = 5$): $u = \sqrt{\dfrac{5\cdot 8{,}31\cdot 1}{0{,}028}}\unit{m/s} \approx 38{,}5\unit{m/s}$. A nehezebb nitrogénnek ugyanakkora sebességnél egy mólra vetítve hétszer akkora a mozgási energiája, de a melegítéséhez is több energia kell ($f = 5$).</p></details>
+</div>
+
+<div class="exercise" data-difficulty="5" data-title="Becsapódások egy négyzetmilliméteren">
+  <p>A „hatodoló” modellel becsüld meg, hány oxigénmolekula ütközik másodpercenként egy $1\unit{mm^2}$-es felülettel szobalevegőben ($20\,{}^\circ\mathrm{C}$, az oxigén parciális nyomása $21\unit{kPa}$)! Mekkora erővel nyomják összesen ezt a felületet az oxigénmolekulák?</p>
+  <div class="check" data-answer="4.13" data-tol="3%" data-unit="\cdot 10^{20}\ \mathrm{1/s}" data-label="Z ="></div>
+  <div class="check" data-answer="0.021" data-tol="1%" data-unit="\mathrm{N}" data-label="F ="></div>
+  <details class="hint"><p>Az oxigénmolekulák részecskesűrűsége $p_\mathrm{O_2}/(kT)$; sebességüknek vedd a négyzetes középsebességet. Az erő a parciális nyomás és a felület szorzata.</p></details>
+  <details class="solution"><p>$\dfrac{N}{V} = \dfrac{21\,000}{1{,}38\cdot 10^{-23}\cdot 293{,}15}\unit{m^{-3}} \approx 5{,}19\cdot 10^{24}\unit{m^{-3}}$, $v_\text{nk} = \sqrt{3\cdot 8{,}31\cdot 293{,}15/0{,}032}\unit{m/s} \approx 478\unit{m/s}$.</p>
+  $$\begin{aligned} Z &amp;\approx \frac16\cdot\frac{N}{V}\cdot A\cdot v \\ &amp;= \frac16\cdot 5{,}19\cdot 10^{24}\cdot 10^{-6}\cdot 478\unit{\frac1s} \\ &amp;\approx 4{,}1\cdot 10^{20}\unit{\frac1s}.\end{aligned}$$
+  <p>(A pontosabb számolás kb. $5{,}7\cdot 10^{20}$-at adna; a becslés a nagyságrendet adja.) Az erő a parciális nyomásból: $F = p_\mathrm{O_2}\cdot A = 21\,000\unit{Pa}\cdot 10^{-6}\unit{m^2} = 0{,}021\unit{N}$ – ennyi a sok-sok parányi lökés átlaga.</p></details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

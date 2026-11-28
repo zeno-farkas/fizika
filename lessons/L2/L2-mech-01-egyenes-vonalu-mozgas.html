@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Egyenes vonalú mozgás koordinátákkal</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvény: oldalnézeti kisautó, rögzített px-méretben (eltérő x/y léptéknél is torzítatlan).
+// x: az autó közepe, y: az út szintje; o.face: +1 jobbra néz, -1 balra; o.color: a karosszéria színe.
+window.drawCar = (f, x, y, o = {}) => {
+  const k = o.face || 1, c = o.color || 'blue';
+  const P = (dx, dy) => [x + f.u(dx * k), y + f.uy(dy)];
+  f.polygon([P(-22, 4), P(22, 4), P(22, 11), P(12, 12), P(6, 19), P(-12, 19), P(-17, 12), P(-22, 11)],
+    { fill: c, fillOpacity: o.opacity != null ? o.opacity : 0.85, color: c, width: 1.5, dash: o.dash });
+  f.polygon([P(-10, 13), P(4, 13), P(1, 17.2), P(-10, 17.2)], { fill: 'fill', color: c, width: 1 });
+  for (const dx of [-12, 12]) f.circle(P(dx, 4), 4.6, { px: true, fill: 'fg', color: 'fg', width: 1 });
+};
+</script>
+</head>
+<body data-lesson="L2-mech-01-egyenes-vonalu-mozgas">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Hol van az autó?</h2>
+<p>Telefonon kérdezed a barátodat: „Hol vagy most?” Ha azt feleli, hogy „már 3 km-t autóztunk”, abból nem tudod meg, hol van: lehet, hogy felétek tart, lehet, hogy távolodik, sőt az is lehet, hogy közben visszafordult. A <a href="../L1/L1-mech-02-egyenletes-mozgas.html">megtett út</a> csak azt mondja meg, <em>mennyit</em> ment, azt nem, hogy <em>hová</em> jutott.</p>
+<p>Az L1-ben a mozgást az úttal ($s$) és a sebességgel ($v = s/t$) írtuk le, és ezek mindig pozitív számok voltak. Ez kevés, ha a test visszafordul, vagy ha két test egymással szemben halad. Ebben a leckében ezért egy egyenes mentén zajló mozgást <strong>koordinátával</strong> írunk le, ahogy a matematikában egy pontot a számegyenesen. Ehhez három új dolgot vezetünk be:</p>
+<ul>
+  <li>a <strong>helykoordinátát</strong> ($x$), amely előjelével azt is megmondja, az origó melyik oldalán van a test;</li>
+  <li>az <strong>elmozdulást</strong> ($\Delta x$), amely nem ugyanaz, mint a megtett út;</li>
+  <li>az <strong>előjeles sebességet</strong>, amelynek előjele a mozgás irányát mutatja.</li>
+</ul>
+<p>Ezekkel az egyenletes mozgás egyetlen <a href="L2-mat-02-linearis-fuggveny-egyenletrendszer.html">lineáris függvénnyel</a> leírható: $x(t) = x_0 + v\cdot t$. Ennek grafikonjáról, és a sebesség–idő grafikonról is sokat leolvashatunk, és két test találkozását is pontosan ki tudjuk számolni.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Koordináta-rendszer egy egyenes úton</h2>
+<p>Egy egyenes úton haladó autó helyzetét egyetlen számmal megadhatjuk, ha előbb megállapodunk három dologban:</p>
+<ol>
+  <li><strong>Origó</strong> ($O$): egy kiválasztott pont az úton, ahonnan mérünk – például az iskola kapuja. Ez a <a href="../L1/L1-mech-02-egyenletes-mozgas.html">vonatkoztatási testhez</a> rögzített pont.</li>
+  <li><strong>Pozitív irány</strong>: melyik irányba nőnek a számok – például kelet felé (az ábrákon jobbra).</li>
+  <li><strong>Egység</strong>: mekkora hossz felel meg az $1$-nek – például $1\unit{m}$.</li>
+</ol>
+
+<div class="box def" data-title="Helykoordináta">
+<p>Egy egyenes mentén mozgó test <strong>helykoordinátája</strong> ($x$) a test és az origó távolsága, előjellel: <strong>pozitív</strong>, ha a test az origótól a pozitív irányban van, <strong>negatív</strong>, ha az ellenkező irányban, és $x = 0$, ha éppen az origóban van. Mértékegysége a méter.</p>
+</div>
+
+<figure class="fig" id="f-ut"><figcaption>1. ábra. Egyenes út, rajta egy autó, alatta a koordinátatengely. Az origó az iskolánál van. Mozgasd az autót! A helykoordináta az origótól mért távolság előjellel. A második csúszkával megfordíthatod a pozitív irányt: az autó ugyanott áll, de a koordinátája ellenkező előjelű lesz.</figcaption></figure>
+<script>
+Fig.make('#f-ut', { x: [-68, 68], y: [-17, 28], width: 560,
+  params: { s: { min: -50, max: 50, value: 30, step: 5, label: '\\text{hely}', format: v => v === 0 ? 'az iskolánál' : Fig.huText(Math.abs(v), 0) + ' m ' + (v > 0 ? 'jobbra' : 'balra') },
+            d: { min: -1, max: 1, value: 1, step: 2, label: '\\text{pozitív}', format: v => v > 0 ? 'jobbra' : 'balra' } } }, (f, p) => {
+  const d = p.d;
+  // épületek
+  const house = (x, w, h, name, c) => {
+    f.rect([x - w / 2, 16.5], w, h, { fill: c, fillOpacity: 0.18, color: c, width: 1.4 });
+    f.polygon([[x - w / 2 - 1, 16.5 + h], [x + w / 2 + 1, 16.5 + h], [x, 16.5 + h + 3.5]], { fill: c, fillOpacity: 0.35, color: c, width: 1.4 });
+    f.text([x, 16.5 + h / 2], '\\text{' + name + '}', { size: 13, color: c });
+  };
+  house(-45, 16, 7, 'ház', 'brown'); house(0, 20, 7, 'iskola', 'teal'); house(42, 16, 7, 'bolt', 'purple');
+  // út
+  f.rect([-68, 0], 136, 8, { fill: 'gray', fillOpacity: 0.22, color: 'none' });
+  f.line([-68, 0], [68, 0], { color: 'muted', width: 1.4 });
+  f.line([-68, 8], [68, 8], { color: 'muted', width: 1.4 });
+  f.line([-68, 4], [68, 4], { color: 'paper', width: 1.4, dash: '8 8', opacity: 0.8 });
+  // tengely
+  const y = -5;
+  f.arrow(d > 0 ? [-64, y] : [64, y], d > 0 ? [64, y] : [-64, y], { width: 1.6, head: 9 });
+  f.text(d > 0 ? [61, y] : [-61, y], 'x\\,(\\mathrm{m})', { anchor: 's', offset: 7 });
+  for (let v = -50; v <= 50; v += 10) {
+    f.line([v, y - 0.9], [v, y + 0.9], { width: 1.2 });
+    f.text([v, y], v === 0 ? 'O' : Fig.hu(d * v, 0), { anchor: 's', size: 12, offset: 8, color: v === 0 ? 'fg' : 'muted' });
+  }
+  // autó és a helye
+  drawCar(f, p.s, 0.4, { face: 1, color: 'blue' });
+  f.line([p.s, 0], [p.s, y], { color: 'red', width: 1.3, dash: '3 3' });
+  f.point([p.s, y], { r: 5, color: 'red' });
+  f.text([p.s, 8], 'x = ' + Fig.hu(d * p.s, 0) + '\\,\\mathrm{m}', { anchor: 'n', offset: 3, color: 'red', size: 15, bg: true });
+});
+</script>
+
+<p>A koordináta-rendszer felvétele <strong>a mi döntésünk</strong>. Ha az origót a háznál vesszük fel, vagy a pozitív irányt megfordítjuk, az autó ugyanott van, mégis más számot kapunk. Ezért egy feladat megoldását mindig azzal kezdjük, hogy kimondjuk (vagy lerajzoljuk): hol az origó, és merre a pozitív irány. Egy feladaton belül ezt végig ugyanúgy kell használni, minden testre.</p>
+<p>Függőleges mozgásnál (lift, feldobott labda) a tengely függőleges; ilyenkor általában a felfelé irányt választjuk pozitívnak. A koordináta neve ekkor is lehet $x$, de gyakran $y$-nak vagy $h$-nak nevezik.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Hely, elmozdulás, út</h2>
+<p>Ha a test a $t_1$ pillanatban az $x_1$ helyen, a későbbi $t_2$ pillanatban az $x_2$ helyen van, akkor a helykoordinátája $x_2 - x_1$-gyel változott meg. Egy mennyiség megváltozását a görög $\Delta$ (delta) betűvel jelöljük: $\Delta x$ olvasd: „delta iksz”, és nem $\Delta$-szor $x$, hanem egyetlen jel.</p>
+
+<div class="box def" data-title="Elmozdulás és megtett út">
+<p>Az <strong>elmozdulás</strong> a helykoordináta megváltozása:</p>
+$$\Delta x = x_2 - x_1 .$$
+<p>Mindig a <em>későbbi</em> helyből vonjuk ki a <em>korábbit</em>.</p>
+<p>Előjeles mennyiség: pozitív, ha a test végül a kezdőhelyétől a pozitív irányban van, negatív, ha a negatív irányban. Csak a kezdő- és a végpont számít, a közbenső mozgás nem.</p>
+<p>A <strong>megtett út</strong> ($s$) a ténylegesen bejárt szakaszok hosszának összege. Sohasem negatív, és a visszafordulás után is tovább nő.</p>
+</div>
+
+<div class="box example" data-title="Oda-vissza séta">
+<p>Az origót Bence házánál vesszük fel, a pozitív irány a pékség felé mutat. Bence a buszmegállótól ($x_1 = 150\unit{m}$) elsétál a pékségig ($450\unit{m}$), ott eszébe jut, hogy levelet kell feladnia, ezért visszafordul, elmegy a háza előtt, és megáll a postánál ($x_2 = -100\unit{m}$). Mekkora az elmozdulása és a megtett útja?</p>
+<p><strong>Szakaszonként:</strong> az első szakasz elmozdulása $450 - 150 = +300\unit{m}$, a másodiké $-100 - 450 = -550\unit{m}$.</p>
+<p><strong>Elmozdulás:</strong> $\Delta x = x_2 - x_1 = -100\unit{m} - 150\unit{m} = -250\unit{m}$. Ugyanezt kapjuk, ha a szakaszok elmozdulását előjelesen összeadjuk: $300 + (-550) = -250$. A negatív előjel azt jelenti, hogy Bence végül a kiindulási helyétől $250\unit{m}$-re, a negatív irányban (a pékséggel ellentétes oldalon) van.</p>
+<p><strong>Út:</strong> $s = 300\unit{m} + 550\unit{m} = 850\unit{m}$ – itt a szakaszok <em>hosszát</em> adjuk össze, előjel nélkül.</p>
+</div>
+
+<figure class="fig" id="f-seta"><figcaption>2. ábra. Bence sétája. A két színes nyíl a két szakasz, ezek hosszának összege a megtett út ($850\unit{m}$). A lila nyíl az elmozdulás: a kezdőpontból a végpontba mutat, a közbenső kitérőtől függetlenül: $\Delta x = -250\unit{m}$.</figcaption></figure>
+<script>
+Fig.make('#f-seta', { x: [-270, 625], y: [-2.6, 5.3], width: 560, height: 250 }, f => {
+  const y0 = 0;
+  f.arrow([-235, y0], [575, y0], { width: 1.6, head: 9 });
+  f.text([575, y0], 'x\\,(\\mathrm{m})', { anchor: 'n', offset: 8 });
+  for (let v = -200; v <= 500; v += 100) {
+    f.line([v, y0 - 0.12], [v, y0 + 0.12], { width: 1.2 });
+    f.text([v, y0], v === 0 ? '0' : Fig.hu(v, 0), { anchor: 's', size: 12, offset: 6, color: 'muted' });
+  }
+  const spots = [[0, '\\text{ház}', 'brown'], [150, '\\text{megálló}', 'teal'], [450, '\\text{pékség}', 'orange'], [-100, '\\text{posta}', 'purple']];
+  for (const [x, n, c] of spots) {
+    f.point([x, y0], { r: 4.5, color: c });
+    f.text([x, -1.9], n, { anchor: 'c', size: 13, color: c });
+  }
+  // szakaszok
+  f.line([150, y0], [150, 1.4], { color: 'muted', width: 1, dash: '3 3' });
+  f.arrow([150, 1.4], [450, 1.4], { color: 'green', width: 2.6, label: '+300\\,\\mathrm{m}', at: 'mid', labelAt: 'n' });
+  f.line([450, 1.4], [450, 2.9], { color: 'muted', width: 1, dash: '3 3' });
+  f.arrow([450, 2.9], [-100, 2.9], { color: 'orange', width: 2.6, label: '{-}550\\,\\mathrm{m}', at: 0.3, labelAt: 'n' });
+  f.text([-215, 1.4], '1.', { anchor: 'c', size: 14, color: 'green' });
+  f.text([-215, 2.9], '2.', { anchor: 'c', size: 14, color: 'orange' });
+  f.line([-100, 2.9], [-100, 4.2], { color: 'muted', width: 1, dash: '3 3' });
+  f.line([150, 1.4], [150, 4.2], { color: 'muted', width: 1, dash: '3 3' });
+  f.arrow([150, 4.2], [-100, 4.2], { color: 'purple', width: 2.8 });
+  f.text([25, 4.2], '\\Delta x = {-}250\\,\\mathrm{m}', { anchor: 'n', offset: 6, color: 'purple', size: 15 });
+});
+</script>
+
+<p>Az elmozdulás nagysága ($\abs{\Delta x}$, előjel nélkül) és a megtett út között mindig fennáll:</p>
+$$\abs{\Delta x} \le s .$$
+<p>A kettő csak akkor egyenlő, ha a test <strong>nem fordul vissza</strong>. Ha a test visszaér a kiindulási helyére, akkor $\Delta x = 0$, pedig az útja akár sok kilométer is lehet (gondolj egy futóedzésre oda-vissza).</p>
+
+<div class="box warn" data-title="Gyakori hibák">
+<ul>
+  <li><strong>„A negatív elmozdulás kisebb a semminél.”</strong> Nem: a $-250\unit{m}$ elmozdulás $250\unit{m}$ hosszú, csak a negatív irányba mutat. Az előjel irányt jelent, nem „kevesebbet”.</li>
+  <li><strong>Fordított kivonás.</strong> Mindig a későbbi helyből vonjuk ki a korábbit: $\Delta x = x_2 - x_1$. Fordítva az előjel rossz lesz.</li>
+  <li><strong>Az út nem a koordináták különbsége</strong>, ha a test visszafordult. Az utat szakaszonként kell összeadni.</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Előjeles sebesség</h2>
+<p>Az <a href="../L1/L1-mech-02-egyenletes-mozgas.html">L1-ben</a> a sebességet az egységnyi idő alatt megtett útként definiáltuk: $v = s/t$. Ez megmondja, <em>milyen gyorsan</em> halad a test, de azt nem, hogy <em>merre</em>. Ha az út helyett az elmozdulást osztjuk az idővel, a sebesség előjelet kap, és az előjel a mozgás irányát mutatja.</p>
+
+<div class="box def" data-title="Előjeles sebesség (egyenletes mozgásnál)">
+<p>Egyenes vonalú egyenletes mozgásnál a test <strong>sebessége</strong> az elmozdulás és a közben eltelt idő hányadosa:</p>
+$$v = \frac{\Delta x}{\Delta t} = \frac{x_2 - x_1}{t_2 - t_1}.$$
+<ul>
+  <li>$v \gt 0$: a test a pozitív irányba halad (az $x$ nő);</li>
+  <li>$v \lt 0$: a test a negatív irányba halad (az $x$ csökken);</li>
+  <li>$v = 0$: a test áll.</li>
+</ul>
+<p>A <strong>sebesség nagysága</strong> $\abs{v}$; ezt mutatja a sebességmérő, és ez egyezik meg az L1-ben tanult $s/t$ értékkel. Mértékegysége most is $\mathrm{m/s}$ vagy $\mathrm{km/h}$ ($1\unit{m/s} = 3{,}6\unit{km/h}$).</p>
+</div>
+<p>Egyenletes mozgásnál a test nem fordul vissza, így bármely időszakaszban $\abs{\Delta x} = s$, és $\abs{v}$ éppen a régi, L1-es sebesség. Az új az előjel: egy $v = -15\unit{m/s}$ sebességű autó $15\unit{m/s}$-mal halad, a negatív irányba.</p>
+
+<div class="box example" data-title="Két kerékpáros a parti úton">
+<p>Egyenes parti kerékpárúton az origó a hídnál van, a pozitív irány észak felé mutat. Anna a $t = 0$ pillanatban az $x = -200\unit{m}$-nél, $40\unit{s}$ múlva az $x = 120\unit{m}$-nél van. Bálint ugyanez alatt a $40\unit{s}$ alatt egyenletesen halad az $x = 300\unit{m}$-ről az $x = 60\unit{m}$-re. Mekkora a sebességük? Melyikük halad gyorsabban?</p>
+<p><strong>Anna:</strong> $v_A = \dfrac{120\unit{m} - (-200\unit{m})}{40\unit{s}} = \dfrac{320\unit{m}}{40\unit{s}} = +8\unit{m/s}$ – észak felé halad.</p>
+<p><strong>Bálint:</strong> $v_B = \dfrac{60\unit{m} - 300\unit{m}}{40\unit{s}} = \dfrac{-240\unit{m}}{40\unit{s}} = -6\unit{m/s}$ – dél felé halad.</p>
+<p>Anna a gyorsabb: $\abs{v_A} = 8\unit{m/s} \gt \abs{v_B} = 6\unit{m/s}$. Vegyük észre, hogy Anna a negatív oldalról indult, mégis pozitív a sebessége: a sebesség előjele a mozgás <em>irányától</em> függ, nem attól, hogy a test az origó melyik oldalán van.</p>
+</div>
+
+<div class="box warn">
+<p><strong>A $-6\unit{m/s}$ nem „lassabb” a $+2\unit{m/s}$-nál.</strong> A $-6\unit{m/s}$ sebességű test háromszor gyorsabban halad, csak a másik irányba. Ha azt kérdezik, ki halad gyorsabban, a sebességek <em>nagyságát</em> ($\abs{v}$) kell összehasonlítani.</p>
+</div>
+
+<div class="box note">
+<p><strong>Átlagsebesség visszafordulásnál.</strong> Ha a test közben visszafordul, a $\Delta x/\Delta t$ hányados nem egyezik az <a href="../L1/L1-mech-03-valtozo-mozgas.html">L1-ben tanult átlagsebességgel</a> (teljes út / teljes idő). Bence sétájánál, ha $10$ percig tartott, az átlagsebesség $850\unit{m}/600\unit{s} \approx 1{,}42\unit{m/s}$, a $\Delta x/\Delta t$ pedig $-250\unit{m}/600\unit{s} \approx -0{,}42\unit{m/s}$. A „sebesség” szót ebben a leckében egyenletes mozgásra (vagy egyenletes szakaszokra) használjuk, ahol a két mennyiség nagysága megegyezik.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az egyenletes mozgás hely–idő függvénye</h2>
+<p>Indítsuk az órát ($t = 0$) valamikor a mozgás közben, és jelöljük $x_0$-lal a test helyét ebben a pillanatban: ez a <strong>kezdőhely</strong>. Egy későbbi $t$ pillanatban a test az $x$ helyen van. A $0$ és a $t$ pillanat között eltelt idő $\Delta t = t$, az elmozdulás $\Delta x = x - x_0$. A sebesség definíciójából:</p>
+$$v = \frac{x - x_0}{t} \quad\Longrightarrow\quad x - x_0 = v\cdot t .$$
+
+<div class="box law" data-title="Az egyenletes mozgás hely–idő függvénye">
+$$x(t) = x_0 + v\cdot t$$
+<p>ahol $x_0$ a kezdőhely (a $t = 0$ pillanatban), $v$ az előjeles sebesség. Az $x(t)$ jelölés azt fejezi ki, hogy a hely az idő <strong>függvénye</strong>: minden $t$ időponthoz egy $x$ hely tartozik.</p>
+</div>
+
+<p>Ez éppen egy <a href="L2-mat-02-linearis-fuggveny-egyenletrendszer.html">lineáris függvény</a>, $y = m\cdot x + b$ alakban, csak most a független változó $t$, a függő változó $x$:</p>
+<table>
+<tr><th>lineáris függvény</th><th>egyenletes mozgás</th></tr>
+<tr><td>független változó $x$</td><td>idő $t$</td></tr>
+<tr><td>függvényérték $y$</td><td>hely $x$</td></tr>
+<tr><td>meredekség<br>$m = \Delta y/\Delta x$</td><td>sebesség<br>$v = \Delta x/\Delta t$</td></tr>
+<tr><td>tengelymetszet $b$</td><td>kezdőhely $x_0$</td></tr>
+</table>
+<p>A <strong>hely–idő grafikon</strong> ($x$–$t$ grafikon) tehát egyenes. A <strong>meredeksége a sebesség</strong>, a függőleges tengelyt a <strong>kezdőhelynél</strong> metszi. Próbáld ki a 3. és a 4. ábrán!</p>
+
+<figure class="fig" id="f-auto"><figcaption>3. ábra. Az autó a koordinátatengelyen. A kék nyíl a sebesség (hossza a nagyságával arányos, iránya az előjelét mutatja), a zöld méretnyíl az elmozdulás a $t = 0$ pillanat óta. Állítsd be a kezdőhelyet és a sebességet (negatívat is!), majd indítsd el az órát. A csúszkák a 4. ábrát is vezérlik.</figcaption></figure>
+<script>
+Fig.make('#f-auto', { x: [-80, 80], y: [-20, 15], width: 560, share: 'egyenletes',
+  params: { x0: { min: -20, max: 20, value: -20, step: 5, label: 'x_0', format: v => Fig.huText(v, 0) + ' m' },
+            v: { min: -4, max: 4, value: 3, step: 0.5, label: 'v', format: v => Fig.huText(v, 1) + ' m/s' },
+            t: { min: 0, max: 10, value: 6, step: 0.1, label: 't', animate: true, speed: 2, loop: false, format: v => Fig.huText(v, 1) + ' s' } } }, (f, p) => {
+  const x = p.x0 + p.v * p.t, y = -5;
+  f.rect([-80, 0], 160, 8, { fill: 'gray', fillOpacity: 0.22, color: 'none' });
+  f.line([-80, 0], [80, 0], { color: 'muted', width: 1.4 });
+  f.line([-80, 8], [80, 8], { color: 'muted', width: 1.4 });
+  f.arrow([-77, y], [77, y], { width: 1.6, head: 9 });
+  f.text([72, y], 'x\\,(\\mathrm{m})', { anchor: 's', offset: 7 });
+  for (let k = -60; k <= 60; k += 20) {
+    f.line([k, y - 0.9], [k, y + 0.9], { width: 1.2 });
+    f.text([k, y], Fig.hu(k, 0), { anchor: 's', size: 12, offset: 8, color: 'muted' });
+  }
+  for (let k = -50; k <= 50; k += 20) f.line([k, y - 0.6], [k, y + 0.6], { width: 1 });
+  // kezdőhely: halvány autó
+  drawCar(f, p.x0, 0.4, { face: p.v < 0 ? -1 : 1, color: 'gray', opacity: 0.25, dash: '3 3' });
+  f.point([p.x0, y], { r: 4.5, hollow: true, color: 'green' });
+  drawCar(f, x, 0.4, { face: p.v < 0 ? -1 : 1, color: 'blue' });
+  f.point([x, y], { r: 5, color: 'red' });
+  if (Math.abs(p.v) > 0.01) f.arrow([x, 11], [x + 2.5 * p.v, 11], { color: 'blue', width: 2.6, label: 'v', at: 'end', labelAt: p.v > 0 ? 'e' : 'w' });
+  if (Math.abs(x - p.x0) > 3) {
+    f.arrow([p.x0, -14], [x, -14], { color: 'green', width: 2 });
+    f.text([(p.x0 + x) / 2, -14], '\\Delta x = ' + Fig.hu(x - p.x0, 1) + '\\,\\mathrm{m}', { anchor: 's', size: 14, color: 'green', offset: 4 });
+  }
+  f.text(x > 0 ? [-78, 11] : [78, 11], 'x = ' + Fig.hu(x, 1) + '\\,\\mathrm{m}', { anchor: x > 0 ? 'e' : 'w', size: 15, color: 'red', offset: 2 });
+});
+</script>
+
+<figure class="fig" id="f-xt"><figcaption>4. ábra. Ugyanennek a mozgásnak a hely–idő grafikonja. Az egyenes a függőleges tengelyt $x_0$-nál metszi, meredeksége $v$. A piros pont a pillanatnyi helyzet; a zöld nyíl az elmozdulás, amely a $t$ idővel egyenesen arányos: $\Delta x = v\cdot t$. Negatív sebességnél az egyenes lejt; $v = 0$-nál vízszintes (a test áll).</figcaption></figure>
+<script>
+Fig.make('#f-xt', { x: [-1.7, 11.8], y: [-72, 74], width: 560, height: 330, share: 'egyenletes' }, (f, p) => {
+  const x = p.x0 + p.v * p.t;
+  f.axes({ xticks: 1, yticks: 20, grid: [1, 10], xrange: [-0.3, 10.9], yrange: [-64, 66], xtickLabels: 'bottom',
+           xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: 'x\\,(\\mathrm{m})', ylabelAt: 'end' });
+  f.plot(t => p.x0 + p.v * t, { domain: [0, 10], color: 'blue', width: 2.6 });
+  f.point([0, p.x0], { r: 4.5, hollow: true, color: 'green' });
+  if (p.t > 0.25) {
+    f.line([0, p.x0], [p.t, p.x0], { color: 'muted', width: 1.2, dash: '4 4' });
+    if (Math.abs(x - p.x0) > 6) f.arrow([p.t, p.x0], [p.t, x], { color: 'green', width: 2.2 });
+  }
+  f.point([p.t, x], { r: 5.5, color: 'red' });
+  const lab = 'x = ' + Fig.hu(p.x0, 0) + (p.v < 0 ? ' - ' : ' + ') + Fig.hu(Math.abs(p.v), 1) + '\\cdot t';
+  f.text([10.8, 66], lab, { anchor: 'sw', size: 15, color: 'blue', offset: 2, bg: true });
+});
+</script>
+
+<p>Néhány fontos olvasat a hely–idő grafikonról:</p>
+<ul>
+  <li><strong>Emelkedő</strong> egyenes: $v \gt 0$, a test a pozitív irányba halad. <strong>Lejtő</strong> egyenes: $v \lt 0$. <strong>Vízszintes</strong> egyenes: a test áll.</li>
+  <li>Ahol a grafikon a vízszintes ($t$) tengelyt metszi, ott $x = 0$: a test éppen <strong>áthalad az origón</strong>.</li>
+  <li>A sebesség két tetszőleges pontból kiolvasható: $v = \dfrac{x_2 - x_1}{t_2 - t_1}$ (a meredekség).</li>
+</ul>
+<p>Az L1-ben rajzolt <a href="../L1/L1-mech-02-egyenletes-mozgas.html">út–idő grafikon</a> ennek egy különleges esete: ha a test az origóból indul ($x_0 = 0$) és a pozitív irányba halad, akkor $x = s$, és a két grafikon ugyanaz. Az út–idő grafikon azonban sohasem lejt (az út nem csökkenhet), a hely–idő grafikon igen.</p>
+
+<div class="box example" data-title="Egyenlet két mérésből">
+<p>Egy egyenletesen mozgó játékautót kétszer fényképezünk le egy mérőszalag mellett: a $t_1 = 2\unit{s}$ pillanatban az $x_1 = 10\unit{m}$-nél, a $t_2 = 6\unit{s}$ pillanatban az $x_2 = -14\unit{m}$-nél van. Írjuk fel az $x(t)$ függvényét! Mikor halad át az origón? Hol lesz a $t = 10\unit{s}$ pillanatban?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p><strong>Sebesség</strong> (meredekség): $v = \dfrac{-14\unit{m} - 10\unit{m}}{6\unit{s} - 2\unit{s}} = \dfrac{-24\unit{m}}{4\unit{s}} = -6\unit{m/s}$.</p>
+<p><strong>Kezdőhely:</strong> az $x_1 = x_0 + v\,t_1$ egyenletből $x_0 = x_1 - v\,t_1 = 10\unit{m} - (-6\unit{m/s})\cdot 2\unit{s} = 22\unit{m}$. Tehát</p>
+$$x(t) = 22\unit{m} - 6\unit{\tfrac{m}{s}}\cdot t .$$
+<p><strong>Ellenőrzés</strong> a másik mérési ponttal: $x(6\unit{s}) = 22 - 36 = -14\unit{m}$. ✓</p>
+<p><strong>Origó:</strong> $0 = 22 - 6t \;\Rightarrow\; t = \dfrac{22}{6}\unit{s} \approx 3{,}67\unit{s}$.</p>
+<p><strong>A $t = 10\unit{s}$ pillanatban:</strong> $x = 22 - 6\cdot 10 = -38\unit{m}$; az origótól $38\unit{m}$-re, a negatív oldalon.</p>
+</details>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Sebesség–idő grafikon: a terület az elmozdulás</h2>
+<p>Az L1-ben láttuk, hogy a <a href="../L1/L1-mech-03-valtozo-mozgas.html">sebesség–idő grafikon</a> alatti téglalap területe a megtett utat adja. Most, hogy a sebességnek előjele van, ez pontosabbá válik.</p>
+<p>Egyenletes mozgásnál a $v$–$t$ grafikon vízszintes egyenes a $v$ magasságban – pozitív sebességnél a tengely fölött, negatívnál alatta. A $0$ és $t$ közötti sáv egy téglalap, amelynek „magassága” $v$, szélessége $t$, „területe” tehát $v\cdot t$ – és ez éppen az elmozdulás, $\Delta x = v\cdot t$. Ha a téglalap a tengely <strong>alatt</strong> van, a területét <strong>negatívnak</strong> számítjuk, mert az elmozdulás is negatív.</p>
+
+<div class="box law" data-title="Terület a sebesség–idő grafikon alatt">
+<ul>
+  <li>A $v$–$t$ grafikon és az időtengely közötti <strong>előjeles terület</strong> az <strong>elmozdulás</strong>: a tengely fölötti rész pozitív, a tengely alatti negatív.</li>
+  <li>Ha a területeket <strong>előjel nélkül</strong> adjuk össze, a <strong>megtett utat</strong> kapjuk.</li>
+  <li>A helyhez a kezdőhelyet is ismerni kell: $x = x_0 + (\text{előjeles terület})$. A $v$–$t$ grafikonból $x_0$ nem olvasható le.</li>
+</ul>
+</div>
+
+<p>Nézzünk egy mozgást, amely három egyenletes szakaszból áll! Egy távirányítós autó az $x_0 = 2\unit{m}$ helyről indul. Az első $4\unit{s}$-ban $+3\unit{m/s}$-mal halad, aztán $2\unit{s}$-ig áll, végül $6\unit{s}$-ig $-2{,}5\unit{m/s}$-mal visszafelé jön. Az 5. és a 6. ábra ugyanazt a mozgást kétféleképpen mutatja.</p>
+
+<figure class="fig" id="f-xt2"><figcaption>5. ábra. A távirányítós autó hely–idő grafikonja. Az egyes szakaszok meredeksége a sebesség: $+3$, $0$, illetve $-2{,}5\unit{m/s}$. A zöld nyíl a $t = 0$ óta bekövetkezett elmozdulás. Húzd a csúszkát, vagy indítsd el a lejátszást (a csúszka a 6. ábrát is vezérli)!</figcaption></figure>
+<script>
+window.rcV = t => t < 4 ? 3 : t < 6 ? 0 : -2.5;
+window.rcX = t => t <= 4 ? 2 + 3 * t : t <= 6 ? 14 : 14 - 2.5 * (t - 6);
+Fig.make('#f-xt2', { x: [-1.9, 14.6], y: [-4.8, 19.4], width: 560, height: 300, share: 'rc',
+  params: { t: { min: 0, max: 12, value: 9, step: 0.1, label: 't', animate: true, speed: 2, loop: false, format: v => Fig.huText(v, 1) + ' s' } } }, (f, p) => {
+  const x = rcX(p.t);
+  f.axes({ xticks: 2, yticks: 4, grid: [1, 2], xrange: [-0.3, 13.2], yrange: [-3, 17.6], xtickLabels: 'bottom',
+           xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: 'x\\,(\\mathrm{m})', ylabelAt: 'end' });
+  f.polyline([[0, 2], [4, 14], [6, 14], [12, -1]], { color: 'blue', width: 2.6 });
+  f.line([0, 2], [p.t, 2], { color: 'muted', width: 1.2, dash: '4 4' });
+  if (Math.abs(x - 2) > 0.8) f.arrow([p.t, 2], [p.t, x], { color: 'green', width: 2.2 });
+  f.point([0, 2], { r: 4.5, hollow: true, color: 'green', label: 'x_0', at: 'w' });
+  f.point([p.t, x], { r: 5.5, color: 'red' });
+  f.text([13.2, 17.6], '\\Delta x = ' + Fig.hu(x - 2, 1) + '\\,\\mathrm{m},\\; x = ' + Fig.hu(x, 1) + '\\,\\mathrm{m}', { anchor: 'sw', size: 15, color: 'green', offset: 2, bg: true });
+});
+</script>
+
+<figure class="fig" id="f-vt2"><figcaption>6. ábra. Ugyanennek a mozgásnak a sebesség–idő grafikonja. A zöld terület (legfeljebb $+12\unit{m}$) a pozitív, a piros (legfeljebb $-15\unit{m}$) a negatív irányú elmozdulás. Az eddig színezett területek előjeles összege minden pillanatban egyenlő az 5. ábra zöld nyilával. A megtett út a területek összege előjel nélkül.</figcaption></figure>
+<script>
+Fig.make('#f-vt2', { x: [-1.9, 14.6], y: [-4.8, 5.6], width: 560, height: 262, share: 'rc' }, (f, p) => {
+  const a1 = 3 * Math.min(p.t, 4), a3 = p.t > 6 ? -2.5 * (p.t - 6) : 0;
+  if (p.t > 0) f.rect([0, 0], Math.min(p.t, 4), 3, { fill: 'green', fillOpacity: 0.25, color: 'none' });
+  if (p.t > 6) f.rect([6, -2.5], p.t - 6, 2.5, { fill: 'red', fillOpacity: 0.22, color: 'none' });
+  f.axes({ xticks: 2, yticks: 1, grid: [1, 1], xrange: [-0.3, 13.2], yrange: [-3.5, 4.4], xtickLabels: 'bottom',
+           xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: 'v\\,(\\mathrm{m/s})', ylabelAt: 'end' });
+  f.line([0, 3], [4, 3], { color: 'blue', width: 2.6 });
+  f.line([4, 0], [6, 0], { color: 'blue', width: 2.6 });
+  f.line([6, -2.5], [12, -2.5], { color: 'blue', width: 2.6 });
+  f.line([4, 3], [4, 0], { color: 'blue', width: 1, dash: '2 3' });
+  f.line([6, 0], [6, -2.5], { color: 'blue', width: 1, dash: '2 3' });
+  if (p.t >= 1.6) f.text([Math.min(p.t, 4) / 2, 1.5], Fig.hu(a1, 1).replace(/^/, '+') + '\\,\\mathrm{m}', { size: 14, color: 'green' });
+  if (p.t >= 8) f.text([(6 + p.t) / 2, -1.25], Fig.hu(a3, 1) + '\\,\\mathrm{m}', { size: 14, color: 'red' });
+  f.point([p.t, rcV(p.t)], { r: 5.5, color: 'red' });
+  f.text([13.2, 4.4], '\\text{előjeles terület} = ' + Fig.hu(a1 + a3, 1) + '\\,\\mathrm{m}', { anchor: 'sw', size: 15, color: 'green', offset: 2, bg: true });
+});
+</script>
+
+<div class="box example" data-title="A távirányítós autó útja">
+<p>Számítsuk ki a teljes $12\unit{s}$-os mozgásra az elmozdulást, a megtett utat és a végső helyet! Mikor halad át az autó az origón?</p>
+<p><strong>Területek szakaszonként:</strong> $\Delta x_1 = 3\unit{m/s}\cdot 4\unit{s} = +12\unit{m}$, $\;\Delta x_2 = 0$, $\;\Delta x_3 = -2{,}5\unit{m/s}\cdot 6\unit{s} = -15\unit{m}$.</p>
+<p><strong>Elmozdulás:</strong> $\Delta x = 12 + 0 - 15 = -3\unit{m}$. <strong>Út:</strong> $s = 12 + 0 + 15 = 27\unit{m}$. <strong>Végső hely:</strong> $x = x_0 + \Delta x = 2 - 3 = -1\unit{m}$ – ezt az 5. ábra végpontján is leolvashatjuk.</p>
+<p><strong>Az origón</strong> csak a harmadik szakaszban haladhat át, amikor visszafelé jön a $14\unit{m}$-ről. Ott $x = 14 - 2{,}5\,(t - 6)$, és ez akkor nulla, ha $t - 6 = 14/2{,}5 = 5{,}6$, vagyis $t = 11{,}6\unit{s}$-nál.</p>
+</div>
+
+<h3>A két grafikon kapcsolata</h3>
+<ul>
+  <li><strong>$x$–$t$ → $v$–$t$:</strong> az $x$–$t$ grafikon egyes szakaszainak <em>meredeksége</em> adja a $v$–$t$ grafikon <em>értékeit</em>. Ahol az $x$–$t$ grafikon lejt, ott a $v$–$t$ grafikon a tengely alatt van.</li>
+  <li><strong>$v$–$t$ → $x$–$t$:</strong> a $v$–$t$ grafikon alatti <em>területek</em> adják az $x$ <em>változását</em>; az $x$–$t$ grafikonhoz a kezdőhelyet is ismerni kell.</li>
+  <li>A legnagyobb $x$ ott van, ahol a sebesség pozitívból negatívba vált (itt a $4$ és $6\unit{s}$ között, $x = 14\unit{m}$).</li>
+</ul>
+<p>A „terület = elmozdulás” szabály akkor is érvényes marad, amikor a sebesség folyamatosan változik, és a grafikon ferde egyenes – ezt a <a href="L2-mech-02-egyenletesen-gyorsulo-mozgas.html">következő leckében</a> használjuk ki.</p>
+
+<div class="box warn" data-title="Tipikus félreértések">
+<ul>
+  <li><strong>A grafikon nem a pálya képe.</strong> Az emelkedő $x$–$t$ grafikon nem azt jelenti, hogy a test hegynek fel megy, hanem hogy az $x$ koordinátája nő.</li>
+  <li><strong>A tengely alatti $v$–$t$ grafikon nem lassulást jelent</strong>, hanem azt, hogy a test a negatív irányba halad. A $-2{,}5\unit{m/s}$-os szakaszon az autó egyenletesen mozog.</li>
+  <li><strong>Mindig nézd meg a függőleges tengely feliratát!</strong> Ugyanaz a vízszintes szakasz az $x$–$t$ grafikonon nyugalmat, a $v$–$t$ grafikonon egyenletes mozgást jelent.</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Két test találkozása</h2>
+<p>A koordináták igazi ereje akkor látszik, amikor két test mozog egyszerre. Két test akkor <strong>találkozik</strong>, amikor ugyanabban a pillanatban ugyanott vannak: $x_A(t) = x_B(t)$. A megoldás menete mindig ugyanaz:</p>
+<ol>
+  <li>Közös <strong>origó</strong>, közös <strong>pozitív irány</strong> és közös <strong>időmérés</strong> ($t = 0$) mindkét testre.</li>
+  <li>Mindkét test hely–idő függvénye: $x_A(t) = x_{0A} + v_A t$, $\;x_B(t) = x_{0B} + v_B t$ – a sebességek előjelesen!</li>
+  <li><strong>Algebrai megoldás:</strong> a két kifejezés egyenlőségéből $t$, majd visszahelyettesítéssel a találkozás helye. <strong>Grafikus megoldás:</strong> a két hely–idő grafikon <strong>metszéspontja</strong>. Ez a <a href="L2-mat-02-linearis-fuggveny-egyenletrendszer.html">kétismeretlenes egyenletrendszer</a> grafikus megoldása.</li>
+</ol>
+
+<div class="box example" data-title="A kerékpáros és az autó">
+<p>Az A falu és a B város között $60\unit{km}$ hosszú, egyenes út vezet. Egy kerékpáros 9:00-kor indul A-ból B felé, $20\unit{km/h}$ sebességgel. Egy autó 9:30-kor indul B-ből A felé, $60\unit{km/h}$ sebességgel. Mikor és hol találkoznak?</p>
+<p><strong>1. Koordináták.</strong> Origó A-ban, pozitív irány B felé, az időt órában mérjük 9:00-tól.</p>
+<p><strong>2. Hely–idő függvények.</strong> A kerékpáros: $x_K(t) = 20\,t$. Az autó a $t = 0{,}5\unit{h}$ pillanatban indul a $60\unit{km}$-ről, negatív irányban: $x_A(t) = 60 - 60\,(t - 0{,}5) = 90 - 60\,t$ (ez $t \ge 0{,}5\unit{h}$-ra érvényes; előtte az autó B-ben áll).</p>
+<p><strong>3. Találkozás:</strong></p>
+$$\begin{aligned} 20\,t &amp;= 90 - 60\,t \\ 80\,t &amp;= 90 \\ t &amp;= 1{,}125\unit{h}. \end{aligned}$$
+<p>Ez $1$ óra $7{,}5$ perc, tehát 10:07:30-kor találkoznak (és $t \ge 0{,}5\unit{h}$, az autó tényleg úton van). <strong>A hely:</strong> $x = 20\cdot 1{,}125 = 22{,}5\unit{km}$ A-tól. <strong>Ellenőrzés</strong> az autóval: $90 - 60\cdot 1{,}125 = 22{,}5\unit{km}$. ✓</p>
+</div>
+
+<figure class="fig" id="f-talalk"><figcaption>7. ábra. A kerékpáros (zöld) és az autó (kék) hely–idő grafikonja. A metszéspont a találkozás ideje és helye. Változtasd az autó sebességét és indulási késését! Nagyobb sebességnél a kék egyenes meredekebben lejt, a késés pedig jobbra tolja.</figcaption></figure>
+<script>
+Fig.make('#f-talalk', { x: [-0.52, 2.62], y: [-13, 73], width: 560, height: 360,
+  params: { v: { min: 30, max: 90, value: 60, step: 5, label: 'v_\\text{autó}', format: v => Fig.huText(v, 0) + ' km/h' },
+            d: { min: 0, max: 60, value: 30, step: 5, label: '\\text{késés}', format: v => Fig.huText(v, 0) + ' perc' } } }, (f, p) => {
+  const D = p.d / 60, tm = (60 + p.v * D) / (20 + p.v), xm = 20 * tm;
+  const clock = h => { const m = Math.round(h * 60); return (9 + Math.floor(m / 60)) + '{:}' + String(m % 60).padStart(2, '0'); };
+  f.axes({ xticks: [0.5, 1, 1.5, 2], yticks: 10, grid: [0.25, 10], xrange: [-0.05, 2.4], yrange: [-3, 68],
+           xtickFormat: v => clock(v), originLabel: false, xlabel: '\\text{idő}', xlabelAt: 'nw', ylabel: 'x\\,(\\mathrm{km})', ylabelAt: 'end' });
+  f.text([0, 0], '9{:}00', { anchor: 's', size: 13, offset: 9 });
+  f.text([0, 0], '\\text{A}', { anchor: 'w', offset: 40, color: 'brown' });
+  f.text([0, 60], '\\text{B}', { anchor: 'w', offset: 40, color: 'brown' });
+  f.line([0, 60], [2.3, 60], { color: 'brown', width: 1.2, dash: '6 4' });
+  f.plot(t => 20 * t, { domain: [0, 2.3], color: 'green', width: 2.6 });
+  const tEnd = Math.min(2.3, D + 60 / p.v);
+  if (D > 0) f.line([0, 60], [D, 60], { color: 'blue', width: 2.6, opacity: 0.5 });
+  f.plot(t => 60 - p.v * (t - D), { domain: [D, tEnd], color: 'blue', width: 2.6 });
+  f.text([D + 10 / p.v, 50], '\\text{autó}', { anchor: 'e', size: 14, color: 'blue', offset: 8 });
+  f.text([2.3, 46], '\\text{kerékpáros}', { anchor: 'nw', size: 14, color: 'green', offset: 2 });
+  f.line([tm, xm], [tm, 0], { color: 'red', width: 1.2, dash: '4 4' });
+  f.line([tm, xm], [0, xm], { color: 'red', width: 1.2, dash: '4 4' });
+  f.point([tm, xm], { r: 6, color: 'red' });
+  const mm = tm * 60, mi = Math.floor(mm + 1e-9), ss = Math.round((mm - mi) * 60);
+  const hh = 9 + Math.floor(mi / 60), mn = mi % 60;
+  f.text([2.4, 72], '\\text{találkozás: } ' + hh + '{:}' + String(mn).padStart(2, '0') + '{:}' + String(ss).padStart(2, '0') + ',\\; x = ' + Fig.hu(xm, 1) + '\\,\\mathrm{km}', { anchor: 'sw', size: 15, color: 'red', offset: 2, bg: true });
+});
+</script>
+
+<p>A grafikus megoldás áttekinthető, és rögtön mutatja, mi történik, ha egy adat megváltozik. Pontos értéket viszont az algebrai megoldás ad. Ha két test <strong>ugyanabba az irányba</strong> halad, és az egyik utoléri a másikat, a módszer ugyanez: a két sebesség előjele ekkor azonos.</p>
+
+<div class="box warn" data-title="Ügyelj rá!">
+<ul>
+  <li>A két testnek <strong>ugyanaz</strong> az origója, a pozitív iránya és a $t = 0$ pillanata. Ha az egyik test később indul, a függvényében $(t - t_\text{indulás})$ áll.</li>
+  <li>A szembe haladó test sebessége <strong>negatív</strong>. Ha ezt elfelejted, az egyenletnek nem lesz értelmes megoldása, vagy rossz eredményt kapsz.</li>
+  <li>A kapott $t$-t mindig vesd össze a feltételekkel: a test akkor már elindult-e, nem ért-e már célba?</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Versenyrész (nem kötelező)</h2>
+<p>A következő két példa Mikola- és KöMaL-típusú gondolatmenetet mutat – csak az eddig tanultakat használva. A lényeg mindkettőben a jól megválasztott koordináta-rendszer, illetve a hely–idő grafikon.</p>
+
+<div class="box example" data-title="Futár a menetoszlop mellett">
+<p>Egy $300\unit{m}$ hosszú túrázócsoport egyenes úton, egyenletesen $1{,}5\unit{m/s}$-mal halad. A csoport végéről egy futár $4{,}5\unit{m/s}$-mal előrefut a csoport elejéig, ott azonnal megfordul, és ugyanekkora sebességgel visszafut a csoport végéhez. Mennyi ideig tart ez? Mekkora utat tesz meg a futár, és mekkora az elmozdulása?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p><strong>Koordináták.</strong> Origó a csoport végének helyén a $t = 0$ pillanatban, pozitív irány a menetirány. A csoport vége: $x_V = 1{,}5\,t$, eleje: $x_E = 300 + 1{,}5\,t$, a futár előrefelé: $x_F = 4{,}5\,t$ (méterben, másodpercben).</p>
+<p><strong>Előre:</strong> $4{,}5\,t = 300 + 1{,}5\,t \Rightarrow t_1 = 100\unit{s}$. A futár ekkor az $x = 450\unit{m}$-nél van.</p>
+<p><strong>Vissza:</strong> a futár most $-4{,}5\unit{m/s}$-mal mozog: $x_F = 450 - 4{,}5\,(t - 100)$. A csoport végével akkor találkozik, ha</p>
+$$\begin{aligned} 450 - 4{,}5\,(t - 100) &amp;= 1{,}5\,t \\ 900 &amp;= 6\,t \\ t_2 &amp;= 150\unit{s}. \end{aligned}$$
+<p>Visszafelé tehát csak $50\unit{s}$-ig fut (a csoport vége elébe jön), az egész $150\unit{s}$-ig tart.</p>
+<p><strong>Út:</strong> $s = 450\unit{m} + 4{,}5\cdot 50\unit{m} = 450 + 225 = 675\unit{m}$. <strong>Elmozdulás:</strong> a futár a csoport végénél fejezi be, a $x = 1{,}5\cdot 150 = 225\unit{m}$-nél, így $\Delta x = 225\unit{m}$ – ugyanannyi, mint a csoport végéé. Az út háromszor akkora, mint az elmozdulás!</p>
+</details>
+</div>
+
+<figure class="fig" id="f-futar"><figcaption>8. ábra. A futár (piros) és a csoport elejének és végének (szürke) hely–idő grafikonja. A két szürke egyenes közötti sáv a csoport. A futár grafikonja az alsó egyenestől a felsőig emelkedik, majd lejtve visszaér az alsóra. A grafikonról is látszik, hogy a visszaút rövidebb.</figcaption></figure>
+<script>
+Fig.make('#f-futar', { x: [-34, 196], y: [-80, 610], width: 560, height: 360 }, f => {
+  f.polygon([[0, 0], [170, 255], [170, 555], [0, 300]], { fill: 'gray', fillOpacity: 0.14, color: 'none' });
+  f.axes({ xticks: 50, yticks: 100, grid: [25, 50], xrange: [-5, 185], yrange: [-10, 545], xtickLabels: 'bottom',
+           xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'nw', ylabel: 'x\\,(\\mathrm{m})', ylabelAt: 'end' });
+  f.line([0, 0], [170, 255], { color: 'gray', width: 2.2 });
+  f.line([0, 300], [170, 555], { color: 'gray', width: 2.2 });
+  f.text([60, 90], '\\text{vége}', { anchor: 'se', size: 13, color: 'muted', offset: 4 });
+  f.text([140, 510], '\\text{eleje}', { anchor: 'nw', size: 13, color: 'muted', offset: 4 });
+  f.polyline([[0, 0], [100, 450], [150, 225]], { color: 'red', width: 2.8 });
+  f.point([100, 450], { r: 5, color: 'red', label: '(100\\,\\mathrm{s};\\ 450\\,\\mathrm{m})', at: 'nw' });
+  f.point([150, 225], { r: 5, color: 'red', label: '(150\\,\\mathrm{s};\\ 225\\,\\mathrm{m})', at: 'w', offset: 10 });
+  f.text([50, 225], '\\text{futár}', { anchor: 'nw', size: 14, color: 'red', offset: 6 });
+});
+</script>
+
+<div class="box example" data-title="Hány busszal találkozunk?">
+<p>Egy buszjáraton a két végállomás, A és B között a menetidő mindkét irányban $30$ perc. Mindkét végállomásról $10$ percenként indul busz (egész órakor, 10 perccel később stb.), a buszok egyenletesen haladnak. A 9:00-kor A-ból induló busz utasa hány szembejövő busszal találkozik útközben (a végállomásokat nem számítva)? Milyen időközönként?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p><strong>Grafikusan</strong> (9. ábra): a mi buszunk grafikonja (9:00, A) → (9:30, B). A B-ből induló buszok grafikonjai párhuzamos, lejtő egyenesek. Velünk azok a buszok találkoznak, amelyek 9:00 és 9:30 között úton vannak, vagyis 8:30 és 9:30 között indultak B-ből. A 8:30-as éppen 9:00-kor ér A-ba (a végállomáson találkozunk vele), a 9:30-as pedig akkor indul, amikor mi B-be érünk. Útközben tehát a <strong>8:40, 8:50, 9:00, 9:10 és 9:20</strong>-kor induló buszokkal találkozunk: ez <strong>5 busz</strong>.</p>
+<p><strong>Algebrailag:</strong> mérjük a helyet az út hosszának arányában ($A = 0$, $B = 1$), az időt percben 9:00-tól. A mi buszunk: $x = t/30$. A $\tau$ perckor (9:00-hoz képest) B-ből induló busz: $x = 1 - (t - \tau)/30$. Egyenlővé téve: $2t = 30 + \tau$, azaz $t = 15 + \tau/2$. A $\tau = -20, -10, 0, 10, 20$ értékekre $t = 5, 10, 15, 20, 25$ perc: <strong>ötpercenként</strong> találkozunk egy busszal, pedig $10$ percenként indulnak! Ennek oka, hogy közben mi is a következő busz elé megyünk.</p>
+</details>
+</div>
+
+<figure class="fig" id="f-busz"><figcaption>9. ábra. A 9:00-kor A-ból induló busz (kék) és a B-ből induló buszok (szürke) hely–idő grafikonja. A piros pontok az útközbeni találkozások (ötpercenként), az üres körök a végállomásokon történő találkozások.</figcaption></figure>
+<script>
+Fig.make('#f-busz', { x: [-47, 57], y: [-0.27, 1.2], width: 560, height: 290 }, f => {
+  const lbl = m => { const h = m < 0 ? 8 : 9, mm = ((m % 60) + 60) % 60; return h + '{:}' + String(mm).padStart(2, '0'); };
+  f.axes({ origin: [-40, 0], xticks: [-30, -20, -10, 0, 10, 20, 30, 40], yticks: [1], grid: [10, 1], xrange: [-40, 54], yrange: [-0.02, 1.12],
+           xtickFormat: v => lbl(v), ytickFormat: () => '\\text{B}', originLabel: false, xlabel: '\\text{idő}', xlabelAt: 'nw' });
+  f.text([-40, 0], '\\text{A}', { anchor: 'w', offset: 9 });
+  f.text([-40, 0], '8{:}20', { anchor: 's', size: 13, offset: 9 });
+  f.clip({ rect: [[-40, -0.02], 92, 1.06] }, () => {
+    for (let tau = -50; tau <= 40; tau += 10) f.line([tau, 1], [tau + 30, 0], { color: 'gray', width: 1.6 });
+  });
+  f.line([0, 0], [30, 1], { color: 'blue', width: 3 });
+  for (const tau of [-20, -10, 0, 10, 20]) { const t = 15 + tau / 2; f.point([t, t / 30], { r: 5, color: 'red' }); }
+  f.point([0, 0], { r: 5, hollow: true, color: 'red' });
+  f.point([30, 1], { r: 5, hollow: true, color: 'red' });
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li>Egyenes menti mozgásnál felveszünk egy <strong>origót</strong>, egy <strong>pozitív irányt</strong> és egy egységet. A <strong>helykoordináta</strong> ($x$) az origótól mért, előjeles távolság.</li>
+  <li>Az <strong>elmozdulás</strong> $\Delta x = x_2 - x_1$ (későbbi mínusz korábbi), előjeles. A <strong>megtett út</strong> ($s$) a bejárt szakaszok hosszának összege, mindig $s \ge \abs{\Delta x}$; egyenlőség akkor áll fenn, ha a test nem fordul vissza.</li>
+  <li>Az <strong>előjeles sebesség</strong> $v = \Delta x/\Delta t$: előjele az irány, $\abs{v}$ a sebesség nagysága.</li>
+</ul>
+<table>
+<tr><th>mennyiség</th><th>képlet</th></tr>
+<tr><td>elmozdulás</td><td>$\Delta x = x_2 - x_1$</td></tr>
+<tr><td>sebesség</td><td>$v = \dfrac{x_2 - x_1}{t_2 - t_1}$</td></tr>
+<tr><td>hely–idő függvény</td><td>$x(t) = x_0 + v\cdot t$</td></tr>
+<tr><td>elmozdulás $t$ idő alatt</td><td>$\Delta x = v\cdot t$</td></tr>
+<tr><td>találkozás</td><td>$x_A(t) = x_B(t)$</td></tr>
+</table>
+<ul>
+  <li>A <strong>hely–idő grafikon</strong> egyenletes mozgásnál egyenes: <strong>meredeksége a sebesség</strong>, tengelymetszete a kezdőhely. Lejtő egyenes: negatív sebesség.</li>
+  <li>A <strong>sebesség–idő grafikon</strong> alatti <strong>előjeles terület az elmozdulás</strong> (a tengely alatti rész negatív); előjel nélkül összeadva a megtett utat kapjuk.</li>
+  <li>Két test találkozását a hely–idő függvények egyenlővé tételével (algebrailag) vagy a grafikonok metszéspontjával (grafikusan) kapjuk meg – közös origóval, iránnyal és időméréssel.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="Igaz vagy hamis?">
+  <p>Döntsd el, melyik állítás igaz!</p>
+  <p>a) Az elmozdulás lehet negatív. b) A megtett út lehet kisebb, mint az elmozdulás nagysága. c) A $v = -5\unit{m/s}$ sebességű test lassabban halad, mint a $v = 3\unit{m/s}$ sebességű. d) Ha a test visszaér a kiindulási helyére, az elmozdulása nulla. e) Ha a test helykoordinátája negatív, a sebessége is negatív.</p>
+  <details class="hint"><p>Az előjel irányt jelent. Gondolj Bence sétájára és a két kerékpárosra.</p></details>
+  <details class="solution"><p>a) <strong>Igaz</strong>, ha a test végül a negatív irányban van a kiindulási helyéhez képest. b) <strong>Hamis</strong>: mindig $s \ge \abs{\Delta x}$. c) <strong>Hamis</strong>: a $-5\unit{m/s}$-os test gyorsabb ($5 \gt 3$), csak ellenkező irányba halad. d) <strong>Igaz</strong>: $x_2 = x_1$, így $\Delta x = 0$ (az út viszont nem nulla). e) <strong>Hamis</strong>: Anna az $x = -200\unit{m}$-ről indult, a sebessége mégis $+8\unit{m/s}$ volt. A hely előjele azt mutatja, hol van a test, a sebességé azt, merre megy.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Futóedzés">
+  <p>Egy futó egy egyenes pálya rajtvonalától $100\unit{m}$-t sprintel, majd megfordul, és $60\unit{m}$-t visszakocog. Az origó a rajtvonal, a pozitív irány a sprint iránya. Hol áll meg a futó? Mekkora az elmozdulása és a megtett útja?</p>
+  <div class="check" data-answer="40" data-tol="0.5" data-unit="\mathrm{m}" data-label="a)\ x ="></div>
+  <div class="check" data-answer="40" data-tol="0.5" data-unit="\mathrm{m}" data-label="b)\ \Delta x ="></div>
+  <div class="check" data-answer="160" data-tol="0.5" data-unit="\mathrm{m}" data-label="c)\ s ="></div>
+  <details class="hint"><p>Szakaszonként: $+100\unit{m}$, majd $-60\unit{m}$.</p></details>
+  <details class="solution"><p>A végső hely $x = 0 + 100 - 60 = 40\unit{m}$. Az elmozdulás $\Delta x = 40\unit{m} - 0 = 40\unit{m}$. Az út $s = 100 + 60 = 160\unit{m}$. Az út négyszer akkora, mint az elmozdulás, mert a futó visszafordult.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="A lift">
+  <p>Egy házban az emeletek $3\unit{m}$-enként követik egymást. A koordináta-tengely függőleges, felfelé pozitív, az origó a földszint padlója. A lift a 4. emeletről lemegy a pinceszintre (a földszint alatti első szintre), majd felmegy a 6. emeletre. Mekkora az első út elmozdulása, a teljes elmozdulás és a teljes megtett út?</p>
+  <div class="check" data-answer="-15" data-tol="0.1" data-unit="\mathrm{m}" data-label="a)\ \Delta x_1 ="></div>
+  <div class="check" data-answer="6" data-tol="0.1" data-unit="\mathrm{m}" data-label="b)\ \Delta x ="></div>
+  <div class="check" data-answer="36" data-tol="0.1" data-unit="\mathrm{m}" data-label="c)\ s ="></div>
+  <details class="hint"><p>A helykoordináták: 4. emelet $12\unit{m}$, pince $-3\unit{m}$, 6. emelet $18\unit{m}$.</p></details>
+  <details class="solution"><p>$\Delta x_1 = -3 - 12 = -15\unit{m}$ (lefelé). A második út: $18 - (-3) = +21\unit{m}$. Teljes elmozdulás: $\Delta x = 18 - 12 = +6\unit{m}$ (ugyanez: $-15 + 21$). Út: $s = 15 + 21 = 36\unit{m}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Egy hely–idő függvény">
+  <p>Egy test hely–idő függvénye $x(t) = -12\unit{m} + 4\unit{\tfrac{m}{s}}\cdot t$. a) Mekkora a kezdőhelye és a sebessége, és merre halad? b) Mikor halad át az origón? c) Hol van a $t = 10\unit{s}$ pillanatban? d) Mekkora az elmozdulása a $t = 2\unit{s}$ és a $t = 5\unit{s}$ pillanat között?</p>
+  <div class="check" data-answer="3" data-tol="1%" data-unit="\mathrm{s}" data-label="b)\ t ="></div>
+  <div class="check" data-answer="28" data-tol="1%" data-unit="\mathrm{m}" data-label="c)\ x ="></div>
+  <div class="check" data-answer="12" data-tol="1%" data-unit="\mathrm{m}" data-label="d)\ \Delta x ="></div>
+  <details class="hint"><p>Vesd össze az $x(t) = x_0 + v\cdot t$ alakkal. Az elmozdulás $x(5\unit{s}) - x(2\unit{s})$.</p></details>
+  <details class="solution"><p>a) $x_0 = -12\unit{m}$, $v = +4\unit{m/s}$: a test az origó negatív oldaláról indul, és a pozitív irányba halad. b) $0 = -12 + 4t \Rightarrow t = 3\unit{s}$. c) $x(10) = -12 + 40 = 28\unit{m}$. d) $x(5) = 8\unit{m}$, $x(2) = -4\unit{m}$, így $\Delta x = 8 - (-4) = 12\unit{m}$. Ugyanez rövidebben: $\Delta x = v\cdot\Delta t = 4\cdot 3 = 12\unit{m}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Két fénykép">
+  <p>Egy egyenletesen mozgó kocsi a $t = 3\unit{s}$ pillanatban az $x = 18\unit{m}$-nél, a $t = 7\unit{s}$ pillanatban az $x = -2\unit{m}$-nél van. Mekkora a sebessége és a kezdőhelye? Mikor halad át az origón?</p>
+  <div class="check" data-answer="-5" data-tol="1%" data-unit="\mathrm{m/s}" data-label="v ="></div>
+  <div class="check" data-answer="33" data-tol="1%" data-unit="\mathrm{m}" data-label="x_0 ="></div>
+  <div class="check" data-answer="6.6" data-tol="1%" data-unit="\mathrm{s}" data-label="t ="></div>
+  <details class="hint"><p>A sebesség a két pontot összekötő egyenes meredeksége. A kezdőhelyet az egyik pontból „visszaszámolva” kapod.</p></details>
+  <details class="solution"><p>$v = \dfrac{-2 - 18}{7 - 3}\unit{m/s} = \dfrac{-20}{4}\unit{m/s} = -5\unit{m/s}$. $\;x_0 = x_1 - v\,t_1 = 18 - (-5)\cdot 3 = 33\unit{m}$, tehát $x(t) = 33 - 5t$. Origó: $33 - 5t = 0 \Rightarrow t = 6{,}6\unit{s}$ (valóban a két fénykép között, hiszen ott $x$ pozitívból negatívba vált).</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Terület a grafikonon">
+  <p>Egy test sebesség–idő grafikonját mutatja a 10. ábra. A test kezdőhelye $x_0 = -3\unit{m}$. Mekkora a $8\unit{s}$ alatti elmozdulása és megtett útja? Hol van a $t = 8\unit{s}$ pillanatban? Melyik pillanatban van a legmesszebb a pozitív irányban, és hol?</p>
+  <figure class="fig" id="f-gy-vt"><figcaption>10. ábra. A feladat sebesség–idő grafikonja.</figcaption></figure>
+  <script>
+  Fig.make('#f-gy-vt', { x: [-1.5, 10.6], y: [-8.4, 6.4], width: 460, height: 260 }, f => {
+    f.axes({ xticks: 1, yticks: 2, grid: [1, 1], xrange: [-0.3, 9.4], yrange: [-7, 5.3], xtickLabels: 'bottom',
+             xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: 'v\\,(\\mathrm{m/s})', ylabelAt: 'end' });
+    f.line([0, 4], [5, 4], { color: 'blue', width: 2.6 });
+    f.line([5, -6], [8, -6], { color: 'blue', width: 2.6 });
+    f.line([5, 4], [5, -6], { color: 'blue', width: 1, dash: '2 3' });
+  });
+  </script>
+  <div class="check" data-answer="2" data-tol="0.1" data-unit="\mathrm{m}" data-label="a)\ \Delta x ="></div>
+  <div class="check" data-answer="38" data-tol="0.1" data-unit="\mathrm{m}" data-label="b)\ s ="></div>
+  <div class="check" data-answer="-1" data-tol="0.1" data-unit="\mathrm{m}" data-label="c)\ x ="></div>
+  <div class="check" data-answer="17" data-tol="0.1" data-unit="\mathrm{m}" data-label="d)\ x_\text{max} ="></div>
+  <details class="hint"><p>Két téglalap: az egyik a tengely fölött, a másik alatta. A legnagyobb $x$ ott van, ahol a sebesség negatívvá válik.</p></details>
+  <details class="solution"><p>Területek: $4\unit{m/s}\cdot 5\unit{s} = +20\unit{m}$ és $(-6\unit{m/s})\cdot 3\unit{s} = -18\unit{m}$.</p>
+  <p>a) $\Delta x = 20 - 18 = 2\unit{m}$. b) $s = 20 + 18 = 38\unit{m}$. c) $x = x_0 + \Delta x = -3 + 2 = -1\unit{m}$. d) Az első $5\unit{s}$-ban a test a pozitív irányba halad, utána visszafordul, ezért a $t = 5\unit{s}$ pillanatban van a legmesszebb: $x_\text{max} = -3 + 20 = 17\unit{m}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Két grafikon">
+  <p>A 11. ábra két test, A és B hely–idő grafikonját mutatja. Olvasd le a sebességüket, írd fel a hely–idő függvényüket, és számítsd ki, mikor és hol találkoznak!</p>
+  <figure class="fig" id="f-gy-xt"><figcaption>11. ábra. Az A (zöld) és a B (kék) test hely–idő grafikonja. A rács függőleges vonalai $1\unit{s}$-onként, a vízszintesek $5\unit{m}$-enként követik egymást.</figcaption></figure>
+  <script>
+  Fig.make('#f-gy-xt', { x: [-1.6, 12.4], y: [-35, 54], width: 480, height: 330 }, f => {
+    f.axes({ xticks: 2, yticks: 10, grid: [1, 5], xrange: [-0.3, 10.8], yrange: [-27, 49], xtickLabels: 'bottom',
+             xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: 'x\\,(\\mathrm{m})', ylabelAt: 'end' });
+    f.plot(t => -20 + 5 * t, { domain: [0, 10], color: 'green', width: 2.6 });
+    f.plot(t => 40 - 2.5 * t, { domain: [0, 10], color: 'blue', width: 2.6 });
+    f.text([9.6, 28], '\\text{A}', { anchor: 'nw', color: 'green', offset: 8 });
+    f.text([10, 15], '\\text{B}', { anchor: 'n', color: 'blue', offset: 8 });
+  });
+  </script>
+  <div class="check" data-answer="5" data-tol="1%" data-unit="\mathrm{m/s}" data-label="v_A ="></div>
+  <div class="check" data-answer="-2.5" data-tol="1%" data-unit="\mathrm{m/s}" data-label="v_B ="></div>
+  <div class="check" data-answer="8" data-tol="1%" data-unit="\mathrm{s}" data-label="t ="></div>
+  <div class="check" data-answer="20" data-tol="1%" data-unit="\mathrm{m}" data-label="x ="></div>
+  <details class="hint"><p>Keress olyan pontokat a grafikonokon, ahol azok rácspontokon mennek át (pl. ahol a $t$ tengelyt metszik).</p></details>
+  <details class="solution"><p><strong>A:</strong> a $(0;\,-20\unit{m})$ és a $(4\unit{s};\,0)$ ponton megy át: $v_A = \dfrac{0 - (-20)}{4}\unit{m/s} = 5\unit{m/s}$, $\;x_A = -20 + 5t$.</p>
+  <p><strong>B:</strong> a $(0;\,40\unit{m})$ és a $(4\unit{s};\,30\unit{m})$ ponton megy át: $v_B = \dfrac{30 - 40}{4}\unit{m/s} = -2{,}5\unit{m/s}$, $\;x_B = 40 - 2{,}5t$.</p>
+  <p><strong>Találkozás:</strong> $-20 + 5t = 40 - 2{,}5t \Rightarrow 7{,}5t = 60 \Rightarrow t = 8\unit{s}$, és $x = -20 + 5\cdot 8 = 20\unit{m}$. A grafikonon a metszéspont valóban a $(8\unit{s};\,20\unit{m})$ rácspont.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Szembe haladó autók">
+  <p>Két autó egyszerre indul egymással szemben két, $45\unit{km}$-re lévő helységből: az egyik $72\unit{km/h}$, a másik $54\unit{km/h}$ sebességgel. Hány perc múlva találkoznak, és milyen messze az első autó kiindulási helyétől?</p>
+  <div class="check" data-answer="21.4" data-tol="1%" data-unit="\text{perc}" data-label="t ="></div>
+  <div class="check" data-answer="25.7" data-tol="1%" data-unit="\mathrm{km}" data-label="x ="></div>
+  <details class="hint"><p>Origó az első autó helyén, pozitív irány a második felé. A második autó sebessége ekkor $-54\unit{km/h}$.</p></details>
+  <details class="solution"><p>$x_1 = 72t$, $\;x_2 = 45 - 54t$ (km, h). Egyenlővé téve: $126t = 45$, $t = \dfrac{45}{126}\unit{h} \approx 0{,}357\unit{h} \approx 21{,}4$ perc. A hely: $x = 72\cdot 0{,}3571 \approx 25{,}7\unit{km}$ (a második autó $45 - 25{,}7 = 19{,}3\unit{km}$-t tett meg).</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Utolérés késéssel">
+  <p>Egy kerékpáros 8:00-kor indul el $18\unit{km/h}$ sebességgel. Ugyanonnan, ugyanabba az irányba 8:20-kor egy motoros indul $48\unit{km/h}$ sebességgel. Hány órakor és a kiindulási helytől milyen messze éri utol a kerékpárost? Rajzold is le a két hely–idő grafikont!</p>
+  <div class="check" data-answer="32" data-tol="1%" data-unit="\text{perc}" data-label="\text{8:00 után}"></div>
+  <div class="check" data-answer="9.6" data-tol="1%" data-unit="\mathrm{km}" data-label="x ="></div>
+  <details class="hint"><p>Az időt 8:00-tól mérd. A motoros $t = 1/3\unit{h}$-kor indul, így $x_M = 48\,(t - 1/3)$.</p></details>
+  <details class="solution"><p>$x_K = 18t$, $\;x_M = 48\,(t - \tfrac13) = 48t - 16$ (km, h; $t \ge \tfrac13$). Egyenlővé téve: $18t = 48t - 16 \Rightarrow 30t = 16 \Rightarrow t = 0{,}5\overline{3}\unit{h} = 32$ perc. Tehát 8:32-kor éri utol, $x = 18\cdot\tfrac{16}{30} = 9{,}6\unit{km}$-re. A grafikonon a kerékpáros egyenese az origóból indul, a motorosé a $t = 20$ percnél a $t$ tengelyről, meredekebben, és $32$ percnél metszik egymást.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Versenyfeladat: a kutya két barát között">
+  <p>Két barát egy egyenes úton, egymástól $3\unit{km}$-re egyszerre elindul egymás felé, $4\unit{km/h}$, illetve $5\unit{km/h}$ sebességgel. Az első barát kutyája $12\unit{km/h}$-val előreszalad a második baráthoz, ott megfordul, visszaszalad a gazdájához, és így tovább, amíg a két barát össze nem találkozik. (A megfordulás pillanatszerű.) Mekkora utat tesz meg a kutya, és mekkora az elmozdulása?</p>
+  <div class="check" data-answer="4" data-tol="1%" data-unit="\mathrm{km}" data-label="s ="></div>
+  <div class="check" data-answer="1.333" data-tol="1%" data-unit="\mathrm{km}" data-label="\Delta x ="></div>
+  <details class="hint"><p>Ne a kutya egyes szakaszait számold! Mennyi ideig fut összesen? És hol van, amikor a barátok találkoznak?</p></details>
+  <details class="solution"><p>A barátok találkozása: origó az első barát kiindulási helyén, $4t = 3 - 5t \Rightarrow t = \tfrac13\unit{h}$, a helye $x = 4\cdot\tfrac13 = \tfrac43\unit{km}$.</p>
+  <p>A kutya végig $12\unit{km/h}$ nagyságú sebességgel fut, $\tfrac13\unit{h}$-ig, tehát az útja $s = 12\cdot\tfrac13 = 4\unit{km}$ – a végtelen sok oda-vissza szakaszt nem kell összeadni.</p>
+  <p>Az elmozdulás csak a kezdő- és végponttól függ: a kutya a gazdájától indult ($x = 0$), és a végén a találkozásnál van ($x = \tfrac43\unit{km}$), így $\Delta x = \tfrac43\unit{km} \approx 1{,}33\unit{km}$. Az út háromszor akkora, mint az elmozdulás.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Versenyfeladat: négy és kilenc óra">
+  <p>Két gyalogos egyszerre indul el egymással szemben A-ból, illetve B-ből, mindketten egyenletesen haladnak. Találkozásuk után az első $4$ óra múlva ér B-be, a második $9$ óra múlva ér A-ba. Mennyi idő telt el az indulástól a találkozásig? Hányszor gyorsabb az első gyalogos a másodiknál?</p>
+  <div class="check" data-answer="6" data-tol="1%" data-unit="\mathrm{h}" data-label="t ="></div>
+  <div class="check" data-answer="1.5" data-tol="1%" data-unit="" data-label="v_1/v_2 ="></div>
+  <details class="hint"><p>Jelöld $t$-vel a találkozásig eltelt időt, $v_1$-gyel és $v_2$-vel a sebességek nagyságát. A találkozás helye és B közötti szakaszt az első gyalogos a találkozás után teszi meg, a második pedig előtte.</p></details>
+  <details class="solution"><p>Legyen a találkozási pont T. A T és B közötti szakaszt a második gyalogos $t$ idő alatt tette meg, az első $4$ óra alatt: $v_2\,t = v_1\cdot 4$. A T és A közötti szakaszt az első $t$ idő alatt, a második $9$ óra alatt tette meg: $v_1\,t = v_2\cdot 9$.</p>
+  <p>A két egyenletet összeszorozva: $v_1 v_2\,t^2 = 36\,v_1 v_2$, azaz $t^2 = 36$, és mivel $t \gt 0$: $t = 6\unit{h}$.</p>
+  <p>A második egyenletből $\dfrac{v_1}{v_2} = \dfrac{9}{t} = \dfrac{9}{6} = 1{,}5$. Ellenőrzés az elsővel: $\dfrac{v_1}{v_2} = \dfrac{t}{4} = 1{,}5$. ✓ (Például $v_1 = 6\unit{km/h}$, $v_2 = 4\unit{km/h}$ esetén a távolság $6\cdot 6 + 4\cdot 6 = 60\unit{km}$, és valóban $24\unit{km}$-t $4$ óra, $36\unit{km}$-t $9$ óra alatt tesznek meg.)</p></details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

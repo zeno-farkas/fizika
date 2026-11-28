@@ -35,7 +35,7 @@ window.HT = {
   zoom41(f, o) {
     const { r, p4, k, S, pmax } = o, [x0, y0, x1, y1] = o.box;
     const Va = 0.7 * r, Vb = 1.2 * r;
-    const ox = x0 + 0.9 * (o.u || 1), oy = y0 + 0.45 * (o.u || 1), w = x1 - ox - 0.25 * (o.u || 1), h = y1 - oy - 0.6 * (o.u || 1);
+    const ox = x0 + 0.9 * (o.u || 1), oy = y0 + Math.max(0.45 * (o.u || 1), f.u(26)), w = x1 - ox - 0.25 * (o.u || 1), h = y1 - oy - 0.6 * (o.u || 1);
     const X = V => ox + (V - Va) / (Vb - Va) * w, Y = p => oy + p / pmax * h;
     // a nagyított tartomány a fő ábrán, és az összekötő vonalak
     f.rect([Va, 0], Vb - Va, pmax / S, { color: 'muted', dash: '3 3', width: 1.1 });
@@ -161,15 +161,16 @@ Fig.make('#f-carnot', { x: [-1.0, 11.0], y: [-0.85, 7.1], width: 600,
   const adi = (a, b, Ta) => { const pa = nR * Ta / a; const o = []; for (let i = 0; i <= 60; i++) { const V = a * Math.pow(b / a, i / 60); o.push([V, pa * Math.pow(a / V, k) / S]); } return o; };
   const s12 = iso(Tm, V1, V2), s23 = adi(V2, V3, Tm), s34 = iso(Th, V3, V4), s41 = adi(V4, V1, Th);
   f.polygon([...s12, ...s23, ...s34, ...s41], { fill: 'yellow', fillOpacity: 0.35, color: 'none' });
-  f.axes({ xticks: 1, xrange: [0, 9.2], yrange: [0, 6.5], xlabel: 'V\\,(\\mathrm{dm^3})', ylabel: 'p\\,(\\mathrm{kPa})' });
+  f.axes({ xticks: 1, xrange: [0, 9.2], yrange: [0, 6.5], ylabel: 'p\\,(\\mathrm{kPa})' });
   HT.yTicks(f, [20, 40, 60, 80, 100], v => v / S, 0);
-  f.plot(V => P(Tm, V), { domain: [0.9, 9.0], color: 'red', dash: '5 5', width: 1.2, opacity: 0.6 });
-  f.plot(V => P(Th, V), { domain: [0.9, 9.0], color: 'blue', dash: '5 5', width: 1.2, opacity: 0.6 });
+  f.plot(V => P(Tm, V), { domain: [0.9, 8.0], color: 'red', dash: '5 5', width: 1.2, opacity: 0.6 });
+  f.plot(V => P(Th, V), { domain: [0.9, 7.6], color: 'blue', dash: '5 5', width: 1.2, opacity: 0.6 });
   f.polyline(s12, { color: 'red', width: 3 }); f.polyline(s34, { color: 'blue', width: 3 });
   f.polyline(s23, { color: 'green', width: 3 }); f.polyline(s41, { color: 'green', width: 3 });
   HT.midArrow(f, s12, 'red'); HT.midArrow(f, s23, 'green'); HT.midArrow(f, s34, 'blue'); HT.midArrow(f, s41, 'green');
   f.point(s12[0], { label: '1', at: 'sw' }); f.point(s23[0], { label: '2', at: 'ne' });
-  f.point(s34[0], { label: '3', at: 'ne' }); f.point(s41[0], { label: '4', at: 'sw' });
+  f.point(s34[0], { label: '3', at: 'sw' }); f.point(s41[0], { label: '4', at: 'sw' });
+  f.text([9.2, 0], 'V\\,(\\mathrm{dm^3})', { anchor: 'nw', offset: 8, bg: true });
   const Qm = nR * Tm * Math.log(V2 / V1), Qh = nR * Th * Math.log(V2 / V1), W = Qm - Qh;
   f.text([9.2, 6.3], 'Q_m = nRT_m\\ln(V_2/V_1) = ' + HT.num(Qm, 1) + '\\unit{J}', { anchor: 'w' });
   f.text([9.2, 5.65], 'Q_h = ' + HT.num(Qh, 1) + '\\unit{J},\\quad W\' = ' + HT.num(W, 1) + '\\unit{J}', { anchor: 'w' });
@@ -179,15 +180,16 @@ Fig.make('#f-carnot', { x: [-1.0, 11.0], y: [-0.85, 7.1], width: 600,
 </script>
 
 <h3>Energiamérleg lépésenként</h3>
-<p>Az <a href="L3-hotan-01-idealis-gaz-folyamatok.html">előző leckéből</a> felhasználjuk, hogy az ideális gáz belső energiája $E = nC_VT$, hogy izoterm tágulásnál a gáz munkája $W' = nRT\ln(V_\text{vég}/V_\text{kezdő})$, és hogy adiabatán $TV^{\kappa-1} = \text{állandó}$. Adiabatikus lépésben $Q = 0$, így $\Delta E = W = -W'$, azaz a gáz munkája a belső energia csökkenése.</p>
-<table>
-<thead><tr><th>lépés</th><th>$Q$ (felvett hő)</th><th>$W'$ (a gáz munkája)</th><th>$\Delta E$</th></tr></thead>
+<p>Az <a href="L3-hotan-01-idealis-gaz-folyamatok.html">előző leckéből</a> felhasználjuk, hogy az ideális gáz belső energiája $E = nC_VT$, hogy izoterm tágulásnál a gáz munkája $W' = nRT\ln(V_\text{vég}/V_\text{kezdő})$, és hogy adiabatán $TV^{\kappa-1} = \text{állandó}$. Adiabatikus lépésben $Q = 0$, így $\Delta E = W = -W'$, azaz a gáz munkája a belső energia csökkenése. A táblázatban $Q$ a gáz által felvett hő, $W'$ a gáz munkája, $\Delta T = T_m - T_h$, továbbá</p>
+$$Q_m = nRT_m\ln\frac{V_2}{V_1}, \qquad Q_h = nRT_h\ln\frac{V_3}{V_4}.$$
+<table class="compact">
+<thead><tr><th>lépés</th><th>$Q$</th><th>$W'$</th><th>$\Delta E$</th></tr></thead>
 <tbody>
-<tr><td>$1\to2$ izoterm, $T_m$</td><td>$+Q_m = nRT_m\ln\dfrac{V_2}{V_1}$</td><td>$+Q_m$</td><td>$0$</td></tr>
-<tr><td>$2\to3$ adiabatikus</td><td>$0$</td><td>$+nC_V(T_m-T_h)$</td><td>$-nC_V(T_m-T_h)$</td></tr>
-<tr><td>$3\to4$ izoterm, $T_h$</td><td>$-Q_h = -nRT_h\ln\dfrac{V_3}{V_4}$</td><td>$-Q_h$</td><td>$0$</td></tr>
-<tr><td>$4\to1$ adiabatikus</td><td>$0$</td><td>$-nC_V(T_m-T_h)$</td><td>$+nC_V(T_m-T_h)$</td></tr>
-<tr><td><strong>összesen</strong></td><td>$Q_m - Q_h$</td><td>$W' = Q_m - Q_h$</td><td>$0$</td></tr>
+<tr><td>$1\to2$ izoterm, $T_m$</td><td>$+Q_m$</td><td>$+Q_m$</td><td>$0$</td></tr>
+<tr><td>$2\to3$ adiabatikus</td><td>$0$</td><td>$+nC_V\Delta T$</td><td>$-nC_V\Delta T$</td></tr>
+<tr><td>$3\to4$ izoterm, $T_h$</td><td>$-Q_h$</td><td>$-Q_h$</td><td>$0$</td></tr>
+<tr><td>$4\to1$ adiabatikus</td><td>$0$</td><td>$-nC_V\Delta T$</td><td>$+nC_V\Delta T$</td></tr>
+<tr><td><strong>összesen</strong></td><td>$Q_m - Q_h$</td><td>$Q_m - Q_h$</td><td>$0$</td></tr>
 </tbody>
 </table>
 <p>A két adiabatikus lépés munkája <strong>kioltja egymást</strong>: ugyanannyi a hőmérséklet-változás, csak ellenkező irányú. A ciklus nettó munkája ezért $W' = Q_m - Q_h$. Ezt az I. főtétel bármely körfolyamatra megköveteli, hiszen egy teljes kör után $\Delta E = 0$.</p>
@@ -297,8 +299,9 @@ Fig.make('#f-hoszivattyu', { x: [-24.5, 18.5], y: [-2.2, 22.8], width: 600,
   HT.yTicks(f, [2, 4, 6, 8, 10, 12, 14, 16], v => v * K, -20);
   f.plot(t => K * eps(t), { domain: [-20, 10], color: 'red', width: 2.6 });
   f.plot(t => K * 0.5 * eps(t), { domain: [-20, 10], color: 'orange', width: 2.4, dash: '7 5' });
-  f.text([-12, K * eps(-12)], '\\text{ideális}', { anchor: 'n', color: 'red', size: 15, offset: 9 });
-  f.text([-12, K * 0.5 * eps(-12)], '\\text{valódi}', { anchor: 's', color: 'orange', size: 15, offset: 9 });
+  const lx = p.th < -4 ? 3 : -12;   // a feliratok ne essenek a csúszka függőleges vonalára
+  f.text([lx, K * eps(lx)], '\\text{ideális}', { anchor: 'n', color: 'red', size: 15, offset: 9 });
+  f.text([lx, K * 0.5 * eps(lx)], '\\text{valódi}', { anchor: 's', color: 'orange', size: 15, offset: 9 });
   const e = eps(p.th);
   f.line([p.th, 0], [p.th, K * e], { dash: '4 4', color: 'muted', width: 1.3 });
   f.point([p.th, K * e], { color: 'red', r: 5 }); f.point([p.th, K * 0.5 * e], { color: 'orange', r: 5 });
@@ -356,7 +359,7 @@ Fig.make('#f-szeletek', { x: [-0.7, 7.6], y: [-0.6, 5.95], width: 540,
   const adi = (c, A0, A1) => { const o = []; for (let i = 0; i <= 12; i++) { const A = A0 + (A1 - A0) * i / 12, v = Vof(c, A); o.push([v, A / v]); } return o; };
   f.axes({ xrange: [0, 7.3], yrange: [0, 5.3], xlabel: 'V', ylabel: 'p', originLabel: '0' });
   // halvány teljes adiabaták
-  for (const c of cs) f.plot(v => c / Math.pow(v, k), { domain: [Math.pow(c / 5.1, 1 / k), 7.2], color: 'green', width: 1, opacity: 0.3 });
+  for (const c of cs) f.plot(v => c / Math.pow(v, k), { domain: [Math.pow(c / 5.1, 1 / k), 6.4], color: 'green', width: 1, opacity: 0.3 });
   const cyc = [];
   for (let j = 0; j < n; j++) {
     const cm = (cs[j] + cs[j + 1]) / 2, X = cross(cm).map(q => q[0] * q[1]);
@@ -486,8 +489,8 @@ A gondolatkísérlet eredményét így két sorban is megkaphatjuk.</li>
 <h2>Entrópia és valószínűség</h2>
 <p>Miért nő az entrópia? A választ a részecskemodell adja. Ludwig Boltzmann (1877) szerint az entrópia azt méri, hogy hányféle mikroszkopikus módon valósulhat meg egy adott makroszkopikus állapot.</p>
 <p>Vegyünk egy két egyenlő félre osztott dobozt és benne 4 megkülönböztethető molekulát (a, b, c, d). Mindegyik molekula egymástól függetlenül, egyenlő eséllyel van a bal vagy a jobb oldalon, ezért $2^4 = 16$ egyenlően valószínű elrendezés (<em>mikroállapot</em>) van. A makroszkopikus állapotot (<em>makroállapotot</em>) csak az adja meg, hány molekula van balra:</p>
-<table>
-<thead><tr><th>balra lévő molekulák</th><th>elrendezések (a bal oldalon lévők)</th><th>mikroállapotok száma</th></tr></thead>
+<table class="compact">
+<thead><tr><th>balra</th><th>a bal oldalon lévők</th><th>mikroállapotok</th></tr></thead>
 <tbody>
 <tr><td>0</td><td>–</td><td>1</td></tr>
 <tr><td>1</td><td>a, b, c, d</td><td>4</td></tr>
@@ -511,7 +514,7 @@ Fig.make('#f-valoszinuseg', { x: [-1.7, 12.8], y: [-0.9, 6.95], width: 580,
     if (h * f.s > 0.4) f.rect([10 * k / N - 0.42 * w, 0], 0.84 * w, h, { fill: 'blue', fillOpacity: 0.45, color: N > 60 ? 'none' : 'blue', width: 1 });
   }
   f.axes({ xticks: 2.5, xrange: [-1.2, 11.3], yrange: [0, 6.2], origin: [-1.2, 0], originLabel: false, tickFormat: v => String(v / 10).replace('.', '{,}'),
-           xlabel: 'k/N', ylabel: '\\text{relatív valószínűség}' });
+           xlabel: 'k/N', xlabelAt: 'end', ylabel: '\\text{relatív valószínűség}' });
   const lg = -N * Math.log10(2), ex = Math.floor(lg), man = Math.pow(10, lg - ex);
   f.text([11.3, 6.0], 'P(\\text{mind balra}) = 2^{-' + N + '} \\approx ' + HT.num(man, 1) + '\\cdot 10^{' + ex + '}', { anchor: 'w' });
   f.text([11.3, 5.35], '\\text{mikroállapotok száma: } 2^{' + N + '}', { anchor: 'w', color: 'muted', size: 15 });
@@ -543,27 +546,28 @@ $$\begin{aligned} \eta_\text{Ottó} &amp;= 1 - \frac{Q_\text{le}}{Q_\text{fel}} 
 <p>(A harmadik lépésben a két adiabatát használtuk: $T_2 = T_1r^{\kappa-1}$ és $T_3 = T_4r^{\kappa-1}$, így $T_3 - T_2 = r^{\kappa-1}(T_4 - T_1)$.) Az ideális Ottó-motor hatásfoka tehát csak a kompresszióviszonytól függ. Nagyobb $r$ jobb hatásfokot ad. A benzinmotorban azonban $r$ nem lehet 10–12-nél sokkal nagyobb, mert különben a sűrítéskor felforrósodó benzin–levegő keverék idő előtt, magától meggyulladna (kopogás).</p>
 <figure class="fig" id="f-otto"><figcaption>9. ábra. Az ideális Ottó-körfolyamat. A $V$ tengelyen a legkisebb térfogat ($V_2$) egységében, a $p$ tengelyen a kezdeti $p_1$ nyomás egységében mérünk ($T_1 = 300\unit{K}$, a gáz az égés végén $T_3 = 2000\unit{K}$-es). Az alapbeállítás ($r = 9$) éppen a mellette álló kidolgozott példa. A hőleadó $4\to1$ szakasz a lépték miatt nagyon rövid, ezért a jobb oldali betét függőlegesen nagyítva mutatja. Változtasd a kompresszióviszonyt!</figcaption></figure>
 <script>
-Fig.make('#f-otto', { x: [-1.6, 15.0], y: [-0.9, 9.5], width: 600,
+Fig.make('#f-otto', { x: [-1.6, 15.6], y: [-0.9, 9.5], width: 600,
   params: { r: { min: 4, max: 12, value: 9, step: 0.5, label: 'r = V_1/V_2' } } }, (f, p) => {
   const S = 10, k = 1.4, r = p.r, T1 = 300, T2 = T1 * Math.pow(r, k - 1), T3 = 2000, T4 = T3 / Math.pow(r, k - 1);
   const p1 = 1, p2 = Math.pow(r, k), p3 = p2 * T3 / T2, p4 = p3 / Math.pow(r, k);
   const adi = (Va, pa, Vb) => { const o = []; for (let i = 0; i <= 60; i++) { const V = Va * Math.pow(Vb / Va, i / 60); o.push([V, pa * Math.pow(Va / V, k) / S]); } return o; };
   const s12 = adi(r, p1, 1), s34 = adi(1, p3, r);
   f.polygon([...s12, ...s34], { fill: 'yellow', fillOpacity: 0.35, color: 'none' });
-  f.axes({ xticks: 2, xrange: [0, 13.4], yrange: [0, 8.6], xlabel: 'V/V_2', ylabel: 'p/p_1' });
+  f.axes({ xticks: [2, 4, 6, 8, 10, 12], xrange: [0, 15], yrange: [0, 8.6], xlabel: 'V/V_2', xlabelAt: 'sw', ylabel: 'p/p_1' });
   HT.yTicks(f, [10, 20, 30, 40, 50, 60, 70, 80], v => v / S, 0);
   f.polyline(s12, { color: 'green', width: 3 }); f.polyline(s34, { color: 'green', width: 3 });
   f.line([1, p2 / S], [1, p3 / S], { color: 'red', width: 3 }); f.line([r, p4 / S], [r, p1 / S], { color: 'blue', width: 3 });
   HT.midArrow(f, s12, 'green', 0.4); HT.midArrow(f, s34, 'green', 0.35);
   f.arrow([1, (p2 + 0.45 * (p3 - p2)) / S], [1, (p2 + 0.55 * (p3 - p2)) / S], { color: 'red', width: 2.4, head: 13 });
-  f.point([r, p1 / S], { r: 3, label: '1', at: 'e' }); f.point([r, p4 / S], { r: 3, label: '4', at: 'ne' });
-  f.point([1, p2 / S], { label: '2', at: 'w' }); f.point([1, p3 / S], { label: '3', at: 'ne' });
+  f.point([r, p1 / S], { r: 3 }); f.point([r, p4 / S], { r: 3 });
+  f.text([r, p1 / S], '1', { anchor: 'e', bg: true }); f.text([r, p4 / S], '4', { anchor: 'ne', bg: true });
+  f.point([1, p2 / S], { label: '2', at: 'w' }); f.point([1, p3 / S], { label: '3', at: 'e' });
   let pl = (p2 + p3) / 2; for (let q = 5; q < 80; q += 10) if (q > p2 + 2 && q < p3 - 2 && Math.abs(q - pl) < 5.01) { pl = q; break; }
   f.text([1, pl / S], 'Q_\\text{fel}', { anchor: 'w', color: 'red', offset: 4, size: 15 });
-  HT.zoom41(f, { r, p4, k, S, pmax: 4.5, box: [6.3, 1.9, 13.4, 5.75] });
-  f.text([13.4, 8.9], 'T_2 = ' + HT.num(T2, 0) + '\\unit{K},\\quad T_3 = ' + HT.num(T3, 0) + '\\unit{K},\\quad T_4 = ' + HT.num(T4, 0) + '\\unit{K}', { anchor: 'w', size: 15 });
-  f.text([13.4, 8.1], '\\eta_\\text{Ottó} = 1 - r^{-0{,}4} = ' + HT.num(100 * (1 - 1 / Math.pow(r, k - 1)), 1) + '\\,\\%', { anchor: 'w', color: 'green' });
-  f.text([13.4, 7.3], '\\eta_C(T_1, T_3) = 1 - T_1/T_3 = ' + HT.num(100 * (1 - T1 / T3), 1) + '\\,\\%', { anchor: 'w', color: 'muted', size: 15 });
+  HT.zoom41(f, { r, p4, k, S, pmax: 4.5, box: [6.6, 1.9, 14.4, 5.75] });
+  f.text([15.0, 8.9], 'T_2 = ' + HT.num(T2, 0) + '\\unit{K},\\quad T_3 = ' + HT.num(T3, 0) + '\\unit{K},\\quad T_4 = ' + HT.num(T4, 0) + '\\unit{K}', { anchor: 'w', size: 15 });
+  f.text([15.0, 8.1], '\\eta_\\text{Ottó} = 1 - r^{-0{,}4} = ' + HT.num(100 * (1 - 1 / Math.pow(r, k - 1)), 1) + '\\,\\%', { anchor: 'w', color: 'green' });
+  f.text([15.0, 7.3], '\\eta_C(T_1, T_3) = 1 - T_1/T_3 = ' + HT.num(100 * (1 - T1 / T3), 1) + '\\,\\%', { anchor: 'w', color: 'muted', size: 15 });
 });
 </script>
 
@@ -622,7 +626,7 @@ Fig.make('#f-osszetett', { x: [-1.4, 9.9], y: [-0.8, 6.35], width: 500 }, f => {
   f.polygon([[2, 100 / S], ...iso], { fill: 'yellow', fillOpacity: 0.35, color: 'none' });
   f.axes({ xticks: 1, xrange: [0, 7.9], yrange: [0, 5.7], xlabel: 'V\\,(\\mathrm{dm^3})', ylabel: 'p\\,(\\mathrm{kPa})' });
   HT.yTicks(f, [100, 200, 300], v => v / S, 0);
-  f.plot(V => 200 / V / S, { domain: [0.75, 7.6], color: 'muted', dash: '4 5', width: 1.2 });
+  f.plot(V => 200 / V / S, { domain: [0.75, 6.6], color: 'muted', dash: '4 5', width: 1.2 });
   f.text([6.2, 200 / 6.2 / S], 'T_1 = 300\\unit{K}', { anchor: 'n', color: 'muted', size: 13 });
   f.line([2, 100 / S], [2, 300 / S], { color: 'red', width: 3 });
   f.polyline(iso, { color: 'red', width: 3 });
@@ -636,11 +640,11 @@ Fig.make('#f-osszetett', { x: [-1.4, 9.9], y: [-0.8, 6.35], width: 500 }, f => {
 </script>
 <details class="solution"><summary>Megoldás</summary>
 <p>Az állapotok: $T_2 = 3T_1 = 900\unit{K}$ (izochor, a nyomás háromszorosára nő). Az izoterm szakaszon a nyomás harmadára csökken, így $V_3 = 6{,}0\unit{dm^3}$, és $T_3 = T_2 = 900\unit{K}$. Egyatomos gázra $E = \tfrac32 nRT = \tfrac32 pV$.</p>
-<table>
+<table class="compact">
 <thead><tr><th>szakasz</th><th>$W'$</th><th>$\Delta E$</th><th>$Q = \Delta E + W'$</th></tr></thead>
 <tbody>
 <tr><td>$1\to2$ izochor</td><td>$0$</td><td>$\tfrac32V_1(p_2-p_1) = 600\unit{J}$</td><td>$+600\unit{J}$</td></tr>
-<tr><td>$2\to3$ izoterm</td><td>$p_2V_2\ln3 = 600\cdot 1{,}0986 = 659{,}2\unit{J}$</td><td>$0$</td><td>$+659{,}2\unit{J}$</td></tr>
+<tr><td>$2\to3$ izoterm</td><td>$p_2V_2\ln3 = 659{,}2\unit{J}$</td><td>$0$</td><td>$+659{,}2\unit{J}$</td></tr>
 <tr><td>$3\to1$ izobár</td><td>$-p_1(V_3-V_1) = -400\unit{J}$</td><td>$\tfrac32p_1(V_1-V_3) = -600\unit{J}$</td><td>$-1000\unit{J}$</td></tr>
 </tbody>
 </table>
@@ -664,20 +668,20 @@ Fig.make('#f-osszetett', { x: [-1.4, 9.9], y: [-0.8, 6.35], width: 500 }, f => {
 
 <section>
 <h2>Összefoglalás</h2>
-<table>
+<table class="compact">
 <thead><tr><th>fogalom</th><th>összefüggés</th><th>megjegyzés</th></tr></thead>
 <tbody>
 <tr><td>reverzibilis folyamat</td><td>visszafelé is lefuttatható, nyom nélkül</td><td>kvázisztatikus, súrlódásmentes, hőcsere csak egyenlő hőmérsékletek között</td></tr>
 <tr><td>Carnot-ciklus</td><td>2 izoterma + 2 adiabata; $\dfrac{Q_m}{T_m} = \dfrac{Q_h}{T_h}$</td><td>az adiabaták miatt $V_2/V_1 = V_3/V_4$</td></tr>
 <tr><td>Carnot-hatásfok</td><td>$\eta_C = 1 - \dfrac{T_h}{T_m}$</td><td>felső korlát minden hőerőgépre (Carnot tétele)</td></tr>
 <tr><td>ideális hűtőgép</td><td>$\varepsilon_\text{hűtő} = \dfrac{T_h}{T_m - T_h}$</td><td>$Q_h/W$</td></tr>
-<tr><td>ideális hőszivattyú</td><td>$\varepsilon_\text{fűtő} = \dfrac{T_m}{T_m - T_h} = \dfrac1{\eta_C}$</td><td>$Q_m/W$, mindig $\gt 1$</td></tr>
+<tr><td>ideális hőszivattyú</td><td>$\varepsilon_\text{fűtő} = \dfrac{T_m}{T_m - T_h} = \dfrac1{\eta_C}$</td><td>$Q_m/W$, mindig nagyobb 1-nél</td></tr>
 <tr><td>Ottó-ciklus</td><td>$\eta = 1 - r^{1-\kappa}$</td><td>2 adiabata + 2 izochor</td></tr>
 <tr><td>dízel-ciklus</td><td>$\eta = 1 - \dfrac{T_4 - T_1}{\kappa(T_3 - T_2)}$</td><td>izobár hőfelvétel, nagyobb $r$</td></tr>
 <tr><td>entrópiaváltozás</td><td>$\Delta S = \dfrac{Q}{T}$, ill. $\sum\dfrac{Q_i}{T_i}$ (reverzibilisen)</td><td>állapotjelző, $\mathrm{J/K}$</td></tr>
 <tr><td>nevezetes esetek</td><td>izoterm: $nR\ln\dfrac{V_2}{V_1}$; melegítés: $cm\ln\dfrac{T_2}{T_1}$; adiabata: $0$</td><td>irreverzibilisnél reverzibilis helyettesítő úton</td></tr>
 <tr><td>II. főtétel</td><td>$\Delta S_\text{elszigetelt} \ge 0$</td><td>egyenlőség csak reverzibilis folyamatban</td></tr>
-<tr><td>valószínűségi kép</td><td>több mikroállapot ↔ nagyobb entrópia</td><td>Boltzmann: $S = k\ln\Omega$</td></tr>
+<tr><td>valószínűségi kép</td><td>több mikroállapot ↔ nagyobb entrópia</td><td>$S = k\ln\Omega$ (Boltzmann)</td></tr>
 </tbody>
 </table>
 </section>

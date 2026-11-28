@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radián és szögfüggvények az egységkörön</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+</head>
+<body data-lesson="L2-mat-07-radian-egysegkor">
+<article class="lesson">
+
+<script>
+// közös segédfüggvény: π/2 egész számú többszöröse TeX-ben (k = 3 → 3π/2)
+function piTex(k) {
+  if (k === 0) return '0';
+  const s = k < 0 ? '{-}' : '', n = Math.abs(k);
+  if (n % 2 === 0) { const m = n / 2; return s + (m === 1 ? '' : m) + '\\pi'; }
+  return s + '\\tfrac{' + (n === 1 ? '' : n) + '\\pi}{2}';
+}
+</script>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miért nem elég a fok?</h2>
+<p>Egy kerékpár kereke $35\unit{cm}$ sugarú. Mennyit gurul előre a kerékpár, amíg a kerék $100^\circ$-ot fordul? A gördülő kerék annyit halad, amekkora íven a kerület a talajhoz ér. A teljes kerület $2\pi r$, ennek $100/360$-ad része:
+$$s = 2\pi\cdot 35\unit{cm}\cdot\frac{100^\circ}{360^\circ} \approx 61\unit{cm}.$$
+A számolás jó, de ott van benne egy kényelmetlen $\frac{2\pi}{360^\circ}$ szorzó. A fizikában ilyen kérdés minduntalan előkerül: forgó kerék, körpályán mozgó test, inga, rezgés, váltakozó áram. Minden képletbe bekerülne ez a szorzó.</p>
+<p>A szorzó oka, hogy a fok önkényes egység. A kört az ókori babilóniaiak osztották 360 részre, mert a 360 sok számmal osztható. A természet erről semmit sem tud. Ebben a leckében egy természetesebb szögmértéket vezetünk be, a <strong>radiánt</strong>. Ezzel az ívhossz képlete a lehető legegyszerűbb lesz. Utána a szinuszt és a koszinuszt, amelyeket eddig csak <a href="L2-mat-05-derekszogu-trigonometria.html">hegyesszögekre</a> ismertünk, <em>tetszőleges</em> szögre kiterjesztjük. Végül megnézzük, hogyan írja le a szinuszfüggvény a <a href="../L1/L1-rezg-01-rezges-hang.html">rezgéseket</a>.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A radián: a szöget ívhosszal mérjük</h2>
+<p>Rajzoljunk egy szög csúcsa köré különböző sugarú köröket! A szög szárai mindegyikből egy-egy ívet vágnak ki. Kétszer akkora sugárhoz kétszer akkora ív tartozik: a nagyobb ábra a kisebbnek a nagyítása, és <a href="L2-mat-04-geometria-hasonlosag-testek.html">nagyításnál</a> minden hossz ugyanannyiszorosára nő. Az $i$ ívhossz tehát egyenesen arányos az $r$ sugárral, az $i/r$ hányados pedig csak a szögtől függ (1. ábra). Ezt a hányadost választjuk a szög mértékének.</p>
+
+<figure class="fig" id="f-radian"><figcaption>1. ábra. Ugyanaz a $\varphi$ szög $r_1 = 1\unit{cm}$, $r_2 = 2\unit{cm}$ és $r_3 = 3\unit{cm}$ sugarú köríveket vág ki. Az ívhosszak a sugárral arányosak, az $i/r$ arány mindhárom körre ugyanaz: ez a szög radiánban. Változtasd a szöget!</figcaption></figure>
+<script>
+Fig.make('#f-radian', { x: [-3.7, 9.4], y: [-3.6, 3.6], width: 560,
+  params: { p: { min: 0.3, max: 6.2, value: 1, step: 0.1, label: '\\varphi',
+    format: v => Fig.huText(v, 1) + ' rad ≈ ' + Fig.huText(v * 180 / Math.PI, 0) + '°' } } }, (f, P) => {
+  const V = Fig.V, deg = P.p * 180 / Math.PI, cols = ['blue', 'green', 'red'];
+  for (let r = 1; r <= 3; r++) f.circle([0, 0], r, { color: 'muted', width: 1, dash: '3 4' });
+  f.line([0, 0], [3.4, 0], { width: 1.8 });
+  f.line([0, 0], V.polar(3.4, deg), { width: 1.8 });
+  for (let r = 1; r <= 3; r++) {
+    f.arc([0, 0], r, 0, deg, { color: cols[r - 1], width: 3.4 });
+    f.point(V.polar(r, deg), { r: 3, color: cols[r - 1] });
+  }
+  f.point([0, 0], { r: 3 });
+  if (P.p > 0.75) f.text(V.polar(0.55, deg / 2), '\\varphi', { anchor: 'c', size: 14 });
+  const x0 = 4.2;
+  for (let r = 1; r <= 3; r++)
+    f.text([x0, 2.4 - 1.05 * (r - 1)], 'i_' + r + ' = ' + Fig.hu(r * P.p, 2) + '\\,\\mathrm{cm}', { anchor: 'e', offset: 0, color: cols[r - 1], size: 15 });
+  f.text([x0, -1.0], '\\dfrac{i_1}{r_1} = \\dfrac{i_2}{r_2} = \\dfrac{i_3}{r_3}', { anchor: 'e', offset: 0, size: 15 });
+  f.text([x0, -2.35], '= ' + Fig.hu(P.p, 1), { anchor: 'e', offset: 0, size: 15 });
+});
+</script>
+
+<div class="box def" data-title="Radián (ívmérték)">
+<p>Egy szög <strong>radiánban mért nagysága</strong> a szög csúcsa köré rajzolt kör szárak közé eső ívének és a kör sugarának hányadosa:
+$$\varphi = \frac{i}{r}.$$
+Jele $\mathrm{rad}$. Két hosszúság hányadosa, ezért valójában mértékegység nélküli szám ($\mathrm{m/m} = 1$); a „rad” csak azt jelzi, hogy a számot szögnek szánjuk. Az <strong>$1\unit{rad}$</strong> szöghöz olyan ív tartozik, amely éppen olyan hosszú, mint a sugár.</p>
+<p>A név a latin <em>radius</em> (sugár) szóból ered: a szöget „sugárnyi ívekben” mérjük.</p>
+</div>
+
+<p>A teljes körhöz a teljes <a href="../L1/L1-mat-04-sikidomok-testek.html">kerület</a> tartozik: $i = 2\pi r$. A teljes szög tehát $\dfrac{2\pi r}{r} = 2\pi \approx 6{,}28$ radián. A sugár hosszúságú ív hatszor és még egy kicsit „fér rá” a körre (2. ábra). Ugyanezt a gondolatot a <a href="L2-mat-04-geometria-hasonlosag-testek.html">térszögnél</a> is láttuk: ott a gömbfelület darabját osztottuk $r^2$-tel, és a teljes tér $4\pi$ szteradián lett.</p>
+
+<figure class="fig" id="f-egyrad"><figcaption>2. ábra. Az $1$ radiános szöghöz tartozó ív (piros) ugyanolyan hosszú, mint a sugár. Az ív hosszát körbe­mérve a jelek $1, 2, \ldots, 6$ radiánnál vannak; a teljes kör $2\pi \approx 6{,}28$ radián, ezért a 6-os jel után még egy $0{,}28$ radiános darab marad.</figcaption></figure>
+<script>
+Fig.make('#f-egyrad', { x: [-4.3, 4.3], y: [-4.0, 4.0], width: 380 }, f => {
+  const V = Fig.V, R = 3, d1 = 180 / Math.PI;
+  f.circle([0, 0], R, { width: 1.6 });
+  f.arc([0, 0], R, 0, d1, { color: 'red', width: 4.5 });
+  for (let k = 1; k <= 6; k++) {
+    const a = k * d1;
+    f.line(V.polar(R - 0.18, a), V.polar(R + 0.18, a), { width: 1.8 });
+    f.text(V.polar(R + 0.5, a), String(k), { anchor: 'c', size: 14 });
+  }
+  f.line([0, 0], [R, 0], { width: 2.2 });
+  f.line([0, 0], V.polar(R, d1), { width: 2.2 });
+  f.text([R / 2, 0], 'r', { anchor: 's', offset: 6 });
+  f.text(V.polar(R / 2, d1), 'r', { anchor: V.polar(1, d1 + 90), offset: 6 });
+  f.text(V.polar(R + 0.95, d1 / 2), 'i = r', { anchor: 'c', color: 'red', size: 15 });
+  f.angle([0, 0], [1, 0], V.polar(1, d1), { r: 0.6, label: '1\\,\\mathrm{rad}', labelR: 1.3, labelSize: 14 });
+  f.point([0, 0], { r: 3 });
+});
+</script>
+
+<p>A definíciót átrendezve a fizika egyik leggyakrabban használt geometriai képletét kapjuk:</p>
+<div class="box law" data-title="Ívhossz">
+$$i = r\cdot\varphi \qquad (\varphi\ \text{radiánban!})$$
+<p>Az $r$ sugarú körön a $\varphi$ középponti szöghöz tartozó ív hossza a sugár és a radiánban mért szög szorzata. Fokban mért szöggel ez a képlet <strong>nem</strong> érvényes.</p>
+</div>
+<p>A bevezető kérdés radiánnal: a $100^\circ$ az $\frac{100}{360}$ része a teljes $2\pi$ radiánnak, vagyis $1{,}745\unit{rad}$, és $s = r\varphi = 35\unit{cm}\cdot 1{,}745 \approx 61\unit{cm}$. Ha pedig a szöget eleve radiánban adják meg (a forgó tengelyek szögét a műszerek gyakran így mérik), egyetlen szorzással megvagyunk. Az eredmény mértékegysége $\mathrm{cm}\cdot 1 = \mathrm{cm}$; a „rad” a szorzásnál egyszerűen elmarad.</p>
+
+<div class="box example" data-title="Eratoszthenész megméri a Földet">
+<p>Az i. e. 3. században Eratoszthenész azt figyelte meg, hogy a nyári napfordulón délben Szüénében (ma Asszuán) a Nap pontosan a fejünk fölött áll, Alexandriában viszont a függőleges bot árnyéka szerint a napsugarak $7{,}2^\circ$-os szöget zárnak be a függőlegessel. A két város egymástól mintegy $800\unit{km}$-re, közel ugyanazon a délkörön fekszik. Mekkora a Föld sugara és kerülete?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>A napsugarak párhuzamosak, ezért a két város függőlegese a Föld középpontjában éppen $7{,}2^\circ$-os szöget zár be. A két város közötti ív hossza $i = 800\unit{km}$. A szög radiánban:
+$$\varphi = 7{,}2^\circ\cdot\frac{2\pi}{360^\circ} \approx 0{,}1257\unit{rad}.$$
+Az $i = R\varphi$ képletből
+$$R = \frac{i}{\varphi} = \frac{800\unit{km}}{0{,}1257} \approx 6370\unit{km},$$
+a kerület pedig $2\pi R \approx 40\,000\unit{km}$. (A $7{,}2^\circ$ éppen a teljes kör ötvenedrésze, így a kerület $50\cdot 800\unit{km}$ – fejben is kijön.) A mai érték $6371\unit{km}$; Eratoszthenész becslése ennél valamivel pontatlanabb volt, mert a távolságot csak hozzávetőleg ismerte.</p>
+</details>
+</div>
+
+<div class="box example" data-title="Az inga íve">
+<p>Egy inga fonala $1{,}2\unit{m}$ hosszú. A nehezék a függőlegestől mindkét irányban $8^\circ$-ig lendül ki. Mekkora utat tesz meg a nehezék az egyik szélső helyzettől a másikig?</p>
+<p><strong>Megoldás.</strong> A nehezék egy $r = 1{,}2\unit{m}$ sugarú köríven mozog, és a két szélső helyzet között $2\cdot 8^\circ = 16^\circ$-ot fordul el. Radiánban $\varphi = 16\cdot\frac{\pi}{180} \approx 0{,}279\unit{rad}$, így az út
+$$\begin{aligned}i &= r\varphi = 1{,}2\unit{m}\cdot 0{,}279\\ &\approx 0{,}335\unit{m} = 33{,}5\unit{cm}.\end{aligned}$$
+Figyeld meg: a szöget előbb radiánba váltottuk, csak utána szoroztunk.</p>
+</div>
+
+<div class="box experiment" data-title="Próbáld ki: radián madzaggal">
+<p>Fogj egy befőttesüveget vagy egy konzervdobozt! Vágj le egy madzagot, amely éppen olyan hosszú, mint a doboz alapkörének sugara (a fél átmérő). Tekerd körbe a madzagot a doboz oldalán, és jelöld filccel, hol végződik; aztán innen folytasd újra és újra. Hat madzagnyi után még egy rövid darab marad a teljes körből: körülbelül a madzag negyede. Ez a $2\pi \approx 6{,}28$. Minden jel között $1$ radián a középponti szög, akármekkora a doboz.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Átváltás fok és radián között</h2>
+<p>A teljes kör $360^\circ$, és ugyanez $2\pi$ radián. Ebből minden átváltás következik:</p>
+<div class="box law" data-title="Fok ↔ radián">
+$$\begin{aligned}360^\circ &= 2\pi\unit{rad},\\ 180^\circ &= \pi\unit{rad},\\ 1\unit{rad} &= \frac{180^\circ}{\pi} \approx 57{,}3^\circ,\\ 1^\circ &= \frac{\pi}{180}\unit{rad} \approx 0{,}01745\unit{rad}.\end{aligned}$$
+<p>Fokból radiánba: szorozz $\dfrac{\pi}{180^\circ}$-kal. Radiánból fokba: szorozz $\dfrac{180^\circ}{\pi}$-vel.</p>
+</div>
+<p>A nevezetes szögeket radiánban a $\pi$ törtrészeként szokás megadni, és érdemes így megjegyezni őket: a $180^\circ$ a $\pi$, a többi ennek része vagy többszöröse. Például $60^\circ = \frac{60}{180}\pi = \frac{\pi}{3}$, és $135^\circ = \frac{135}{180}\pi = \frac{3\pi}{4}$.</p>
+
+<table class="compact">
+<thead><tr><th>fokban</th><th>radiánban</th><th>közelítőleg</th></tr></thead>
+<tbody>
+<tr><td>$30^\circ$</td><td>$\pi/6$</td><td>$0{,}524$</td></tr>
+<tr><td>$45^\circ$</td><td>$\pi/4$</td><td>$0{,}785$</td></tr>
+<tr><td>$60^\circ$</td><td>$\pi/3$</td><td>$1{,}047$</td></tr>
+<tr><td>$90^\circ$</td><td>$\pi/2$</td><td>$1{,}571$</td></tr>
+<tr><td>$120^\circ$</td><td>$2\pi/3$</td><td>$2{,}094$</td></tr>
+<tr><td>$180^\circ$</td><td>$\pi$</td><td>$3{,}142$</td></tr>
+<tr><td>$270^\circ$</td><td>$3\pi/2$</td><td>$4{,}712$</td></tr>
+<tr><td>$360^\circ$</td><td>$2\pi$</td><td>$6{,}283$</td></tr>
+</tbody>
+</table>
+
+<figure class="fig" id="f-nevezetes"><figcaption>3. ábra. Nevezetes szögek a felső félkörön: kívül radiánban, belül fokban. A $\pi$ radián éppen az egyenesszög; a derékszög $\pi/2$.</figcaption></figure>
+<script>
+Fig.make('#f-nevezetes', { x: [-4.3, 4.3], y: [-0.7, 4.1], width: 460 }, f => {
+  const V = Fig.V, R = 3;
+  const list = [[0, '0', null], [30, '\\tfrac{\\pi}{6}', '30^\\circ'], [45, '\\tfrac{\\pi}{4}', '45^\\circ'], [60, '\\tfrac{\\pi}{3}', '60^\\circ'],
+    [90, '\\tfrac{\\pi}{2}', '90^\\circ'], [120, '\\tfrac{2\\pi}{3}', '120^\\circ'], [135, '\\tfrac{3\\pi}{4}', '135^\\circ'],
+    [150, '\\tfrac{5\\pi}{6}', '150^\\circ'], [180, '\\pi', null]];
+  f.line([-R - 0.3, 0], [R + 0.3, 0], { width: 1.6 });
+  f.arc([0, 0], R, 0, 180, { width: 2 });
+  for (const [a, rad, dg] of list) {
+    if (a > 0 && a < 180) f.line([0, 0], V.polar(R, a), { color: 'muted', width: 1, dash: '4 3' });
+    f.point(V.polar(R, a), { r: 3.2, color: 'blue' });
+    const lr = a === 0 || a === 180 ? R + 0.6 : R + 0.5;
+    f.text(V.polar(lr, a), rad.replace('\\tfrac', '\\frac'), { anchor: 'c', color: 'blue', size: 16 });
+    if (dg) f.text(V.polar(a === 90 ? 2.2 : 2.25, a), dg, { anchor: 'c', size: 12, color: 'muted', bg: true });
+  }
+  f.point([0, 0], { r: 3 });
+});
+</script>
+
+<div class="box example" data-title="Átváltások">
+<p>a) Hány radián a $20^\circ$? b) Hány fok a $2\unit{rad}$? c) Hány fok a $\frac{5\pi}{6}$?</p>
+<p><strong>Megoldás.</strong> a) $20^\circ\cdot\frac{\pi}{180^\circ} = \frac{\pi}{9} \approx 0{,}349\unit{rad}$. b) $2\cdot\frac{180^\circ}{\pi} \approx 114{,}6^\circ$ – kicsit több egy derékszögnél, ahogy a 2. ábrán is látszik. c) $\frac{5\pi}{6}\cdot\frac{180^\circ}{\pi} = \frac{5\cdot 180^\circ}{6} = 150^\circ$: a $\pi$ kiesik.</p>
+</div>
+
+<div class="box warn" data-title="Gyakori hibák a radiánnal">
+<ul>
+  <li><strong>A számológép szögmódja.</strong> A gép $\mathrm{DEG}$ módban fokban, $\mathrm{RAD}$ módban radiánban érti a szöget. $\sin 30$ fok módban $0{,}5$, radián módban $-0{,}988$ (mert $30\unit{rad}$ közel öt teljes fordulat). Mielőtt számolsz, nézd meg a kijelzőn a módot!</li>
+  <li><strong>Az $i = r\varphi$ csak radiánnal jó.</strong> Ha fokot írsz be, a $30^\circ$-os, $2\unit{m}$ sugarú ívre $60\unit{m}$ jönne ki a helyes $1{,}05\unit{m}$ helyett.</li>
+  <li><strong>A $\pi$ nem fok.</strong> A $\frac{\pi}{6}$ nem $0{,}52$ fok, hanem $0{,}52$ radián, azaz $30^\circ$. Ha egy szögnél nincs fokjel, az radiánt jelent.</li>
+</ul>
+</div>
+
+<div class="box note" data-title="Kis szögek radiánban">
+<p>Kis szögnél a körív alig görbül, ezért szinte egybeesik a hozzá tartozó egyenes szakaszokkal. Radiánban ez azt jelenti, hogy kis $\varphi$-re
+$$\sin\varphi \approx \operatorname{tg}\varphi \approx \varphi .$$
+Például $10^\circ = 0{,}1745\unit{rad}$, és $\sin 10^\circ = 0{,}1736$, $\operatorname{tg}10^\circ = 0{,}1763$: az eltérés $1\%$ körüli. $5^\circ$-nál már csak $0{,}1\%$-os a különbség a szög és a szinusza között. Ez a közelítés is csak radiánnal működik; a fizikában (inga, fénytörés, csillagászat) sokszor kihasználjuk.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az egységkör</h2>
+<p>A <a href="L2-mat-05-derekszogu-trigonometria.html">derékszögű háromszögben</a> a szinusz és a koszinusz csak hegyesszögre értelmes: a háromszög többi szöge már nem lehet derékszögnél nagyobb. Egy forgó keréken vagy egy körbe mutató vektornál azonban bármekkora szög előfordul: $150^\circ$, $270^\circ$, sőt több teljes fordulat is. Ezért a definíciót kiterjesztjük.</p>
+<p>Már láttuk, hogy ha egy derékszögű háromszög átfogója $1$, akkor a befogók éppen $\cos\alpha$ és $\sin\alpha$. Tegyük az átfogó egyik végét a koordináta-rendszer origójába: a másik vége egy $1$ sugarú körön van, és a pont két koordinátája éppen $\cos\alpha$ és $\sin\alpha$. Ezt a <em>koordinátás</em> leírást tartjuk meg minden szögre.</p>
+
+<div class="box def" data-title="Szinusz és koszinusz tetszőleges szögre">
+<p>Az <strong>egységkör</strong> az origó középpontú, $1$ sugarú kör. Az $(1;\,0)$ pontból indulva forgassuk el a kör $P$ pontját $\alpha$ szöggel; pozitív szögnél az óramutató járásával <em>ellentétesen</em>, negatív szögnél vele egyezően. Ekkor
+$$\begin{aligned}\cos\alpha &= P\ \text{első }(x)\text{ koordinátája},\\ \sin\alpha &= P\ \text{második }(y)\text{ koordinátája}.\end{aligned}$$
+</p>
+</div>
+
+<figure class="fig" id="f-egysegkor"><figcaption>4. ábra. Az egységkör. A $P$ pont az $(1;\,0)$ pontból $\alpha$ szöggel fordult el (narancs ív). A kék szakasz a $P$ vetülete az $x$ tengelyen: ez $\cos\alpha$; a piros szakasz a vetülete az $y$ tengelyen: ez $\sin\alpha$. Indítsd el a forgatást, és figyeld, melyik síknegyedben milyen előjelű a két érték!</figcaption></figure>
+<script>
+Fig.make('#f-egysegkor', { x: [-3.4, 8.6], y: [-3.3, 3.3], width: 560,
+  params: { a: { min: 0, max: 360, value: 135, step: 1, label: '\\alpha', unit: '°', animate: true, speed: 30 } } }, (f, P) => {
+  const V = Fig.V, R = 2.5, r = P.a * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+  const X = R * c, Y = R * s, Q = [X, Y];
+  f.line([-3.1, 0], [3.1, 0], { width: 1.3, color: 'muted' });
+  f.line([0, -3.1], [0, 3.1], { width: 1.3, color: 'muted' });
+  f.circle([0, 0], R, { width: 1.8 });
+  for (const p of [[R, 0], [-R, 0], [0, R], [0, -R]]) f.point(p, { r: 2.2, color: 'muted' });
+  f.text([2.75, 2.75], '\\text{I.}', { anchor: 'c', color: 'muted', size: 14 });
+  f.text([-2.75, 2.75], '\\text{II.}', { anchor: 'c', color: 'muted', size: 14 });
+  f.text([-2.75, -2.75], '\\text{III.}', { anchor: 'c', color: 'muted', size: 14 });
+  f.text([2.75, -2.75], '\\text{IV.}', { anchor: 'c', color: 'muted', size: 14 });
+  if (Math.abs(Y) > 0.05) f.line([X, 0], Q, { dash: '4 3', width: 1.2 });
+  if (Math.abs(X) > 0.05) f.line([0, Y], Q, { dash: '4 3', width: 1.2 });
+  if (P.a > 2) f.arc([0, 0], 0.6, 0, P.a, { color: 'orange', width: 2, arrow: P.a > 20 });
+  if (Math.abs(X) > 0.04) f.line([0, 0], [X, 0], { color: 'blue', width: 4.5 });
+  if (Math.abs(Y) > 0.04) f.line([0, 0], [0, Y], { color: 'red', width: 4.5 });
+  f.line([0, 0], Q, { width: 2.2 });
+  f.point([0, 0], { r: 2.5 });
+  f.point(Q, { r: 4.5, color: 'fg' });
+  f.text(Q, 'P', { anchor: V.polar(1, P.a + 40), offset: 9 });
+  const x0 = 3.7, hu = v => Fig.hu(Math.abs(v) < 5e-4 ? 0 : v, 3);
+  const q = P.a % 90 === 0 ? '\\text{tengelyen}' : '\\text{' + ['I.', 'II.', 'III.', 'IV.'][Math.floor(P.a / 90) % 4] + ' síknegyed}';
+  f.text([x0, 2.3], '\\alpha = ' + P.a + '^\\circ = ' + Fig.hu(r, 2) + '\\,\\mathrm{rad}', { anchor: 'e', offset: 0, size: 15 });
+  f.text([x0, 1.2], '\\cos\\alpha = ' + hu(c), { anchor: 'e', offset: 0, size: 15, color: 'blue' });
+  f.text([x0, 0.3], '\\sin\\alpha = ' + hu(s), { anchor: 'e', offset: 0, size: 15, color: 'red' });
+  f.text([x0, -0.8], q, { anchor: 'e', offset: 0, size: 15 });
+  f.text([x0, -1.9], '\\text{a kör sugara: } 1', { anchor: 'e', offset: 0, size: 13, color: 'muted' });
+});
+</script>
+
+<p><strong>Mi az új, és mi marad a régi?</strong> Hegyesszögre ($0 \lt \alpha \lt 90^\circ$) a $P$ pont az első síknegyedben van, és a két vetület éppen az $1$ átfogójú derékszögű háromszög két befogója. Ott tehát az új definíció ugyanazt adja, mint a régi. Az új az, hogy a koordináták <strong>negatívak</strong> is lehetnek: a $\sin\alpha$ és a $\cos\alpha$ <em>előjeles</em> szám, ahogy a vektorok komponensei is azok.</p>
+<p>Néhány tulajdonság azonnal leolvasható a 4. ábráról:</p>
+<ul>
+  <li><strong>Korlátosság:</strong> a pont az $1$ sugarú körön van, ezért $-1 \le \sin\alpha \le 1$ és $-1 \le \cos\alpha \le 1$.</li>
+  <li><strong>A tengelyeken:</strong> $\alpha = 0$: $P = (1;\,0)$; $\alpha = \frac{\pi}{2}$: $(0;\,1)$; $\alpha = \pi$: $(-1;\,0)$; $\alpha = \frac{3\pi}{2}$: $(0;\,-1)$. Így például $\cos 0 = 1$, $\sin\frac{\pi}{2} = 1$, $\cos\pi = -1$, $\sin\frac{3\pi}{2} = -1$, a többi érték $0$.</li>
+  <li><strong>Pitagoraszi összefüggés:</strong> a kör pontjaira $x^2 + y^2 = 1$ (Pitagorasz-tétel), ezért <strong>minden</strong> szögre $\sin^2\alpha + \cos^2\alpha = 1$.</li>
+  <li><strong>Periodicitás:</strong> egy teljes fordulat után a pont ugyanoda ér, ezért $\sin(\alpha + 2\pi) = \sin\alpha$ és $\cos(\alpha + 2\pi) = \cos\alpha$.</li>
+</ul>
+<div class="box note"><p>A tangenst is kiterjeszthetjük: $\operatorname{tg}\alpha = \dfrac{\sin\alpha}{\cos\alpha}$ minden olyan szögre, ahol $\cos\alpha \ne 0$. Hegyesszögre ez a régi $\frac{\text{szemközti}}{\text{melletti}}$ arány; $90^\circ$-nál és $270^\circ$-nál nincs értelmezve. Ebben a leckében a szinuszra és a koszinuszra összpontosítunk.</p></div>
+
+<h3>Előjelek a síknegyedekben</h3>
+<table>
+<thead><tr><th>síknegyed</th><th>szög</th><th>$\cos\alpha$</th><th>$\sin\alpha$</th></tr></thead>
+<tbody>
+<tr><td>I.</td><td>$0 \ldots \frac{\pi}{2}$</td><td>$+$</td><td>$+$</td></tr>
+<tr><td>II.</td><td>$\frac{\pi}{2} \ldots \pi$</td><td>$-$</td><td>$+$</td></tr>
+<tr><td>III.</td><td>$\pi \ldots \frac{3\pi}{2}$</td><td>$-$</td><td>$-$</td></tr>
+<tr><td>IV.</td><td>$\frac{3\pi}{2} \ldots 2\pi$</td><td>$+$</td><td>$-$</td></tr>
+</tbody>
+</table>
+<p>Nem kell bemagolni: a koszinusz előjele azt mondja meg, hogy $P$ jobbra vagy balra van, a szinuszé azt, hogy fent vagy lent.</p>
+
+<h3>Visszavezetés hegyesszögre</h3>
+<p>Hogyan kapjuk meg például $\sin 150^\circ$ értékét? Tükrözzük a $P$ pontot a tengelyekre (5. ábra)! Az $y$ tengelyre tükrözve a $\alpha$ szögből $180^\circ - \alpha$ lesz; az $x$ koordináta előjelet vált, az $y$ megmarad. Az origóra tükrözve $180^\circ + \alpha$ lesz, mindkét koordináta előjelet vált. Az $x$ tengelyre tükrözve $-\alpha$ (ugyanaz a pont, mint $360^\circ - \alpha$), és csak az $y$ vált előjelet.</p>
+
+<figure class="fig" id="f-szimmetria"><figcaption>5. ábra. Az $\alpha = 35^\circ$-os szöghöz tartozó $P_1$ pont és tükörképei. Mind a négy pontnál a sugár az $x$ tengellyel ugyanakkora, $\alpha$ hegyesszöget zár be, ezért a koordináták <em>nagysága</em> ugyanaz ($\cos\alpha$ és $\sin\alpha$), csak az előjelük különbözik. A szaggatott téglalap mutatja, melyik pontoknak egyezik az $x$, illetve az $y$ koordinátája.</figcaption></figure>
+<script>
+Fig.make('#f-szimmetria', { x: [-4.7, 4.7], y: [-3.4, 3.4], width: 460 }, f => {
+  const V = Fig.V, R = 2.5, a = 35, c = R * Math.cos(a * Math.PI / 180), s = R * Math.sin(a * Math.PI / 180);
+  const P1 = [c, s], P2 = [-c, s], P3 = [-c, -s], P4 = [c, -s];
+  f.line([-3.2, 0], [3.2, 0], { width: 1.3, color: 'muted' });
+  f.line([0, -3.1], [0, 3.1], { width: 1.3, color: 'muted' });
+  f.circle([0, 0], R, { width: 1.6 });
+  f.polygon([P1, P2, P3, P4], { dash: '4 3', width: 1.2, color: 'muted' });
+  const cols = ['red', 'blue', 'green', 'purple'], pts = [P1, P2, P3, P4];
+  pts.forEach((p, i) => { f.line([0, 0], p, { color: cols[i], width: 2.2 }); f.point(p, { r: 4, color: cols[i] }); });
+  f.angle([0, 0], [1, 0], P1, { r: 0.75, label: '\\alpha', labelR: 1.15, color: 'red', labelSize: 14 });
+  f.angle([0, 0], P2, [-1, 0], { r: 0.75, label: '\\alpha', labelR: 1.15, color: 'blue', labelSize: 14 });
+  f.angle([0, 0], [-1, 0], P3, { r: 0.75, label: '\\alpha', labelR: 1.15, color: 'green', labelSize: 14 });
+  f.angle([0, 0], P4, [1, 0], { r: 0.75, label: '\\alpha', labelR: 1.15, color: 'purple', labelSize: 14 });
+  f.text(P1, 'P_1\\ (\\alpha)', { anchor: 'ne', color: 'red', size: 14 });
+  f.text(P2, 'P_2\\ (180^\\circ - \\alpha)', { anchor: 'nw', color: 'blue', size: 14 });
+  f.text(P3, 'P_3\\ (180^\\circ + \\alpha)', { anchor: 'sw', color: 'green', size: 14 });
+  f.text(P4, 'P_4\\ ({-}\\alpha)', { anchor: 'se', color: 'purple', size: 14 });
+});
+</script>
+
+<div class="box law" data-title="Szimmetriák">
+$$\begin{aligned}
+\sin(180^\circ - \alpha) &= \sin\alpha,\\ \cos(180^\circ - \alpha) &= -\cos\alpha,\\[4pt]
+\sin(180^\circ + \alpha) &= -\sin\alpha,\\ \cos(180^\circ + \alpha) &= -\cos\alpha,\\[4pt]
+\sin(-\alpha) &= -\sin\alpha,\\ \cos(-\alpha) &= \cos\alpha .
+\end{aligned}$$
+<p>Radiánban ugyanez: $180^\circ$ helyett $\pi$ áll, pl. $\sin(\pi - \alpha) = \sin\alpha$.</p>
+</div>
+<p>A gyakorlatban nem a képleteket keressük ki, hanem fejben (vagy egy gyors vázlaton) elvégezzük a három lépést: (1) melyik síknegyedben van a pont, abból az előjel; (2) mekkora hegyesszöget zár be a sugár az $x$ tengellyel; (3) ennek a hegyesszögnek a szinusza vagy koszinusza a nagyság.</p>
+
+<div class="box example" data-title="Értékek számológép nélkül">
+<p>Számítsuk ki: $\sin 150^\circ$, $\cos 150^\circ$, $\cos\frac{4\pi}{3}$, $\sin\left(-\frac{\pi}{4}\right)$.</p>
+<details class="solution"><summary>Megoldás</summary>
+<ul>
+  <li>$150^\circ$: II. síknegyed, a hegyesszög az $x$ tengellyel $30^\circ$. $\sin 150^\circ = +\sin 30^\circ = 0{,}5$; $\cos 150^\circ = -\cos 30^\circ = -\frac{\sqrt3}{2} \approx -0{,}866$.</li>
+  <li>$\frac{4\pi}{3} = 240^\circ$: III. síknegyed, a hegyesszög $240^\circ - 180^\circ = 60^\circ$. $\cos\frac{4\pi}{3} = -\cos 60^\circ = -0{,}5$.</li>
+  <li>$-\frac{\pi}{4} = -45^\circ$: IV. síknegyed (lefelé forgattunk). $\sin\left(-\frac{\pi}{4}\right) = -\sin 45^\circ = -\frac{\sqrt2}{2} \approx -0{,}707$.</li>
+</ul>
+</details>
+</div>
+
+<div class="box example" data-title="Hol van a körhinta ülése?">
+<p>Egy körhinta ülése a forgástengelytől $4\unit{m}$-re, vízszintes körön mozog. Felülnézetben a tengely legyen az origó, az ülés kelet felől (az $x$ tengely pozitív feléről) indul, és az óramutatóval ellentétesen $200^\circ$-ot fordul. Hol van ekkor?</p>
+<p><strong>Megoldás.</strong> Az ülés egy $4\unit{m}$ sugarú körön van, ez az egységkör négyszeres nagyítása, ezért a koordinátái a $\cos$ és a $\sin$ négyszeresei:
+$$\begin{aligned}x &= 4\unit{m}\cdot\cos 200^\circ \approx -3{,}76\unit{m},\\ y &= 4\unit{m}\cdot\sin 200^\circ \approx -1{,}37\unit{m}.\end{aligned}$$
+A $200^\circ$ a III. síknegyedben van (a hegyesszög $20^\circ$), ezért mindkét koordináta negatív: az ülés a tengelytől nyugatra és kicsit délre van. Ellenőrzés: $3{,}76^2 + 1{,}37^2 \approx 16{,}0 = 4^2$. ✓</p>
+</div>
+
+<h3>Melyik szögnek ennyi a szinusza?</h3>
+<p>Fordított kérdés: mely $\alpha$-ra igaz, hogy $\sin\alpha = 0{,}5$? Az egységkörön azokat a pontokat keressük, amelyeknek $y$ koordinátája $0{,}5$. Az $y = 0{,}5$ vízszintes egyenes <strong>két</strong> pontban metszi a kört: $\alpha = 30^\circ = \frac{\pi}{6}$ és $\alpha = 180^\circ - 30^\circ = 150^\circ = \frac{5\pi}{6}$. Ezekhez bármennyi teljes fordulat hozzáadható: $\frac{\pi}{6} + 2\pi$, $\frac{\pi}{6} + 4\pi$ is megoldás.</p>
+
+<div class="box warn" data-title="A számológép csak egy szöget mutat">
+<p>A $\sin^{-1}$ gomb mindig a $-90^\circ$ és $+90^\circ$ közötti megoldást adja, a $\cos^{-1}$ a $0^\circ$ és $180^\circ$ közöttit. A második megoldást neked kell megtalálnod: szinusznál $180^\circ - \alpha$, koszinusznál $-\alpha$ (vagy $360^\circ - \alpha$). A fizikai feladatból kell eldönteni, hogy melyik az, amelyik nekünk kell. Ugyanezt a problémát a <a href="L2-mat-06-vektorok.html">vektorok</a> irányszögénél a $\operatorname{tg}^{-1}$ gombbal már láttuk.</p>
+</div>
+
+<h3>Vektorkomponensek bármilyen irányra</h3>
+<p>A <a href="L2-mat-06-vektorok.html">vektorok</a> felbontásánál az első síknegyeden kívül külön kellett figyelni a komponensek előjelére. Az egységkörös definícióval ez a gond megszűnik: ha egy $a$ nagyságú vektor az $x$ tengellyel (az óramutatóval ellentétesen mérve) $\alpha$ irányszöget zár be, akkor <strong>minden</strong> irányra
+$$a_x = a\cos\alpha,\qquad a_y = a\sin\alpha,$$
+és az előjeleket a szögfüggvények maguktól „hozzák”. A vektor ugyanis az egységkör $a$-szorosára nagyított körén mutat a $P$ pont felé.</p>
+
+<div class="box example" data-title="Ferde erő komponensei">
+<p>Egy $50\unit{N}$ nagyságú erő iránya az $x$ tengellyel $120^\circ$-os szöget zár be. Mekkorák a komponensei?</p>
+<p><strong>Megoldás.</strong> $F_x = 50\unit{N}\cdot\cos 120^\circ = 50\unit{N}\cdot(-0{,}5) = -25\unit{N}$, $\;F_y = 50\unit{N}\cdot\sin 120^\circ = 50\unit{N}\cdot\frac{\sqrt3}{2} \approx 43{,}3\unit{N}$. Az erő balra és felfelé mutat (II. síknegyed), ahogy a komponensek előjele is mutatja.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A szinusz és a koszinusz grafikonja</h2>
+<p>Ha a $P$ pont egyenletesen forog, a magassága ($\sin\alpha$) folyamatosan változik: nő, eléri az $1$-et, csökken, negatív lesz, majd visszatér. Rajzoljuk fel ezt egy grafikonon úgy, hogy a vízszintes tengelyre az $\alpha$ szöget mérjük <strong>radiánban</strong>! Az egységkörön a radiánban mért szög éppen az ívhossz ($i = 1\cdot\alpha$), így a grafikon vízszintes tengelye a körív „kiegyenesítése” (6. ábra).</p>
+
+<figure class="fig" id="f-kiterites"><figcaption>6. ábra. Az egységkör (balra) és a $\sin\alpha$ grafikonja (jobbra), azonos léptékben. A narancs körív hossza $\alpha$; ugyanez a narancs szakasz a grafikon vízszintes tengelyén. A $P$ pont magassága (piros) átvetítve a grafikonra adja a görbe pontját. Indítsd el a forgatást!</figcaption></figure>
+<script>
+Fig.make('#f-kiterites', { x: [-2.75, 7.6], y: [-1.75, 1.55], width: 600,
+  params: { a: { min: 0, max: 6.28, value: 2.2, step: 0.02, label: '\\alpha', unit: 'rad', animate: true, speed: 0.8, format: v => Fig.huText(v, 2) } } }, (f, P) => {
+  const V = Fig.V, C = [-1.4, 0], a = P.a, s = Math.sin(a), c = Math.cos(a);
+  const Q = V.add(C, [c, s]), G = [a, s];
+  // kör
+  f.line([C[0] - 1.25, 0], [C[0] + 1.25, 0], { width: 1.1, color: 'muted' });
+  f.line([C[0], -1.25], [C[0], 1.25], { width: 1.1, color: 'muted' });
+  f.circle(C, 1, { width: 1.6 });
+  if (a > 0.02) f.arc(C, 1, 0, a * 180 / Math.PI, { color: 'orange', width: 4 });
+  f.line(C, Q, { width: 1.8 });
+  if (Math.abs(s) > 0.02) f.line([Q[0], 0], Q, { color: 'red', width: 3.5 });
+  // grafikon
+  f.axes({ xticks: [1, 2, 3, 4].map(k => k * Math.PI / 2), xtickFormat: v => piTex(Math.round(v / (Math.PI / 2))),
+    yticks: [-1, 1], ytickLabels: false, xtickLabels: 'bottom', xrange: [0, 7.0], yrange: [-1.4, 1.4], xlabel: '\\alpha', xlabelAt: 'end', originLabel: '0', tickSize: 15 });
+  f.plot(x => Math.sin(x), { domain: [0, 2 * Math.PI], color: 'muted', width: 1.2, dash: '4 4' });
+  if (a > 0.02) f.plot(x => Math.sin(x), { domain: [0, a], color: 'red', width: 2.6 });
+  if (a > 0.02) f.line([0, 0], [a, 0], { color: 'orange', width: 4 });
+  f.line(Q, G, { dash: '4 3', width: 1.1 });
+  if (Math.abs(s) > 0.02) f.line([a, 0], G, { color: 'red', width: 3.5 });
+  f.point(Q, { r: 4.5 });
+  f.point(G, { r: 4.5, color: 'red' });
+});
+</script>
+
+<p>A görbe a <strong>szinuszgörbe</strong>. Ugyanilyen hullámvonalat láttál a <a href="../L1/L1-rezg-01-rezges-hang.html">rezgésekről szóló leckében</a> a hangvilla rezgésének grafikonján. Ez nem véletlen, a következő részben kiderül, miért. A koszinusz grafikonját ugyanígy kapjuk, csak a $P$ pont $x$ koordinátáját kell felrajzolni (7. ábra). Az egyetlen különbség, hogy a koszinusz $1$-ről indul.</p>
+
+<figure class="fig" id="f-sincos"><figcaption>7. ábra. A $\sin\alpha$ (piros) és a $\cos\alpha$ (kék) grafikonja negatív szögekre is. Mindkettő $2\pi$ szerint ismétlődik. A koszinuszgörbe a szinuszgörbe $\frac{\pi}{2}$-vel balra tolva: a koszinusz negyed fordulattal „előbbre jár”.</figcaption></figure>
+<script>
+Fig.make('#f-sincos', { x: [-4.6, 10.35], y: [-1.75, 1.85], width: 600, height: 250 }, f => {
+  const ks = [-2, -1, 1, 2, 3, 4, 5, 6];
+  f.line([-3.6, 1], [9.6, 1], { color: 'grid', width: 1 });
+  f.line([-3.6, -1], [9.6, -1], { color: 'grid', width: 1 });
+  f.axes({ xticks: ks.map(k => k * Math.PI / 2), xtickFormat: v => piTex(Math.round(v / (Math.PI / 2))),
+    yticks: [-1, 1], ytickLabels: false, xtickLabels: 'bottom', xrange: [-3.6, 10.0], yrange: [-1.45, 1.55], xlabel: '\\alpha', xlabelAt: 'end', originLabel: '0', tickSize: 15 });
+  f.text([-3.6, 1], '1', { anchor: 'w', size: 13, offset: 5 });
+  f.text([-3.6, -1], '{-}1', { anchor: 'w', size: 13, offset: 5 });
+  f.plot(x => Math.cos(x), { domain: [-Math.PI, 3 * Math.PI], color: 'blue', width: 2.4 });
+  f.plot(x => Math.sin(x), { domain: [-Math.PI, 3 * Math.PI], color: 'red', width: 2.4 });
+  f.text([Math.PI / 2 + 0.25, 1], '\\sin\\alpha', { anchor: 'ne', color: 'red', size: 15, offset: 4 });
+  f.text([2 * Math.PI + 0.3, 1], '\\cos\\alpha', { anchor: 'ne', color: 'blue', size: 15, offset: 4 });
+  f.dim([Math.PI / 2, -1.25], [5 * Math.PI / 2, -1.25], '2\\pi', { offset: 0, bg: true, labelAt: 'c' });
+});
+</script>
+
+<div class="box law" data-title="A szinusz- és a koszinuszfüggvény">
+<ul>
+  <li><strong>Értékkészlet:</strong> $-1$ és $1$ között; a legnagyobb érték $1$, a legkisebb $-1$.</li>
+  <li><strong>Periódus:</strong> $2\pi$ (azaz $360^\circ$): $\sin(\alpha + 2\pi) = \sin\alpha$, $\cos(\alpha + 2\pi) = \cos\alpha$. A grafikon egy $2\pi$ hosszú darabja ismétlődik.</li>
+  <li><strong>Zérushelyek:</strong> a szinusz $0, \pm\pi, \pm 2\pi, \ldots$-nél nulla; a koszinusz $\pm\frac{\pi}{2}, \pm\frac{3\pi}{2}, \ldots$-nél.</li>
+  <li><strong>Eltolás:</strong> $\cos\alpha = \sin\left(\alpha + \frac{\pi}{2}\right)$ – a két görbe ugyanolyan alakú.</li>
+</ul>
+</div>
+<p>A periodicitás miatt bármekkora szög visszavezethető egy $0$ és $2\pi$ (azaz $0^\circ$ és $360^\circ$) közötti szögre: le kell vonni belőle a teljes fordulatokat. Például $\sin 750^\circ = \sin(750^\circ - 2\cdot 360^\circ) = \sin 30^\circ = 0{,}5$, és $\cos\left(-\frac{7\pi}{3}\right) = \cos\left(-\frac{7\pi}{3} + 2\cdot 2\pi\right) = \cos\frac{5\pi}{3} = \cos\frac{\pi}{3} = 0{,}5$ (az utolsó lépésben a $\cos(-\alpha) = \cos\alpha$ szimmetriát is használtuk, hiszen $\frac{5\pi}{3} = 2\pi - \frac{\pi}{3}$).</p>
+<p>A grafikonon a $\sin\alpha = 0{,}5$ egyenlet megoldásai is jól látszanak: az $y = 0{,}5$ magasságú vízszintes egyenes minden „hullámhegyet” kétszer metsz. Egy perióduson belül tehát két megoldás van, összesen pedig végtelen sok; ezek $2\pi$-nként ismétlődnek.</p>
+<p>A grafikonon az is látszik, hogy a szinusz <strong>nem egyenesen arányos</strong> a szöggel: kis szögnél a görbe közel halad az $y = \alpha$ egyeneshez (ez a „kis szögek” közelítés), de utána ellaposodik, és $\frac{\pi}{2}$-nél megfordul.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Rezgések leírása: $A\cdot\sin(\omega t + \varphi_0)$</h2>
+<p>Forogjon most a pont egyenletesen egy $A$ sugarú körön, és egy teljes kört $T$ idő alatt tegyen meg. Ekkor a szöge $T$ idő alatt $2\pi$-vel nő, $1\unit{s}$ alatt tehát $\frac{2\pi}{T}$-vel. Ezt a „szögsebességet” $\omega$-val (omega) jelöljük. Ha a pont a $t = 0$ pillanatban a $\varphi_0$ szögnél volt, akkor a $t$ időpontban a szöge $\omega t + \varphi_0$, a magassága pedig
+$$x(t) = A\cdot\sin(\omega t + \varphi_0).$$
+Pontosan így változik egy rugón rezgő test kitérése is: a forgó pont árnyéka a függőleges tengelyen ugyanúgy mozog fel-le, mint a rezgő test. (Hogy a rugós test miért pont így rezeg, azt a rezgések dinamikájánál látjuk be.)</p>
+
+<div class="box def" data-title="A szinuszos rezgés jellemzői">
+<p>Az $x(t) = A\cdot\sin(\omega t + \varphi_0)$ alakú mozgás (<strong>harmonikus rezgés</strong>) jellemzői:</p>
+<ul>
+  <li><strong>$A$ amplitúdó:</strong> a legnagyobb kitérés (a kör sugara). Mivel a szinusz $-1$ és $1$ között változik, $x$ a $-A$ és $+A$ között.</li>
+  <li><strong>$T$ periódusidő:</strong> egy teljes rezgés ideje; ennyi idő alatt nő a zárójelben álló szög $2\pi$-vel. A <strong>frekvencia</strong> $f = \frac{1}{T}$.</li>
+  <li><strong>$\omega$ körfrekvencia:</strong> $\omega = \dfrac{2\pi}{T} = 2\pi f$, mértékegysége $\frac{1}{\mathrm{s}}$ (vagy $\frac{\mathrm{rad}}{\mathrm{s}}$).</li>
+  <li><strong>Fázis:</strong> a zárójelben álló $\omega t + \varphi_0$ szög (radiánban): megmutatja, hol tart éppen a rezgés a cikluson belül. A $\varphi_0$ a <strong>kezdőfázis</strong>, a $t = 0$ pillanatbeli fázis.</li>
+</ul>
+</div>
+
+<figure class="fig" id="f-rezges"><figcaption>8. ábra. Az $x(t) = A\sin(\omega t + \varphi_0)$ rezgés grafikonja (piros). Balra a forgó pont a $t = 0$ pillanatban: a kör sugara $A$, a pont szöge $\varphi_0$, a magassága $x(0)$. Szaggatott szürkével az $A = 1{,}5\unit{cm}$, $T = 2\unit{s}$, $\varphi_0 = 0$ alapeset összehasonlításul. Az $A$ a görbe „magassága”, a $T$ a „szélessége”; a $\varphi_0$ időben eltolja a görbét.</figcaption></figure>
+<script>
+Fig.make('#f-rezges', { x: [-5.4, 11.6], y: [-2.5, 3.0], width: 600,
+  params: {
+    A: { min: 0.5, max: 2, value: 1.5, step: 0.1, label: 'A', unit: 'cm', format: v => Fig.huText(v, 1) },
+    T: { min: 1, max: 4, value: 2, step: 0.5, label: 'T', format: v => Fig.huText(v, 1) + ' s, ω = ' + Fig.huText(2 * Math.PI / v, 2) + ' 1/s' },
+    k: { min: -4, max: 4, value: 0, step: 1, label: '\\varphi_0',
+      format: k => k === 0 ? '0' : (k < 0 ? '−' : '') + ({ 1: 'π/4', 2: 'π/2', 3: '3π/4', 4: 'π' })[Math.abs(k)] + ' rad' } } }, (f, P) => {
+  const V = Fig.V, xs = 0.8, C = [-3.1, 0], A = P.A, w = 2 * Math.PI / P.T, ph = P.k * Math.PI / 4;
+  const xt = u => A * Math.sin(w * u * xs + ph);           // u: ábra-egység, idő = u·0,8 s
+  // forgó pont t = 0-ban
+  f.line([C[0] - 2.2, 0], [C[0] + 2.2, 0], { width: 1, color: 'muted' });
+  f.circle(C, A, { width: 1.6 });
+  const Q = V.add(C, V.polar(A, ph * 180 / Math.PI));
+  if (Math.abs(ph) > 0.01) f.arc(C, Math.min(0.5, A * 0.6), 0, ph * 180 / Math.PI, { color: 'orange', width: 2 });
+  f.line(C, Q, { width: 1.8 });
+  f.point(C, { r: 2.5 });
+  f.point(Q, { r: 4.5 });
+  f.line(Q, [0, Q[1]], { dash: '4 3', width: 1.1 });
+  // grafikon
+  f.axes({ xticks: 1, xscale: xs, yticks: 1, xtickLabels: 'bottom', xrange: [0, 10.6], yrange: [-2.2, 2.75],
+    xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: 'x\\,(\\mathrm{cm})', ylabelAt: 'e', tickSize: 12 });
+  f.plot(u => 1.5 * Math.sin(Math.PI * u * xs), { domain: [0, 10], color: 'muted', width: 1.3, dash: '5 4' });
+  f.plot(xt, { domain: [0, 10], color: 'red', width: 2.6 });
+  f.point([0, A * Math.sin(ph)], { r: 4, color: 'red' });
+  // az első maximum és a periódus
+  let tm = (Math.PI / 2 - ph) / w; while (tm < 0) tm += P.T; while (tm >= P.T) tm -= P.T;
+  if (tm < 0.15 * P.T) tm += P.T;                           // ne a tengelyen legyen
+  const um = tm / xs, uT = P.T / xs, u0 = tm >= P.T ? um - uT : um;
+  f.line([um, 0], [um, A], { color: 'blue', width: 1.8 });
+  f.text([um, A / 2], 'A', { anchor: 'e', color: 'blue', offset: 5, bg: true });
+  f.dim([u0, A + 0.3], [u0 + uT, A + 0.3], 'T', { offset: 0, color: 'blue', bg: true, labelAt: 'c' });
+});
+</script>
+
+<p>Próbáld ki az ábrán:</p>
+<ul>
+  <li>Az <strong>$A$</strong> növelésével a görbe függőlegesen nyúlik meg, a periódus nem változik.</li>
+  <li>A <strong>$T$</strong> növelésével a görbe vízszintesen nyúlik meg: ritkábbak a hullámok, kisebb a körfrekvencia.</li>
+  <li>A <strong>$\varphi_0$</strong> megmutatja, hol van a pont a körön az indításkor. $\varphi_0 = \frac{\pi}{2}$-nél a rezgés a felső szélső helyzetből indul: ekkor $x = A\sin(\omega t + \frac{\pi}{2}) = A\cos\omega t$. $\varphi_0 = \pi$-nél a test lefelé indul az egyensúlyi helyzetből. Pozitív $\varphi_0$ a görbét <em>balra</em> tolja el $\frac{\varphi_0}{\omega}$ idővel: a rezgés annyival „előbbre jár”.</li>
+</ul>
+
+<div class="box example" data-title="Egy rezgés adatai">
+<p>Egy test kitérése $x(t) = 3\unit{cm}\cdot\sin\left(4\pi\,\tfrac{1}{\mathrm{s}}\cdot t + \frac{\pi}{2}\right)$. Mekkora az amplitúdó, a periódusidő, a frekvencia és a kezdőfázis? Hol van a test $t = 0{,}1\unit{s}$-kor?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>Összevetve az $A\sin(\omega t + \varphi_0)$ alakkal: $A = 3\unit{cm}$, $\omega = 4\pi\unit{1/s}$, $\varphi_0 = \frac{\pi}{2}$. A periódusidő
+$$T = \frac{2\pi}{\omega} = \frac{2\pi}{4\pi\unit{1/s}} = 0{,}5\unit{s},$$
+a frekvencia $f = \frac1T = 2\unit{Hz}$. A kezdőfázis $\frac{\pi}{2}$, tehát a test a $t = 0$ pillanatban a felső szélső helyzetben van: $x(0) = 3\unit{cm}\cdot\sin\frac{\pi}{2} = 3\unit{cm}$.</p>
+<p>$t = 0{,}1\unit{s}$-kor a fázis $4\pi\cdot 0{,}1 + \frac{\pi}{2} = 0{,}4\pi + 0{,}5\pi = 0{,}9\pi$ (azaz $162^\circ$), így
+$$\begin{aligned}x &= 3\unit{cm}\cdot\sin(0{,}9\pi)\\ &\approx 3\unit{cm}\cdot 0{,}309 \approx 0{,}93\unit{cm}.\end{aligned}$$
+A számológépet $\mathrm{RAD}$ módba kell állítani, vagy a fázist fokba váltani ($\sin 162^\circ = \sin 18^\circ \approx 0{,}309$).</p>
+</details>
+</div>
+
+<div class="box example" data-title="A hálózati feszültség">
+<p>A konnektorban a feszültség előjele másodpercenként ötvenszer fordul meg; pillanatnyi értéke $U(t) = 325\unit{V}\cdot\sin(\omega t)$, a frekvencia $f = 50\unit{Hz}$. Mekkora a periódusidő és a körfrekvencia? Mekkora a feszültség $t = 2{,}5\unit{ms}$-kor?</p>
+<p><strong>Megoldás.</strong> $T = \frac1f = \frac{1}{50}\unit{s} = 0{,}02\unit{s} = 20\unit{ms}$, és $\omega = 2\pi f = 100\pi\unit{1/s} \approx 314\unit{1/s}$. A $2{,}5\unit{ms}$ a periódus nyolcada, a fázis tehát $\frac{2\pi}{8} = \frac{\pi}{4}$, így $U = 325\unit{V}\cdot\sin\frac{\pi}{4} = 325\unit{V}\cdot 0{,}707 \approx 230\unit{V}$. (A váltakozó áramról később részletesen tanulunk; a $230\unit{V}$ felirat jelentése is ott derül ki.)</p>
+</div>
+
+<div class="box warn" data-title="Gyakori hibák a rezgés képleténél">
+<ul>
+  <li><strong>A zárójel szöge radiánban van.</strong> Az $\omega t$ szám radiánt jelent ($\frac{1}{\mathrm{s}}\cdot\mathrm{s} = 1$). Ha a számológép fok módban van, rossz eredményt kapsz.</li>
+  <li><strong>$\sin(\omega t + \varphi_0) \ne \sin\omega t + \varphi_0$.</strong> A kezdőfázis a szöghöz adódik, nem a kitéréshez: a görbét oldalra tolja, nem felfelé.</li>
+  <li><strong>$\omega$ nem a frekvencia.</strong> $\omega = 2\pi f$; az $50\unit{Hz}$-es hálózatban $\omega \approx 314\unit{1/s}$, nem $50$.</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Radián:</strong> $\varphi = \dfrac{i}{r}$, az ívhossz és a sugár hányadosa (mértékegység nélküli). $1\unit{rad} \approx 57{,}3^\circ$; a teljes kör $2\pi$, az egyenesszög $\pi$.</li>
+  <li><strong>Ívhossz:</strong> $i = r\varphi$ – csak radiánban mért szöggel.</li>
+  <li><strong>Átváltás:</strong> $180^\circ = \pi\unit{rad}$. Nevezetes szögek: $30^\circ = \frac{\pi}{6}$, $45^\circ = \frac{\pi}{4}$, $60^\circ = \frac{\pi}{3}$, $90^\circ = \frac{\pi}{2}$. Számológép: $\mathrm{DEG}$ vagy $\mathrm{RAD}$ mód!</li>
+  <li><strong>Egységkör:</strong> az $\alpha$ szöggel elforgatott pont koordinátái $(\cos\alpha;\,\sin\alpha)$. Hegyesszögre ez a régi definíció; bármely szögre $-1 \le \sin\alpha, \cos\alpha \le 1$ és $\sin^2\alpha + \cos^2\alpha = 1$.</li>
+  <li><strong>Előjelek:</strong> $\cos\alpha$ jobbra pozitív (I., IV. negyed), $\sin\alpha$ fent pozitív (I., II. negyed). Visszavezetés hegyesszögre: $\sin(180^\circ - \alpha) = \sin\alpha$, $\cos(180^\circ - \alpha) = -\cos\alpha$, $\sin(-\alpha) = -\sin\alpha$.</li>
+  <li><strong>$\sin\alpha = c$ egyenletnek</strong> egy perióduson belül általában két megoldása van ($\alpha$ és $\pi - \alpha$); a számológép csak az egyiket adja.</li>
+  <li><strong>Grafikon:</strong> mindkét függvény $2\pi$ szerint periodikus; $\cos\alpha = \sin(\alpha + \frac{\pi}{2})$. Vektorkomponensek: $a_x = a\cos\alpha$, $a_y = a\sin\alpha$ minden irányra.</li>
+  <li><strong>Rezgés:</strong> $x(t) = A\sin(\omega t + \varphi_0)$; $A$ amplitúdó, $T$ periódusidő, $\omega = \frac{2\pi}{T} = 2\pi f$ körfrekvencia, $\omega t + \varphi_0$ a fázis, $\varphi_0$ a kezdőfázis.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>A szögeket radiánban három, fokban egy tizedesjegyre kerekítsd. Figyelj a számológép szögmódjára!</p>
+
+<div class="exercise" data-difficulty="1" data-title="Átváltás">
+  <p>a) Hány radián a $72^\circ$? Add meg $\pi$-vel és közelítőleg is!<br>b) Hány fok a $2{,}5\unit{rad}$?</p>
+  <div class="check" data-answer="1.2566" data-tol="0.5%" data-unit="\mathrm{rad}" data-label="a)\ \varphi ="></div>
+  <div class="check" data-answer="143.24" data-tol="0.1" data-unit="{}^\circ" data-label="b)\ \alpha ="></div>
+  <details class="hint"><p>Fokból radiánba $\frac{\pi}{180^\circ}$-kal, radiánból fokba $\frac{180^\circ}{\pi}$-vel szorzunk.</p></details>
+  <details class="solution"><p>a) $72^\circ\cdot\frac{\pi}{180^\circ} = \frac{72}{180}\pi = \frac{2\pi}{5} \approx 1{,}257\unit{rad}$ (a teljes kör ötöde).<br>b) $2{,}5\cdot\frac{180^\circ}{\pi} \approx 143{,}2^\circ$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="A percmutató hegye">
+  <p>Egy falióra percmutatója $12\unit{cm}$ hosszú. Mekkora szöget fordul el radiánban $20$ perc alatt, és mekkora utat tesz meg ezalatt a hegye?</p>
+  <div class="check" data-answer="2.0944" data-tol="0.5%" data-unit="\mathrm{rad}" data-label="\varphi ="></div>
+  <div class="check" data-answer="25.13" data-tol="1%" data-unit="\mathrm{cm}" data-label="i ="></div>
+  <details class="hint"><p>A percmutató $60$ perc alatt fordul körbe, ez $2\pi$. A hegye egy $12\unit{cm}$ sugarú köríven mozog.</p></details>
+  <details class="solution"><p>$20$ perc az óra harmada: $\varphi = \frac{2\pi}{3} \approx 2{,}094\unit{rad}$ ($120^\circ$). Az ívhossz $i = r\varphi = 12\unit{cm}\cdot\frac{2\pi}{3} = 8\pi\unit{cm} \approx 25{,}1\unit{cm}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Hányat fordul a kerék?">
+  <p>Egy kerékpár kerekének átmérője $70\unit{cm}$. A kerékpár $10\unit{m}$-t gurul csúszás nélkül. Mekkora szöget fordul el eközben a kerék radiánban? Hány teljes fordulatnak felel ez meg?</p>
+  <div class="check" data-answer="28.57" data-tol="0.5%" data-unit="\mathrm{rad}" data-label="\varphi ="></div>
+  <div class="check" data-answer="4.547" data-tol="0.5%" data-label="\text{fordulat:}\ N ="></div>
+  <details class="hint"><p>Csúszás nélküli gördülésnél a megtett út egyenlő a talajjal érintkező kerületi ív hosszával: $s = r\varphi$. Vigyázz: az átmérő van megadva!</p></details>
+  <details class="solution"><p>$r = 0{,}35\unit{m}$, $\varphi = \frac{s}{r} = \frac{10\unit{m}}{0{,}35\unit{m}} \approx 28{,}57\unit{rad}$. Egy fordulat $2\pi$, így $N = \frac{28{,}57}{2\pi} \approx 4{,}55$ fordulat. Ellenőrzés: a kerület $2\pi\cdot 0{,}35\unit{m} \approx 2{,}20\unit{m}$, és $10/2{,}20 \approx 4{,}55$. ✓</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Egységkör számológép nélkül">
+  <p>Számítsd ki számológép nélkül, majd ellenőrizd számológéppel: a) $\sin 240^\circ$, b) $\cos 240^\circ$, c) $\sin\left(-\frac{\pi}{4}\right)$, d) $\cos\frac{5\pi}{6}$.</p>
+  <div class="check" data-answer="-0.8660" data-tol="0.005" data-label="a)\ \sin 240^\circ ="></div>
+  <div class="check" data-answer="-0.5" data-tol="0.005" data-label="b)\ \cos 240^\circ ="></div>
+  <div class="check" data-answer="-0.7071" data-tol="0.005" data-label="c)\ \sin(-\pi/4) ="></div>
+  <div class="check" data-answer="-0.8660" data-tol="0.005" data-label="d)\ \cos(5\pi/6) ="></div>
+  <details class="hint"><p>Döntsd el a síknegyedet (előjel), majd keresd meg a sugár és az $x$ tengely közötti hegyesszöget (nagyság).</p></details>
+  <details class="solution"><p>a)–b) $240^\circ$ a III. síknegyedben van, a hegyesszög $60^\circ$; ott mindkét koordináta negatív: $\sin 240^\circ = -\frac{\sqrt3}{2} \approx -0{,}866$, $\cos 240^\circ = -\frac12$.<br>
+  c) $-\frac{\pi}{4} = -45^\circ$, IV. síknegyed: $\sin(-45^\circ) = -\frac{\sqrt2}{2} \approx -0{,}707$.<br>
+  d) $\frac{5\pi}{6} = 150^\circ$, II. síknegyed, a hegyesszög $30^\circ$: $\cos 150^\circ = -\cos 30^\circ = -\frac{\sqrt3}{2} \approx -0{,}866$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Két megoldás">
+  <p>Mely $0 \le \alpha \lt 2\pi$ szögekre igaz, hogy $\cos\alpha = -0{,}5$? Add meg fokban és radiánban is!</p>
+  <div class="check" data-answer="2.0944" data-tol="0.5%" data-unit="\mathrm{rad}" data-label="\text{kisebbik:}\ \alpha_1 ="></div>
+  <div class="check" data-answer="4.1888" data-tol="0.5%" data-unit="\mathrm{rad}" data-label="\text{nagyobbik:}\ \alpha_2 ="></div>
+  <details class="hint"><p>Az egységkörön azokat a pontokat keresd, amelyeknek $x$ koordinátája $-0{,}5$. Hány ilyen pont van?</p></details>
+  <details class="solution"><p>Az $x = -0{,}5$ függőleges egyenes két pontban metszi a kört: a II. és a III. síknegyedben. A hegyesszög mindkettőnél $60^\circ$ (mert $\cos 60^\circ = 0{,}5$). Így $\alpha_1 = 180^\circ - 60^\circ = 120^\circ = \frac{2\pi}{3} \approx 2{,}094\unit{rad}$ és $\alpha_2 = 180^\circ + 60^\circ = 240^\circ = \frac{4\pi}{3} \approx 4{,}189\unit{rad}$. A számológép $\cos^{-1}(-0{,}5)$-re csak a $120^\circ$-ot adja; a második a $360^\circ - 120^\circ$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Erő a harmadik síknegyedben">
+  <p>Egy $200\unit{N}$ nagyságú erő iránya az $x$ tengely pozitív felével (az óramutatóval ellentétesen mérve) $230^\circ$-os szöget zár be. Mekkorák a komponensei? Merre mutat az erő?</p>
+  <div class="check" data-answer="-128.6" data-tol="0.5%" data-unit="\mathrm{N}" data-label="F_x ="></div>
+  <div class="check" data-answer="-153.2" data-tol="0.5%" data-unit="\mathrm{N}" data-label="F_y ="></div>
+  <details class="hint"><p>$F_x = F\cos\alpha$, $F_y = F\sin\alpha$ – a $230^\circ$-ot közvetlenül is beírhatod a számológépbe.</p></details>
+  <details class="solution"><p>$F_x = 200\unit{N}\cdot\cos 230^\circ \approx 200\unit{N}\cdot(-0{,}643) \approx -128{,}6\unit{N}$, $\;F_y = 200\unit{N}\cdot\sin 230^\circ \approx 200\unit{N}\cdot(-0{,}766) \approx -153{,}2\unit{N}$. Ellenőrzés visszavezetéssel: a $230^\circ$ a III. síknegyedben van, a hegyesszög az $x$ tengellyel $50^\circ$, és $\cos 50^\circ \approx 0{,}643$, $\sin 50^\circ \approx 0{,}766$; mindkét komponens negatív. Az erő balra és lefelé mutat (délnyugati irányban, a lefelé eső rész a nagyobb).</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Rezgés képletből">
+  <p>Egy rezgő test kitérése $x(t) = 4\unit{cm}\cdot\sin\left(5\pi\,\tfrac{1}{\mathrm{s}}\cdot t\right)$. Mekkora a periódusidő és a frekvencia? Mekkora a kitérés $t = 0{,}35\unit{s}$-kor?</p>
+  <div class="check" data-answer="0.4" data-tol="0.5%" data-unit="\mathrm{s}" data-label="T ="></div>
+  <div class="check" data-answer="2.5" data-tol="0.5%" data-unit="\mathrm{Hz}" data-label="f ="></div>
+  <div class="check" data-answer="-2.828" data-tol="1%" data-unit="\mathrm{cm}" data-label="x ="></div>
+  <details class="hint"><p>$\omega = 5\pi\unit{1/s}$, és $T = \frac{2\pi}{\omega}$. A fázist számold ki $\pi$ többszöröseként!</p></details>
+  <details class="solution"><p>$T = \frac{2\pi}{5\pi}\unit{s} = 0{,}4\unit{s}$, $f = \frac{1}{T} = 2{,}5\unit{Hz}$. $t = 0{,}35\unit{s}$-kor a fázis $5\pi\cdot 0{,}35 = 1{,}75\pi = \frac{7\pi}{4}$ ($315^\circ$, IV. síknegyed), így
+  $$\begin{aligned}x &= 4\unit{cm}\cdot\sin\frac{7\pi}{4}\\ &= 4\unit{cm}\cdot\left(-\frac{\sqrt2}{2}\right) \approx -2{,}83\unit{cm}.\end{aligned}$$
+  A test az egyensúlyi helyzet alatt van; $0{,}35\unit{s}$ a periódus $\frac78$ része, a test a ciklus végén éppen visszafelé tart a nulla felé.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Indítás a szélső helyzetből">
+  <p>Egy rugón rezgő test amplitúdója $2\unit{cm}$, periódusideje $0{,}8\unit{s}$. A $t = 0$ pillanatban a test a felső szélső helyzetben van. Írd fel a kitérést $x(t) = A\sin(\omega t + \varphi_0)$ alakban! Mekkora a kitérés $t = 0{,}1\unit{s}$-kor?</p>
+  <div class="check" data-answer="7.854" data-tol="0.5%" data-unit="\mathrm{1/s}" data-label="\omega ="></div>
+  <div class="check" data-answer="1.5708" data-tol="0.5%" data-unit="\mathrm{rad}" data-label="\varphi_0 ="></div>
+  <div class="check" data-answer="1.414" data-tol="1%" data-unit="\mathrm{cm}" data-label="x ="></div>
+  <details class="hint"><p>A felső szélső helyzetben $x = +A$, vagyis $\sin\varphi_0 = 1$. Melyik szög ez az egységkörön?</p></details>
+  <details class="solution"><p>$\omega = \frac{2\pi}{T} = \frac{2\pi}{0{,}8\unit{s}} = 2{,}5\pi\unit{1/s} \approx 7{,}85\unit{1/s}$. $x(0) = A\sin\varphi_0 = A$, tehát $\sin\varphi_0 = 1$, $\varphi_0 = \frac{\pi}{2}$ (a pont a kör tetején indul). Így
+  $$x(t) = 2\unit{cm}\cdot\sin\left(2{,}5\pi\,\tfrac{1}{\mathrm{s}}\cdot t + \frac{\pi}{2}\right).$$
+  $t = 0{,}1\unit{s}$-kor a fázis $0{,}25\pi + 0{,}5\pi = \frac{3\pi}{4}$ ($135^\circ$), $x = 2\unit{cm}\cdot\sin\frac{3\pi}{4} = 2\unit{cm}\cdot\frac{\sqrt2}{2} \approx 1{,}41\unit{cm}$. (Ugyanez: $x = A\cos\omega t = 2\unit{cm}\cdot\cos 45^\circ$.)</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Lefelé indul">
+  <p>Egy rezgő test amplitúdója $5\unit{cm}$, periódusideje $2\unit{s}$. A $t = 0$ pillanatban az egyensúlyi helyzeten halad át, <em>lefelé</em> (a negatív kitérések felé). Mekkora a kezdőfázis? Hol van a test $t = 0{,}5\unit{s}$-kor és $t = 1{,}2\unit{s}$-kor?</p>
+  <div class="check" data-answer="3.1416" data-tol="0.5%" data-unit="\mathrm{rad}" data-label="\varphi_0 ="></div>
+  <div class="check" data-answer="-5" data-tol="0.05" data-unit="\mathrm{cm}" data-label="x(0{,}5\,\mathrm s) ="></div>
+  <div class="check" data-answer="2.939" data-tol="1%" data-unit="\mathrm{cm}" data-label="x(1{,}2\,\mathrm s) ="></div>
+  <details class="hint"><p>Az egyensúlyi helyzetben $\sin\varphi_0 = 0$: ez $0$-nál és $\pi$-nél teljesül. Melyiknél halad lefelé a forgó pont árnyéka? Nézd meg a 8. ábrán!</p></details>
+  <details class="solution"><p>$\sin\varphi_0 = 0$ két szögre igaz: $\varphi_0 = 0$-nál a forgó pont a kör jobb szélén van, és felfelé halad; $\varphi_0 = \pi$-nél a bal szélén, és (az óramutatóval ellentétes forgásnál) lefelé halad. Tehát $\varphi_0 = \pi$. A körfrekvencia $\omega = \frac{2\pi}{2\unit{s}} = \pi\unit{1/s}$, így $x(t) = 5\unit{cm}\cdot\sin(\pi\,\tfrac{1}{\mathrm{s}}\cdot t + \pi)$.</p>
+  <p>$t = 0{,}5\unit{s}$-kor a fázis $0{,}5\pi + \pi = 1{,}5\pi$, $x = 5\unit{cm}\cdot\sin\frac{3\pi}{2} = -5\unit{cm}$: a test a negyed periódus végén az alsó szélső helyzetben van, ahogy vártuk.<br>
+  $t = 1{,}2\unit{s}$-kor a fázis $2{,}2\pi$, ami egy teljes fordulat után $0{,}2\pi = 36^\circ$: $x = 5\unit{cm}\cdot\sin 36^\circ \approx 5\unit{cm}\cdot 0{,}588 \approx 2{,}94\unit{cm}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Mikor van a test 2 cm-en?">
+  <p>Egy test kitérése $x(t) = 4\unit{cm}\cdot\sin\left(\pi\,\tfrac{1}{\mathrm{s}}\cdot t\right)$. A $t = 0$ pillanat után mikor van a test először, és mikor másodszor $x = 2\unit{cm}$ kitérésnél?</p>
+  <div class="check" data-answer="0.16667" data-tol="1%" data-unit="\mathrm{s}" data-label="t_1 ="></div>
+  <div class="check" data-answer="0.83333" data-tol="1%" data-unit="\mathrm{s}" data-label="t_2 ="></div>
+  <details class="hint"><p>$\sin(\pi t) = 0{,}5$. Az egységkörön két szög tartozik ehhez egy perióduson belül.</p></details>
+  <details class="solution"><p>$4\sin(\pi t) = 2$, azaz $\sin(\pi t) = 0{,}5$. Az első két megoldás a fázisra $\frac{\pi}{6}$ és $\pi - \frac{\pi}{6} = \frac{5\pi}{6}$. Ebből $\pi t_1 = \frac{\pi}{6}$, $t_1 = \frac16\unit{s} \approx 0{,}167\unit{s}$ (felfelé haladva), és $t_2 = \frac56\unit{s} \approx 0{,}833\unit{s}$ (a felső szélső helyzetből, $t = 0{,}5\unit{s}$-tól visszafelé jövet). Vegyük észre: a test a $0$-ról a $2\unit{cm}$-re (az amplitúdó felére) a negyed periódusnak csak harmada alatt ér fel ($\frac16\unit{s}$ a $\frac12\unit{s}$-ból), mert középen gyorsan mozog, a szélén lassan.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Budapest a forgó Földön">
+  <p>A Föld $24$ óra alatt fordul meg a tengelye körül (a sugara $6371\unit{km}$). Budapest az egyenlítőtől északra, $47{,}5^\circ$ szélességen fekszik, ezért nem egy $6371\unit{km}$ sugarú körön, hanem egy kisebb, a tengelyre merőleges „szélességi körön” mozog. Mekkora ennek a sugara? Mekkora utat tesz meg Budapest $1$ óra alatt?</p>
+  <div class="check" data-answer="4304" data-tol="1%" data-unit="\mathrm{km}" data-label="r ="></div>
+  <div class="check" data-answer="1127" data-tol="1%" data-unit="\mathrm{km}" data-label="i ="></div>
+  <details class="hint"><p>Rajzold le a Föld metszetét: a Föld középpontjából Budapestre mutató sugár a $47{,}5^\circ$-os szöget zárja be az egyenlítő síkjával. A szélességi kör sugara ennek a sugárnak a vetülete az egyenlítő síkjára.</p></details>
+  <details class="solution"><p>A Föld $R$ sugara az átfogó, a szélességi kör $r$ sugara a $47{,}5^\circ$-os szög melletti befogója: $r = R\cos 47{,}5^\circ \approx 6371\unit{km}\cdot 0{,}6756 \approx 4304\unit{km}$. Egy óra alatt a Föld $\varphi = \frac{2\pi}{24} \approx 0{,}2618\unit{rad}$ szöget fordul ($15^\circ$), így Budapest útja
+  $$\begin{aligned}i &= r\varphi \approx 4304\unit{km}\cdot 0{,}2618\\ &\approx 1127\unit{km}.\end{aligned}$$
+  Ez óránként több mint $1100\unit{km}$ – gyorsabban haladunk, mint egy utasszállító repülőgép, csak nem érezzük, mert minden velünk együtt mozog.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="A Hold átmérője">
+  <p>A Holdat a Földről $0{,}52^\circ$-os szögben látjuk (ennyi a korong két széle felé mutató irányok szöge). A Hold távolsága $384\,000\unit{km}$. Becsüld meg a Hold átmérőjét! Miért használhatjuk az ívhossz képletét, pedig az átmérő egyenes szakasz?</p>
+  <div class="check" data-answer="3485" data-tol="1%" data-unit="\mathrm{km}" data-label="D ="></div>
+  <details class="hint"><p>Rajzolj egy $384\,000\unit{km}$ sugarú kört a Föld köré: a Hold átmérője ennek egy nagyon kis íve.</p></details>
+  <details class="solution"><p>A szög radiánban $\varphi = 0{,}52\cdot\frac{\pi}{180} \approx 0{,}00908\unit{rad}$. Ilyen kis szögnél az ív és a húr (az átmérő) gyakorlatilag egyforma hosszú (ez a kis szögek közelítése), ezért
+  $$\begin{aligned}D &\approx r\varphi = 384\,000\unit{km}\cdot 0{,}00908\\ &\approx 3490\unit{km}.\end{aligned}$$
+  A valódi érték $3474\unit{km}$; az eltérés a $0{,}52^\circ$ kerekítéséből adódik, nem a közelítésből (a húr és az ív különbsége itt egy százezreléknél is kisebb).</p></details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

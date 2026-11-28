@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Egyenletesen változó mozgás</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvény a 6–7. ábrához (f-kapcs-v, f-kapcs-x): a [lo, hi] adattartományt (a 0-t mindig belevéve)
+// legfeljebb 6 „kerek” lépésre osztja, és H ábra-egység magasra képezi le.
+window.autoScale = (lo, hi, H) => {
+  lo = Math.min(lo, 0); hi = Math.max(hi, 0);
+  for (const s of [1, 2, 5, 10, 20, 25, 50, 100]) {
+    const n0 = Math.floor(lo / s + 1e-9), n1 = Math.ceil(hi / s - 1e-9);
+    if (n1 - n0 <= 6) {
+      const k = H / Math.max(n1 - n0, 1);
+      const ticks = [];
+      for (let i = n0; i <= n1; i++) if (i !== 0) ticks.push((i - n0) * k);
+      return { s, n0, n1, k, ticks, Y: d => (d / s - n0) * k, inv: y => Math.round((y / k + n0) * s) };
+    }
+  }
+};
+</script>
+</head>
+<body data-lesson="L2-mech-02-egyenletesen-gyorsulo-mozgas">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>Zöldre vált a lámpa, az autó elindul, és néhány másodperc alatt felgyorsul. Egy másik autó vészfékez, és megáll – de hol? Elég lesz-e a távolság a gyalogosig? Az ilyen kérdésekre számszerű választ akarunk adni.</p>
+<p>A <a href="../L1/L1-mech-03-valtozo-mozgas.html">változó mozgásról szóló leckében</a> már megismerted a gyorsulást ($a = \Delta v / t$) és a sebesség–idő grafikont, az <a href="L2-mech-01-egyenes-vonalu-mozgas.html">egyenes vonalú mozgás koordinátás leírásában</a> pedig az előjeles sebességet, az $x(t)$ függvényt és azt, hogy a $v$–$t$ grafikon alatti terület az elmozdulás. Most ezeket összekapcsoljuk: levezetjük az <strong>egyenletesen változó mozgás</strong> három alapösszefüggését, és megoldunk velük valódi közlekedési feladatokat. Közben szükség lesz a <a href="L2-mat-02-linearis-fuggveny-egyenletrendszer.html">lineáris függvényre</a> és a <a href="L2-mat-03-masodfoku-fuggveny.html">másodfokú függvényre és egyenletre</a> is.</p>
+<div class="box note"><p><strong>Modellünk.</strong> A test egy egyenes mentén mozog, ezen felvettünk egy $x$ koordinátatengelyt (origó és pozitív irány). A testet pontszerűnek tekintjük, és feltesszük, hogy a gyorsulása a vizsgált időszakban <strong>állandó</strong>. Ha nem mondjuk másként, az óra indításakor $t = 0$, és a test ekkor az origóban van.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Galilei lejtője: a sebesség egyenletesen nő</h2>
+<p>A szabadon eső kő túl gyors ahhoz, hogy szabad szemmel kövessük. Galileo Galilei ezért egy enyhe lejtőn guruló golyót vizsgált: a lejtő „lelassítja” a mozgást, de – ahogy kiderült – a jellegét nem változtatja meg.</p>
+
+<div class="box experiment" data-title="Golyó a Galilei-lejtőn">
+<p>Egy hosszú, enyhe lejtő tetejéről álló helyzetből elengedünk egy acélgolyót, és ugyanekkor elindítjuk az órát. A lejtő mentén több helyen <strong>fénykapu</strong> van: ez méri, mikor ér oda a golyó, és mennyi ideig takarja ki a fénysugarat. A $2{,}0\unit{cm}$ átmérőjű golyó például $49\unit{ms}$-ig takar ki egy fénykaput; ilyen rövid idő alatt a sebessége alig változik, így a <a href="../L1/L1-mech-03-valtozo-mozgas.html">pillanatnyi sebesség</a> jó közelítéssel $v \approx 0{,}020\unit{m} : 0{,}049\unit{s} \approx 0{,}41\unit{m/s}$.</p>
+</div>
+
+<figure class="fig" id="f-lejto"><figcaption>1. ábra. A Galilei-lejtő (a dőlésszöget az ábrán eltúloztuk). A halvány golyók félmásodpercenként mutatják a golyó helyét, a kék nyíl a pillanatnyi sebességét. Indítsd el a lejátszást! Az egymást követő félmásodpercek alatt megtett utak egyre nagyobbak, a sebességnyíl pedig egyenletesen nő.</figcaption></figure>
+<script>
+Fig.make('#f-lejto', { x: [-0.12, 2.14], y: [-0.16, 0.66], width: 560,
+  params: { t: { min: 0, max: 3, value: 2, step: 0.05, label: 't', unit: 's', animate: true, speed: 0.5, format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const V = Fig.V, D = Math.PI / 180, ang = 10, L = 2.06, r = 0.035, s0 = 0.05;
+  const top = [0, L * Math.sin(ang * D)], bot = [L * Math.cos(ang * D), 0];
+  const dir = V.norm(V.sub(bot, top)), n = [Math.sin(ang * D), Math.cos(ang * D)];
+  const C = s => V.add(V.add(top, V.mul(dir, s0 + s)), V.mul(n, r));   // a golyó középpontja s út után
+  f.polygon([top, bot, [0, 0]], { fill: 'gray', fillOpacity: 0.15, color: 'fg', width: 1.8 });
+  f.ground([-0.12, 0], [2.14, 0]);
+  // fénykapu s = 1,25 m-nél (t = 2,5 s)
+  const g0 = V.add(top, V.mul(dir, s0 + 1.25));
+  const gA = V.add(g0, V.mul(dir, -0.03)), gB = V.add(g0, V.mul(dir, 0.03));
+  f.polyline([gA, V.add(gA, V.mul(n, 0.13)), V.add(gB, V.mul(n, 0.13)), gB], { color: 'red', width: 2 });
+  f.text(V.add(g0, V.mul(n, 0.13)), '\\text{fénykapu}', { anchor: 'n', size: 13, color: 'red' });
+  for (let k = 0; k * 0.5 <= p.t + 1e-9; k++) {
+    const tk = k * 0.5, c = C(0.2 * tk * tk);
+    f.ball(c, r, { fill: 'orange', fillOpacity: 0.15, color: 'muted', width: 1 });
+    if (k % 2 === 0) f.text(c, Fig.hu(tk, 0) + '\\,\\mathrm{s}', { anchor: 'n', offset: 13, size: 13, color: 'muted' });
+  }
+  const c = C(0.2 * p.t * p.t), v = 0.4 * p.t;
+  f.ball(c, r, { fill: 'orange', fillOpacity: 0.8 });
+  f.arrow(c, V.add(c, V.mul(dir, 0.2 * v)), { color: 'blue', width: 2.4 });
+  f.text([2.12, 0.64], 't = ' + Fig.hu(p.t, 2) + '\\,\\mathrm{s}:\\quad x = ' + Fig.hu(0.2 * p.t * p.t, 2) + '\\,\\mathrm{m},\\quad v = ' + Fig.hu(v, 2) + '\\,\\mathrm{m/s}', { anchor: 'sw', size: 15 });
+});
+</script>
+
+<p>A golyó helyét ($x$, a lejtő mentén mérve az indulási ponttól) és sebességét félmásodpercenként egy táblázatba írjuk:</p>
+<table>
+  <thead><tr><th>$t$ (s)</th><th>$x$ (m)</th><th>$v$ (m/s)</th></tr></thead>
+  <tbody>
+    <tr><td>0</td><td>0</td><td>0</td></tr>
+    <tr><td>0,5</td><td>0,05</td><td>0,21</td></tr>
+    <tr><td>1,0</td><td>0,20</td><td>0,41</td></tr>
+    <tr><td>1,5</td><td>0,46</td><td>0,59</td></tr>
+    <tr><td>2,0</td><td>0,79</td><td>0,81</td></tr>
+    <tr><td>2,5</td><td>1,26</td><td>0,99</td></tr>
+    <tr><td>3,0</td><td>1,80</td><td>1,21</td></tr>
+  </tbody>
+</table>
+<p>A sebesség minden félmásodpercben nagyjából ugyanannyival, kb. $0{,}2\unit{m/s}$-mal nő. Ábrázoljuk a mért $(t;\,v)$ pontokat (2. ábra)! A pontok – a mérési hibán belül – egy origón átmenő egyenesre illeszkednek. Az egyenest szemre illesztjük, és a <a href="L2-mat-02-linearis-fuggveny-egyenletrendszer.html">meredekségét</a> egy nagy meredekségi háromszögből olvassuk le:</p>
+$$a = \frac{\Delta v}{\Delta t} = \frac{0{,}80\unit{m/s}}{2{,}0\unit{s}} = 0{,}40\unit{\frac{m}{s^2}}.$$
+
+<figure class="fig" id="f-meres"><figcaption>2. ábra. A mért sebességek (piros pontok) és a rájuk szemre illesztett egyenes. A szaggatott narancs meredekségi háromszögből: $\Delta v = 0{,}80\unit{m/s}$ változás $\Delta t = 2{,}0\unit{s}$ alatt, a meredekség $0{,}40\unit{m/s^2}$ – ez a golyó gyorsulása.</figcaption></figure>
+<script>
+Fig.make('#f-meres', { x: [-0.6, 3.75], y: [-0.18, 1.5], width: 520, height: 320 }, f => {
+  f.axes({ xticks: 0.5, yticks: 0.2, grid: true, xrange: [0, 3.55], yrange: [0, 1.42],
+    xtickFormat: v => Fig.hu(v, Math.abs(v % 1) > 1e-9 ? 1 : 0), ytickFormat: v => Fig.hu(v, 1),
+    xlabel: 't\\,(\\mathrm{s})', ylabel: 'v\\,(\\mathrm{m/s})' });
+  f.plot(t => 0.4 * t, { domain: [0, 3.35], color: 'blue', width: 2 });
+  f.polyline([[1, 0.4], [3, 0.4], [3, 1.2]], { color: 'orange', width: 2, dash: '6 4' });
+  f.text([2, 0.4], '\\Delta t = 2{,}0\\,\\mathrm{s}', { anchor: 's', color: 'orange', offset: 6, size: 15 });
+  f.text([3, 0.6], '\\Delta v = 0{,}80\\,\\mathrm{m/s}', { anchor: 'w', color: 'orange', offset: 6, size: 15, bg: true });
+  [[0.5, 0.21], [1, 0.41], [1.5, 0.59], [2, 0.81], [2.5, 0.99], [3, 1.21]].forEach(q => f.point(q, { color: 'red', r: 4.5 }));
+});
+</script>
+<p>A golyó tehát <strong>egyenletesen gyorsul</strong>: egyenlő időtartamok alatt a sebessége egyenlő mértékben nő. Galilei kísérletei óta tudjuk, hogy így mozog a szabadon eső test is, és jó közelítéssel az egyenletesen gyorsító vagy fékező jármű is.</p>
+<div class="box history"><p>Galilei (1564–1642) még nem tudott pontosan sebességet mérni: az időt vízórával mérte (a kifolyt víz tömegéből), és az utakat hasonlította össze. A lejtőt „felhígított szabadesésnek” tekintette: minél kisebb a hajlásszög, annál lassabban zajlik ugyanaz a fajta mozgás. Az ő mérési eredményét – a megtett utak úgy aránylanak, mint az idők négyzetei – a lecke közepén mi is levezetjük.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A gyorsulás és a sebesség–idő függvény</h2>
+
+<h3>A gyorsulás előjelesen</h3>
+<p>Az L1-ben a gyorsulást úgy számoltuk, hogy a sebesség növekedését elosztottuk az idővel, a fékezést pedig külön, „lassulásként” kezeltük. Most, hogy a <a href="L2-mech-01-egyenes-vonalu-mozgas.html">sebességnek előjele van</a>, a kettő egyetlen fogalomba olvad össze.</p>
+<div class="box def" data-title="Gyorsulás (előjelesen)">
+<p>Ha a test sebessége a $t_1$ és $t_2$ pillanatok között $v_1$-ről $v_2$-re változik, akkor a gyorsulása
+$$a = \frac{\Delta v}{\Delta t} = \frac{v_2 - v_1}{t_2 - t_1}.$$
+Egyenletesen változó mozgásnál ez a hányados minden időtartamra ugyanannyi. Mértékegysége $\mathrm{m/s^2}$. A gyorsulás <strong>előjeles</strong> mennyiség: pozitív, ha a sebesség (előjeles értéke) nő, negatív, ha csökken.</p>
+</div>
+<p>Két dolog új az L1-hez képest. Az egyik, hogy nem csak a mozgás kezdetétől mérhetjük az időt: bármelyik $\Delta t$ időtartam jó. A másik az előjel. Egy $+20\unit{m/s}$-ról $5\unit{s}$ alatt $+5\unit{m/s}$-ra fékező autó gyorsulása
+$$a = \frac{5\unit{m/s} - 20\unit{m/s}}{5\unit{s}} = -3\unit{\frac{m}{s^2}}.$$
+A régi szóhasználattal: a lassulása $3\unit{m/s^2}$.</p>
+
+<div class="box warn"><p><strong>A negatív gyorsulás nem mindig lassulás!</strong> Az előjel csak azt mondja meg, hogy a gyorsulás a pozitív vagy a negatív irányba mutat. Hogy a test gyorsul vagy lassul, az attól függ, hogy a sebesség és a gyorsulás <em>azonos</em> vagy <em>ellentétes</em> előjelű:</p>
+<ul>
+  <li>$v$ és $a$ azonos előjelű (pl. $v = -8\unit{m/s}$, $a = -2\unit{m/s^2}$): a sebesség <strong>nagysága nő</strong>, a test gyorsul ($-8 \to -10 \to -12\unit{m/s}$);</li>
+  <li>$v$ és $a$ ellentétes előjelű: a sebesség nagysága csökken, a test lassul, és ha a gyorsulás tovább tart, egy pillanatra megáll, majd <strong>visszafelé indul</strong>.</li>
+</ul></div>
+
+<h3>A sebesség mint lineáris függvény</h3>
+<p>Ha a gyorsulás állandó, a sebesség minden másodpercben $a$-val változik. A $t = 0$ pillanatbeli $v_0$ <strong>kezdősebességhez</strong> $t$ idő alatt $\Delta v = a\cdot t$ adódik hozzá:</p>
+<div class="box law" data-title="Az egyenletesen változó mozgás sebessége">
+$$v(t) = v_0 + a\cdot t$$
+<p>Ez egy $y = m\cdot x + b$ alakú <strong>lineáris függvény</strong>: a $v$–$t$ grafikon egyenes, amelynek <strong>tengelymetszete a kezdősebesség</strong> ($v_0$), <strong>meredeksége a gyorsulás</strong> ($a$).</p>
+</div>
+
+<figure class="fig" id="f-elojel"><figcaption>3. ábra. A $v(t) = v_0 + a\cdot t$ egyenes a csúszkákkal állítható kezdősebességgel és gyorsulással. Zöld: a sebesség nagysága nő ($v$ és $a$ azonos előjelű), piros: csökken (ellentétes előjelűek), kék: egyenletes mozgás ($a = 0$). Az üres karikánál a test egy pillanatra megáll, és megfordul.</figcaption></figure>
+<script>
+Fig.make('#f-elojel', { x: [-1.3, 7.5], y: [-26, 29], width: 520, height: 380,
+  params: { v0: { min: -8, max: 8, value: 6, step: 2, label: 'v_0', unit: 'm/s', format: v => Fig.huText(v, 0) },
+            a: { min: -2, max: 2, value: -1.5, step: 0.5, label: 'a', unit: 'm/s²', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const T = 6, v = t => p.v0 + p.a * t;
+  f.axes({ xticks: 1, yticks: 5, grid: true, xrange: [0, 6.75], yrange: [-21.5, 22.5], xtickLabels: 'bottom',
+    xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: 'v\\,(\\mathrm{m/s})' });
+  const cuts = [0];
+  const ts = p.a !== 0 ? -p.v0 / p.a : -1;
+  if (ts > 1e-9 && ts < T - 1e-9) cuts.push(ts);
+  cuts.push(T);
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const m = (cuts[i] + cuts[i + 1]) / 2, s = v(m) * p.a;
+    f.plot(v, { domain: [cuts[i], cuts[i + 1]], color: p.a === 0 ? 'blue' : s > 0 ? 'green' : 'red', width: 3 });
+  }
+  if (p.a === 0 && p.v0 === 0) f.plot(v, { domain: [0, T], color: 'blue', width: 3 });
+  f.point([0, p.v0], { r: 4.5 });
+  if (cuts.length === 3) {
+    f.point([ts, 0], { hollow: true, r: 6 });
+    f.text([ts, 0], '\\text{megfordul}', { anchor: p.v0 > 0 ? 'ne' : 'nw', offset: 9, size: 14, bg: true });
+  }
+  f.text([7.4, 28], 'v(t) = ' + Fig.hu(p.v0, 0) + ' + (' + Fig.hu(p.a, 1) + ')\\cdot t', { anchor: 'sw', size: 16 });
+});
+</script>
+
+<div class="box example" data-title="Fékező autó sebessége">
+<p>Egy autó $54\unit{km/h}$ sebességgel halad, majd egyenletesen fékez; a lassulása $2{,}5\unit{m/s^2}$. Mekkora a sebessége a fékezés kezdete után $4\unit{s}$-mal? Mennyi idő alatt áll meg?</p>
+<p><strong>Megoldás.</strong> A pozitív irány a haladás iránya, így $v_0 = 54 : 3{,}6 = 15\unit{m/s}$ és $a = -2{,}5\unit{m/s^2}$ (fékez, tehát a gyorsulás a sebességgel ellentétes).</p>
+$$\begin{aligned} v(4\unit{s}) &amp;= 15\unit{\tfrac{m}{s}} + \left(-2{,}5\unit{\tfrac{m}{s^2}}\right)\cdot 4\unit{s} \\ &amp;= 5\unit{\tfrac{m}{s}} = 18\unit{\tfrac{km}{h}}. \end{aligned}$$
+<p>A megállás pillanatában $v = 0$: $\;0 = 15 - 2{,}5\cdot t$, ebből $t = 6\unit{s}$.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az elmozdulás: a trapéz területe</h2>
+<p>Az <a href="L2-mech-01-egyenes-vonalu-mozgas.html">előző leckéből</a> tudjuk, hogy a $v$–$t$ grafikon alatti terület (előjelesen) az elmozdulás. Egyenletesen változó mozgásnál a grafikon alatti síkidom egy <strong>trapéz</strong>: két párhuzamos oldala $v_0$ és $v$, magassága $t$ (4. ábra).</p>
+
+<figure class="fig" id="f-trapez"><figcaption>4. ábra. Az elmozdulás a $v$–$t$ grafikon alatti trapéz területe. A trapéz felbontható egy $v_0\cdot t$ területű téglalapra (kék) és egy $\tfrac12\cdot(a\,t)\cdot t$ területű háromszögre (narancs).</figcaption></figure>
+<script>
+Fig.make('#f-trapez', { x: [-1.4, 8.6], y: [-1.6, 12.6], width: 460, height: 340 }, f => {
+  const v0 = 4, a = 1, T = 6, v = v0 + a * T;
+  f.polygon([[0, 0], [T, 0], [T, v0], [0, v0]], { fill: 'blue', fillOpacity: 0.2, color: 'none' });
+  f.polygon([[0, v0], [T, v0], [T, v]], { fill: 'orange', fillOpacity: 0.3, color: 'none' });
+  f.line([0, v0], [T, v0], { color: 'muted', width: 1.2, dash: '5 4' });
+  f.line([0, v], [T, v], { color: 'muted', width: 1.2, dash: '5 4' });
+  f.line([T, 0], [T, v], { color: 'muted', width: 1.2 });
+  f.axes({ xlabel: 't', ylabel: 'v', xrange: [0, 7.8], yrange: [0, 12] });
+  f.plot(t => v0 + a * t, { domain: [0, T], color: 'blue', width: 2.6 });
+  f.text([0, v0], 'v_0', { anchor: 'w', offset: 8 });
+  f.text([0, v], 'v', { anchor: 'w', offset: 8 });
+  f.text([0, 0], '0', { anchor: 'sw', offset: 6, size: 13 });
+  f.text([T, 0], 't', { anchor: 's', offset: 8 });
+  f.text([T / 2, v0 / 2], 'v_0\\cdot t', { anchor: 'c' });
+  f.text([4, 6.1], '\\tfrac12\\,(a t)\\cdot t', { anchor: 'c', size: 15 });
+  f.dim([T, 0], [T, v0], 'v_0', { offset: -0.7 });
+  f.dim([T, v0], [T, v], 'a\\,t', { offset: -0.7 });
+});
+</script>
+
+<p>A trapéz területe a két párhuzamos oldal átlaga szorozva a magassággal. Másképp: a téglalap és a háromszög területének összege, ahol a háromszög függőleges befogója a sebességváltozás, $v - v_0 = a\,t$:</p>
+$$\begin{aligned}
+\Delta x &amp;= \frac{v_0 + v}{2}\cdot t \\
+&amp;= v_0\, t + \frac12\,(a\,t)\cdot t = v_0\, t + \frac{a}{2}\,t^2 .
+\end{aligned}$$
+
+<div class="box law" data-title="Az egyenletesen változó mozgás elmozdulása">
+$$\Delta x = v_0\, t + \frac{a}{2}\,t^2,$$
+$$x(t) = x_0 + v_0\, t + \frac{a}{2}\,t^2,$$
+$$\Delta x = \frac{v_0 + v}{2}\cdot t .$$
+<p>Itt $x_0$ a test helye a $t = 0$ pillanatban. A képlet akkor is érvényes, ha $v_0$ vagy $a$ negatív: a tengely alatti területrészek negatívan számítanak.</p>
+</div>
+<p>Az utolsó (harmadik) alak szerint egyenletesen változó mozgásnál az elmozdulás és az idő hányadosa, <strong>$\Delta x/t$, a kezdő- és a végsebesség számtani közepe</strong>, $\frac{v_0+v}{2}$ – és ez éppen a <em>félidőben</em> mért pillanatnyi sebesség, hiszen a sebesség egyenletesen változik. Ha a test közben nem fordul meg, $\Delta x/t$ egyben az <a href="../L1/L1-mech-03-valtozo-mozgas.html">L1-ben tanult átlagsebesség</a> (teljes út / teljes idő) is; visszafordulásnál nem az (lásd az <a href="L2-mech-01-egyenes-vonalu-mozgas.html">előző leckét</a>). Például $v_0 = 8\unit{m/s}$, $a = -2\unit{m/s^2}$ és $t = 6\unit{s}$ esetén $\frac{v_0+v}{2} = \frac{8 + (-4)}{2} = 2\unit{m/s}$, de a test $4\unit{s}$-kor megfordul, a megtett út $16 + 4 = 20\unit{m}$, az átlagsebesség tehát $20/6 \approx 3{,}3\unit{m/s}$. (Az L1-ben azt is láttuk, hogy általában az átlagsebesség <em>nem</em> a sebességek átlaga; itt azért az, mert a sebesség lineárisan változik.)</p>
+
+<div class="box example" data-title="A fékező autó útja">
+<p>Az előző példa autója ($v_0 = 15\unit{m/s}$, $a = -2{,}5\unit{m/s^2}$) mekkora utat tesz meg az első $4\unit{s}$ alatt, és mekkorát a megállásig?</p>
+<p><strong>Megoldás.</strong> $4\unit{s}$ alatt a sebesség $15$-ről $5\unit{m/s}$-ra csökken, az átlagsebesség $10\unit{m/s}$, így $\Delta x = 10\cdot 4 = 40\unit{m}$. Ugyanez a másik képlettel: $\Delta x = 15\cdot 4 + \frac{-2{,}5}{2}\cdot 4^2 = 60 - 20 = 40\unit{m}$. A megállásig ($6\unit{s}$ alatt) $\Delta x = \frac{15 + 0}{2}\cdot 6 = 45\unit{m}$. Mivel az autó nem fordul meg, a megtett út is ennyi.</p>
+</div>
+
+<h3>A hely–idő parabola</h3>
+<p>Az $x(t) = x_0 + v_0\, t + \frac{a}{2}\,t^2$ az idő <a href="L2-mat-03-masodfoku-fuggveny.html">másodfokú függvénye</a>, a hely–idő grafikon tehát <strong>parabola</strong>. Ha $a \gt 0$, felfelé nyílik, ha $a \lt 0$, lefelé.</p>
+<p><strong>Hogyan látszik a sebesség a görbe grafikonon?</strong> Egyenletes mozgásnál a hely–idő grafikon egyenes, és a meredeksége a sebesség (<a href="L2-mech-01-egyenes-vonalu-mozgas.html">előző lecke</a>). Most a grafikon görbe, de egy rövid szakaszára ugyanígy gondolkodhatunk. A $[t;\ t + \Delta t]$ időtartam $\Delta x/\Delta t$ hányadosa a grafikon két pontját összekötő szakasz, a <strong>húr</strong> meredeksége. Ha $\Delta t$-t egyre kisebbre vesszük, ez a hányados a <a href="../L1/L1-mech-03-valtozo-mozgas.html">pillanatnyi sebességhez</a> közelít, a húr pedig egy olyan egyeneshez, amely a pontban éppen hozzásimul a görbéhez. Ez az egyenes a görbe <strong>érintője</strong>: <em>az érintő meredeksége a pillanatnyi sebesség</em> (5. ábra).</p>
+
+<figure class="fig" id="f-hur"><figcaption>5. ábra. Az $x(t) = 8t - t^2$ (méterben, másodpercben) mozgás hely–idő grafikonja. A zöld húr meredeksége a $[2\unit{s};\ 2\unit{s} + \Delta t]$ időtartamra számolt $\Delta x/\Delta t$. Csökkentsd $\Delta t$-t: a húr a narancs szaggatott érintőhöz simul, a meredeksége a $t = 2\unit{s}$-beli $v = 4\unit{m/s}$ sebességhez közelít.</figcaption></figure>
+<script>
+Fig.make('#f-hur', { x: [-1.3, 9.2], y: [-2.6, 20.6], width: 520, height: 340,
+  params: { dt: { min: 0.1, max: 3, value: 3, step: 0.1, label: '\\Delta t', unit: 's', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const x = t => 8 * t - t * t, t0 = 2, dt = Math.round(p.dt * 10) / 10, t1 = t0 + dt;
+  const P = [t0, x(t0)], Q = [t1, x(t1)], m = (x(t1) - x(t0)) / dt;
+  f.axes({ xticks: 1, yticks: 4, grid: true, xrange: [0, 8.7], yrange: [0, 19.6], xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: 'x\\,(\\mathrm{m})' });
+  f.plot(x, { domain: [0, 8], color: 'blue', width: 2.6 });
+  f.line([t0 - 1.5, x(t0) - 6], [t0 + 1.7, x(t0) + 6.8], { color: 'orange', width: 2, dash: '6 4' });
+  // a húr, két irányban kicsit túlnyújtva
+  const ext = 0.6;
+  f.line([t0 - ext, x(t0) - ext * m], [t1 + ext, x(t1) + ext * m], { color: 'green', width: 2.2 });
+  if (dt >= 0.7) {
+    f.polyline([P, [t1, x(t0)], Q], { color: 'green', width: 1.2, dash: '4 3' });
+    f.text([(t0 + t1) / 2, x(t0)], '\\Delta t', { anchor: 's', offset: 4, size: 14, color: 'green' });
+    f.text([t1, (x(t0) + x(t1)) / 2], '\\Delta x', { anchor: 'e', offset: 5, size: 14, color: 'green' });
+  }
+  f.point(P, { color: 'red', r: 5 });
+  f.point(Q, { color: 'green', r: 4.5 });
+  f.text([4.3, 6.4], '\\text{húr: } \\Delta x/\\Delta t = ' + Fig.hu(m, 1) + '\\,\\mathrm{m/s}', { anchor: 'c', size: 15, color: 'green', bg: true });
+  f.text([4.3, 3.4], '\\text{érintő: } v = 4\\,\\mathrm{m/s}', { anchor: 'c', size: 15, color: 'orange', bg: true });
+});
+</script>
+
+<p>A 6. és a 7. ábra ugyanazt a mozgást mutatja kétféle grafikonon. Közös csúszkáik vannak: figyeld meg, hogyan nő a trapéz területe, és hogyan halad közben a pont a parabolán! (A függőleges tengelyek beosztása a csúszkák szerint változik.)</p>
+
+<figure class="fig" id="f-kapcs-v"><figcaption>6. ábra. A sebesség–idő grafikon. A színezett terület a $0$ és $t$ közötti elmozdulás; a tengely alatti (piros) rész negatív.</figcaption></figure>
+<script>
+Fig.make('#f-kapcs-v', { x: [-1.25, 7.5], y: [-0.8, 5.55], width: 520, share: 'kapcs',
+  params: { v0: { min: -4, max: 8, value: 8, step: 2, label: 'v_0', unit: 'm/s', format: v => Fig.huText(v, 0) },
+            a: { min: -2, max: 2, value: -2, step: 0.5, label: 'a', unit: 'm/s²', format: v => Fig.huText(v, 1) },
+            t: { min: 0, max: 6, value: 5, step: 0.1, label: 't', unit: 's', animate: true, speed: 1, format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const T = 6, H = 4.5, v = t => p.v0 + p.a * t;
+  const S = autoScale(Math.min(p.v0, v(T)), Math.max(p.v0, v(T)), H), Q = (t, y) => [t, S.Y(y)];
+  f.axes({ origin: [0, S.Y(0)], xticks: 1, yticks: S.ticks, ytickFormat: y => Fig.hu(S.inv(y), 0), grid: true,
+    xrange: [0, 6.7], yrange: [-0.05, H + 0.45], xtickLabels: 'bottom', xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: 'v\\,(\\mathrm{m/s})' });
+  // előjeles terület 0 és t között
+  const ts = p.a !== 0 ? -p.v0 / p.a : -1, parts = [];
+  if (ts > 1e-9 && ts < p.t - 1e-9) parts.push([0, ts], [ts, p.t]); else parts.push([0, p.t]);
+  for (const [t1, t2] of parts) {
+    if (t2 - t1 < 1e-9) continue;
+    const pos = v((t1 + t2) / 2) >= 0;
+    f.polygon([Q(t1, 0), Q(t1, v(t1)), Q(t2, v(t2)), Q(t2, 0)], { fill: pos ? 'blue' : 'red', fillOpacity: 0.25, color: 'none' });
+  }
+  f.plot(t => S.Y(v(t)), { domain: [0, T], color: 'blue', width: 2.6 });
+  f.point(Q(p.t, v(p.t)), { color: 'red', r: 5 });
+  const dx = p.v0 * p.t + p.a / 2 * p.t * p.t;
+  f.text([7.4, 5.45], 'v = ' + Fig.hu(v(p.t), 1) + '\\,\\mathrm{m/s},\\quad \\Delta x = ' + Fig.hu(dx, 1) + '\\,\\mathrm{m}', { anchor: 'sw', size: 15 });
+});
+</script>
+<figure class="fig" id="f-kapcs-x"><figcaption>7. ábra. Ugyanennek a mozgásnak a hely–idő grafikonja ($x_0 = 0$): a pont magassága egyenlő a 6. ábra színezett területével. A narancs szaggatott egyenes a pontbeli érintő, meredeksége a pillanatnyi sebesség. A parabola csúcsában (üres karika) $v = 0$, ezért ott az érintő vízszintes: a test megfordul.</figcaption></figure>
+<script>
+Fig.make('#f-kapcs-x', { x: [-1.25, 7.5], y: [-0.8, 5.55], width: 520, share: 'kapcs' }, (f, p) => {
+  const V = Fig.V, T = 6, H = 4.5, x = t => p.v0 * t + p.a / 2 * t * t, v = t => p.v0 + p.a * t;
+  const ts = p.a !== 0 ? -p.v0 / p.a : -1, cand = [x(0), x(T)];
+  if (ts > 0 && ts < T) cand.push(x(ts));
+  const S = autoScale(Math.min(...cand), Math.max(...cand), H), Q = (t, y) => [t, S.Y(y)];
+  f.axes({ origin: [0, S.Y(0)], xticks: 1, yticks: S.ticks, ytickFormat: y => Fig.hu(S.inv(y), 0), grid: true,
+    xrange: [0, 6.7], yrange: [-0.05, H + 0.45], xtickLabels: 'bottom', xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: 'x\\,(\\mathrm{m})' });
+  f.plot(t => S.Y(x(t)), { domain: [0, T], color: 'gray', width: 1.6, dash: '5 4' });
+  if (p.t > 0.02) f.plot(t => S.Y(x(t)), { domain: [0, p.t], color: 'blue', width: 2.8 });
+  if (ts > 0 && ts < T) f.point(Q(ts, x(ts)), { hollow: true, r: 6 });
+  const P = Q(p.t, x(p.t)), d = V.norm([f.s, v(p.t) / S.s * S.k * f.s]);
+  const h = V.mul([d[0] / f.s, d[1] / f.s], 48);
+  f.line(V.sub(P, h), V.add(P, h), { color: 'orange', width: 2, dash: '5 4' });
+  f.point(P, { color: 'red', r: 5 });
+  f.text([7.4, 5.45], 'x = ' + Fig.hu(x(p.t), 1) + '\\,\\mathrm{m}', { anchor: 'sw', size: 15 });
+});
+</script>
+
+<p>A parabola és a mozgás jellemzői összetartoznak:</p>
+<ul>
+  <li>a grafikon <strong>meredeksége</strong> (az érintőé) minden pillanatban a sebesség: ahol a test gyors, ott meredek a görbe;</li>
+  <li>a <strong>csúcspont</strong> ott van, ahol $v = v_0 + a\,t = 0$, azaz a $t = -v_0/a$ pillanatban (itt vízszintes az érintő): itt fordul meg a test. A csúcs az $x$ helykoordináta legnagyobb ($a \gt 0$ esetén legkisebb) értéke, a megfordulás előtt itt jut a test a legmesszebbre a kezdeti mozgásirányban (a csúcspont az <a href="L2-mat-03-masodfoku-fuggveny.html">x(t) függvény szélsőértéke</a>). A kiindulási ponttól mért távolság azonban később ennél nagyobb is lehet: a test visszahalad a kiindulási ponton, és a másik oldalon tovább távolodik;</li>
+  <li>a parabola <strong>szimmetrikus</strong> a csúcspontra: a test ugyanannyi idő alatt ér vissza a csúcsból egy adott helyre, mint amennyi alatt onnan a csúcsba jutott. A 6–7. ábra alapállásában ezért van a test $t = 5\unit{s}$-kor ugyanott, mint $t = 3\unit{s}$-kor ($15\unit{m}$-nél).</li>
+</ul>
+
+<div class="box warn"><p><strong>A $t^2$ együtthatója $\frac{a}{2}$, nem $a$!</strong> Ha egy feladat szerint $x(t) = 3 + 4t - 2t^2$ (méterben, másodpercben), akkor $x_0 = 3\unit{m}$, $v_0 = 4\unit{m/s}$, és $\frac{a}{2} = -2\unit{m/s^2}$, tehát $a = -4\unit{m/s^2}$.</p></div>
+
+<h3>Galilei páratlan számai</h3>
+<p>Ha a test álló helyzetből indul ($v_0 = 0$), akkor $\Delta x = \frac{a}{2}\,t^2$: a megtett út az idő <strong>négyzetével</strong> arányos. Kétszer annyi idő alatt négyszer, háromszor annyi idő alatt kilencszer akkora utat tesz meg. A lejtős mérésünk is ezt mutatja: az $x/t^2$ hányados mindig kb. $0{,}20\unit{m/s^2}$, azaz $\frac{a}{2} = 0{,}20\unit{m/s^2}$, $a = 0{,}40\unit{m/s^2}$ – ugyanaz, mint a sebességekből.</p>
+<p>Az egymást követő egyenlő időtartamok alatt megtett utak úgy aránylanak, mint az egymást követő páratlan számok: $1 : 3 : 5 : 7 : \dots$ Ezt a 8. ábra a $v$–$t$ grafikonon kis háromszögek megszámolásával mutatja meg.</p>
+
+<figure class="fig" id="f-paratlan"><figcaption>8. ábra. Álló helyzetből $a = 2\unit{m/s^2}$ gyorsulással induló test $v$–$t$ grafikonja. Minden kis háromszög területe $\tfrac12\cdot 1\unit{s}\cdot 2\unit{m/s} = 1\unit{m}$. Az 1., 2., 3., 4. másodperc alatti sávban 1, 3, 5, 7 háromszög van: ennyi métert tesz meg a test az egyes másodpercekben.</figcaption></figure>
+<script>
+Fig.make('#f-paratlan', { x: [-1.0, 5.2], y: [-2.4, 9.8], width: 460, height: 380 }, f => {
+  const a = 2, cols = ['orange', 'blue', 'orange', 'blue'];
+  for (let n = 1; n <= 4; n++) {
+    f.polygon([[n - 1, 0], [n, 0], [n, a * n], [n - 1, a * (n - 1)]], { fill: cols[n - 1], fillOpacity: 0.22, color: 'none' });
+    for (let k = 0; k < n; k++) {
+      if (k < n - 1) f.rect([n - 1, a * k], 1, a, { color: 'muted', width: 1 });
+      f.line([n - 1, a * k], [n, a * (k + 1)], { color: 'muted', width: 1 });
+    }
+    f.line([n, 0], [n, a * n], { color: 'muted', width: 1 });
+    f.text([n - 0.5, 0], (2 * n - 1) + '\\,\\mathrm{m}', { anchor: 's', offset: 30, size: 15, color: cols[n - 1] });
+  }
+  f.axes({ xticks: 1, yticks: 2, xrange: [0, 4.7], yrange: [0, 9.3], xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: 'v\\,(\\mathrm{m/s})' });
+  f.plot(t => a * t, { domain: [0, 4.2], color: 'fg', width: 2.4 });
+});
+</script>
+
+<div class="box warn"><p><strong>Fékezésnél a képlet csak a megállásig érvényes.</strong> Egy autó $20\unit{m/s}$-ról $4\unit{m/s^2}$ lassulással fékez. Mekkora utat tesz meg $8\unit{s}$ alatt? A gépies behelyettesítés $\Delta x = 20\cdot 8 - 2\cdot 8^2 = 32\unit{m}$-t adna. Csakhogy az autó már $t = 20/4 = 5\unit{s}$-nál megáll, utána nem tolat vissza (a fék nem gyorsítja hátrafelé)! A helyes válasz a megállásig megtett út: $\frac{20 + 0}{2}\cdot 5 = 50\unit{m}$. A képletek mindig csak arra az időszakra érvényesek, amíg a gyorsulás valóban állandó.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az időmentes összefüggés</h2>
+<p>Sok feladatban az idő nem szerepel: „Milyen hosszú kifutópálya kell?”, „Mekkora sebességgel csapódik be?”. Ilyenkor kényelmes egy olyan összefüggés, amelyből $t$ hiányzik. Küszöböljük ki az időt! A $v = v_0 + a\,t$ egyenletből $t = \dfrac{v - v_0}{a}$ (ha $a \ne 0$). Ezt beírjuk a trapézképletbe:</p>
+$$\begin{aligned}
+\Delta x &amp;= \frac{v + v_0}{2}\cdot t = \frac{v + v_0}{2}\cdot\frac{v - v_0}{a} \\
+&amp;= \frac{v^2 - v_0^2}{2a} .
+\end{aligned}$$
+<p>A számlálóban az $(A+B)(A-B) = A^2 - B^2$ azonosságot használtuk.</p>
+<div class="box law" data-title="Időmentes összefüggés">
+$$v^2 - v_0^2 = 2\,a\,\Delta x$$
+<p>Egyenletesen változó mozgásnál a kezdő- és a végsebesség, a gyorsulás és az elmozdulás közötti kapcsolat, az idő nélkül.</p>
+</div>
+<p>Vigyázz: a képletből $v^2$-et kapjuk, a gyökvonás után a sebesség előjelét a feladat szövegéből kell eldönteni.</p>
+
+<div class="box example" data-title="Milyen hosszú kifutópálya kell?">
+<p>Egy utasszállító repülőgépnek $80\unit{m/s}$ ($288\unit{km/h}$) sebesség kell a felszálláshoz. A hajtóművek legfeljebb $2{,}0\unit{m/s^2}$ gyorsulást tudnak adni. Legalább milyen hosszú kifutópálya kell? Mennyi ideig tart a nekifutás?</p>
+<p><strong>Megoldás.</strong> $v_0 = 0$, $v = 80\unit{m/s}$, $a = 2{,}0\unit{m/s^2}$:</p>
+$$\Delta x = \frac{v^2 - v_0^2}{2a} = \frac{(80\unit{m/s})^2}{2\cdot 2{,}0\unit{m/s^2}} = 1600\unit{m}.$$
+<p>Az idő: $t = \dfrac{v - v_0}{a} = \dfrac{80}{2{,}0} = 40\unit{s}$. Ellenőrzés a trapézképlettel: az átlagsebesség $40\unit{m/s}$, és $40\unit{m/s}\cdot 40\unit{s} = 1600\unit{m}$. ✓</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Fékút és reakcióút</h2>
+<p>A sofőr észreveszi az úttestre lépő gyalogost. Mielőtt a fék működni kezdene, eltelik egy kis idő: a sofőrnek fel kell fognia a veszélyt, és át kell tennie a lábát a fékpedálra. Ez a <strong>reakcióidő</strong> ($t_\text{r}$), figyelmes sofőrnél kb. $0{,}8$–$1\unit{s}$, fáradtan, telefonálás közben vagy ittasan akár $2\unit{s}$ is. (A saját reakcióidődet a <a href="../L1/L1-meres-02-alapmennyisegek-merese.html">mérésről szóló leckében</a> mérhetted meg.) Ez alatt az autó még <em>változatlan</em> sebességgel halad.</p>
+<div class="box def" data-title="Reakcióút, fékút, megállási út">
+<ul>
+  <li><strong>Reakcióút:</strong> a reakcióidő alatt (egyenletesen) megtett út: $s_\text{r} = v_0\cdot t_\text{r}$.</li>
+  <li><strong>Fékút:</strong> a fékezés kezdetétől a megállásig megtett út. Az időmentes összefüggésből ($v = 0$, $a \lt 0$): $s_\text{f} = \dfrac{v_0^2}{2\abs{a}}$.</li>
+  <li><strong>Megállási út:</strong> a kettő összege: $s = v_0\, t_\text{r} + \dfrac{v_0^2}{2\abs{a}}$.</li>
+</ul>
+</div>
+<p>Jól látszik a fontos különbség: a reakcióút a sebességgel <em>egyenesen arányos</em>, a fékút viszont a sebesség <em>négyzetével</em>. Kétszer akkora sebességnél a fékút négyszeres! A lassulás nagysága az úttól és a gumiktól függ: száraz aszfalton kb. $7$–$8\unit{m/s^2}$, nedves úton kb. $5\unit{m/s^2}$, havon, jégen ennél jóval kisebb.</p>
+
+<figure class="fig" id="f-fekut"><figcaption>8. ábra. A megállási út: a narancs szakasz a reakcióút, a kék a fékút; a szaggatott körvonal az autó megállási helye. Állítsd a sebességet, a reakcióidőt és a lassulás nagyságát!</figcaption></figure>
+<script>
+Fig.make('#f-fekut', { x: [-14, 254], y: [-28, 38], width: 600, share: 'fek',
+  params: { v: { min: 30, max: 130, value: 90, step: 10, label: 'v_0', unit: 'km/h' },
+            tr: { min: 0.5, max: 2, value: 1, step: 0.1, label: 't_\\text{r}', unit: 's', format: v => Fig.huText(v, 1) },
+            a: { min: 4, max: 9, value: 7, step: 0.5, label: '|a|', unit: 'm/s²', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const v0 = p.v / 3.6, sr = v0 * p.tr, sf = v0 * v0 / (2 * p.a), S = sr + sf;
+  f.rect([-14, -7], 268, 14, { fill: 'gray', fillOpacity: 0.18, color: 'none' });
+  f.line([-14, -7], [254, -7], { color: 'muted', width: 1.2 });
+  f.line([-14, 7], [254, 7], { color: 'muted', width: 1.2 });
+  for (let x = 0; x <= 250; x += 50) {
+    f.line([x, -7], [x, -10], { color: 'fg', width: 1.2 });
+    f.text([x, -10], x === 250 ? '250\\,\\mathrm{m}' : String(x), { anchor: x === 250 ? 'sw' : 's', offset: 3, size: 13, color: 'muted' });
+  }
+  f.line([0, 0], [sr, 0], { color: 'orange', width: 8, cap: 'butt' });
+  f.line([sr, 0], [S, 0], { color: 'blue', width: 8, cap: 'butt' });
+  f.rect([-11, -4], 11, 8, { fill: 'red', fillOpacity: 0.6, color: 'fg', width: 1.4 });
+  f.rect([S - 11, -4], 11, 8, { fill: 'none', color: 'fg', width: 1.6, dash: '4 3' });
+  f.text([-12, 35], '\\text{reakcióút: } ' + Fig.hu(sr, 1) + '\\,\\mathrm{m}', { anchor: 'se', size: 15, color: 'orange' });
+  f.text([108, 35], '\\text{fékút: } ' + Fig.hu(sf, 1) + '\\,\\mathrm{m}', { anchor: 'se', size: 15, color: 'blue' });
+  f.text([-12, 22], '\\text{megállási út: } ' + Fig.hu(S, 1) + '\\,\\mathrm{m}', { anchor: 'se', size: 15 });
+});
+</script>
+<figure class="fig" id="f-fekut-vt"><figcaption>9. ábra. Ugyanez a $v$–$t$ grafikonon (a 8. ábra csúszkái állítják): a reakcióidő alatt a sebesség állandó, utána egyenletesen csökken. A narancs téglalap területe a reakcióút, a kék háromszögé a fékút.</figcaption></figure>
+<script>
+Fig.make('#f-fekut-vt', { x: [-1.8, 13.6], y: [-7, 44], width: 520, height: 300, share: 'fek' }, (f, p) => {
+  const v0 = p.v / 3.6, tf = v0 / p.a, T = p.tr + tf;
+  f.axes({ xticks: 1, yticks: 10, grid: true, xrange: [0, 12.9], yrange: [0, 41], xlabel: 't\\,(\\mathrm{s})', ylabel: 'v\\,(\\mathrm{m/s})' });
+  f.polygon([[0, 0], [p.tr, 0], [p.tr, v0], [0, v0]], { fill: 'orange', fillOpacity: 0.35, color: 'none' });
+  f.polygon([[p.tr, 0], [T, 0], [p.tr, v0]], { fill: 'blue', fillOpacity: 0.3, color: 'none' });
+  f.polyline([[0, v0], [p.tr, v0], [T, 0]], { color: 'fg', width: 2.4 });
+  f.text([T, 0], '\\text{megáll: } t = ' + Fig.hu(T, 1) + '\\,\\mathrm{s}', { anchor: 'ne', offset: 10, size: 14, bg: true });
+});
+</script>
+
+<div class="box example" data-title="50 vagy 60 km/h?">
+<p>Lakott területen $50\unit{km/h}$ a megengedett sebesség. Egy sofőr ehelyett $60\unit{km/h}$-val megy. Hirtelen egy gyerek lép az útra. A sofőr reakcióideje $1{,}0\unit{s}$, a lassulás $7{,}0\unit{m/s^2}$. a) Mekkora a megállási út a két sebességnél? b) Ha a gyerek éppen ott van, ahol az $50\unit{km/h}$-s autó megállna, mekkora sebességgel éri el őt a $60\unit{km/h}$-s autó?</p>
+<p><strong>a)</strong> $50\unit{km/h} = 13{,}89\unit{m/s}$: a reakcióút $13{,}89\unit{m}$, a fékút $\dfrac{13{,}89^2}{2\cdot 7{,}0} = 13{,}78\unit{m}$, a megállási út $27{,}7\unit{m}$. $60\unit{km/h} = 16{,}67\unit{m/s}$: a reakcióút $16{,}67\unit{m}$, a fékút $\dfrac{16{,}67^2}{14} = 19{,}84\unit{m}$, összesen $36{,}5\unit{m}$.</p>
+<p><strong>b)</strong> A gyorsabb autó a reakcióidő alatt $16{,}67\unit{m}$-t tesz meg, a gyerekig tehát $27{,}67 - 16{,}67 = 11{,}0\unit{m}$-en fékez. Az időmentes összefüggésből:</p>
+$$\begin{aligned}
+v^2 &amp;= v_0^2 + 2a\,\Delta x \\
+&amp;= 16{,}67^2 - 2\cdot 7{,}0\cdot 11{,}0 \approx 123{,}8\unit{m^2/s^2}, \\
+v &amp;\approx 11{,}1\unit{m/s} \approx 40\unit{km/h}.
+\end{aligned}$$
+<p>Ahol a szabályosan haladó autó már <em>megállt</em>, ott a csak $10\unit{km/h}$-val gyorsabb autó még mindig kb. $40\unit{km/h}$-val halad!</p>
+</div>
+<div class="box caution"><p>A fékút a sebesség négyzetével nő, a reakcióidő alatt pedig a fék még egyáltalán nem működik. Már kis gyorshajtás, egy pillanatnyi figyelmetlenség (telefon!) vagy nedves út is életveszélyessé teheti a helyzetet. Gyalogosként se feltételezd, hogy a közeledő autó „még meg tud állni”.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Utolérés gyorsuló autóval</h2>
+<p>Két test találkozásakor ugyanabban a pillanatban ugyanott vannak: $x_1(t) = x_2(t)$. Ha az egyik gyorsul, ez $t$-re másodfokú egyenlet. A grafikonon a találkozás az egyenes és a parabola <strong>metszéspontja</strong>.</p>
+
+<div class="box example" data-title="A rendőrautó üldözése">
+<p>Egy kamion állandó $15\unit{m/s}$ ($54\unit{km/h}$) sebességgel elhalad egy álló rendőrautó mellett. A rendőrök $2{,}0\unit{s}$ múlva indulnak utána $3{,}0\unit{m/s^2}$ állandó gyorsulással. Mikor és hol érik utol a kamiont? Mekkora ekkor a rendőrautó sebessége?</p>
+<p><strong>Megoldás.</strong> Az origó a rendőrautó helye, $t = 0$ az a pillanat, amikor a kamion elhalad mellette; a pozitív irány a haladás iránya. A kamion helye $x_1 = 15\,t$. A rendőrautó $t = 2\unit{s}$-ig áll, utána $(t - 2)$ ideje gyorsul: $x_2 = \frac{3}{2}(t-2)^2$ (ha $t \ge 2\unit{s}$). A találkozás feltétele:</p>
+$$\begin{aligned}
+1{,}5\,(t-2)^2 &amp;= 15\,t \quad\big|\ :1{,}5 \\
+t^2 - 4t + 4 &amp;= 10\,t \\
+t^2 - 14\,t + 4 &amp;= 0 .
+\end{aligned}$$
+<p>A megoldóképlettel:</p>
+$$t_{1,2} = \frac{14 \pm \sqrt{196 - 16}}{2} = 7 \pm \sqrt{45},$$
+$$t_1 \approx 0{,}29\unit{s},\qquad t_2 \approx 13{,}71\unit{s}.$$
+<p>Az $t_1 = 0{,}29\unit{s}$ gyök <strong>nem jó</strong>: akkor a rendőrautó még áll, az $x_2$ képlete csak $t \ge 2\unit{s}$-ra érvényes. (Ez a gyök a parabola $t \lt 2\unit{s}$-hoz tartozó, a valóságban nem létező ágának metszéspontja az egyenessel, lásd a 10. ábrát.) A rendőrök tehát $t_2 \approx 13{,}7\unit{s}$-kor érik utol a kamiont, a rendőrautó indulási helyétől $x = 15\cdot 13{,}71 \approx 206\unit{m}$-re. A rendőrautó sebessége ekkor $v = 3{,}0\cdot (13{,}71 - 2) \approx 35{,}1\unit{m/s} \approx 126\unit{km/h}$.</p>
+</div>
+
+<figure class="fig" id="f-utoleres"><figcaption>10. ábra. A kamion (kék egyenes) és a rendőrautó (piros) hely–idő grafikonja; a csúszkával a rendőrök indulási késése ($t_\text{k}$) állítható. Az utolérés a teli pontban történik. A piros szaggatott ív a parabola nem érvényes ága (a rendőrautó ekkor még áll): ennek metszéspontja (üres karika) a másodfokú egyenlet elvetendő gyöke.</figcaption></figure>
+<script>
+Fig.make('#f-utoleres', { x: [-2.4, 20.6], y: [-42, 300], width: 560, height: 360,
+  params: { td: { min: 0, max: 4, value: 2, step: 0.5, label: 't_\\text{k}', unit: 's', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const a = 3, v1 = 15, td = p.td;
+  f.axes({ xticks: 2, yticks: 50, grid: true, xrange: [0, 19.9], yrange: [0, 290], xlabel: 't\\,(\\mathrm{s})', ylabel: 'x\\,(\\mathrm{m})' });
+  const disc = Math.sqrt(25 + 10 * td), t1 = td + 5 - disc, t2 = td + 5 + disc;
+  f.plot(t => v1 * t, { domain: [0, 19], color: 'blue', width: 2.4 });
+  if (td > 0) {
+    f.plot(t => a / 2 * (t - td) ** 2, { domain: [0, td], color: 'red', width: 1.6, dash: '5 4' });
+    f.line([0, 0], [td, 0], { color: 'red', width: 3.2 });
+  }
+  const tEnd = td + Math.sqrt(2 * 285 / a);
+  f.plot(t => a / 2 * (t - td) ** 2, { domain: [td, tEnd], color: 'red', width: 2.6 });
+  if (td > 0) f.point([t1, v1 * t1], { hollow: true, r: 5.5, color: 'red' });
+  f.point([t2, v1 * t2], { r: 5.5, color: 'fg' });
+  f.text([0.6, 255], '\\text{utolérés: } t = ' + Fig.hu(t2, 2) + '\\,\\mathrm{s},\\ x = ' + Fig.hu(v1 * t2, 0) + '\\,\\mathrm{m}', { anchor: 'e', size: 15, bg: true });
+});
+</script>
+<p>Ha a rendőrök azonnal indulnak ($t_\text{k} = 0$), az egyenlet $1{,}5\,t^2 = 15\,t$, a gyökök $t = 0$ (az indulás pillanata, amikor egymás mellett vannak) és $t = 10\unit{s}$. Ekkor a rendőrautó sebessége $30\unit{m/s}$, éppen a kamionénak a kétszerese. Ez nem véletlen: ugyanannyi idő alatt ugyanakkora utat tettek meg, tehát egyenlő az átlagsebességük, a rendőrautóé pedig $\frac{0 + v}{2}$.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Versenyrész (nem kötelező)</h2>
+<p>Az alábbi példák Mikola- és KöMaL-típusú gondolatmeneteket mutatnak be, csak az eddig tanultakkal. Bennük az ötlet a fontos, nem a hosszú számolás.</p>
+
+<div class="box example" data-title="Az n-edik másodperc útja">
+<p>Egy egyenletesen gyorsuló test a mozgás 3. másodpercében $7\unit{m}$-t, az 5. másodpercében $11\unit{m}$-t tesz meg. Mekkora a kezdősebessége és a gyorsulása? Mekkora utat tesz meg az első $5\unit{s}$ alatt?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p><strong>Ötlet:</strong> egy időtartam alatti átlagsebesség a félidőbeli pillanatnyi sebesség (ha a test közben nem fordul meg; itt végig gyorsul). Az $n$-edik másodperc a $t = n - 1$ és $t = n$ pillanatok között telik el, a közepe $t = n - \frac12$. Az ekkor megtett út (1 s alatt) számértékben az átlagsebesség:</p>
+$$\Delta x_n = \left[v_0 + a\left(n - \tfrac12\right)\right]\cdot 1\unit{s}.$$
+<p>A két adatból egy kétismeretlenes egyenletrendszer: $v_0 + 2{,}5\,a = 7$ és $v_0 + 4{,}5\,a = 11$ (m/s-ban, m/s²-ben). A kettőt kivonva $2a = 4$, $a = 2\unit{m/s^2}$, és $v_0 = 7 - 5 = 2\unit{m/s}$. Az első $5\unit{s}$ alatt $\Delta x = 2\cdot 5 + \frac{2}{2}\cdot 5^2 = 35\unit{m}$. (Ellenőrzés: az egyes másodpercekben $3, 5, 7, 9, 11\unit{m}$, összesen $35\unit{m}$. ✓)</p>
+</details>
+</div>
+
+<div class="box example" data-title="Két egyforma szakasz">
+<p>Egy egyenletesen gyorsuló vonat két egymást követő, egyaránt $100\unit{m}$ hosszú szakaszt $10\unit{s}$, illetve $5{,}0\unit{s}$ alatt tesz meg. Mekkora a gyorsulása, és mekkora volt a sebessége az első szakasz elején?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>Az első szakaszon az átlagsebesség $10\unit{m/s}$: ennyi a sebesség az első szakasz <em>félidejében</em>, $t = 5\unit{s}$-kor (az első szakasz elejétől mérve). A második szakaszon az átlagsebesség $20\unit{m/s}$, ez a $t = 10 + 2{,}5 = 12{,}5\unit{s}$ pillanatbeli sebesség. A két pillanat között $7{,}5\unit{s}$ telt el, így</p>
+$$a = \frac{20\unit{m/s} - 10\unit{m/s}}{7{,}5\unit{s}} = \frac{4}{3}\unit{\frac{m}{s^2}} \approx 1{,}33\unit{\frac{m}{s^2}}.$$
+<p>A kezdősebesség: $v_0 = 10 - \frac43\cdot 5 = \frac{10}{3} \approx 3{,}33\unit{m/s}$. Ellenőrzés: $\Delta x = \frac{10}{3}\cdot 10 + \frac{2}{3}\cdot 10^2 \approx 33{,}3 + 66{,}7 = 100\unit{m}$. ✓ Az ötlettel megúsztuk a két másodfokú egyenletet!</p>
+</details>
+</div>
+
+<div class="box example" data-title="Elkerülhető-e az ütközés?">
+<p>Egy $20\unit{m/s}$-mal haladó autó vezetője észreveszi, hogy előtte $50\unit{m}$-re egy teherautó halad ugyanabba az irányba, állandó $10\unit{m/s}$ sebességgel. Azonnal egyenletesen fékezni kezd. Legalább mekkora lassulás kell, hogy ne érje utol a teherautót?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>Az origó az autó helye a fékezés kezdetén. Az autó helye $x_1 = 20t - \frac{\abs{a}}{2}t^2$, a teherautóé $x_2 = 50 + 10t$. A köztük lévő távolság:</p>
+$$d(t) = x_2 - x_1 = \frac{\abs{a}}{2}\,t^2 - 10\,t + 50 .$$
+<p>Ütközés akkor van, ha $d(t) = 0$ valamikor. Ennek a másodfokú egyenletnek akkor <em>nincs</em> megoldása, ha a <a href="L2-mat-03-masodfoku-fuggveny.html">diszkrimináns</a> negatív:</p>
+$$\begin{aligned} D &amp;= 10^2 - 4\cdot\frac{\abs{a}}{2}\cdot 50 = 100 - 100\,\abs{a} \lt 0 \\ &amp;\Rightarrow\quad \abs{a} \gt 1\unit{m/s^2}. \end{aligned}$$
+<p>Határesetben ($\abs{a} = 1\unit{m/s^2}$, $D = 0$) az autó éppen „hozzáér”: a parabola csúcsa a tengelyen van, $t = 10\unit{s}$-kor, amikor az autó sebessége éppen $10\unit{m/s}$-ra csökkent. A legkisebb távolság mindig akkor van, amikor a két sebesség egyenlő – utána a teherautó a gyorsabb. (Az autó csak $t = 20\unit{s}$-kor állna meg, így a képletek a vizsgált időszakban érvényesek.)</p>
+</details>
+</div>
+
+<figure class="fig" id="f-utkozes" data-states='[{"a":1}]'><figcaption>11. ábra. Az autó és a teherautó közötti $d(t)$ távolság különböző lassulásoknál. Ha a parabola eléri a tengelyt, ütközés van (piros pont). Ha nem, a legkisebb távolság a csúcsban van (üres karika), amikor a két sebesség egyenlő.</figcaption></figure>
+<script>
+Fig.make('#f-utkozes', { x: [-1.7, 13.8], y: [-13, 64], width: 520, height: 300,
+  params: { a: { min: 0.6, max: 1.6, value: 0.8, step: 0.1, label: '|a|', unit: 'm/s²', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const a = Math.round(p.a * 10) / 10, d = t => 50 - 10 * t + a / 2 * t * t;
+  f.axes({ xticks: 2, yticks: 10, grid: true, xrange: [0, 13.1], yrange: [0, 57], xlabel: 't\\,(\\mathrm{s})', ylabel: 'd\\,(\\mathrm{m})' });
+  const D = 100 - 100 * a, tv = 10 / a;
+  if (D > 1e-9) {
+    const t1 = (10 - Math.sqrt(D)) / a;
+    f.plot(d, { domain: [0, t1], color: 'blue', width: 2.6 });
+    f.point([t1, 0], { r: 6, color: 'red' });
+    f.text([13.6, 63], '\\text{ütközés: } t = ' + Fig.hu(t1, 1) + '\\,\\mathrm{s}', { anchor: 'sw', size: 15, color: 'red' });
+  } else {
+    f.plot(d, { domain: [0, 12], color: 'blue', width: 2.6 });
+    f.point([tv, d(tv)], { hollow: true, r: 6 });
+    f.text([13.6, 63], 'd_\\text{min} = ' + Fig.hu(d(tv), 1) + '\\,\\mathrm{m}\\ (t = ' + Fig.hu(tv, 1) + '\\,\\mathrm{s})', { anchor: 'sw', size: 15 });
+  }
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Egyenletesen változó mozgás:</strong> a gyorsulás állandó; egyenlő időtartamok alatt a sebesség egyenlő mértékben változik.</li>
+  <li><strong>Gyorsulás:</strong> $a = \Delta v/\Delta t$, előjeles. Ha $v$ és $a$ azonos előjelű, a test gyorsul, ha ellentétes, lassul.</li>
+  <li>A $v$–$t$ grafikon egyenes: tengelymetszete $v_0$, meredeksége $a$. Az $x$–$t$ grafikon parabola; meredeksége a pillanatnyi sebesség, csúcsa a megfordulás helye ($v = 0$).</li>
+  <li>Álló helyzetből indulva az út az idő négyzetével arányos; az egymást követő egyenlő időtartamok alatt megtett utak aránya $1:3:5:7:\dots$</li>
+  <li>A képletek csak addig érvényesek, amíg a gyorsulás állandó (fékezésnél csak a megállásig).</li>
+</ul>
+<table>
+  <thead><tr><th>összefüggés</th><th>mikor hasznos?</th></tr></thead>
+  <tbody>
+    <tr><td>$v = v_0 + a\,t$</td><td>sebesség adott időpontban, a megállás ideje</td></tr>
+    <tr><td>$\Delta x = v_0\,t + \dfrac{a}{2}\,t^2$</td><td>elmozdulás adott idő alatt; találkozás</td></tr>
+    <tr><td>$\Delta x = \dfrac{v_0 + v}{2}\cdot t$</td><td>ha a kezdő- és a végsebesség ismert</td></tr>
+    <tr><td>$v^2 - v_0^2 = 2\,a\,\Delta x$</td><td>ha az idő nem szerepel</td></tr>
+    <tr><td>$s = v_0\,t_\text{r} + \dfrac{v_0^2}{2\abs{a}}$</td><td>megállási út (reakcióút + fékút)</td></tr>
+  </tbody>
+</table>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>Ahol a feladat mást nem mond, a pozitív irány a mozgás (kezdeti) iránya.</p>
+
+<div class="exercise" data-difficulty="1" data-title="A gyorsulás előjele">
+  <p>a) Egy autó sebessége $5\unit{s}$ alatt $+25\unit{m/s}$-ról $+10\unit{m/s}$-ra változik. Mekkora a gyorsulása? b) Egy másik autó a negatív irányban halad: sebessége $4\unit{s}$ alatt $-8\unit{m/s}$-ról $-20\unit{m/s}$-ra változik. Mekkora a gyorsulása? Gyorsul vagy lassul?</p>
+  <div class="check" data-answer="-3" data-tol="0.01" data-unit="\mathrm{m/s^2}" data-label="a)\ a ="></div>
+  <div class="check" data-answer="-3" data-tol="0.01" data-unit="\mathrm{m/s^2}" data-label="b)\ a ="></div>
+  <details class="hint"><p>$a = (v_2 - v_1)/\Delta t$, az előjelekkel együtt behelyettesítve.</p></details>
+  <details class="solution"><p>a) $a = (10 - 25)/5 = -3\unit{m/s^2}$: lassul. b) $a = (-20 - (-8))/4 = -12/4 = -3\unit{m/s^2}$. A gyorsulás ugyanannyi, de most a sebességgel <em>azonos</em> előjelű, ezért ez az autó gyorsul: a sebesség nagysága $8$-ról $20\unit{m/s}$-ra nő.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Gyorsuló motor">
+  <p>Egy motorkerékpár álló helyzetből $4{,}0\unit{s}$ alatt gyorsul fel egyenletesen $100\unit{km/h}$-ra. Mekkora a gyorsulása, és mekkora utat tesz meg eközben?</p>
+  <div class="check" data-answer="6.94" data-tol="1%" data-unit="\mathrm{m/s^2}" data-label="a ="></div>
+  <div class="check" data-answer="55.6" data-tol="1%" data-unit="\mathrm{m}" data-label="s ="></div>
+  <details class="hint"><p>Előbb váltsd át a sebességet m/s-ba. Az úthoz az átlagsebességet használd.</p></details>
+  <details class="solution"><p>$v = 100 : 3{,}6 = 27{,}78\unit{m/s}$, $a = 27{,}78/4{,}0 \approx 6{,}94\unit{m/s^2}$. Az átlagsebesség $\frac{0 + 27{,}78}{2} = 13{,}89\unit{m/s}$, az út $13{,}89\cdot 4{,}0 \approx 55{,}6\unit{m}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Felszálló repülő">
+  <p>Egy kisebb repülőgép álló helyzetből $2{,}5\unit{m/s^2}$ gyorsulással fut neki a pályának, és $75\unit{m/s}$ sebességnél emelkedik fel. Milyen hosszú pályán fut, és mennyi ideig?</p>
+  <div class="check" data-answer="1125" data-tol="1%" data-unit="\mathrm{m}" data-label="\Delta x ="></div>
+  <div class="check" data-answer="30" data-tol="1%" data-unit="\mathrm{s}" data-label="t ="></div>
+  <details class="hint"><p>Az idő nem szerepel az adatok között: használd az időmentes összefüggést.</p></details>
+  <details class="solution"><p>$\Delta x = \dfrac{v^2 - v_0^2}{2a} = \dfrac{75^2}{2\cdot 2{,}5} = \dfrac{5625}{5} = 1125\unit{m}$. Az idő $t = v/a = 75/2{,}5 = 30\unit{s}$. (Ellenőrzés: átlagsebesség $37{,}5\unit{m/s}$, $37{,}5\cdot 30 = 1125\unit{m}$.)</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Megálló villamos">
+  <p>A $12\unit{m/s}$ sebességű villamos egyenletesen fékezve $36\unit{m}$ úton áll meg. Mekkora a gyorsulása, és mennyi ideig fékez?</p>
+  <div class="check" data-answer="-2" data-tol="1%" data-unit="\mathrm{m/s^2}" data-label="a ="></div>
+  <div class="check" data-answer="6" data-tol="1%" data-unit="\mathrm{s}" data-label="t ="></div>
+  <details class="hint"><p>Végsebesség $v = 0$. Az időhöz a legegyszerűbb a trapézképlet.</p></details>
+  <details class="solution"><p>$a = \dfrac{v^2 - v_0^2}{2\Delta x} = \dfrac{0 - 144}{72} = -2\unit{m/s^2}$. Az átlagsebesség $6\unit{m/s}$, így $t = 36/6 = 6\unit{s}$; vagy $t = (0 - 12)/(-2) = 6\unit{s}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Golyó a lejtőn">
+  <p>Egy álló helyzetből induló golyó egy lejtőn az első másodperc alatt $0{,}20\unit{m}$-t gurul. a) Mekkora a gyorsulása? b) Mekkora utat tesz meg a 3. másodperc alatt? c) Mekkorát az első $4\unit{s}$ alatt?</p>
+  <div class="check" data-answer="0.4" data-tol="1%" data-unit="\mathrm{m/s^2}" data-label="a)\ a ="></div>
+  <div class="check" data-answer="1.0" data-tol="1%" data-unit="\mathrm{m}" data-label="b)\ \Delta x_3 ="></div>
+  <div class="check" data-answer="3.2" data-tol="1%" data-unit="\mathrm{m}" data-label="c)\ \Delta x ="></div>
+  <details class="hint"><p>Gondolj a páratlan számok szabályára, illetve arra, hogy az út az idő négyzetével arányos.</p></details>
+  <details class="solution"><p>a) $0{,}20 = \frac{a}{2}\cdot 1^2$, így $a = 0{,}40\unit{m/s^2}$. b) Az egyes másodpercekben megtett utak aránya $1:3:5$, tehát a 3. másodpercben $5\cdot 0{,}20 = 1{,}0\unit{m}$. (Másképp: $\frac{a}{2}(3^2 - 2^2) = 0{,}2\cdot 5 = 1{,}0\unit{m}$.) c) Négyszer annyi idő alatt $16$-szor akkora út: $16\cdot 0{,}20 = 3{,}2\unit{m}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Megállási út az autópályán">
+  <p>Egy autó $90\unit{km/h}$-val halad. A sofőr reakcióideje $0{,}8\unit{s}$, a fékezés lassulása $6{,}5\unit{m/s^2}$. a) Mekkora a megállási út? b) Mekkora lenne, ha a sofőr telefonálás miatt csak $2{,}0\unit{s}$ múlva kezdene fékezni?</p>
+  <div class="check" data-answer="68.1" data-tol="1%" data-unit="\mathrm{m}" data-label="a)\ s ="></div>
+  <div class="check" data-answer="98.1" data-tol="1%" data-unit="\mathrm{m}" data-label="b)\ s ="></div>
+  <details class="hint"><p>Megállási út = reakcióút ($v_0 t_\text{r}$) + fékút ($v_0^2/(2\abs{a})$).</p></details>
+  <details class="solution"><p>$v_0 = 25\unit{m/s}$. A fékút $\dfrac{25^2}{2\cdot 6{,}5} = \dfrac{625}{13} \approx 48{,}1\unit{m}$ mindkét esetben ugyanannyi. a) Reakcióút $25\cdot 0{,}8 = 20\unit{m}$, összesen $68{,}1\unit{m}$. b) Reakcióút $25\cdot 2{,}0 = 50\unit{m}$, összesen $98{,}1\unit{m}$: a figyelmetlenség $30\unit{m}$-rel növeli a megállási utat.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Fel és vissza a lejtőn">
+  <p>Egy golyót $3{,}0\unit{m/s}$ sebességgel felfelé gurítunk egy lejtőn. A golyó gyorsulása a lejtő mentén végig $1{,}5\unit{m/s^2}$, lefelé mutat. a) Milyen messzire jut fel? b) Mikor van a kiindulási ponttól $2{,}0\unit{m}$-re? Értelmezd mindkét megoldást!</p>
+  <div class="check" data-answer="3" data-tol="1%" data-unit="\mathrm{m}" data-label="a)\ x_\text{max} ="></div>
+  <div class="check" data-answer="0.845" data-tol="1%" data-unit="\mathrm{s}" data-label="b)\ t_1 ="></div>
+  <div class="check" data-answer="3.155" data-tol="1%" data-unit="\mathrm{s}" data-label="t_2 ="></div>
+  <details class="hint"><p>Pozitív irány: felfelé a lejtőn, így $a = -1{,}5\unit{m/s^2}$. A b) részben $x(t) = 2{,}0$ másodfokú egyenlet.</p></details>
+  <details class="solution"><p>a) A legfelső pontban $v = 0$: $\Delta x = \dfrac{0 - 3^2}{2\cdot(-1{,}5)} = 3{,}0\unit{m}$ (ez $t = 2{,}0\unit{s}$-kor van). b) $3t - 0{,}75t^2 = 2$, azaz $0{,}75t^2 - 3t + 2 = 0$:</p>
+  $$t_{1,2} = \frac{3 \pm \sqrt{9 - 6}}{1{,}5} = \frac{3 \pm 1{,}732}{1{,}5},$$
+  $$t_1 \approx 0{,}845\unit{s},\qquad t_2 \approx 3{,}155\unit{s}.$$
+  <p>Mindkét gyök jó: $t_1$-kor felfelé menet, $t_2$-kor visszafelé jövet halad át a golyó a $2\unit{m}$-es ponton. A két időpont a csúcsra ($t = 2\unit{s}$) szimmetrikus: $2 \mp 1{,}155\unit{s}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Utolérés a lámpánál">
+  <p>A piros lámpánál álló autó zöldre $2{,}0\unit{m/s^2}$ gyorsulással indul. Ugyanabban a pillanatban halad el mellette egy $12\unit{m/s}$ állandó sebességű motoros. Mikor és hol éri utol az autó a motorost? Mekkora ekkor az autó sebessége?</p>
+  <div class="check" data-answer="12" data-tol="1%" data-unit="\mathrm{s}" data-label="t ="></div>
+  <div class="check" data-answer="144" data-tol="1%" data-unit="\mathrm{m}" data-label="x ="></div>
+  <div class="check" data-answer="24" data-tol="1%" data-unit="\mathrm{m/s}" data-label="v ="></div>
+  <details class="hint"><p>$x_\text{autó} = \frac{a}{2}t^2$, $x_\text{motor} = 12\,t$. Melyik gyököt kell elvetni?</p></details>
+  <details class="solution"><p>$t^2 = 12\,t$, azaz $t(t - 12) = 0$. A $t = 0$ gyök az indulás pillanata (ekkor is egymás mellett vannak), az utolérés $t = 12\unit{s}$-kor van, $x = 12\cdot 12 = 144\unit{m}$-nél. Az autó sebessége $2{,}0\cdot 12 = 24\unit{m/s}$, a motorosénak kétszerese – mert az átlagsebességük egyenlő.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Metró két állomás között">
+  <p>Egy metrószerelvény álló helyzetből $1{,}2\unit{m/s^2}$ gyorsulással $18\unit{m/s}$ sebességre gyorsul, ezzel egyenletesen halad, majd $1{,}5\unit{m/s^2}$ lassulással megáll a következő állomáson. A két állomás távolsága $1200\unit{m}$. Mennyi ideig tart az út? Rajzold fel a $v$–$t$ grafikont!</p>
+  <div class="check" data-answer="80.17" data-tol="0.5%" data-unit="\mathrm{s}" data-label="t ="></div>
+  <details class="hint"><p>Három szakasz. A gyorsítás és a fékezés idejét és útját számold ki külön; a maradék utat egyenletesen teszi meg.</p></details>
+  <details class="solution"><p>Gyorsítás: $t_1 = 18/1{,}2 = 15\unit{s}$, út $\frac{18}{2}\cdot 15 = 135\unit{m}$. Fékezés: $t_3 = 18/1{,}5 = 12\unit{s}$, út $9\cdot 12 = 108\unit{m}$. Az egyenletes szakasz: $1200 - 135 - 108 = 957\unit{m}$, ideje $957/18 \approx 53{,}17\unit{s}$. Összesen $15 + 53{,}17 + 12 \approx 80{,}2\unit{s}$. A $v$–$t$ grafikon trapéz, a területe $1200\unit{m}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Versenyfeladat: a kilencedik kocsi">
+  <p>Egy vonat álló helyzetből egyenletesen gyorsulva indul. A peronon az első kocsi elejével egy vonalban álló utas mellett az első kocsi $4{,}0\unit{s}$ alatt halad el. Mennyi idő alatt halad el mellette a 9. kocsi? (A kocsik egyforma hosszúak, a köztük lévő hézag elhanyagolható.)</p>
+  <div class="check" data-answer="0.686" data-tol="1%" data-unit="\mathrm{s}" data-label="t_9 ="></div>
+  <details class="hint"><p>Álló helyzetből $n$ kocsihossz megtételéhez szükséges idő $\sqrt{n}$-nel arányos. A 9. kocsi a 8. és a 9. kocsihossz megtétele között halad el.</p></details>
+  <details class="solution"><p>Legyen a kocsihossz $L$. Az $n$ kocsihossz megtételének ideje: $nL = \frac{a}{2}t_n^2$, tehát $t_n = \sqrt{n}\cdot t_1$, ahol $t_1 = 4{,}0\unit{s}$. A 9. kocsi a $t_8$ és a $t_9$ pillanat között halad el:</p>
+  $$\begin{aligned} t_9 - t_8 &amp;= 4{,}0\unit{s}\cdot\left(\sqrt9 - \sqrt8\right) \\ &amp;= 4{,}0\unit{s}\cdot(3 - 2{,}828) \approx 0{,}686\unit{s}. \end{aligned}$$
+  <p>A gyorsuló vonat kocsijai egyre rövidebb idő alatt suhannak el.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Versenyfeladat: a leggyorsabb út">
+  <p>Egy villamos legfeljebb $1{,}0\unit{m/s^2}$-tel tud gyorsítani és legfeljebb $2{,}0\unit{m/s^2}$-tel fékezni. Legalább mennyi idő alatt teheti meg a $600\unit{m}$-es utat két megálló között (sebességkorlátozás nincs)? Mekkora a legnagyobb sebessége?</p>
+  <div class="check" data-answer="42.4" data-tol="1%" data-unit="\mathrm{s}" data-label="t_\text{min} ="></div>
+  <div class="check" data-answer="28.3" data-tol="1%" data-unit="\mathrm{m/s}" data-label="v_\text{max} ="></div>
+  <details class="hint"><p>Rajzold fel a $v$–$t$ grafikont! Egyenletes szakasz nélkül, végig a legnagyobb gyorsulással, majd a legnagyobb lassulással a leggyorsabb: a grafikon háromszög.</p></details>
+  <details class="solution"><p>Ha a villamos a $v$ csúcssebességig gyorsít, majd azonnal fékez, az utak $\dfrac{v^2}{2\cdot 1{,}0}$ és $\dfrac{v^2}{2\cdot 2{,}0}$:</p>
+  $$\frac{v^2}{2} + \frac{v^2}{4} = 600 \;\Rightarrow\; v^2 = 800,$$
+  $$v \approx 28{,}3\unit{m/s}.$$
+  <p>Az idő: $t = \dfrac{v}{1{,}0} + \dfrac{v}{2{,}0} = 28{,}28 + 14{,}14 \approx 42{,}4\unit{s}$. Bármilyen más menetrendnél (pl. közben egyenletes szakasszal) ugyanakkora területű $v$–$t$ grafikon szélesebb lenne, vagyis tovább tartana.</p></details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Newton I. és II. törvénye</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+</head>
+<body data-lesson="L2-mech-05-newton-torvenyek">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Mitől változik a mozgás?</h2>
+<p>Az eddigi leckékben a mozgásokat <em>leírtuk</em>: megmondtuk, hol van a test, mekkora a sebessége és a <a href="L2-mech-02-egyenletesen-gyorsulo-mozgas.html">gyorsulása</a>. Azt viszont még nem kérdeztük, <strong>miért</strong> gyorsul vagy lassul egy test. Ezzel foglalkozik a <strong>dinamika</strong>.</p>
+<p>Az L1-ben már megismerted a <a href="../L1/L1-mech-04-kolcsonhatas-ero.html">tehetetlenséget és az erőt</a>, valamint az <a href="../L1/L1-mech-05-eredo-ero-surlodas.html">eredő erőt</a>: ha az eredő nulla, a mozgásállapot nem változik, ha nem nulla, a test gyorsul vagy lassul. Most ezt <strong>pontosítjuk és számszerűsítjük</strong>. Három dolog lesz új:</p>
+<ul>
+  <li>kiderül, <strong>mihez képest</strong> érvényes a tehetetlenség törvénye (inerciarendszer);</li>
+  <li>megmérjük, <strong>mennyivel</strong> gyorsít egy adott erő egy adott tömegű testet: $\sum\vec F = m\vec a$;</li>
+  <li>az erőket és a gyorsulást <a href="L2-mat-06-vektorok.html">vektorként</a> kezeljük, így ferde erőkkel is tudunk számolni.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Kell-e erő a mozgáshoz?</h2>
+<p>Arisztotelész (i. e. 4. század) szerint a testek természetes állapota a nyugalom: a mozgást folyamatosan „fenn kell tartani”, különben megszűnik. A hétköznapi tapasztalat mintha ezt igazolná: a gurított labda megáll, a kocsit tolni kell.</p>
+<p>Galileo Galilei (1564–1642) egy ügyes <strong>gondolatkísérlettel</strong> mutatta meg, hogy ez tévedés. Tegyünk egymással szembe két lejtőt, és engedjünk el az egyiken egy golyót $h$ magasságból (1. ábra). A golyó legurul, majd felgurul a másik lejtőn. Minél simább a felület, annál közelebb jut az eredeti $h$ magassághoz; súrlódás nélkül <em>pontosan</em> $h$ magasra érne fel.</p>
+
+<figure class="fig" id="f-galilei"><figcaption>1. ábra. Galilei gondolatkísérlete (súrlódás nélkül). A golyó a bal lejtőről indul, és a jobb lejtőn ugyanolyan $h$ magasra gurul fel. Csökkentsd a jobb lejtő $\beta$ hajlásszögét! A golyó egyre messzebbre gurul, mielőtt megáll; $\beta = 0^\circ$-nál sosem éri el a $h$ magasságot, tehát sosem áll meg. A halvány szaggatott vonalak a $45^\circ$-os és a $20^\circ$-os lejtőt mutatják összehasonlításul.</figcaption></figure>
+<script>
+Fig.make('#f-galilei', { x: [-6.2, 14.6], y: [-0.9, 5.5], width: 600,
+  params: { b: { min: 0, max: 60, value: 30, step: 1, label: '\\beta', unit: '°' } } }, (f, p) => {
+  const V = Fig.V, D = Math.PI / 180, h = 3, r = 0.28, xe = 14.2;
+  const A = [-5, h], O = [0, 0], B = [1, 0];
+  // halvány összehasonlító lejtők
+  for (const be of [45, 20]) {
+    const L = (h + 0.5) / Math.sin(be * D);
+    f.line(V.add(B, V.polar(2.4, be)), V.add(B, V.polar(L, be)), { color: 'muted', width: 1.2, dash: '4 4', opacity: 0.6 });
+  }
+  // pálya
+  const tb = Math.tan(p.b * D);
+  let end;
+  if (p.b === 0) end = [xe, 0];
+  else { const xt = 1 + (h + 0.5) / tb; end = xt <= xe ? [xt, h + 0.5] : [xe, (xe - 1) * tb]; }
+  f.polygon([[-5.6, h + 0.36], A, O, B, end, [end[0], -0.5], [-5.6, -0.5]], { fill: 'gray', fillOpacity: 0.14, color: 'none', width: 0 });
+  f.polyline([[-5.6, h + 0.36], A, O, B, end], { width: 2 });
+  // h magasság
+  f.line([-5.6, h], [xe, h], { color: 'muted', width: 1, dash: '3 4' });
+  f.dim([-5.6, 0], [-5.6, h], 'h', { offset: 0, labelAt: 'w' });
+  // golyó a kiinduló helyen
+  const nL = V.perp(V.norm(V.sub(O, A)));            // a bal lejtő normálisa (kifelé)
+  const nA = nL[1] > 0 ? nL : V.mul(nL, -1);
+  f.ball(V.add(A, V.mul(nA, r)), r, { fill: 'orange' });
+  f.text(A, '\\text{indul}', { anchor: 'n', offset: 22, size: 14, color: 'muted' });
+  // a megállás helye
+  if (p.b > 0) {
+    const xs = 1 + h / tb;
+    if (xs <= xe - 0.4) {
+      const S = [xs, h], n = V.polar(1, p.b + 90);
+      f.ball(V.add(S, V.mul(n, r)), r, { fill: 'orange', fillOpacity: 0.6 });
+      f.text(V.add(S, V.mul(n, 2 * r)), '\\text{megáll}', { anchor: p.b > 40 ? 'w' : 'n', offset: 8, size: 14, color: 'muted', bg: true });
+    } else {
+      f.arrow([xe - 2.6, (xe - 2.6 - 1) * tb + 0.75], [xe - 0.3, (xe - 0.3 - 1) * tb + 0.75], { color: 'blue', width: 2 });
+      f.text([xe - 1.45, (xe - 1.45 - 1) * tb + 0.75], '\\text{még messzebb}', { anchor: 'n', offset: 10, size: 13, color: 'blue', bg: true });
+    }
+    f.text([14.4, 5.4], '\\text{út a jobb lejtőn: } ' + Fig.hu(1 / Math.sin(p.b * D), 1) + '\\,h', { anchor: 'sw', size: 14, offset: 2 });
+  } else {
+    f.arrow([8.5, 0.75], [12.5, 0.75], { color: 'blue', width: 2 });
+    f.text([10.5, 0.75], '\\text{sosem áll meg}', { anchor: 'n', offset: 10, size: 14, color: 'blue' });
+    f.text([14.4, 5.4], '\\text{út a jobb lejtőn: végtelen}', { anchor: 'sw', size: 14, offset: 2 });
+  }
+  if (p.b >= 22) f.angle(B, [3, 0], V.add(B, V.polar(2, p.b)), { label: '\\beta', r: 1.5 });
+  else if (p.b > 0) {
+    f.angle(B, [3, 0], V.add(B, V.polar(2, p.b)), { r: 1.5 });
+    f.text([B[0] + 1.5, 0], '\\beta', { anchor: 's', offset: 6 });
+  }
+});
+</script>
+
+<p>Galilei következtetése: a golyót <strong>nem a mozgás fenntartásához</strong> kell valami, hanem a megállításához. Vízszintes, tökéletesen sima pályán semmi sem lassítaná, tehát örökké egyenletesen gurulna tovább. A valódi golyó azért áll meg, mert a súrlódás és a közegellenállás fékezi – ez <em>erő</em>, nem a mozgás „elfogyása”.</p>
+
+<div class="box law" data-title="Newton I. törvénye (a tehetetlenség törvénye)">
+<p>Minden test megtartja nyugalmi állapotát vagy egyenes vonalú egyenletes mozgását mindaddig, amíg más testek hatása ezt meg nem változtatja. Más szóval: ha a testre ható erők eredője nulla, a test sebességvektora állandó:</p>
+$$\sum \vec F = \vec 0 \quad\Longleftrightarrow\quad \vec v = \text{állandó}.$$
+</div>
+<p>Mi az új az L1-hez képest? Két dolog. Az <strong>állandó sebességvektor</strong> azt jelenti, hogy a sebesség nagysága <em>és iránya</em> sem változik: a test egyenes pályán, egyenletesen halad (vagy áll, ez a $\vec v = \vec 0$ eset). Egy egyenletesen kanyarodó autónak tehát változik a mozgásállapota, és ehhez erő kell. A másik: a törvény nem minden megfigyelő számára igaz. Ezt nézzük meg most.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Mihez képest? Az inerciarendszer</h2>
+<p>A mozgást mindig egy <strong>vonatkoztatási rendszerhez</strong> viszonyítjuk: egy testhez (talaj, busz, lift) rögzített koordináta-rendszerhez és órához. Az L1-ben a fékező buszt néztük; most egy <strong>induló</strong> busz padlóján álljon egy nagyon könnyen guruló játékautó. A busz $a = 2\unit{m/s^2}$ gyorsulással elindul (2. ábra).</p>
+
+<figure class="fig" id="f-busz"><figcaption>2. ábra. Az induló busz és a padlóján álló játékautó (piros), két vonatkoztatási rendszerből. <strong>Fent</strong>: a járdáról nézve a játékautó egy helyben marad – nem hat rá vízszintes erő, így a sebessége nulla marad, ahogy Newton I. törvénye mondja; a busz gyorsul alatta. <strong>Lent</strong>: a buszból nézve a játékautó hátrafelé gyorsul, pedig semmi sem löki – a buszhoz rögzített rendszerben a tehetetlenség törvénye nem érvényes. Indítsd el a lejátszást!</figcaption></figure>
+<script>
+Fig.make('#f-busz', { x: [-0.6, 15.4], y: [-1.0, 10.0], width: 600,
+  params: { t: { min: 0, max: 2, value: 1.4, step: 0.02, label: 't', unit: 's', animate: true, speed: 0.5,
+                 format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const a = 2, d = a * p.t * p.t / 2, L = 10;
+  const bus = (xb, y0) => {
+    f.polygon([[xb, y0 + 0.55], [xb + L, y0 + 0.55], [xb + L, y0 + 2.6], [xb + L - 0.5, y0 + 3.2], [xb, y0 + 3.2]], { fill: 'yellow', fillOpacity: 0.3, width: 1.8 });
+    for (const c of [1.2, 3.0, 4.8, 6.6]) f.rect([xb + c - 0.7, y0 + 1.85], 1.4, 1.0, { fill: 'fill', width: 1.2 });
+    f.polygon([[xb + 8.6, y0 + 1.85], [xb + 9.75, y0 + 1.85], [xb + 9.75, y0 + 2.6], [xb + 9.4, y0 + 2.9], [xb + 8.6, y0 + 2.9]], { fill: 'fill', width: 1.2 });
+    for (const c of [1.8, 8.2]) f.circle([xb + c, y0 + 0.45], 0.45, { fill: 'gray', fillOpacity: 0.6, width: 1.4 });
+    f.line([xb + 0.1, y0 + 1.0], [xb + L - 0.1, y0 + 1.0], { color: 'muted', width: 1.4 });
+  };
+  const car = (xc, y0) => {
+    f.polygon([[xc - 0.5, y0 + 1.15], [xc + 0.5, y0 + 1.15], [xc + 0.5, y0 + 1.37], [xc + 0.2, y0 + 1.37], [xc + 0.05, y0 + 1.57], [xc - 0.35, y0 + 1.57], [xc - 0.5, y0 + 1.37]],
+      { fill: 'red', fillOpacity: 0.6, width: 1.3 });
+    for (const dx of [-0.28, 0.28]) f.circle([xc + dx, y0 + 1.13], 0.12, { fill: 'fill', width: 1.2 });
+  };
+  const post = (x, y0) => {                       // lámpaoszlop a járdán
+    f.line([x, y0], [x, y0 + 3.7], { color: 'gray', width: 2 });
+    f.line([x, y0 + 3.7], [x + 0.45, y0 + 3.7], { color: 'gray', width: 2 });
+    f.circle([x + 0.45, y0 + 3.6], 0.12, { fill: 'yellow', fillOpacity: 0.9, color: 'gray', width: 1 });
+  };
+  // ---- fent: a járdáról nézve ----
+  const Y1 = 5.6;
+  f.ground([-0.6, Y1], [15.4, Y1]);
+  for (const x of [2.6, 9.6]) post(x, Y1);
+  bus(0.4 + d, Y1);
+  car(6.4, Y1);
+  f.line([6.4, Y1 + 1.6], [6.4, Y1 + 1.0], { color: 'red', width: 1.2, dash: '3 3' });
+  f.arrow([1.4 + d, Y1 + 4.2], [3.4 + d, Y1 + 4.2], { color: 'orange', width: 2.4, label: 'a = 2\\unit{m/s^2}', at: 'end', labelAt: 'e' });
+  f.text([-0.4, Y1 - 0.45], '\\text{a járdáról nézve}', { anchor: 'se', size: 14, color: 'muted', offset: 2 });
+  // ---- lent: a buszból nézve ----
+  const Y2 = 0;
+  f.ground([-0.6, Y2], [15.4, Y2]);
+  for (const x0 of [2.6, 9.6, 16.6]) { const x = x0 - d; if (x > -0.3 && x < 14.6) post(x, Y2); }
+  bus(0.4, Y2);
+  car(6.4 - d, Y2);
+  f.line([6.4, Y2 + 1.6], [6.4, Y2 + 1.0], { color: 'muted', width: 1.2, dash: '3 3' });
+  if (p.t > 0.05) f.arrow([5.85 - d, Y2 + 1.36], [4.45 - d, Y2 + 1.36], { color: 'orange', width: 2.2, dash: '5 3' });
+  f.text([11.2, Y2 + 4.2], '\\text{erő nélkül gyorsul hátra?!}', { anchor: 'c', size: 14, color: 'orange' });
+  f.text([-0.4, Y2 - 0.45], '\\text{a buszból nézve}', { anchor: 'se', size: 14, color: 'muted', offset: 2 });
+  f.text([15.2, Y2 - 0.45], '\\text{a buszhoz képest: } ' + Fig.hu(-d, 2) + '\\unit{m}', { anchor: 'sw', size: 14, offset: 2 });
+});
+</script>
+
+<p>A járdán álló megfigyelő szerint minden rendben van: a játékautóra vízszintesen nem hat erő (a kerekei szabadon forognak), ezért nyugalomban marad. A buszban ülő utas viszont azt látja, hogy a játékautó magától, egyre gyorsabban gurul hátrafelé – a buszhoz képest $a = 2\unit{m/s^2}$ gyorsulással –, holott semmi sem löki. A buszhoz rögzített rendszerben tehát <strong>nem érvényes</strong> a tehetetlenség törvénye.</p>
+
+<div class="box def" data-title="Inerciarendszer">
+<p>Az <strong>inerciarendszer</strong> olyan vonatkoztatási rendszer, amelyben érvényes a tehetetlenség törvénye: a magára hagyott test (amelyre ható erők eredője nulla) nyugalomban marad vagy egyenes vonalú egyenletes mozgást végez.</p>
+<ul>
+  <li>Ha egy rendszer egy inerciarendszerhez képest <strong>egyenes vonalú egyenletes</strong> mozgást végez, akkor maga is inerciarendszer (egyenletesen haladó vonat, állandó sebességgel emelkedő lift).</li>
+  <li>Ha egy inerciarendszerhez képest <strong>gyorsul</strong> (indul, fékez, kanyarodik), akkor nem inerciarendszer.</li>
+  <li>A Föld (a talaj) a hétköznapi mozgások leírásához jó közelítéssel inerciarendszer. Forgása miatt szigorúan véve nem az, de ennek hatása a mi feladatainkban elhanyagolhatóan kicsi.</li>
+</ul>
+</div>
+<p>Newton törvényei – az első és az alább következő második is – <strong>inerciarendszerben</strong> érvényesek. Ezért a feladatokban a mozgást mindig a talajhoz (vagy egy hozzá képest egyenletesen mozgó rendszerhez) viszonyítjuk, nem a fékező autóhoz vagy az induló lifthez. Newton I. törvénye tehát nem csupán a második törvény egy speciális esete: azt is megmondja, <em>melyik</em> rendszerekben használhatjuk a többi törvényt.</p>
+
+<div class="box note">
+<p><strong>Galilei relativitási elve.</strong> Egy egyenletesen, egyenes pályán haladó vonat zárt kocsijában minden ugyanúgy történik, mint az álló vonatban: a leejtett kulcs függőlegesen esik a lábad elé, az asztalon álló pohárban a víz nyugodt. A kocsin belüli kísérletekkel nem lehet eldönteni, hogy a vonat áll-e vagy egyenletesen halad. Fékezéskor vagy induláskor viszont azonnal érezzük a változást: ilyenkor a kocsi nem inerciarendszer.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Mérés kiskocsival: mitől függ a gyorsulás?</h2>
+<p>Az L1-ben láttuk, hogy nagyobb eredő erő nagyobb gyorsulást ad, és ugyanaz az erő a nagyobb tömegű testet kevésbé gyorsítja. Most megmérjük, <strong>pontosan hogyan</strong>.</p>
+
+<div class="box experiment" data-title="Kiskocsi a légpárnás sínen">
+<p>Egy kiskocsi légpárnás sínen mozog, így a súrlódás elhanyagolható. A kocsit álló helyzetből egy rugós erőmérővel vízszintesen húzzuk úgy, hogy az erőmérő végig ugyanannyit mutasson. (A gyakorlatban ezt erőmérő szenzorral és mozgásérzékelővel végzik.) Mérjük, mennyi idő alatt teszi meg a kocsi az $s = 1{,}00\unit{m}$-es utat.</p>
+<p>Ha a gyorsulás állandó, az álló helyzetből induló kocsira $s = \frac{a}{2}t^2$, ebből a gyorsulás:</p>
+$$a = \frac{2s}{t^2}.$$
+</div>
+
+<figure class="fig" id="f-kocsi"><figcaption>3. ábra. A kiskocsit állandó $F$ erővel húzzuk. A kék pontok félmásodpercenként mutatják a kocsi elejének helyét (mint egy stroboszkópos felvételen). Változtasd az erőt és a tömeget, és indítsd el a lejátszást! Kétszer akkora erőnél a kocsi ugyanannyi idő alatt kétszer akkora utat tesz meg, kétszer akkora tömegnél feleakkorát.</figcaption></figure>
+<script>
+Fig.make('#f-kocsi', { x: [-0.3, 2.3], y: [-0.27, 0.47], width: 600,
+  params: { F: { min: 0.1, max: 0.5, value: 0.4, step: 0.1, label: 'F', unit: 'N', format: v => Fig.huText(v, 1) },
+            m: { min: 0.5, max: 2, value: 1, step: 0.5, label: 'm', unit: 'kg', format: v => Fig.huText(v, 1) },
+            t: { min: 0, max: 3, value: 2, step: 0.05, label: 't', unit: 's', animate: true, speed: 0.6, format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const a = p.F / p.m, X0 = 0.1, Xmax = 1.92;
+  const pos = t => Math.min(X0 + a * t * t / 2, Xmax);
+  const cw = 0.22, ch = 0.07, wy = 0.03;
+  // sín
+  f.rect([-0.2, -0.04], 2.4, 0.04, { fill: 'gray', fillOpacity: 0.3, width: 1.4 });
+  f.rect([2.13, 0], 0.04, 0.1, { fill: 'gray', fillOpacity: 0.6, width: 1.2 });
+  for (let k = 0; k <= 4; k++) {
+    const x = X0 + 0.5 * k;
+    f.line([x, -0.04], [x, -0.09], { width: 1.1 });
+    f.text([x, -0.09], Fig.hu(0.5 * k, 1), { anchor: 's', size: 12, offset: 3, color: 'muted' });
+  }
+  f.text([2.2, -0.09], '\\mathrm{m}', { anchor: 's', size: 12, offset: 3, color: 'muted' });
+  const cart = (x, op) => {
+    f.rect([x - cw, 0.005], cw, ch, { fill: 'blue', fillOpacity: 0.25 * op, width: 1.4, opacity: op });
+    if (p.m > 0.75) f.rect([x - cw + 0.03, ch + 0.005], 0.07, 0.025 * (p.m - 0.5) / 0.5, { fill: 'gray', fillOpacity: 0.6 * op, width: 1, opacity: op });
+  };
+  for (let k = 0; 0.5 * k <= p.t + 1e-9; k++) {
+    const xk = pos(0.5 * k);
+    f.line([xk, 0.2], [xk, 0.28], { color: 'muted', width: 1.2 });
+    f.point([xk, 0.24], { color: 'blue', r: 3.5 });
+  }
+  const x = pos(p.t);
+  cart(x, 1);
+  // húzóerő
+  const L = 0.7 * p.F;
+  f.arrow([x, 0.04], [x + L, 0.04], { color: 'red', width: 2.6, label: '\\vec F', at: 'end', labelAt: 'e' });
+  f.text([-0.25, 0.46], 'a = F/m = ' + Fig.hu(a, 2) + '\\unit{m/s^2}', { anchor: 'se', size: 15, offset: 2 });
+  f.text([2.25, 0.46], 's = ' + Fig.hu(x - X0, 2) + '\\unit{m}', { anchor: 'sw', size: 15, offset: 2 });
+});
+</script>
+
+<h3>Első mérési sorozat: változó erő, állandó tömeg</h3>
+<p>A kocsi tömege $m = 0{,}50\unit{kg}$; a húzóerőt $0{,}1\unit{N}$-onként növeljük.</p>
+<table>
+  <thead><tr><th>$F$ (N)</th><th>$t$ (s)</th><th>$a = 2s/t^2$ ($\mathrm{m/s^2}$)</th></tr></thead>
+  <tbody>
+    <tr><td>0,10</td><td>3,20</td><td>0,195</td></tr>
+    <tr><td>0,20</td><td>2,22</td><td>0,406</td></tr>
+    <tr><td>0,30</td><td>1,84</td><td>0,591</td></tr>
+    <tr><td>0,40</td><td>1,57</td><td>0,811</td></tr>
+    <tr><td>0,50</td><td>1,43</td><td>0,978</td></tr>
+  </tbody>
+</table>
+<p>A mért pontok (4. ábra, piros) a mérési hibán belül egy <strong>origón átmenő egyenesre</strong> illeszkednek: a gyorsulás <a href="../L1/L1-mat-02-aranyossag-grafikon.html">egyenesen arányos</a> az erővel, $a \sim F$. Az egyenes <a href="L2-mat-02-linearis-fuggveny-egyenletrendszer.html">meredeksége</a> $\Delta a/\Delta F \approx 1{,}0\unit{m/s^2} : 0{,}50\unit{N} = 2{,}0\unit{\frac{m/s^2}{N}}$. Egy $1{,}00\unit{kg}$-os kocsival megismételve a mérést (kék pontok) szintén egyenest kapunk, de feleakkora meredekségűt: a meredekség éppen $1/m$.</p>
+
+<figure class="fig" id="f-aF"><figcaption>4. ábra. A gyorsulás a húzóerő függvényében két különböző tömegű kocsira. Mindkét pontsor origón átmenő egyenesre illeszkedik; a kétszer akkora tömeghez feleakkora meredekség tartozik.</figcaption></figure>
+<script>
+Fig.make('#f-aF', { x: [-0.9, 7.4], y: [-0.9, 6.2], width: 480 }, f => {
+  f.axes({ xscale: 0.1, yscale: 0.2, xticks: 0.1, yticks: 0.2, grid: true,
+           xlabel: 'F\\,(\\mathrm{N})', ylabel: 'a\\,(\\mathrm{m/s^2})', xrange: [0, 6.8], yrange: [0, 5.7] });
+  const A = [[0.1, 0.195], [0.2, 0.406], [0.3, 0.591], [0.4, 0.811], [0.5, 0.978]];
+  const C = [[0.1, 0.0988], [0.2, 0.2016], [0.3, 0.2959], [0.4, 0.4022], [0.5, 0.495]];
+  f.line([0, 0], [5.6, 5.6], { color: 'red', width: 1.8 });
+  f.line([0, 0], [6.4, 3.2], { color: 'blue', width: 1.8 });
+  for (const [F, a] of A) f.point([F * 10, a * 5], { color: 'red', r: 4 });
+  for (const [F, a] of C) f.point([F * 10, a * 5], { color: 'blue', r: 4 });
+  f.text([4.2, 4.2], 'm = 0{,}5\\unit{kg}', { anchor: 'nw', color: 'red', size: 14, offset: 8, bg: true });
+  f.text([5.6, 2.8], 'm = 1{,}0\\unit{kg}', { anchor: 'se', color: 'blue', size: 14, offset: 8, bg: true });
+});
+</script>
+
+<h3>Második mérési sorozat: állandó erő, változó tömeg</h3>
+<p>Most a húzóerő végig $F = 0{,}40\unit{N}$, a kocsira pedig nehezékeket rakunk.</p>
+<table>
+  <thead><tr><th>$m$ (kg)</th><th>$t$ (s)</th><th>$a$ ($\mathrm{m/s^2}$)</th><th>$m\cdot a$ (N)</th></tr></thead>
+  <tbody>
+    <tr><td>0,50</td><td>1,57</td><td>0,811</td><td>0,406</td></tr>
+    <tr><td>1,00</td><td>2,25</td><td>0,395</td><td>0,395</td></tr>
+    <tr><td>1,50</td><td>2,72</td><td>0,270</td><td>0,405</td></tr>
+    <tr><td>2,00</td><td>3,18</td><td>0,198</td><td>0,396</td></tr>
+  </tbody>
+</table>
+<p>Kétszer akkora tömegnél feleakkora, négyszer akkoránál negyedakkora a gyorsulás: a gyorsulás <strong>fordítottan arányos</strong> a tömeggel, $a \sim 1/m$. Az $m\cdot a$ szorzat állandó, és – a mérési hibán belül – éppen a húzóerővel egyenlő: $m\cdot a \approx 0{,}40\unit{N}$.</p>
+
+<figure class="fig" id="f-am"><figcaption>5. ábra. A gyorsulás a tömeg függvényében, állandó $F = 0{,}40\unit{N}$ húzóerőnél. A mért pontok az $a = F/m$ hiperbolára illeszkednek (fordított arányosság).</figcaption></figure>
+<script>
+Fig.make('#f-am', { x: [-0.9, 6.9], y: [-0.9, 5.4], width: 460 }, f => {
+  f.axes({ xscale: 0.4, yscale: 0.2, xticks: 0.5, yticks: 0.2, grid: true,
+           xlabel: 'm\\,(\\mathrm{kg})', ylabel: 'a\\,(\\mathrm{m/s^2})', xrange: [0, 6.3], yrange: [0, 4.9] });
+  f.plot(x => 5 * 0.4 / (0.4 * x), { domain: [1.1, 6.1], color: 'purple', width: 2 });
+  for (const [m, a] of [[0.5, 0.811], [1.0, 0.395], [1.5, 0.270], [2.0, 0.198]]) f.point([m / 0.4, a * 5], { color: 'red', r: 4 });
+  f.text([3.4, 0.4 / (0.4 * 3.4) * 5], 'a = \\dfrac{0{,}40\\unit{N}}{m}', { anchor: 'ne', color: 'purple', size: 14, offset: 16, bg: true });
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A dinamika alapegyenlete</h2>
+<p>A két mérés együtt: a gyorsulás egyenesen arányos az erővel és fordítottan arányos a tömeggel, $a = F/m$. Ha a testre több erő hat, az <strong>eredő erő</strong> szabja meg a gyorsulást – és mivel az erő és a gyorsulás is vektor, a törvény iránnyal együtt érvényes.</p>
+
+<div class="box law" data-title="Newton II. törvénye (a dinamika alapegyenlete)">
+<p>Inerciarendszerben egy test gyorsulása egyenesen arányos a rá ható erők eredőjével, fordítottan arányos a test tömegével, és az eredő erő irányába mutat:</p>
+$$\sum \vec F = m\,\vec a .$$
+<p>A bal oldalon a testre ható <strong>összes erő vektori összege</strong> áll (az eredő erő, $\vec F_\text{e}$). Komponensekre bontva két közönséges (előjeles) egyenlet:</p>
+$$\sum F_x = m\,a_x, \qquad \sum F_y = m\,a_y .$$
+</div>
+
+<p>Nézzük meg, mit mond ez a törvény:</p>
+<ul>
+  <li><strong>Az irány:</strong> a gyorsulás mindig az eredő erővel egyirányú – <em>nem</em> feltétlenül a sebességgel. A feldobott kő felfelé repül, mégis lefelé gyorsul, mert a rá ható erő lefelé mutat.</li>
+  <li><strong>Az egyensúly:</strong> $\sum\vec F = \vec 0$ esetén $\vec a = \vec 0$, a sebesség állandó – ez Newton I. törvénye.</li>
+  <li><strong>A pillanatnyiság:</strong> a gyorsulás az <em>adott pillanatban</em> ható erőktől függ. Ha az erő megszűnik, a gyorsulás is azonnal megszűnik, de a sebesség megmarad.</li>
+</ul>
+
+<h3>A newton definíciója</h3>
+<p>A törvényből a mértékegységek kapcsolata is következik. A $\sum F = m\,a$ egyenlet jobb oldalának mértékegysége $\mathrm{kg\cdot m/s^2}$. Ezért az erő egységét így definiáljuk:</p>
+<div class="box def" data-title="A newton">
+<p><strong>1 newton</strong> az az erő, amely az $1\unit{kg}$ tömegű testnek $1\unit{m/s^2}$ gyorsulást ad:</p>
+$$1\unit{N} = 1\unit{kg}\cdot 1\unit{\frac{m}{s^2}} = 1\unit{kg\cdot m/s^2}.$$
+</div>
+<p>Az L1-ben az erőt rugós erőmérővel mértük, és azt tanultuk, hogy a Föld minden kilogrammot kb. $10\unit{N}$-nal húz. Most ezt is megértjük. A <a href="L2-mech-03-szabadeses.html">szabadon eső</a> testre (légellenállás nélkül) csak a nehézségi erő hat, és a gyorsulása $g$. Newton II. törvénye szerint tehát</p>
+$$F_\text{g} = m\cdot g, \qquad 1\unit{\frac{N}{kg}} = 1\unit{\frac{m}{s^2}} .$$
+<p>A „$9{,}81\unit{N/kg}$” és a „$9{,}81\unit{m/s^2}$” ugyanaz a szám ugyanabban az egységben. A nehézségi erőt és a többi gyakori erőt a <a href="L2-mech-06-erotorvenyek-newton-3.html">következő leckében</a> részletesen tárgyaljuk.</p>
+
+<h3>A tömeg mint tehetetlen tömeg</h3>
+<p>Az L1-ben a tömeget a tehetetlenség mértékének neveztük. Newton II. törvénye ezt számszerűvé teszi: $m = F/a$. Ha két testet <strong>ugyanakkora</strong> erővel gyorsítunk, a tömegük aránya a gyorsulások fordított aránya:</p>
+$$\frac{m_1}{m_2} = \frac{a_2}{a_1} .$$
+<p>Így a tömeget mérleg nélkül, <em>gyorsítással</em> is meg lehet mérni. Az így definiált tömeg a <strong>tehetetlen tömeg</strong>. Az űrállomáson például a mérleg használhatatlan (minden „lebeg”), az űrhajósok tömegét ezért ismert erővel való gyorsítással mérik.</p>
+<p>A mérleg viszont azt hasonlítja össze, mennyire vonzza a Föld a testeket – ez a <em>súlyos tömeg</em>. Hogy a kettő ugyanaz, azt a szabadesés mutatja: légüres térben minden test ugyanakkora $g$ gyorsulással esik, tehát a nehézségi erő mindig a tehetetlen tömeggel arányos.</p>
+<div class="box history" data-title="Eötvös Loránd ingája">
+<p>A tehetetlen és a súlyos tömeg egyenlőségét Eötvös Loránd (1848–1919) és munkatársai torziós ingával minden korábbinál pontosabban, kb. százmilliomod ($10^{-8}$) relatív pontossággal ellenőrizték. Eltérést nem találtak. Ez a mérés később Einstein általános relativitáselméletének egyik kísérleti alapja lett.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az eredő erő vektoriális összegzése</h2>
+<p>Ha az erők nem egy egyenesbe esnek, az eredőt a <a href="L2-mat-06-vektorok.html">vektorösszeadás</a> szabályaival kapjuk: paralelogramma-szabállyal (rajzban) vagy komponensenként (számolásban). A 6. ábrán egy jégen fekvő korongot két vízszintes erő húz (felülnézet). Figyeld meg: a gyorsulás mindig az <em>eredő</em> irányába mutat, nem valamelyik erőébe.</p>
+
+<figure class="fig" id="f-vektor"><figcaption>6. ábra. Felülnézet: egy $m = 2\unit{kg}$ tömegű korong a súrlódásmentes jégen. Az $\vec F_1 = 6\unit{N}$ erő (piros) rögzített, az $\vec F_2$ (kék) nagysága és iránya állítható. Az eredő (zöld) a paralelogramma átlója, a gyorsulás (narancs, lent) vele egyirányú, nagysága $F_\text{e}/m$. Keresd meg azt az állást, amikor a korong egyáltalán nem gyorsul!</figcaption></figure>
+<script>
+Fig.make('#f-vektor', { x: [-5.4, 8.0], y: [-2.9, 4.5], width: 560,
+  params: { F2: { min: 0, max: 8, value: 4, step: 0.5, label: 'F_2', unit: 'N', format: v => Fig.huText(v, 1) },
+            phi: { min: 0, max: 180, value: 60, step: 5, label: '\\varphi', unit: '°' } } }, (f, p) => {
+  const V = Fig.V, k = 0.5, m = 2;
+  const F1 = [6, 0], F2 = V.polar(p.F2, p.phi), Fe = V.add(F1, F2);
+  const O = [0, 0], P1 = V.mul(F1, k), P2 = V.mul(F2, k), Pe = V.mul(Fe, k);
+  const Fen = V.len(Fe), an = Fen / m;
+  if (p.F2 > 0 && Math.abs(Math.sin(p.phi * Math.PI / 180)) > 0.05) {
+    f.line(P1, Pe, { color: 'blue', width: 1.2, dash: '4 4', opacity: 0.7 });
+    f.line(P2, Pe, { color: 'red', width: 1.2, dash: '4 4', opacity: 0.7 });
+  }
+  f.circle(O, 0.42, { fill: 'gray', fillOpacity: 0.5, width: 1.6 });
+  f.arrow(O, P1, { color: 'red', width: 2.4 });
+  f.text(V.lerp(O, P1, 0.7), '\\vec F_1', { anchor: 's', color: 'red', offset: 8 });
+  if (p.F2 > 0) {
+    f.arrow(O, P2, { color: 'blue', width: 2.4 });
+    const u = V.norm(F2), nrm = V.perp(u);
+    const side = p.phi < 90 ? V.mul(nrm, 1) : V.mul(nrm, -1);
+    f.text(V.lerp(O, P2, 0.72), '\\vec F_2', { anchor: p.phi < 90 ? 'nw' : 'ne', color: 'blue', offset: 8, bg: true });
+    if (p.phi >= 10) {
+      f.angle(O, [2, 0], P2, { r: 0.9 });
+      const psi = Math.atan2(Fe[1], Fe[0]) * 180 / Math.PI;     // az eredő iránya
+      const la = p.phi - psi >= 24 ? (psi + p.phi) / 2 : psi / 2;
+      f.text(V.polar(1.25, la), '\\varphi', { anchor: 'c', size: 15, bg: true });
+    }
+  }
+  if (Fen > 0.3) {
+    f.arrow(O, Pe, { color: 'green', width: 3 });
+    f.text(Pe, '\\vec F_\\text{e}', { anchor: V.norm(Pe), color: 'green', offset: 8, bg: true });
+  }
+  // gyorsulás külön, lent (1 m/s^2 = 0,5 egység)
+  const A0 = [3.0, -2.0];
+  if (an > 0.05) {
+    f.arrow(A0, V.add(A0, V.mul(Fe, 0.5 / m)), { color: 'orange', width: 3 });
+    f.text(A0, '\\vec a', { anchor: V.mul(V.norm(Fe), -1), color: 'orange', offset: 10 });
+  }
+  f.text([-5.2, -1.4], 'F_\\text{e} = ' + Fig.hu(Fen, 2) + '\\unit{N}', { anchor: 'e', size: 15, color: 'green', offset: 2 });
+  f.text([-5.2, -2.3], 'a = ' + Fig.hu(an, 2) + '\\unit{m/s^2}', { anchor: 'e', size: 15, color: 'orange', offset: 2 });
+});
+</script>
+
+<div class="box example" data-title="Szánkó a jégen, két kötéllel">
+<p>Egy szánkót (a rajta ülő gyerekkel együtt $25\unit{kg}$) a sima jégen két barát húzza vízszintes kötéllel: Anna $30\unit{N}$ erővel kelet felé, Bence $40\unit{N}$ erővel észak felé. A súrlódás elhanyagolható. Mekkora és milyen irányú a szánkó gyorsulása?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p><strong>Tengelyek:</strong> $x$ kelet, $y$ észak felé. A két erő komponensei: $\vec F_1 = (30;\,0)\unit{N}$, $\vec F_2 = (0;\,40)\unit{N}$. (A függőleges erők – a nehézségi erő és a jég tartóereje – kiegyenlítik egymást, mert a szánkó függőlegesen nem gyorsul.)</p>
+<p><strong>Komponensenként</strong> Newton II. törvénye:</p>
+$$\begin{aligned} a_x &amp;= \frac{\sum F_x}{m} = \frac{30\unit{N}}{25\unit{kg}} = 1{,}2\unit{m/s^2},\\ a_y &amp;= \frac{\sum F_y}{m} = \frac{40\unit{N}}{25\unit{kg}} = 1{,}6\unit{m/s^2}. \end{aligned}$$
+<p><strong>Nagyság és irány:</strong> $a = \sqrt{1{,}2^2 + 1{,}6^2}\unit{m/s^2} = 2{,}0\unit{m/s^2}$, és $\operatorname{tg}\alpha = 1{,}6/1{,}2 \approx 1{,}333$, $\alpha \approx 53{,}1^\circ$ a keleti iránytól észak felé.</p>
+<p>Ugyanezt kapjuk, ha előbb az eredőt számoljuk: $F_\text{e} = \sqrt{30^2 + 40^2}\unit{N} = 50\unit{N}$, $a = 50/25 = 2{,}0\unit{m/s^2}$, az eredő irányában. Az eredő kisebb, mint $30 + 40 = 70\unit{N}$, mert a két erő nem egyirányú.</p>
+</details>
+</div>
+
+<div class="box example" data-title="Gyorsulásmérő a buszban">
+<p>A gyorsuló busz mennyezetére fonálon kis nehezéket akasztunk. Induláskor a fonál hátrafelé kitér, és a függőlegessel $\theta = 10^\circ$-os szöget zár be (7. ábra). Mekkora a busz gyorsulása?</p>
+<details class="solution" open><summary>Megoldás</summary>
+<p>A talajhoz (inerciarendszer) viszonyítunk. A nehezék a busszal együtt gyorsul: $\vec a$ vízszintes, előre mutat. A nehezékre két erő hat: a nehézségi erő ($m g$, lefelé) és a fonálerő ($\vec K$, a fonál mentén ferdén felfelé). Az eredőjüknek $m\vec a$-nak kell lennie, tehát <strong>vízszintesnek</strong>. Komponensekre bontva ($x$ előre, $y$ felfelé):</p>
+$$\begin{aligned} y:&amp;\quad K\cos\theta - m g = 0, \\ x:&amp;\quad K\sin\theta = m a. \end{aligned}$$
+<p>A második egyenletet elosztva az elsőből kapott $K\cos\theta = m g$-vel:</p>
+$$\begin{aligned} \operatorname{tg}\theta &amp;= \frac{a}{g}, \\ a &amp;= g\operatorname{tg}\theta = 9{,}81\unit{m/s^2}\cdot 0{,}176 \\ &amp;\approx 1{,}73\unit{m/s^2}. \end{aligned}$$
+<p>A tömeg kiesett: bármilyen nehezékkel ugyanez a szög. A fonál szögéből tehát leolvasható a gyorsulás – ez egy egyszerű gyorsulásmérő.</p>
+</details>
+</div>
+
+<figure class="fig" id="f-inga"><figcaption>7. ábra. A buszban függő nehezék, a talajról nézve; jobbra kinagyítva a rá ható erők. A fonálerő ($\vec K$, kék) és a nehézségi erő ($m\vec g$, piros) eredője (zöld) vízszintes, és éppen $m\vec a$ (a szaggatott vonal az $m\vec g$ eltolt példánya: háromszög-szabály). Állítsd a busz gyorsulását! Fékezéskor ($a \lt 0$) a nehezék előrelendül. Ha a busz egyenletesen halad ($a = 0$), a fonál függőleges.</figcaption></figure>
+<script>
+Fig.make('#f-inga', { x: [-6.2, 6.3], y: [-1.0, 6.6], width: 560,
+  params: { a: { min: -4, max: 4, value: 2, step: 0.5, label: 'a', unit: 'm/s²', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const V = Fig.V, g = 9.81, L = 3.2, s = 2.8;           // L: fonálhossz, s: m·g nyílhossza
+  const th = Math.atan(p.a / g);                          // kitérés (rad), + : hátrafelé
+  // a busz belseje
+  f.rect([-6, 0], 7.6, 5.0, { fill: 'yellow', fillOpacity: 0.12, width: 1.6 });
+  f.ground([-6, 0], [1.6, 0]);
+  f.rect([-5.5, 2.6], 1.8, 1.4, { fill: 'fill', width: 1.2 });
+  f.rect([-0.6, 2.6], 1.8, 1.4, { fill: 'fill', width: 1.2 });
+  const P = [-2.3, 5.0], Bb = [P[0] - L * Math.sin(th), P[1] - L * Math.cos(th)];
+  f.line(P, [P[0], P[1] - L - 0.3], { color: 'muted', width: 1, dash: '3 4' });
+  f.line(P, Bb, { width: 1.6 });
+  f.pin(P);
+  f.circle(Bb, 0.22, { fill: 'gray', fillOpacity: 0.9, width: 1.4 });
+  if (Math.abs(p.a) > 0.1) {
+    f.angle(P, [P[0], 0], Bb, { label: '\\theta', r: 1.1 });
+    const x0 = P[0] - 0.9 * Math.sign(p.a);
+    f.arrow([x0, 0.6], [x0 + 0.45 * p.a, 0.6], { color: 'orange', width: 2.6 });
+    f.text([x0 + 0.45 * p.a, 0.6], '\\vec a', { anchor: p.a > 0 ? 'e' : 'w', color: 'orange', offset: 6 });
+  } else f.text([P[0], 0.6], 'a = 0', { anchor: 'c', color: 'orange', size: 14 });
+  f.text([-5.9, -0.45], '\\theta = ' + Fig.hu(Math.abs(th) * 180 / Math.PI, 1) + '^\\circ', { anchor: 'se', size: 14, offset: 2 });
+  f.text([1.5, -0.45], '\\text{menetirány} \\rightarrow', { anchor: 'sw', size: 13, color: 'muted', offset: 2 });
+  // kinagyított erőábra
+  f.rect([2.0, -0.7], 4.2, 7.1, { fill: 'fill', width: 1.2, color: 'muted' });
+  f.text([2.1, 6.3], '\\text{erők a nehezéken}', { anchor: 'se', size: 13, color: 'muted', offset: 2 });
+  const Q = [3.9, 2.75], k = p.a / g;
+  const G = [0, -s], K = [s * k, s], Ma = [s * k, 0];
+  f.arrow(Q, V.add(Q, G), { color: 'red', width: 2.6 });
+  f.text(V.add(Q, [0, -s * 0.6]), 'm\\vec g', { anchor: p.a >= 0 ? 'e' : 'w', color: 'red', offset: 8 });
+  f.arrow(Q, V.add(Q, K), { color: 'blue', width: 2.6 });
+  f.text(V.add(Q, V.mul(K, 0.6)), '\\vec K', { anchor: p.a >= 0 ? 'w' : 'e', color: 'blue', offset: 9 });
+  if (Math.abs(p.a) > 0.1) {
+    f.line(V.add(Q, K), V.add(Q, Ma), { color: 'red', width: 1.2, dash: '4 3', opacity: 0.7 });
+    f.arrow(Q, V.add(Q, Ma), { color: 'green', width: 2.6, head: 8 });
+    f.text(V.add(Q, Ma), 'm\\vec a', { anchor: p.a > 0 ? 'e' : 'w', color: 'green', offset: 6 });
+  }
+  f.circle(Q, 0.12, { fill: 'gray', fillOpacity: 0.9, width: 1.2 });
+});
+</script>
+
+<div class="box warn" data-title="Gyakori hibák">
+<ul>
+  <li><strong>„A test arra mozog, amerre az erő mutat.”</strong> Nem: az erő a <em>gyorsulás</em> irányát szabja meg, nem a sebességét. A fékező autóra hátrafelé hat az eredő, mégis előre halad; a feldobott kő felfelé száll, pedig lefelé hat rá a nehézségi erő.</li>
+  <li><strong>„Az $m\vec a$ is egy erő, amit be kell rajzolni.”</strong> Nem: az $m\vec a$ a valódi erők (húzás, nehézségi erő, súrlódás, …) összegével egyenlő, nem egy újabb erő mellettük. A 7. ábrán a nehezékre csak két erő hat: $\vec K$ és $m\vec g$.</li>
+  <li><strong>„Az erőket egyszerűen összeadjuk.”</strong> Csak akkor, ha egy egyenesbe esnek. Különben vektorként – komponensenként – kell összegezni, előjelekkel.</li>
+  <li><strong>„Egyenletes mozgáshoz előre mutató eredő kell.”</strong> Nem: egyenletes mozgásnál az eredő nulla. A kerékpárost csak azért kell hajtani, hogy a fékező erőket kiegyenlítse.</li>
+  <li><strong>A gyorsuló rendszerből nézve</strong> (a fékező buszban) a test „magától” gyorsulni látszik. Newton törvényeit inerciarendszerben, a talajhoz viszonyítva írd fel!</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Kidolgozott példák: fékező autó és lift</h2>
+<p>A dinamikai feladatok megoldásának menete (ezt a <a href="L2-mech-07-dinamikai-feladatok.html">Dinamikai feladatok</a> leckében tovább finomítjuk):</p>
+<ol>
+  <li>Melyik test mozgását vizsgáljuk? Milyen erők hatnak <em>rá</em>? (Rajz!)</li>
+  <li>Vegyünk fel tengelyt (pozitív irányt), lehetőleg a gyorsulás irányában.</li>
+  <li>Írjuk fel komponensenként: $\sum F_x = m\,a_x$ (előjelekkel).</li>
+  <li>Ha kell, a gyorsulásból a <a href="L2-mech-02-egyenletesen-gyorsulo-mozgas.html">kinematikai összefüggésekkel</a> számoljunk időt, utat, sebességet.</li>
+</ol>
+
+<div class="box example" data-title="Fékező autó">
+<p>Egy $1200\unit{kg}$ tömegű autó $72\unit{km/h}$ sebességről egyenletesen fékezve $40\unit{m}$-es úton áll meg. a) Mekkora a fékező (eredő) erő, és mennyi ideig tart a fékezés? b) Mekkora erővel tartja a biztonsági öv a $60\unit{kg}$-os utast? c) Mekkora lenne a fékút, ha a megrakott autó tömege $1500\unit{kg}$ volna, és a fékezőerő ugyanakkora maradna?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>A pozitív irány a haladás iránya, $v_0 = 72 : 3{,}6 = 20\unit{m/s}$, $v = 0$.</p>
+<p><strong>a)</strong> A gyorsulás az <a href="L2-mech-02-egyenletesen-gyorsulo-mozgas.html">időmentes összefüggésből</a>:</p>
+$$a = \frac{v^2 - v_0^2}{2\,\Delta x} = \frac{0 - 20^2}{2\cdot 40}\unit{m/s^2} = -5{,}0\unit{m/s^2}.$$
+<p>Newton II. törvénye: $\sum F_x = m\,a_x = 1200\unit{kg}\cdot(-5{,}0\unit{m/s^2}) = -6000\unit{N}$. A fékező eredő erő $6000\unit{N}$, a mínusz jel szerint hátrafelé mutat. (Ezt az erőt az út fejti ki a kerekekre, súrlódással.) A fékezés ideje $t = (v - v_0)/a = (0 - 20)/(-5{,}0)\unit{s} = 4{,}0\unit{s}$.</p>
+<p><strong>b)</strong> Az utas az autóval együtt lassul, tehát az ő gyorsulása is $-5{,}0\unit{m/s^2}$. Ehhez rá is hátrafelé mutató eredő erő kell: $60\unit{kg}\cdot 5{,}0\unit{m/s^2} = 300\unit{N}$. Ezt az öv fejti ki. Öv nélkül az utas a tehetetlensége miatt tovább haladna, amíg a műszerfal vagy a szélvédő meg nem állítja.</p>
+<p><strong>c)</strong> Ugyanaz az erő nagyobb tömegnek kisebb gyorsulást ad: $\abs{a'} = 6000/1500 = 4{,}0\unit{m/s^2}$. A fékút $\Delta x' = v_0^2/(2\abs{a'}) = 400/8{,}0 = 50\unit{m}$ – a megrakott autó $10\unit{m}$-rel hosszabb úton áll meg.</p>
+</details>
+</div>
+
+<div class="box example" data-title="A lift kötélereje">
+<p>Egy lift fülkéje az utasokkal együtt $800\unit{kg}$. Mekkora erő feszíti a tartókötelet, ha a fülke a) felfelé indul $1{,}5\unit{m/s^2}$ gyorsulással; b) egyenletesen emelkedik; c) felfelé haladva $1{,}5\unit{m/s^2}$ lassulással megáll? ($g = 9{,}81\unit{m/s^2}$)</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>A fülkére két erő hat: a kötélerő $\vec K$ felfelé, a nehézségi erő $m\vec g$ lefelé. A pozitív irány legyen <strong>felfelé</strong>. Newton II. törvénye:</p>
+$$K - m g = m\,a \quad\Rightarrow\quad K = m\,(g + a).$$
+<p><strong>a)</strong> $a = +1{,}5\unit{m/s^2}$: $K = 800\cdot(9{,}81 + 1{,}5)\unit{N} = 800\cdot 11{,}31\unit{N} \approx 9050\unit{N}$.</p>
+<p><strong>b)</strong> $a = 0$: $K = m g = 800\cdot 9{,}81\unit{N} \approx 7850\unit{N}$ – egyensúly.</p>
+<p><strong>c)</strong> Felfelé halad, de lassul, tehát a gyorsulás lefelé mutat: $a = -1{,}5\unit{m/s^2}$, $K = 800\cdot 8{,}31\unit{N} \approx 6650\unit{N}$.</p>
+<p>A kötélerő tehát nem a sebességtől, hanem a <strong>gyorsulástól</strong> függ. Lefelé haladó, induló liftnél a gyorsulás lefelé mutat ($a \lt 0$, a kötélerő kisebb), lefelé haladó, fékező liftnél felfelé ($a \gt 0$, a kötélerő nagyobb) – próbáld ki a 8. ábrán!</p>
+</details>
+</div>
+
+<figure class="fig" id="f-lift"><figcaption>8. ábra. A $800\unit{kg}$-os liftfülkére ható erők: a kötélerő ($\vec K$, kék) és a nehézségi erő ($m\vec g$, piros). A nyilak hossza arányos az erők nagyságával. Állítsd a gyorsulást (pozitív: felfelé)! A fülke haladási iránya nem számít, csak a gyorsulása.</figcaption></figure>
+<script>
+Fig.make('#f-lift', { x: [-4.6, 6.4], y: [-0.5, 8.4], width: 480,
+  params: { a: { min: -3, max: 3, value: 1.5, step: 0.5, label: 'a', unit: 'm/s²', format: v => Fig.huText(v, 1) } },
+  buttons: [{ label: 'indul felfelé', onClick: p => { p.a = 1.5; } },
+            { label: 'egyenletes', onClick: p => { p.a = 0; } },
+            { label: 'fékez felfelé', onClick: p => { p.a = -1.5; } }] }, (f, p) => {
+  const m = 800, g = 9.81, K = m * (g + p.a), G = m * g, k = 2 / G;
+  const C = [0, 2.9], top = [0, 4.3];
+  const hn = v => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '\\,');
+  // akna
+  f.line([-2.0, 0], [-2.0, 8.2], { color: 'muted', width: 1.2 });
+  f.line([2.0, 0], [2.0, 8.2], { color: 'muted', width: 1.2 });
+  f.ground([-2.0, 0], [2.0, 0]);
+  f.line(top, [0, 8.2], { color: 'gray', width: 1.4 });
+  f.rect([-1.3, 1.5], 2.6, 2.8, { fill: 'teal', fillOpacity: 0.15, width: 1.8 });
+  f.rect([-0.75, 1.5], 1.5, 2.1, { fill: 'fill', fillOpacity: 0.6, width: 1.0, color: 'muted' });
+  f.arrow(top, V2(top, [0, k * K]), { color: 'blue', width: 3 });
+  f.text(V2(top, [0, k * K * 0.6]), '\\vec K', { anchor: 'e', color: 'blue', offset: 10 });
+  f.arrow(C, V2(C, [0, -k * G]), { color: 'red', width: 3 });
+  f.text(V2(C, [0, -k * G * 0.88]), 'm\\vec g', { anchor: 'e', color: 'red', offset: 10 });
+  if (Math.abs(p.a) > 0.01) {
+    f.arrow([-3.0, 3.0], [-3.0, 3.0 + 0.6 * p.a], { color: 'orange', width: 3 });
+    f.text([-3.0, 3.0 + 0.6 * p.a], '\\vec a', { anchor: p.a > 0 ? 'n' : 's', color: 'orange', offset: 6 });
+  } else f.text([-3.0, 3.0], 'a = 0', { anchor: 'c', color: 'orange', size: 14 });
+  f.text([2.4, 7.6], 'K = ' + hn(K) + '\\unit{N}', { anchor: 'e', color: 'blue', size: 15, offset: 2 });
+  f.text([2.4, 6.7], 'm g = ' + hn(G) + '\\unit{N}', { anchor: 'e', color: 'red', size: 15, offset: 2 });
+  f.text([2.4, 5.8], 'K - m g = ' + (K - G < -0.5 ? '{-}' : '') + hn(Math.abs(K - G)) + '\\unit{N}', { anchor: 'e', size: 15, offset: 2 });
+  f.text([2.4, 4.9], '= m\\,a', { anchor: 'e', size: 15, offset: 2 });
+  function V2(a, b) { return [a[0] + b[0], a[1] + b[1]]; }
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Versenyrész (nem kötelező)</h2>
+<p>A versenyfeladatokban gyakran segít, ha Newton II. törvényét nem egyetlen testre, hanem egy <strong>testcsoportra</strong> írjuk fel. A csoport tagjai közötti belső erők (például a kocsikat összekötő kapcsolók erői) a csoporton belül párban, ellentétes irányban lépnek fel (<a href="../L1/L1-mech-04-kolcsonhatas-ero.html">erő és ellenerő</a>), így a csoport eredő erejében kiesnek – csak a <em>kívülről</em> ható erők számítanak.</p>
+
+<div class="box example" data-title="Erők a vonat kapcsolóiban">
+<p>Egy mozdony tíz egyforma, egyenként $40\unit{t}$ tömegű kocsit húz egyenes, vízszintes pályán $0{,}25\unit{m/s^2}$ gyorsulással. A gördülési ellenállás és a légellenállás elhanyagolható. Mekkora erő hat a mozdony és az első kocsi közötti kapcsolóban, illetve a 3. és a 4. kocsi közöttiben?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>Tekintsük testcsoportnak a mozdony mögötti <em>összes</em> kocsit ($10\cdot 40\unit{t} = 4{,}0\cdot 10^5\unit{kg}$). Vízszintesen csak egy külső erő hat rájuk: a mozdony húzása az első kapcsolón át. Így</p>
+$$\begin{aligned} F_{0,1} &amp;= 10\,m\,a = 4{,}0\cdot 10^5\unit{kg}\cdot 0{,}25\unit{m/s^2} \\ &amp;= 1{,}0\cdot 10^5\unit{N}. \end{aligned}$$
+<p>A 3. és 4. kocsi közötti kapcsoló a mögötte lévő <strong>hét</strong> kocsit gyorsítja (4.–10.), más vízszintes erő ezekre nem hat:</p>
+$$\begin{aligned} F_{3,4} &amp;= 7\,m\,a = 7\cdot 4{,}0\cdot 10^4\cdot 0{,}25\unit{N} \\ &amp;= 7{,}0\cdot 10^4\unit{N}. \end{aligned}$$
+<p>A kapcsolóerő hátrafelé haladva egyenletesen csökken: az utolsó kapcsolóban már csak $1{,}0\cdot 10^4\unit{N}$. Ezért a vonat elején kell a legerősebb kapcsoló.</p>
+</details>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Newton I. törvénye:</strong> ha a testre ható erők eredője nulla, a sebességvektora állandó (nyugalom vagy egyenes vonalú egyenletes mozgás). A mozgás fenntartásához nem kell erő, csak a megváltoztatásához.</li>
+  <li><strong>Inerciarendszer:</strong> az a vonatkoztatási rendszer, amelyben a tehetetlenség törvénye érvényes. A hozzá képest egyenletesen mozgó rendszer is az, a gyorsuló nem. A talaj jó közelítéssel inerciarendszer. Newton törvényei inerciarendszerben érvényesek.</li>
+  <li><strong>Newton II. törvénye:</strong> $\sum\vec F = m\vec a$. A gyorsulás az <em>eredő</em> erővel egyirányú (nem feltétlenül a sebességgel), komponensenként $\sum F_x = m a_x$, $\sum F_y = m a_y$.</li>
+  <li><strong>Mérés:</strong> $a \sim F$ (állandó tömegnél), $a \sim 1/m$ (állandó erőnél).</li>
+  <li><strong>A newton:</strong> $1\unit{N} = 1\unit{kg\cdot m/s^2}$; ebből $F_\text{g} = m g$ és $1\unit{N/kg} = 1\unit{m/s^2}$.</li>
+  <li><strong>Tehetetlen tömeg:</strong> $m = F/a$; azonos erőnél $m_1/m_2 = a_2/a_1$. A tehetetlen és a súlyos tömeg egyenlő (Eötvös).</li>
+  <li><strong>Eredő erő:</strong> vektoriális összeg – paralelogramma-szabály vagy komponensenkénti összeadás.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>Ahol a feladat mást nem mond, $g = 9{,}81\unit{m/s^2}$, a súrlódás és a légellenállás elhanyagolható.</p>
+
+<div class="exercise" data-difficulty="1" data-title="Inerciarendszer-e?">
+  <p>Melyik vonatkoztatási rendszer inerciarendszer (jó közelítéssel)? a) egyenes pályán egyenletesen haladó vonat; b) induló lift; c) egyenletes sebességgel kanyarodó autó; d) állandó sebességgel ereszkedő lift; e) fékező villamos.</p>
+  <details class="hint"><p>Gyorsul-e a rendszer a talajhoz képest? A kanyarodásnál a sebesség iránya változik!</p></details>
+  <details class="solution"><p>Inerciarendszer: a) és d), mert a talajhoz képest egyenes vonalú egyenletes mozgást végeznek. Nem inerciarendszer: b) és e), mert gyorsulnak (a sebesség nagysága változik), és c), mert a sebesség iránya változik – ez is gyorsulás.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Gyorsuló autó">
+  <p>Egy $1200\unit{kg}$-os autó álló helyzetből $10\unit{s}$ alatt egyenletesen gyorsul fel $100\unit{km/h}$-ra. Mekkora a gyorsulása, és mekkora eredő erő gyorsítja?</p>
+  <div class="check" data-answer="2.78" data-tol="1%" data-unit="\mathrm{m/s^2}" data-label="a ="></div>
+  <div class="check" data-answer="3333" data-tol="1%" data-unit="\mathrm{N}" data-label="F_\text{e} ="></div>
+  <details class="hint"><p>Előbb m/s-ba váltás, majd $a = \Delta v/\Delta t$ és $F_\text{e} = m a$.</p></details>
+  <details class="solution"><p>$v = 100 : 3{,}6 \approx 27{,}78\unit{m/s}$, $a = 27{,}78/10 \approx 2{,}78\unit{m/s^2}$. $F_\text{e} = 1200\cdot 2{,}778 \approx 3330\unit{N}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Ugyanaz az erő">
+  <p>Egy erő a $2{,}0\unit{kg}$-os testnek $3{,}0\unit{m/s^2}$ gyorsulást ad. a) Mekkora gyorsulást ad ugyanez az erő egy $5{,}0\unit{kg}$-os testnek? b) Mekkora erő kellene ahhoz, hogy az $5{,}0\unit{kg}$-os test is $3{,}0\unit{m/s^2}$-tel gyorsuljon?</p>
+  <div class="check" data-answer="1.2" data-tol="1%" data-unit="\mathrm{m/s^2}" data-label="a)\ a ="></div>
+  <div class="check" data-answer="15" data-tol="1%" data-unit="\mathrm{N}" data-label="b)\ F ="></div>
+  <details class="hint"><p>Számold ki előbb az erőt!</p></details>
+  <details class="solution"><p>$F = 2{,}0\cdot 3{,}0 = 6{,}0\unit{N}$. a) $a = 6{,}0/5{,}0 = 1{,}2\unit{m/s^2}$. b) $F = 5{,}0\cdot 3{,}0 = 15\unit{N}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Tömegmérés az űrállomáson">
+  <p>Az űrállomáson egy $5{,}0\unit{kg}$-os széken ülő űrhajóst egy rugós szerkezet $120\unit{N}$ erővel gyorsít; a mért gyorsulás $1{,}6\unit{m/s^2}$. Mekkora az űrhajós tömege? Miért nem lehet a tömegét fürdőszobamérleggel megmérni?</p>
+  <div class="check" data-answer="70" data-tol="1%" data-unit="\mathrm{kg}" data-label="m ="></div>
+  <details class="hint"><p>Az erő a széket és az űrhajóst együtt gyorsítja.</p></details>
+  <details class="solution"><p>Az együttes tömeg $m_\text{össz} = F/a = 120/1{,}6 = 75\unit{kg}$, ebből az űrhajósé $75 - 5{,}0 = 70\unit{kg}$. A mérleg azt méri, mennyire nyomja a test; az űrállomáson minden test a mérleggel együtt, vele azonos gyorsulással mozog (szabadon esik a Föld körül – „súlytalanság”), ezért a test nem nyomja a mérleget. A tehetetlen tömeg viszont ott is ugyanakkora.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Két erő a ládán">
+  <p>Egy $40\unit{kg}$-os ládára a sima jégen két vízszintes erő hat: $F_1 = 80\unit{N}$ kelet felé, és $F_2 = 60\unit{N}$, amely a keleti iránnyal $60^\circ$-os szöget zár be észak felé. Mekkora a láda gyorsulása, és milyen szöget zár be a keleti iránnyal?</p>
+  <div class="check" data-answer="3.04" data-tol="1%" data-unit="\mathrm{m/s^2}" data-label="a ="></div>
+  <div class="check" data-answer="25.3" data-tol="0.3" data-unit="{}^\circ" data-label="\alpha ="></div>
+  <details class="hint"><p>Bontsd fel $\vec F_2$-t komponensekre, és add össze komponensenként.</p></details>
+  <details class="solution"><p>$F_{2x} = 60\cos 60^\circ = 30\unit{N}$, $F_{2y} = 60\sin 60^\circ \approx 51{,}96\unit{N}$. Eredő: $F_{\text{e}x} = 80 + 30 = 110\unit{N}$, $F_{\text{e}y} \approx 51{,}96\unit{N}$.</p>
+  $$\begin{aligned} F_\text{e} &amp;= \sqrt{110^2 + 51{,}96^2}\unit{N} \approx 121{,}7\unit{N},\\ a &amp;= \frac{121{,}7}{40}\unit{m/s^2} \approx 3{,}04\unit{m/s^2}. \end{aligned}$$
+  <p>Irány: $\operatorname{tg}\alpha = 51{,}96/110 \approx 0{,}472$, $\alpha \approx 25{,}3^\circ$ a keleti iránytól észak felé – a két erő iránya között, közelebb a nagyobbikhoz.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Lefelé induló lift">
+  <p>Egy $1000\unit{kg}$-os liftfülke lefelé indul $1{,}2\unit{m/s^2}$ gyorsulással. Mekkora a kötélerő? Mekkora lesz a kötélerő, amikor a lefelé haladó fülke $1{,}2\unit{m/s^2}$ lassulással megáll?</p>
+  <div class="check" data-answer="8610" data-tol="1%" data-unit="\mathrm{N}" data-label="K_\text{indul} ="></div>
+  <div class="check" data-answer="11010" data-tol="1%" data-unit="\mathrm{N}" data-label="K_\text{fékez} ="></div>
+  <details class="hint"><p>Felfelé pozitív irány: $K - m g = m a$. Merre mutat a gyorsulás az egyes esetekben?</p></details>
+  <details class="solution"><p>Induláskor a lift lefelé gyorsul: $a = -1{,}2\unit{m/s^2}$, $K = 1000\cdot(9{,}81 - 1{,}2) = 8610\unit{N}$. Fékezéskor lefelé halad, de lassul, így a gyorsulás felfelé mutat: $a = +1{,}2\unit{m/s^2}$, $K = 1000\cdot(9{,}81 + 1{,}2) = 11\,010\unit{N}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Fékező kerékpáros">
+  <p>A kerékpáros a kerékpárral együtt $80\unit{kg}$, sebessége $18\unit{km/h}$. Fékezéskor a rá ható eredő erő $200\unit{N}$. Mennyi idő alatt és mekkora úton áll meg?</p>
+  <div class="check" data-answer="2" data-tol="1%" data-unit="\mathrm{s}" data-label="t ="></div>
+  <div class="check" data-answer="5" data-tol="1%" data-unit="\mathrm{m}" data-label="s ="></div>
+  <details class="hint"><p>$\abs{a} = F/m$, majd az egyenletesen lassuló mozgás képletei.</p></details>
+  <details class="solution"><p>$v_0 = 18 : 3{,}6 = 5{,}0\unit{m/s}$, $\abs{a} = 200/80 = 2{,}5\unit{m/s^2}$. $t = v_0/\abs{a} = 2{,}0\unit{s}$, $s = v_0^2/(2\abs{a}) = 25/5{,}0 = 5{,}0\unit{m}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Fürdőszobamérleg a liftben">
+  <p>Egy $60{,}0\unit{kg}$-os diák fürdőszobamérlegen áll a liftben. Egy pillanatban a mérleg $66{,}0\unit{kg}$-ot mutat. Mekkora és milyen irányú a lift gyorsulása? Lehet-e, hogy a lift éppen lefelé halad?</p>
+  <div class="check" data-answer="0.981" data-tol="1%" data-unit="\mathrm{m/s^2}" data-label="a ="></div>
+  <details class="hint"><p>A mérleg azt az erőt méri, amellyel a diák nyomja; ez ugyanakkora, mint a tartóerő, amellyel a mérleg felfelé nyomja a diákot (erő és ellenerő). A mérleg kilogrammban kijelzett értéke ezt az erőt $g$-vel osztva mutatja.</p></details>
+  <details class="solution"><p>A tartóerő $F_\text{t} = 66{,}0\cdot 9{,}81\unit{N} \approx 647{,}5\unit{N}$, a nehézségi erő $60{,}0\cdot 9{,}81 \approx 588{,}6\unit{N}$. Felfelé pozitív iránnyal: $F_\text{t} - m g = m a$, így</p>
+  $$a = \frac{647{,}5 - 588{,}6}{60{,}0}\unit{m/s^2} \approx 0{,}981\unit{m/s^2},$$
+  <p>felfelé (ez éppen $g/10$, mert a mérleg $10\%$-kal többet mutat). Lehet, hogy a lift lefelé halad: ha lefelé haladva fékez, a gyorsulása felfelé mutat. A mérleg a gyorsulásra érzékeny, nem a sebességre.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Gyorsulásmérő">
+  <p>Egy $0{,}20\unit{kg}$-os nehezék fonálon lóg egy $3{,}0\unit{m/s^2}$ gyorsulással induló vonat mennyezetén. Mekkora szöget zár be a fonál a függőlegessel, és mekkora a fonálerő?</p>
+  <div class="check" data-answer="17.0" data-tol="0.3" data-unit="{}^\circ" data-label="\theta ="></div>
+  <div class="check" data-answer="2.05" data-tol="1%" data-unit="\mathrm{N}" data-label="K ="></div>
+  <details class="hint"><p>Lásd a gyorsulásmérős kidolgozott példát: $\operatorname{tg}\theta = a/g$. A fonálerő a két komponensből Pitagorasz-tétellel jön.</p></details>
+  <details class="solution"><p>$\operatorname{tg}\theta = 3{,}0/9{,}81 \approx 0{,}306$, $\theta \approx 17{,}0^\circ$ (hátrafelé). A fonálerő komponensei: függőlegesen $K_y = m g = 1{,}962\unit{N}$, vízszintesen $K_x = m a = 0{,}60\unit{N}$, így $K = \sqrt{1{,}962^2 + 0{,}60^2}\unit{N} \approx 2{,}05\unit{N}$ – kicsit nagyobb, mint a nyugalomban mért $1{,}96\unit{N}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Oldalról meglökött korong">
+  <p>Egy $0{,}50\unit{kg}$-os korong a súrlódásmentes jégen $3{,}0\unit{m/s}$ sebességgel kelet felé csúszik. Egy pillanattól kezdve $2{,}0\unit{s}$-ig állandó, $2{,}0\unit{N}$ nagyságú, észak felé mutató erő hat rá. Mekkora a sebessége az erőhatás végén, és milyen szöget zár be a keleti iránnyal? Mekkora ez alatt az elmozdulása?</p>
+  <div class="check" data-answer="8.54" data-tol="1%" data-unit="\mathrm{m/s}" data-label="v ="></div>
+  <div class="check" data-answer="69.4" data-tol="0.3" data-unit="{}^\circ" data-label="\alpha ="></div>
+  <div class="check" data-answer="10" data-tol="1%" data-unit="\mathrm{m}" data-label="\abs{\Delta\vec s} ="></div>
+  <details class="hint"><p>Komponensenként: kelet felé nem hat erő (Newton I.), észak felé állandó a gyorsulás (Newton II.). Ugyanaz a helyzet, mint a <a href="L2-mech-04-hajitasok.html">vízszintes hajításnál</a>.</p></details>
+  <details class="solution"><p>Kelet ($x$): nincs erő, $v_x = 3{,}0\unit{m/s}$ marad, $\Delta x = 3{,}0\cdot 2{,}0 = 6{,}0\unit{m}$.</p>
+  <p>Észak ($y$): $a_y = F/m = 2{,}0/0{,}50 = 4{,}0\unit{m/s^2}$, $v_y = 4{,}0\cdot 2{,}0 = 8{,}0\unit{m/s}$, $\Delta y = \frac{4{,}0}{2}\cdot 2{,}0^2 = 8{,}0\unit{m}$.</p>
+  <p>$v = \sqrt{3{,}0^2 + 8{,}0^2}\unit{m/s} = \sqrt{73}\unit{m/s} \approx 8{,}54\unit{m/s}$, $\operatorname{tg}\alpha = 8{,}0/3{,}0$, $\alpha \approx 69{,}4^\circ$ észak felé. Az elmozdulás $\sqrt{6{,}0^2 + 8{,}0^2} = 10\unit{m}$. A korong nem az erő irányába mozdult el, hanem görbe (parabola) pályán: az erő csak a sebesség északi komponensét változtatta meg.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Lövedék a deszkában">
+  <p>Egy $10\unit{g}$-os lövedék $400\unit{m/s}$ sebességgel csapódik egy vastag deszkába, és $8{,}0\unit{cm}$ mélyen megáll benne. Mekkora (átlagos) fékezőerő hatott rá, ha egyenletes lassulást feltételezünk? Mennyi ideig tartott a fékeződés?</p>
+  <div class="check" data-answer="10000" data-tol="1%" data-unit="\mathrm{N}" data-label="F ="></div>
+  <div class="check" data-answer="0.0004" data-tol="1%" data-unit="\mathrm{s}" data-label="t ="></div>
+  <details class="hint"><p>Előbb a lassulás az időmentes összefüggésből; ne felejtsd el a grammot és a centimétert átváltani!</p></details>
+  <details class="solution"><p>$\abs{a} = \dfrac{v_0^2}{2s} = \dfrac{400^2}{2\cdot 0{,}080}\unit{m/s^2} = 1{,}0\cdot 10^6\unit{m/s^2}$. $F = m\abs{a} = 0{,}010\cdot 1{,}0\cdot 10^6\unit{N} = 1{,}0\cdot 10^4\unit{N}$ – egy tonna tömegű test súlyához hasonló erő! Az idő $t = v_0/\abs{a} = 4{,}0\cdot 10^{-4}\unit{s} = 0{,}40\unit{ms}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Versenyfeladat: egy erő, két test">
+  <p>Egy bizonyos erő az egyik testnek $3{,}0\unit{m/s^2}$, a másiknak $2{,}0\unit{m/s^2}$ gyorsulást ad. Mekkora gyorsulást ad ugyanez az erő a két testnek, ha összeerősítjük őket?</p>
+  <div class="check" data-answer="1.2" data-tol="1%" data-unit="\mathrm{m/s^2}" data-label="a ="></div>
+  <details class="hint"><p>Fejezd ki a tömegeket az ismeretlen $F$ erővel: $m_1 = F/a_1$, $m_2 = F/a_2$.</p></details>
+  <details class="solution"><p>$m_1 = F/a_1$, $m_2 = F/a_2$, így az összeerősített testre</p>
+  $$\begin{aligned} a &amp;= \frac{F}{m_1 + m_2} = \frac{F}{F/a_1 + F/a_2} = \frac{a_1 a_2}{a_1 + a_2} \\ &amp;= \frac{3{,}0\cdot 2{,}0}{5{,}0}\unit{m/s^2} = 1{,}2\unit{m/s^2}. \end{aligned}$$
+  <p>Az $F$ kiesett, nem kell ismerni. Ellenőrzés: az eredmény kisebb mindkét gyorsulásnál, ahogy várható.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Versenyfeladat: erő–idő grafikon">
+  <p>A súrlódásmentes vízszintes felületen nyugvó $2{,}0\unit{kg}$-os testre vízszintes erő hat, amely az idővel a 9. ábra szerint változik (a pozitív irány a kezdeti erő iránya). Mekkora a test legnagyobb sebessége? Mekkora a sebessége $t = 7\unit{s}$-kor, és mekkora utat tett meg addig?</p>
+  <figure class="fig" id="f-Ft"><figcaption>9. ábra. A testre ható erő az idő függvényében.</figcaption></figure>
+  <script>
+  Fig.make('#f-Ft', { x: [-1.1, 9.0], y: [-2.9, 4.1], width: 460 }, f => {
+    f.axes({ xticks: 1, yscale: 2, yticks: 2, grid: true, xlabel: 't\\,(\\mathrm{s})', ylabel: 'F\\,(\\mathrm{N})',
+             xrange: [0, 8.4], yrange: [-2.5, 3.6], xtickLabels: 'bottom' });
+    f.polyline([[0, 3], [2, 3]], { color: 'red', width: 2.6 });
+    f.polyline([[2, 0], [4, 0]], { color: 'red', width: 2.6 });
+    f.polyline([[4, -2], [7, -2]], { color: 'red', width: 2.6 });
+    f.line([2, 3], [2, 0], { color: 'red', width: 1, dash: '3 3' });
+    f.line([4, 0], [4, -2], { color: 'red', width: 1, dash: '3 3' });
+  });
+  </script>
+  <div class="check" data-answer="6" data-tol="1%" data-unit="\mathrm{m/s}" data-label="v_\text{max} ="></div>
+  <div class="check" data-answer="0" data-tol="0.05" data-unit="\mathrm{m/s}" data-label="v(7\,\mathrm{s}) ="></div>
+  <div class="check" data-answer="27" data-tol="1%" data-unit="\mathrm{m}" data-label="s ="></div>
+  <details class="hint"><p>Három szakasz, mindegyikben állandó a gyorsulás: $a = F/m$. Rajzold meg a $v$–$t$ grafikont; az út a grafikon alatti terület.</p></details>
+  <details class="solution"><p>Gyorsulások: $0$–$2\unit{s}$: $a = 6/2 = 3\unit{m/s^2}$; $2$–$4\unit{s}$: $a = 0$; $4$–$7\unit{s}$: $a = -4/2 = -2\unit{m/s^2}$.</p>
+  <p>Sebességek: $v(2\unit{s}) = 3\cdot 2 = 6\unit{m/s}$; $4\unit{s}$-ig ennyi marad (nincs erő – Newton I.); utána csökken: $v(7\unit{s}) = 6 - 2\cdot 3 = 0$. A legnagyobb sebesség $6\unit{m/s}$ (a $2$–$4\unit{s}$ szakaszon).</p>
+  <p>Út (a $v$–$t$ grafikon alatti terület): $\tfrac12\cdot 2\cdot 6 + 2\cdot 6 + \tfrac12\cdot 3\cdot 6 = 6 + 12 + 9 = 27\unit{m}$. A test $7\unit{s}$-kor éppen megáll; ha az erő tovább hatna, visszafelé indulna el.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Versenyfeladat: egymás alatt lógó testek">
+  <p>Egy $3{,}0\unit{kg}$-os testet kötélen emelünk; alá egy másik kötéllel egy $2{,}0\unit{kg}$-os test van kötve. a) Mekkora erő feszíti a felső és az alsó kötelet, ha a testeket $2{,}0\unit{m/s^2}$ gyorsulással emeljük? b) A felső kötél legfeljebb $80\unit{N}$-t bír el. Legfeljebb mekkora gyorsulással emelhetjük a testeket? (A kötelek tömege elhanyagolható.)</p>
+  <div class="check" data-answer="59.05" data-tol="1%" data-unit="\mathrm{N}" data-label="a)\ K_\text{felső} ="></div>
+  <div class="check" data-answer="23.62" data-tol="1%" data-unit="\mathrm{N}" data-label="a)\ K_\text{alsó} ="></div>
+  <div class="check" data-answer="6.19" data-tol="1%" data-unit="\mathrm{m/s^2}" data-label="b)\ a_\text{max} ="></div>
+  <details class="hint"><p>Az alsó kötél csak az alsó testet tartja és gyorsítja; a felső kötél a két testet együtt (testcsoport, mint a vonatos példában).</p></details>
+  <details class="solution"><p>a) Az alsó testre: $K_\text{alsó} - m_2 g = m_2 a$, így $K_\text{alsó} = m_2(g + a) = 2{,}0\cdot 11{,}81 \approx 23{,}6\unit{N}$. A két test együtt (a köztük lévő kötél belső erő): $K_\text{felső} = (m_1 + m_2)(g + a) = 5{,}0\cdot 11{,}81 \approx 59{,}1\unit{N}$.</p>
+  <p>b) $(m_1 + m_2)(g + a) \le 80\unit{N}$, azaz $g + a \le 16{,}0\unit{m/s^2}$, $a_\text{max} = 16{,}0 - 9{,}81 \approx 6{,}19\unit{m/s^2}$.</p></details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

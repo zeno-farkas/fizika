@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Normálalak, hatványok, értékes jegyek, becslés</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// Közös segédfüggvények a lecke ábráihoz.
+// grp(x, d): szám TeX-hez tizedesvesszővel, d tizedesjeggyel (a felesleges nullák nélkül), 5 jegytől ezres tagolással.
+window.grp = (x, d = 6) => {
+  let s = (Math.round(x * 10 ** d) / 10 ** d).toFixed(d);
+  if (d > 0) s = s.replace(/\.?0+$/, '');
+  let [i, fr] = s.split('.');
+  if (i.length > 4) i = i.replace(/\B(?=(\d{3})+(?!\d))/g, '\\,');
+  return fr ? i + '{,}' + fr : i;
+};
+// nf(x, k): x normálalakban, k értékes jeggyel, TeX-hez (pl. '2{,}6\\cdot 10^{4}').
+window.nf = (x, k = 2) => {
+  let n = Math.floor(Math.log10(Math.abs(x)) + 1e-12);
+  let a = x / 10 ** n;
+  a = Math.round(a * 10 ** (k - 1)) / 10 ** (k - 1);
+  if (a >= 10) { a /= 10; n += 1; }
+  const as = a.toFixed(k - 1).replace('.', '{,}');
+  return n === 0 ? as : as + '\\cdot 10^{' + n + '}';
+};
+</script>
+</head>
+<body data-lesson="L2-mat-01-normalalak-becsles">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az atommagtól a galaxisig</h2>
+<p>Egy hajszál kb. 0,000&nbsp;07 m vastag. A Föld és a Nap távolsága kb. 150&nbsp;000&nbsp;000&nbsp;000 m. Egy atom átmérője 0,000&nbsp;000&nbsp;000&nbsp;1 m körül van. Ezeket a számokat nehéz leírni, még nehezebb kiolvasni, és szinte lehetetlen hibátlanul számolni velük: egy elfelejtett nulla tízszeres tévedést jelent.</p>
+<p>A fizika a világ minden méretét vizsgálja, az atommagtól a galaxisokig. Ehhez olyan írásmód kell, amelyből <em>első ránézésre</em> látszik, mekkora a szám. Ez a <strong>normálalak</strong>: a fenti három szám $7\cdot 10^{-5}\unit{m}$, $1{,}5\cdot 10^{11}\unit{m}$ és $1\cdot 10^{-10}\unit{m}$.</p>
+
+<figure class="fig" id="f-skala"><figcaption>1. ábra. A világ méretskálája. A tengely egy kis osztása <strong>tízszeres</strong> növekedést jelent, a számozott jelek között ezerszeres a különbség. Így egyetlen ábrán elfér az atommag és a Tejútrendszer is, pedig a méretük aránya $10^{35}$. (A negatív kitevők jelentését a következő szakaszban tisztázzuk.)</figcaption></figure>
+<script>
+Fig.make('#f-skala', { x: [0, 12], y: [-16.4, 22.8], width: 460, height: 720 }, f => {
+  const X = 3.3;
+  f.arrow([X, -15.6], [X, 22.6], { width: 2 });
+  for (let k = -15; k <= 21; k++) {
+    const major = k % 3 === 0;
+    f.line([X - (major ? 0.25 : 0.12), k], [X + (major ? 0.25 : 0.12), k], { width: major ? 1.8 : 1 });
+    if (major) f.text([X - 0.3, k], '10^{' + k + '}\\unit{m}', { anchor: 'w', size: 14 });
+  }
+  // [hossz m-ben, név, érték TeX, szín]
+  const objs = [
+    [1e-14, '\\text{atommag}', '10^{-14}', 'purple'],
+    [1e-10, '\\text{atom}', '10^{-10}', 'purple'],
+    [1e-7, '\\text{vírus}', '10^{-7}', 'purple'],
+    [2e-6, '\\text{baktérium}', '2\\cdot 10^{-6}', 'purple'],
+    [7e-5, '\\text{hajszál vastagsága}', '7\\cdot 10^{-5}', 'green'],
+    [5e-3, '\\text{hangya}', '5\\cdot 10^{-3}', 'green'],
+    [1.7, '\\text{ember}', '1{,}7', 'green'],
+    [7.7e4, '\\text{a Balaton hossza}', '7{,}7\\cdot 10^{4}', 'blue'],
+    [1.3e7, '\\text{a Föld átmérője}', '1{,}3\\cdot 10^{7}', 'blue'],
+    [3.8e8, '\\text{Föld–Hold}', '3{,}8\\cdot 10^{8}', 'blue'],
+    [1.5e11, '\\text{Föld–Nap}', '1{,}5\\cdot 10^{11}', 'orange'],
+    [9e12, '\\text{Naprendszer}', '9\\cdot 10^{12}', 'orange'],
+    [4e16, '\\text{a legközelebbi csillag}', '4\\cdot 10^{16}', 'orange'],
+    [1e21, '\\text{Tejútrendszer}', '10^{21}', 'orange'],
+  ];
+  let last = -1e9;
+  for (const [v, name, val, c] of objs) {
+    const y = Math.log10(v);
+    const yl = Math.max(y, last + 1.45); last = yl;
+    f.point([X, y], { color: c, r: 4 });
+    f.polyline([[X + 0.1, y], [X + 0.7, y], [X + 1.1, yl]], { color: c, width: 1, opacity: 0.7 });
+    f.text([X + 1.15, yl], name.slice(0, -1) + ':}\\ ' + val + '\\unit{m}', { anchor: 'e', size: 14, color: c, offset: 3 });
+  }
+});
+</script>
+
+<p>Az ábra különleges: a tengelyén nem egyenlő <em>különbségek</em>, hanem egyenlő <em>szorzók</em> követik egymást. Felfelé lépve minden kis osztás tízszeres hosszt jelent. Az ilyen tengelyt <strong>logaritmikus skálának</strong> nevezzük. Miért van rá szükség? Próbáld ki, mi történik a szokásos, egyenletes beosztású (lineáris) skálán!</p>
+
+<figure class="fig" id="f-linear"><figcaption>2. ábra. Öt hossz közönséges, egyenletes beosztású tengelyen. Változtasd a tengely teljes hosszát! Egyszerre csak egy-két tárgy látszik jól: amelyik sokkal rövidebb a tengelynél, az egy pontba zsugorodik, amelyik hosszabb, az nem fér el.</figcaption></figure>
+<script>
+Fig.make('#f-linear', { x: [-0.5, 12.5], y: [-0.9, 7.1], width: 560,
+  params: { n: { min: -2, max: 7, value: 3, step: 1, label: '\\text{tengelyhossz}',
+    format: v => ['1 cm', '10 cm', '1 m', '10 m', '100 m', '1 km', '10 km', '100 km', '1000 km', '10 000 km'][Math.round(v) + 2] } } }, (f, p) => {
+  const n = Math.round(p.n), L = Math.pow(10, n), W = 10;
+  const len = x => x >= 1000 ? grp(x / 1000, 3) + '\\unit{km}' : x >= 1 ? grp(x, 3) + '\\unit{m}' : x >= 0.01 ? grp(x * 100, 3) + '\\unit{cm}' : grp(x * 1000, 3) + '\\unit{mm}';
+  const objs = [[5e-3, '\\text{hangya}', '5\\unit{mm}', 'green'], [1.7, '\\text{ember}', '1{,}7\\unit{m}', 'green'],
+    [268, '\\text{Parlament}', '268\\unit{m}', 'brown'], [7.7e4, '\\text{Balaton}', '77\\unit{km}', 'blue'], [1.27e7, '\\text{Föld átmérője}', '12\\,700\\unit{km}', 'blue']];
+  objs.forEach(([v, name, val, c], i) => {
+    const y = 5.6 - 1.25 * i, r = v / L;
+    let note = '';
+    if (r > 1.05) {
+      f.rect([0, y - 0.22], W + 0.6, 0.44, { fill: c, fillOpacity: 0.35, color: 'none' });
+      f.arrow([W, y], [W + 1.4, y], { color: c, width: 2.5 });
+      note = '\\ \\text{– nem fér el}';
+    } else if (r < 0.01) {
+      f.point([0, y], { color: c, r: 3 });
+      note = '\\ \\text{– szinte nem látszik}';
+    } else {
+      f.rect([0, y - 0.22], W * r, 0.44, { fill: c, fillOpacity: 0.45, color: c, width: 1.2 });
+    }
+    f.text([0, y + 0.22], name.slice(0, -1) + ':}\\ ' + val + note, { anchor: 'ne', size: 14, color: c, offset: 3 });
+  });
+  f.line([0, -0.1], [W, -0.1], { width: 1.8 });
+  for (let k = 0; k <= 10; k++) f.line([k, -0.1], [k, k % 5 ? 0.0 : 0.1], { width: 1.2 });
+  f.text([0, -0.1], '0', { anchor: 's', size: 14 });
+  f.text([5, -0.1], len(L / 2), { anchor: 's', size: 14 });
+  f.text([W, -0.1], len(L), { anchor: 's', size: 14 });
+});
+</script>
+<p>A lineáris skálán egyszerre legfeljebb két-három nagyságrend (tízszeres lépés) fér el, a logaritmikus skálán akármennyi. Ebben a leckében megtanulod:</p>
+<ul>
+  <li>mit jelent a negatív és a nulla kitevő, és hogyan számolunk a hatványokkal,</li>
+  <li>hogyan írunk fel egy számot normálalakban, és hogyan szorzunk, osztunk, vonunk gyököt így,</li>
+  <li>hány jegyet érdemes leírni egy mért adatból számolt eredményből,</li>
+  <li>hogyan becsülhetünk meg néhány perc alatt, „boríték hátán” szinte bármit.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Hatványok: pozitív, nulla és negatív kitevő</h2>
+<h3>Ismétlés: pozitív egész kitevő</h3>
+<p>A <a href="../L1/L1-mat-01-mertekegysegek-atvaltas.html">mértékegységek átváltásánál</a> már láttuk, hogy $10\cdot 10\cdot 10 = 10^3 = 1000$. Általában:</p>
+<div class="box def" data-title="Hatvány">
+$$a^n = \underbrace{a\cdot a\cdot \ldots \cdot a}_{n\ \text{tényező}} \qquad (n = 1, 2, 3, \ldots)$$
+<p>Az $a$ a hatvány <strong>alapja</strong>, az $n$ a <strong>kitevője</strong>. Például $2^5 = 2\cdot 2\cdot 2\cdot 2\cdot 2 = 32$, $\;0{,}5^2 = 0{,}25$, $\;(-3)^2 = 9$. A $10^n$ egy 1-es, utána $n$ darab nulla: $10^6 = 1\,000\,000$.</p>
+</div>
+<p>Eddig a kitevő csak azt számolta, hány tényezőt szorzunk össze. De mit jelentsen $10^0$ vagy $10^{-3}$? „Mínusz három darab tízes” szorzata értelmetlen. Keressünk inkább egy mintát!</p>
+
+<h3>A minta folytatása</h3>
+<p>Írjuk egymás mellé a 10 hatványait! Balra lépve a kitevő eggyel csökken, a szám pedig <em>tizedére</em> csökken: $10^3 = 1000$, $10^2 = 100$, $10^1 = 10$. Ha ezt a szabályt tovább folytatjuk, akkor a következő lépés $10 : 10 = 1$, utána $1 : 10 = 0{,}1$, és így tovább.</p>
+
+<figure class="fig" id="f-kitevo"><figcaption>3. ábra. A 10 hatványai. Balra lépve minden lépés 10-zel való osztás, a kitevő pedig eggyel csökken. A mintát folytatva kapjuk meg a nulla és a negatív kitevő jelentését. Válassz ki egy kitevőt!</figcaption></figure>
+<script>
+Fig.make('#f-kitevo', { x: [0, 14], y: [-0.4, 5.6], width: 560,
+  params: { n: { min: -3, max: 3, value: -2, step: 1, label: 'n', format: v => Fig.huText(v, 0) } } }, (f, p) => {
+  const n = Math.round(p.n), y0 = 2.5, bh = 1.2, bw = 1.7;
+  const vals = ['0{,}001', '0{,}01', '0{,}1', '1', '10', '100', '1000'];
+  for (let k = -3; k <= 3; k++) {
+    const cx = 7 + 2 * k, sel = k === n;
+    f.rect([cx - bw / 2, y0], bw, bh, { fill: sel ? 'orange' : (k < 0 ? 'purple' : k > 0 ? 'blue' : 'green'), fillOpacity: sel ? 0.45 : 0.12, width: sel ? 2.4 : 1.4 });
+    f.text([cx, y0 + bh / 2], '10^{' + k + '}', { size: 18 });
+    f.text([cx, y0], vals[k + 3], { anchor: 's', size: 15, color: sel ? 'orange' : 'fg' });
+    if (k > -3) {
+      f.arc([cx - 1, y0 + bh + 0.05], 0.75, 20, 160, { arrow: true, color: 'red', width: 1.6 });
+      f.text([cx - 1, y0 + bh + 0.8], ':10', { anchor: 'n', size: 14, color: 'red', offset: 2 });
+    }
+  }
+  let tex;
+  if (n > 0) tex = '10^{' + n + '} = ' + Array(n).fill('10').join('\\cdot ') + ' = ' + vals[n + 3];
+  else if (n === 0) tex = '10^{0} = 10 : 10 = 1';
+  else tex = '10^{' + n + '} = ' + vals[n + 4] + ' : 10 = ' + vals[n + 3] + ' = \\dfrac{1}{' + vals[3 - n] + '} = \\dfrac{1}{10^{' + (-n) + '}}';
+  f.text([7, 0.65], tex, { size: 19 });
+});
+</script>
+
+<div class="box def" data-title="Nulla és negatív kitevő">
+<p>Ha $a \ne 0$ és $n$ pozitív egész, akkor</p>
+$$a^0 = 1, \qquad a^{-n} = \frac{1}{a^n}.$$
+<p>Például $10^{-3} = \dfrac{1}{10^3} = \dfrac{1}{1000} = 0{,}001$, $\;2^{-3} = \dfrac{1}{8} = 0{,}125$, $\;7^0 = 1$. A $10^{-n}$ tizedestört alakja: a vessző után $n - 1$ nulla, majd egy 1-es: $10^{-4} = 0{,}0001$.</p>
+</div>
+
+<div class="box warn">
+<p><strong>A negatív kitevő nem negatív számot jelent!</strong> $10^{-3} = 0{,}001$, ez egy kicsi <em>pozitív</em> szám, és nem $-1000$. Ugyanígy $2^{-3} = 0{,}125$, és nem $-6$ vagy $-8$. A negatív kitevő azt jelzi, hogy osztunk: „egy per ennyi”.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A hatványozás azonosságai</h2>
+<p>Az azonosságokat a pozitív kitevőkön a tényezők megszámolásával értjük meg, és utána ellenőrizzük, hogy negatív kitevőre is igazak.</p>
+<p><strong>Szorzás.</strong> $10^3\cdot 10^2 = (10\cdot 10\cdot 10)\cdot(10\cdot 10) = 10^5$: összesen $3 + 2 = 5$ tényező. Azonos alapú hatványok szorzásakor a <em>kitevők összeadódnak</em>.</p>
+<p><strong>Osztás.</strong> $\dfrac{10^5}{10^2} = \dfrac{10\cdot 10\cdot 10\cdot 10\cdot 10}{10\cdot 10} = 10^3$: két tízes egyszerűsödik. Osztáskor a <em>kitevők kivonódnak</em>. Ha a két kitevő egyenlő, $\dfrac{10^2}{10^2} = 1 = 10^{2-2} = 10^0$ – ezért volt értelmes a $10^0 = 1$ megállapodás. Ha a nevező kitevője nagyobb: $\dfrac{10^2}{10^5} = \dfrac{1}{10^3} = 10^{-3} = 10^{2-5}$ – a negatív kitevő is pontosan illeszkedik a szabályba.</p>
+<p><strong>Hatvány hatványa.</strong> $(10^3)^2 = 10^3\cdot 10^3 = 10^6$: kétszer három tényező. Hatvány hatványozásakor a <em>kitevők összeszorzódnak</em>.</p>
+<p><strong>Szorzat hatványa.</strong> $(2\cdot 10)^3 = 2\cdot 10\cdot 2\cdot 10\cdot 2\cdot 10 = 2^3\cdot 10^3 = 8000$: a szorzat minden tényezőjét külön hatványozhatjuk.</p>
+
+<div class="box law" data-title="A hatványozás azonosságai">
+<p>Ha $a, b \ne 0$, és $m$, $n$ tetszőleges (pozitív, negatív vagy nulla) egész számok:</p>
+$$\begin{aligned} a^m\cdot a^n &= a^{m+n}, &\qquad \frac{a^m}{a^n} &= a^{m-n}, \\ (a^m)^n &= a^{m\cdot n}, &\qquad (a\cdot b)^n &= a^n\cdot b^n. \end{aligned}$$
+</div>
+<p>Ellenőrizzük egy negatív kitevővel: $10^5\cdot 10^{-3} = 10^{5+(-3)} = 10^2$. Tizedestörtekkel: $100\,000\cdot 0{,}001 = 100$. ✓</p>
+
+<div class="box warn">
+<p><strong>Tipikus hibák:</strong></p>
+<ul>
+<li>$10^3\cdot 10^4 = 10^{12}$? <strong>Nem</strong>, szorzáskor a kitevőket <em>összeadjuk</em>: $10^7$. Szorozni a kitevőket csak hatvány hatványozásakor kell: $(10^3)^4 = 10^{12}$.</li>
+<li>$10^3 + 10^4 = 10^7$? <strong>Nem!</strong> Összeadásra nincs ilyen szabály: $1000 + 10\,000 = 11\,000$.</li>
+<li>$\dfrac{10^{-2}}{10^{-5}} = 10^{-7}$? <strong>Nem</strong>: $10^{-2-(-5)} = 10^{3}$. Figyelj a kivonásra negatív számnál!</li>
+</ul>
+</div>
+
+<div class="box example" data-title="Számolás a kitevőkkel">
+<p>Számítsd ki! a) $10^{-4}\cdot 10^{7}$, b) $\dfrac{10^{3}}{10^{-2}}$, c) $(10^{-3})^{2}$, d) $(3\cdot 10^{4})^2$.</p>
+<details class="solution">
+<p>a) $10^{-4+7} = 10^{3} = 1000$.</p>
+<p>b) $10^{3-(-2)} = 10^{5}$. (Egy századdal osztani ugyanaz, mint százzal szorozni.)</p>
+<p>c) $10^{(-3)\cdot 2} = 10^{-6}$. Ez $1\unit{mm^2}$ négyzetméterben, hiszen $1\unit{mm} = 10^{-3}\unit{m}$.</p>
+<p>d) $3^2\cdot (10^4)^2 = 9\cdot 10^{8}$.</p>
+</details>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Prefixumok a 10 hatványaival</h2>
+<p>Az <a href="../L1/L1-mat-01-mertekegysegek-atvaltas.html">L1-ben megismert</a> előtagok (prefixumok) mindegyike a 10 egy hatványát jelenti. Most kiegészítjük a listát a fizikában gyakori nagyon nagy és nagyon kicsi előtagokkal is.</p>
+<table>
+<tr><th>prefixum</th><th>jele</th><th>szorzó</th><th>példa</th></tr>
+<tr><td>giga</td><td>G</td><td>$10^{9}$</td><td>erőmű: $2\unit{GW}$</td></tr>
+<tr><td>mega</td><td>M</td><td>$10^{6}$</td><td>$1\unit{MJ} = 10^6\unit{J}$</td></tr>
+<tr><td>kilo</td><td>k</td><td>$10^{3}$</td><td>$1\unit{km} = 10^3\unit{m}$</td></tr>
+<tr><td>deci</td><td>d</td><td>$10^{-1}$</td><td>$1\unit{dm} = 10^{-1}\unit{m}$</td></tr>
+<tr><td>centi</td><td>c</td><td>$10^{-2}$</td><td>$1\unit{cm} = 10^{-2}\unit{m}$</td></tr>
+<tr><td>milli</td><td>m</td><td>$10^{-3}$</td><td>$1\unit{mg} = 10^{-3}\unit{g}$</td></tr>
+<tr><td>mikro</td><td>µ</td><td>$10^{-6}$</td><td>baktérium: $2\unit{\mu m}$</td></tr>
+<tr><td>nano</td><td>n</td><td>$10^{-9}$</td><td>zöld fény: $530\unit{nm}$</td></tr>
+</table>
+<p>A mikro jele a görög $\mu$ („mű”) betű. Még nagyobb a tera ($\mathrm{T}$, $10^{12}$), még kisebb a piko ($\mathrm{p}$, $10^{-12}$).</p>
+<p>A prefixumos egységet úgy váltjuk át, hogy a prefixum helyére beírjuk a 10 megfelelő hatványát. Ez a négyzetes és köbös egységeknél is működik – csak a zárójelet nem szabad elfelejteni:</p>
+$$\begin{aligned} 1\unit{km^2} &= (10^3\unit{m})^2 = 10^6\unit{m^2}, \\ 1\unit{cm^3} &= (10^{-2}\unit{m})^3 = 10^{-6}\unit{m^3}. \end{aligned}$$
+<p>Így már nem kell fejben tartani, hogy „a területnél 100, a térfogatnál 1000 a lépés”: a hatványozás azonosságai elvégzik helyettünk.</p>
+<div class="box example" data-title="Átváltás prefixumokkal">
+<p>Váltsd át SI-alapegységbe! a) $530\unit{nm}$, b) $2\unit{GW}$, c) $4\unit{mm^3}$.</p>
+<details class="solution">
+<p>a) $530\unit{nm} = 530\cdot 10^{-9}\unit{m} = 5{,}3\cdot 10^{2}\cdot 10^{-9}\unit{m} = 5{,}3\cdot 10^{-7}\unit{m}$.</p>
+<p>b) $2\unit{GW} = 2\cdot 10^{9}\unit{W}$.</p>
+<p>c) $4\unit{mm^3} = 4\cdot (10^{-3}\unit{m})^3 = 4\cdot 10^{-9}\unit{m^3}$.</p>
+</details>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A normálalak</h2>
+<div class="box def" data-title="Normálalak">
+<p>Egy pozitív szám <strong>normálalakja</strong>:</p>
+$$a\cdot 10^{n}, \quad\text{ahol } 1 \le a \lt 10,$$
+<p>és $n$ egész szám.</p>
+<p>Az $a$ egész része tehát 1 és 9 közötti egyjegyű szám (pl. 1; 3,84; 9,9), az $n$ pedig megmondja, hány helyiértékkel kell arrébb tenni a tizedesvesszőt. Negatív számnál a mínusz jel elé kerül: $-4{,}5\cdot 10^{3}$.</p>
+</div>
+<p>Hogyan írunk fel egy számot normálalakban? A tizedesvesszőt addig tologatjuk, amíg a vessző előtt pontosan egy jegy áll, és az nem nulla. Ahány helyet léptünk, annyi lesz a kitevő: ha a vessző <strong>balra</strong> lépett (nagy számnál), a kitevő <strong>pozitív</strong>; ha <strong>jobbra</strong> (1-nél kisebb számnál), <strong>negatív</strong>.</p>
+
+<figure class="fig" id="f-normal"><figcaption>4. ábra. Átírás normálalakba. A szürke vessző az eredeti helyén van, a piros az új helyén: előtte pontosan egy jegy áll, és az nem nulla. Az ívek száma a kitevő nagysága. A halvány nullák a normálalakban elmaradnak. Válassz példát!</figcaption></figure>
+<script>
+Fig.make('#f-normal', { x: [0, 12], y: [-0.5, 5.9], width: 560,
+  params: { k: { min: 0, max: 5, value: 0, step: 1, label: '\\text{példa}', format: v => String(Math.round(v) + 1) + '.' } } }, (f, p) => {
+  // [jegyek, vessző eredeti helye (ennyi jegy áll előtte), név TeX, mértékegység TeX]
+  const ex = [
+    ['6370000', 7, '\\text{a Föld sugara: } 6\\,370\\,000', 'm'],
+    ['384000', 6, '\\text{Föld–Hold: } 384\\,000', 'km'],
+    ['340', 3, '\\text{a hang sebessége: } 340', 'm/s'],
+    ['02', 1, '\\text{reakcióidő: } 0{,}2', 's'],
+    ['00025', 1, '\\text{szúnyog tömege: } 0{,}0025', 'g'],
+    ['000007', 1, '\\text{hajszál: } 0{,}000\\,07', 'm'],
+  ][Math.round(p.k)];
+  const [dg, c0, name, unit] = ex;
+  const first = dg.search(/[1-9]/), c1 = first + 1, n = c0 - c1;
+  let last = dg.length - 1; while (dg[last] === '0') last--;
+  const P = 1.25, bw = 1.0, y0 = 1.9, bh = 1.3, x0 = 6 - P * dg.length / 2;
+  for (let i = 0; i < dg.length; i++) {
+    const keep = i >= first && i <= last, cx = x0 + P * i + P / 2;
+    f.rect([cx - bw / 2, y0], bw, bh, { fill: keep ? 'blue' : 'gray', fillOpacity: keep ? 0.18 : 0.06, color: keep ? 'fg' : 'muted', width: keep ? 1.6 : 1 });
+    f.text([cx, y0 + bh / 2], '\\mathbf{' + dg[i] + '}', { size: 26, color: keep ? 'fg' : 'muted' });
+  }
+  const comma = (i, color, op) => {
+    const x = x0 + P * i;
+    f.circle([x, y0 + 0.12], 0.1, { fill: color, color: 'none', opacity: op });
+    f.polyline([[x + 0.07, y0 + 0.1], [x - 0.07, y0 - 0.25]], { color, width: 3.5, opacity: op });
+  };
+  comma(c0, 'gray', c0 === dg.length ? 0.3 : 0.6);
+  comma(c1, 'red', 1);
+  const dir = Math.sign(c1 - c0);
+  for (let j = 0; j < Math.abs(n); j++) {
+    const a = x0 + P * (c0 + dir * j), b = a + dir * P;
+    f.arc([(a + b) / 2, y0 + bh + 0.15], P / 2, dir > 0 ? 180 : 0, dir > 0 ? 0 : 180, { arrow: true, color: 'red', width: 2 });
+  }
+  f.text([6, 5.25], name + '\\unit{' + unit + '}', { size: 18 });
+  const man = dg[first] + (last > first ? '{,}' + dg.slice(first + 1, last + 1) : '');
+  f.text([6, 0.95], '= ' + man + '\\cdot 10^{' + n + '}\\unit{' + unit + '}', { size: 22, color: 'blue' });
+  const msg = n > 0 ? '\\text{a vessző ' + n + ' helyet lépett balra} \\Rightarrow n = ' + n
+    : '\\text{a vessző ' + (-n) + ' helyet lépett jobbra} \\Rightarrow n = ' + Fig.hu(n);
+  f.text([6, 0.0], msg, { size: 15, color: 'red' });
+});
+</script>
+
+<p>Ellenőrzés visszafelé: $6{,}37\cdot 10^6 = 6{,}37\cdot 1\,000\,000 = 6\,370\,000$ ✓, és $7\cdot 10^{-5} = 7\cdot 0{,}000\,01 = 0{,}000\,07$ ✓. A normálalak egy pillantással elárulja a szám nagyságát: $10^{6}$-os szám milliós, a $10^{-5}$-ös százezred rész nagyságú.</p>
+
+<div class="box warn">
+<p><strong>Ez még nem normálalak:</strong> $34\cdot 10^{3}$ (mert $a = 34 \ge 10$) és $0{,}5\cdot 10^{-2}$ (mert $a \lt 1$). Helyesen $3{,}4\cdot 10^{4}$ és $5\cdot 10^{-3}$. Az átíráskor a vessző minden lépésével <em>ellentétesen</em> változik a kitevő: $34\cdot 10^3 = 3{,}4\cdot 10\cdot 10^3 = 3{,}4\cdot 10^4$. Az $a$ tízszer kisebb lett, ezért a $10^n$-nek tízszer nagyobbnak kell lennie.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Számolás normálalakban</h2>
+<h3>Szorzás és osztás</h3>
+<p>Szorzásnál az azonosságok miatt a „számokat a számokkal, a tízhatványokat a tízhatványokkal” szorozhatjuk:</p>
+$$(a\cdot 10^{m})\cdot(b\cdot 10^{n}) = (a\cdot b)\cdot 10^{m+n},$$
+$$\frac{a\cdot 10^{m}}{b\cdot 10^{n}} = \frac{a}{b}\cdot 10^{m-n}.$$
+<p>Ha a végén az első tényező nem esik 1 és 10 közé, egy lépéssel visszaírjuk normálalakba.</p>
+
+<div class="box example" data-title="Mekkora egy fényév?">
+<p>A <strong>fényév</strong> az a távolság, amelyet a fény egy év alatt megtesz. A fény sebessége $c = 3{,}00\cdot 10^{8}\unit{m/s}$. Hány méter egy fényév?</p>
+<p><strong>Megoldás.</strong> Egy év másodpercben:</p>
+$$\begin{aligned} t &= 365\cdot 24\cdot 3600\unit{s} \\ &= 31\,536\,000\unit{s} \approx 3{,}15\cdot 10^{7}\unit{s}. \end{aligned}$$
+<p>Az <a href="../L1/L1-mech-02-egyenletes-mozgas.html">egyenletes mozgás</a> képletéből:</p>
+$$\begin{aligned} s = c\cdot t &= 3{,}00\cdot 10^{8}\unit{m/s}\cdot 3{,}15\cdot 10^{7}\unit{s} \\ &= (3{,}00\cdot 3{,}15)\cdot 10^{8+7}\unit{m} \\ &= 9{,}45\cdot 10^{15}\unit{m}. \end{aligned}$$
+<p>Egy fényév tehát kb. $10^{16}\unit{m}$, azaz kb. tízbilliárd méter (9,5 billió km; magyarul 1 billió $= 10^{12}$, 1 billiárd $= 10^{15}$). Pontosabb adatokkal $9{,}46\cdot 10^{15}\unit{m}$.</p>
+</div>
+
+<div class="box example" data-title="Mennyi idő alatt ér ide a napfény?">
+<p>A Föld–Nap távolság $1{,}50\cdot 10^{11}\unit{m}$. Mennyi idő alatt teszi meg ezt a fény?</p>
+<p><strong>Megoldás.</strong></p>
+$$\begin{aligned} t = \frac{s}{c} &= \frac{1{,}50\cdot 10^{11}\unit{m}}{3{,}00\cdot 10^{8}\unit{m/s}} = \frac{1{,}50}{3{,}00}\cdot 10^{11-8}\unit{s} \\ &= 0{,}500\cdot 10^{3}\unit{s} = 5{,}00\cdot 10^{2}\unit{s}. \end{aligned}$$
+<p>A $0{,}500$ kisebb 1-nél, ezért a vesszőt egy hellyel jobbra toltuk, és a kitevőt eggyel csökkentettük. Az eredmény 500 s, azaz kb. 8 és fél perc: a Napot mindig úgy látjuk, amilyen 8 perccel korábban volt.</p>
+</div>
+
+<h3>Hatványozás</h3>
+<p>Hatványozáskor mindkét tényezőt hatványozzuk: $(2\cdot 10^{3})^3 = 2^3\cdot 10^{9} = 8\cdot 10^{9}$, és $(4\cdot 10^{-5})^2 = 16\cdot 10^{-10} = 1{,}6\cdot 10^{-9}$.</p>
+
+<h3>Összeadás és kivonás</h3>
+<p>Itt nincs kitevőszabály! Előbb azonos kitevőre hozzuk a tagokat, csak utána adhatunk össze:</p>
+$$\begin{aligned} 3\cdot 10^{4} + 5\cdot 10^{3} &= 3\cdot 10^{4} + 0{,}5\cdot 10^{4} \\ &= 3{,}5\cdot 10^{4}. \end{aligned}$$
+<p>Ha a két tag nagyságrendekkel eltér, a kisebbik gyakorlatilag nem számít: $6{,}0\cdot 10^{24}\unit{kg} + 7\cdot 10^{22}\unit{kg} \approx 6{,}1\cdot 10^{24}\unit{kg}$ (a Föld és a Hold együttes tömege).</p>
+
+<h3>Négyzetgyök és köbgyök</h3>
+<div class="box def" data-title="Négyzetgyök és köbgyök">
+<p>Egy nemnegatív $a$ szám <strong>négyzetgyöke</strong> ($\sqrt{a}$) az a nemnegatív szám, amelynek a négyzete $a$. Egy $a$ szám <strong>köbgyöke</strong> ($\sqrt[3]{a}$) az a szám, amelynek a köbe (harmadik hatványa) $a$:</p>
+$$b = \sqrt{a} \iff b^2 = a,$$
+$$c = \sqrt[3]{a} \iff c^3 = a.$$
+<p>A gyökvonás tehát a négyzetre, illetve köbre emelés <strong>fordított (inverz) művelete</strong>: „visszacsinálja” azt. Például $\sqrt{49} = 7$, mert $7^2 = 49$; $\sqrt[3]{8} = 2$, mert $2^3 = 8$.</p>
+</div>
+<p>Hol kell ez a fizikában? Ha egy négyzet területe $T$, akkor az oldala $\sqrt{T}$; ha egy kocka térfogata $V$, akkor az éle $\sqrt[3]{V}$. A <a href="../L1/L1-mat-03-kepletek-atrendezese.html">képletek átrendezésekor</a> is előkerül: a $T = a^2$ képletből $a = \sqrt{T}$, a $V = a^3$ képletből $a = \sqrt[3]{V}$. (A negatív $-7$ négyzete is 49, de egy oldalhossz nem lehet negatív – ezért a $\sqrt{\ }$ jel mindig a nemnegatív gyököt jelenti.)</p>
+<p><strong>Gyökvonás normálalakban.</strong> Mivel $(10^{3})^2 = 10^{6}$, ezért $\sqrt{10^{6}} = 10^{3}$: négyzetgyöknél a kitevő <em>feleződik</em>, köbgyöknél <em>harmadolódik</em>. Ehhez a kitevőnek párosnak, illetve 3-mal oszthatónak kell lennie – ha nem az, előbb átírjuk a számot. A szorzat gyöke a gyökök szorzata (mert $(\sqrt a\cdot\sqrt b)^2 = a\cdot b$):</p>
+$$\begin{aligned} \sqrt{4{,}9\cdot 10^{7}} &= \sqrt{49\cdot 10^{6}} = 7\cdot 10^{3}, \\ \sqrt[3]{2{,}7\cdot 10^{-5}} &= \sqrt[3]{27\cdot 10^{-6}} = 3\cdot 10^{-2}. \end{aligned}$$
+
+<div class="box example" data-title="A Föld összes vize egy kockában">
+<p>A Föld összes vizének (óceánok, jég, édesvíz) térfogata kb. $1{,}4\cdot 10^{18}\unit{m^3}$. Ha mindet egy kocka alakú tartályba töltenénk, mekkora lenne a kocka éle?</p>
+<p><strong>Megoldás.</strong> A kocka térfogata $V = a^3$, ezért $a = \sqrt[3]{V}$. A kitevő (18) osztható 3-mal:</p>
+$$\begin{aligned} a = \sqrt[3]{1{,}4\cdot 10^{18}\unit{m^3}} &= \sqrt[3]{1{,}4}\cdot 10^{6}\unit{m} \\ &\approx 1{,}1\cdot 10^{6}\unit{m}. \end{aligned}$$
+<p>(A $\sqrt[3]{1{,}4} \approx 1{,}12$-t számológéppel kapjuk; ellenőrzés: $1{,}12^3 \approx 1{,}40$.) A kocka éle kb. 1100 km – nagyjából Budapest és Brüsszel légvonalbeli távolsága. Óceánokkal borított bolygónk vize egy, a Földhöz képest kicsi kockába elférne (5. ábra)!</p>
+</div>
+
+<figure class="fig" id="f-vizkocka"><figcaption>5. ábra. A Föld és a Föld összes vizéből formált kocka, méretarányosan. A kocka éle kb. 1100 km, a Föld átmérője kb. 12&nbsp;740 km – több mint tizenegyszer akkora. Az óceánok átlagos mélysége kb. 4 km: ezen az ábrán ez a vonal vastagságánál is vékonyabb réteg lenne.</figcaption></figure>
+<script>
+Fig.make('#f-vizkocka', { x: [-7.2, 13.2], y: [-7.6, 7.4], width: 520 }, f => {
+  // egység: 1000 km
+  f.circle([0, 0], 6.37, { fill: 'blue', fillOpacity: 0.15, color: 'blue', width: 1.8 });
+  f.dim([-6.37, 0], [6.37, 0], '12\\,740\\unit{km}', { offset: 0, labelAt: 'c' });
+  f.text([0, 2.6], '\\text{Föld}', { size: 18, color: 'blue' });
+  const p0 = [9.3, -0.55];
+  f.cube3d(p0, 1.1, { fill: 'blue', fillOpacity: 0.5 });
+  f.dim(p0, [p0[0] + 1.1, p0[1]], '1100\\unit{km}', { offset: -0.35 });
+  f.text([p0[0] + 0.7, p0[1] + 1.5], '\\text{a Föld}', { anchor: 'n', size: 15, offset: 22 });
+  f.text([p0[0] + 0.7, p0[1] + 1.5], '\\text{összes vize}', { anchor: 'n', size: 15, offset: 4 });
+});
+</script>
+
+<div class="box note" data-title="Számológép">
+<p><strong>Normálalak beírása.</strong> A számológépeken van egy <strong>EXP</strong> vagy <strong>×10ˣ</strong> feliratú gomb: a $3{,}00\cdot 10^{8}$ beírása: <code>3</code> <code>EXP</code> <code>8</code>; a $10^{-5}$ kitevőhöz a (−) előjelgombot használd. A kijelzőn ez gyakran <code>3E8</code> vagy <code>3×10⁰⁸</code> alakban jelenik meg, és a számológép tizedes<em>pontot</em> ír vessző helyett.</p>
+<ul>
+<li><em>Gyakori hiba:</em> a $10^{8}$ beírása <code>10</code> <code>EXP</code> <code>8</code>-cal. Ez $10\cdot 10^{8} = 10^{9}$! Helyesen: <code>1</code> <code>EXP</code> <code>8</code>.</li>
+<li>Ha a tízhatványt <code>×</code> <code>10</code> <code>^</code> <code>8</code> alakban írod be, osztásnál a nevezőt zárójelezd: $\dfrac{6}{2\cdot 10^{3}}$ beírása <code>6 ÷ (2 × 10 ^ 3)</code>.</li>
+<li>Négyzetgyök: <code>√</code>; köbgyök: <code>∛</code> (sok gépen a SHIFT gombbal érhető el).</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Értékes jegyek: hány jegyet írjunk le?</h2>
+<p>Egy futó a 100 m-t $12{,}7\unit{s}$ alatt teszi meg. Mekkora az átlagsebessége? A számológép kijelzője:</p>
+$$v = \frac{100\unit{m}}{12{,}7\unit{s}} = 7{,}874015748\unit{m/s}.$$
+<p>Leírhatjuk-e mind a tíz jegyet? A stopper csak tizedmásodpercre pontos: az idő valójában valahol 12,65 s és 12,75 s között van. Ezzel a sebesség 7,84 m/s és 7,91 m/s közé esik. A harmadik jegy (a 7,8<strong>7</strong>-ben a 7) már bizonytalan, a többi pedig teljesen <em>értelmetlen</em> – a mérés nem mond semmit a milliomod m/s-okról. Helyesen: $v \approx 7{,}87\unit{m/s}$.</p>
+
+<div class="box def" data-title="Értékes jegyek">
+<p>Egy mért (vagy mért adatból számolt) szám <strong>értékes jegyei</strong> az első nem nulla jegytől kezdve az összes leírt jegy. Az utolsó értékes jegy már becsült, bizonytalan, de még értelmes.</p>
+<ul>
+<li>A szám eleji nullák nem értékesek, csak a vessző helyét mutatják: $0{,}0045$-nek <strong>2</strong> értékes jegye van.</li>
+<li>A tizedesvessző utáni záró nullák értékesek: $2{,}50\unit{m}$ <strong>3</strong> értékes jegy – azt jelenti, hogy centiméterre pontosan mértünk.</li>
+<li>Egész szám végén a nullák <em>nem egyértelműek</em>: az 1200 lehet 2, 3 vagy 4 értékes jegyű. A normálalak eldönti: $1{,}2\cdot 10^{3}$ (2 jegy), $1{,}20\cdot 10^{3}$ (3 jegy).</li>
+</ul>
+</div>
+<p>A normálalakban tehát az $a$ összes jegye értékes. Ezért mondják, hogy a normálalak nemcsak a szám nagyságát, hanem a <em>pontosságát</em> is megmutatja.</p>
+
+<h3>Kerekítés</h3>
+<p>Ha $k$ értékes jegyre kerekítünk, megnézzük a $(k+1)$-edik jegyet: ha 0–4, lefelé kerekítünk (a $k$-adik jegy marad), ha 5–9, felfelé (a $k$-adik jegy eggyel nő). Például a $7{,}874$ két értékes jegyre $7{,}9$, három értékes jegyre $7{,}87$; a $0{,}004\,562$ két értékes jegyre $0{,}0046 = 4{,}6\cdot 10^{-3}$; a $2649$ két jegyre $2{,}6\cdot 10^{3}$ (nem 26!).</p>
+
+<figure class="fig" id="f-terulet"><figcaption>6. ábra. Egy téglalap oldalait milliméterre pontos vonalzóval mértük: $12{,}3\unit{cm}$ és $4{,}7\unit{cm}$. A valódi oldalak legfeljebb fél milliméterrel térhetnek el ettől, így a téglalap valódi széle a narancssárga sávban lehet (a sáv szélessége az ábrán eltúlozva). A terület 57,0 és 58,7 cm² között bármennyi lehet – a $57{,}81$ két utolsó jegye értelmetlen.</figcaption></figure>
+<script>
+Fig.make('#f-terulet', { x: [-0.6, 16.4], y: [-1.5, 7.0], width: 560 }, f => {
+  const x0 = 0.6, y0 = 0.6, A = 12.3, B = 4.7, e = 0.32;
+  f.rect([x0 - e, y0 - e], A + 2 * e, B + 2 * e, { fill: 'orange', fillOpacity: 0.3, color: 'orange', width: 1.2, dash: '5 4' });
+  f.rect([x0 + e, y0 + e], A - 2 * e, B - 2 * e, { fill: 'fill', color: 'orange', width: 1.2, dash: '5 4' });
+  f.rect([x0, y0], A, B, { width: 2.2 });
+  f.dim([x0, y0 - e], [x0 + A, y0 - e], '12{,}3\\unit{cm}', { offset: -0.55 });
+  f.dim([x0 + A + e, y0], [x0 + A + e, y0 + B], '4{,}7\\unit{cm}', { offset: -0.5, labelAt: 'e' });
+  const cx = x0 + A / 2;
+  f.text([cx, 4.15], '\\text{számológép: } 12{,}3\\cdot 4{,}7 = 57{,}81\\unit{cm^2}', { size: 16 });
+  f.text([cx, 3.05], '\\text{legkisebb: } 12{,}25\\cdot 4{,}65 \\approx 56{,}96\\unit{cm^2}', { size: 15, color: 'blue' });
+  f.text([cx, 2.15], '\\text{legnagyobb: } 12{,}35\\cdot 4{,}75 \\approx 58{,}66\\unit{cm^2}', { size: 15, color: 'red' });
+  f.text([cx, 1.15], '\\text{értelmes eredmény: } T \\approx 58\\unit{cm^2}', { size: 16, color: 'green' });
+  f.text([cx, y0 + B + e], '\\text{itt lehet a valódi szél}', { anchor: 'n', size: 14, color: 'orange', offset: 5 });
+});
+</script>
+
+<div class="box law" data-title="Hány értékes jegyet adjunk meg?">
+<ul>
+<li><strong>Szorzásnál, osztásnál</strong> (és gyökvonásnál) az eredményt annyi értékes jegyre kerekítjük, ahány értékes jegye a <em>legkevésbé pontos</em> adatnak van. A 6. ábrán: $12{,}3$ (3 jegy) $\cdot\ 4{,}7$ (2 jegy) $\to$ 2 jegy: $58\unit{cm^2}$.</li>
+<li><strong>Összeadásnál, kivonásnál</strong> a tizedesjegyek száma számít: az eredmény addig a helyiértékig pontos, ameddig a legkevésbé pontos tag. $12{,}3\unit{m} + 0{,}456\unit{m} = 12{,}756\unit{m} \approx 12{,}8\unit{m}$.</li>
+<li><strong>A részeredményeket ne kerekítsd</strong> durván: tarts meg 1–2 jeggyel többet, és csak a végeredményt kerekítsd.</li>
+<li>A pontos számok (megszámolt darabszám, definíciós váltószám, mint $1\unit{km} = 1000\unit{m}$, vagy egy képlet $\tfrac{4}{3}$-a) nem korlátozzák a pontosságot.</li>
+</ul>
+</div>
+<p>Ezek ökölszabályok. A mérési hibák pontos kezelését (abszolút és relatív hiba) a <a href="L2-meres-01-meresi-hibak.html">mérési hibákról szóló leckében</a> tanuljuk; a <a href="../L1/L1-meres-02-alapmennyisegek-merese.html">leolvasási pontosságról</a> L1-ben már volt szó.</p>
+
+<div class="box example" data-title="Egy alumíniumhasáb sűrűsége">
+<p>Egy hasáb tömege $54{,}3\unit{g}$, élei $5{,}02\unit{cm}$, $2{,}0\unit{cm}$ és $2{,}00\unit{cm}$. Mekkora a <a href="../L1/L1-mech-01-suruseg.html">sűrűsége</a>, és hány jeggyel adjuk meg?</p>
+<p><strong>Megoldás.</strong> A térfogat és a sűrűség:</p>
+$$V = 5{,}02\cdot 2{,}0\cdot 2{,}00\unit{cm^3} = 20{,}08\unit{cm^3},$$
+$$\rho = \frac{m}{V} = \frac{54{,}3\unit{g}}{20{,}08\unit{cm^3}} = 2{,}7041\ldots\unit{g/cm^3}.$$
+<p>A legkevésbé pontos adat a $2{,}0\unit{cm}$ (2 értékes jegy), ezért az eredmény is 2 jegyű: $\rho \approx 2{,}7\unit{g/cm^3} = 2{,}7\cdot 10^{3}\unit{kg/m^3}$. Hiába mértük a tömeget és a másik két élt 3 jegyre, egyetlen pontatlan adat „elrontja” az egészet. Ha pontosabb eredményt szeretnénk, a $2{,}0\unit{cm}$-es élt kell gondosabban (pl. tolómérővel) megmérni.</p>
+<p>A részeredményt ($20{,}08$) nem kerekítettük le 20-ra: azzal $\rho = 2{,}715$ jönne ki, ami a kerekítés miatt már a harmadik jegyben eltér.</p>
+</div>
+
+<div class="box warn">
+<p><strong>Tipikus hibák:</strong></p>
+<ul>
+<li><em>Túl sok jegy:</em> „a szoba területe $14{,}7392\unit{m^2}$”, miközben az oldalakat centiméterre sem mértük. A sok jegy nem pontosság, hanem látszatpontosság.</li>
+<li><em>Lépcsőzetes kerekítés:</em> $2{,}449$ két jegyre: <strong>nem</strong> „$2{,}449 \to 2{,}45 \to 2{,}5$”, hanem egy lépésben: a harmadik jegy 4, tehát $2{,}4$.</li>
+<li><em>A nullák elhagyása:</em> ha a vonalzón pontosan 20,0 cm-t olvasol le, írd így, és ne „20 cm”-nek: a $20{,}0$ három értékes jegy, a 20 csak kettő (vagy egy).</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Nagyságrend és nagyságrendi becslés</h2>
+<h3>Mi a nagyságrend?</h3>
+<p>Sokszor nem kell pontos érték, elég tudni, „mekkora nagyjából”: milliméteres vagy méteres, ezer vagy egymillió. Erre szolgál a nagyságrend.</p>
+<div class="box def" data-title="Nagyságrend">
+<p>Egy mennyiség <strong>nagyságrendje</strong> a hozzá a logaritmikus skálán (szorzóban mérve) legközelebbi 10-hatvány: ha normálalakban $a\cdot 10^{n}$ és $a \lt 3{,}16$, akkor $10^{n}$, ha $a \ge 3{,}16$, akkor $10^{n+1}$. Az ember magassága ($1{,}7\unit{m}$) $10^{0}\unit{m}$ nagyságrendű, a Balaton hossza ($7{,}7\cdot 10^{4}\unit{m}$) $10^{5}\unit{m}$ nagyságrendű. Ha két mennyiség aránya kb. $10^{k}$, azt mondjuk, hogy <strong>$k$ nagyságrenddel</strong> térnek el.</p>
+</div>
+<p>Miért $10^{5}$ a Balaton nagyságrendje, és nem $10^{4}$? A logaritmikus skálán (mint az 1. ábrán) a távolság a <em>szorzót</em> mutatja. Az 1 és a 10 között félúton az az $x$ szám van, amelyre 1-ből $x$-szeresére nőve jutunk el $x$-hez, és $x$-ből ugyanannyiszorosára nőve 10-hez. Tehát $x\cdot x = 10$, azaz $x = \sqrt{10} \approx 3{,}16$. (A számegyenesen mért különbség itt félrevezetne: az $5\cdot 10^{4}$ különbségben a $10^{4}$-hez van közelebb, szorzóban viszont a $10^{5}$-hez.) Ha tehát a normálalakban $a \ge 3{,}16$, a szám közelebb van a következő tízhatványhoz. A 7,7 nagyobb ennél, ezért $7{,}7\cdot 10^{4} \approx 10^{5}$.</p>
+
+<figure class="fig" id="f-nagysagrend"><figcaption>7. ábra. Logaritmikus számegyenes 1-től 1000-ig. Az egyenlő távolságok itt egyenlő <em>szorzóknak</em> felelnek meg: 1-től 10-ig ugyanannyi, mint 10-től 100-ig. A szaggatott vonalak (3,16; 31,6; 316) a tízhatványok közötti „félutak”; a színes sávok mutatják, melyik szám melyik tízhatványhoz van közelebb. Mozgasd a pontot!</figcaption></figure>
+<script>
+Fig.make('#f-nagysagrend', { x: [-0.8, 12.8], y: [-0.7, 3.2], width: 560,
+  params: { u: { min: 0, max: 3, value: 1.65, step: 0.01, label: 'x', format: v => { const x = Math.pow(10, v); return x < 10 ? Fig.huText(x, 2) : x < 100 ? Fig.huText(x, 1) : Fig.huText(Math.round(x), 0); } } } }, (f, p) => {
+  const X0 = 0.6, D = 3.6, X = u => X0 + D * u, y = 0.6;
+  const cols = ['blue', 'green', 'orange', 'purple'];
+  for (let k = 0; k <= 3; k++) {
+    const a = Math.max(0, k - 0.5), b = Math.min(3, k + 0.5);
+    f.rect([X(a), y - 0.3], X(b) - X(a), 0.6, { fill: cols[k], fillOpacity: 0.22, color: 'none' });
+  }
+  f.line([X(0), y], [X(3), y], { width: 2 });
+  for (let k = 0; k < 3; k++) {
+    for (let m = 1; m <= 9; m++) {
+      const u = k + Math.log10(m);
+      f.line([X(u), y - (m === 1 ? 0.3 : 0.15)], [X(u), y + (m === 1 ? 0.3 : 0.15)], { width: m === 1 ? 1.8 : 1 });
+      if (m === 2 || m === 5) f.text([X(u), y - 0.15], String(m * Math.pow(10, k)), { anchor: 's', size: 13, color: 'muted', offset: 4 });
+    }
+    f.line([X(k + 0.5), y - 0.55], [X(k + 0.5), y + 0.75], { color: 'red', width: 1.3, dash: '4 3' });
+    f.text([X(k + 0.5), y + 0.75], ['3{,}16', '31{,}6', '316'][k], { anchor: 'n', size: 13, color: 'red', offset: 3 });
+  }
+  f.line([X(3), y - 0.3], [X(3), y + 0.3], { width: 1.8 });
+  for (let k = 0; k <= 3; k++) f.text([X(k), y - 0.3], String(Math.pow(10, k)), { anchor: 's', size: 15, offset: 4 });
+  const u = p.u, xv = Math.pow(10, u), k = Math.round(u + 1e-9);
+  f.point([X(u), y], { color: 'red', r: 6 });
+  const xs = xv < 10 ? Fig.hu(xv, 2) : xv < 100 ? Fig.hu(xv, 1) : String(Math.round(xv));
+  f.text([6, 2.65], 'x \\approx ' + xs + ' \\;\\Rightarrow\\; \\text{nagyságrend: } 10^{' + k + '} = ' + Math.pow(10, k), { size: 18, color: cols[k] });
+});
+</script>
+
+<div class="box note">
+<p>A gyakorlatban sokan egyszerűen a normálalak kitevőjét nevezik nagyságrendnek ($7{,}7\cdot 10^{4}$: „negyedik nagyságrend”). Becsléseknél ez a kis különbség nem számít; a lényeg, hogy egy-két nagyságrendnyi (tíz-, százszoros) tévedést ne kövessünk el.</p>
+</div>
+
+<h3>Fermi-becslés</h3>
+<p>Enrico Fermi olasz–amerikai fizikus híres volt arról, hogy szinte bármilyen kérdésre néhány perc alatt jó becslést adott, papír és ceruza segítségével. Az ilyen „boríték hátán” végzett számolást <strong>Fermi-becslésnek</strong> nevezzük. A módszer:</p>
+<ol>
+<li>A kérdést olyan tényezőkre bontjuk, amelyeket <em>külön-külön</em> meg tudunk becsülni (vagy tudunk).</li>
+<li>Minden tényezőt egy-két értékes jegyre kerekítünk.</li>
+<li>Normálalakban összeszorozzuk őket.</li>
+<li>Az eredményt nagyságrendként értelmezzük, és józan ésszel ellenőrizzük.</li>
+</ol>
+<p>Miért működik? Az egyes becslések hol túl nagyok, hol túl kicsik, és a szorzatban a hibák részben kiegyenlítik egymást. Ritka, hogy mindegyik tényezőt ugyanabba az irányba tévesszük el.</p>
+
+<div class="box example" data-title="Hány zongorahangoló dolgozik Budapesten?">
+<p>Ez Fermi kedvenc kérdésének (amely eredetileg Chicagóról szólt) budapesti változata. Senki nem várja, hogy a pontos számot fejből tudjuk – de megbecsülni meg tudjuk!</p>
+<p><strong>1. Hány zongora van?</strong> Budapestnek kb. $1{,}7\cdot 10^{6}$ lakója van. Egy háztartásban átlagosan kb. 2 ember él, ez $8{,}5\cdot 10^{5}$ háztartás. Tegyük fel, hogy minden 30–40. háztartásban van zongora (kb. 3%). A zongorák száma:</p>
+$$N_\text{zongora} \approx 8{,}5\cdot 10^{5}\cdot 0{,}03 \approx 2{,}6\cdot 10^{4}.$$
+<p>(Az iskolák, zeneiskolák, templomok, koncerttermek zongoráit is beleszámolhatnánk, de ezek kevesebben vannak, a nagyságrendet nem változtatják meg.)</p>
+<p><strong>2. Hány hangolás kell évente?</strong> Egy zongorát évente kb. egyszer hangolnak (1 hangolás/zongora), így a városban évente $2{,}6\cdot 10^{4}$ hangolás kell.</p>
+<p><strong>3. Egy hangoló mennyit dolgozik?</strong> Egy hangolás az utazással együtt kb. 2–3 óra, tehát napi 3 hangolás reális. Évi kb. 220 munkanappal: $3\cdot 220 = 660$ hangolás/év.</p>
+<p><strong>4. Az eredmény:</strong></p>
+$$N_\text{hangoló} \approx \frac{2{,}6\cdot 10^{4}}{6{,}6\cdot 10^{2}} \approx 0{,}39\cdot 10^{2} \approx 40.$$
+<p>Budapesten tehát néhány tucat zongorahangoló dolgozik. Nem 3 és nem 3000 – ezt a nagyságrendet a becslés megbízhatóan megadja, még ha a pontos szám 25 vagy 70 is.</p>
+</div>
+
+<figure class="fig" id="f-fermi"><figcaption>8. ábra. A zongorahangoló-becslés lépései. Változtasd a becsült tényezőket! Ha egy tényezőt kétszeresére vagy felére módosítasz, az eredmény is csak ennyivel változik. Egy nagyságrendet csak akkor ugrik, ha minden tévedés ugyanabba az irányba tolja az eredményt – ez ritka. Próbáld ki: a zongorás háztartások és a hangolás/zongora csúszkát told jobbra, a hangolás/nap csúszkát balra (kb. 230, 100–1000 között), illetve fordítva (kb. 3, 1–10 között)! A hangolás/nap osztó: ha nagyobb, kevesebb hangoló kell.</figcaption></figure>
+<script>
+Fig.make('#f-fermi', { x: [0, 12], y: [-0.3, 11.35], width: 520,
+  params: { q: { min: 1, max: 6, value: 3, step: 0.5, label: '\\text{zongorás háztartás}', unit: '%', format: v => Fig.huText(v, 1) },
+            h: { min: 0.5, max: 2, value: 1, step: 0.5, label: '\\text{hangolás/zongora}', format: v => Fig.huText(v, 1) },
+            d: { min: 2, max: 6, value: 3, step: 1, label: '\\text{hangolás/nap}' } } }, (f, p) => {
+  const lak = 1.7e6, hz = lak / 2, zg = hz * p.q / 100, hg = zg * p.h, egy = p.d * 220, N = hg / egy;
+  const bx = 0.3, bw = 7.4, bh = 1.0;
+  const rows = [
+    [10.1, '\\text{lakók: } ' + nf(lak, 2), 'blue'],
+    [7.6, '\\text{háztartások: } ' + nf(hz, 2), 'blue'],
+    [5.1, '\\text{zongorák: } ' + nf(zg, 2), 'purple'],
+    [2.6, '\\text{hangolás évente: } ' + nf(hg, 2), 'purple'],
+    [0.1, '\\text{hangolók: } \\approx ' + (N < 10 ? Fig.hu(N, 1) : String(Math.round(N))), 'green'],
+  ];
+  const ops = [
+    ':\\ 2\\ \\text{fő/háztartás}',
+    '\\cdot\\ ' + Fig.hu(p.q, p.q % 1 ? 1 : 0) + '\\,\\%',
+    '\\cdot\\ ' + Fig.hu(p.h, p.h % 1 ? 1 : 0) + '\\ \\text{hangolás/zongora}',
+    ':\\ (' + p.d + '\\cdot 220\\ \\text{nap}) = ' + egy,
+  ];
+  rows.forEach(([y, t, c], i) => {
+    f.rect([bx, y], bw, bh, { fill: c, fillOpacity: i === 4 ? 0.35 : 0.15, color: c, width: i === 4 ? 2.4 : 1.4 });
+    f.text([bx + bw / 2, y + bh / 2], t, { size: 16 });
+    if (i < 4) {
+      const xa = bx + 1.2;
+      f.arrow([xa, y - 0.05], [xa, rows[i + 1][0] + bh + 0.05], { color: 'red', width: 2 });
+      f.text([xa + 0.25, (y + rows[i + 1][0] + bh) / 2], ops[i], { anchor: 'e', size: 15, color: 'red', offset: 2 });
+    }
+  });
+  const k = Math.floor(Math.log10(N) + 1e-9);
+  f.text([bx + bw + 0.3, 0.1 + bh / 2], '\\text{' + Math.pow(10, k) + '–' + Math.pow(10, k + 1) + ' között}', { anchor: 'e', size: 16, color: 'green' });
+});
+</script>
+
+<div class="box history">
+<p><strong>Fermi és a papírfecnik.</strong> 1945. július 16-án, az első atombomba-kísérletnél Fermi kb. 16 km-re volt a robbanástól. Amikor a lökéshullám odaért, kis papírdarabokat szórt le a magasból, és megfigyelte, mennyire sodorja el őket a légnyomáshullám (kb. 2,5 métert). Ebből néhány perc alatt kiszámolta, hogy a robbanás kb. 10 ezer tonna TNT energiájának felel meg. A műszerek hetekig tartó kiértékelése kb. 20 ezer tonnát adott – Fermi becslése ugyanabba a nagyságrendbe esett.</p>
+</div>
+
+<div class="box warn">
+<p><strong>A becslés nem találgatás.</strong> Minden tényezőhöz legyen indoklás (tapasztalat, ismert adat), és írd le a feltevéseidet – így bárki ellenőrizheti, és ha egy adatot pontosabban megtudsz, csak azt kell kicserélni. A becsült végeredményt pedig ne add meg 4 értékes jeggyel: „38,64 zongorahangoló” értelmetlen, „kb. 40” vagy „néhány tucat” a helyes válasz.</p>
+</div>
+
+<div class="box example" data-title="Hány ember fér el a Földön, ha összepréseljük?">
+<p>Becsüljük meg, mekkora kockába férne el a Föld összes lakója, ha szorosan egymáshoz préselnénk őket! (Gondolatkísérlet!)</p>
+<p><strong>Megoldás.</strong> A Föld lakossága kb. $8{,}0\cdot 10^{9}$ fő. Egy ember átlagos tömege (a gyerekeket is beleszámolva) legyen kb. $60\unit{kg}$, a <a href="../L1/L1-mech-01-suruseg.html">sűrűsége</a> kb. a vízé, $1000\unit{kg/m^3}$. Egy ember térfogata tehát $V_1 = m/\rho = 0{,}06\unit{m^3} = 6\cdot 10^{-2}\unit{m^3}$. Az összes ember térfogata:</p>
+$$\begin{aligned} V &= 8{,}0\cdot 10^{9}\cdot 6\cdot 10^{-2}\unit{m^3} \\ &= 48\cdot 10^{7}\unit{m^3} = 4{,}8\cdot 10^{8}\unit{m^3}. \end{aligned}$$
+<p>A kocka éle (a kitevőt 3-mal oszthatóvá alakítva):</p>
+$$\begin{aligned} a &= \sqrt[3]{480\cdot 10^{6}\unit{m^3}} = \sqrt[3]{480}\cdot 10^{2}\unit{m} \\ &\approx 7{,}8\cdot 10^{2}\unit{m}. \end{aligned}$$
+<p>Egy alig 800 m élű kocka! Az emberiség – térfogatát tekintve – meglepően kicsi a Föld méreteihez képest (9. ábra).</p>
+</div>
+
+<figure class="fig" id="f-emberkocka"><figcaption>9. ábra. Az emberiség „kockája” (kb. 780 m élű) a 268 m hosszú budapesti Parlament mellett, méretarányosan. Az 5. ábra léptékében ez a kocka kb. 16&nbsp;000-szer kisebb lenne a Föld átmérőjénél – nem látszana. Ilyen különböző méreteket egy lineáris skálán nem lehet egyszerre ábrázolni (vö. a 2. ábrával).</figcaption></figure>
+<script>
+Fig.make('#f-emberkocka', { x: [-60, 1440], y: [-150, 1110], width: 540 }, f => {
+  // egység: méter
+  f.line([-60, 0], [1440, 0], { width: 1.6, color: 'muted' });
+  // a Parlament egyszerűsített oldalnézete
+  const pl = [[0, 0], [0, 32], [20, 32], [20, 52], [30, 52], [30, 32], [104, 32], [104, 60], [116, 70], [134, 96], [152, 70], [164, 60], [164, 32], [238, 32], [238, 52], [248, 52], [248, 32], [268, 32], [268, 0]];
+  f.polygon(pl, { fill: 'brown', fillOpacity: 0.35, color: 'brown', width: 1.4 });
+  f.dim([0, 0], [268, 0], '268\\unit{m}', { offset: -50 });
+  f.text([134, 96], '\\text{Parlament}', { anchor: 'n', size: 15, color: 'brown', offset: 4 });
+  const p0 = [420, 0], a = 780;
+  f.cube3d(p0, a, { k: 0.35, fill: 'orange', fillOpacity: 0.25 });
+  f.dim(p0, [p0[0] + a, 0], '780\\unit{m}', { offset: -50 });
+  f.text([p0[0] + a / 2, a / 2 + 40], '8\\cdot 10^{9}\\ \\text{ember}', { size: 18 });
+  f.text([p0[0] + a / 2, a / 2 - 50], 'V \\approx 4{,}8\\cdot 10^{8}\\unit{m^3}', { size: 15 });
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+<li><strong>Hatványok:</strong> $a^0 = 1$, $\;a^{-n} = \dfrac{1}{a^n}$ (ha $a \ne 0$). A negatív kitevő kicsi pozitív számot jelent: $10^{-3} = 0{,}001$.</li>
+<li><strong>Azonosságok:</strong> $a^m a^n = a^{m+n}$, $\;a^m/a^n = a^{m-n}$, $\;(a^m)^n = a^{mn}$, $\;(ab)^n = a^n b^n$. Összeadásra nincs kitevőszabály.</li>
+<li><strong>Prefixumok:</strong> G $=10^{9}$, M $=10^{6}$, k $=10^{3}$, c $=10^{-2}$, m $=10^{-3}$, µ $=10^{-6}$, n $=10^{-9}$. Négyzetes, köbös egységnél a hatványt is: $1\unit{cm^3} = (10^{-2}\unit{m})^3 = 10^{-6}\unit{m^3}$.</li>
+<li><strong>Normálalak:</strong> $a\cdot 10^{n}$, $1 \le a \lt 10$. Szorzásnál a kitevők összeadódnak, osztásnál kivonódnak; utána szükség esetén újra normálalakba írunk.</li>
+<li><strong>Gyökvonás</strong> a négyzetre, köbre emelés inverze; normálalakban a kitevő feleződik, illetve harmadolódik (előtte párosra, 3-mal oszthatóra alakítjuk).</li>
+<li><strong>Értékes jegyek:</strong> az első nem nulla jegytől számítjuk őket. Szorzás, osztás eredménye annyi értékes jegyű, mint a legkevésbé pontos adat. Csak a végeredményt kerekítjük.</li>
+<li><strong>Nagyságrend:</strong> a szorzóban mérve legközelebbi 10-hatvány ($a \ge 3{,}16$ esetén felfelé kerekítünk). <strong>Fermi-becslés:</strong> bontsd tényezőkre, becsüld meg mindegyiket, szorozd össze normálalakban, és nagyságrendként értelmezd.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>Normálalakú eredményt így írhatsz be: <code>3,2e-4</code> vagy <code>3,2x10^-4</code>.</p>
+
+<div class="exercise" data-difficulty="1" data-title="Átírás normálalakba">
+<p>Írd fel normálalakban, és add meg a kitevőt! a) 45&nbsp;000&nbsp;000 b) 0,000&nbsp;38 c) 602 d) 0,07</p>
+<div class="check" data-answer="7" data-tol="0" data-label="a)\ n ="></div>
+<div class="check" data-answer="-4" data-tol="0" data-label="b)\ n ="></div>
+<div class="check" data-answer="2" data-tol="0" data-label="c)\ n ="></div>
+<div class="check" data-answer="-2" data-tol="0" data-label="d)\ n ="></div>
+<details class="hint"><p>Told a vesszőt, amíg előtte pontosan egy jegy áll, és az nem nulla. Balra lépés: pozitív kitevő, jobbra lépés: negatív.</p></details>
+<details class="solution">
+<p>a) $45\,000\,000 = 4{,}5\cdot 10^{7}$ (a vessző 7 helyet lép balra).</p>
+<p>b) $0{,}000\,38 = 3{,}8\cdot 10^{-4}$ (4 helyet jobbra).</p>
+<p>c) $602 = 6{,}02\cdot 10^{2}$.</p>
+<p>d) $0{,}07 = 7\cdot 10^{-2}$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Kitevők">
+<p>Számítsd ki! a) $10^{5}\cdot 10^{-8}$ b) $\dfrac{10^{4}}{10^{-2}}$ c) $(10^{-2})^{3}$ d) $2^{-2} + 5^{0}$</p>
+<div class="check" data-answer="0.001" data-tol="0.1%" data-label="a)"></div>
+<div class="check" data-answer="1e6" data-tol="0.1%" data-label="b)"></div>
+<div class="check" data-answer="1e-6" data-tol="0.1%" data-label="c)"></div>
+<div class="check" data-answer="1.25" data-tol="0.1%" data-label="d)"></div>
+<details class="hint"><p>Szorzásnál összeadjuk, osztásnál kivonjuk, hatványozásnál szorozzuk a kitevőket. $a^0 = 1$.</p></details>
+<details class="solution">
+<p>a) $10^{5+(-8)} = 10^{-3} = 0{,}001$.</p>
+<p>b) $10^{4-(-2)} = 10^{6}$.</p>
+<p>c) $10^{(-2)\cdot 3} = 10^{-6}$.</p>
+<p>d) $2^{-2} = \dfrac{1}{4} = 0{,}25$ és $5^0 = 1$, összesen $1{,}25$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Prefixumok">
+<p>Váltsd át SI-alapegységbe, normálalakban! a) $450\unit{nm}$ (kék fény hullámhossza) m-be, b) $3{,}2\unit{GW}$ W-ba, c) $2\unit{mm^2}$ m²-be, d) $0{,}5\unit{cm^3}$ m³-be.</p>
+<div class="check" data-answer="4.5e-7" data-tol="1%" data-label="a)" data-unit="\mathrm{m}"></div>
+<div class="check" data-answer="3.2e9" data-tol="1%" data-label="b)" data-unit="\mathrm{W}"></div>
+<div class="check" data-answer="2e-6" data-tol="1%" data-label="c)" data-unit="\mathrm{m^2}"></div>
+<div class="check" data-answer="5e-7" data-tol="1%" data-label="d)" data-unit="\mathrm{m^3}"></div>
+<details class="hint"><p>Írd a prefixum helyére a tízhatványt; c)-nél és d)-nél zárójelben hatványozd: $(10^{-3}\unit{m})^2$.</p></details>
+<details class="solution">
+<p>a) $450\cdot 10^{-9}\unit{m} = 4{,}5\cdot 10^{2}\cdot 10^{-9}\unit{m} = 4{,}5\cdot 10^{-7}\unit{m}$.</p>
+<p>b) $3{,}2\cdot 10^{9}\unit{W}$.</p>
+<p>c) $2\cdot (10^{-3}\unit{m})^2 = 2\cdot 10^{-6}\unit{m^2}$.</p>
+<p>d) $0{,}5\cdot (10^{-2}\unit{m})^3 = 0{,}5\cdot 10^{-6}\unit{m^3} = 5\cdot 10^{-7}\unit{m^3}$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Értékes jegyek">
+<p>Hány értékes jegye van? a) $0{,}004\,50$ b) $3{,}20\cdot 10^{3}$ c) $12{,}050$. d) Kerekítsd a $0{,}004\,562$-t két értékes jegyre! e) Miért nem egyértelmű, hány értékes jegye van az 1200-nak?</p>
+<div class="check" data-answer="3" data-tol="0" data-label="a)"></div>
+<div class="check" data-answer="3" data-tol="0" data-label="b)"></div>
+<div class="check" data-answer="5" data-tol="0" data-label="c)"></div>
+<div class="check" data-answer="0.0046" data-tol="0.1%" data-label="d)"></div>
+<details class="hint"><p>Az első nem nulla jegytől számolj; a tizedesvessző utáni záró nullák értékesek.</p></details>
+<details class="solution">
+<p>a) Az eleji nullák nem számítanak, a 4, 5 és a záró 0 igen: <strong>3</strong>.</p>
+<p>b) A normálalakban az $a = 3{,}20$ minden jegye értékes: <strong>3</strong>.</p>
+<p>c) $1, 2, 0, 5, 0$: <strong>5</strong>.</p>
+<p>d) A harmadik értékes jegy 6 (≥ 5), ezért felfelé kerekítünk: $0{,}0046 = 4{,}6\cdot 10^{-3}$.</p>
+<p>e) A záró nullák jelenthetik, hogy pontosan mértünk (4 jegy), de azt is, hogy csak a vessző helyét jelzik (2 jegy). Normálalakban egyértelmű: $1{,}2\cdot 10^{3}$ vagy $1{,}200\cdot 10^{3}$.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Fény a legközelebbi csillagról">
+<p>A Naphoz legközelebbi csillag, a Proxima Centauri kb. $4{,}0\cdot 10^{16}\unit{m}$-re van. Mennyi idő alatt ér ide a fénye ($c = 3{,}0\cdot 10^{8}\unit{m/s}$)? Add meg másodpercben és években (1 év $\approx 3{,}15\cdot 10^{7}\unit{s}$)!</p>
+<div class="check" data-answer="1.33e8" data-tol="3%" data-label="t =" data-unit="\mathrm{s}"></div>
+<div class="check" data-answer="4.2" data-tol="3%" data-label="t =" data-unit="\text{év}"></div>
+<details class="hint"><p>$t = s/c$; osztásnál a kitevőket kivonjuk. Utána oszd el egy év hosszával.</p></details>
+<details class="solution">
+$$t = \frac{4{,}0\cdot 10^{16}\unit{m}}{3{,}0\cdot 10^{8}\unit{m/s}} = 1{,}33\cdot 10^{8}\unit{s} \approx 1{,}3\cdot 10^{8}\unit{s}.$$
+$$\begin{aligned} t &= \frac{1{,}33\cdot 10^{8}\unit{s}}{3{,}15\cdot 10^{7}\unit{s/év}} = 0{,}423\cdot 10^{1}\ \text{év} \\ &\approx 4{,}2\ \text{év}. \end{aligned}$$
+<p>Az adatok 2 értékes jegyűek, ezért az eredményt is 2 jegyre adjuk meg (a részeredményben megtartottunk egy jegyet tartaléknak). A csillag tehát kb. 4,2 fényévre van.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="A Föld átlagos sűrűsége">
+<p>A Föld gömbnek tekinthető, sugara $r = 6{,}37\cdot 10^{6}\unit{m}$, tömege $M = 5{,}97\cdot 10^{24}\unit{kg}$. a) Mekkora a térfogata? (A <a href="../L1/L1-mat-04-sikidomok-testek.html">gömb térfogata</a> $V = \tfrac{4}{3}\pi r^3$.) b) Mekkora az átlagos sűrűsége? Hasonlítsd össze a kőzetek kb. $2{,}7\cdot 10^{3}\unit{kg/m^3}$-es sűrűségével!</p>
+<div class="check" data-answer="1.08e21" data-tol="1%" data-label="a)\ V =" data-unit="\mathrm{m^3}"></div>
+<div class="check" data-answer="5.51e3" data-tol="1%" data-label="b)\ \rho =" data-unit="\mathrm{kg/m^3}"></div>
+<details class="hint"><p>$(6{,}37\cdot 10^{6})^3 = 6{,}37^3\cdot 10^{18}$. A sűrűség $\rho = M/V$.</p></details>
+<details class="solution">
+<p>a) $r^3 = 6{,}37^3\cdot 10^{18}\unit{m^3} \approx 258{,}5\cdot 10^{18}\unit{m^3}$, így</p>
+$$\begin{aligned} V &= \tfrac{4}{3}\pi\cdot 258{,}5\cdot 10^{18}\unit{m^3} \\ &\approx 1083\cdot 10^{18}\unit{m^3} \approx 1{,}08\cdot 10^{21}\unit{m^3}. \end{aligned}$$
+<p>b)</p>
+$$\begin{aligned} \rho = \frac{M}{V} &= \frac{5{,}97\cdot 10^{24}\unit{kg}}{1{,}083\cdot 10^{21}\unit{m^3}} \\ &\approx 5{,}51\cdot 10^{3}\unit{kg/m^3}. \end{aligned}$$
+<p>Ez kb. kétszerese a felszíni kőzetek sűrűségének: a Föld belsejében sokkal sűrűbb anyagnak (vasmagnak) kell lennie. (Ha a részeredményt $1{,}08\cdot 10^{21}$-re kerekítve osztunk, $5{,}53\cdot 10^{3}$ jön ki – ezért érdemes egy tartalékjegyet megtartani.)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Gyökvonás normálalakban">
+<p>a) Egy négyzet alakú napelempark területe $3{,}6\cdot 10^{5}\unit{m^2}$. Milyen hosszú az oldala? b) Egy kocka térfogata $2{,}7\cdot 10^{-5}\unit{m^3}$. Mekkora az éle? c) Számítsd ki: $\sqrt{8{,}1\cdot 10^{-7}}$.</p>
+<div class="check" data-answer="600" data-tol="1%" data-label="a)\ a =" data-unit="\mathrm{m}"></div>
+<div class="check" data-answer="0.03" data-tol="1%" data-label="b)\ a =" data-unit="\mathrm{m}"></div>
+<div class="check" data-answer="9e-4" data-tol="1%" data-label="c)"></div>
+<details class="hint"><p>Alakítsd a kitevőt párossá (négyzetgyöknél), illetve 3-mal oszthatóvá (köbgyöknél): pl. $3{,}6\cdot 10^{5} = 36\cdot 10^{4}$.</p></details>
+<details class="solution">
+<p>a) $a = \sqrt{36\cdot 10^{4}\unit{m^2}} = 6\cdot 10^{2}\unit{m} = 600\unit{m}$.</p>
+<p>b) $a = \sqrt[3]{27\cdot 10^{-6}\unit{m^3}} = 3\cdot 10^{-2}\unit{m} = 3\unit{cm}$.</p>
+<p>c) $\sqrt{81\cdot 10^{-8}} = 9\cdot 10^{-4}$. Ellenőrzés: $(9\cdot 10^{-4})^2 = 81\cdot 10^{-8} = 8{,}1\cdot 10^{-7}$ ✓.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Atomok egy vaskockában">
+<p>Egy vasatom a kristályban kb. $2{,}5\cdot 10^{-10}\unit{m}$ élű kis kockát foglal el. Hány atom van egy $1\unit{cm^3}$-es vaskockában? (Hány atom fér el egy 1 cm-es él mentén?)</p>
+<div class="check" data-answer="6.4e22" data-tol="2%" data-label="N =" data-unit=""></div>
+<details class="hint"><p>Egy él mentén $\dfrac{10^{-2}\unit{m}}{2{,}5\cdot 10^{-10}\unit{m}}$ atom fér el; a kockában ennek a köbe.</p></details>
+<details class="solution">
+<p>Egy él mentén:</p>
+$$n = \frac{1\cdot 10^{-2}\unit{m}}{2{,}5\cdot 10^{-10}\unit{m}} = 0{,}4\cdot 10^{8} = 4\cdot 10^{7}.$$
+<p>A kockában $n^3$ atom van:</p>
+$$N = (4\cdot 10^{7})^3 = 64\cdot 10^{21} = 6{,}4\cdot 10^{22}.$$
+<p>Egy cukorkocka méretű vasdarabban tehát kb. $10^{23}$ nagyságrendű atom van – ezért nem vesszük észre, hogy az anyag <a href="../L1/L1-hotan-01-anyag-reszecskei.html">részecskékből áll</a>.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Hány liter víz van a Balatonban?">
+<p>A Balaton területe kb. $600\unit{km^2}$, átlagos mélysége kb. $3{,}2\unit{m}$. Becsüld meg, hány liter víz van benne! Hány évig fedezné ez Budapest vízfogyasztását, ha egy budapesti lakos naponta kb. 150 liter vizet használ el (lakossága $1{,}7\cdot 10^{6}$ fő)?</p>
+<div class="check" data-answer="1.92e12" data-tol="5%" data-label="V =" data-unit="\liter"></div>
+<div class="check" data-answer="20.6" data-tol="5%" data-label="t \approx" data-unit="\text{év}"></div>
+<details class="hint"><p>Váltsd a területet m²-be: $1\unit{km^2} = 10^6\unit{m^2}$; és $1\unit{m^3} = 10^3\liter$. Budapest évi fogyasztása: $1{,}7\cdot 10^{6}\cdot 150\cdot 365$ liter.</p></details>
+<details class="solution">
+<p>A víz térfogata (a tavat egyenletes mélységű „lapnak” tekintve):</p>
+$$\begin{aligned} V &= 600\cdot 10^{6}\unit{m^2}\cdot 3{,}2\unit{m} = 1{,}92\cdot 10^{9}\unit{m^3} \\ &= 1{,}92\cdot 10^{12}\liter \approx 2\cdot 10^{12}\liter. \end{aligned}$$
+<p>Budapest évi fogyasztása:</p>
+$$1{,}7\cdot 10^{6}\cdot 150\cdot 365\liter \approx 9{,}3\cdot 10^{10}\liter.$$
+$$t = \frac{1{,}92\cdot 10^{12}}{9{,}3\cdot 10^{10}}\ \text{év} \approx 0{,}21\cdot 10^{2}\ \text{év} \approx 20\ \text{év}.$$
+<p>A Balaton vize kb. 20 évig fedezné Budapest vízfogyasztását. (A tó vize persze folyamatosan pótlódik is.)</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Egy élet vize">
+<p>Becsüld meg, hány liter vizet iszik meg egy ember egész élete során! Ha mindet egy kocka alakú tartályba gyűjtenénk, mekkora lenne a kocka éle? Írd le a feltevéseidet!</p>
+<div class="check" data-answer="3.9" data-tol="5%" data-label="a \approx" data-unit="\mathrm{m}"></div>
+<details class="hint"><p>Feltevések: naponta kb. 2 liter, 80 éven át. A térfogatot váltsd m³-be, és vonj belőle köbgyököt. (A számellenőrző ezekkel a feltevésekkel számol.)</p></details>
+<details class="solution">
+<p>Feltevés: naponta kb. 2 liter folyadék (az ételek víztartalma nélkül), 80 éven át:</p>
+$$V \approx 2\liter\cdot 365\cdot 80 = 58\,400\liter \approx 5{,}8\cdot 10^{4}\liter.$$
+<p>Mivel $1\unit{m^3} = 10^{3}\liter$, ez $58\unit{m^3}$. A kocka éle:</p>
+$$a = \sqrt[3]{58\unit{m^3}} \approx 3{,}9\unit{m}.$$
+<p>(Ellenőrzés: $3{,}9^3 \approx 59$ ✓.) Egy kb. 4 m élű kocka – nagyjából egy szoba. Ha más feltevéssel élsz (pl. 1,5 liter naponta, 75 év), $\approx 4\cdot 10^{4}\liter$ és kb. 3,5 m jön ki: a nagyságrend ugyanaz.</p>
+</details>
+</div>
+
+<div class="exercise" data-difficulty="5" data-title="Hány hajszál van a fejeden?">
+<p>Becsüld meg, hány hajszál nő egy ember fején! Használd fel, hogy a fejbőr hajas része kb. egy 10 cm sugarú félgömb felszíne (a gömb felszíne $4\pi r^2$; a fej kerülete kb. 57 cm, ebből $r \approx 9$–$10\unit{cm}$), és hogy szoros közelről nézve a hajszálak kb. 0,7 mm-re nőnek egymástól (minden hajszálra kb. $0{,}7\unit{mm}\cdot 0{,}7\unit{mm} \approx 0{,}5\unit{mm^2}$ jut). Mekkora a hajszálak összhossza, ha átlagosan 15 cm hosszúak?</p>
+<div class="check" data-answer="1.26e5" data-tol="5%" data-label="N \approx" data-unit=""></div>
+<div class="check" data-answer="1.9e4" data-tol="5%" data-label="L \approx" data-unit="\mathrm{m}"></div>
+<details class="hint"><p>A félgömb felszíne $2\pi r^2$. Váltsd mm²-be: $1\unit{cm^2} = 10^{2}\unit{mm^2}$. A darabszám = terület / (egy hajszálra jutó terület).</p></details>
+<details class="solution">
+<p>A hajas fejbőr területe:</p>
+$$\begin{aligned} T = 2\pi r^2 &= 2\pi\cdot (10\unit{cm})^2 \approx 6{,}28\cdot 10^{2}\unit{cm^2} \\ &= 6{,}28\cdot 10^{4}\unit{mm^2}. \end{aligned}$$
+<p>Ha minden hajszálra $0{,}5\unit{mm^2}$ jut:</p>
+$$N \approx \frac{6{,}28\cdot 10^{4}\unit{mm^2}}{0{,}5\unit{mm^2}} \approx 1{,}26\cdot 10^{5}.$$
+<p>Tehát kb. $1{,}3\cdot 10^{5}$ hajszál van a fejen, vagyis $10^{5}$ nagyságrendű. (A valóságban 100–150 ezer – a becslés nagyon jó!)</p>
+<p>Az összhossz:</p>
+$$\begin{aligned} L &= 1{,}26\cdot 10^{5}\cdot 0{,}15\unit{m} \\ &\approx 1{,}9\cdot 10^{4}\unit{m} = 19\unit{km}. \end{aligned}$$
+<p>Ha minden hajszáladat egymás után fűznéd, kb. 20 km-es szálat kapnál!</p>
+</details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elektromos mező, feszültség, potenciál</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// normálalakú szám TeX-ben: sciTeX(2.7e-5, 1) → '2{,}7\cdot 10^{-5}'
+function sciTeX(x, d) {
+  if (x === 0) return '0';
+  let ex = Math.floor(Math.log10(Math.abs(x))), m = x / Math.pow(10, ex);
+  if (Math.abs(+m.toFixed(d)) >= 10) { ex += 1; m /= 10; }
+  if (ex >= 0 && ex <= 3) return Fig.hu(x, Math.max(0, d - ex));
+  return Fig.hu(m, d) + '\\cdot 10^{' + ex + '}';
+}
+// ponttöltések tere (síkbeli ábrákhoz, tetszőleges egységben): qs = [[x, y, Q], …]
+function fieldOf(qs) {
+  return (x, y) => qs.reduce((s, [a, b, Q]) => {
+    const dx = x - a, dy = y - b, r3 = Math.pow(dx * dx + dy * dy, 1.5) + 1e-9;
+    return [s[0] + Q * dx / r3, s[1] + Q * dy / r3];
+  }, [0, 0]);
+}
+</script>
+</head>
+<body data-lesson="L2-elek-02-elektromos-mezo-potencial">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Honnan tudja a töltés, hogy a másik ott van?</h2>
+<p>A <a href="L2-elek-01-coulomb-torveny.html">Coulomb-törvény</a> megmondja, mekkora erővel hat egymásra két töltés: $F = k\,\dfrac{Q_1 Q_2}{r^2}$. Arról azonban hallgat, <em>hogyan</em> jut el a hatás az egyik töltéstől a másikig a köztük lévő üres téren át. Ha a fésűt a hajadhoz dörzsölöd, a papírfecnik már centiméterekről felugranak hozzá – pedig semmi sem köti össze őket.</p>
+<p>A fizika válasza: a töltés megváltoztatja maga körül a teret. Körülötte <strong>elektromos mező</strong> jön létre, és minden más töltés ezzel a mezővel lép kölcsönhatásba, ott, ahol éppen van. Ebben a leckében megtanuljuk:</p>
+<ul>
+<li>hogyan jellemezzük a mezőt egy számmal és egy iránnyal: ez a <strong>térerősség</strong>;</li>
+<li>hogyan rajzoljuk le a mezőt <strong>erővonalakkal</strong>, és mi a <strong>homogén mező</strong>;</li>
+<li>mennyi <strong>munkát</strong> végez a mező egy töltésen – a nehézségi erő mintájára;</li>
+<li>mi pontosan a <strong>feszültség</strong> (az L1-ben csak „hajtásként” ismertük), mi a <strong>potenciál</strong>;</li>
+<li>mekkora sebességre gyorsul fel egy elektron, és mi az <strong>elektronvolt</strong>.</li>
+</ul>
+<div class="box note"><p><strong>Állandók a lecke számpéldáihoz:</strong> $k = 9\cdot 10^9\unit{N\cdot m^2/C^2}$, az elemi töltés $e = 1{,}6\cdot 10^{-19}\unit{C}$, az elektron tömege $m_\text{e} = 9{,}11\cdot 10^{-31}\unit{kg}$, a protoné $m_\text{p} = 1{,}67\cdot 10^{-27}\unit{kg}$, $g = 9{,}81\unit{m/s^2}$. Rövidítések: $1\unit{nC} = 10^{-9}\unit{C}$, $1\unit{\mu C} = 10^{-6}\unit{C}$.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az elektromos mező és a térerősség</h2>
+<h3>A mező mint közvetítő</h3>
+<p>Ismerős a helyzet a <a href="L2-csill-01-gravitacio-kepler.html">gravitációból</a>. A Föld körül bárhová teszünk egy $m$ tömegű testet, rá $m\cdot g$ nagyságú, a Föld középpontja felé mutató erő hat. A $g$ értéke a helytől függ ($g = \gamma M/r^2$), de a test tömegétől nem. A $g$ tehát a <em>helyet</em> jellemzi: megmondja, hogy ott 1 kg-ra mekkora erő jut ($\mathrm{N/kg}$). Ez a Föld <strong>gravitációs mezője</strong>.</p>
+<p>Az elektromos mező ugyanígy működik. A mezőt keltő töltést <strong>forrástöltésnek</strong> ($Q$) hívjuk. A mezőt úgy „tapogatjuk le”, hogy különböző pontokba egy kicsi <strong>próbatöltést</strong> ($q$) teszünk, és megmérjük a rá ható erőt.</p>
+<div class="box def" data-title="Próbatöltés">
+<p>A próbatöltés olyan kicsi (pontszerű és kis töltésű) test, amely nem zavarja meg a vizsgált mezőt: a forrástöltéseket nem mozdítja el, és nem rendezi át. Megállapodás szerint <strong>pozitív</strong>.</p>
+</div>
+<p>A kísérlet azt mutatja, hogy egy adott pontban a próbatöltésre ható erő egyenesen arányos a próbatöltéssel: kétszer akkora $q$-ra kétszer akkora erő hat. Az $F/q$ hányados tehát már nem függ a próbatöltéstől – csak a helytől. Ez a mező erősségének mértéke.</p>
+<div class="box def" data-title="Elektromos térerősség">
+<p>Az elektromos mező egy pontjában a <strong>térerősség</strong> az oda helyezett próbatöltésre ható erő és a próbatöltés hányadosa:</p>
+$$\vec E = \frac{\vec F}{q}.$$
+<p>A térerősség <strong>vektor</strong>: iránya a pozitív próbatöltésre ható erő iránya. Mértékegysége $\mathrm{N/C}$ (newton per coulomb).</p>
+</div>
+<p>Ha a térerősséget ismerjük, bármilyen töltésre ható erőt megkapunk: $\vec F = q\,\vec E$. Pozitív $q$-ra az erő $\vec E$ irányába mutat, negatív $q$-ra – például az elektronra – ellentétes irányba. A <a href="L2-mat-06-vektorok.html">skalárral szorzás</a> szabálya szerint a negatív szám megfordítja a vektort.</p>
+
+<figure class="fig" id="f-proba"><figcaption>1. ábra. A $Q = 40\unit{nC}$ forrástöltés mezőjébe, tőle $r$ távolságra $q$ próbatöltést teszünk. Állítsd a próbatöltést – negatívra és nullára is – és a távolságot! A $q$-ra ható erő (piros) változik a $q$-val, de az $\vec E = \vec F/q$ térerősség (lila) ugyanaz marad: csak a helytől függ. A térerősség akkor is megvan, ha a pontban nincs töltés.</figcaption></figure>
+<script>
+Fig.make('#f-proba', { x: [-0.3, 10.3], y: [-2.0, 1.8], width: 560,
+  params: { q: { min: -3, max: 3, value: 2, step: 1, label: 'q', unit: 'nC', format: v => Fig.huText(v, 0) },
+            r: { min: 20, max: 60, value: 30, step: 10, label: 'r', unit: 'cm' } } }, (f, p) => {
+  const x = 0.5 + p.r / 10, rm = p.r / 100, E = 360 / (rm * rm), F = Math.abs(p.q) * 1e-9 * E;
+  f.line([0.75, 0], [10.2, 0], { color: 'muted', width: 1, dash: '4 4', opacity: 0.5 });
+  f.charge([0.5, 0], '+', { label: 'Q', at: 'w' });
+  f.dim([0.5, -0.75], [x, -0.75], 'r = ' + p.r + '\\unit{cm}', { offset: 0, labelAt: 's' });
+  // a térerősség a P pontban (fölötte rajzolva)
+  f.line([x, 0.3], [x, 0.95], { color: 'purple', width: 1, dash: '3 3' });
+  f.arrow([x, 0.95], [x + E / 4500, 0.95], { color: 'purple', width: 3 });
+  f.text([x + E / 9000, 0.95], '\\vec E', { anchor: 'n', color: 'purple', offset: 6 });
+  if (p.q !== 0) {
+    const L = 1.3 * F / 2.7e-5, s = Math.sign(p.q);
+    f.arrow([x + s * 0.18, 0], [x + s * (0.18 + L), 0], { color: 'red', width: 3 });
+    f.text([x + s * (0.18 + L), 0], '\\vec F', { anchor: 'n', color: 'red', offset: 8 });
+    f.charge([x, 0], s > 0 ? '+' : '-', { r: f.u(8) });
+    f.text([x, 0], 'q', { anchor: 's', offset: 12 });
+    f.text([-0.1, -1.65], 'F = ' + sciTeX(F, 1) + '\\unit{N}', { anchor: 'e', color: 'red', size: 15 });
+    f.text([4.6, -1.65], 'E = \\dfrac{F}{\\abs{q}} = ' + Fig.hu(E, 0) + '\\unit{N/C}', { anchor: 'e', color: 'purple', size: 15 });
+  } else {
+    f.point([x, 0], { r: 4, color: 'muted', hollow: true });
+    f.text([-0.1, -1.65], '\\text{nincs töltés: nincs erő, de } E = ' + Fig.hu(E, 0) + '\\unit{N/C}', { anchor: 'e', color: 'purple', size: 15 });
+  }
+});
+</script>
+
+<div class="box example" data-title="Erő a mező egy pontjában">
+<p>Egy pontban a $q = +2\unit{nC}$ próbatöltésre $F = 8\cdot 10^{-6}\unit{N}$ erő hat kelet felé. a) Mekkora és milyen irányú ott a térerősség? b) Mekkora erő hat ugyanott egy $-5\unit{nC}$ töltésre, illetve egy elektronra?</p>
+<p><strong>Megoldás.</strong> a) A térerősség iránya a pozitív próbatöltésre ható erőé (kelet), nagysága</p>
+$$E = \frac{F}{q} = \frac{8\cdot 10^{-6}\unit{N}}{2\cdot 10^{-9}\unit{C}} = 4000\unit{N/C}.$$
+<p>b) $F = \abs{q}\,E = 5\cdot 10^{-9}\cdot 4000\unit{N} = 2\cdot 10^{-5}\unit{N}$, nyugat felé, mert a töltés negatív. Az elektronra $F = e\,E = 1{,}6\cdot 10^{-19}\cdot 4000\unit{N} = 6{,}4\cdot 10^{-16}\unit{N}$, szintén nyugat felé.</p>
+</div>
+<div class="box warn"><p><strong>Erő és térerősség nem ugyanaz.</strong> Az erő két test kölcsönhatását írja le, és függ attól, mekkora töltést teszünk a pontba. A térerősség a <em>mező</em> tulajdonsága egy adott pontban. Mértékegységük is más: $\mathrm{N}$, illetve $\mathrm{N/C}$. A térerősség jele $E$, ne keverd az energiával: az energiák jelénél nálunk mindig index áll ($E_\text{m}$, $E_\text{h}$).</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A ponttöltés tere</h2>
+<p>Legyen a forrás egy $Q$ ponttöltés, és tegyük a $q$ próbatöltést tőle $r$ távolságra. A Coulomb-törvény szerint $F = k\,Qq/r^2$. Osszunk $q$-val:</p>
+<div class="box law" data-title="A ponttöltés térerőssége">
+$$E = k\,\frac{Q}{r^2}$$
+<p>Az irány a töltést a ponttal összekötő egyenes mentén van: <strong>pozitív</strong> $Q$-nál a töltéstől <strong>kifelé</strong>, <strong>negatív</strong> $Q$-nál a töltés <strong>felé</strong> mutat.</p>
+</div>
+<p>A $q$ kiesett, ahogy vártuk. A térerősség a távolság négyzetével fordítottan arányos: kétszer messzebb negyedakkora, háromszor messzebb kilencedakkora (2. ábra). Pontosan így gyengül a gravitációs mező is a bolygók körül.</p>
+
+<figure class="fig" id="f-pontE"><figcaption>2. ábra. Pozitív ponttöltés térerőssége két távolságban. A belső körön ($r$) minden nyíl ugyanakkora, mert a mező minden irányban egyforma; a kétszer akkora sugarú körön ($2r$) a nyilak negyedakkorák.</figcaption></figure>
+<script>
+Fig.make('#f-pontE', { x: [-3.4, 3.4], y: [-2.9, 2.9], width: 400 }, f => {
+  const V = Fig.V;
+  f.circle([0, 0], 1, { color: 'muted', width: 1, dash: '4 4' });
+  f.circle([0, 0], 2, { color: 'muted', width: 1, dash: '4 4' });
+  for (let i = 0; i < 8; i++) {
+    const a = 45 * i, b = 45 * i + 22.5;
+    f.arrow(V.polar(1, a), V.polar(2, a), { color: 'purple', width: 2.6 });
+    f.arrow(V.polar(2, b), V.polar(2.25, b), { color: 'purple', width: 2.2, head: 8 });
+  }
+  f.charge([0, 0], '+', { label: 'Q', at: 'ne' });
+  f.text(V.polar(1.5, 0), 'E', { anchor: 'n', color: 'purple', offset: 6 });
+  f.text(V.polar(2.2, 22.5), 'E/4', { anchor: 'ne', color: 'purple', offset: 6 });
+  f.text(V.polar(1, 247.5), 'r', { anchor: 'sw', color: 'muted', offset: 3 });
+  f.text(V.polar(2, 258.75), '2r', { anchor: V.polar(1, 258.75), color: 'muted', offset: 3, bg: true });
+});
+</script>
+
+<div class="box example" data-title="A hidrogénatom">
+<p>A hidrogénatomban az elektron átlagosan $r = 5{,}3\cdot 10^{-11}\unit{m}$-re van a protontól. Mekkora ott a proton mezőjének térerőssége, és mekkora erő hat az elektronra?</p>
+<p><strong>Megoldás.</strong></p>
+$$\begin{aligned} E &amp;= k\,\frac{e}{r^2} = 9\cdot 10^9\cdot\frac{1{,}6\cdot 10^{-19}}{(5{,}3\cdot 10^{-11})^2}\unit{\frac{N}{C}}\\ &amp;\approx 5{,}1\cdot 10^{11}\unit{N/C},\\ F &amp;= e\,E \approx 8{,}2\cdot 10^{-8}\unit{N}. \end{aligned}$$
+<p>Az erő a proton felé mutat. A térerősség óriási: a levegőben már kb. $3\cdot 10^6\unit{N/C}$ is szikrát (átütést) okoz.</p>
+</div>
+
+<h3>Több töltés: a mezők összeadódnak</h3>
+<p>Ha több töltés kelti a mezőt, a próbatöltésre ható erő a töltések egyenkénti erőinek <strong>vektorösszege</strong> – ez a Coulomb-törvénynél megismert <strong>szuperpozíció elve</strong>. Mindkét oldalt $q$-val osztva: a térerősség is az egyes töltések térerősségeinek vektorösszege, $\vec E = \vec E_1 + \vec E_2 + \dots$</p>
+
+<div class="box example" data-title="Két ellentétes töltés tere">
+<p>Egy $+4\unit{nC}$ és egy $-4\unit{nC}$ töltés egymástól $6\unit{cm}$-re van. Mekkora és milyen irányú a térerősség abban a $P$ pontban, amely a két töltést összekötő szakasz felezőmerőlegesén, a szakasztól $4\unit{cm}$-re van?</p>
+<p><strong>Megoldás.</strong> $P$ mindkét töltéstől $r = \sqrt{3^2 + 4^2}\unit{cm} = 5\unit{cm}$-re van (3. ábra). Az egyes térerősségek nagysága egyenlő:</p>
+$$\begin{aligned} E_1 = E_2 &amp;= 9\cdot 10^9\cdot\frac{4\cdot 10^{-9}}{0{,}05^2}\unit{\frac{N}{C}}\\ &amp;= 14\,400\unit{N/C}. \end{aligned}$$
+<p>$\vec E_1$ a pozitív töltéstől elfelé, $\vec E_2$ a negatív töltés felé mutat. Bontsuk őket <a href="L2-mat-06-vektorok.html">komponensekre</a>! A szakasszal párhuzamos komponens mindkettőnél $E_1\cdot\frac35$ (a háromszög oldalainak aránya), és egy irányba mutat. A merőleges komponensek ($\pm E_1\cdot\frac45$) kiejtik egymást. Az eredő tehát a két töltést összekötő egyenessel párhuzamos, a pozitívtól a negatív töltés felé mutat:</p>
+$$\begin{aligned} E &amp;= 2\cdot 14\,400\unit{N/C}\cdot\tfrac35\\ &amp;= 17\,280\unit{N/C}\approx 1{,}7\cdot 10^4\unit{N/C}. \end{aligned}$$
+<figure class="fig" id="f-szuper"><figcaption>3. ábra. A két töltés térerősségének vektorösszege a $P$ pontban. A függőleges komponensek kiejtik egymást, az eredő $\vec E$ vízszintes.</figcaption></figure>
+<script>
+Fig.make('#f-szuper', { x: [-4.4, 5.6], y: [-1.0, 6.9], width: 440 }, f => {
+  const P = [0, 4], k = 2.5, e1 = [0.6 * k, 0.8 * k], e2 = [0.6 * k, -0.8 * k], V = Fig.V;
+  f.line([-3, 0], P, { color: 'muted', width: 1, dash: '4 4' });
+  f.line([3, 0], P, { color: 'muted', width: 1, dash: '4 4' });
+  f.line([-3, 0], [3, 0], { color: 'muted', width: 1, dash: '4 4' });
+  f.line([0, 0], P, { color: 'muted', width: 1, dash: '2 3' });
+  f.text([-1.5, 2], '5\\unit{cm}', { anchor: 'nw', color: 'muted', size: 13 });
+  f.text([-1.5, 0], '3\\unit{cm}', { anchor: 's', color: 'muted', size: 13 });
+  f.text([0, 1.4], '4\\unit{cm}', { anchor: 'e', color: 'muted', size: 13 });
+  f.line(V.add(P, e1), V.add(P, [3, 0]), { color: 'purple', width: 1, dash: '3 3' });
+  f.line(V.add(P, e2), V.add(P, [3, 0]), { color: 'purple', width: 1, dash: '3 3' });
+  f.arrow(P, V.add(P, e1), { color: 'red', width: 2.4 });
+  f.arrow(P, V.add(P, e2), { color: 'blue', width: 2.4 });
+  f.arrow(P, V.add(P, [3, 0]), { color: 'purple', width: 3.2 });
+  f.text(V.add(P, e1), '\\vec E_1', { anchor: 'n', color: 'red' });
+  f.text(V.add(P, e2), '\\vec E_2', { anchor: 's', color: 'blue' });
+  f.text(V.add(P, [3, 0]), '\\vec E', { anchor: 'e', color: 'purple' });
+  f.point(P, { r: 3.5 });
+  f.text(P, 'P', { anchor: 'nw', offset: 6 });
+  f.charge([-3, 0], '+', { label: '+4\\unit{nC}', at: 's' });
+  f.charge([3, 0], '-', { label: '-4\\unit{nC}', at: 's' });
+});
+</script>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Erővonalak</h2>
+<p>A térerősség minden pontban egy vektor – a mezőt tehát sok-sok nyíllal ábrázolhatnánk, mint a 2. ábrán. Szemléletesebb, ha a nyilakat folytonos vonalakká fűzzük össze. Ezek az <strong>erővonalak</strong>.</p>
+<div class="box def" data-title="Erővonal">
+<p>Az erővonal olyan irányított görbe, amelynek érintője minden pontban a térerősség irányába mutat. Megállapodás szerint az erővonalakat olyan sűrűn rajzoljuk, hogy ahol a térerősség nagyobb, ott sűrűbben haladjanak.</p>
+</div>
+<p>Az erővonalképek szabályai:</p>
+<ul>
+<li>Az erővonalak a <strong>pozitív töltéseken kezdődnek</strong> és a <strong>negatívokon végződnek</strong> (vagy a végtelenbe tartanak, illetve onnan jönnek).</li>
+<li>Két erővonal <strong>nem metszheti egymást</strong>: egy pontban a térerősségnek csak egy iránya lehet.</li>
+<li>A töltésből induló vonalak száma a töltéssel arányos: a $+2Q$-ból kétszer annyi vonal indul, mint a $+Q$-ból.</li>
+</ul>
+
+<figure class="fig" id="f-erovonal"><figcaption>4. ábra. Erővonalképek. Válts az esetek között: egyetlen pozitív, egyetlen negatív ponttöltés, dipólus (egyenlő nagyságú, ellentétes töltéspár), két egyenlő pozitív töltés, végül $+2Q$ és $-Q$. A két pozitív töltés között van egy pont, ahol a két mező kioltja egymást ($E = 0$). Az utolsó esetben a $+2Q$ vonalainak csak a fele jut el a $-Q$-ig, a többi a végtelenbe tart.</figcaption></figure>
+<script>
+Fig.make('#f-erovonal', { x: [-5, 5], y: [-3, 3], width: 560,
+  params: { n: { min: 1, max: 5, value: 3, step: 1, label: '\\text{eset}',
+    format: v => ['egy pozitív', 'egy negatív', 'dipólus', 'két pozitív', '+2Q és −Q'][v - 1] } } }, (f, p) => {
+  const cases = [[[0, 0, 1]], [[0, 0, -1]], [[-1.5, 0, 1], [1.5, 0, -1]], [[-1.5, 0, 1], [1.5, 0, 1]], [[-1.5, 0, 2], [1.5, 0, -1]]];
+  const qs = cases[p.n - 1], E = fieldOf(qs), N = 10;
+  const nearNeg = pt => qs.some(([a, b, Q]) => Q < 0 && Math.hypot(pt[0] - a, pt[1] - b) < 0.2);
+  qs.forEach(([a, b, Q]) => {
+    const n = N * Math.abs(Q);
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) * 2 * Math.PI / n, s = [a + 0.22 * Math.cos(t), b + 0.22 * Math.sin(t)];
+      if (Q > 0) f.fieldLine(E, s, { h: 0.03, stop: nearNeg, arrowAt: 0.35 });
+      else if (qs.every(c => c[2] < 0)) {       // csak negatív töltés: visszafelé követjük, a nyilat megfordítjuk
+        const pts = f.fieldLine(E, s, { h: 0.03, dir: -1, arrow: false });
+        const k = Math.floor(pts.length * 0.3);
+        f.arrow(pts[k + 4], pts[k], { color: 'blue', width: 1.5, head: 8 });
+      }
+    }
+  });
+  if (p.n === 4) { f.point([0, 0], { r: 3.5, color: 'fg' }); f.text([0, 0], 'E = 0', { anchor: 'n', offset: 8, bg: true, size: 14 }); }
+  qs.forEach(([a, b, Q]) => {
+    f.charge([a, b], Q > 0 ? '+' : '-');
+    f.text([a, b], (Q > 0 ? '+' : '-') + (Math.abs(Q) === 2 ? '2' : '') + 'Q', { anchor: a < 0 ? 'nw' : 'ne', offset: 14, bg: true });
+  });
+});
+</script>
+
+<div class="box warn"><p><strong>Az erővonal nem pálya, és nem „létező szál”.</strong> Egy elengedett töltött porszem nem feltétlenül az erővonalon mozog: az erővonal a <em>gyorsulás</em> irányát mutatja, nem a sebességét (gondolj a <a href="L2-mech-04-hajitasok.html">hajításra</a>: a nehézségi erő lefelé mutat, a kő mégis parabolán repül). A mező az erővonalak között is megvan – a vonalak csak egy rajzolási módszer.</p></div>
+
+<h3>Homogén mező</h3>
+<p>Ha két nagy, párhuzamos fémlemezt ellentétes töltéssel töltünk fel, a lemezek között – a szélektől távol – az erővonalak párhuzamosak és egyenlő közűek (5. ábra). Az ilyen mező minden pontjában ugyanakkora és ugyanolyan irányú a térerősség.</p>
+<div class="box def" data-title="Homogén mező">
+<p>Homogén az a mező, amelyben a térerősség minden pontban ugyanakkora és ugyanolyan irányú. Erővonalai párhuzamos, egyenlő távolságú egyenesek.</p>
+</div>
+<p>Hogy a két lemez között miért egyforma a térerősség a lemezekhez közel és a középen is, azt a <a href="L2-elek-03-kondenzator.html">kondenzátorról szóló leckében</a> látjuk majd; most a mérési tapasztalatot fogadjuk el. A homogén mező a nehézségi mező párja: a Föld felszínének közelében, kis területen a $\vec g$ is mindenütt ugyanaz.</p>
+
+<figure class="fig" id="f-lemez"><figcaption>5. ábra. Két párhuzamos, ellentétes töltésű lemez erővonalai (számítógéppel számolt kép). Középen a mező homogén; a lemezek szélénél az erővonalak kihajlanak, ott a mező már nem homogén.</figcaption></figure>
+<script>
+Fig.make('#f-lemez', { x: [-4.6, 4.6], y: [-3.0, 3.0], width: 480 }, f => {
+  // a lemezeket sok párhuzamos „töltött szál” modellezi (síkban: E ~ 1/r)
+  const src = [];
+  for (let i = 0; i <= 40; i++) { const y = -2 + 4 * i / 40; src.push([-1.2, y, 1], [1.2, y, -1]); }
+  const E = (x, y) => src.reduce((s, [a, b, Q]) => { const dx = x - a, dy = y - b, r2 = dx * dx + dy * dy + 1e-6; return [s[0] + Q * dx / r2, s[1] + Q * dy / r2]; }, [0, 0]);
+  const atNeg = pt => pt[0] > 1.15 && pt[0] < 1.45 && Math.abs(pt[1]) < 2.08;
+  for (let i = 0; i < 9; i++) f.fieldLine(E, [-1.08, -1.8 + 0.45 * i], { h: 0.02, stop: atNeg, arrowAt: 0.5 });
+  [[-1.45, 1.6], [-1.45, -1.6], [-1.3, 2.12], [-1.3, -2.12]].forEach(s => f.fieldLine(E, s, { h: 0.02, stop: atNeg, arrowAt: 0.3, width: 1.2 }));
+  f.rect([-1.42, -2], 0.3, 4, { fill: 'red', fillOpacity: 0.25, color: 'red', width: 1.5 });
+  f.rect([1.12, -2], 0.3, 4, { fill: 'blue', fillOpacity: 0.25, color: 'blue', width: 1.5 });
+  for (let i = 0; i < 5; i++) { f.text([-1.27, -1.6 + 0.8 * i], '+', { color: 'red', size: 14 }); f.text([1.27, -1.6 + 0.8 * i], '-', { color: 'blue', size: 14 }); }
+});
+</script>
+
+<div class="box experiment" data-title="Erővonalak láthatóvá tétele">
+<p>Egy lapos üvegtálba ricinusolajat öntünk, és búzadarát szórunk bele. Két fémelektródot merítünk az olajba, és nagyfeszültségű forrásra (iskolai szalaggenerátorra vagy induktorra) kötjük őket. A daraszemek megosztás révén kis „dipólusokká” válnak, és láncokba rendeződnek az erővonalak mentén. Két pontszerű elektróddal a dipólus képe, két párhuzamos lemezzel a homogén mező rajzolódik ki. (A kísérletet a tanár végzi: a nagyfeszültség veszélyes.)</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Munka a homogén mezőben</h2>
+<h3>Ugyanaz, mint a nehézségi erő munkája</h3>
+<p>Tegyünk egy $q$ pozitív töltést $E$ térerősségű homogén mezőbe! A rá ható $F = qE$ erő mindenütt ugyanaz – pontosan úgy, mint a nehézségi erő, amely a Föld felszíne közelében mindenütt $mg$. Ha a töltés az erővonal irányában $d$ utat tesz meg, a mező munkája (az erő és az elmozdulás egyirányú):</p>
+$$W = F\cdot d = q\,E\,d .$$
+<p>Ha a töltés ferdén mozdul el, az <a href="L2-mech-11-munka-energia.html">állandó erő munkája</a> $W = F\,s\cos\alpha$, és $s\cos\alpha$ éppen az elmozdulás erővonal irányú vetülete. Az erővonalakra merőleges elmozdulásnál a mező nem végez munkát. Ugyanaz a lépcsős gondolatmenet működik, mint a nehézségi erőnél: bármilyen görbe utat felbonthatunk erővonal irányú és arra merőleges kis lépésekre, és csak az előbbiek számítanak.</p>
+<div class="box law" data-title="A homogén mező munkája">
+<p>Ha a $q$ töltés az $E$ térerősségű homogén mezőben az $A$ pontból a $B$ pontba jut, a mező munkája</p>
+$$W_{AB} = q\,E\,d,$$
+<p>ahol $d$ az elmozdulás erővonal irányú vetülete (az erővonalak irányában pozitív, ellenkező irányban negatív). A munka <strong>nem függ az úttól</strong>, csak a két ponttól.</p>
+</div>
+
+<figure class="fig" id="f-munka"><figcaption>6. ábra. Homogén mező két vízszintes lemez között ($E = 1000\unit{N/C}$, lefelé, mint a nehézségi mező). A $q = 1\unit{\mu C}$ töltés az $A$ pontból a $B$-be jut (türkiz). Az utat felbonthatjuk vízszintes (zöld: itt nincs munka) és függőleges (narancs: $d$) szakaszra. Mozgasd a $B$ pontot! Ha $B$ magasabban van, mint $A$, a mező munkája negatív.</figcaption></figure>
+<script>
+Fig.make('#f-munka', { x: [-5.6, 6.2], y: [-4.1, 4.9], width: 520,
+  params: { bx: { min: -1, max: 4.5, value: 3, step: 0.5, label: 'x_B', unit: 'cm', format: v => Fig.huText(v, 1) },
+            by: { min: -2.5, max: 2.5, value: -1.5, step: 0.5, label: 'y_B', unit: 'cm', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const A = [-3, 1], B = [p.bx, p.by], C = [p.bx, A[1]], d = A[1] - B[1];
+  for (let x = -4.5; x <= 4.6; x += 1) f.arrow([x, 2.95], [x, -2.95], { color: 'blue', width: 1, opacity: 0.3, head: 7 });
+  f.rect([-5, 3], 10, 0.3, { fill: 'red', fillOpacity: 0.25, color: 'red', width: 1.5 });
+  f.rect([-5, -3.3], 10, 0.3, { fill: 'blue', fillOpacity: 0.25, color: 'blue', width: 1.5 });
+  for (let x = -4, i = 0; i < 6; x += 1.6, i++) { f.text([x, 3.3], '+', { anchor: 'n', color: 'red', size: 14, offset: 3 }); f.text([x, -3.3], '-', { anchor: 's', color: 'blue', size: 14, offset: 3 }); }
+  f.arrow([5.6, 1.6], [5.6, -0.6], { color: 'purple', width: 3 });
+  f.text([5.6, 0.5], '\\vec E', { anchor: 'w', color: 'purple', offset: 8, bg: true });
+  if (Math.abs(p.bx - A[0]) > 0.01) f.line(A, C, { color: 'green', width: 2.4, dash: '6 4' });
+  if (Math.abs(d) > 0.01) f.line(C, B, { color: 'orange', width: 2.4, dash: '6 4' });
+  f.arrow(A, B, { color: 'teal', width: 2.6 });
+  if (Math.abs(d) > 0.01) f.text([C[0], (C[1] + B[1]) / 2], 'd', { anchor: 'e', color: 'orange', offset: 6, bg: true });
+  f.charge(A, '+', { r: f.u(8) });
+  f.text(A, 'A', { anchor: 'nw', offset: 9, bg: true });
+  f.point(B, { r: 4, color: 'teal' });
+  f.text(B, 'B', { anchor: d >= 0 ? 'se' : 'ne', offset: 6, bg: true });
+  const W = 10 * d;
+  f.text([-5.4, 4.5], 'd = ' + Fig.hu(d, 1) + '\\unit{cm}', { anchor: 'e', color: 'orange', size: 15 });
+  f.text([-1.4, 4.5], 'W = qEd = ' + Fig.hu(W, 0) + '\\unit{\\mu J}', { anchor: 'e', color: 'teal', size: 15 });
+});
+</script>
+
+<table>
+<tr><th>Nehézségi mező</th><th>Homogén elektromos mező</th></tr>
+<tr><td>tömeg $m$</td><td>töltés $q$</td></tr>
+<tr><td>$\vec g$ (N/kg), lefelé</td><td>$\vec E$ (N/C), az erővonalak irányában</td></tr>
+<tr><td>erő $m\,\vec g$</td><td>erő $q\,\vec E$</td></tr>
+<tr><td>munka $m\,g\,h$</td><td>munka $q\,E\,d$</td></tr>
+<tr><td>a tömeg mindig pozitív</td><td>a töltés negatív is lehet: akkor az erő és a munka előjelet vált</td></tr>
+</table>
+
+<div class="box example" data-title="Három út a mezőben">
+<p>Egy $q = 2\unit{\mu C}$ töltés $E = 5000\unit{N/C}$ térerősségű homogén mezőben mozog. Mennyi munkát végez a mező, ha a töltés a) $4\unit{cm}$-t halad az erővonalak irányában; b) $3\unit{cm}$-t az erővonalakra merőlegesen; c) $5\unit{cm}$-t ferdén, úgy, hogy közben $3\unit{cm}$-rel jut előre az erővonalak irányában? d) Mennyi a munka az a) esetben egy elektronon?</p>
+<p><strong>Megoldás.</strong></p>
+$$\begin{aligned} \text{a)}\ W &amp;= qEd = 2\cdot 10^{-6}\cdot 5000\cdot 0{,}04\unit{J}\\ &amp;= 4\cdot 10^{-4}\unit{J},\\ \text{b)}\ W &amp;= 0,\\ \text{c)}\ W &amp;= 2\cdot 10^{-6}\cdot 5000\cdot 0{,}03\unit{J}\\ &amp;= 3\cdot 10^{-4}\unit{J}. \end{aligned}$$
+<p>A c) esetben az út hossza ($5\unit{cm}$) közömbös, csak a $3\unit{cm}$-es vetület számít. d) Az elektron töltése $-e$, így</p>
+$$\begin{aligned} W &amp;= -e\,E\,d = -1{,}6\cdot 10^{-19}\cdot 5000\cdot 0{,}04\unit{J}\\ &amp;= -3{,}2\cdot 10^{-17}\unit{J}. \end{aligned}$$
+<p>A mező az elektront az erővonalakkal szemben húzza – ha mégis az erővonalak irányában halad, a mező fékezi.</p>
+</div>
+<p>Az útfüggetlenség nemcsak a homogén mezőre igaz: bármilyen nyugvó töltések elektromos mezőjében a mező munkája csak a kezdő- és a végponttól függ. Ezt itt bizonyítás nélkül elfogadjuk. Ennek köszönhető, hogy – mint a gravitációnál – helyzeti energiát, és vele potenciált lehet bevezetni.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Feszültség és potenciál</h2>
+<h3>A feszültség: munka egységnyi töltésre</h3>
+<p>Az előző példában a $2\unit{\mu C}$-os töltésen $4\cdot 10^{-4}\unit{J}$ munkát végzett a mező. Kétszer akkora töltésen kétszer annyit végezne: a munka arányos a töltéssel ($W = qEd$). A $W/q$ hányados ezért már csak a mezőtől és a két ponttól függ: ez lesz a két pont közötti feszültség.</p>
+<div class="box def" data-title="Feszültség">
+<p>Az elektromos mező $A$ és $B$ pontja közötti <strong>feszültség</strong> a mező által a $q$ töltésen végzett munka és a töltés hányadosa, miközben a töltés $A$-ból $B$-be jut:</p>
+$$U_{AB} = \frac{W_{AB}}{q}.$$
+<p>Mértékegysége a <strong>volt</strong>: $1\unit{V} = 1\unit{J/C}$.</p>
+</div>
+<p>Az <a href="../L1/L1-elek-02-aramkor-aram-feszultseg.html">L1-ben</a> a feszültséget az áramforrás „hajtóerejeként” ismertük meg, és kitekintésként már ott szerepelt, hogy $1{,}5\unit{V}$-nál minden coulomb töltés $1{,}5\unit{J}$ energiát visz. Most ez a pontos definíció. Az új: (1) a feszültség nemcsak áramkörben, hanem a mező bármely két pontja között értelmezett; (2) <strong>előjele</strong> van: $U_{BA} = -U_{AB}$. Ha a feszültség ismert, a munka: $W_{AB} = q\,U_{AB}$. Erre épült az <a href="../L1/L1-elek-04-elektromos-munka-teljesitmeny.html">elektromos munka</a> $W = U\cdot I\cdot t$ képlete is: $t$ idő alatt $Q = I\cdot t$ töltés halad át a fogyasztón.</p>
+
+<h3>Homogén mezőben: $U = E\cdot d$</h3>
+<p>Homogén mezőben $W = qEd$, ezért</p>
+<div class="box law" data-title="Feszültség homogén mezőben">
+$$U = E\cdot d, \qquad E = \frac{U}{d},$$
+<p>ahol $d$ a két pont távolsága az erővonalak mentén mérve.</p>
+</div>
+<p>Ebből a térerősség új mértékegysége is következik: $1\unit{V/m} = 1\unit{\frac{J}{C\cdot m}} = 1\unit{\frac{N\cdot m}{C\cdot m}} = 1\unit{N/C}$. A gyakorlatban a $\mathrm{V/m}$-t használjuk. Ha egy $12\unit{V}$-os akkumulátort két, egymástól $4\unit{mm}$-re lévő lemezre kötünk, köztük $E = 12\unit{V}/0{,}004\unit{m} = 3000\unit{V/m}$.</p>
+
+<h3>A potenciál</h3>
+<p>A térképen a magasságot nem két pont között adjuk meg, hanem egy közös nullszinthez – a tengerszinthez – képest. A két hely magasságkülönbsége a két magasság különbsége. Az elektromos mezőben ugyanezt tesszük.</p>
+<div class="box def" data-title="Potenciál">
+<p>Válasszunk egy $O$ <strong>nullpontot</strong>. A mező egy $A$ pontjának <strong>potenciálja</strong> az $A$ és az $O$ pont közötti feszültség: $\varphi_A = U_{AO}$. Mértékegysége a volt. Két pont közötti feszültség a potenciáljuk különbsége:</p>
+$$U_{AB} = \varphi_A - \varphi_B .$$
+</div>
+<p>A potenciál jele $\varphi$ („fí”); egyes könyvekben $V$ vagy $U$. A nullpont választása szabad – a gyakorlatban a földet vagy egy nagyon távoli pontot választunk –, a feszültségek nem függnek tőle. A $q$ töltés <strong>elektromos helyzeti energiája</strong> az $A$ pontban $E_\text{h} = q\,\varphi_A$, és a mező munkája a helyzeti energia csökkenése: $W_{AB} = q\varphi_A - q\varphi_B$, pont úgy, mint a <a href="L2-mech-11-munka-energia.html">nehézségi erőnél</a> ($W_g = -\Delta E_\text{h}$).</p>
+<p>Homogén mezőben az erővonalak mentén haladva minden méteren $E$ voltot csökken a potenciál: <strong>a térerősség a csökkenő potenciál felé mutat</strong>, mint a lejtőn lefelé mutató nehézségi erő. A pozitív töltés a mezőben a kisebb potenciál felé „gurul”, a negatív – például az elektron – a nagyobb felé.</p>
+
+<h3>Ekvipotenciális felületek</h3>
+<div class="box def" data-title="Ekvipotenciális felület">
+<p>Az azonos potenciálú pontok alkotta felület az <strong>ekvipotenciális felület</strong> (síkbeli rajzon: ekvipotenciális vonal). Rajta mozgatva a töltést a mező nem végez munkát, ezért az ekvipotenciális felület minden pontjában <strong>merőleges az erővonalakra</strong>.</p>
+</div>
+<p>Homogén mezőben az ekvipotenciális felületek a lemezekkel párhuzamos síkok (7–8. ábra). Ha egyenlő, például $5\unit{V}$-os potenciállépcsőket rajzolunk, a síkok egyenlő közűek.</p>
+
+<figure class="fig" id="f-ekvi"><figcaption>7. ábra. Két párhuzamos lemez között $U$ feszültség van, a negatív lemez potenciálja $0\unit{V}$ (földelt). Az erővonalak (kék) mellett az ekvipotenciális síkok metszete (zöld szaggatott) látszik, a lemeztávolság negyedenként, a potenciálértékekkel. Állítsd a feszültséget és a lemeztávolságot! A csúszkák a 8. ábrát is vezérlik.</figcaption></figure>
+<script>
+Fig.make('#f-ekvi', { x: [-1.9, 7.9], y: [-2.9, 3.3], width: 520, share: 'ekvi',
+  params: { U: { min: 20, max: 120, value: 60, step: 20, label: 'U', unit: 'V' },
+            d: { min: 2, max: 6, value: 3, step: 1, label: 'd', unit: 'cm' } } }, (f, p) => {
+  const d = p.d, U = p.U;
+  for (let y = -1.5; y <= 1.6; y += 1) f.arrow([0, y], [d, y], { color: 'blue', width: 1.4, head: 8 });
+  for (let i = 1; i <= 3; i++) f.line([i * d / 4, -2], [i * d / 4, 2], { color: 'green', width: 1.6, dash: '6 4' });
+  f.rect([-0.25, -2], 0.25, 4, { fill: 'red', fillOpacity: 0.25, color: 'red', width: 1.5 });
+  f.rect([d, -2], 0.25, 4, { fill: 'blue', fillOpacity: 0.25, color: 'blue', width: 1.5 });
+  for (let i = 0; i <= 4; i++) {
+    const x = i === 0 ? -0.125 : i === 4 ? d + 0.125 : i * d / 4;
+    f.text([x, i % 2 ? -2 : 2], Fig.hu(U * (1 - i / 4), 0) + '\\unit{V}', { anchor: i % 2 ? 's' : 'n', color: i === 0 ? 'red' : i === 4 ? 'blue' : 'green', size: 13, offset: 5 });
+  }
+  f.text([-1.7, 3.0], 'E = \\dfrac{U}{d} = ' + Fig.hu(U / (d / 100), 0) + '\\unit{V/m}', { anchor: 'e', color: 'purple', size: 15 });
+});
+</script>
+<figure class="fig" id="f-potgraf"><figcaption>8. ábra. Ugyanennek a mezőnek a potenciálja a pozitív lemeztől mért $x$ távolság függvényében. A grafikon egyenes: a potenciál egyenletesen csökken, a meredekség nagysága a térerősség, $E = U/d$. A pontok a 7. ábra ekvipotenciális síkjai.</figcaption></figure>
+<script>
+Fig.make('#f-potgraf', { x: [-1.5, 8.3], y: [-1.1, 7.7], width: 480, height: 300, share: 'ekvi' }, (f, p) => {
+  const d = p.d, U = p.U / 20;                     // 1 ábraegység = 20 V
+  f.axes({ xticks: 1, yscale: 20, yticks: 20, grid: true, xrange: [0, 7.2], yrange: [0, 6.9], xlabel: 'x\\,(\\mathrm{cm})', xlabelAt: 'end', ylabel: '\\varphi\\,(\\mathrm{V})', ylabelAt: 'end' });
+  f.line([0, U], [d, 0], { color: 'red', width: 2.6 });
+  for (let i = 0; i <= 4; i++) f.point([i * d / 4, U * (1 - i / 4)], { r: 4, color: 'green' });
+  f.text([d / 2, U / 2], '\\text{meredekség: } {-}E', { anchor: 'ne', color: 'purple', size: 14, offset: 8, bg: true });
+});
+</script>
+
+<div class="box example" data-title="Potenciál a lemezek között">
+<p>Két párhuzamos lemez egymástól $6\unit{cm}$-re van. A negatív lemez földelt ($\varphi = 0$), a pozitív lemez potenciálja $300\unit{V}$. Az $A$ pont $1\unit{cm}$-re, a $B$ pont $4\unit{cm}$-re van a pozitív lemeztől. a) Mekkora a térerősség? b) Mekkora $\varphi_A$, $\varphi_B$ és $U_{AB}$? c) Mennyi munkát végez a mező, miközben egy $2\unit{\mu C}$-os töltés $A$-ból $B$-be jut?</p>
+<p><strong>Megoldás.</strong> a) $E = U/d = 300\unit{V}/0{,}06\unit{m} = 5000\unit{V/m}$. b) A pozitív lemeztől indulva centiméterenként $50\unit{V}$-ot csökken a potenciál:</p>
+$$\begin{aligned} \varphi_A &amp;= 300\unit{V} - 50\unit{V} = 250\unit{V},\\ \varphi_B &amp;= 300\unit{V} - 200\unit{V} = 100\unit{V}, \end{aligned}$$
+<p>így $U_{AB} = \varphi_A - \varphi_B = 150\unit{V}$. c) $W_{AB} = q\,U_{AB} = 2\cdot 10^{-6}\unit{C}\cdot 150\unit{V} = 3\cdot 10^{-4}\unit{J}$. Ugyanezt kaptuk a „Három út” példában a $3\unit{cm}$-es elmozdulásra – a két feladat ugyanaz a helyzet, csak most potenciálokkal számoltunk.</p>
+</div>
+
+<h3>A térkép szintvonalai</h3>
+<p>A turistatérkép <strong>szintvonalai</strong> az azonos magasságú pontokat kötik össze – ezek a domborzat „ekvipotenciális vonalai”. A térképolvasás szabályai szóról szóra átvihetők a mezőre (9. ábra):</p>
+<table>
+<tr><th>Térkép</th><th>Elektromos mező</th></tr>
+<tr><td>szintvonal (azonos magasság)</td><td>ekvipotenciális vonal (azonos potenciál)</td></tr>
+<tr><td>a lezúduló víz útja merőleges a szintvonalakra</td><td>az erővonal merőleges az ekvipotenciális vonalakra</td></tr>
+<tr><td>sűrű szintvonalak: meredek lejtő</td><td>sűrű ekvipotenciális vonalak: erős mező</td></tr>
+<tr><td>szintvonal mentén sétálva nem megyünk se fel, se le</td><td>ekvipotenciális vonal mentén a mező nem végez munkát</td></tr>
+</table>
+<figure class="fig" id="f-terkep"><figcaption>9. ábra. Egy domb szintvonalas térképe, $100\unit{m}$-es szintközzel. Jobb oldalon a szintvonalak sűrűek: ott meredek a domboldal. A lefolyó víz útja (kék nyilak) merőlegesen metszi a szintvonalakat.</figcaption></figure>
+<script>
+Fig.make('#f-terkep', { x: [-6.0, 3.4], y: [-3.6, 3.6], width: 470 }, f => {
+  for (let i = 1; i <= 5; i++) f.circle([-0.3 * i, 0], 0.65 * i, { color: 'brown', width: 1.6 });
+  for (let i = 1; i <= 5; i++) f.text([-0.95 * i, 0], (600 - 100 * i) + '\\unit{m}', { color: 'brown', size: 12, bg: true });
+  f.point([-0.1, 0], { r: 3.5, color: 'brown' });
+  f.text([-0.1, 0], '\\text{csúcs}', { anchor: 's', color: 'brown', size: 13, offset: 5, bg: true });
+  // lefolyás: a körök sugárirányában (közelítőleg merőleges a szintvonalakra)
+  f.arrow([0.05, 0.15], [1.95, 0.85], { color: 'blue', width: 2.2 });
+  f.arrow([-0.3, 0.2], [-3.0, 2.4], { color: 'blue', width: 2.2 });
+  f.text([2.1, -0.6], '\\text{meredek}', { anchor: 'e', size: 13 });
+  f.text([-4.9, -2.3], '\\text{lankás}', { anchor: 'c', size: 13 });
+});
+</script>
+
+<p>Egy ponttöltés ekvipotenciális felületei a töltés körüli <strong>koncentrikus gömbök</strong> – a szimmetria miatt, és mert merőlegesek a sugárirányú erővonalakra. Egyenlő potenciállépcsőkhöz tartozó gömbök a töltés felé sűrűsödnek, mert ott erősebb a mező: kis távolságon is nagy a feszültség. A dipólus ekvipotenciális vonalait a 10. ábra mutatja: olyan, mint egy domb (a pozitív töltés) és egy gödör (a negatív töltés) térképe.</p>
+<figure class="fig" id="f-dipol"><figcaption>10. ábra. Dipólus erővonalai (kék) és ekvipotenciális vonalai (zöld szaggatott). A két jelrendszer mindenütt merőlegesen metszi egymást. A felezőmerőleges is ekvipotenciális: rajta az erővonalak merőlegesen haladnak át, ezért mentén a mező nem végez munkát – ha a nagyon távoli pontok potenciálját vesszük nullának, a felezőmerőleges potenciálja $0$, a pozitív töltés körül pozitív, a negatív körül negatív.</figcaption></figure>
+<script>
+Fig.make('#f-dipol', { x: [-5, 5], y: [-3, 3], width: 560 }, f => {
+  const qs = [[-1.5, 0, 1], [1.5, 0, -1]], E = fieldOf(qs), V = Fig.V;
+  const Eperp = (x, y) => { const e = E(x, y); return [-e[1], e[0]]; };
+  const nearNeg = p => Math.hypot(p[0] - 1.5, p[1]) < 0.2;
+  for (let i = 0; i < 12; i++) {
+    const t = (i + 0.5) * Math.PI / 6;
+    f.fieldLine(E, [-1.5 + 0.22 * Math.cos(t), 0.22 * Math.sin(t)], { h: 0.03, stop: nearNeg, width: 1.3 });
+  }
+  const equi = s => {
+    let n = 0;
+    const pts = f.fieldLine(Eperp, s, { h: 0.02, arrow: false, color: 'green', width: 1.4, dash: '5 4', steps: 3000,
+      stop: p => ++n > 40 && Math.hypot(p[0] - s[0], p[1] - s[1]) < 0.04 });
+    const last = pts[pts.length - 1];
+    if (Math.hypot(last[0] - s[0], last[1] - s[1]) > 0.05) f.fieldLine(Eperp, s, { h: 0.02, dir: -1, arrow: false, color: 'green', width: 1.4, dash: '5 4', steps: 3000 });
+  };
+  [0.32, 0.65, 1.0, 1.3].forEach(o => { equi([-1.5 + o, 0]); equi([1.5 - o, 0]); });
+  f.line([0, -3], [0, 3], { color: 'green', width: 1.4, dash: '5 4' });
+  f.text([0, 2.55], '\\varphi = 0', { anchor: 'e', color: 'green', size: 14, offset: 6, bg: true });
+  f.text([-4.7, 2.55], '\\varphi \\gt 0', { anchor: 'e', color: 'red', size: 14, bg: true });
+  f.text([4.7, 2.55], '\\varphi \\lt 0', { anchor: 'w', color: 'blue', size: 14, bg: true });
+  f.charge([-1.5, 0], '+'); f.charge([1.5, 0], '-');
+});
+</script>
+
+<div class="box warn" data-title="Gyakori hibák">
+<ul>
+<li><strong>A potenciál nem a térerősség.</strong> Ahol a potenciál nulla, ott a térerősség nem feltétlenül nulla: a dipólus felezőmerőlegesén $\varphi = 0$, mégis erős a mező (lásd a 3. ábrát). A térerősség a potenciál <em>változásának gyorsaságán</em> múlik – a térképen sem a magasság, hanem a szintvonalak sűrűsége mutatja a meredekséget.</li>
+<li><strong>A feszültség két pont között van.</strong> Egyetlen pont „feszültsége” értelmetlen; egy pont potenciálja is csak egy rögzített nullponthoz képest értelmes.</li>
+<li><strong>Az előjel.</strong> $U_{AB} = \varphi_A - \varphi_B$, és $W_{AB} = q\,U_{AB}$. Elektronnál $q = -e$, így a nagyobb potenciálú hely felé haladva a mező munkája pozitív.</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A gyorsított elektron és az elektronvolt</h2>
+<h3>Mekkora sebességre gyorsul fel?</h3>
+<p>A régi televízió képcsövében, az oszcilloszkópban és a röntgencsőben az <strong>elektronágyú</strong> gyorsítja az elektronokat. Az izzított fémből (katód) kilépő elektronok szinte nulla sebességgel indulnak, és a katód és a vele szemben álló, lyukas anód között $U$ feszültség gyorsítja őket (11. ábra). A katód a negatív, az anód a pozitív pólushoz kapcsolódik, így az elektronok a nagyobb potenciál felé repülnek: a mező munkája pozitív, $W = e\,U$. A <a href="L2-mech-11-munka-energia.html">munkatétel</a> szerint ez a mozgási energiát növeli:</p>
+$$e\,U = \tfrac12 m_\text{e}\,v^2 \quad\Rightarrow\quad v = \sqrt{\frac{2\,e\,U}{m_\text{e}}}.$$
+<p>A sebesség a feszültség <strong>négyzetgyökével</strong> arányos: négyszer akkora feszültség kétszer akkora sebességet ad. A kifejezés nem függ attól, milyen messze van egymástól a katód és az anód, és attól sem, hogy a mező homogén-e: csak a feszültség számít.</p>
+
+<figure class="fig" id="f-agyu"><figcaption>11. ábra. Elektronágyú (vázlat). A katód (K) és az anód (A) között $U$ gyorsítófeszültség van; az elektronok (kék) egyre gyorsabban haladnak, majd az anód nyílásán kirepülnek. Állítsd a feszültséget, és figyeld a kilépő elektron sebességét!</figcaption></figure>
+<script>
+Fig.make('#f-agyu', { x: [-0.9, 10.9], y: [-2.1, 3.3], width: 540,
+  params: { U: { min: 100, max: 2500, value: 1000, step: 100, label: 'U', unit: 'V' } } }, (f, p) => {
+  const v = Math.sqrt(2 * 1.6e-19 * p.U / 9.11e-31), L = 4.6 * v / 2.97e7;
+  f.rect([0.5, 0.5], 0.25, 2, { fill: 'gray', fillOpacity: 0.5, width: 1.5 });
+  f.rect([4.5, 0.5], 0.25, 0.8, { fill: 'gray', fillOpacity: 0.5, width: 1.5 });
+  f.rect([4.5, 1.7], 0.25, 0.8, { fill: 'gray', fillOpacity: 0.5, width: 1.5 });
+  f.text([0.62, 2.5], '\\text{K}', { anchor: 'n' }); f.text([4.62, 2.5], '\\text{A}', { anchor: 'n' });
+  f.text([0.62, 0.5], '-', { anchor: 'sw', color: 'blue', size: 15 }); f.text([4.62, 0.5], '+', { anchor: 'se', color: 'red', size: 15 });
+  f.arrow([3.9, 0.85], [1.4, 0.85], { color: 'purple', width: 2 });
+  f.text([2.65, 0.85], '\\vec E', { anchor: 's', color: 'purple', offset: 5 });
+  for (let i = 1; i <= 5; i++) { const t = 0.19 * i; f.charge([0.95 + 3.35 * t * t, 1.5], '-', { r: f.u(6) }); }
+  f.charge([5.0, 1.5], '-', { r: f.u(6) });
+  f.arrow([5.2, 1.5], [5.2 + L, 1.5], { color: 'blue', width: 2.8 });
+  f.text([5.2 + L, 1.5], '\\vec v', { anchor: 'ne', color: 'blue', offset: 4 });
+  f.wire([[0.62, 0.5], [0.62, -1.1], [1.8, -1.1]]);
+  f.battery([3.4, -1.1], [1.8, -1.1], { label: 'U', labelAt: 's' });
+  f.wire([[3.4, -1.1], [4.62, -1.1], [4.62, 0.5]]);
+  f.text([5.6, -0.3], 'E_\\text{m} = eU = ' + Fig.hu(p.U, 0) + '\\unit{eV}', { anchor: 'e', size: 15 });
+  f.text([5.6, -1.2], 'v = ' + sciTeX(v, 2) + '\\unit{m/s}', { anchor: 'e', color: 'blue', size: 15 });
+});
+</script>
+
+<div class="box example" data-title="Elektron 1000 V-on gyorsítva">
+<p>Mekkora sebességgel lép ki az anód nyílásán az elektron, ha a gyorsítófeszültség $1000\unit{V}$? Mennyi idő alatt teszi meg utána egy $30\unit{cm}$-es képcső hosszát?</p>
+<p><strong>Megoldás.</strong> A mozgási energia $eU = 1{,}6\cdot 10^{-19}\unit{C}\cdot 1000\unit{V} = 1{,}6\cdot 10^{-16}\unit{J}$, így</p>
+$$v = \sqrt{\frac{2\cdot 1{,}6\cdot 10^{-16}\unit{J}}{9{,}11\cdot 10^{-31}\unit{kg}}} \approx 1{,}87\cdot 10^7\unit{m/s}.$$
+<p>Ez a fénysebesség ($3\cdot 10^8\unit{m/s}$) kb. 6 %-a. A $30\unit{cm}$-t $t = 0{,}3\unit{m}/(1{,}87\cdot 10^7\unit{m/s}) \approx 1{,}6\cdot 10^{-8}\unit{s}$ alatt teszi meg.</p>
+</div>
+<div class="box note"><p><strong>Meddig jó a képlet?</strong> Ha a $v = \sqrt{2eU/m}$ képlet a fénysebességhez közeli értéket ad – elektronnál már néhányszor $10\unit{kV}$ felett –, a valódi sebesség kisebb a számoltnál, és semmilyen feszültséggel sem éri el a fénysebességet. Ezt a relativitáselmélet írja le. Az energiamérleg ($W = eU$) ekkor is érvényes.</p></div>
+
+<h3>Az elektronvolt</h3>
+<p>Az atomok, elektronok világában a joule kényelmetlenül nagy egység. Mivel itt a töltések mindig az elemi töltés egész számú többszörösei, kézenfekvő a következő energiaegység:</p>
+<div class="box def" data-title="Elektronvolt">
+<p>Egy <strong>elektronvolt</strong> ($\mathrm{eV}$) annyi energia, amennyit egy elemi töltésű részecske $1\unit{V}$ feszültség befutása közben nyer:</p>
+$$1\unit{eV} = 1{,}6\cdot 10^{-19}\unit{C}\cdot 1\unit{V} = 1{,}6\cdot 10^{-19}\unit{J}.$$
+<p>Többszörösei: $1\unit{keV} = 10^3\unit{eV}$, $1\unit{MeV} = 10^6\unit{eV}$, $1\unit{GeV} = 10^9\unit{eV}$.</p>
+</div>
+<p>Az elektronvolt <strong>energia</strong>egység, nem feszültség! Haszna: a gyorsított részecske energiája elektronvoltban fejben kiszámolható. $U$ feszültségen a $z\cdot e$ töltésű részecske – tömegétől függetlenül – $z\cdot U$ elektronvolt energiát nyer. Egy $1000\unit{V}$-on gyorsított elektron vagy proton energiája $1\unit{keV}$, egy kétszeres töltésű héliumatommagé (α-részecske) $2\unit{keV}$. A sebességük azonban a tömegtől függ: a proton ugyanakkora energiával kb. 43-szor lassabb az elektronnál, mert tömege 1836-szor akkora ($\sqrt{1836} \approx 43$).</p>
+<table>
+<tr><th>Folyamat</th><th>Energia</th></tr>
+<tr><td>egy levegőmolekula átlagos mozgási energiája szobahőmérsékleten</td><td>$\approx 0{,}04\unit{eV}$</td></tr>
+<tr><td>a hidrogénatom elektronjának leszakításához</td><td>$13{,}6\unit{eV}$</td></tr>
+<tr><td>elektron a régi tévé képcsövében</td><td>$\approx 25\unit{keV}$</td></tr>
+<tr><td>proton a CERN nagy gyorsítójában (LHC)</td><td>$6{,}8\cdot 10^{12}\unit{eV}$</td></tr>
+</table>
+
+<div class="box example" data-title="Átváltás joule és elektronvolt között">
+<p>a) Hány elektronvolt a hidrogénatom elektronjának leszakításához szükséges $2{,}18\cdot 10^{-18}\unit{J}$? b) Hány joule egy $25\unit{keV}$ energiájú elektron mozgási energiája?</p>
+<p><strong>Megoldás.</strong> a) $2{,}18\cdot 10^{-18}\unit{J} / (1{,}6\cdot 10^{-19}\unit{J/eV}) \approx 13{,}6\unit{eV}$. b) $25\,000\cdot 1{,}6\cdot 10^{-19}\unit{J} = 4\cdot 10^{-15}\unit{J}$.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Versenyrész (nem kötelező)</h2>
+<p>Az alábbi két példa Mikola- és KöMaL-típusú gondolatmenetet mutat be, csak az eddig tanultakra építve. A homogén mezőben mozgó töltés pontosan úgy viselkedik, mint a nehézségi mezőben hajított test – csak a „$g$” helyén $qE/m$ áll.</p>
+
+<div class="box example" data-title="Elektron eltérítése: hajítás a lemezek között">
+<p>Egy elektront $U_\text{a} = 1000\unit{V}$ gyorsít fel, majd vízszintesen belép két, $L = 4\unit{cm}$ hosszú, egymástól $d = 1\unit{cm}$-re lévő vízszintes lemez közé, középen. A lemezek közötti eltérítőfeszültség $U_\text{e} = 50\unit{V}$. a) Mennyivel tér el az elektron függőlegesen, mire kiér a lemezek közül? b) Mutassuk meg, hogy az eltérülés független az elektron töltésétől és tömegétől! c) Hol éri el az elektron a lemezek végétől $D = 10\unit{cm}$-re lévő ernyőt?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>A lemezek között a mező homogén, $E = U_\text{e}/d = 5000\unit{V/m}$, függőleges. Az elektronra $eE$ állandó erő hat, gyorsulása $a = eE/m_\text{e}$, függőleges. Vízszintesen nincs erő: a sebesség $v_0$ marad. Ez <a href="L2-mech-04-hajitasok.html">vízszintes hajítás</a>, csak $g$ helyett $a$-val.</p>
+<p>A belépő sebesség a gyorsításból: $\frac12 m_\text{e} v_0^2 = eU_\text{a}$. A lemezek között töltött idő $t = L/v_0$, az eltérülés</p>
+$$\begin{aligned} y &amp;= \frac12 a t^2 = \frac12\cdot\frac{eE}{m_\text{e}}\cdot\frac{L^2}{v_0^2}\\ &amp;= \frac{eE L^2}{2\,m_\text{e} v_0^2} = \frac{E L^2}{4\,U_\text{a}}, \end{aligned}$$
+<p>ahol az utolsó lépésben $m_\text{e}v_0^2 = 2eU_\text{a}$-t írtunk be. b) Az $e$ és az $m_\text{e}$ kiesett! Egy ugyanígy gyorsított proton vagy ion pontosan ugyanazon a pályán menne (csak lassabban). a) Számokkal:</p>
+$$\begin{aligned} y &amp;= \frac{5000\unit{V/m}\cdot(0{,}04\unit{m})^2}{4\cdot 1000\unit{V}}\\ &amp;= 0{,}002\unit{m} = 2\unit{mm}. \end{aligned}$$
+<p>Ez kisebb a lemezköz felénél ($5\unit{mm}$), tehát az elektron nem csapódik a lemezbe. c) A lemezek után az elektron egyenesen repül. Hajításnál a pálya érintője a vízszintes út felénél metszi a kezdeti egyenest (a sebesség iránya $v_y/v_0 = at/v_0 = 2y/L$). Az ernyőn mért eltérülés tehát</p>
+$$\begin{aligned} Y &amp;= y + \frac{2y}{L}\cdot D = 2\unit{mm}\cdot\left(1 + \frac{2\cdot 10}{4}\right)\\ &amp;= 12\unit{mm}. \end{aligned}$$
+<p>Az oszcilloszkóp így működik: az ernyőn a fényfolt eltérülése arányos az eltérítőfeszültséggel.</p>
+</details>
+<figure class="fig" id="f-elterites"><figcaption>12. ábra. Az elektron pályája az eltérítőlemezek között (parabola) és utánuk (egyenes); a függőleges irány kétszeresre nagyítva. Az eltérülés a lemezek végén $y$, az ernyőn $Y$ (zöld pont); mindkettő egyenesen arányos az eltérítőfeszültséggel.</figcaption></figure>
+<script>
+Fig.make('#f-elterites', { x: [-2.2, 16.6], y: [-1.5, 3.1], width: 560, height: 280,
+  params: { Ue: { min: 0, max: 100, value: 50, step: 10, label: 'U_\\text{e}', unit: 'V' } } }, (f, p) => {
+  const L = 4, D = 10, yL = p.Ue * 0.004, sl = 2 * yL / L, Y = yL + sl * D;
+  f.rect([0, 0.5], L, 0.12, { fill: 'red', fillOpacity: 0.3, color: 'red', width: 1.3 });
+  f.rect([0, -0.62], L, 0.12, { fill: 'blue', fillOpacity: 0.3, color: 'blue', width: 1.3 });
+  f.text([0, 0.56], '+', { anchor: 'w', color: 'red', size: 15, offset: 6 });
+  f.text([0, -0.56], '-', { anchor: 'w', color: 'blue', size: 15, offset: 6 });
+  f.line([L + D, -1.0], [L + D, 2.9], { color: 'fg', width: 3 });
+  f.text([L + D, -1.0], '\\text{ernyő}', { anchor: 's', size: 13, offset: 4 });
+  f.line([-1.9, 0], [L + D, 0], { color: 'muted', width: 1, dash: '4 4' });
+  const pts = [[-1.9, 0], [0, 0]];
+  for (let i = 1; i <= 30; i++) { const x = L * i / 30; pts.push([x, yL * (x / L) * (x / L)]); }
+  pts.push([L + D, Y]);
+  f.polyline(pts, { color: 'blue', width: 2.2 });
+  f.arrow([-1.9, 0], [-0.7, 0], { color: 'blue', width: 2.4 });
+  f.text([-1.3, 0], 'v_0', { anchor: 'n', color: 'blue', offset: 6 });
+  f.point([L + D, Y], { r: 4.5, color: 'green' });
+  f.dim([0, -0.95], [L, -0.95], 'L', { offset: 0, labelAt: 's' });
+  f.dim([L, -0.95], [L + D, -0.95], 'D', { offset: 0, labelAt: 's' });
+  f.text([-2.0, 2.75], 'y = ' + Fig.hu(10 * yL, 0) + '\\unit{mm}', { anchor: 'e', color: 'blue', size: 15 });
+  f.text([4.5, 2.75], 'Y = ' + Fig.hu(10 * Y, 0) + '\\unit{mm}', { anchor: 'e', color: 'green', size: 15 });
+});
+</script>
+</div>
+
+<div class="box example" data-title="Millikan lebegő olajcseppje">
+<p>Két vízszintes lemez egymástól $5\unit{mm}$-re van, közöttük apró olajcseppek lebegnek. Egy csepp sugara $1{,}0\unit{\mu m}$, az olaj sűrűsége $900\unit{kg/m^3}$. A csepp akkor lebeg mozdulatlanul, amikor a lemezek közötti feszültség $385\unit{V}$ (a felső lemez a pozitív). Mekkora a csepp töltése? Hány elektron van rajta fölöslegben?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>A csepp tömege a <a href="../L1/L1-mat-04-sikidomok-testek.html">gömb térfogatából</a>:</p>
+$$\begin{aligned} m &amp;= \rho\cdot\tfrac43\pi r^3 = 900\cdot\tfrac43\pi\,(10^{-6})^3\unit{kg}\\ &amp;\approx 3{,}77\cdot 10^{-15}\unit{kg}. \end{aligned}$$
+<p>A lebegés feltétele, hogy az elektromos erő egyensúlyt tartson a nehézségi erővel: $\abs{q}\,E = mg$, ahol $E = U/d = 385\unit{V}/0{,}005\unit{m} = 77\,000\unit{V/m}$. Az elektromos erőnek felfelé kell mutatnia, a mező viszont lefelé mutat (a pozitív felső lemeztől a negatív alsó felé), tehát a csepp <strong>negatív</strong>:</p>
+$$\begin{aligned} \abs{q} &amp;= \frac{mg}{E} = \frac{3{,}77\cdot 10^{-15}\cdot 9{,}81}{77\,000}\unit{C}\\ &amp;\approx 4{,}8\cdot 10^{-19}\unit{C} = 3\,e. \end{aligned}$$
+<p>A cseppen 3 fölös elektron van.</p>
+</details>
+</div>
+<div class="box history"><p>Robert Millikan amerikai fizikus 1909 és 1913 között több száz olajcsepp töltését mérte meg ilyen módon (a csepp sugarát a szabad esésének sebességéből határozta meg). Minden töltés ugyanannak a legkisebb értéknek, az elemi töltésnek az egész számú többszöröse volt – ez az elektromos töltés <strong>kvantáltságának</strong> kísérleti bizonyítéka. Munkájáért 1923-ban Nobel-díjat kapott.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<table>
+<tr><th>Mennyiség</th><th>Képlet</th><th>Egység</th></tr>
+<tr><td>térerősség</td><td>$\vec E = \vec F/q$</td><td>$\mathrm{N/C} = \mathrm{V/m}$</td></tr>
+<tr><td>erő a töltésre</td><td>$\vec F = q\,\vec E$</td><td>$\mathrm{N}$</td></tr>
+<tr><td>ponttöltés tere</td><td>$E = k\,Q/r^2$</td><td>$\mathrm{N/C}$</td></tr>
+<tr><td>homogén mező munkája</td><td>$W = q\,E\,d$</td><td>$\mathrm{J}$</td></tr>
+<tr><td>feszültség</td><td>$U_{AB} = W_{AB}/q = \varphi_A - \varphi_B$</td><td>$\mathrm{V} = \mathrm{J/C}$</td></tr>
+<tr><td>homogén mezőben</td><td>$U = E\cdot d$</td><td>$\mathrm{V}$</td></tr>
+<tr><td>gyorsított részecske</td><td>$q\,U = \frac12 m v^2$</td><td>$\mathrm{J}$</td></tr>
+<tr><td>elektronvolt</td><td>$1\unit{eV} = 1{,}6\cdot 10^{-19}\unit{J}$</td><td>$\mathrm{J}$</td></tr>
+</table>
+<ul>
+<li>A töltés <strong>mezőt</strong> kelt maga körül; a többi töltésre a mező hat. A térerősség a mező tulajdonsága, nem függ a próbatöltéstől.</li>
+<li>Az <strong>erővonalak</strong> a pozitív töltéseken kezdődnek, a negatívokon végződnek, nem metszik egymást, és sűrűségük a térerősséget mutatja. <strong>Homogén</strong> mezőben párhuzamos, egyenlő közű egyenesek.</li>
+<li>A mező munkája <strong>útfüggetlen</strong> (mint a nehézségi erőé): ezért van feszültség, potenciál és elektromos helyzeti energia.</li>
+<li>Az <strong>ekvipotenciális</strong> felületek merőlegesek az erővonalakra; a térerősség a csökkenő potenciál felé mutat. A térképen a szintvonalak felelnek meg nekik.</li>
+<li>$U$ feszültségen a $z\cdot e$ töltésű részecske $z\cdot U$ elektronvolt energiát nyer; sebessége $v = \sqrt{2qU/m}$.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-difficulty="1" data-title="Negatív próbatest">
+  <p>Egy pontban a $-4\unit{nC}$ töltésű testre $1{,}2\cdot 10^{-4}\unit{N}$ erő hat kelet felé. Mekkora és milyen irányú ott a térerősség?</p>
+  <div class="check" data-answer="30000" data-tol="0.5%" data-unit="\mathrm{N/C}" data-label="E ="></div>
+  <details class="hint"><p>A nagyság $F/\abs{q}$. Az irány a <em>pozitív</em> töltésre ható erőé.</p></details>
+  <details class="solution"><p>$E = F/\abs{q} = 1{,}2\cdot 10^{-4}\unit{N}/(4\cdot 10^{-9}\unit{C}) = 3\cdot 10^4\unit{N/C}$. Mivel a töltés negatív, a rá ható erő ellentétes a térerősséggel: a térerősség <strong>nyugat</strong> felé mutat.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="1" data-title="Kétszer messzebb">
+  <p>Mekkora a térerősség egy $8\unit{nC}$-os ponttöltéstől a) $20\unit{cm}$-re, b) $40\unit{cm}$-re?</p>
+  <div class="check" data-answer="1800" data-tol="0.5%" data-unit="\mathrm{N/C}" data-label="a)\ E ="></div>
+  <div class="check" data-answer="450" data-tol="0.5%" data-unit="\mathrm{N/C}" data-label="b)\ E ="></div>
+  <details class="hint"><p>$E = kQ/r^2$, a távolság méterben. A b) részhez elég az a) eredménye.</p></details>
+  <details class="solution"><p>a) $E = 9\cdot 10^9\cdot 8\cdot 10^{-9}/0{,}2^2\unit{N/C} = 72/0{,}04\unit{N/C} = 1800\unit{N/C}$. b) Kétszeres távolságban negyedakkora: $450\unit{N/C}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Hol gyengül el?">
+  <p>Milyen távol van egy $2\unit{nC}$-os ponttöltéstől az a gömbfelület, amelyen a térerősség $100\unit{N/C}$?</p>
+  <div class="check" data-answer="0.4243" data-tol="0.5%" data-unit="\mathrm{m}" data-label="r ="></div>
+  <details class="hint"><p>Fejezd ki $r$-et az $E = kQ/r^2$ képletből: $r^2 = kQ/E$.</p></details>
+  <details class="solution"><p>$r = \sqrt{kQ/E} = \sqrt{9\cdot 10^9\cdot 2\cdot 10^{-9}/100}\unit{m} = \sqrt{0{,}18}\unit{m} \approx 0{,}424\unit{m}$, azaz kb. $42\unit{cm}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Lemezek egy akkumulátoron">
+  <p>Két párhuzamos fémlemezt, amelyek $4\unit{mm}$-re vannak egymástól, $12\unit{V}$-os akkumulátorra kötünk. a) Mekkora köztük a térerősség? b) Mekkora erő hat egy elektronra a lemezek között? c) Mennyi munkát végez a mező, miközben az elektron a negatív lemeztől a pozitívig jut? Add meg joule-ban és elektronvoltban is!</p>
+  <div class="check" data-answer="3000" data-tol="0.5%" data-unit="\mathrm{V/m}" data-label="a)\ E ="></div>
+  <div class="check" data-answer="4.8e-16" data-tol="0.5%" data-unit="\mathrm{N}" data-label="b)\ F ="></div>
+  <div class="check" data-answer="1.92e-18" data-tol="0.5%" data-unit="\mathrm{J}" data-label="c)\ W ="></div>
+  <details class="hint"><p>$E = U/d$, $F = eE$, $W = eU$.</p></details>
+  <details class="solution"><p>a) $E = 12\unit{V}/0{,}004\unit{m} = 3000\unit{V/m}$. b) $F = eE = 1{,}6\cdot 10^{-19}\cdot 3000\unit{N} = 4{,}8\cdot 10^{-16}\unit{N}$. c) Az elektron a nagyobb potenciál felé halad, a munka pozitív: $W = eU = 1{,}6\cdot 10^{-19}\cdot 12\unit{J} = 1{,}92\cdot 10^{-18}\unit{J} = 12\unit{eV}$. (Ugyanezt adja $F\cdot d = 4{,}8\cdot 10^{-16}\cdot 0{,}004\unit{J}$ is.)</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Potenciálokból munka">
+  <p>Az $A$ pont potenciálja $40\unit{V}$, a $B$ ponté $-10\unit{V}$. Mennyi munkát végez a mező, miközben $A$-ból $B$-be jut a) egy $3\unit{\mu C}$-os töltés; b) egy elektron?</p>
+  <div class="check" data-answer="1.5e-4" data-tol="0.5%" data-unit="\mathrm{J}" data-label="a)\ W ="></div>
+  <div class="check" data-answer="-8e-18" data-tol="0.5%" data-unit="\mathrm{J}" data-label="b)\ W ="></div>
+  <details class="hint"><p>$U_{AB} = \varphi_A - \varphi_B$, és $W_{AB} = q\,U_{AB}$ – az elektronnál $q = -e$.</p></details>
+  <details class="solution"><p>$U_{AB} = 40\unit{V} - (-10\unit{V}) = 50\unit{V}$. a) $W = 3\cdot 10^{-6}\cdot 50\unit{J} = 1{,}5\cdot 10^{-4}\unit{J}$. b) $W = -1{,}6\cdot 10^{-19}\cdot 50\unit{J} = -8\cdot 10^{-18}\unit{J} = -50\unit{eV}$. Az elektront a mező a kisebb potenciál felé haladva fékezi.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="2" data-title="Elektron 500 V-on">
+  <p>Mekkora sebességre gyorsul fel egy nyugalomból induló elektron $500\unit{V}$ feszültségen? Mekkora a mozgási energiája elektronvoltban?</p>
+  <div class="check" data-answer="1.325e7" data-tol="0.5%" data-unit="\mathrm{m/s}" data-label="v ="></div>
+  <details class="hint"><p>$eU = \frac12 m_\text{e} v^2$.</p></details>
+  <details class="solution"><p>$E_\text{m} = 500\unit{eV} = 8\cdot 10^{-17}\unit{J}$, így $v = \sqrt{2\cdot 8\cdot 10^{-17}/(9{,}11\cdot 10^{-31})}\unit{m/s} \approx 1{,}33\cdot 10^7\unit{m/s}$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Proton és α-részecske">
+  <p>Egy proton és egy α-részecske (töltése $2e$, tömege kb. $4m_\text{p}$) nyugalomból indulva ugyanazon a $2000\unit{V}$-os feszültségen gyorsul fel. a) Mekkora az energiájuk keV-ban? b) Mekkora a proton sebessége? c) Hányszorosa az α-részecske sebessége a protonénak?</p>
+  <div class="check" data-answer="6.19e5" data-tol="0.5%" data-unit="\mathrm{m/s}" data-label="b)\ v_\text{p} ="></div>
+  <div class="check" data-answer="0.7071" data-tol="0.5%" data-label="c)\ v_\alpha/v_\text{p} ="></div>
+  <details class="hint"><p>Az energia $qU$, a tömegtől független. A sebességek arányához írd fel $v = \sqrt{2qU/m}$-et mindkettőre, és oszd el őket.</p></details>
+  <details class="solution"><p>a) A proton $2\unit{keV}$, az α-részecske $2\cdot 2 = 4\unit{keV}$ energiát nyer. b) $v_\text{p} = \sqrt{2\cdot 1{,}6\cdot 10^{-19}\cdot 2000/(1{,}67\cdot 10^{-27})}\unit{m/s} \approx 6{,}19\cdot 10^5\unit{m/s}$. c) $\dfrac{v_\alpha}{v_\text{p}} = \sqrt{\dfrac{2e/(4m_\text{p})}{e/m_\text{p}}} = \sqrt{\dfrac12} \approx 0{,}707$. Kétszer annyi energiája van, mégis lassabb, mert négyszer nehezebb.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Hol nulla a térerősség?">
+  <p>Egy $4\unit{nC}$-os és egy $1\unit{nC}$-os pozitív ponttöltés egymástól $30\unit{cm}$-re van. A két töltést összekötő szakasz melyik pontjában nulla a térerősség?</p>
+  <div class="check" data-answer="20" data-tol="0.5%" data-unit="\mathrm{cm}" data-label="\text{a nagyobb töltéstől:}\ x ="></div>
+  <details class="hint"><p>A két töltés között a két térerősség ellentétes irányú. Ott nulla az eredő, ahol a nagyságuk egyenlő. Vonj gyököt az egyenlet mindkét oldalából!</p></details>
+  <details class="solution"><p>Legyen $x$ a távolság a $4\unit{nC}$-os töltéstől. $k\cdot 4/x^2 = k\cdot 1/(30 - x)^2$ (nC-ban és cm-ben számolva). Gyököt vonva: $2/x = 1/(30 - x)$, azaz $60 - 2x = x$, $x = 20\unit{cm}$. A pont a kisebb töltéshez van közelebb – ott kell lennie, hogy a gyengébb töltés tere kiegyenlítse az erősebbét. (Ez a 4. ábra „két pozitív” esetének $E = 0$ pontja, csak itt nem egyenlőek a töltések.)</p></details>
+</div>
+
+<div class="exercise" data-difficulty="3" data-title="Kitérő golyó">
+  <p>Egy $0{,}5\unit{g}$ tömegű, $20\unit{nC}$ töltésű kis golyó szigetelő fonálon függ, vízszintes, $1{,}5\cdot 10^5\unit{N/C}$ térerősségű homogén mezőben. Mekkora szöggel tér ki a fonál a függőlegestől egyensúlyban?</p>
+  <div class="check" data-answer="31.45" data-tol="0.5%" data-unit="^\circ" data-label="\alpha ="></div>
+  <details class="hint"><p>Három erő hat: a nehézségi erő, a vízszintes elektromos erő és a fonálerő. A fonál az első kettő eredőjének irányába áll be.</p></details>
+  <details class="solution"><p>Az elektromos erő $qE = 2\cdot 10^{-8}\cdot 1{,}5\cdot 10^5\unit{N} = 3\cdot 10^{-3}\unit{N}$, a nehézségi erő $mg = 5\cdot 10^{-4}\cdot 9{,}81\unit{N} = 4{,}905\cdot 10^{-3}\unit{N}$. Egyensúlyban a fonálerő vízszintes komponense $qE$-vel, függőleges komponense $mg$-vel tart egyensúlyt, így $\tg\alpha = qE/(mg) = 0{,}612$, $\alpha \approx 31{,}5^\circ$.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Fékező mező">
+  <p>Egy elektron $3\cdot 10^6\unit{m/s}$ sebességgel az erővonalak irányában repül be egy $500\unit{V/m}$ térerősségű homogén mezőbe. a) Milyen messzire jut, amíg megáll? b) Mennyi volt a mozgási energiája elektronvoltban? c) Mekkora feszültséget futott be a megállásig?</p>
+  <div class="check" data-answer="0.0512" data-tol="0.5%" data-unit="\mathrm{m}" data-label="a)\ s ="></div>
+  <div class="check" data-answer="25.6" data-tol="0.5%" data-unit="\mathrm{eV}" data-label="b)\ E_\text{m} ="></div>
+  <details class="hint"><p>Az elektronra ható erő az erővonalakkal ellentétes, tehát fékezi. Munkatétel: $-eEs = 0 - \frac12 m_\text{e}v_0^2$.</p></details>
+  <details class="solution"><p>a) $s = \dfrac{m_\text{e}v_0^2}{2eE} = \dfrac{9{,}11\cdot 10^{-31}\cdot 9\cdot 10^{12}}{2\cdot 1{,}6\cdot 10^{-19}\cdot 500}\unit{m} \approx 0{,}0512\unit{m} = 5{,}1\unit{cm}$. b) $E_\text{m} = \frac12 m_\text{e}v_0^2 = 4{,}10\cdot 10^{-18}\unit{J}$, elektronvoltban $4{,}10\cdot 10^{-18}/1{,}6\cdot 10^{-19} \approx 25{,}6\unit{eV}$. c) Egy elektronnak $25{,}6\unit{eV}$ energiát $25{,}6\unit{V}$ feszültség vesz el: ennyi a megállási pont és a belépési pont közötti feszültség. Ellenőrzés: $U = E\cdot s = 500\cdot 0{,}0512\unit{V} = 25{,}6\unit{V}$. ✓</p></details>
+</div>
+
+<div class="exercise" data-difficulty="4" data-title="Térerősség három potenciálból">
+  <p>Egy homogén mező síkjában az $A(0;\,0)$ pont potenciálja $0\unit{V}$, a $B(4\unit{cm};\,0)$ ponté $-8\unit{V}$, a $C(0;\,3\unit{cm})$ ponté $-6\unit{V}$. Mekkora és milyen irányú a térerősség?</p>
+  <div class="check" data-answer="282.8" data-tol="0.5%" data-unit="\mathrm{V/m}" data-label="E ="></div>
+  <details class="hint"><p>Homogén mezőben az $x$ irányú elmozdulásnál csak a térerősség $x$-komponense végez munkát: $U_{AB} = E_x\cdot\overline{AB}$. Ugyanígy az $y$ irányban.</p></details>
+  <details class="solution"><p>$A$-tól $B$-ig ($x$ irányban $4\unit{cm}$) a potenciál $8\unit{V}$-ot csökken: $E_x = U_{AB}/0{,}04\unit{m} = 8/0{,}04\unit{V/m} = 200\unit{V/m}$, pozitív $x$ irányú. $A$-tól $C$-ig ($y$ irányban $3\unit{cm}$): $E_y = 6/0{,}03\unit{V/m} = 200\unit{V/m}$. A térerősség nagysága $E = \sqrt{200^2 + 200^2}\unit{V/m} \approx 283\unit{V/m}$, iránya az $x$ tengellyel $45^\circ$-ot zár be ($\tg\alpha = E_y/E_x = 1$), az első síknegyed felé mutat. Ellenőrzés: a $\varphi = -8\unit{V}$ ekvipotenciális vonal $B$-n át erre merőlegesen, $-45^\circ$-os irányban halad, és a $(0;\,4\unit{cm})$ pontban metszi az $y$ tengelyt; onnan $C$-ig $1\unit{cm}$-t lefelé haladva valóban $200\unit{V/m}\cdot 0{,}01\unit{m} = 2\unit{V}$-tal nő a potenciál, $-6\unit{V}$-ra.</p></details>
+</div>
+
+<div class="exercise" data-difficulty="5" data-title="Versenyfeladat: folt az ernyőn">
+  <p>Egy oszcilloszkópban az elektronokat $U_\text{a} = 2000\unit{V}$ gyorsítja fel. Az eltérítőlemezek $L = 5\unit{cm}$ hosszúak, $d = 1{,}5\unit{cm}$ távolságra vannak egymástól, köztük $U_\text{e} = 120\unit{V}$ a feszültség. Az ernyő a lemezek végétől $D = 15\unit{cm}$-re van. Mennyivel tér el a fényfolt az eltérítés nélküli helyzetétől?</p>
+  <div class="check" data-answer="17.5" data-tol="1%" data-unit="\mathrm{mm}" data-label="Y ="></div>
+  <details class="hint"><p>Használd a versenyrész első példájának eredményét: a lemezek között $y = E L^2/(4U_\text{a})$, utána a pálya egyenes, és meredeksége $2y/L$.</p></details>
+  <details class="solution"><p>$E = U_\text{e}/d = 120/0{,}015\unit{V/m} = 8000\unit{V/m}$. A lemezek végén $y = \dfrac{8000\cdot 0{,}05^2}{4\cdot 2000}\unit{m} = 2{,}5\cdot 10^{-3}\unit{m} = 2{,}5\unit{mm}$ (kisebb a lemezköz felénél, $7{,}5\unit{mm}$-nél, tehát az elektron kijut). Az ernyőig: $Y = y\left(1 + \dfrac{2D}{L}\right) = 2{,}5\unit{mm}\cdot(1 + 6) = 17{,}5\unit{mm}$.</p></details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

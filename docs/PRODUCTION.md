@@ -12,10 +12,21 @@ A Workflow eszköz szkriptje; `scriptPath`-ként adjuk meg (abszolút úttal). A
 
 Leckénként egy csővezeték fut:
 1. **író** (`write:<id>`) – megírja a `lessons/<szint>/<id>.html` fájlt, és a `check.mjs --figs --shot` futtatásáig javítja;
-2. **három független lektor** párhuzamosan (`review-physics:<id>`, `review-prereq:<id>`, `review-visual:<id>`) – fizikai és matematikai helyesség; előfeltételek és didaktika; ábrák és megjelenés. Nem módosítják a fájlt, `{issues:[{severity, where, problem, fix}], verdict}` alakú listát adnak;
-3. **javító** (`fix:<id>`) – csak ha van mit javítani; a high és a medium tételeket kötelezően javítja. Ha az összes észrevétel legalább 25, a low tételeket a szkript nem adja át.
+2. **három független lektor** párhuzamosan (`review-physics:<id>`, `review-prereq:<id>`, `review-visual:<id>`) – fizikai és matematikai helyesség; előfeltételek és didaktika; ábrák és megjelenés. Nem módosítják a fájlt, `{issues:[{severity, where, problem, fix}], verdict, note}` alakban válaszolnak; a `verdict` értéke `pass` (kiadható, legfeljebb low), `minor` (van medium, nincs high) vagy `major` (van high), a `note` rövid összegzés;
+3. **javító** (`fix:<id>`) – ha van bármilyen észrevétel, vagy ha az író utolsó check-futása nem volt hibátlan (`checkPassed: false`; ilyenkor egy high súlyú „futtasd a check-et, amíg ✓” tétel kerül a lista elejére, észrevétel nélkül is). Minden észrevételt megkap (a low súlyúakat is); a high és a medium tételeket kötelezően javítja, amit kihagy, azt indokkal az `unresolved`-ba írja.
 
-Az író és a javító `{summary, checkPassed, frameworkNotes}` alakban válaszol; a `frameworkNotes` a keretrendszer (assets/, tools/, docs/) és a tanterv hibáit jelenti. A futás eredménye: `{lessons: [{id, writer, writerNotes, issues, high, fix, checkPassed, fixNotes}], rechecks: [{id, recheck}]}`.
+Az író és a javító (és a recheck) válasza: `{summary, checkPassed, exercises, figures, frameworkNotes, curriculumNotes, unresolved}`:
+- `exercises` és `figures`: a végső fájlban a feladatok és az ábrák száma;
+- `frameworkNotes`: csak új keretrendszer-hiba (assets/, tools/, docs/);
+- `curriculumNotes`: tantervi észrevétel (hiányzó előfeltétel-él, máshol tanított fogalom, jelölési ütközés);
+- `unresolved`: a kihagyott tételek, mindegyik `"SKIPPED: <hol> – <ok>"` alakban.
+
+A futás eredménye: `{lessons: [{id, writer, writerCheckPassed, writerNotes, writerCurriculumNotes, writerUnresolved, exercises, figures, issues, high, medium, verdicts, fix, checkPassed, fixNotes, fixCurriculumNotes, fixUnresolved}], rechecks: [{id, recheck}]}`. Ha a javító lefutott, az `exercises`/`figures` az övé.
+
+A közös utasítás (`COMMON`) két állandó blokkot tartalmaz. Az `ALREADY_FIXED` sorolja fel, mi javított és elérhető már a keretrendszerben („használd, ne kerüld meg, ne jelentsd újra”). Az „ISMERT, MÉG NYITOTT” rész a még nem javított hiányokat sorolja fel, a megkerülésükkel együtt. Ha egy nyitott hiányt javítunk, a sora átkerül az `ALREADY_FIXED`-be. A szkriptben ezen felül szerepel:
+- a data-key-szabály (az író és a javító promptjában);
+- L3-tól a forrásszabály: valódi versenyfeladat csak WebSearch/WebFetch-csel ellenőrzött `data-tag` forrással jöhet, különben `data-tag="klasszikus"`. A fizikai lektor L3-tól a forrásmegjelölések hitelességét is ellenőrzi;
+- az előfeltétel-lektor súlyossági szabálya: amit semmilyen korábbi lecke nem tanít, az high; amit egy korábbi, de az előfeltétel-láncon kívüli lecke tanít, az medium, a javítása helyi magyarázat vagy egy `curriculumNotes` él.
 
 **Argumentumok** (`args`):
 
@@ -117,7 +128,10 @@ for (const [id, e] of Object.entries(by))
 4. **`fixOnly`.** Vedd fel a keretrendszer-változás után újraellenőrzendő és az új előfeltétel-élt kapott leckéket.
 5. **`extraGuidance`.** Írd meg a szintre szabott útmutatót (az előző szint futásának szövegéből kiindulva).
 6. **Az argumentumok mentése.** Írd ki őket a `data/_work/<futás>-args.json` fájlba, és commitold.
-7. **Próbafutás**, ha a `lessons.js` változott: egy tervezett leckén, mielőtt a tétel indul (`node --check tools/workflows/lessons.js` is fusson le).
+7. **Próbafutás**, ha a `lessons.js` változott: egy tervezett leckén, mielőtt a tétel indul. Előtte két szintaxis-ellenőrzés fusson le. Az egyik a `node --check tools/workflows/lessons.js`. A másik a szkript törzsét úgy elemzi, ahogy a Workflow futtatja (felső szintű `await` és `return`):
+   ```bash
+   node -e 'const s=require("fs").readFileSync("tools/workflows/lessons.js","utf8").replace(/^export\s+const meta/m,"const meta");new (Object.getPrototypeOf(async function(){}).constructor)("args","agent","pipeline","parallel","log",s);console.log("ok")'
+   ```
 8. **Indítás:** `Workflow({scriptPath: '/media/3TB/Zeno/Fizika/tools/workflows/lessons.js', args: <az args fájl tartalma>})`.
 9. **Memória, azonnal.** Az indítás után rögtön írd be a projektmemóriába: a futás azonosítóját (`wf_…`), a `scriptPath`-t, az args fájl helyét, és hogy „a futás végéig a `lessons.js`-t és az argumentumokat TILOS módosítani; az AUTHORING.md, a check.mjs és a prior.mjs módosítása biztonságos”. Így egy új munkamenet is pontosan folytatni tudja a futást.
 
@@ -142,11 +156,11 @@ Ha a munkamenetben a Workflow eszköz nem érhető el, a fenti 1–7. lépés ak
 
 Ha a futás végzett:
 
-1. **Jelentések osztályozása.** Gyűjtsd ki az írók, a javítók és a recheckek `frameworkNotes` mezőit (ha a séma már tartalmazza: a `curriculumNotes` és az `unresolved` mezőket is), és osztályozd őket:
+1. **Jelentések osztályozása.** Gyűjtsd ki az írók, a javítók és a recheckek `frameworkNotes`, `curriculumNotes` és `unresolved` mezőit, és osztályozd őket:
    - valódi keretrendszer-hiba → javítás a közös fájlokban (külön commit);
    - hiányzó előfeltétel-él vagy fogalom-áthelyezés → `data/curriculum.json`, és a következő futás `fixOnly` listájába az érintett leckék;
    - téves vagy már javított jelentés → kihagyás.
-2. **„Már javítva” lista.** A tétel lezárása után (amikor már nem fut olyan munkafolyamat, amely a gyorsítótárra épít) a `lessons.js` közös utasításának `ALREADY_FIXED` blokkjába – ha még nincs ilyen, a következő futás előtt kell felvenni – kerüljenek be az újonnan javított keretrendszer-hibák („a keretrendszerben már javítva – ne kerüld meg, ne jelentsd újra”), hogy a következő tétel ügynökei ne kerülgessék és ne jelentsék újra őket.
+2. **„Már javítva” lista.** A tétel lezárása után (amikor már nem fut olyan munkafolyamat, amely a gyorsítótárra épít) a `lessons.js` közös utasításának `ALREADY_FIXED` blokkjába kerüljenek be az újonnan javított keretrendszer-hibák (az „ISMERT, MÉG NYITOTT” részből a javítottak sorát töröld, az újonnan talált, megkerülhető hiányokat vedd fel oda) („a keretrendszerben már javítva – ne kerüld meg, ne jelentsd újra”), hogy a következő tétel ügynökei ne kerülgessék és ne jelentsék újra őket.
 3. **Az előfeltétel-élek alkalmazása** a `curriculum.json`-ban, utána `node tools/build.mjs` (problémák nélkül).
 4. **Kész állapotba tétel:** `node tools/mark-ready.mjs --journal <a futás journal.jsonl-je> <szint- vagy témaelőtag>`. Ami kimarad (`kihagyva`), annak oka a táblázatban van: javítsd kézzel vagy egy `fixOnly` körrel, és futtasd újra.
 5. **Build:** `node tools/build.mjs` – a kimenetben a ready leckék száma egyezzen a várttal.

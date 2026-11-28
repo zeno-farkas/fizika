@@ -150,7 +150,9 @@ A `data-answer` `|`-lal elválasztott elfogadható válaszokat tartalmaz. Össze
   - **Hőmérséklet: mindig $T$**, Celsius-fokban vagy kelvinben – mindig mondd ki, melyikben (pl. $T = 20\,{}^\circ\mathrm{C}$, $T = 293\unit{K}$); változása $\Delta T$ (ez °C-ban és K-ben ugyanaz a szám). A kis $t$ **csak az időé**, hőmérsékletre ne használd.
   - **Súly: $G$** (a test által az alátámasztásra/felfüggesztésre kifejtett erő); a **nehézségi erő** $F_g = m\cdot g$ (szövegben „nehézségi erő”, ábrán $m\vec g$ is lehet). A kettőt ne keverd: egyensúlyban nagyságuk egyenlő, de más testre hatnak.
   - **Liter: `\liter`** (lásd fent).
-  - **Töltés mértékegysége:** a coulomb ($\mathrm{C}$) csak az L2-elek-01 leckében jelenik meg; L1-ben a töltést elektronok számában (elemi töltésekben) számoljuk.
+  - **Töltés mértékegysége:** az L1-elek-01 a töltést elektronok számában (elemi töltésekben) számolja; a coulombot ($\mathrm{C}$) és az $I = Q/t$ összefüggést az L1-elek-02 vezeti be; a Coulomb-törvény az L2-elek-01-ben jön.
+  - **Δx kettős jelentése:** a mozgástanban $\Delta x$ elmozdulás; az L2-meres-01 a mérési abszolút hibát is $\Delta x$-szel jelöli (a lecke ezt külön dobozban tisztázza). Ahol mindkettő előfordulhat, az abszolút hibát $\Delta_x$ helyett szóval is nevezd meg.
+  - **Arányosság jele:** $\sim$ (az L2-mech-05 vezeti be); a $\propto$ jelet ne használd.
   - **Fűtőérték:** L1-ben kiírva, szóval („fűtőérték”, pl. $30\unit{MJ/kg}$), külön betűjel nélkül.
 
 ### Ábrák (fig.js) – vektoros SVG

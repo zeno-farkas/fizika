@@ -29,8 +29,12 @@
    Animáció: params-ban egy paraméternél `animate: true` → lejátszás gomb.
    format: (érték, összes paraméter) => szöveg; buttons: [{label, onClick(p, f)}] saját gombok;
    share: 'kulcs' → az azonos kulcsú ábrák közös csúszkákon osztoznak (csak az elsőnél látszanak).
-   Segédek: Fig.hu(x, d) → TeX-szám ('{-}2{,}5'), Fig.huText(x, d) → '−2,5', Fig.piTex(v) → π-többszörös,
+   Választó: params: { n: { choices: ['a', 'b'], value: 0 } } → gombsor, az érték az index (a check bejárja).
+   Kijelző: tex: true → KaTeX; a °, %, ′, ″ egység szóköz nélkül; a value a csúszka rácsára igazodik.
+   Segédek: Fig.hu(x, d, {group}) → TeX-szám ('{-}2{,}5'), Fig.huText(x, d) → '−2,5', Fig.sci / Fig.sig (normálalak,
+   értékes jegyek), Fig.piTex(v) → π-többszörös, Fig.wlColor(nm), Fig.rng(seed), Fig.ode, Fig.roots, Fig.integrate,
    Fig.tone(Hz, {amp, dur}), Fig.V3 (térbeli vektorok). Térbeli rajz: const v = f.view3({yaw, pitch}) → v.P, v.axes, v.arc, v.solid …
+   Analízis: f.tangent, f.secant, f.area, f.riemann, f.slopeField, f.trajectory, f.contour, f.arrowOn (nyíl pontsor mentén).
    Akadálymentesség: Fig.make(sel, {alt: 'rövid leírás', …}) → az SVG aria-label-je.
    ========================================================================== */
 (function () {
@@ -91,8 +95,106 @@
     if (/^-0(\.0*)?$/.test(t)) t = t.slice(1);          // -0 → 0
     return t;
   }
-  const hu = (x, d) => { const t = numStr(x, d); return (t[0] === '-' ? '{-}' + t.slice(1) : t).replace('.', '{,}'); };
-  const huText = (x, d) => numStr(x, d).replace('-', '\u2212').replace('.', ',');
+  // o.group: ezres tagolás az egészrészben (TeX: \, – szöveg: keskeny nem törő szóköz). true → ötjegyűtől
+  // (a magyar szokás: 12 000, de 4500), szám → ennyi jegytől (pl. 4: 4 500 is).
+  const groupInt = (t, o, sep) => {
+    const g = o && o.group; if (!g) return t;
+    const min = g === true ? 5 : +g, m = /^(-?)(\d+)(.*)$/.exec(t);
+    return m && m[2].length >= min ? m[1] + m[2].replace(/\B(?=(\d{3})+(?!\d))/g, sep) + m[3] : t;
+  };
+  const hu = (x, d, o) => { const t = groupInt(numStr(x, d), o, '\\,'); return (t[0] === '-' ? '{-}' + t.slice(1) : t).replace('.', '{,}'); };
+  const huText = (x, d, o) => groupInt(numStr(x, d), o, '\u202f').replace('-', '\u2212').replace('.', ',');
+  // normálalak n értékes jeggyel: sci(12345, 3) → '1{,}23\\cdot 10^{4}'; {text: true} → '1,23·10⁴' (csúszka-kijelzőbe).
+  // A 10^0 szorzó elmarad (sci(4.2, 2) → '4{,}2').
+  const SUP = { '-': '\u207b', 0: '\u2070', 1: '\u00b9', 2: '\u00b2', 3: '\u00b3', 4: '\u2074', 5: '\u2075', 6: '\u2076', 7: '\u2077', 8: '\u2078', 9: '\u2079' };
+  function sci(x, n = 2, o = {}) {
+    x = +x;
+    if (!isFinite(x)) return String(x);
+    if (x === 0) return '0';
+    let e = Math.floor(Math.log10(Math.abs(x)) + 1e-12), m = +(x / Math.pow(10, e)).toPrecision(n);
+    if (Math.abs(m) >= 10) { m /= 10; e += 1; }
+    const ms = o.text ? huText(m, Math.max(0, n - 1)) : hu(m, Math.max(0, n - 1));
+    if (!e) return ms;
+    return o.text ? ms + '\u00b710' + String(e).split('').map(c => SUP[c]).join('') : ms + '\\cdot 10^{' + e + '}';
+  }
+  // n értékes jegy: a [lo, hi) abszolútérték-tartományban helyiértékes alakban (ötjegyűtől ezres tagolással),
+  // azon kívül normálalakban. sig(0.0123, 2) → '0{,}012', sig(345678, 3) → '3{,}46\\cdot 10^{5}'.
+  // o: {lo: 1e-3, hi: 1e5, text, group}
+  function sig(x, n = 3, o = {}) {
+    x = +x;
+    if (!isFinite(x) || x === 0) return o.text ? huText(x) : hu(x);
+    const v = +x.toPrecision(n), a = Math.abs(v), lo = o.lo != null ? o.lo : 1e-3, hi = o.hi != null ? o.hi : 1e5;
+    if (a < lo || a >= hi) return sci(x, n, o);
+    const e = Math.floor(Math.log10(a) + 1e-12), d = Math.max(0, n - 1 - e), go = { group: o.group != null ? o.group : true };
+    return o.text ? huText(v, d, go) : hu(v, d, go);
+  }
+  // hullámhossz (nm) → látható szín (rgb), témafüggetlen (fizikai szín, mint az 'ink' / 'paper'); 380 nm alatt és
+  // 780 nm fölött fekete. k: fényesség (0..1). Színképhez, rácsábrához; vonalnak sötét módban is jól látszik.
+  function wlColor(l, k = 1) {
+    let r = 0, g = 0, b = 0;
+    if (l >= 380 && l < 440) { r = (440 - l) / 60; b = 1; }
+    else if (l >= 440 && l < 490) { g = (l - 440) / 50; b = 1; }
+    else if (l >= 490 && l < 510) { g = 1; b = (510 - l) / 20; }
+    else if (l >= 510 && l < 580) { r = (l - 510) / 70; g = 1; }
+    else if (l >= 580 && l < 645) { r = 1; g = (645 - l) / 65; }
+    else if (l >= 645 && l <= 780) r = 1;
+    let s = l < 420 ? 0.3 + 0.7 * (l - 380) / 40 : l > 700 ? 0.3 + 0.7 * (780 - l) / 80 : 1;
+    if (l < 380 || l > 780) s = 0;
+    const c = v => Math.round(255 * k * Math.pow(v * s, 0.8));
+    return `rgb(${c(r)},${c(g)},${c(b)})`;
+  }
+  // rögzített magú álvéletlen-generátor (az ábra minden betöltéskor és csúszkaállásban ugyanaz):
+  // const r = Fig.rng(7); r() → [0, 1); r.gauss() → standard normális eloszlású szám
+  function rng(seed = 1) {
+    let s = seed >>> 0 || 1;
+    const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    r.gauss = () => { let u = 0; while (u === 0) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+    return r;
+  }
+  // közönséges differenciálegyenlet(-rendszer) numerikus megoldása: ode((t, y) => y′, y0, [t0, t1], {n, method})
+  // y lehet szám vagy tömb (rendszer, pl. [x, v] → [v, −ω²x]). method: 'rk4' (alapért.) | 'euler' (az Euler-módszer
+  // szemléltetéséhez). n: lépésszám (alapért. 200). Visszaad: [[t, y], …] (n + 1 pont; y a megadott alakban).
+  function ode(F, y0, span, o = {}) {
+    const [t0, t1] = span, n = o.n || 200, h = (t1 - t0) / n, arr = Array.isArray(y0);
+    const f = (t, y) => { const r = F(t, arr ? y : y[0]); return arr ? r : [r]; };
+    const ax = (y, k, c) => y.map((v, i) => v + c * k[i]);
+    let t = t0, y = arr ? y0.slice() : [y0];
+    const out = [[t, arr ? y.slice() : y[0]]];
+    for (let i = 0; i < n; i++) {
+      if (o.method === 'euler') y = ax(y, f(t, y), h);
+      else {
+        const k1 = f(t, y), k2 = f(t + h / 2, ax(y, k1, h / 2)), k3 = f(t + h / 2, ax(y, k2, h / 2)), k4 = f(t + h, ax(y, k3, h));
+        y = y.map((v, j) => v + h / 6 * (k1[j] + 2 * k2[j] + 2 * k3[j] + k4[j]));
+      }
+      t = t0 + (i + 1) * h;
+      out.push([t, arr ? y.slice() : y[0]]);
+    }
+    return out;
+  }
+  // gyökök az [a, b] intervallumon: előjelváltás n részintervallumon, majd felezés. roots(x => x*x - 2, [0, 3]) → [1.414…]
+  // (érintő gyököt – előjelváltás nélkülit – nem talál). Fordulópontokhoz (U(x) = E), metszéspontokhoz (f − g = 0).
+  function roots(fn, span, o = {}) {
+    const [a, b] = span, n = o.n || 400, out = [];
+    let x0 = a, f0 = fn(a);
+    for (let i = 1; i <= n; i++) {
+      const x1 = a + (b - a) * i / n, f1 = fn(x1);
+      if (f0 === 0) out.push(x0);
+      else if (isFinite(f0) && isFinite(f1) && f0 * f1 < 0) {
+        let lo = x0, hi = x1, flo = f0;
+        for (let k = 0; k < 60; k++) { const m = (lo + hi) / 2, fm = fn(m); if (flo * fm <= 0) hi = m; else { lo = m; flo = fm; } }
+        out.push((lo + hi) / 2);
+      }
+      x0 = x1; f0 = f1;
+    }
+    if (f0 === 0) out.push(x0);
+    return out;
+  }
+  // határozott integrál (Simpson-szabály, n páros részintervallum): integrate(x => x*x, 0, 1) → 0.3333…
+  function integrate(fn, a, b, n = 200) {
+    n += n % 2; const h = (b - a) / n; let s = fn(a) + fn(b);
+    for (let i = 1; i < n; i++) s += (i % 2 ? 4 : 2) * fn(a + i * h);
+    return s * h / 3;
+  }
   // a π többszöröse TeX-ben (tengelybeosztáshoz): piTex(Math.PI / 2) → '\\tfrac{\\pi}{2}', piTex(-Math.PI) → '{-}\\pi'
   function piTex(v) {
     const k = v / Math.PI;
@@ -409,6 +511,143 @@
         const xl = o.labelX != null ? o.labelX : b;
         this.text([xl, fn(xl)], o.label, { anchor: o.labelAt || 'ne', color: o.labelColor || o.color || 'blue', bg: o.bg });
       }
+      // a rajzolt pontsor (pl. arrowOn-hoz); szakadásnál a leghosszabb darab
+      return segs.reduce((m, s) => (s.length > m.length ? s : m), []);
+    }
+    // érintő: tangent(fn, x0, {len, color, width, dash, point, label, labelAt}) – az fn grafikonjának érintője az x0
+    // pontban, len hosszan (ábra-egység, a vonal mentén; alapért. a vízszintes tartomány harmada), x0 körül középre.
+    // A meredekség numerikus (központi differencia). point: true → pont az érintési helyen. Visszaad: {p, slope, a, b}
+    tangent(fn, x0, o = {}) {
+      const hh = o.dx || 1e-5 * (this.x1 - this.x0), m = (fn(x0 + hh) - fn(x0 - hh)) / (2 * hh), p = [x0, fn(x0)];
+      // a vonal iránya px-ben számolva (eltérő x/y léptéknél is valódi érintő), hossza len ábra-egység (x-léptékben)
+      const L = o.len || (this.x1 - this.x0) / 3, dp = V.norm([this.s, m * this.sy]), d = [dp[0] * L / 2, dp[1] * L / 2 * this.s / this.sy];
+      const a = V.sub(p, d), b = V.add(p, d);
+      this.line(a, b, Object.assign({ color: 'red', width: 1.8 }, o, { label: null }));
+      if (o.point) this.point(p, { color: o.color || 'red' });
+      if (o.label) this.text(b, o.label, { anchor: o.labelAt || 'e', color: o.labelColor || o.color || 'red', bg: o.bg });
+      return { p, slope: m, a, b };
+    }
+    // húr (szelő): secant(fn, xa, xb, {extend, color, …}) – az (xa, fn(xa)) és (xb, fn(xb)) pontokon át; extend: a két
+    // végponton túl ennyivel hosszabb (ábra-egység, a vonal mentén); points: true → a két pont. Visszaad: {a, b, slope}
+    secant(fn, xa, xb, o = {}) {
+      const A = [xa, fn(xa)], B = [xb, fn(xb)], d = V.norm(V.sub(B, A)), e = o.extend || 0;
+      this.line(V.sub(A, V.mul(d, e)), V.add(B, V.mul(d, e)), Object.assign({ color: 'orange', width: 1.8 }, o, { label: null }));
+      if (o.points) { this.point(A, { color: o.color || 'orange' }); this.point(B, { color: o.color || 'orange' }); }
+      if (o.label) this.text(V.add(B, V.mul(d, e)), o.label, { anchor: o.labelAt || 'e', color: o.labelColor || o.color || 'orange', bg: o.bg });
+      return { a: A, b: B, slope: (B[1] - A[1]) / (B[0] - A[0]) };
+    }
+    // terület a görbe alatt / két görbe között: area(fn, {domain: [a, b], base: 0 | szám | (x => …), fill, fillOpacity,
+    // color, samples}). Alapból kitöltés körvonal nélkül (color: 'none'); a grafikont külön plot rajzolja.
+    // Visszaad: az előjeles terület ∫(fn − base) dx (ábra-egységben; a csúszka-kijelzőhöz, felirathoz).
+    area(fn, o = {}) {
+      const [a, b] = o.domain || [this.x0, this.x1], n = o.samples || 200;
+      const g = typeof o.base === 'function' ? o.base : (() => o.base || 0);
+      const top = [], bot = [];
+      for (let i = 0; i <= n; i++) { const x = a + (b - a) * i / n; top.push([x, fn(x)]); bot.push([x, g(x)]); }
+      this.polygon(top.concat(bot.reverse()), Object.assign({ color: 'none', width: 1.2 }, o, { fill: o.fill || 'blue', fillOpacity: o.fillOpacity != null ? o.fillOpacity : 0.18 }));
+      return integrate(x => fn(x) - g(x), a, b, n);
+    }
+    // Riemann-összeg téglalapjai: riemann(fn, [a, b], n, {rule: 'left'|'right'|'mid'|'trap', fill, fillOpacity, color})
+    // ('trap': trapézok). Visszaad: az összeg (Σ f(ξ)·Δx, ill. a trapézszabály).
+    riemann(fn, span, n, o = {}) {
+      const [a, b] = span, dx = (b - a) / n, rule = o.rule || 'left';
+      const st = Object.assign({ color: o.color || 'blue', width: 1.2, fill: o.fill || 'blue', fillOpacity: o.fillOpacity != null ? o.fillOpacity : 0.2 }, o, { label: null });
+      let sum = 0;
+      for (let i = 0; i < n; i++) {
+        const xa = a + i * dx, xb = xa + dx;
+        if (rule === 'trap') { const ya = fn(xa), yb = fn(xb); sum += (ya + yb) / 2 * dx; this.polygon([[xa, 0], [xb, 0], [xb, yb], [xa, ya]], st); continue; }
+        const y = fn(rule === 'right' ? xb : rule === 'mid' ? xa + dx / 2 : xa);
+        sum += y * dx;
+        this.polygon([[xa, 0], [xb, 0], [xb, y], [xa, y]], st);
+      }
+      return sum;
+    }
+    // nyílhegy egy pontsor (polyline, plot, fieldLine, trajectory eredménye) mentén: arrowOn(pts, at, o) – at: az
+    // ívhossz hányada (0..1) vagy ezek tömbje; a hegy a görbe helyi irányába mutat (reverse: true → visszafelé).
+    // o: {color, head, opacity}. Körfolyamat (p–V), pálya, erővonal irányjelzéséhez. Visszaadja a hegy(ek) helyét.
+    arrowOn(pts, at = 0.5, o = {}) {
+      if (!pts || pts.length < 2) return null;
+      const P = pts.map(p => this.P(p)), cum = [0];
+      for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + V.len(V.sub(P[i], P[i - 1])));
+      const tot = cum[cum.length - 1], ats = Array.isArray(at) ? at : [at], out = [];
+      for (const t of ats) {
+        const s = Math.max(0, Math.min(1, t)) * tot;
+        let i = 1; while (i < P.length - 1 && cum[i] < s) i++;
+        const k = (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1), tip = V.lerp(pts[i - 1], pts[i], k);
+        // irány: a hegy körüli ~10 px-es húr (simább, mint egyetlen szakasz)
+        const back = this._along(pts, P, cum, s - 6), fwd = this._along(pts, P, cum, s + 6);
+        const [u, w] = o.reverse ? [fwd, back] : [back, fwd];
+        const hp = V.add(tip, V.mul(V.sub(w, u), 0.5));
+        this._head(V.sub(hp, V.sub(w, u)), hp, Object.assign({ color: 'fg', head: 10 }, o));
+        out.push(tip);
+      }
+      return Array.isArray(at) ? out : out[0];
+    }
+    _along(pts, P, cum, s) {
+      s = Math.max(0, Math.min(cum[cum.length - 1], s));
+      let i = 1; while (i < P.length - 1 && cum[i] < s) i++;
+      return V.lerp(pts[i - 1], pts[i], (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1));
+    }
+    // iránymező (y′ = F(x, y)): slopeField((x, y) => meredekség, {step, len (px), color, width, x, y}) – rácspontonként
+    // rövid, irány nélküli szakasz. x / y: a mező tartománya (alapért. az ábráé). Végtelen meredekségnél függőleges.
+    slopeField(F, o = {}) {
+      const st = o.step || 1, Lp = o.len || 0.7 * st * this.s, [xa, xb] = o.x || [this.x0, this.x1], [ya, yb] = o.y || [this.y0, this.y1];
+      const sty = { color: o.color || 'muted', width: o.width || 1.3, opacity: o.opacity };
+      for (let x = xa + st / 2; x < xb; x += st) for (let y = ya + st / 2; y < yb; y += st) {
+        const m = F(x, y); if (m == null || isNaN(m)) continue;
+        const d = isFinite(m) ? [this.s, m * this.sy] : [0, 1], k = Lp / 2 / Math.hypot(d[0], d[1]);
+        const e = [d[0] * k / this.s, d[1] * k / this.sy];
+        this.line(V.sub([x, y], e), V.add([x, y], e), sty);
+      }
+    }
+    // pálya (fázistrajektória) autonóm rendszerben: trajectory((x, y) => [ẋ, ẏ], start, {t: [0, T], n, arrow, arrowAt,
+    // marks, color, width, dash}) – RK4-gyel, valódi időben (a fieldLine-nal szemben, amely csak az irányt követi).
+    // marks: k → minden k-adik lépésnél pont (egyenlő időközök). Visszaadja a pontsort.
+    trajectory(F, start, o = {}) {
+      const [t0, t1] = o.t || [0, 10], sol = ode((t, y) => F(y[0], y[1], t), start.slice(), [t0, t1], { n: o.n || 400 });
+      const pts = sol.map(s => s[1]);
+      this.polyline(pts, Object.assign({ color: 'blue', width: 1.8 }, o, { arrow: null, label: null }));
+      if (o.marks) for (let i = 0; i < pts.length; i += o.marks) this.point(pts[i], { r: 2.5, color: o.color || 'blue' });
+      if (o.arrow !== false) this.arrowOn(pts, o.arrowAt != null ? o.arrowAt : 0.5, { color: o.color || 'blue', head: o.head || 9 });
+      return pts;
+    }
+    // szintvonalak: contour((x, y) => érték, szintek, {n, x, y, color, width, dash, colors}) – a „négyzetmasírozás”
+    // (marching squares) módszerével n × n-es rácson (alapért. 60). szintek: szám vagy tömb; colors: (szint) => szín.
+    // Ekvipotenciális vonalakhoz, potenciálfelület szintvonalaihoz.
+    contour(fn, levels, o = {}) {
+      const [xa, xb] = o.x || [this.x0, this.x1], [ya, yb] = o.y || [this.y0, this.y1], n = o.n || 60;
+      const nx = n, ny = Math.max(2, Math.round(n * (yb - ya) / (xb - xa) * this.sy / this.s)) || n;
+      const X = i => xa + (xb - xa) * i / nx, Y = j => ya + (yb - ya) * j / ny;
+      const G = []; for (let i = 0; i <= nx; i++) { G.push([]); for (let j = 0; j <= ny; j++) G[i].push(fn(X(i), Y(j))); }
+      for (const lv of [].concat(levels)) {
+        // a metszéspontok a rácsélekhez kötve (él-kulcs), így a szomszédos cellák darabjai összefűzhetők vonallá
+        // (folytonos vonal: a szaggatás nem indul újra cellánként)
+        const pt = {}, adj = {};
+        const edge = (i1, j1, i2, j2) => {
+          const k = i1 < i2 || (i1 === i2 && j1 < j2) ? `${i1},${j1},${i2},${j2}` : `${i2},${j2},${i1},${j1}`;
+          if (!pt[k]) { const a = G[i1][j1], b = G[i2][j2], t = (lv - a) / (b - a); pt[k] = [X(i1) + (X(i2) - X(i1)) * t, Y(j1) + (Y(j2) - Y(j1)) * t]; }
+          return k;
+        };
+        const link = (a, b) => { (adj[a] = adj[a] || []).push(b); (adj[b] = adj[b] || []).push(a); };
+        for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+          const c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], v = c.map(([a, b]) => G[a][b]);
+          if (v.some(z => !isFinite(z))) continue;
+          const cr = [];
+          for (let e = 0; e < 4; e++) { const a = v[e], b = v[(e + 1) % 4]; if ((a < lv) !== (b < lv)) cr.push(edge(...c[e], ...c[(e + 1) % 4])); }
+          for (let k = 0; k + 1 < cr.length; k += 2) link(cr[k], cr[k + 1]);
+        }
+        const used = new Set(), lines = [];
+        const walk = (s0) => {
+          const out = [s0]; used.add(s0); let cur = s0;
+          for (;;) { const nx2 = (adj[cur] || []).find(x => !used.has(x)); if (!nx2) break; used.add(nx2); out.push(nx2); cur = nx2; }
+          return out;
+        };
+        // előbb a nyitott vonalak (egyszomszédú végpontból), aztán a zártak
+        for (const k in adj) if (!used.has(k) && adj[k].length === 1) lines.push(walk(k));
+        for (const k in adj) if (!used.has(k)) { const w = walk(k); if ((adj[w[w.length - 1]] || []).includes(k)) w.push(k); lines.push(w); }
+        const d = lines.filter(l => l.length > 1).map(l => this._pathD(l.map(k => pt[k]))).join(' ');
+        if (d) this.path(d, Object.assign({ width: 1.4 }, o, { colors: null, color: o.colors ? o.colors(lv) : (o.color || 'teal') }));
+      }
     }
     // paraméteres görbe: param(t => [x,y], {t:[t0,t1], samples})
     param(fn, o = {}) {
@@ -667,6 +906,35 @@
       }, o);
     }
 
+    // ideális áramgenerátor: isource(p, q, {label, labelAt, color, wireColor}) – kör, benne nyíl az áram irányában (p → q)
+    isource(p, q, o = {}) {
+      const r = this.u(13);
+      this._component(p, q, 2 * r, (loc, l, t) => {
+        const c = loc(0.5, 0);
+        this.circle(c, r, { width: 1.8, fill: o.fill || 'fill', color: o.color });
+        this.arrow(V.sub(c, V.mul(t, 0.68 * r)), V.add(c, V.mul(t, 0.68 * r)), { width: 1.8, head: 7, color: o.color });
+      }, Object.assign({ labelOffset: 20 }, o));
+    }
+    // dióda: diode(p, q, {led, photo, color, fill, label}) – a háromszög csúcsa (és a katódvonal) q felé: nyitóirány p → q
+    // (anód p felől). led: true → két kifelé mutató nyíl (fénykibocsátás), photo: true → két befelé mutató (fotodióda);
+    // a nyilak a szakasz bal oldalán (p → q irányból nézve), side: 'right' → a jobb oldalán.
+    diode(p, q, o = {}) {
+      const s = this.u(10);
+      this._component(p, q, 2 * s, (loc, l, t, n) => {
+        const col = o.color || 'fg', a = loc(0, 0), b = loc(1, 0);
+        this.polygon([V.add(a, V.mul(n, s)), V.sub(a, V.mul(n, s)), b], { width: 1.6, color: col, fill: o.fill || col, fillOpacity: o.fill === 'fill' ? 1 : 0.9 });
+        this.line(V.add(b, V.mul(n, s)), V.sub(b, V.mul(n, s)), { width: 2.4, color: col, cap: 'butt' });
+        if (o.led || o.photo) {
+          const sd = o.side === 'right' ? -1 : 1, nn = V.mul(n, sd), dir = V.norm(V.add(V.mul(nn, 1), V.mul(t, 0.6)));
+          for (const k of [-0.25, 0.45]) {
+            const base = V.add(loc(0.5 + k, 0), V.mul(nn, 1.25 * s)), tip = V.add(base, V.mul(dir, 1.1 * s));
+            if (o.led) this.arrow(base, tip, { width: 1.4, head: 6, color: o.arrowColor || col });
+            else this.arrow(tip, base, { width: 1.4, head: 6, color: o.arrowColor || col });
+          }
+        }
+      }, Object.assign({}, o, { labelAt: o.labelAt || ((o.led || o.photo) && o.side !== 'right' ? V.mul(V.perp(V.norm(V.sub(q, p))), -1) : null) }));
+    }
+
     // ------------------------------ elektrosztatika ------------------------------
     // töltés: charge(p, '+'|'-'|'0', {r, label, at, color, opaque, bg}). opaque (alapért. true): átlátszatlan
     // háttérkorong a színezett kitöltés alatt, hogy a mögötte futó vonalak ne látsszanak át a jelen.
@@ -682,11 +950,12 @@
       if (o.label) this.text(p, o.label, { anchor: o.at || 'ne', offset: r * this.s + 2, bg: o.bg });
     }
     // mágneses tér jele: dot = felénk, cross = tőlünk
+    // {r, color, width, opacity}
     fieldMark(p, kind = 'dot', o = {}) {
-      const r = o.r || this.u(7);
-      this.circle(p, r, { color: o.color || 'muted', width: 1.3 });
-      if (kind === 'dot') this.point(p, { r: 2.2, color: o.color || 'muted' });
-      else { const k = r * 0.7; this.line(V.add(p, [-k, -k]), V.add(p, [k, k]), { color: o.color || 'muted', width: 1.3 }); this.line(V.add(p, [-k, k]), V.add(p, [k, -k]), { color: o.color || 'muted', width: 1.3 }); }
+      const r = o.r || this.u(7), st = { color: o.color || 'muted', width: o.width || 1.3, opacity: o.opacity };
+      this.circle(p, r, st);
+      if (kind === 'dot') this.point(p, { r: 2.2, color: st.color, opacity: o.opacity });
+      else { const k = r * 0.7; this.line(V.add(p, [-k, -k]), V.add(p, [k, k]), st); this.line(V.add(p, [-k, k]), V.add(p, [k, -k]), st); }
     }
     fieldGrid(x0, x1, y0, y1, step, kind = 'dot', o = {}) {
       for (let x = x0; x <= x1 + 1e-9; x += step) for (let y = y0; y <= y1 + 1e-9; y += step) this.fieldMark([x, y], kind, o);
@@ -769,9 +1038,14 @@
     objectArrow(x, h, o = {}) { this.arrow([x, o.y0 || 0], [x, (o.y0 || 0) + h], Object.assign({ color: 'red', width: 2.5 }, o)); }
 
     // ------------------------------ hullámok ------------------------------
+    // wave(p, q, {lambda, amp, phase, end, arrow, color, width}) – end: 'crest' | 'trough' | 'node': a fázist úgy választja,
+    // hogy a hullám q-nál hegyen / völgyön / csomóban (lefelé haladva) érjen véget (a phase-t felülírja). Nyílheggyel
+    // (fotonhoz) 'crest': a hegy a lapos részen ül, nem lesz „kampó”.
     wave(p, q, o = {}) {
       const d = V.sub(q, p), L = V.len(d), t = V.norm(d), n = V.perp(t);
-      const lam = o.lambda || L / 3, A = o.amp || this.u(10), ph = o.phase || 0;
+      const lam = o.lambda || L / 3, A = o.amp || this.u(10);
+      const END = { crest: Math.PI / 2, trough: -Math.PI / 2, node: Math.PI };
+      const ph = o.end in END ? END[o.end] - 2 * Math.PI * L / lam : (o.phase || 0);
       const pts = [];
       const N = Math.ceil(L / lam * 40);
       for (let i = 0; i <= N; i++) { const s = L * i / N; pts.push(V.add(V.add(p, V.mul(t, s)), V.mul(n, A * Math.sin(2 * Math.PI * s / lam + ph)))); }
@@ -1086,7 +1360,19 @@
     if (!grp) grp = { state: {}, renders: [], syncs: [] };
     if (opts.share) groups[opts.share] = grp;
     const state = grp.state;
-    if (params) for (const k in params) if (!(k in state)) state[k] = params[k].value != null ? params[k].value : params[k].min;
+    // a kezdőérték a csúszka rácsára (min + k·step) igazítva – a böngésző a csúszkát úgyis odaigazítja, így az ábra,
+    // a kijelző és a csúszka (és a share-társábrák) ugyanazt az értéket mutatják. choices: index 0..n−1.
+    const isChoice = p => Array.isArray(p.choices);
+    const snapV = (p, v) => {
+      if (isChoice(p)) return Math.max(0, Math.min(p.choices.length - 1, Math.round(+v || 0)));
+      const pr = document.createElement('input'); pr.type = 'range';
+      pr.min = p.min; pr.max = p.max; pr.step = p.step || (p.max - p.min) / 100; pr.value = v;
+      return parseFloat(pr.value);
+    };
+    if (params) for (const k in params) if (!(k in state)) {
+      const p = params[k], v0 = p.value != null ? p.value : isChoice(p) ? 0 : p.min, v = snapV(p, v0);
+      state[k] = Math.abs(v - v0) < 1e-9 * Math.max(1, Math.abs(v0)) ? v0 : v;
+    }
     if (!first) params = null;              // a csúszkák az első ábránál vannak
     let cur = null;
     const render = () => {
@@ -1106,15 +1392,42 @@
     const buttons = opts.buttons || [];
     if (params || buttons.length) {
       const ctr = document.createElement('div'); ctr.className = 'fig-controls';
+      // a mértékegység elé nem kerül szóköz: 60°, 45%, 30′ (a magyar helyesírás szerint)
+      const TIGHT = { '°': '^\\circ', '%': '\\%', '‰': '‰', '′': '\\prime', '″': '\\prime\\prime' };
       if (params) for (const k in params) {
         const p = params[k];
+        // választó (choices: ['a', 'b', …]): gombsor; az érték a választott gomb indexe. Egy rejtett csúszka tartja az
+        // állapotot, így a check.mjs a többi paraméterhez hasonlóan minden állását végigjárja (data-states is megy rá).
+        if (isChoice(p)) {
+          const box = document.createElement('div'); box.className = 'fig-choice'; box.setAttribute('role', 'group');
+          if (p.label) { const name = document.createElement('span'); name.className = 'name'; renderTex(name, p.label); box.appendChild(name); }
+          box.setAttribute('aria-label', p.text || k);
+          const inp = document.createElement('input'); inp.type = 'range'; inp.hidden = true; inp.tabIndex = -1;
+          inp.min = 0; inp.max = p.choices.length - 1; inp.step = 1; inp.value = state[k];
+          inp.setAttribute('aria-label', p.text || k); inp.setAttribute('aria-hidden', 'true');
+          const bs = p.choices.map((c, i) => {
+            const b = document.createElement('button'); b.type = 'button'; b.textContent = c;
+            b.addEventListener('click', () => { if (state[k] === i) return; state[k] = i; syncAll(); renderAll(); });
+            box.appendChild(b); return b;
+          });
+          const mark = () => bs.forEach((b, i) => { const on = state[k] === i; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+          grp.syncs.push(() => { if (+inp.value !== state[k]) inp.value = state[k]; mark(); });
+          inp.addEventListener('input', () => { state[k] = snapV(p, parseFloat(inp.value)); syncAll(); renderAll(); });
+          mark(); box.appendChild(inp); ctr.appendChild(box);
+          continue;
+        }
         const lab = document.createElement('label');
         const name = document.createElement('span'); name.className = 'name'; renderTex(name, p.label || k);
         const inp = document.createElement('input'); inp.type = 'range';
         inp.min = p.min; inp.max = p.max; inp.step = p.step || (p.max - p.min) / 100; inp.value = state[k];
         inp.setAttribute('aria-label', p.text || k);
         const val = document.createElement('span'); val.className = 'val';
-        const showVal = () => { const v = state[k]; val.textContent = (p.format ? p.format(v, Object.assign({}, state)) : String(Math.round(v * 1000) / 1000).replace('.', ',')) + (p.unit ? ' ' + p.unit : ''); };
+        // tex: true → a kijelző TeX (a format TeX-et ad; alapból Fig.hu), a mértékegység álló betűvel
+        const showVal = () => {
+          const v = state[k], f = p.format ? p.format(v, Object.assign({}, state)) : null, u = p.unit;
+          if (p.tex) renderTex(val, (f != null ? f : hu(Math.round(v * 1000) / 1000)) + (u ? (u in TIGHT ? TIGHT[u] : '\\,\\mathrm{' + u + '}') : ''));
+          else val.textContent = (f != null ? f : String(Math.round(v * 1000) / 1000).replace('.', ',').replace('-', '\u2212')) + (u ? (u in TIGHT ? '' : ' ') + u : '');
+        };
         grp.syncs.push(() => { if (+inp.value !== state[k]) inp.value = state[k]; showVal(); });
         inp.addEventListener('input', () => { state[k] = parseFloat(inp.value); syncAll(); renderAll(); });
         showVal();
@@ -1181,9 +1494,16 @@
       });
     },
     Figure,
-    hu,          // Fig.hu(-2.5, 1) → '{-}2{,}5' (TeX-be)
+    hu,          // Fig.hu(-2.5, 1) → '{-}2{,}5' (TeX-be); Fig.hu(12000, 0, {group: true}) → '12\\,000'
     piTex,       // Fig.piTex(Math.PI / 2) → '\\tfrac{\\pi}{2}' (a π többszörösei TeX-ben)
-    huText,      // Fig.huText(-2.5, 1) → '−2,5' (sima szövegbe, pl. csúszka-kijelző)
+    huText,      // Fig.huText(-2.5, 1) → '−2,5' (sima szövegbe, pl. csúszka-kijelző); {group: true} is
+    sci,         // Fig.sci(12345, 3) → '1{,}23\\cdot 10^{4}'; {text: true} → '1,23·10⁴'
+    sig,         // Fig.sig(x, 3): 3 értékes jegy, 10⁻³ … 10⁵ között helyiértékes alakban, különben normálalakban
+    wlColor,     // Fig.wlColor(550) → 'rgb(…)' – a hullámhossz (nm) színe (témafüggetlen)
+    rng,         // Fig.rng(seed) → () => [0, 1) álvéletlen, .gauss() normális eloszlású
+    ode,         // Fig.ode((t, y) => y′, y0, [t0, t1], {n, method: 'rk4' | 'euler'}) → [[t, y], …]
+    roots,       // Fig.roots(fn, [a, b], {n}) → gyökök (előjelváltás + felezés)
+    integrate,   // Fig.integrate(fn, a, b, n) → határozott integrál (Simpson)
     tone,
   };
 })();

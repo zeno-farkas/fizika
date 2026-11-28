@@ -2772,8 +2772,8 @@ window.CURRICULUM = {
    ],
    "concepts": [
     "LC-rezgőkör: energiaingadozás a kondenzátor és a tekercs között",
-    "önindukciós együttható (induktivitás) L: U_ön = −L·ΔI/Δt, henry; hosszú tekercsre L = μ₀·N²·A/l",
-    "a tekercs energiája ½·L·I²",
+    "önindukciós együttható (induktivitás) L: U_ön = −L·ΔI/Δt, henry; hosszú tekercsre L = μ₀·N²·A/l (a fluxusból levezetve)",
+    "a tekercs energiája ½·L·I² (az L·I–I grafikon alatti területből)",
     "a Thomson-képlet T = 2π·√(L·C) (kimondva, analógia a rugós rezgővel)",
     "a változó mezők egymást keltik (Maxwell gondolata, kvalitatív)",
     "elektromágneses hullám: transzverzális, vákuumban is terjed, c ≈ 3·10⁸ m/s",
@@ -3343,9 +3343,10 @@ window.CURRICULUM = {
     "perdület L = Θ·ω, pontszerű testre L = r × I (I = m·v a lendület) (a szögsebesség-vektort az L3-mat-01 egy feladatban már bevezette)",
     "perdülettétel: ΔL = M·Δt",
     "perdületmegmaradás",
-    "csúszásmentes gördülés: v = ω·R, a kerék pontjainak sebessége",
+    "csúszásmentes gördülés: v = ω·R, a kerék pontjainak sebessége (ismétlés: az L2-mech-08 kidolgozott példája; új: a sebességek összegzése, a ciklois és a pillanatnyi forgástengely szemléletesen)",
     "gördülés lejtőn: gyorsulás és energia (½·m·v_tkp² + ½·Θ·ω²; a tömegközéppont tétele: ismétlés L3-mech-02)",
-    "a tapadási súrlódás szerepe gördülésnél"
+    "a tapadási súrlódás szerepe gördülésnél",
+    "a forgómozgás alapegyenlete ΣM = Θ·β a tömegközépponton átmenő, haladó tengelyre is (kimondva, az energiamegmaradással ellenőrizve; a bizonyítás L4-mech-06)"
    ],
    "uses": [
     "a forgómozgás alapegyenlete",
@@ -3359,7 +3360,7 @@ window.CURRICULUM = {
     "Pontszerű test perdülete egy pontra: az egyenes vonalú mozgásnak is van perdülete (SVG)",
     "Gördülés: a kerék pontjainak sebessége, v = ω·R",
     "Lejtőn leguruló henger, gömb, karika: verseny (JS-szimuláció)",
-    "Hatókör: rögzített irányú tengely; a pörgettyű és a perdületvektor irányának változása még NEM (L5-mech-02)",
+    "Hatókör: rögzített irányú tengely; a pörgettyű és a perdületvektor irányának változása még NEM (L5-mech-02); a csúszva gördülés és az általános síkmozgás még NEM (L4-mech-06)",
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
@@ -3421,12 +3422,12 @@ window.CURRICULUM = {
     "L3-mech-07-perdulet-gordules"
    ],
    "concepts": [
-    "gravitációs térerősség és potenciál",
+    "gravitációs térerősség és potenciál V = −γ·M/r (a φ az elektromos potenciálé)",
     "gravitációs helyzeti energia E_p = −γ·M·m/r (a terület kiszámítása mértani közép trükkel) – integrál még NEM",
     "szökési sebesség (második kozmikus sebesség)",
     "körpálya teljes energiája −γ·M·m/(2r)",
     "Kepler II. törvénye mint perdületmegmaradás",
-    "ellipszispálya energiája (kimondva) −γ·M·m/(2a); a pálya alakjának levezetése még NEM – L4-csill-01"
+    "ellipszispálya energiája −γ·M·m/(2a) (a közel- és a távolpontra felírt perdület- és energiamegmaradásból, r_k + r_t = 2a-val levezetve; jelölés: r_k, v_k közelpont, r_t, v_t távolpont); a pálya alakjának levezetése még NEM – L4-csill-01"
    ],
    "uses": [
     "változó erő munkája",
@@ -3438,7 +3439,7 @@ window.CURRICULUM = {
     "Munka 1/r² alakú erővel: a terület kiszámítása szakaszonként (a csíkokra bontást az L3-mat-02 tanította; a mértani közép trükk ennek a leckének maradt)",
     "Nullszint a végtelenben, a potenciálgödör ábrája",
     "Szökési sebesség, a fekete lyuk naiv sugara",
-    "Körpálya energiája, pályaemelés („gyorsítani kell, mégis lassabb lesz”)",
+    "Körpálya energiája, pályaemelés („gyorsítani kell, mégis lassabb lesz”); két gyújtásos pályaváltás egy feladatban (a Hohmann-pálya neve és általános tárgyalása L4-csill-01)",
     "Kepler II. a perdületből; gyakorló feladatok megoldással"
    ],
    "status": "ready",
@@ -3708,8 +3709,8 @@ window.CURRICULUM = {
    "concepts": [
     "elektromos fluxus Ψ = E·A·cos α",
     "Gauss-törvény: zárt felület fluxusa Q_belső/ε₀",
-    "töltött gömb, végtelen sík, végtelen egyenes vezeték tere",
-    "ponttöltés potenciálja U = k·Q/r, potenciális energia E_p = k·Q·q/r (az L2-elek-03 a csúcshatásnál elemi úton már használta; itt a gravitáció mintájára levezetjük)",
+    "töltött gömb (a tömör, egyenletesen töltött gömb belsejében E = k·Q·r/R³), végtelen sík, végtelen egyenes vezeték tere; felületi töltéssűrűség σ = Q/A és vonalmenti töltéssűrűség λ = Q/ℓ egyenletes eloszlásra (a térfogati ρ és a nem egyenletes eloszlás még NEM – L4-elek-01)",
+    "ponttöltés potenciálja φ = k·Q/r (a potenciál jele φ, mint az L2-elek-02-ben; az U a feszültségé), potenciális energia E_p = k·Q·q/r (az L2-elek-03 a csúcshatásnál elemi úton már használta; itt a gravitáció mintájára levezetjük)",
     "az ekvipotenciális felületek merőlegesek az erővonalakra",
     "vezetőgömbök potenciálja, a csúcshatás magyarázata"
    ],
@@ -3725,6 +3726,7 @@ window.CURRICULUM = {
     "Alkalmazások: gömb, sík, henger szimmetriájú tér",
     "A potenciál: munka a végtelenből, a gravitáció mintájára",
     "Két összekötött vezetőgömb: miért nagyobb a térerősség a kisebbiken?",
+    "Hatókör: ugyanez a gondolatmenet a gravitációra (a gömbhéjtétel) csak előretekintés – L4-csill-02",
     "Gyakorló feladatok megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
@@ -3747,11 +3749,12 @@ window.CURRICULUM = {
    ],
    "concepts": [
     "a dielektrikum polarizációja (mikroszkopikus kép; az ε_r-t az L2-elek-03 a síkkondenzátornál már bevezette)",
-    "kondenzátorlemezek közti erő",
-    "az elektromos mező energiasűrűsége w = ½·ε₀·ε_r·E²",
+    "kondenzátorlemezek közti erő F = Q²/(2ε₀·A) (az L2-elek-03 versenyrésze már levezette – ismétlés; új: az U-s alak, F/A = w_e és a Kelvin-elektrométer)",
+    "az elektromos mező energiasűrűsége w_e = ½·ε₀·ε_r·E² (a kondenzátor energiája E_el, mint az L2-elek-03-ban)",
     "RC-kör kisülése: I arányos Q-val ⇒ Q = Q₀·e^(−t/RC) (szemléletesen, a változási sebességgel; differenciálegyenlet még NEM – L4-elek-03)",
     "időállandó τ = R·C (az időállandót és a T_{1/2} = τ·ln 2 kapcsolatot az L3-mat-03 általánosan bevezette – ismétlés; új: miért R·C)",
-    "feltöltődés görbéje, energiamérleg (fele hővé)"
+    "feltöltődés görbéje, energiamérleg (fele hővé)",
+    "az oszcilloszkóp időalapja, négyszögjel-generátor (az L2-elek-02 csak a függőleges eltérítést írta le); a telep feszültsége U₀ (az ε az ε₀ és az ε_r mellett félreérthető)"
    ],
    "uses": [
     "síkkondenzátor",
@@ -3784,14 +3787,14 @@ window.CURRICULUM = {
     "L3-meres-01-adatelemzes-linearizalas"
    ],
    "concepts": [
-    "hurokáramok, Kirchhoff-egyenletrendszer (a két áramforrásos hálózatot az L2-elek-04 már megoldotta; új a hurokáram-módszer)",
-    "szimmetria kihasználása (ekvipotenciális pontok)",
+    "hurokáramok, Kirchhoff-egyenletrendszer (a két áramforrásos hálózatot az L2-elek-04 már megoldotta; új a hurokáram-módszer; a hurokáramok jele J₁, J₂, az ágáramoké I)",
+    "szimmetria kihasználása (ekvipotenciális pontok; az L2-elek-04 csak a versenyrészben tárgyalta; itt kötelező anyag, a kocka éle, lapátlója és testátlója levezetve)",
     "ampermérő söntellenállása, voltmérő előtét-ellenállása (ismétlés röviden: L2-elek-04)",
-    "a műszerek belső ellenállásának hatása a mérésre",
+    "a műszerek belső ellenállásának hatása a mérésre: áramhelyes és feszültséghelyes kapcsolás, relatív eltérés δ = (R_m − R)/R, a voltmérő terhelő hatása (konkrét számolással; az általános Thévenin-tétel L4-elek-03)",
     "az ohmmérő elve (belső telep, nemlineáris skála)",
     "ideális feszültség- és áramgenerátor",
-    "Wheatstone-híd, kompenzációs mérés",
-    "áramforrások kapcsolása; teljesítményillesztés: P(I) = ε·I − r·I² parabola, maximuma I = ε/(2r)-nél, ebből R = r (az R = r-t az L2-elek-04 versenyrésze kimondta; itt levezetjük)"
+    "Wheatstone-híd (az L2-elek-04 csak a versenyrészben tárgyalta; itt kötelező anyagként levezetjük), kompenzációs mérés",
+    "áramforrások kapcsolása; teljesítményillesztés: P(I) = ε·I − r·I² parabola, maximuma I = ε/(2r)-nél, ebből R = r (az L2-elek-04 nem kötelező versenyrésze a P(I) parabolából már levezette; itt a teljes négyzetes alak, a P(R) görbe és a telepek optimális kapcsolása az új)"
    ],
    "uses": [
     "egyenletrendszer",
@@ -3826,11 +3829,12 @@ window.CURRICULUM = {
    ],
    "concepts": [
     "elektrolit, ionok, elektrolízis",
-    "Faraday elektrolízis-törvényei, Faraday-állandó F = N_A·e",
+    "Faraday elektrolízis-törvényei m = k·Q, k = M/(z·F) (a k itt az elektrokémiai egyenérték), Faraday-állandó F = N_A·e",
     "az elemi töltés meghatározása elektrolízisből",
     "galvánelem, akkumulátor, kapacitás amperórában (kvalitatív)",
-    "gázkisülés: nem önálló és önálló vezetés, ütközési ionizáció",
-    "ívkisülés, glimmkisülés, fénycső, villám"
+    "gázkisülés: nem önálló és önálló vezetés, ütközési ionizáció (feltétele e·E·λ ≥ E_i; a szabad úthossz λ ~ T/p szemléletesen, helyben bevezetve – az átlagos szabad úthossz képlete L4-hotan-02)",
+    "ívkisülés, glimmkisülés, fénycső, villám",
+    "bomlási feszültség: az elektrolizáló cella mint ellenirányú ε_b elektromotoros erő és R_b ellenállás (U = ε_b + I·R_b)"
    ],
    "uses": [
     "anyagmennyiség, Avogadro-szám",
@@ -3940,16 +3944,18 @@ window.CURRICULUM = {
     "L3-elek-06-magneses-mezo-forrasai",
     "L2-elek-06-elektromagneses-indukcio",
     "L3-mat-02-valtozasi-sebesseg-terulet",
-    "L2-elek-08-rezgokor-em-hullamok"
+    "L2-elek-08-rezgokor-em-hullamok",
+    "L3-elek-02-kondenzatorok-rc-kor"
    ],
    "concepts": [
     "indukált feszültség mint a fluxus változási sebessége",
-    "mozgó vezetőkeret energiamérlege (mechanikai munka → Joule-hő)",
+    "mozgó vezetőkeret energiamérlege (mechanikai munka → Joule-hő); a szabadon becsúszó keretnél m·Δv = −(B²·l²/R)·Δs (a sebesség az úttal arányosan csökken)",
     "örvényáramú fék számolva (az örvényáramokat és az indukciós főzőlapot az L2-elek-06 kvalitatívan bemutatta)",
-    "önindukció U = −L·ΔI/Δt (ismétlés: L2-elek-08), levezetés a fluxusváltozásból",
-    "tekercs induktivitása L = μ₀·N²·A/l levezetése a tekercs mezőjéből (a képletet az L2-elek-08 kimondta)",
-    "mágneses energiasűrűség B²/(2μ₀) (a ½·L·I² az L2-elek-08-ból)",
-    "kölcsönös indukció (kvalitatív)"
+    "önindukció U_ön = −L·ΔI/Δt (ismétlés: L2-elek-08), levezetés a fluxusváltozásból; az induktivitás általános definíciója L = N·Φ/I",
+    "tekercs induktivitása L = μ₀·N²·A/l és energiája E_L = ½·L·I² (az L2-elek-08 már levezette – ismétlés; új: az L = N·Φ/I definíció, a vasmag μ_r-je és a terület mint a változó áram munkája, L3-mat-02)",
+    "mágneses energiasűrűség w_m = B²/(2μ₀), összevetve az elektromos w_e = ½·ε₀·E²-tel (L3-elek-02); mágneses nyomás B²/(2μ₀) és az elektromágnes tartóereje B²·A/(2μ₀) (virtuális munkával, állandó fluxusnál)",
+    "kölcsönös indukció; a gyújtótekercs számolva (közös vasmagon U₂/U₁ = N₂/N₁; a kölcsönös induktivitás számolása még NEM – L4-elek-06)",
+    "RL-kör bekapcsolása: az áram U₀/L meredekséggel indul, és exponenciálisan közelít az U₀/R értékhez, I = I_v·(1 − e^(−t/τ)), τ = L/R (a kezdeti meredekségből, az RC-kör analógiájára; a differenciálegyenlet még NEM – L4-elek-03)"
    ],
    "uses": [
     "Faraday-törvény",
@@ -4023,15 +4029,16 @@ window.CURRICULUM = {
     "L3-mat-04-trigonometria-kozelitesek",
     "L2-rezg-01-harmonikus-rezges",
     "L3-mech-06-forgas-dinamikaja",
-    "L3-mat-03-exponencialis-logaritmus"
+    "L3-mat-03-exponencialis-logaritmus",
+    "L2-mech-14-hidrosztatika"
    ],
    "concepts": [
     "a harmonikus rezgés feltétele: F = −D·x (lineáris erőtörvény); a rezgés differenciálegyenlete még NEM – L4-rezg-01",
     "fonalinga levezetése sin φ ≈ φ közelítéssel (a T = 2π·√(l/g)-t az L2-rezg-01 méréssel igazolta)",
     "fizikai inga T = 2π·√(Θ/(m·g·d))",
     "rugók soros és párhuzamos kapcsolása",
-    "csillapított rezgés: exponenciálisan csökkenő amplitúdó (kvalitatív)",
-    "kényszerrezgés, rezonanciagörbe, rezonanciakatasztrófa (a rezonanciát az L2-rezg-01 kvalitatívan bemutatta; új a rezonanciagörbe)",
+    "csillapított rezgés: sebességgel arányos fékezésnél A = A₀·e^(−t/τ), τ = 2m/k (kimondva; a levezetés L4-rezg-01); súrlódásnál az amplitúdó egyenletesen csökken (kvalitatív)",
+    "kényszerrezgés, rezonanciagörbe, rezonanciakatasztrófa (a rezonanciagörbét az L2-rezg-01 interaktív ábrán már bemutatta; új: a három tartomány, A_res/A_st = ω₀·τ/2, a fázis kvalitatívan, az A(ω) képlet fazorokkal nem kötelező bizonyításban; a jósági tényező neve és a görbe szélessége még NEM – L4-rezg-01)",
     "merőleges rezgések összetétele (Lissajous-görbék)"
    ],
    "uses": [
@@ -4043,7 +4050,7 @@ window.CURRICULUM = {
    "outline": [
     "Mi kell a harmonikus rezgéshez? Visszatérítő erő különböző rendszerekben",
     "Matematikai és fizikai inga, mérés lengő rúddal",
-    "Rugók kapcsolása, U-csőben lengő folyadék",
+    "Rugók kapcsolása, U-csőben lengő folyadék (sűrűség és hidrosztatikai nyomás: L2-mech-14)",
     "Csillapítás: az amplitúdó csökkenésének grafikonja (JS-szimuláció)",
     "Kényszerrezgés és rezonancia: Tacoma-híd, hangvilla (interaktív rezonanciagörbe)",
     "Lissajous-görbék; gyakorló feladatok megoldással"
@@ -4068,13 +4075,13 @@ window.CURRICULUM = {
     "L2-elek-07-valtakozo-aram-transzformator"
    ],
    "concepts": [
-    "az effektív érték levezetése (sin² átlaga ½)",
+    "az effektív érték (sin² átlaga ½; az L2-elek-07 már levezette – ismétlés; új: a cos 2α = 1 − 2·sin²α azonossággal, L3-mat-04)",
     "a szinuszos mennyiség változási sebessége: I₀·sin ωt-é ω·I₀·cos ωt (a forgó vektor vetületéből; a derivált jele még NEM)",
     "induktív ellenállás X_L = ω·L, kapacitív ellenállás X_C = 1/(ω·C) (az L2-elek-07 csak kvalitatívan mutatta meg)",
-    "fáziseltolás: a tekercsen siet, a kondenzátoron késik a feszültség",
+    "fáziseltolás: a tekercsen siet, a kondenzátoron késik a feszültség (a φ fázisszög: ennyivel siet a feszültség az áramhoz képest; a fazor az L3-mat-04 konvenciója szerint az óramutatóval ellentétesen forog, a pillanatnyi érték a függőleges vetület)",
     "soros RLC impedancia Z = √(R² + (X_L − X_C)²); a komplex impedancia még NEM – L4-elek-07",
     "rezonancia ω₀ = 1/√(L·C)",
-    "hatásos teljesítmény P = U_eff·I_eff·cos φ",
+    "hatásos teljesítmény P = U_eff·I_eff·cos φ; látszólagos teljesítmény S (VA), meddő teljesítmény P_m (var), S² = P² + P_m²; fázisjavítás párhuzamos kondenzátorral",
     "a transzformátor veszteségei, háromfázisú hálózat (kvalitatív)"
    ],
    "uses": [
@@ -4114,10 +4121,11 @@ window.CURRICULUM = {
     "a Thomson-képlet T = 2π·√(L·C) levezetése az erőtörvény-analógiából (az L2-elek-08 kimondta és analógiával indokolta)",
     "energiaingadozás az elektromos és a mágneses mező között (az L3-elek-02 és az L3-elek-07 energiasűrűségével számolva)",
     "analógia: L ↔ m, 1/C ↔ D",
-    "a változó elektromos mező mágneses mezőt kelt (Maxwell, kvalitatív) – ismétlés: L2-elek-08",
+    "a változó elektromos mező mágneses mezőt kelt (Maxwell, kvalitatív) – ismétlés: L2-elek-08; a kondenzátorban ε₀·ΔΨ/Δt = I (az eltolási áram neve és törvénye még NEM – L5-elek-01)",
     "elektromágneses hullám: E ⊥ B ⊥ terjedési irány, c = 1/√(ε₀·μ₀)",
-    "Hertz kísérlete röviden (ismétlés: L2-elek-08); a dipólantenna sugárzásának iránya (kvalitatív)",
-    "elektromágneses spektrum a rádiótól a gammáig (ismétlés röviden: L2-elek-08)"
+    "Hertz kísérlete röviden (ismétlés: L2-elek-08); a dipólantenna sugárzásának iránya (az intenzitás ~ sin²θ kimondva, egy feladat számol vele; a levezetés L5-elek-02)",
+    "elektromágneses spektrum a rádiótól a gammáig (ismétlés röviden: L2-elek-08)",
+    "csillapított rezgőkör: az amplitúdó Q₀·e^(−t/τ), τ = 2L/R (a mechanikai analógiából; R ≥ 2·√(L/C)-nél nincs rezgés)"
    ],
    "uses": [
     "harmonikus rezgés",
@@ -4153,11 +4161,11 @@ window.CURRICULUM = {
    "concepts": [
     "haladó hullám y = A·sin(ω·t − k·x), hullámszám k = 2π/λ; a hullámegyenlet még NEM – L4-rezg-02",
     "útkülönbség és fáziskülönbség",
-    "két forrás interferenciája: erősítés Δs = n·λ",
-    "Huygens–Fresnel-elv, elhajlás, a törés magyarázata (a Huygens-elvet és az elhajlást az L2-rezg-02 kvalitatívan tárgyalta; új: a Fresnel-féle kiegészítés és a törési törvény levezetése)",
+    "két forrás interferenciája: erősítés Δs = n·λ (a rend jele itt n, mert a k a hullámszám; az L2-rezg-02, az L2-opt-02 és az L3-opt-02 a rendet k-val jelöli)",
+    "Huygens–Fresnel-elv, elhajlás, a törés magyarázata (a Huygens-elvet, az elhajlást és a törési törvény Huygens-szerkesztéses levezetését az L2-rezg-02, a rés b·sin α₁ = λ feltételét az L2-opt-02 már tárgyalta – ismétlés; új: a Fresnel-féle kiegészítés, a törés a hullámhegyek illeszkedéséből és vele a teljes visszaverődés)",
     "állóhullám mint két ellentétes haladó hullám összege (az állóhullámot az L2-rezg-02 leíró módon tanította)",
-    "Doppler-jelenség mozgó forrás és mozgó megfigyelő esetén",
-    "lökéshullám, Mach-kúp (kvalitatív)"
+    "Doppler-jelenség mozgó forrás és mozgó megfigyelő esetén; radar Δf ≈ 2·f·v/c, fényre Δλ/λ ≈ v/c (csak v ≪ c esetén)",
+    "lökéshullám, Mach-kúp (kvalitatív; a sin θ = c/v és a Doppler-jelenség tetszőleges irányban L4-rezg-02)"
    ],
    "uses": [
     "addíciós tételek",
@@ -4231,11 +4239,11 @@ window.CURRICULUM = {
    "concepts": [
     "koherens fényforrások, lézer (ismétlés röviden: L2-opt-02)",
     "Young-kísérlet, csíkköz Δx = λ·L/d (a d·sin α = k·λ feltételt és az x = L·tg α helyet az L2-opt-02 már levezette; új: a csíkköz kis szögekre és a hullámhossz mérése)",
-    "optikai rács: spektroszkópia (a d·sin α = k·λ az L2-opt-02-ből)",
-    "vékonyréteg-interferencia, félhullámnyi fázisugrás (az L2-opt-02 csak kvalitatívan; itt számolva)",
+    "optikai rács: spektroszkópia (a d·sin α = k·λ az L2-opt-02-ből); a gázok vonalas színképe mint az elem ujjlenyomata (kvalitatív); a rács felbontása kvalitatívan (a λ/Δλ képlete L4-opt-02)",
+    "vékonyréteg-interferencia: a többletút 2·n·h, félhullámnyi fázisugrás (az L2-opt-02 csak kvalitatívan; itt számolva; az optikai úthossz neve még NEM – L4-opt-01); az interferencia rendje k, mert az n a törésmutatóé",
     "egyréses elhajlás, az első minimum helye (a b·sin α₁ = λ az L2-opt-02-ből; új: a középső csík szélessége és a felbontás határa)",
     "polarizáció, Malus-törvény I = I₀·cos²φ, Brewster-szög (a polarizációt az L2-opt-02 kvalitatívan mutatta; új: Malus és Brewster)",
-    "felbontóképesség (kvalitatív); az intenzitáseloszlás képletei még NEM – L4-opt-02"
+    "felbontóképesség: θ_min ≈ λ/D becslés; az 1,22-es szorzó és az intenzitáseloszlás képletei még NEM – L4-opt-02"
    ],
    "uses": [
     "interferencia feltételei",
@@ -4272,17 +4280,19 @@ window.CURRICULUM = {
     "Michelson–Morley-kísérlet (kvalitatív)",
     "Einstein két posztulátuma",
     "az egyidejűség relativitása",
-    "idődilatáció, Lorentz-tényező γ (fényórával; a Lorentz-transzformáció még NEM – L4-modern-01)",
+    "idődilatáció, Lorentz-tényező γ (fényórával; a Lorentz-transzformáció még NEM – L4-modern-01); sajátidő Δt₀ (szemléletesen: az eseményeknél nyugvó egyetlen óra méri)",
     "hosszkontrakció",
     "müonbomlás mint bizonyíték, ikerparadoxon (kvalitatív)",
     "relativisztikus lendület I = γ·m·v (a lendület jele L2 óta I; a nemzetközi irodalom p-vel jelöli), teljes energia γ·m·c², nyugalmi energia m·c² (az E = m·c²-et az L2-modern-02 a kötési energiánál már használta)",
-    "a mozgási energia klasszikus határesete (1 + x)ⁿ közelítéssel"
+    "a mozgási energia klasszikus határesete (1 + x)ⁿ közelítéssel",
+    "a lendület és az energia kapcsolata I = E·v/c², a tömeg nélküli foton lendülete I = E/c; az E² − (I·c)² = (m·c²)² invariáns csak kitekintésként (L4-modern-02)"
    ],
    "uses": [
     "relatív mozgás, Galilei-transzformáció",
     "fénysebesség",
     "Pitagorasz-tétel",
-    "(1 + x)ⁿ közelítés"
+    "(1 + x)ⁿ közelítés",
+    "exponenciális függvény, T_{1/2} = τ·ln 2 (L3-mat-03; a müon élettartamához)"
    ],
    "outline": [
     "A klasszikus sebességösszeadás válsága és a posztulátumok (a Galilei-transzformáció és a Galilei-féle relativitási elv: ismétlés L3-mech-01)",
@@ -4307,16 +4317,17 @@ window.CURRICULUM = {
    "prereqs": [
     "L2-modern-01-foton-atommodellek",
     "L3-modern-01-specialis-relativitas",
-    "L3-opt-02-hullamoptika"
+    "L3-opt-02-hullamoptika",
+    "L3-meres-01-adatelemzes-linearizalas"
    ],
    "concepts": [
-    "záró feszültség: e·U_z = E_m,max; a Planck-állandó mérése az U_z(f) egyenesből (az Einstein-egyenlet h·f = W_ki + E_m,max az L2-modern-01-ből)",
-    "foton lendülete I = h/λ (a nemzetközi irodalomban p = h/λ)",
-    "Compton-szórás (képlet kimondva)",
+    "zárófeszültség: e·U_z = E_m,max; a Planck-állandó mérése az U_z(f) egyenesből (az Einstein-egyenlet h·f = W_ki + E_m,max az L2-modern-01-ből)",
+    "foton lendülete I = E/c = h/λ (a nemzetközi irodalomban p = h/λ; az I = E·v/c² és az E² = (I·c)² + (m·c²)² ismétlés: L3-modern-01)",
+    "Compton-szórás (képlet kimondva, a levezetés L4-modern-02; a lendületek vektorháromszöge és az elektron energiája számolva)",
     "de Broglie-hullámhossz λ = h/I, elektrondiffrakció",
     "kétréses kísérlet egyes részecskékkel, valószínűségi értelmezés; a Schrödinger-egyenlet még NEM – L5-modern-01",
-    "Heisenberg-féle határozatlansági reláció Δx·ΔI ≳ ħ/2",
-    "fénynyomás"
+    "Heisenberg-féle határozatlansági reláció Δx·ΔI ≥ ħ/2, ħ = h/(2π) (a Δ a szórás: L3-meres-01)",
+    "fénynyomás: elnyelő felületre F = P/c, tükörre F = 2P/c"
    ],
    "uses": [
     "foton energiája",
@@ -4324,7 +4335,7 @@ window.CURRICULUM = {
     "interferencia"
    ],
    "outline": [
-    "Fotocella mérése: záró feszültség a frekvencia függvényében, h meghatározása (grafikon); napelem",
+    "Fotocella mérése: zárófeszültség a frekvencia függvényében, h meghatározása (grafikon); napelem",
     "A foton lendülete, Compton-szórás (SVG)",
     "De Broglie-hullám, Davisson–Germer-kísérlet",
     "Kétréses kísérlet egyenként érkező elektronokkal (JS-szimuláció pontokból)",
@@ -4345,17 +4356,18 @@ window.CURRICULUM = {
    "minutes": 60,
    "prereqs": [
     "L3-modern-02-kvantumfizika-alapjai",
-    "L3-elek-01-gauss-potencial"
+    "L3-elek-01-gauss-potencial",
+    "L2-hotan-03-kinetikus-gazelmelet"
    ],
    "concepts": [
     "Bohr-modell levezetése a kvantumfeltételből és a Coulomb-erőből: r_n = n²·r₁, E_n = −13,6 eV/n² (az eredményt az L2-modern-01 már közölte)",
     "Balmer- és Lyman-sorozat",
     "ionizációs energia, Franck–Hertz-kísérlet",
     "állóhullám-kép: n·λ = 2π·r",
-    "kvantumszámok n, l, m, s; az elektronpálya mint valószínűségi felhő",
+    "kvantumszámok n, l, m, s; az elektronpálya mint valószínűségi felhő (jelölésütközés: az s a spinkvantumszám és az l = 0 alhéj betűje, az m a mágneses kvantumszám és a színképsorozat alsó szintje – a lecke kimondja; L5-ben m_l, m_s)",
     "Pauli-elv, héjak, periódusos rendszer",
     "röntgencső: fékezési és karakterisztikus sugárzás, rövidhullámú határ λ_min = h·c/(e·U)",
-    "indukált emisszió, lézer"
+    "indukált emisszió, lézer (a populációinverzió a termikus betöltöttséggel összevetve, a hőmozgás energiája: L2-hotan-03; az optikai rezonátor d = q·λ/2)"
    ],
    "uses": [
     "Coulomb-erő és potenciális energia",
@@ -4394,7 +4406,8 @@ window.CURRICULUM = {
     "p-n átmenet, a dióda nyitó- és záróiránya, egyenirányítás",
     "LED: a fény színe és a tiltott sáv kapcsolata",
     "napelem, fotodióda",
-    "nemlineáris U–I karakterisztika, munkapont grafikusan"
+    "nemlineáris U–I karakterisztika, munkapont grafikusan",
+    "vegyértékelektron (helyben definiálva); a hőmozgás energiája k·T ≈ 0,026 eV szobahőmérsékleten (L2-hotan-03)"
    ],
    "uses": [
     "atomi energiaszintek",
@@ -4425,7 +4438,8 @@ window.CURRICULUM = {
    "prereqs": [
     "L3-modern-01-specialis-relativitas",
     "L2-modern-02-atommag-radioaktivitas",
-    "L3-mat-03-exponencialis-logaritmus"
+    "L3-mat-03-exponencialis-logaritmus",
+    "L2-hotan-02-gaztorvenyek"
    ],
    "concepts": [
     "tömeghiány és atomi tömegegység (ismétlés: L2-modern-02, ahol az E_köt = Δm·c²-et már számoltuk)",
@@ -4433,14 +4447,15 @@ window.CURRICULUM = {
     "a mag gerjesztett állapotai és energiaszintjei, gamma-átmenetek (kvalitatív)",
     "bomlástörvény N = N₀·e^(−λ·t), bomlási állandó λ = 1/τ, aktivitás Λ = λ·N (az N₀·e^(−t/τ) alakot és a T_{1/2} = τ·ln 2-t az L3-mat-03 bevezette – ismétlés; a Λ jelölés az L2-modern-02-ből; az A a tömegszám)",
     "radioaktív kormeghatározás, elnyelt dózis és egyenértékdózis",
-    "a magreakció Q-értéke; neutronbefogás, (n, γ) reakció, aktiválás",
+    "a magreakció Q-értéke; neutronbefogás, (n, γ) reakció, aktiválás (az endoterm reakció küszöbe csak „kicsit több, mint |Q|”, az aktiválás telítése csak említve – a számolás L4-modern-04)",
     "hasadás és fúzió energiája a görbéből (az L2-modern-02 kvalitatívan; itt Q-értékkel számolva)",
-    "atomreaktor: moderátor, szabályozórudak, sokszorozási tényező"
+    "atomreaktor: moderátor, szabályozórudak, sokszorozási tényező k (mint az L2-modern-02-ben; nem az ütközési szám); a neutron energiája egy centrális ütközésben (A − 1)²/(A + 1)²-szeresére csökken (egy feladatban; az átlagos lassulás L4-modern-04)"
    ],
    "uses": [
     "E = m·c²",
     "exponenciális függvény, logaritmus",
-    "bomlásfajták"
+    "bomlásfajták",
+    "mól, Avogadro-szám, moláris tömeg (L2-hotan-02)"
    ],
    "outline": [
     "Tömeghiány: a héliummag könnyebb az alkotórészeinél",
@@ -4473,12 +4488,12 @@ window.CURRICULUM = {
    ],
    "concepts": [
     "luminozitás és fluxus, négyzetes fényességcsökkenés (az L2-csill-02 bevezette)",
-    "magnitúdóskála (logaritmikus; a logaritmikus skálák – decibel, Richter, pH – az L3-mat-03-ból), távolságmodulus",
+    "magnitúdóskála (jelölés: luminozitás L, fluxus I, látszó magnitúdó m, abszolút magnitúdó M_abs; logaritmikus; a logaritmikus skálák – decibel, Richter, pH – az L3-mat-03-ból), távolságmodulus",
     "L = 4π·R²·σ·T⁴, csillagsugár (a Stefan–Boltzmann- és a Wien-törvényt, a Nap felszíni hőmérsékletét az L3-hotan-04 már kiszámolta – ismétlés; új: a csillagsugár)",
     "Hertzsprung–Russell-diagram, fősorozat",
-    "csillagfejlődés a tömeg függvényében, Chandrasekhar-határ (kvalitatív) (az életutat az L2-csill-02 leíró módon tárgyalta)",
+    "csillagfejlődés a tömeg függvényében, Chandrasekhar-határ (kvalitatív) (az életutat az L2-csill-02 leíró módon tárgyalta); tömeg–luminozitás összefüggés L ~ M^3,5 (tapasztalati), élettartam t ~ M^(−2,5)",
     "vöröseltolódás, Hubble-törvény v = H₀·d, a Világegyetem kora (a Hubble-törvényt az L2-csill-02 közölte; új: a vöröseltolódás a Doppler-képletből és a Hubble-idő)",
-    "kozmikus háttérsugárzás, sötét anyag (kvalitatív)"
+    "kozmikus háttérsugárzás, sötét anyag (kvalitatív; a lapos forgási görbéből M(r) = v²·r/γ, a belső tömeg vonzását tényként elfogadva – a gömbhéjtétel L4-csill-02)"
    ],
    "uses": [
     "Stefan–Boltzmann- és Wien-törvény",
@@ -4548,24 +4563,34 @@ window.CURRICULUM = {
    "prereqs": [
     "L3-mat-02-valtozasi-sebesseg-terulet",
     "L3-mat-03-exponencialis-logaritmus",
-    "L3-mat-04-trigonometria-kozelitesek"
+    "L3-mat-04-trigonometria-kozelitesek",
+    "L2-mech-04-hajitasok",
+    "L3-elek-02-kondenzatorok-rc-kor"
    ],
    "concepts": [
-    "határérték (szemléletesen, pontos jelöléssel)",
-    "derivált f′(x) = lim Δf/Δx; a dx, dy és a ẋ jelölés",
-    "xⁿ, sin x, cos x, eˣ, ln x deriváltja; az eˣ deriváltjához (e^h − 1)/h → 1 a (1 + u)^(1/u) → e határértékből (az e-t az L3-mat-03 a kamatos kamatból szemléletesen vezette be)",
+    "határérték (szemléletesen, pontos jelöléssel), egyoldali határérték, folytonosság; a 0/0 alak feloldása átalakítással",
+    "nevezetes határértékek: sin h/h → 1, (1 − cos h)/h → 0, (1 + u)^(1/u) → e (az e-t az L3-mat-03 a kamatos kamatból szemléletesen vezette be)",
+    "derivált f′(x) = lim Δf/Δx; az érintő egyenlete; a dx, dy és a ẋ jelölés; deriválhatóság (|x| a 0-ban nem deriválható)",
+    "a differenciál dy = f′(x)·dx és a lineáris közelítés Δy ≈ dy (az L3 sin x ≈ x és (1 + x)ⁿ ≈ 1 + n·x közelítése mint érintő); második derivált f″, ẍ",
+    "xⁿ, sin x, cos x, eˣ, ln x deriváltja a definícióból; tg x, aˣ és x^a (valós a) deriváltja",
     "összeg-, szorzat- és hányadosszabály",
-    "láncszabály",
-    "szélsőérték: f′ = 0, második derivált, konvexitás",
-    "implicit deriválás, összefüggő változási sebességek"
+    "láncszabály (Leibniz-alakban is)",
+    "pillanatnyi mennyiségek deriválttal: v = ẋ, a = v̇ = ẍ, I = Q̇, P = Ẇ (a kisülő kondenzátor árama I = −Q̇); a harmonikus rezgés gyorsulása a = −ω²·x deriválással",
+    "növekedés és fogyás f′ előjeléből; szélsőérték: f′ = 0, második derivált, konvexitás, inflexiós pont",
+    "implicit deriválás, az inverz függvény deriváltja y′ = 1/f′(y); összefüggő változási sebességek (csúszó létra: x·ẋ + y·ẏ = 0; a létra dinamikája L4-mech-06)",
+    "szélsőérték-feladatok: maximális hajítási távolság, a fénytörés törvénye a legrövidebb idő elvéből (vízimentő; a Fermat-elv általánosan L4-opt-01), teljesítményillesztés deriválással (ismétlés: L3-elek-03)",
+    "egy feladatban: F = −dU/dx és a potenciális energia minimumánál D = U″(x₀) (Lennard-Jones; a potenciál és az erő kapcsolata L4-mech-02, a kis rezgések L4-rezg-01)"
    ],
    "uses": [
     "érintő meredeksége",
     "kis szögek közelítése (sin x/x → 1)",
-    "exponenciális és logaritmusfüggvény"
+    "exponenciális és logaritmusfüggvény",
+    "ferde hajítás d = (v₀²/g)·sin 2α (L2-mech-04)",
+    "az RC-kör kisülése Q = Q₀·e^(−t/τ), τ = R·C (L3-elek-02)",
+    "harmonikus rezgés x = A·sin(ω·t + φ₀) (L2-rezg-01)"
    ],
    "outline": [
-    "A húr meredekségétől a deriváltig: jelölés és definíció (interaktív SVG)",
+    "A húr meredekségétől a deriváltig: határérték, nevezetes határértékek, jelölés és definíció, differenciál (interaktív SVG)",
     "Hatványfüggvény deriváltja, majd a sin x deriváltja addíciós tétellel és sin x/x → 1-gyel",
     "Szabályok levezetése és gyakorlása",
     "Láncszabály: x(t) = A·sin(ω·t) és e^(−t/τ) deriváltjai; fizikai jelentés: v = ẋ, a = v̇, I = Q̇",
@@ -4589,12 +4614,12 @@ window.CURRICULUM = {
     "L3-mech-01-relativ-mozgas"
    ],
    "concepts": [
-    "helyvektor r(t), v = dr/dt, a = dv/dt",
+    "helyvektor r(t), v = dr/dt, a = dv/dt (egy dimenzióban az L4-mat-01 v = ẋ, a = ẍ alakban bevezette – ismétlés; új: vektorosan, komponensenként)",
     "komponensenkénti deriválás",
-    "tangenciális és normális gyorsulás a_t = dv/dt, a_n = v²/ρ",
+    "tangenciális és normális gyorsulás a_t = dv/dt, a_n = v²/ρ (körpályára az a_t = r·β az L3-mech-06-ból; új: tetszőleges pályára)",
     "görbületi sugár ρ",
     "polárkoordináták: radiális és szögirányú sebesség és gyorsulás",
-    "kényszerpályák kinematikája (pl. létra csúszik a falon)"
+    "kényszerpályák kinematikája (a csúszó létra végeinek sebességét az L4-mat-01 összefüggő változási sebességként kiszámolta – ismétlés; új: a létra közepének pályája és a gyorsulások; a létra elválása a faltól L4-mech-06)"
    ],
    "uses": [
     "derivált, láncszabály",
@@ -4626,13 +4651,13 @@ window.CURRICULUM = {
    "concepts": [
     "határozott integrál mint összeg határértéke",
     "primitív függvény, határozatlan integrál",
-    "Newton–Leibniz-tétel",
-    "alapintegrálok táblázata",
+    "Newton–Leibniz-tétel (azt, hogy a területfüggvény változási sebessége a görbe magassága, az L3-mat-02 szemléletesen megmutatta; új: a pontos tétel és a primitív függvény)",
+    "alapintegrálok táblázata (az x² alatti b³/3 területet az L3-mat-02, az 1/x alatti ln(b/a)-t az L3-hotan-01 elemi úton kiszámolta – ismétlés; az L3-hotan-01 nincs a láncban, ezért az ln-es eredményt a lecke a deriváltból helyben megmutatja)",
     "helyettesítéses integrálás",
     "parciális integrálás",
     "határozott integrál dimenziótlanítása helyettesítéssel: a fizikai paraméterek kiemelése",
     "nevezetes határozott integrálok: a Gauss-integrál ∫e^(−a·x²)dx = √(π/a) (közölt érték, levezetése az L5-ben) és momentumai parciális integrálással",
-    "integrálás kis elemekre bontással (dm, dq, dW); térfogat- és felületelem henger- és gömbszimmetriánál",
+    "integrálás kis elemekre bontással (dm, dq, dW; a differenciált – dx = v·dt, dQ = I·dt – az L4-mat-01 vezette be); térfogat- és felületelem henger- és gömbszimmetriánál",
     "átlagérték, fizikai alkalmazások (út, munka, töltés, tömeg, tömegközéppont)"
    ],
    "uses": [
@@ -4666,11 +4691,11 @@ window.CURRICULUM = {
    ],
    "concepts": [
     "W = ∫F·dr",
-    "U(x) és F = −dU/dx (L4-től a potenciális energia jele a nemzetközi szokás szerint U; az L3-mech-04 E_p-vel jelölte – a lecke kimondja az áttérést)",
-    "egyensúly: U′ = 0, stabilitás: U″ > 0",
+    "U(x) és F = −dU/dx (L4-től a potenciális energia jele a nemzetközi szokás szerint U; az L3-mech-04 E_p-vel jelölte – a lecke kimondja az áttérést; az L4-mat-01 egy feladata már előre jelezte)",
+    "egyensúly: U′ = 0, stabilitás: U″ > 0 (a szélsőérték feltételeit az L4-mat-01 tanította)",
     "potenciálgödör, fordulópontok, kötött és szabad mozgás",
     "energiadiagram: E − U ≥ 0",
-    "gravitációs potenciál integrállal, szökési sebesség"
+    "gravitációs potenciál V = −γ·M/r integrállal, szökési sebesség (az L3-csill-01 a mértani közép trükkel elemi úton kiszámolta – ismétlés; új: integrállal)"
    ],
    "uses": [
     "integrál, derivált",
@@ -4702,12 +4727,12 @@ window.CURRICULUM = {
    "concepts": [
     "differenciálegyenlet, általános és partikuláris megoldás",
     "kezdeti feltétel",
-    "y′ = k·y megoldása, exponenciális, időállandó",
-    "y′ = a − b·y: közelítés egy határértékhez (RC-kör töltése)",
-    "szétválasztható változók",
+    "y′ = k·y megoldása, exponenciális, időállandó (hogy az önmagával arányos változási sebesség exponenciálist ad, az L3-mat-03 és az L3-elek-02 szemléletesen megmutatta – ismétlés; új: a differenciálegyenlet fogalma és a szétválasztás)",
+    "y′ = a − b·y: közelítés egy határértékhez (az RC-kör töltésének görbéjét az L3-elek-02, az RL-körét az L3-elek-07 kimondta – ismétlés; az L3-elek-07 nincs a láncban, ezért RL-példánál a lecke helyben kimondja az önindukciós feszültséget, L·dI/dt; új: a levezetés)",
+    "szétválasztható változók; a parciális törtekre bontás egyszerű esete 1/(a² − u²) = [1/(a − u) + 1/(a + u)]/(2a) (a négyzetes közegellenállású esés v(t)-jéhez, L4-mech-03)",
     "inhomogén lineáris DE y′ + b·y = f(t): integráló tényező, exponenciális próbafüggvény f = C·e^(−a·t) esetén",
     "iránymező, egyensúlyi megoldás",
-    "numerikus lépés (Euler-módszer)"
+    "numerikus lépés (Euler-módszer; a numerikus módszerek pontossága és stabilitása L5-mat-02)"
    ],
    "uses": [
     "integrálás",
@@ -4736,13 +4761,14 @@ window.CURRICULUM = {
    "prereqs": [
     "L4-mat-03-elsorendu-differencialegyenletek",
     "L3-mech-05-utkozesek-tomegkozeppont",
-    "L4-mech-01-kinematika-derivalttal"
+    "L4-mech-01-kinematika-derivalttal",
+    "L3-mech-08-aramlasok"
    ],
    "concepts": [
-    "F = −k·v: exponenciális lassulás, határsebesség",
-    "F = −c·v²: megoldás szétválasztással",
-    "Stokes-törvény (kimondva)",
-    "Newton II. lendületes alakja F = dp/dt",
+    "F = −k·v: exponenciális lassulás, határsebesség (a v_h = m·g/k és a v_h = √(m·g/c) határsebességet az L3-mech-02 kiszámolta – ismétlés; új: a v(t) és az x(t) görbe)",
+    "F = −c·v²: megoldás szétválasztással (függőleges esésnél parciális törtekre bontással, L4-mat-03; a th függvény neve nélkül is felírható)",
+    "Stokes-törvény F = 6π·η·r·v (kimondva; a viszkozitás η az L3-mech-08-ból; a levezetése és a Reynolds-számos tárgyalás L5-mech-03)",
+    "Newton II. lendületes alakja F = dp/dt (L4-től a lendület jele a nemzetközi p; az L3-ig I – a lecke kimondja az áttérést)",
     "rakétaegyenlet Δv = u·ln(m₀/m)",
     "tolóerő, többlépcsős rakéta",
     "homokot gyűjtő kocsi, lehulló lánc, vízsugár ereje"
@@ -4777,11 +4803,11 @@ window.CURRICULUM = {
     "L4-mat-02-integral"
    ],
    "concepts": [
-    "kényszerfeltétel és deriváltjai (pl. a kötélhossz állandó)",
+    "kényszerfeltétel és deriváltjai (pl. a kötélhossz állandó; az összefüggő változási sebességeket az L4-mat-01, a csiga a = R·β kényszerét az L3-mech-06 tanította; új: a gyorsulások kapcsolata összetett rendszerekben)",
     "mozgó lejtő, ék",
     "összetett csigasorok gyorsulásai",
     "relatív gyorsulás és tehetetlenségi erő együttes használata",
-    "forgó rendszerben nyugvó test, forgó folyadék paraboloid felszíne (dz/dr = ω²·r/g integrálásával)"
+    "forgó rendszerben nyugvó test, forgó folyadék paraboloid felszíne (dz/dr = ω²·r/g integrálásával; a gyorsuló tartály ferde felszínét és a centrifugális erőt az L3-mech-03 tanította – ismétlés; új: a forgó edény); a Coriolis-erő képlete és a forgó rendszerhez képest mozgó test még NEM – L5-mech-01"
    ],
    "uses": [
     "kinematika deriválttal",
@@ -4793,7 +4819,7 @@ window.CURRICULUM = {
     "Kötélhossz-feltétel deriválása: csigarendszerek gyorsulásai (SVG)",
     "Mozgó lejtőn csúszó hasáb: két rendszerben megoldva",
     "Két ék egymáson, a kényszerek geometriája",
-    "Forgó rúdon csúszó gyöngy, forgó edény folyadékfelszíne",
+    "Forgó rúdon csúszó gyöngy (inerciarendszerben polárkoordinátákkal, L4-mech-01: a radiális egyenletből ṙ(r), a tangenciálisból a rúd nyomóereje; az r(t) zárt alakja, az ẍ = ω²·x megoldása még NEM – L4-mat-06), forgó edény folyadékfelszíne",
     "Ellenőrzés energiával és határesetekkel",
     "OKTV- és Eötvös-típusú versenyfeladatok megoldással"
    ],
@@ -4811,12 +4837,13 @@ window.CURRICULUM = {
    "prereqs": [
     "L4-mech-02-munka-potencial-integral",
     "L3-mech-05-utkozesek-tomegkozeppont",
-    "L3-mech-07-perdulet-gordules"
+    "L3-mech-07-perdulet-gordules",
+    "L4-mech-03-kozegellenallas-raketa"
    ],
    "concepts": [
-    "lendülettétel rendszerre (a tömegközéppont tétele ΣF_külső = M·a_tkp: ismétlés L3-mech-02; új: F = dp/dt alakban)",
-    "perdület L = r × p, perdülettétel dL/dt = M_külső",
-    "perdületmegmaradás és a vonatkoztatási pont",
+    "lendülettétel rendszerre (a tömegközéppont tétele ΣF_külső = M·a_tkp: ismétlés L3-mech-02; az F = dp/dt-t egy testre az L4-mech-03 vezette be; új: rendszerre)",
+    "perdület L = r × p, perdülettétel dL/dt = M_külső (pontszerű testre L = r × I-t és a ΔL = M·Δt tételt az L3-mech-07 bevezette – ismétlés; új: deriválttal, pontrendszerre, a p jelöléssel)",
+    "perdületmegmaradás és a vonatkoztatási pont (centrális erőnél: ismétlés L3-mech-07, L3-csill-01); a perdülettétel a tömegközéppontra akkor is, ha a tkp gyorsul",
     "König-tétel: E = ½·M·v_tkp² + E_belső (két testre és a v_rel-es alakot az L3-mech-05 már levezette – ismétlés; új: tetszőleges pontrendszerre)",
     "kéttest-probléma, redukált tömeg μ = m₁·m₂/(m₁ + m₂) (a kifejezés név nélkül az L3-mech-05 ütközési energiájában már megjelent)",
     "rugóval összekötött testek mozgása"
@@ -4850,10 +4877,10 @@ window.CURRICULUM = {
     "L4-mat-02-integral"
    ],
    "concepts": [
-    "Θ = ∫r²·dm: rúd, karika, korong, vékony gömbhéj (⅔·m·R²), tömör gömb, henger",
-    "Steiner-tétel bizonyítása, merőleges tengelyek tétele",
-    "síkmozgás: haladás és forgás együtt, pillanatnyi forgástengely",
-    "csúszva gördülés, átmenet tiszta gördülésbe",
+    "Θ = ∫r²·dm: rúd, karika, korong, vékony gömbhéj (⅔·m·R²), tömör gömb, henger (az L3-mech-06 a nevezetes értékeket közölte, a rúdét összegzéssel közelítette – ismétlés; új: integrállal levezetve)",
+    "Steiner-tétel bizonyítása (az L3-mech-06 kimondta, Θ = Θ_S + m·d²), merőleges tengelyek tétele",
+    "síkmozgás: haladás és forgás együtt; a forgómozgás alapegyenlete a tömegközépponton átmenő, haladó tengelyre (az L3-mech-07 bizonyítás nélkül kimondta; új: a bizonyítás); pillanatnyi forgástengely (gördülésnél az L3-mech-07 szemléletesen megmutatta; új: általános síkmozgásra)",
+    "csúszva gördülés, átmenet tiszta gördülésbe (az L3-mech-07 előre jelezte); hatókör: síkmozgás, a térbeli forgás és a pörgettyű még NEM – L5-mech-02",
     "ütközés merev testtel: perdület az ütközési pontra",
     "ütési középpont"
    ],
@@ -4865,7 +4892,7 @@ window.CURRICULUM = {
    "outline": [
     "Tehetetlenségi nyomaték integrállal: karika, korong gyűrűkből, gömbhéj gyűrűelemekből, tömör gömb héjakból (SVG)",
     "Steiner-tétel és a merőleges tengelyek tétele",
-    "Pillanatnyi forgástengely gördülésnél",
+    "Pillanatnyi forgástengely gördülésnél és síkmozgásnál; falnak támaszkodó, csúszó létra: mikor válik el a faltól? (a végek sebességét az L4-mat-01, a pályát az L4-mech-01 kiszámolta)",
     "Biliárdgolyó: csúszásból gördülésbe, energiaveszteség",
     "Rúd ütközése golyóval, ütési középpont (miért ne a kéz közelében csapjunk)",
     "Versenyfeladatok megoldással"
@@ -4923,13 +4950,13 @@ window.CURRICULUM = {
     "L4-mat-02-integral"
    ],
    "concepts": [
-    "Taylor-polinom, Maclaurin-sor",
+    "Taylor-polinom, Maclaurin-sor (az első rendet, az érintőt mint lineáris közelítést az L4-mat-01, a cos x ≈ 1 − x²/2-t és a sin x ≈ x hibáját az L3-mat-04 már megadta – ismétlés; új: a magasabb rendek és az általános alak)",
     "eˣ, sin x, cos x, ln(1 + x), (1 + x)ᵅ sorai",
     "a közelítés rendje és hibája; a mértani sor mint az 1/(1 − x) Taylor-sora",
     "perturbatív gondolkodás: első rendű korrekció",
     "többváltozós függvény, parciális derivált",
     "teljes differenciál df = ∂f/∂x·dx + ∂f/∂y·dy",
-    "gradiens (szemléletesen, szintvonalakkal)"
+    "gradiens (szemléletesen, szintvonalakkal; a vektoranalízis L5-mat-01)"
    ],
    "uses": [
     "deriválás",
@@ -4939,7 +4966,7 @@ window.CURRICULUM = {
    "outline": [
     "Polinommal közelítünk: érintő, érintő parabola… (interaktív JS fokszámcsúszkával)",
     "Nevezetes sorok és konvergenciájuk szemléletesen",
-    "A közelítések rendje: fizikai példák (g a magasságban, az inga másodrendű korrekciója)",
+    "A közelítések rendje: fizikai példák (g a magasságban, a sin φ ≈ φ − φ³/6 tag nagysága az ingánál; a periódusidő korrekciója T ≈ T₀·(1 + φ₀²/16) még NEM – L5-rezg-02)",
     "Kétváltozós függvény mint felület, szintvonalak (SVG)",
     "Parciális derivált, teljes differenciál, gradiens",
     "Gyakorlás megoldással"
@@ -4965,10 +4992,10 @@ window.CURRICULUM = {
    "concepts": [
     "nyomóerő és nyomásközéppont sík falra integrállal",
     "nyomóerő görbe falra: a vízszintes és a függőleges komponens külön kezelése",
-    "hidrosztatikai paradoxon, a fenékre és az oldalfalra ható erő",
+    "hidrosztatikai paradoxon (az L2-mech-14 bemutatta – ismétlés), a fenékre és az oldalfalra ható erő",
     "az úszás stabilitása, metacentrum, metacentrikus magasság",
-    "felhajtóerő gyorsuló és forgó edényben: effektív g (az effektív g-t az L3-mech-03, a gyorsuló liftbeli felhajtóerőt az L2-mech-14 versenyfeladata már használta – ismétlés; új: forgó edény és a nyomáseloszlás)",
-    "úszó test kis rezgései",
+    "felhajtóerő gyorsuló és forgó edényben: effektív g (az effektív g-t az L3-mech-03, a gyorsuló liftbeli felhajtóerőt az L2-mech-14 versenyfeladata, a forgó folyadék paraboloid felszínét az L4-mech-04 már tárgyalta – ismétlés; új: a nyomáseloszlás és a felhajtóerő forgó edényben)",
+    "úszó test kis rezgései (a függőleges rezgést az L3-rezg-01 egy feladata kiszámolta – ismétlés; új: a billegés a metacentrikus magassággal és a két folyadék határán úszó test)",
     "réteges folyadékok, két folyadék határán úszó test"
    ],
    "uses": [
@@ -5002,12 +5029,12 @@ window.CURRICULUM = {
     "L3-mech-08-aramlasok"
    ],
    "concepts": [
-    "mechanikai feszültség és relatív megnyúlás, Young-modulus",
+    "mechanikai feszültség σ és relatív megnyúlás ε, Young-modulus E (a lecke kimondja, hogy itt az E nem energia és nem térerősség)",
     "Poisson-szám, nyírási és kompressziós modulus (kvalitatív kapcsolat)",
     "rugalmas energiasűrűség",
     "rúd hajlítása (kvalitatív, skálázás)",
-    "a felületi feszültség mint energia és mint erő",
-    "Laplace-nyomás Δp = 2σ/R (gömb), kapilláris emelkedés (Jurin-képlet; a h ~ 1/r-t az L3-mech-08 tapasztalati tényként kimondta)",
+    "a felületi feszültség α mint energia és mint erő (a σ itt a mechanikai feszültségé; a nemzetközi irodalom σ-val vagy γ-val jelöli)",
+    "Laplace-nyomás Δp = 2α/R (gömb), kapilláris emelkedés (Jurin-képlet; a h ~ 1/r-t az L3-mech-08 tapasztalati tényként kimondta)",
     "peremszög, nedvesítés"
    ],
    "uses": [
@@ -5046,7 +5073,7 @@ window.CURRICULUM = {
     "abszolút érték és argumentum, trigonometrikus alak",
     "Euler-formula e^(iφ) = cos φ + i·sin φ (Taylor-sorokból)",
     "szorzás mint forgatás és nyújtás",
-    "komplex fazor: A·e^(i(ω·t + φ)); a deriválás mint i·ω-val szorzás",
+    "komplex fazor: A·e^(i(ω·t + φ)) (az L3-mat-04 forgó vektora a komplex számsíkon; a képzetes rész adja az L3 függőleges vetületét, A·sin(ω·t + φ) – a lecke kimondja, ha a valós, cos alakot használja); a deriválás mint i·ω-val szorzás (az L3-elek-08 a forgó vektorból megmutatta, hogy a változási sebesség ω-szoros hosszú, 90°-kal elforgatott fazor; az L3-elek-08 nincs a láncban, ezért a lecke ezt az L3-mat-04 forgó vektorából helyben is megmutatja; új: a komplex alak)",
     "elsőrendű lineáris DE szinuszos gerjesztéssel, komplex próbafüggvénnyel (RC-kör)",
     "N azonos fazor összege (mértani sor)"
    ],
@@ -5078,16 +5105,18 @@ window.CURRICULUM = {
    "minutes": 80,
    "prereqs": [
     "L4-mat-03-elsorendu-differencialegyenletek",
-    "L4-mat-05-komplex-szamok-fazorok"
+    "L4-mat-05-komplex-szamok-fazorok",
+    "L3-rezg-01-rezgesek-dinamikaja",
+    "L4-mech-04-kenyszerek-nem-inercia"
    ],
    "concepts": [
-    "ẍ = −ω²·x általános megoldása, két állandó",
-    "ẍ = +κ²·x megoldása A·e^(κt) + B·e^(−κt): távolodás a labilis egyensúlytól",
+    "ẍ = −ω²·x általános megoldása, két állandó (hogy az A·sin(ω·t + φ) megoldás, azt az L4-mat-01 deriválással megmutatta; új: hogy minden megoldás ilyen)",
+    "ẍ = +κ²·x megoldása A·e^(κt) + B·e^(−κt): távolodás a labilis egyensúlytól (a forgó rúdon csúszó gyöngy r(t)-je: az L4-mech-04 felállította az egyenletet, itt a megoldás)",
     "kezdeti feltételek illesztése",
     "lineáris DE, szuperpozíció",
     "a csillapított rezgés egyenlete, e^(λt) próbafüggvény, karakterisztikus egyenlet",
     "a karakterisztikus egyenlet komplex gyökei: a valós rész a csillapítás, a képzetes rész a sajátfrekvencia",
-    "gyenge csillapítás x = A·e^(−β·t)·cos(ω_d·t + φ), ω_d² = ω₀² − β² (behelyettesítéssel ellenőrizve is); kritikus és erős csillapítás",
+    "gyenge csillapítás x = A·e^(−β·t)·cos(ω_d·t + φ), ω_d² = ω₀² − β² (behelyettesítéssel ellenőrizve is; β = 1/τ = k/(2m), az L3-rezg-01 amplitúdó-időállandójával; a β itt nem szöggyorsulás); kritikus és erős csillapítás",
     "inhomogén egyenlet: partikuláris megoldás szinuszos gerjesztésre (komplex próbafüggvénnyel, illetve A·sin ωt + B·cos ωt alakban)"
    ],
    "uses": [
@@ -5121,15 +5150,15 @@ window.CURRICULUM = {
     "L4-mech-02-munka-potencial-integral"
    ],
    "concepts": [
-    "kis rezgések: ω² = U″(x₀)/m",
+    "kis rezgések: ω² = U″(x₀)/m (a D = U″(x₀)-t az L4-mat-01 egy feladata már megmutatta – ismétlés; új: általánosan, m_eff-fel)",
     "labilis egyensúly közelében ẍ = κ²·x, κ² = −U″(x₀)/m, a felborulás időskálája 1/κ",
     "energiamódszer: E = ½·m_eff·ẋ² + ½·D_eff·x²",
-    "fizikai inga, redukált ingahossz, torziós inga",
-    "jósági tényező, a rezonanciagörbe szélessége",
-    "amplitúdó és fázis a gerjesztő frekvencia függvényében",
-    "súrlódással (Coulomb-féle) csillapított rezgés",
-    "két csatolt inga: normálmódusok, energiacsere",
-    "parametrikus gerjesztés (kvalitatív)"
+    "fizikai inga (ismétlés: L3-rezg-01), redukált ingahossz, torziós inga",
+    "jósági tényező Q, a rezonanciagörbe szélessége (az A_res/A_st = ω₀·τ/2 arányt az L3-rezg-01 kimondta – ismétlés; új: a Q név, a szélesség és a τ = 2m/k levezetése)",
+    "amplitúdó és fázis a gerjesztő frekvencia függvényében (az A(ω) képletet az L3-rezg-01 nem kötelező bizonyítása fazorokkal levezette, a fázist kvalitatívan tárgyalta – ismétlés; új: a fázisgörbe és a levezetés a differenciálegyenletből)",
+    "súrlódással (Coulomb-féle) csillapított rezgés (hogy az amplitúdó egyenletesen csökken, az L3-rezg-01 kvalitatívan megmutatta; új: a számolás)",
+    "két csatolt inga: normálmódusok, energiacsere (két szabadsági fok, a szimmetriából; az általános módszer mátrixokkal és a rácsrezgések L5-rezg-01)",
+    "parametrikus gerjesztés (kvalitatív; a parametrikus rezonancia L5-rezg-02)"
    ],
    "uses": [
     "másodrendű DE",
@@ -5137,7 +5166,7 @@ window.CURRICULUM = {
     "merev test energiája"
    ],
    "outline": [
-    "Kis rezgések potenciálgödörben (SVG parabola-illesztés); úszó test, U-cső",
+    "Kis rezgések potenciálgödörben (SVG parabola-illesztés); úszó test, U-cső (az U-csövet az L3-rezg-01 kiszámolta – röviden, linkkel)",
     "Labilis egyensúly: fordított inga, tűhegyen álló ceruza eldőlési ideje, nyeregpont a potenciálban",
     "Energiamódszer: gördülő henger hengeres vályúban",
     "Csillapított és gerjesztett rezgés amplitúdó- és fázisgörbéi (interaktív JS); Coulomb-súrlódás",
@@ -5162,13 +5191,13 @@ window.CURRICULUM = {
     "L4-mech-01-kinematika-derivalttal"
    ],
    "concepts": [
-    "centrális erő, síkmozgás, perdületmegmaradás",
+    "centrális erő, síkmozgás, perdületmegmaradás (a Kepler II.-t perdületmegmaradásként az L3-csill-01 tanította – ismétlés; új: a síkmozgás és a sugárirányú mozgás külön kezelése)",
     "effektív potenciál U_eff = L²/(2m·r²) − γ·M·m/r",
     "kúpszeletek: ellipszis, parabola, hiperbola; excentricitás; az ellipszis területe π·a·b",
-    "fél nagytengely és energia E = −γ·M·m/(2a)",
+    "fél nagytengely és energia E = −γ·M·m/(2a) (az L3-csill-01 a közel- és a távolpontból már levezette – ismétlés; jelölés: r_k, v_k, r_t, v_t, mint ott; új: az ellipszis paraméterei az energiából és a perdületből); a pályaegyenlet levezetése (Binet-módszer) még NEM – L5-csill-01, a kúpszelet alakot kimondjuk",
     "vis-viva egyenlet",
     "Kepler III. ellipszisre a területtörvényből (T = π·a·b/(dA/dt)), kéttest-probléma redukált tömeggel",
-    "Hohmann-pálya, pályamanőverek, gravitációs hintamanőver (kvalitatív)"
+    "Hohmann-pálya, pályamanőverek (a két gyújtásos pályaváltást az L3-csill-01 egy feladata név nélkül kiszámolta – ismétlés; új: a név, az utazási idő Kepler III.-ból), gravitációs hintamanőver (kvalitatív; a bolygó rendszerében L5-csill-01)"
    ],
    "uses": [
     "energiadiagram",
@@ -5201,13 +5230,13 @@ window.CURRICULUM = {
     "L4-rezg-01-rezgesek-verseny"
    ],
    "concepts": [
-    "gömbhéjtétel: kívül pontként vonz, belül nulla",
-    "tér a tömör gömb belsejében, alagút a Földön át (harmonikus rezgés)",
+    "gömbhéjtétel: kívül pontként vonz, belül nulla (az elektromos megfelelőjét a Gauss-törvénnyel az L3-elek-01 levezette, a külső részt az L3-csill-02 tényként használta; új: gravitációra, a belső tér)",
+    "tér a tömör gömb belsejében (az elektromos k·Q·r/R³ megfelelője: L3-elek-01), alagút a Földön át (harmonikus rezgés)",
     "árapályerő ≈ 2·γ·M·m·d/r³",
     "a gravitációs tér inhomogenitása, Eötvös-inga (kvalitatív)",
     "Roche-határ (becslés)",
     "kettőscsillagok, tömegmeghatározás",
-    "Lagrange-pontok (kvalitatív, L1 becslés)"
+    "Lagrange-pontok (kvalitatív, L1 becslés; forgó rendszerben és a stabilitásuk L5-csill-01)"
    ],
    "uses": [
     "Gauss-törvény analógiája",
@@ -5237,7 +5266,8 @@ window.CURRICULUM = {
    "minutes": 70,
    "prereqs": [
     "L4-mat-04-taylor-parcialis-derivalt",
-    "L4-meres-01-dimenzioanalizis-becsles"
+    "L4-meres-01-dimenzioanalizis-becsles",
+    "L3-rezg-01-rezgesek-dinamikaja"
    ],
    "concepts": [
     "általános hibaterjedés: Δf² = Σ(∂f/∂xᵢ·Δxᵢ)²",
@@ -5279,11 +5309,11 @@ window.CURRICULUM = {
    ],
    "concepts": [
     "dE_b = δQ − p·dV (a belső energia jele minden szinten E_b), állapotfüggvény és útfüggő mennyiség",
-    "az adiabata levezetése: pV^κ = állandó",
+    "az adiabata levezetése: pV^κ = állandó (az L3-hotan-01 közölte – ismétlés; új: a levezetés)",
     "politrop folyamat, politrop moláris hőkapacitás",
     "egyenes mentén zajló folyamat: hol vesz fel hőt a gáz?",
-    "entrópia dS = δQ/T, ΔS integrállal, T–S diagram",
-    "szabad tágulás és keveredés entrópiája",
+    "entrópia dS = δQ/T, ΔS integrállal, T–S diagram (az izoterm n·R·ln(V₂/V₁) és a melegítés c·m·ln(T₂/T₁) entrópiaváltozását az L3-hotan-02 kimondta – ismétlés; új: integrállal, tetszőleges folyamatra)",
+    "szabad tágulás és keveredés entrópiája (hogy a szabad tágulásnál Q = 0, mégis ΔS > 0, az L3-hotan-02 kimondta; új: számolva, és a keveredés)",
     "gőz és gáz keveréke dugattyú alatt: kondenzáció sűrítéskor",
     "maximális munka két véges test között; véges hőátadású gép (Curzon–Ahlborn-hatásfok)",
     "a légkör adiabatikus hőmérséklet-gradiense (az L3-hotan-03 a kb. 1 °C/100 m-t tapasztalati értékként közölte; új: a levezetés)"
@@ -5316,15 +5346,16 @@ window.CURRICULUM = {
    "minutes": 75,
    "prereqs": [
     "L4-hotan-01-termodinamika-differencialis",
-    "L3-mat-03-exponencialis-logaritmus"
+    "L3-mat-03-exponencialis-logaritmus",
+    "L2-mech-14-hidrosztatika"
    ],
    "concepts": [
-    "barometrikus formula p = p₀·e^(−m·g·h/(k·T))",
-    "Boltzmann-faktor e^(−E/(k·T))",
+    "barometrikus formula p = p₀·e^(−m·g·h/(k·T)) (a hidrosztatikai egyensúlyból: L2-mech-14)",
+    "Boltzmann-faktor e^(−E/(k·T)) (az állapotösszeg és a Boltzmann-eloszlás formálisan L5-hotan-02)",
     "eloszlásfüggvény, átlag integrállal (a Gauss-integrálok közölt értékével)",
     "Maxwell-féle sebességeloszlás, legvalószínűbb és átlagos sebesség",
-    "ekvipartíció, szilárd testek fajhője (Dulong–Petit)",
-    "átlagos szabad úthossz, ütközési gyakoriság",
+    "ekvipartíció (ismétlés: L3-hotan-01), szilárd testek fajhője (Dulong–Petit)",
+    "átlagos szabad úthossz, ütközési gyakoriság (a λ ~ T/p arányosságot az L3-elek-04 szemléletesen bevezette; az L3-elek-04 nincs a láncban, ezért a lecke helyben bevezeti; új: a hatáskeresztmetszet és a képlet)",
     "effúzió, diffúzió (kvalitatív, becsléssel)"
    ],
    "uses": [
@@ -5359,7 +5390,7 @@ window.CURRICULUM = {
     "a Newton-féle lehűlési törvény megoldása (az exponenciális lecsengést, τ-t és T_{1/2}-et az L3-hotan-04 kvalitatívan bevezette; új: a differenciálegyenlet)",
     "stacionárius hővezetés hengerfalon és gömbhéjon (integrálással)",
     "hőellenállás-hálózatok (a soros réteges fal: ismétlés L3-hotan-04; új: párhuzamos és vegyes hálózatok)",
-    "sugárzási egyensúly, bolygó egyensúlyi hőmérséklete (fekete gömbre: ismétlés L3-hotan-04), albedó",
+    "sugárzási egyensúly, bolygó egyensúlyi hőmérséklete (fekete gömbre: ismétlés L3-hotan-04), albedó, az üvegházhatás egyrétegű modellje (a többrétegű modell L5-hotan-03)",
     "sugárzásos lehűlés T⁴-nel (szétválasztható DE)",
     "jégréteg növekedése tavon (√t törvény)"
    ],
@@ -5393,9 +5424,9 @@ window.CURRICULUM = {
     "L4-mech-02-munka-potencial-integral"
    ],
    "concepts": [
-    "vonal-, felületi és térfogati töltéssűrűség",
+    "vonal-, felületi és térfogati töltéssűrűség λ, σ, ρ (a σ = Q/A és a λ = Q/ℓ egyenletes eloszlásra az L3-elek-01-ből – ismétlés; új: a ρ és a nem egyenletes eloszlás)",
     "dE integrálása: töltött rúd, gyűrű tengelye, korong",
-    "E = −dU/dx (és gradiens szemléletesen)",
+    "E = −dφ/dx (és gradiens szemléletesen; a potenciál jele φ, mint az L2-elek-02-ben és az L3-elek-01-ben; a potenciálkülönbséget az L3-elek-01 az E(r) grafikon alatti területként kapta – ismétlés; új: a deriválttal)",
     "a dipólus tere és potenciálja nagy távolságban, dipólus mezőben",
     "az elektrosztatikai feladat megoldásának egyértelműsége (unicitás-tétel, adott peremfeltételek mellett), szuperpozíció",
     "tükörtöltés-módszer: ponttöltés földelt sík és földelt gömb előtt",
@@ -5404,7 +5435,7 @@ window.CURRICULUM = {
    "uses": [
     "integrál",
     "Gauss-törvény",
-    "potenciál és erő kapcsolata",
+    "potenciál és erő kapcsolata (F = −dU/dx, L4-mech-02; a potenciális energia itt E_p, mert az U a feszültségé)",
     "Taylor-közelítés"
    ],
    "outline": [
@@ -5432,12 +5463,12 @@ window.CURRICULUM = {
    ],
    "concepts": [
     "vezetők egyensúlya, földelés, megosztás számszerűen",
-    "magányos vezető kapacitása a végtelenhez képest, gömbre C = 4·π·ε₀·R; a Föld kapacitása",
+    "magányos vezető kapacitása a végtelenhez képest, gömbre C = 4·π·ε₀·R (a vezetőgömb φ = k·Q/R potenciálját és két összekötött gömb töltéseloszlását az L3-elek-01 kiszámolta – ismétlés; új: kapacitásként); a Föld kapacitása",
     "gömbkondenzátor, hengeres kondenzátor kapacitása",
     "részlegesen kitöltött kondenzátor, rétegezett dielektrikum",
     "erő a mező energiájából: F = −dW/dx állandó Q és állandó U esetén",
     "dielektrikum behúzása kondenzátorba",
-    "elektromos nyomás a vezető felületén"
+    "elektromos nyomás a vezető felületén σ²/(2ε₀) (a lemezekre ható F/A = w_e-t az L3-elek-02 levezette – ismétlés; új: tetszőleges vezetőfelületre); a dielektrikum makroszkopikusan, a P és a D vektor még NEM – L5-elek-03"
    ],
    "uses": [
     "Gauss-törvény",
@@ -5471,12 +5502,12 @@ window.CURRICULUM = {
    "concepts": [
     "csomóponti potenciálok módszere",
     "végtelen létrahálózat önhasonlósággal",
-    "szimmetria és szuperpozíció (végtelen rács két pontja között)",
+    "szimmetria és szuperpozíció (az ekvipotenciális pontok összekötését és a kockát az L3-elek-03 tanította – ismétlés; új: a szuperpozíciós trükk végtelen rácson)",
     "csillag–delta átalakítás",
-    "ideális áramforrás a hálózatban; áramforrás és feszültségforrás átalakítása",
-    "Thévenin- és Norton-ekvivalens",
-    "RC-kör töltése és RL-kör bekapcsolása DE-vel",
-    "energiaviszonyok átmeneti folyamatban, két kondenzátor összekapcsolása"
+    "ideális áramforrás a hálózatban (az ideális áramgenerátort az L3-elek-03 bevezette – ismétlés); áramforrás és feszültségforrás átalakítása",
+    "Thévenin- és Norton-ekvivalens (a voltmérő terhelése és a feszültségosztóból kivehető legnagyobb teljesítmény az L3-elek-03-ban konkrét példaként már előfordult; új: az általános tétel); hurokáramok J-vel, mint az L3-elek-03-ban",
+    "RC-kör töltése és RL-kör bekapcsolása DE-vel (az eredményt az L3-elek-02 és az L3-elek-07 kimondta – ismétlés; új: a differenciálegyenlet és a megoldása)",
+    "energiaviszonyok átmeneti folyamatban (a feltöltés energiamérlegét az L3-elek-02 kiszámolta), két kondenzátor összekapcsolása (az L3-elek-02 egy versenyfeladata már előfordult; új: az ellenállástól független veszteség magyarázata)"
    ],
    "uses": [
     "elsőrendű DE",
@@ -5509,9 +5540,9 @@ window.CURRICULUM = {
    ],
    "concepts": [
     "Biot–Savart-törvény dB = μ₀·I·dl × r/(4π·r³)",
-    "véges egyenes szakasz, köráram tengelye",
+    "véges egyenes szakasz, köráram tengelye (a köráram középpontjának B = μ₀·I/(2R)-jét az L3-elek-06 kimondta; új: a levezetés és a tengely mentén)",
     "gerjesztési törvény ∮B·dl = μ₀·I",
-    "toroid, vastag vezető belseje, koaxiális kábel, áramlemez",
+    "toroid, vastag vezető belseje, koaxiális kábel, áramlemez; a hosszú tekercs B = μ₀·N·I/l-je (L2-elek-05, L3-elek-06: ismétlés; új: a levezetés)",
     "mágneses dipólusmomentum m = I·A, forgatónyomaték m × B, energia −m·B",
     "Helmholtz-tekercs"
    ],
@@ -5582,11 +5613,11 @@ window.CURRICULUM = {
     "L4-elek-03-halozatok-tranziensek"
    ],
    "concepts": [
-    "fluxusszabály: mozgási és nyugalmi indukció",
-    "örvényes elektromos mező ∮E·dl = −dΦ/dt",
+    "fluxusszabály: mozgási és nyugalmi indukció (a fluxusszabályt az L3-elek-07 tanította – ismétlés; új: a két fajta megkülönböztetése)",
+    "örvényes elektromos mező ∮E·dl = −dΦ/dt (a Maxwell-egyenletek rendszere és az eltolási áram L5-elek-01)",
     "betatron (kvalitatív, feltétel)",
-    "kölcsönös induktivitás, csatolt tekercsek energiája",
-    "sínen mozgó rúd: elektromechanikus DE, határsebesség",
+    "kölcsönös induktivitás M, csatolt tekercsek energiája (a kölcsönös indukciót és a gyújtótekercset az L3-elek-07 tárgyalta – ismétlés; új: M kiszámítása)",
+    "sínen mozgó rúd: elektromechanikus DE, határsebesség (a fékezőerőt és a szabad mozgás m·Δv = −(B²·l²/R)·Δs összefüggését az L3-elek-07 levezette – ismétlés; új: a DE megoldása, lejtős sín)",
     "szupravezető gyűrű: fluxusmegmaradás",
     "unipoláris generátor (Faraday-korong)"
    ],
@@ -5617,16 +5648,17 @@ window.CURRICULUM = {
    "prereqs": [
     "L4-mat-05-komplex-szamok-fazorok",
     "L3-elek-08-valtakozo-aram",
-    "L4-elek-03-halozatok-tranziensek"
+    "L4-elek-03-halozatok-tranziensek",
+    "L4-rezg-01-rezgesek-verseny"
    ],
    "concepts": [
     "komplex impedancia: R, i·ω·L, 1/(i·ω·C)",
     "Kirchhoff-törvények komplex alakban",
     "párhuzamos rezgőkör, antirezonancia",
-    "jósági tényező Q, sávszélesség",
+    "jósági tényező Q, sávszélesség (a mechanikai Q: L4-rezg-01; a töltés itt q)",
     "alul- és felüláteresztő szűrők, határfrekvencia, Bode-ábra (kvalitatív)",
-    "komplex teljesítmény, a teljesítménytényező javítása",
-    "ideális és valós transzformátor, impedancia-transzformáció"
+    "komplex teljesítmény (jelölés: hatásos P, meddő P_m, látszólagos S, mint az L3-elek-08-ban), a teljesítménytényező javítása (az L3-elek-08 fazorábrával megmutatta – ismétlés; új: komplex számolással)",
+    "ideális és valós transzformátor (a veszteségeket az L3-elek-08 kvalitatívan tárgyalta), impedancia-transzformáció"
    ],
    "uses": [
     "komplex számok",
@@ -5663,13 +5695,13 @@ window.CURRICULUM = {
    "concepts": [
     "hullámegyenlet ∂²y/∂t² = c²·∂²y/∂x²",
     "hullámsebesség: húron c = √(F/μ), szilárd rúdban √(E/ρ), gázban √(κ·p/ρ) (a gázbeli √κ-szorzót az L3-hotan-01 kvalitatívan előre jelezte)",
-    "d'Alembert-megoldás f(x − c·t) + g(x + c·t); síkhullám tetszőleges irányban, k hullámvektor, fázis k·r − ω·t",
+    "d'Alembert-megoldás f(x − c·t) + g(x + c·t) (a szinuszos y = A·sin(ω·t − k·x) alakot és a k hullámszámot az L3-rezg-02 bevezette – ismétlés; új: tetszőleges alak); síkhullám tetszőleges irányban, k hullámvektor, fázis k·r − ω·t",
     "energiasűrűség és intenzitás; az energiaáram folytonossága: a gömbhullám amplitúdója ~ 1/r, a hengerhullámé ~ 1/√r",
     "csillapodó hullám A·e^(−α·x) disszipatív közegben, behatolási mélység",
     "hullámimpedancia, visszaverődési és áthaladási együttható",
-    "sajátrezgések és peremfeltételek",
+    "sajátrezgések és peremfeltételek (az állóhullámot két ellentétes haladó hullám összegeként az L3-rezg-02 levezette – ismétlés; új: a hullámegyenlet sajátmegoldásai)",
     "diszperzió, fázissebesség és csoportsebesség",
-    "Doppler-jelenség tetszőleges irányban, Mach-kúp félnyílásszöge sin θ = c/v"
+    "Doppler-jelenség tetszőleges irányban, Mach-kúp félnyílásszöge sin θ = c/v (az egyenes menti Doppler-képletet és a Mach-kúpot kvalitatívan az L3-rezg-02 tanította – ismétlés)"
    ],
    "uses": [
     "parciális derivált",
@@ -5704,12 +5736,12 @@ window.CURRICULUM = {
    ],
    "concepts": [
     "optikai úthossz, Fermat-elv",
-    "Snellius–Descartes-törvény szélsőérték-feladatként",
+    "Snellius–Descartes-törvény szélsőérték-feladatként (a vízimentő-feladatban az L4-mat-01 már levezette – ismétlés; új: a Fermat-elv általános alakja, a visszaverődés és a stacionárius, nem mindig legrövidebb út)",
     "gömbi törőfelület: n₁/t + n₂/k = (n₂ − n₁)/R",
     "a lencsekészítő-egyenlet levezetése",
-    "vastag lencse és lencserendszer (főpontok kvalitatívan), tükör + lencse rendszerek",
+    "vastag lencse és lencserendszer (a vékony lencsék rendszerét az L3-opt-01 tanította; főpontok kvalitatívan), tükör + lencse rendszerek",
     "fénysugár változó törésmutatójú közegben: délibáb, légköri fénytörés",
-    "leképezési hibák (szférikus aberráció becslése)"
+    "leképezési hibák (a szférikus és a kromatikus hibát az L3-opt-01 kvalitatívan tárgyalta; új: a szférikus aberráció becslése)"
    ],
    "uses": [
     "szélsőérték-keresés deriválással",
@@ -5717,7 +5749,7 @@ window.CURRICULUM = {
     "törési törvény"
    ],
    "outline": [
-    "Mentő a parton: a legrövidebb idő problémája (interaktív SVG)",
+    "Mentő a parton: a legrövidebb idő problémája (az L4-mat-01 interaktív vízimentő-példájának rövid ismétlése, linkkel; új: a fény és a Fermat-elv)",
     "A törés és a visszaverődés a Fermat-elvből",
     "Gömbi felület paraxiális leképezése, lencsekészítő-egyenlet",
     "Vízcsepp, üveggömb mint lencse; tükör és lencse rendszere",
@@ -5737,15 +5769,16 @@ window.CURRICULUM = {
    "minutes": 75,
    "prereqs": [
     "L4-mat-05-komplex-szamok-fazorok",
-    "L3-opt-02-hullamoptika"
+    "L3-opt-02-hullamoptika",
+    "L4-opt-01-fermat-geometriai-optika"
    ],
    "concepts": [
-    "az intenzitás arányos az amplitúdó négyzetével; optikai úthossz, fázisugrás",
+    "az intenzitás arányos az amplitúdó négyzetével; fáziskülönbség az optikai úthosszból (az optikai úthosszt az L4-opt-01 vezette be; a vékonyréteg 2·n·h többletútját és a félhullámnyi fázisugrást az L3-opt-02 már kiszámolta – ismétlés)",
     "egyrés intenzitáseloszlása I = I₀·(sin β/β)²",
-    "N-réses rács: a főmaximumok szélessége, a rács felbontóképessége λ/Δλ = k·N",
-    "kör alakú nyílás, Rayleigh-kritérium θ ≈ 1,22·λ/D",
+    "N-réses rács: a főmaximumok szélessége, a rács felbontóképessége λ/Δλ = m·N (a rend jele itt m, mert a k a hullámszám – a lecke kimondja; a felbontás kvalitatív képe az L3-opt-02-ből)",
+    "kör alakú nyílás, Rayleigh-kritérium θ ≈ 1,22·λ/D (a θ ≈ λ/D becslést az L3-opt-02 adta; új: az 1,22-es szorzó)",
     "koherenciahossz, időbeli és térbeli koherencia",
-    "Michelson-interferométer, Newton-gyűrűk, levegőék"
+    "Michelson-interferométer, Newton-gyűrűk, levegőék (a többsugaras interferencia és a Fabry–Pérot-interferométer L5-opt-01)"
    ],
    "uses": [
     "komplex fazorok, N fazor összege",
@@ -5773,15 +5806,16 @@ window.CURRICULUM = {
    "minutes": 70,
    "prereqs": [
     "L3-modern-01-specialis-relativitas",
-    "L4-mat-04-taylor-parcialis-derivalt"
+    "L4-mat-04-taylor-parcialis-derivalt",
+    "L3-csill-02-asztrofizika"
    ],
    "concepts": [
     "esemény, Lorentz-transzformáció",
-    "a téridő-intervallum invarianciája, sajátidő",
+    "a téridő-intervallum invarianciája, sajátidő (a sajátidőt az L3-modern-01 szemléletesen bevezette – ismétlés; új: az intervallumból); jelölés: S, S′, u, β = u/c, γ, mint az L3-modern-01-ben",
     "Minkowski-diagram, fénykúp, ok-okozatiság",
     "relativisztikus sebességösszeadás",
-    "relativisztikus Doppler-jelenség (longitudinális és transzverzális)",
-    "ikerparadoxon, létra–pajta paradoxon",
+    "relativisztikus Doppler-jelenség (longitudinális és transzverzális; a kis sebességű Δλ/λ ≈ v/c és a z vöröseltolódás az L3-rezg-02 és az L3-csill-02 anyaga – ismétlés; új: a pontos képlet)",
+    "ikerparadoxon (az L3-modern-01 kvalitatívan tárgyalta; új: a Minkowski-diagramon), létra–pajta paradoxon",
     "rapiditás (kitekintés)"
    ],
    "uses": [
@@ -5811,18 +5845,19 @@ window.CURRICULUM = {
    "prereqs": [
     "L4-modern-01-lorentz-transzformacio",
     "L4-mech-05-pontrendszerek",
-    "L4-elek-05-reszecskek-em-mezoben"
+    "L4-elek-05-reszecskek-em-mezoben",
+    "L3-modern-02-kvantumfizika-alapjai"
    ],
    "concepts": [
     "négyesimpulzus (E/c, p) és invariáns tömeg",
-    "E² = (p·c)² + (m·c²)²",
-    "a foton energiája és lendülete",
+    "E² = (p·c)² + (m·c²)² (az L3-modern-01 kitekintése és az L3-modern-02 I-vel már felírta – ismétlés; új: a négyesimpulzus invariánsaként, a p jelöléssel)",
+    "a foton energiája és lendülete (ismétlés: L3-modern-01, L3-modern-02)",
     "kétrészecskés bomlás a tkp-rendszerben",
     "részecskekeltés küszöbenergiája",
-    "a Compton-szórás levezetése",
+    "a Compton-szórás levezetése (a képletet az L3-modern-02 kimondta)",
     "relativisztikus mozgásegyenlet F = dp/dt, p = γ·m·v",
     "mozgás állandó erő hatására: v(t) és x(t) integrállal (hiperbolikus mozgás)",
-    "töltött részecske körpályája mágneses mezőben: r = p/(q·B), relativisztikus ciklotronfrekvencia ω = q·B/(γ·m)"
+    "töltött részecske körpályája mágneses mezőben: r = p/(q·B), relativisztikus ciklotronfrekvencia ω = q·B/(γ·m) (a nemrelativisztikus r = m·v/(q·B)-t és a ciklotronfrekvenciát az L3-elek-05 tanította)"
    ],
    "uses": [
     "Lorentz-transzformáció",
@@ -5860,11 +5895,11 @@ window.CURRICULUM = {
    ],
    "concepts": [
     "a határozatlanság mint becslési eszköz: a hidrogénatom mérete, nullponti energia",
-    "dobozba zárt részecske E_n = n²·h²/(8·m·L²)",
+    "dobozba zárt részecske E_n = n²·h²/(8·m·L²) (állóhullám-feltétellel; a Schrödinger-egyenletes megoldás L5-modern-01)",
     "állóhullám-feltétel, kvantálás",
-    "a Bohr-modell mint kvantálási feltétel; redukált tömeg, hidrogénszerű ionok, pozitrónium, müonatom",
-    "fénynyomás, napvitorla, lézeres hűtés (kvalitatív)",
-    "alagúthatás (kvalitatív, exponenciális lecsengés)"
+    "a Bohr-modell mint kvantálási feltétel (a Bohr-modellt és az állóhullám-képet az L3-modern-03 levezette – ismétlés); új: redukált tömeg, hidrogénszerű ionok, pozitrónium, müonatom",
+    "fénynyomás (az F = P/c és 2P/c merőleges beesésre az L3-modern-02-ből – ismétlés; új: ferde beesés), napvitorla, lézeres hűtés (kvalitatív)",
+    "alagúthatás (kvalitatív, exponenciális lecsengés; a transzmisszió ~ e^(−2κ·L) L5-modern-01)"
    ],
    "uses": [
     "de Broglie-hullámhossz",
@@ -5899,11 +5934,11 @@ window.CURRICULUM = {
    "concepts": [
     "bomlási lánc: dN₂/dt = λ₁·N₁ − λ₂·N₂",
     "szekuláris és tranziens egyensúly",
-    "folyamatos keltés és bomlás (aktiválás)",
-    "magreakció kinematikája, Q-érték és küszöb a laborrendszerben",
-    "neutron lassulása moderátorban",
+    "folyamatos keltés és bomlás (aktiválás; az L3-modern-04 kvalitatívan tárgyalta, a telítést csak említette; új: a DE és a telítés)",
+    "magreakció kinematikája, Q-érték (ismétlés: L3-modern-04) és küszöb a laborrendszerben (az L3-modern-04 csak „kicsit több, mint |Q|” szinten említette; új: a kiszámítása)",
+    "neutron lassulása moderátorban (a centrális ütközés (A − 1)²/(A + 1)²-es energiaarányát az L3-modern-04 egy feladata kiszámolta – ismétlés; új: az átlagos lassulás és a lépések száma)",
     "a béta-bomlás folytonos spektruma, neutrínó",
-    "alapvető kölcsönhatások, kvarkok, leptonok, megmaradó mennyiségek (kvalitatív)"
+    "alapvető kölcsönhatások, kvarkok, leptonok, megmaradó mennyiségek (kvalitatív; a standard modell L5-modern-03)"
    ],
    "uses": [
     "inhomogén elsőrendű DE",
@@ -6092,9 +6127,9 @@ window.CURRICULUM = {
     "Euler-egyenlet egy áramvonal mentén, a Bernoulli-törvény levezetése",
     "viszkozitás, Newton-féle súrlódási törvény",
     "Hagen–Poiseuille-törvény (parabolikus sebességprofil)",
-    "Stokes-erő 6π·η·r·v",
-    "Reynolds-szám, lamináris és turbulens áramlás, Kármán-féle örvénysor",
-    "lendületáram, a vízsugár ereje",
+    "Stokes-erő 6π·η·r·v (az L4-mech-03 kimondta; új: a dimenzióanalízis és a Reynolds-szám szerepe)",
+    "Reynolds-szám (az L4-meres-01 dimenziótlan számként bevezette – ismétlés), lamináris és turbulens áramlás, Kármán-féle örvénysor",
+    "lendületáram, a vízsugár ereje (a vízsugár erejét az L4-mech-03 kiszámolta – ismétlés; új: a lendületáram fogalma)",
     "felületi hullámok sebessége (sekély és mély víz, dimenzióanalízis)"
    ],
    "uses": [
@@ -6434,7 +6469,7 @@ window.CURRICULUM = {
    "concepts": [
     "Gauss-törvények E-re és B-re",
     "Faraday-törvény integrálalakban",
-    "Ampère–Maxwell-féle gerjesztési törvény, eltolási áram",
+    "Ampère–Maxwell-féle gerjesztési törvény, eltolási áram (a kondenzátorbeli ε₀·ΔΨ/Δt = I-t az L3-elek-09 név nélkül előre jelezte)",
     "a kondenzátor töltésének paradoxona",
     "síkhullám-megoldás, c = 1/√(ε₀·μ₀), E = c·B",
     "differenciálalak (kitekintés)"
@@ -6471,8 +6506,8 @@ window.CURRICULUM = {
     "energiasűrűség u = ½·(ε₀·E² + B²/μ₀)",
     "Poynting-vektor S = E × B/μ₀, intenzitás",
     "sugárzási nyomás (elnyelés, visszaverés)",
-    "a sugárzás lendülete p = E/c",
-    "gyorsuló töltés sugárzása, Larmor-képlet (dimenzióanalízis + kimondás), a dipólantenna irányjelleggörbéje",
+    "a sugárzás lendülete p = E/c (a fotonra: ismétlés L3-modern-01)",
+    "gyorsuló töltés sugárzása, Larmor-képlet (dimenzióanalízis + kimondás), a dipólantenna irányjelleggörbéje (a sin²θ-t az L3-elek-09 kimondta; új: a levezetés)",
     "Rayleigh-szórás: az ég kék színe és polarizációja",
     "lineáris, cirkuláris és elliptikus polarizáció",
     "Poynting-vektor egyenáramú ellenállásnál"
@@ -6628,7 +6663,7 @@ window.CURRICULUM = {
    ],
    "concepts": [
     "a hidrogénatom kvantumszámai, a perdület kvantálása",
-    "spin, Stern–Gerlach-kísérlet, Bohr-magneton",
+    "spin (az L3-modern-03 a spinkvantumszámot s = ±½ jellel vezette be; itt m_s), Stern–Gerlach-kísérlet, Bohr-magneton",
     "mágneses momentum, Zeeman-felhasadás",
     "Pauli-elv és héjszerkezet, többelektronos atomok",
     "röntgenspektrum: fékezési és karakterisztikus, Moseley-törvény",

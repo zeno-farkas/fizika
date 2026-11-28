@@ -12,8 +12,11 @@
 //          minden kép előtt megvárja, hogy a nézetbe görgetett ábra kirajzolódjon (settle)
 //   --dark                                       csak a sötét témájú ábraképek (desktop, alapállás)
 //   --json                                       gépi feldolgozásra alkalmas kimenet
+//   --out <mappa>                                a képek a <mappa>/<id>/ alá (alapért. tmp/shots/; a tmp/ alatt, a projekt
+//                                                gyökeréhez képest) – ha többen vizsgálják
+//                                                ugyanazt a leckét egyszerre (pl. lektorok), ne töröljék egymás képeit
 //
-// A képek mappáját (tmp/shots/<id>/) minden futás elején kiüríti.
+// A képek mappáját (tmp/shots/<id>/, ill. <mappa>/<id>/) minden futás elején kiüríti.
 // Leckén kívüli fájlnál (nem lessons/L*/ alatt, pl. tmp/<id>/próba.html) a leckeszabályok
 // (data-lesson = fájlnév, feladat/megoldás, lesson-head) kimaradnak, a képek: tmp/shots/<fájlnév>/.
 //
@@ -28,7 +31,8 @@
 // csúszkafeliratok, sortörésnél kettévágott rövid szövegközi képletek, KaTeX betűmetrika-hiány,
 // link még nem kész (planned) leckére (plannedLink), a szintminimumnál kevesebb feladat (fewExercises),
 // backslash nélküli TeX-parancs gyanúja képletben, pl. «frac12», «x gt 2» (texBackslash),
-// JS-stringben egyetlen backslash-sel írt TeX-parancs a szkriptekben, pl. '\nu' helyett '\\nu' kell (jsBackslash),
+// JS-stringben egyetlen backslash-sel írt TeX-parancs vagy -köz a szkriptekben, pl. '\nu' helyett '\\nu', '\;' helyett '\\;' kell (jsBackslash),
+// a csúszka value-ja nincs a rácson (min + k·step; a fig.js a rácsra igazítja – paramOffStep),
 // képlet utáni rag/írásjel a következő sor elején, vagy nyitó zárójel/idézőjel az előző sor végén (orphanGlyph).
 // Tájékoztat: szószám (a feladatok nélkül is); hány ábra maradt az alapértelmezett „ábra” aria-labellel
 // (defaultAria – a --json kimenet `info` mezőjében is).
@@ -43,7 +47,21 @@ import { spawn, spawnSync } from 'node:child_process';
 const t0 = Date.now();
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const argv = process.argv.slice(2);
-const KNOWN = ['--shot', '--figs', '--dark', '--json'];
+const KNOWN = ['--shot', '--figs', '--dark', '--json', '--out'];
+// --out <mappa> (vagy --out=<mappa>): a képek a <mappa>/<id>/ alá kerülnek a tmp/shots/<id>/ helyett – párhuzamosan
+// ugyanazt a leckét vizsgáló ügynökök így nem törlik egymás képeit
+let OUTROOT = null;
+for (let i = 0; i < argv.length; i++) {
+  const m = argv[i].match(/^--out(?:=(.*))?$/);
+  if (!m) continue;
+  OUTROOT = m[1] != null ? m[1] : argv[i + 1];
+  if (!OUTROOT || OUTROOT.startsWith('--')) { console.error('A --out után add meg a képek mappáját (pl. --out tmp/shots-lektor)'); process.exit(2); }
+  argv.splice(i, m[1] != null ? 1 : 2, '--out'); i--;
+  // a projekt gyökeréhez képest; csak a tmp/ alatt (a futás eleji ürítés miatt)
+  OUTROOT = path.resolve(root, OUTROOT);
+  if (!OUTROOT.startsWith(path.join(root, 'tmp') + path.sep)) { console.error(`A --out mappa a projekt tmp/ mappáján belül legyen (pl. --out tmp/shots-lektor), nem: ${OUTROOT}`); process.exit(2); }
+  break;
+}
 const bad = argv.filter(a => a.startsWith('--') && !KNOWN.includes(a));
 if (bad.length) { console.error(`Ismeretlen kapcsoló: ${bad.join(' ')} (ismert: ${KNOWN.join(' ')})`); process.exit(2); }
 const SHOT = argv.includes('--shot');
@@ -200,7 +218,9 @@ function units() {
     inps.forEach((inp, j) => {
       const k = keys.length === inps.length ? keys[j] : (inp.getAttribute('aria-label') || ('p' + (j + 1)));
       if (inp.__fizDef == null) inp.__fizDef = parseFloat(inp.value);
-      u.params.push({ k, inp, min: parseFloat(inp.min), max: parseFloat(inp.max), step: parseFloat(inp.step) || 0, def: inp.__fizDef, ctr });
+      const sv = spec && keys.length === inps.length && spec[k] && !Array.isArray(spec[k].choices) ? spec[k].value : null;
+      u.params.push({ k, inp, min: parseFloat(inp.min), max: parseFloat(inp.max), step: parseFloat(inp.step) || 0, def: inp.__fizDef, ctr,
+        off: typeof sv === 'number' && Math.abs(sv - inp.__fizDef) > 1e-9 * Math.max(1, Math.abs(sv)) ? sv : null });
     });
   });
   // közös állapotú ábrák (Fig.make share: …): a csúszkás ábra állásaiban a társait is vizsgáljuk
@@ -218,12 +238,12 @@ function plan(u) {
   if (u.plan) return u.plan;
   const P = u.params, st = [], seen = new Set(), notes = [];
   const sig = vals => P.map(p => fmtV(vals[p.k])).join('|');
-  const add = (name, suffix, vals) => { const s = sig(vals); if (seen.has(s)) return; seen.add(s); st.push({ name, suffix, vals }); };
+  const add = (name, suffix, vals) => { const s = sig(vals); if (seen.has(s)) return false; seen.add(s); st.push({ name, suffix, vals }); return true; };
   const base = {}; P.forEach(p => base[p.k] = p.def);
   add('alap', '', base);
   if (!P.length) {
     if (u.dsRaw) u.err.push('data-states: ennek az ábrának nincs csúszkája' + (u.canvases.some(c => c.__fizShare) ? ' (közös állapotnál a csúszkás ábrára tedd)' : ''));
-    return (u.plan = { states: st, notes, err: u.err });
+    return (u.plan = { states: st, notes, err: u.err, warn: [] });
   }
   const one = P.length === 1;
   const vmin = {}, vmax = {}; P.forEach(p => { vmin[p.k] = snap(p, p.min); vmax[p.k] = snap(p, p.max); });
@@ -241,7 +261,10 @@ function plan(u) {
         if (typeof o[k] !== 'number') { u.err.push('data-states: ' + k + ' értéke nem szám'); continue; }
         v[k] = snap(p, o[k]); nm.push(k + '=' + fmtV(v[k]));
       }
-      add(nm.join(', ') || 'alap', 's' + (i + 1), v);
+      if (!add(nm.join(', ') || 'alap', 's' + (i + 1), v)) {
+        const dup = st.find(x => sig(x.vals) === sig(v));
+        notes.push(u.id + ': a data-states ' + (i + 1) + '. eleme (' + (nm.join(', ') || 'alap') + ') = a(z) «' + dup.name + '» állás – külön s' + (i + 1) + ' kép nem készül');
+      }
     });
   }
   // paraméterenkénti végigjárás (a többi alapállásban): ≤ 8 lépésnél minden érték, különben 25/50/75 %
@@ -255,7 +278,8 @@ function plan(u) {
   let capped = 0;
   for (const s of all) { if (seen.has(sig(s.vals))) continue; if (st.length >= ${MAXST}) { capped++; continue; } add(s.name, s.suffix, s.vals); }
   if (capped) notes.push(u.id + ': ' + capped + ' csúszkaállás kimaradt (legfeljebb ${MAXST} állapot ábránként)');
-  return (u.plan = { states: st, notes, err: u.err });
+  for (const p of P) if (p.off != null) (u.warn = u.warn || []).push(p.k + ': a value (' + fmtV(p.off) + ') nincs a csúszka rácsán (min + k·step), ezért ' + fmtV(p.def) + ' lett – igazítsd a value-t, a step-et vagy a min-t (és a szöveget)');
+  return (u.plan = { states: st, notes, err: u.err, warn: u.warn || [] });
 }
 function pauseAnim(u) { for (const c of u.ctrs) for (const b of c.querySelectorAll('button')) if (/Szünet|❚❚/.test(b.textContent)) b.click(); }
 function apply(u, vals) {
@@ -724,6 +748,13 @@ function staticChecks(abs, src, isLesson) {
         const n = body[i + 1];
         if (n === '\\') { i++; continue; }
         const w = (body.slice(i + 1).match(/^[a-zA-Z]+/) || [''])[0];
+        // TeX-köz és -jel egyetlen backslash-sel: a JS a '\;' '\,' '\!' '\:' '\ ' '\{' '\}' '\%' '\_' '\#' '\&' '\|' backslash-ét
+        // elhagyja ('\;(\mathrm{MeV})' → «; (MeV)»)
+        if (!w && n && ';,!: {}%_#&|'.includes(n)) {
+          const nm = n === ' ' ? '\\ (szóköz)' : '\\' + n;
+          jsHits.push(`«${lit.slice(0, 50)}» (${nm}: a JS elhagyja a backslash-t; \\\\${n === ' ' ? ' ' : n} kell, ${lineAt(src, sc.at + x.index)}. sor)`);
+          i += 1; continue;
+        }
         if (w && TEXCMD.has(w)) {
           const esc = { n: 'sortöréssé', t: 'tabulátorrá', r: 'kocsivissza-jellé', f: 'lapdobássá', b: 'backspace-szé', v: 'függőleges tabulátorrá' }[n];
           jsHits.push(`«${lit.slice(0, 50)}» (\\${w}: a JS ${esc ? 'a \\' + n + '-t ' + esc + ' alakítja' : 'elhagyja a backslash-t'}; \\\\${w} kell, ${lineAt(src, sc.at + x.index)}. sor)`);
@@ -732,7 +763,7 @@ function staticChecks(abs, src, isLesson) {
       }
     }
   }
-  if (jsHits.length) Wn('jsBackslash', `${jsHits.length} JS-stringben egyetlen backslash-sel írt TeX-parancs: ` + jsHits.slice(0, 6).join(', ') + (jsHits.length > 6 ? ', …' : ''), jsHits.length);
+  if (jsHits.length) Wn('jsBackslash', `${jsHits.length} JS-stringben egyetlen backslash-sel írt TeX-parancs vagy -köz: ` + jsHits.slice(0, 6).join(', ') + (jsHits.length > 6 ? ', …' : ''), jsHits.length);
 
   return { issues, warnings, info };
 }
@@ -747,7 +778,7 @@ function aggregate(plan, results) {
   };
   results.forEach((r, si) => {
     const st = plan.states[si].name;
-    r.out.forEach(o => put('labelOut', o.t + o.h, px => `«${o.t}» ${px}px-lel kilóg a vászonból ` + (o.h ? '(vízszintesen – levágódik)' : '(függőlegesen)'), st, o.px, o.fid));
+    r.out.forEach(o => put('labelOut', o.t + o.h, px => `«${o.t}» ${px}px-lel kilóg a vászonból ` + (o.h ? '(vízszintesen – levágódik)' : '(függőlegesen: túl a csúszkás ábra kártyáján, ill. az aláírásba / a csúszkákba lóg)'), st, o.px, o.fid));
     r.overlap.forEach(o => put('labelOverlap', o.a + '\u0000' + o.b, () => `«${o.a}» és «${o.b}»`, st, 0, o.fid));
     r.online.forEach(o => put('labelOnLine', o.t, () => `«${o.t}» feliratot ${o.what} húzza át`, st, 0, o.fid));
     if (si > 0) (r.ferr || []).forEach(o => put('figError', o.t, () => o.t, st, 0, o.fid));   // alapállásban a page() már jelzi
@@ -763,14 +794,14 @@ function aggregate(plan, results) {
 
 function shotDir(abs, isLesson) {
   const base = path.basename(abs, '.html');
-  const shotsRoot = path.join(root, 'tmp', 'shots');
+  const shotsRoot = OUTROOT || path.join(root, 'tmp', 'shots');
   let d = path.join(shotsRoot, base);
   if (!isLesson && curIds.has(base)) d = path.join(shotsRoot, base + '.copy');
   return { d, shotsRoot };
 }
 function emptyDir(d, shotsRoot) {
   const rd = path.resolve(d);
-  if (!rd.startsWith(path.resolve(shotsRoot) + path.sep)) throw new Error('nem törlök a tmp/shots mappán kívül: ' + rd);
+  if (!rd.startsWith(path.resolve(shotsRoot) + path.sep)) throw new Error('nem törlök a képek mappáján kívül: ' + rd);
   if (fs.existsSync(rd)) for (const f of fs.readdirSync(rd)) fs.rmSync(path.join(rd, f), { recursive: true, force: true });
   fs.mkdirSync(rd, { recursive: true });
 }
@@ -831,7 +862,7 @@ async function checkFile(browser, abs) {
         // ábrák csúszkaállásai
         const plans = await evalJSON(page, 'JSON.stringify(__fizchk.plans())');
         if (mode === 'desktop') {
-          plans.forEach(p => { p.err.forEach(e => addI('dataStates', `${p.id}: ${e}`)); notes.push(...p.notes); nStates += p.states.length; });
+          plans.forEach(p => { p.err.forEach(e => addI('dataStates', `${p.id}: ${e}`)); (p.warn || []).forEach(e => addW('paramOffStep', `${p.id}: ${e}`)); notes.push(...p.notes); nStates += p.states.length; });
         }
         let all;
         if (!FIGS) all = await evalJSON(page, 'JSON.stringify(__fizchk.runAll())');
@@ -888,7 +919,8 @@ async function checkFile(browser, abs) {
         }
         if (SHOT) {
           const H0 = await evalJSON(page, 'JSON.stringify(document.documentElement.scrollHeight)');
-          const H = Math.min(H0, 40000), seg = 1400;
+          const H = Math.min(H0, 160000), seg = 1400;
+          if (H0 > H) notes.push(`teljes oldalas kép (${mode}): csak az első ${H} px (az oldal ${H0} px magas)`);
           for (let y = 0, i = 1; y < H; y += seg, i++) {
             const shot = await page.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y, width: w, height: Math.min(seg, H - y), scale: 1 } });
             const out = path.join(outDir, `page.${mode}.${i}.png`);
@@ -922,7 +954,8 @@ function report(r) {
   const wtxt = r.words ? ` (${r.words.total} szó, a gyakorló feladatok nélkül ${r.words.noExercises})` : '';
   console.log((r.issues.length ? `✗ ${r.file}${wtxt}\n    - ${r.issues.join('\n    - ')}` : `✓ ${r.file}${wtxt}`));
   for (const w of r.warnings) console.log('    ~ figyelmeztetés: ' + w);
-  const nt = SHOT || FIGS || DARK ? r.notes : r.notes.filter(n => !/ábraállapot vizsgálva$/.test(n));
+  // a képekhez tartozó megjegyzések (állapotszám, ismétlődő data-states elem) csak képkészítéskor
+  const nt = SHOT || FIGS || DARK ? r.notes : r.notes.filter(n => !/ábraállapot vizsgálva$|külön s\d+ kép nem készül$/.test(n));
   if (nt.length) console.log('    · ' + nt.join('\n    · '));
   if (r.shots.length) console.log(`    ${r.shots.length} kép: ${r.shotDir}/`);
 }

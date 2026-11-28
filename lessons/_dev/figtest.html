@@ -396,6 +396,84 @@ Fig.make('#f-3d', { x: [-4.4, 4.6], y: [-3.5, 4.0], width: 520, alt: 'Térbeli r
 </script>
 </section>
 
+<section>
+<h2>Analízis, differenciálegyenletek, választó (L4)</h2>
+<figure class="fig" id="f-calc"><figcaption>23. ábra. Érintő (tangent), húr (secant), terület a görbe alatt (area) és Riemann-összeg (riemann); a választó (choices) gombsor, a kijelző TeX (tex: true). Az n és a szabály változtatható.</figcaption></figure>
+<script>
+Fig.make('#f-calc', { x: [-0.5, 6.6], y: [-0.9, 4.6], width: 540, alt: 'Érintő, húr, terület és Riemann-összeg egy függvény grafikonján',
+  params: { n: { min: 2, max: 12, value: 6, step: 1, label: 'n' },
+            rule: { choices: ['bal', 'közép', 'jobb', 'trapéz'], value: 1, label: '\\text{szabály}' },
+            x0: { min: 1, max: 4.5, value: 3, step: 0.5, label: 'x_0', tex: true, format: v => Fig.hu(v, 1) } } }, (f, p) => {
+  const g = x => 1 + 0.9 * Math.sin(x - 0.4) + 0.25 * x;
+  f.axes({ xticks: 1, yticks: 1, xlabel: 'x', ylabel: 'y' });
+  const S = f.riemann(g, [0.5, 5.5], p.n, { rule: ['left', 'mid', 'right', 'trap'][p.rule], fill: 'teal', color: 'teal' });
+  const A = f.area(g, { domain: [0.5, 5.5], fill: 'blue', fillOpacity: 0.08 });
+  f.plot(g, { domain: [0, 6.3], color: 'blue' });
+  f.tangent(g, p.x0, { len: 2.6, point: true, label: '\\text{érintő}', labelAt: 'ne', bg: true });
+  f.secant(g, 0.5, 1.6, { extend: 0.4, points: true });
+  f.text([6.4, 4.4], '\\Sigma = ' + Fig.hu(S, 3) + ',\\ \\int = ' + Fig.hu(A, 3), { anchor: 'w', size: 14, bg: true });
+});
+</script>
+<figure class="fig" id="f-ode"><figcaption>24. ábra. Iránymező (slopeField) és megoldásgörbék: y′ = 1 − y. Kék: pontos (RK4, Fig.ode), narancs: Euler-módszer h = 0,5 lépéssel (method: 'euler').</figcaption></figure>
+<script>
+Fig.make('#f-ode', { x: [-0.4, 6.4], y: [-0.5, 2.6], width: 520, alt: 'Iránymező és két numerikus megoldás',
+  params: { y0: { min: 0, max: 2.4, value: 0, step: 0.4, label: 'y_0' } } }, (f, p) => {
+  f.slopeField((t, y) => 1 - y, { step: 0.4, x: [0, 6.4], y: [0, 2.6] });
+  f.axes({ xticks: 1, yticks: 1, xlabel: 't', ylabel: 'y', labelBg: true });   // a mező után: a feliratháttér takarja
+  const exact = Fig.ode((t, y) => 1 - y, p.y0, [0, 6], { n: 120 });
+  f.polyline(exact.map(([t, y]) => [t, y]), { color: 'blue', width: 2.2 });
+  const eu = Fig.ode((t, y) => 1 - y, p.y0, [0, 6], { n: 12, method: 'euler' });
+  f.polyline(eu.map(([t, y]) => [t, y]), { color: 'orange', width: 1.6 });
+  eu.forEach(([t, y]) => f.point([t, y], { r: 2.6, color: 'orange' }));
+});
+</script>
+<figure class="fig" id="f-phase"><figcaption>25. ábra. Fázisportré: csillapított rezgés (ẍ = −x − γẋ) vektormezője és pályái (trajectory, egyenlő időközönként pont), nyílhegy a pálya mentén (arrowOn).</figcaption></figure>
+<script>
+Fig.make('#f-phase', { x: [-3.2, 3.2], y: [-2.6, 2.6], width: 460, alt: 'Csillapított rezgés fázisportréja',
+  params: { g: { min: 0, max: 1.2, value: 0.3, step: 0.1, label: '\\gamma' } } }, (f, p) => {
+  const F = (x, v) => [v, -x - p.g * v];
+  f.vectorField(F, { step: 0.6, scale: 0.6 });
+  f.axes({ xlabel: 'x', ylabel: 'v', xtickLabels: false, ytickLabels: false, originLabel: false, labelBg: true });
+  f.trajectory(F, [2.6, 0], { t: [0, 14], color: 'blue', marks: 25 });
+  const pts = f.trajectory(F, [-1.2, 2.2], { t: [0, 14], color: 'purple', arrow: false });
+  f.arrowOn(pts, [0.1, 0.3], { color: 'purple' });
+});
+</script>
+<figure class="fig" id="f-contour"><figcaption>26. ábra. Szintvonalak (contour): egy dipólus ekvipotenciális vonalai, szintenként más szín (colors); a nulla szint szaggatva.</figcaption></figure>
+<script>
+Fig.make('#f-contour', { x: [-3, 3], y: [-2, 2], width: 480, alt: 'Dipólus ekvipotenciális vonalai' }, f => {
+  const phi = (x, y) => 1 / Math.hypot(x - 1, y) - 1 / Math.hypot(x + 1, y);
+  f.contour(phi, [-1.5, -0.8, -0.4, -0.15, 0.15, 0.4, 0.8, 1.5], { n: 90, colors: lv => (lv > 0 ? 'red' : 'blue'), width: 1.3 });
+  f.contour(phi, 0, { n: 90, color: 'muted', dash: '5 4' });
+  f.charge([1, 0], '+', { r: 0.18 }); f.charge([-1, 0], '-', { r: 0.18 });
+});
+</script>
+<figure class="fig" id="f-circ3"><figcaption>27. ábra. Áramgenerátor (isource), dióda, LED (led: true) és fotodióda (photo: true).</figcaption></figure>
+<script>
+Fig.make('#f-circ3', { x: [-0.6, 12.6], y: [-0.4, 4.6], width: 540, alt: 'Áramgenerátor, dióda, LED és fotodióda rajzjele' }, f => {
+  f.isource([0.6, 0.6], [0.6, 3.6], { label: 'I_0', labelAt: 'w' });
+  f.wire([[0.6, 3.6], [4, 3.6]]); f.wire([[0.6, 0.6], [4, 0.6]]);
+  f.resistor([4, 3.6], [4, 0.6], { label: 'R', labelAt: 'e' });
+  f.diode([6, 3.6], [9, 3.6], { label: '\\text{dióda}', labelAt: 'n' });
+  f.diode([6, 1.6], [9, 1.6], { led: true, color: 'red', label: '\\text{LED}' });
+  f.diode([11, 0.4], [11, 3.6], { photo: true, label: '\\text{foto}' });
+});
+</script>
+<figure class="fig" id="f-nums"><figcaption>28. ábra. Számformátumok: Fig.hu(…, {group: true}) ezres tagolással, Fig.sci (normálalak), Fig.sig (értékes jegyek, szükség szerint normálalak); hullám nyíllal hegyen végződve (end: 'crest'); színkép a hullámhossz színével (Fig.wlColor).</figcaption></figure>
+<script>
+Fig.make('#f-nums', { x: [0, 10.5], y: [-1.1, 4.6], width: 520, alt: 'Számformátumok, foton és színkép',
+  params: { e: { min: -6, max: 8, value: 4, step: 1, label: '\\lg x', format: v => Fig.sig(1.2345 * Math.pow(10, v), 3, { text: true }) } } }, (f, p) => {
+  const x = 1.2345 * Math.pow(10, p.e);
+  f.text([0.3, 4.1], '\\text{hu: }' + Fig.hu(Math.round(x * 100) / 100, null, { group: true }), { anchor: 'e', size: 15 });
+  f.text([0.3, 3.3], '\\text{sci: }' + Fig.sci(x, 3), { anchor: 'e', size: 15 });
+  f.text([0.3, 2.5], '\\text{sig: }' + Fig.sig(x, 3), { anchor: 'e', size: 15 });
+  f.wave([0.4, 1.4], [6, 1.4], { lambda: 0.8, amp: 0.25, end: 'crest', arrow: true, color: 'purple' });
+  for (let l = 380; l <= 780; l += 4) f.rect([0.4 + (l - 380) / 400 * 9.2, -0.9], 9.2 / 100 + 0.01, 0.9, { color: 'none', fill: Fig.wlColor(l) });
+  f.text([9.8, -0.45], '\\lambda', { anchor: 'e', size: 14 });
+});
+</script>
+</section>
+
 <section class="exercises">
 <h2>Gyakorló feladatok</h2>
 <div class="exercise" data-difficulty="2">

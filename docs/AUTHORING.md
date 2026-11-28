@@ -78,13 +78,14 @@ A kidolgozott példák megoldása lehet nyitva is (sima szöveg), vagy `<details
 
 ### Feladatok
 ```html
-<div class="exercise" data-difficulty="2" data-title="opcionális rövid cím">
+<div class="exercise" data-key="3" data-difficulty="2" data-title="opcionális rövid cím">
   <p>Feladat szövege…</p>
   <div class="check" data-answer="80" data-tol="1%" data-unit="\mathrm{s}" data-label="t ="></div>
   <details class="hint"><p>Tipp…</p></details>
   <details class="solution"><p>Teljes megoldás…</p></details>
 </div>
 ```
+- `data-key` (KÖTELEZŐ): a feladat állandó azonosítója a leckén belül, egész szám 1–64 között, leckén belül egyedi. Ehhez kötődik a tanuló „megoldva” állapota (és a haladás átvitele eszközök között), ezért **soha nem számozzuk át**. Új leckében dokumentumsorrendben 1, 2, 3 …; ha később feladat kerül be (akár középre), az a lecke eddigi legnagyobb kulcsa + 1-et kapja; törölt feladat kulcsát nem használjuk újra; átrendezéskor a kulcs a feladattal együtt mozog. (A „N. feladat” látható sorszámot a motor továbbra is a sorrendből számolja – az változhat, a kulcs nem.)
 - `data-difficulty`: 1–5 csillag (a szinten belüli nehézség).
 - `.check`: számeredmény-ellenőrző. `data-answer` ponttal írt szám (SI vagy a megadott egységben), `data-tol` relatív (`2%`) vagy abszolút (`0.1`) tűrés. Több részkérdésnél több `.check` is lehet. Csak akkor használd, ha egyértelmű számeredmény van.
 - `data-label` és `data-unit` KaTeX matek módban jelenik meg, a közös makrókkal (`\unit`, `\liter`, `\dd` …): pl. `data-label="F_\text{f} ="`, `data-unit="\mathrm{m/s^2}"` vagy `data-unit="\liter"`. Részkérdésnél az elején álló `a) `, `b)\ ` stb. előtagot a core.js álló betűvel és szóközzel szedi (`a) F =` és `a)\ F =` egyaránt jó). Szövegrészt `\text{…}`-be tegyél (`data-label="\text{hossz:}\ \ell ="`).

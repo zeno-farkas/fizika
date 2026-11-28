@@ -51,7 +51,7 @@ A `fig.js` **nem** defer-rel töltődik (hogy a leckében lévő `<script>Fig.ma
 A `core.js` a tantervből generálja – ezeket NE írd bele kézzel:
 - a keretet: fejléc (morzsamenü, haladás átvitele, téma), bal oldalt a teljes tananyag oldalsávja (szintenként, témakörönként, kereséssel; mobilon ☰ gombbal nyíló fiók), jobb oldalt a tartalomjegyzék a `<h2>`-kből;
 - a lecke fejlécét: szint- és témakör-címke, „≈ N perc” (a tanterv `minutes` mezőjéből), a cím (`<h1>`-et ne írj), alatta egy bevezető mondat (a tanterv `blurb` mezője, ennek hiányában a `summary`);
-- az előismeret-dobozt, a láblécet („Megtanultam” gomb, „Erre a leckére épül: …” a tanterv alapján, előző/következő lecke). Még nem kész (nem „ready”) leckére a motor nem tesz linket, csak halvány „(készül)” feliratot.
+- az előismeret-dobozt, a láblécet („Megtanultam” gomb, „Erre a leckére épül: …” a tanterv alapján, előző/következő lecke). Még nem kész (nem „ready”) leckére a motor nem tesz linket, csak tompított, dőlt „(készül)” feliratot; a lecke szövegében kézzel írt ilyen linket is futáskor felirattá alakítja (lásd az ellenőrző „Link még nem kész leckére” figyelmeztetését).
 
 **Saját bevezető (nem kötelező):** ha a tanterv `blurb` mondata helyett mást szeretnél, írj egy `<p class="lead">…</p>`-t közvetlenül az `<article>`-be, az első `<section>` elé. A motor a cím alá helyezi, és ilyenkor a `blurb` nem jelenik meg. Egy-két mondat legyen, a tanuló szemszögéből („Megtanulod …”, „Kiderül …”).
 
@@ -275,8 +275,8 @@ node tools/check.mjs                         # mind a 37+ lecke (párhuzamosan, 
 - *Csúszkafelirat csonkolódik*: a csúszka neve nem fér el (rövidítsd).
 - *Rövid szövegközi képletet mobilon kettévág a sortörés*, pl. «F=G:» | «2» (táblázatban): a folyó szövegben a core.js a rövid (≤ 180 px) képleteket egyben tartja, így ez főleg szűk táblázatcellában fordul elő – rövidítsd a táblázatot (kevesebb oszlop, `table.compact`), vagy tedd a képletet kiemelt ($$…$$) sorba.
 - *KaTeX: nincs betűmetrika* (pl. a `„` jelhez `\text{…}`-ben): a jel kirajzolódik, de rosszul igazodhat; ábrafeliratban inkább írd a feliratot idézőjel nélkül, vagy használj egyszerű szöveget.
-- *Képlet melletti rag/írásjel másik sorba tört* (orphanGlyph): a motor ragasztása ellenére a rag vagy írásjel a képlettől elszakadt – általában szóköz áll a képlet és a rag vagy írásjel között (pl. `$x$ -et`, `( $x$`). A ragot és az írásjelet írd közvetlenül a `$` mellé.
-- *Link még nem kész (planned) leckére*: a hivatkozott lecke még nem „ready”; az oldalon a link működik ugyan, de a cél vázlat. Ha lehet, kerüld, vagy jelezd („a későbbi … leckében”).
+- *Képlet melletti rag/írásjel másik sorba tört* (orphanGlyph): a motor ragasztása ellenére a rag vagy írásjel a képlettől elszakadt – általában szóköz áll a képlet és a rag vagy írásjel között (pl. `$x$ -et`, `( $x$`; ezt a motor nem ragasztja, az ellenőrző viszont jelzi, ha ott tör a sor). A ragot és az írásjelet írd közvetlenül a `$` mellé.
+- *Link még nem kész (planned) leckére*: a hivatkozott lecke még nem „ready” (lehet, hogy a fájlja sincs még meg). A core.js az ilyen linket futáskor nem kattintható, pontozottan aláhúzott „készül” felirattá alakítja (a szöveg megmarad), és amint a cél ready lesz, magától újra link. A mondat tehát linkként és sima szövegként is olvasható legyen; ha lehet, jelezd („a későbbi … leckében”).
 - *Kevés gyakorló feladat*: a feladatszám a 3. szakasz minimuma alatt van.
 - *Backslash nélküli TeX-parancs gyanúja* (pl. `frac` `\frac` helyett), ill. *JS-stringben egyetlen backslash*: `Fig.` hívásban a `\` duplázandó.
 
@@ -306,7 +306,7 @@ Saját ideiglenes fájlokat (segédszkriptek, tesztoldalak) csak a `tmp/<lecke-i
 Leckeíráshoz nem kell; a keret fejlesztőinek és a `sync.js`-nek szól.
 - **Tárolás** (`localStorage`, JSON értékek): `fizika.done` – a megtanult leckék teljes azonosítóinak tömbje; `fizika.solved` – `{teljes leckeazonosító: [megoldott feladatok data-key értékei, növekvő sorrendben]}`; `fizika.theme` – `"light"`/`"dark"` (ha nincs, a rendszer beállítása); `fizika.filter` – a nyitóoldal keresése, témakörszűrője és csoportosítása (`{topics, q, group: "order"|"topic"}`).
 - **Esemény:** a `document`-en `fizika:progress` (CustomEvent) jön, ha egy feladat megoldottá válik, vagy a „Megtanultam” gombot átkapcsolják.
-- **`window.Fizika`:** `{C, byId, store, ROOT, hrefOf, esc, topicOf, pageLink, getDone, getSolved, addSolved, DONE_KEY, SOLVED_KEY, SOLVE_RULE}`. `getSolved()` → `{id: Set<int>}`; `addSolved(id, key)` újraolvassa a tárolt értéket, hozzáadja a kulcsot, rendezve visszaírja. `pageLink(lecke, osztály, belső HTML)` kész leckére `<a>`-t, készülőre halvány `<span class="planned">`-t ad.
+- **`window.Fizika`:** `{C, byId, store, ROOT, hrefOf, esc, topicOf, pageLink, getDone, getSolved, addSolved, DONE_KEY, SOLVED_KEY, SOLVE_RULE}`. `getSolved()` → `{id: Set<int>}`; `addSolved(id, key)` újraolvassa a tárolt értéket, hozzáadja a kulcsot, rendezve visszaírja; `false`-t ad, ha a böngésző nem engedte menteni (betelt vagy tiltott tárhely – ekkor a „✓ megoldva” mellett figyelmeztetés jelenik meg). `store.set` is `true`/`false`-t ad. `pageLink(lecke, osztály, belső HTML)` kész leckére `<a>`-t, készülőre `<span class="planned">`-t ad.
 - **Haladás átvitele:** a fejléc telefon–laptop gombja és a nyitóoldal linkje igény szerint tölti be az `assets/js/sync.js`-t (`FizikaSync.setup({root, lessons, store:{doneKey, solvedKey}, isLesson})`); a `#haladas=…` hashre az importálás indul.
 - **Nyomtatás:** nyomtatáskor minden tipp és megoldás kinyílik (utána visszacsukódik); a kezelőelemek (oldalsáv, tartalomjegyzék, gombok, csúszkák) nem nyomtatódnak.
 

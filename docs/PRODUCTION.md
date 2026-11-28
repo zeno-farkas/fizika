@@ -42,7 +42,7 @@ Az író és a javító `{summary, checkPassed, frameworkNotes}` alakban válasz
 
 ### 1.2 A státuszkapu: `data/status.json` és `tools/mark-ready.mjs`
 
-A `data/status.json` alakja `{"<lecke-id>": "ready"}`; ami nincs benne, az tervezett (planned). A `tools/build.mjs` ebből számolja a lecke `available` mezőjét: csak a ready **és** létező lecke jelenik meg elérhetőként, csak arra mutat link. Így a lektorálatlan vázlatok nyugodtan commitolhatók.
+A `data/status.json` alakja `{"<lecke-id>": "ready"}`; ami nincs benne, az tervezett (planned). A `tools/build.mjs` ebből számolja a lecke `available` mezőjét: csak a ready **és** létező lecke jelenik meg elérhetőként, csak arra mutat link (a lecke szövegében kézzel írt, készülő leckére mutató linket a core.js futáskor „készül” feliratra cseréli; a check.mjs ezekre figyelmeztet). Így a lektorálatlan vázlatok nyugodtan commitolhatók.
 
 A `status.json`-t kézzel nem szerkesztjük; csak a `mark-ready.mjs` írja:
 

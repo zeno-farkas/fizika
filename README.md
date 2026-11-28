@@ -16,7 +16,7 @@ Minden lecke csak a korábbi leckékben (és alacsonyabb szinteken) tanultakra �
 
 - **Megnyitás:** az `index.html` közvetlenül böngészőben (internet nem kell), vagy helyi szerverrel a projekt mappájában: `python3 -m http.server` → <http://localhost:8000>. A KaTeX (képletszedés) helyben van az `assets/vendor/katex` mappában.
 - **Haladás:** a „Megtanultam” jelölés és a megoldott feladatok a böngésző helyi tárolójában (localStorage) maradnak: `fizika.done` (kész leckék), `fizika.solved` (leckénként a megoldott feladatok `data-key` kulcsai), valamint `fizika.theme` és `fizika.filter` (téma és szűrők). Szerver, fiók és adatgyűjtés nincs.
-- **Csak kész leckék jelennek meg elérhetőként.** A még nem lektorált leckék („készül”) a nyitóoldalon szürkék, és semmi nem linkel rájuk (lásd `data/status.json`).
+- **Csak kész leckék jelennek meg elérhetőként.** A még nem lektorált leckék („készül”) a nyitóoldalon szaggatott keretesek, és semmi nem linkel rájuk: a motor a saját linkjeit (előismeretek, lapozó, oldalsáv) és a lecke szövegében írt linkeket is futáskor „készül” feliratra cseréli (lásd `data/status.json`).
 
 ## Haladás átvitele másik eszközre
 

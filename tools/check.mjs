@@ -436,13 +436,16 @@ function orphans() {
     // a szomszédos szövegcsomópont: az auto-render (és a nowrap-ragasztás) a .katex-et soron belüli <span>-be teheti
     const adj = dir => { let x = k; while (x && !x[dir] && x.parentElement && x.parentElement.tagName === 'SPAN') x = x.parentElement; return x && x[dir]; };
     const z = adj('nextSibling'), a = adj('previousSibling');
-    if (z && z.nodeType === 3 && /^(?:[.,;:!?)\]”»…]|[-‑]\p{L})/u.test(z.data)) {
-      const r = charRect(z, 0);
-      if (r && r.top >= lb.bottom - 2 && r.left < lb.left) out.push('«' + tex + '» | «' + short(z.data, 8) + '»');
+    // szóközzel elválasztva is (pl. „$x$ -et”, „( $x$”): ott a törés a szóköznél jön, és a motor nem ragaszt
+    const mz = z && z.nodeType === 3 ? /^(\s*)(?:[.,;:!?)\]”»…]|[-‑]\p{L})/u.exec(z.data) : null;
+    if (mz) {
+      const r = charRect(z, mz[1].length);
+      if (r && r.top >= lb.bottom - 2 && r.left < lb.left) out.push('«' + tex + '» | «' + short(z.data.trim(), 8) + '»');
     }
-    if (a && a.nodeType === 3 && /[(\[„“«]$/.test(a.data)) {
-      const r = charRect(a, a.data.length - 1);
-      if (r && r.bottom <= fb.top + 2 && r.left > fb.left) out.push('«' + a.data.slice(-1) + '» | «' + tex + '»');
+    const ma = a && a.nodeType === 3 ? /[(\[„“«](?=\s*$)/u.exec(a.data) : null;
+    if (ma) {
+      const r = charRect(a, ma.index);
+      if (r && r.bottom <= fb.top + 2 && r.left > fb.left) out.push('«' + ma[0] + '» | «' + tex + '»');
     }
   });
   return out;

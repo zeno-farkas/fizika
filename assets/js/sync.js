@@ -297,7 +297,9 @@
     return api;
   }
   function need() { if (!ctx) throw new Error("FizikaSync.setup() nem futott le"); }
-  const ls = () => window.localStorage;
+  // letiltott tárhelynél (pl. „minden süti tiltva”) már a window.localStorage olvasása is kivételt dob: null
+  const ls = () => { try { const st = window.localStorage; st.getItem(KEYS.done); return st; } catch (e) { return null; } };
+  const BLOCKED = "A böngésző nem engedi a helyi tárolást (pl. letiltott sütik vagy webhelyadatok) – a haladás itt nem menthető és nem tölthető be. Engedélyezd a webhely adatainak tárolását, majd próbáld újra.";
 
   function homeUrl(code) {
     const u = new URL(ctx.root + "index.html", location.href);
@@ -358,8 +360,15 @@
     need();
     await cssReady;
     const { dlg, body } = dialogShell("Haladás átvitele");
+    const st = ls();
+    if (!st) {
+      body.append(el("p", { class: "sync-note sync-blocked" }, BLOCKED),
+        el("div", { class: "sync-row" }, el("button", { type: "button", class: "btn primary", onclick: () => dlg.close() }, "Rendben")));
+      dlg.showModal();
+      return;
+    }
     dlg.showModal();
-    const local = sanitize(readLocal(ls()));
+    const local = sanitize(readLocal(st));
     const c = count(local);
     body.append(el("p", { class: "sync-lead" },
       "Ezen az eszközön: ", el("strong", null, plural(c)), ". A haladás csak ebben a böngészőben van tárolva; így viheted át a telefonod és a laptopod között."));
@@ -412,7 +421,7 @@
       if (!cd) { fb2.className = "sync-fb bad"; fb2.textContent = "Ez nem haladás-link vagy -kód."; return; }
       try {
         const got = sanitize(await decode(cd));
-        const added = mergeInto(ls(), got);
+        const added = mergeInto(st, got);
         fb2.className = "sync-fb ok";
         fb2.textContent = "Betöltve: " + added.lessons + " új megtanult lecke, " + added.exercises + " új megoldott feladat. Az oldal frissül…";
         setTimeout(reloadClean, 900);
@@ -432,28 +441,35 @@
     if (!cd) return false;
     await cssReady;
     const { dlg, body } = dialogShell("Haladás érkezett", false); // véletlen kattintás ne dobja el a betöltést
+    dlg.addEventListener("close", dropHash); // bármi történik, a #haladas=… ne maradjon a címben
+    const st = ls();
+    if (!st) {
+      dropHash(); // a hiba nem múlik el újratöltésre: a link ne ismételje
+      body.append(el("p", { class: "sync-note sync-blocked" }, BLOCKED),
+        el("div", { class: "sync-row" }, el("button", { type: "button", class: "btn primary", onclick: () => dlg.close() }, "Rendben")));
+      dlg.showModal();
+      return true;
+    }
     let got;
     try { got = sanitize(await decode(cd)); }
     catch (e) {
       if (!dlg.isConnected) return true; // közben újabb párbeszéd nyílt (pl. kétszer érkezett a hash)
       body.append(el("p", { class: "sync-fb bad" }, "A linkben lévő haladás nem olvasható: " + e.message + "."),
         el("div", { class: "sync-row" }, el("button", { type: "button", class: "btn primary", onclick: () => dlg.close() }, "Rendben")));
-      dlg.addEventListener("close", dropHash);
       dlg.showModal();
       return true;
     }
     if (!dlg.isConnected) return true; // közben újabb párbeszéd nyílt (pl. kétszer érkezett a hash)
-    const inc = count(got), here = count(sanitize(readLocal(ls())));
+    const inc = count(got), here = count(sanitize(readLocal(st)));
     body.append(
       el("p", null, "A link egy másik eszköz haladását hozta: ", el("strong", null, plural(inc)), "."),
       el("p", null, "Ezen az eszközön eddig: ", plural(here), ". Betöltéskor a kettőt összefésülöm – semmi nem vész el."));
     const fb = el("p", { class: "sync-fb bad", "aria-live": "polite" });
     const ok = el("button", { type: "button", class: "btn primary", onclick: () => {
-      try { mergeInto(ls(), got); reloadClean(); }
+      try { mergeInto(st, got); reloadClean(); }
       catch (e) { fb.textContent = "Nem sikerült betölteni: " + e.message + "."; }
     } }, "Betöltés");
     const no = el("button", { type: "button", class: "btn", onclick: () => dlg.close() }, "Mégse");
-    dlg.addEventListener("close", dropHash);
     body.append(el("div", { class: "sync-row" }, ok, no), fb);
     dlg.showModal();
     ok.focus();

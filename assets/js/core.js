@@ -21,8 +21,10 @@
   const C = window.CURRICULUM || { levels: [], topics: [], lessons: [] };
   const store = {
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* privát mód */ } },
+    // true, ha sikerült menteni (betelt vagy tiltott tárhelynél false)
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
   };
+  const SAVE_FAIL = 'a böngésző nem engedte menteni (betelt vagy tiltott a tárhely)';
   const DONE_KEY = 'fizika.done';
   const SOLVED_KEY = 'fizika.solved';
   // Mikor számít egy feladat megoldottnak: 'all' = minden részkérdése (.check, ul.mc) helyes; 'any' = legalább egy.
@@ -38,15 +40,15 @@
     for (const [id, ks] of Object.entries(solvedObj())) if (Array.isArray(ks)) out[id] = new Set(ks.filter(k => Number.isInteger(k)));
     return out;
   }
-  // a tárolt értéket újraolvassa (másik fül / szinkron is írhatta), hozzáadja a kulcsot, rendezve visszaírja
+  // a tárolt értéket újraolvassa (másik fül / szinkron is írhatta), hozzáadja a kulcsot, rendezve visszaírja.
+  // Visszaad: true = a kulcs el van mentve (most vagy korábban), false = nem sikerült menteni.
   function addSolved(id, key) {
     const o = solvedObj();
     const s = new Set((Array.isArray(o[id]) ? o[id] : []).filter(k => Number.isInteger(k)));
-    if (s.has(key)) return false;
+    if (s.has(key)) return true;
     s.add(key);
     o[id] = [...s].sort((a, b) => a - b);
-    store.set(SOLVED_KEY, o);
-    return true;
+    return store.set(SOLVED_KEY, o);
   }
   const progressChanged = () => document.dispatchEvent(new CustomEvent('fizika:progress'));
 
@@ -81,6 +83,8 @@
   const isLesson = document.body.hasAttribute('data-lesson');
   const ROOT = isLesson ? '../../' : '';
   const hrefOf = l => `${ROOT}lessons/${l.level}/${l.id}.html`;
+  // keresés: kisbetű, ékezet nélkül („hajitas” = „hajítás”)
+  const fold = s => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // link egy leckére – ha még nem kész (nem „ready”), nem link, hanem halvány „(készül)” felirat.
   // inner: HTML, vagy függvény (planned → HTML), ha a „készül” jelzést maga akarja elhelyezni.
@@ -90,6 +94,20 @@
     return planned
       ? `<span class="${cls ? cls + ' ' : ''}planned" title="készül">${body}</span>`
       : `<a${cls ? ` class="${cls}"` : ''} href="${hrefOf(l)}">${body}</a>`;
+  }
+
+  // A lecke szövegében kézzel írt link még nem kész leckére (vagy hiányzó fájlra, ha a tantervben szerepel):
+  // a pageLink-hez hasonlóan nem link, hanem „készül” jelzésű felirat. Ha a cél elkészül, újra link lesz.
+  function neutralizePlannedLinks(root) {
+    root.querySelectorAll('a[href]').forEach(a => {
+      const m = /(?:^|\/)(L\d-[^/#?]+)\.html(?:[#?]|$)/.exec(a.getAttribute('href') || '');
+      const l = m && byId[m[1]];
+      if (!l || l.available) return;
+      const sp = document.createElement('span');
+      sp.className = 'planned planned-link'; sp.title = 'készül – a lecke még nem érhető el';
+      while (a.firstChild) sp.appendChild(a.firstChild);
+      a.replaceWith(sp);
+    });
   }
 
   // ---------- haladás átvitele (assets/js/sync.js, igény szerint betöltve) ----------
@@ -121,9 +139,15 @@
         if (typeof fn !== 'function') throw new Error('hiányzó függvény: ' + what);
         return fn.call(S);
       }).catch(e => {
+        const loadFail = !window.FizikaSync;   // a szkript maga nem töltődött be (hálózat) – frissítés segíthet
         this.loaded = null;
         if (window.console) console.error('[fizika] sync: ' + (e && e.message));
-        alert('A haladás átvitele most nem tölthető be. Frissítsd az oldalt, és próbáld újra.');
+        // félbemaradt párbeszéd és a #haladas=… cím ne maradjon ott (újratöltéskor ne jöjjön újra a hiba)
+        const dlg = document.getElementById('sync-dialog'); if (dlg) dlg.remove();
+        if (/^#haladas=/.test(location.hash)) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e2) { /* régi böngésző */ } }
+        alert(loadFail
+          ? 'A haladás átvitele most nem tölthető be. Frissítsd az oldalt, és próbáld újra.'
+          : 'A haladás átvitele nem sikerült: ' + ((e && e.message) || 'ismeretlen hiba') + '.');
       });
     },
   };
@@ -131,15 +155,47 @@
 
   // ---------- fiókok: bal = tananyag (.sidebar), jobb = tartalomjegyzék (.toc) ----------
   // Egyszerre legfeljebb egy fiók van nyitva; a sötétítő (.scrim) közös, az Esc bezárja.
-  function setDrawer(which) {           // null | 'nav' | 'toc'
+  // Billentyűzet: nyitáskor a fókusz a fiók első elemére kerül, a mögötte lévő oldal addig „inert”
+  // (Tab nem jut a sötétítő mögé); záráskor a fókusz visszatér a nyitó gombra.
+  const DRAWER_EL = { nav: 'sidebar', toc: 'toc' };
+  const DRAWER_BTN = { nav: '.nav-btn', toc: '.toc-btn' };
+  let inerted = [];
+  // kbd: billentyűzetről nyitották → az első elem (kereső / első fejezet) kap fókuszt; érintésnél / egérnél
+  // maga a fiók (a telefon billentyűzete így nem ugrik fel)
+  function setDrawer(which, restoreFocus = true, kbd = false) {           // null | 'nav' | 'toc'
+    const prev = openDrawer();
     const b = document.body;
     b.classList.toggle('nav-open', which === 'nav');
     b.classList.toggle('toc-open', which === 'toc');
     const nb = document.querySelector('.nav-btn'); if (nb) nb.setAttribute('aria-expanded', String(which === 'nav'));
     const tb = document.querySelector('.toc-btn'); if (tb) tb.setAttribute('aria-expanded', String(which === 'toc'));
+    inerted.forEach(e => { e.inert = false; });
+    inerted = [];
+    const drawer = which ? document.getElementById(DRAWER_EL[which]) : null;
+    if (drawer) {
+      // a fiókon kívül minden inert: a body többi gyereke és a .layout többi oszlopa
+      const layout = drawer.parentElement;
+      inerted = [...b.children, ...(layout ? layout.children : [])]
+        .filter(e => e !== drawer && e !== layout && !e.contains(drawer) && !e.matches('script, .scrim, dialog') && !e.inert);
+      inerted.forEach(e => { e.inert = true; });
+      const first = kbd ? drawer.querySelector('input, a[href]') : drawer;
+      if (first === drawer) drawer.tabIndex = -1;
+      if (first) requestAnimationFrame(() => first.focus({ preventScroll: true }));
+    }
+    if (prev && prev !== which && restoreFocus) {
+      const old = document.getElementById(DRAWER_EL[prev]), ae = document.activeElement;
+      const btn = document.querySelector(DRAWER_BTN[prev]);
+      if (btn && (!ae || ae === b || (old && old.contains(ae)))) btn.focus({ preventScroll: true });
+    }
   }
   const openDrawer = () => document.body.classList.contains('nav-open') ? 'nav' : document.body.classList.contains('toc-open') ? 'toc' : null;
-  const toggleDrawer = which => setDrawer(openDrawer() === which ? null : which);
+  const toggleDrawer = (which, kbd) => setDrawer(openDrawer() === which ? null : which, true, kbd);
+  // ha a képernyő kiszélesedik, a fiók rácsoszloppá válik: a nyitott állapot (és az inert) megszűnik
+  if (window.matchMedia) ['(max-width: 1359px)', '(max-width: 1060px)'].forEach(q => {
+    const mq = matchMedia(q);
+    const h = () => { if (openDrawer()) setDrawer(null, false); };
+    if (mq.addEventListener) mq.addEventListener('change', h); else if (mq.addListener) mq.addListener(h);
+  });
 
   function header(crumbsHtml) {
     const h = document.createElement('header');
@@ -163,9 +219,9 @@
     }
     h.querySelector('.sync-btn').addEventListener('click', () => Sync.run('open'));
     const tb = h.querySelector('.toc-btn');
-    if (tb) tb.addEventListener('click', () => toggleDrawer('toc'));
+    if (tb) tb.addEventListener('click', e => toggleDrawer('toc', e.detail === 0));
     const nb = h.querySelector('.nav-btn');
-    if (nb) nb.addEventListener('click', () => toggleDrawer('nav'));
+    if (nb) nb.addEventListener('click', e => toggleDrawer('nav', e.detail === 0));
   }
 
   // ---------- dobozok ----------
@@ -208,7 +264,10 @@
   function markSolved(st) {
     if (st.done) return;
     st.done = true;
-    if (lessonKey) addSolved(lessonKey, st.key);
+    if (lessonKey && !addSolved(lessonKey, st.key)) {
+      st.mark.textContent = '✓ megoldva – ' + SAVE_FAIL;
+      st.mark.classList.add('unsaved');
+    }
     st.mark.hidden = false;
     if (st.self) st.self.hidden = true;
     progressChanged();
@@ -443,7 +502,8 @@
     const cur = byId[currentId];
     const side = document.createElement('nav');
     side.className = 'sidebar'; side.id = 'sidebar'; side.setAttribute('aria-label', 'Tananyag');
-    let html = '<input class="nav-search" type="search" placeholder="Keresés a leckék között…" aria-label="Keresés a leckék között">';
+    let html = '<div class="nav-search-wrap"><input class="nav-search" type="search" placeholder="Keresés a leckék között…" aria-label="Keresés a leckék között"></div>'
+      + '<p class="nav-empty" hidden>Nincs találat.</p>';
     for (const lv of C.levels || []) {
       const ls = (C.lessons || []).filter(l => l.level === lv.id);
       if (!ls.length) continue;
@@ -454,7 +514,7 @@
         if (!tl.length) continue;
         html += `<div class="nav-topic" style="--tc:${topicOf(t.id).color}"><div class="nav-topic-title"><span class="dot"></span>${esc(t.name)}</div>`
           + tl.map(l => {
-            const dt = ` data-title="${esc(l.title.toLowerCase())}"`;
+            const dt = ` data-title="${esc(fold(l.title))}"`;
             if (!l.available) return `<span class="nav-lesson planned" title="készül"${dt}>${esc(l.title)}</span>`;
             const me = l.id === currentId;
             return `<a class="nav-lesson${me ? ' current' : ''}" href="${hrefOf(l)}"${me ? ' aria-current="page"' : ''} data-id="${esc(l.id)}"${dt}>`
@@ -469,8 +529,9 @@
     const q = side.querySelector('.nav-search');
     let saved = null;
     q.addEventListener('input', () => {
-      const s = q.value.trim().toLowerCase();
+      const s = fold(q.value.trim());
       const levels = [...side.querySelectorAll('.nav-level')];
+      let total = 0;
       if (s && !saved) saved = levels.map(d => d.open);
       levels.forEach((d, i) => {
         let any = false;
@@ -480,8 +541,10 @@
           tp.classList.toggle('nav-hidden', !tAny); any = any || tAny;
         });
         d.classList.toggle('nav-hidden', !any);
+        if (any) total++;
         if (s) d.open = any; else if (saved) d.open = saved[i];
       });
+      side.querySelector('.nav-empty').hidden = total > 0;
       if (!s) saved = null;
     });
     return side;
@@ -498,12 +561,17 @@
   }
   // ha az aktuális lecke nem látszik az oldalsáv alsó részéig, az oldalsáv közepére görgetjük – csak az oldalsávon
   // belül, az oldal nem mozdul
+  // A ragadós kereső és szintfejléc (--ns-h) alatti részben középre.
   function centerCurrent(side) {
+    const wrap = side.querySelector('.nav-search-wrap');
+    if (wrap) side.style.setProperty('--ns-h', wrap.offsetHeight + 'px');
     const c = side.querySelector('.nav-lesson.current');
     if (!c || side.scrollHeight <= side.clientHeight) return;
     let y = 0; for (let e = c; e && e !== side; e = e.offsetParent) y += e.offsetTop;
     if (y + c.offsetHeight < side.clientHeight * 0.75) return;
-    side.scrollTop = Math.max(0, y - side.clientHeight / 2 + c.offsetHeight / 2);
+    const sum = c.closest('.nav-level') && c.closest('.nav-level').querySelector(':scope > summary');
+    const top = (wrap ? wrap.offsetHeight : 0) + (sum ? sum.offsetHeight : 0);
+    side.scrollTop = Math.max(0, y - top - (side.clientHeight - top) / 2 + c.offsetHeight / 2);
   }
 
   // ---------- lecke oldal ----------
@@ -514,6 +582,7 @@
     header(L ? `<a href="${ROOT}index.html#${L.level}">${esc(L.level)} · ${esc(lvl.name)}</a> › <span>${esc(top.name)}</span>` : '');
 
     const art = document.querySelector('article.lesson') || document.querySelector('main') || document.body;
+    neutralizePlannedLinks(art);
     // elrendezés: <div class="layout"><nav class="sidebar"/><article/><nav class="toc"/></div>
     const layout = document.createElement('div'); layout.className = 'layout';
     art.parentNode.insertBefore(layout, art);
@@ -524,7 +593,7 @@
     const scrim = document.createElement('div'); scrim.className = 'scrim'; document.body.appendChild(scrim);
     scrim.addEventListener('click', () => setDrawer(null));
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && openDrawer()) setDrawer(null); });
-    side.addEventListener('click', e => { if (e.target.closest('a')) setDrawer(null); });
+    side.addEventListener('click', e => { if (e.target.closest('a') && openDrawer()) setDrawer(null, false); });
     document.addEventListener('fizika:progress', () => paintSidebar(side));
 
     // fejléc: szint- és témakör-címke, perc, cím, bevezető mondat
@@ -569,7 +638,14 @@
     const hs = [...art.querySelectorAll('h2')];
     hs.forEach((h, i) => { if (!h.id) h.id = 's' + (i + 1); });
     toc.innerHTML = `<div class="toc-title">Tartalom</div><ol>${hs.map(h => `<li><a href="#${h.id}">${esc(h.textContent)}</a></li>`).join('')}</ol>`;
-    toc.addEventListener('click', e => { if (e.target.closest('a')) setDrawer(null); });
+    // fejezetre ugrás a fiókból: billentyűzetről a fókusz a fejezetcímre kerül (onnan folytatódik a Tab)
+    toc.addEventListener('click', e => {
+      const a = e.target.closest('a');
+      if (!a || !openDrawer()) return;
+      setDrawer(null, false);
+      const h = document.getElementById(a.getAttribute('href').slice(1));
+      if (h && e.detail === 0) { h.tabIndex = -1; requestAnimationFrame(() => h.focus({ preventScroll: true })); }
+    });
     const links = [...toc.querySelectorAll('a')];
     if ('IntersectionObserver' in window && hs.length) {
       const vis = new Map();
@@ -591,7 +667,8 @@
         return `<span class="dir">${isNext ? word + ' →' : '← ' + word}</span><span class="t">${esc(l.title)}</span>`;
       };
       const succ = C.lessons.filter(x => (x.prereqs || []).includes(id));
-      const succHtml = succ.length ? `<p class="successors"><span class="lbl">Erre a leckére épül:</span> ${succ.map(s => pageLink(s, '', () => esc(s.title))).join(', ')}${succ.some(s => !s.available) ? ' <span class="planned-note">(a halványak még készülnek)</span>' : ''}</p>` : '';
+      // a címekben gyakori a vessző: a leckék „ · ” jellel elválasztva, a készülők egyenként jelölve
+      const succHtml = succ.length ? `<p class="successors"><span class="lbl">Erre a leckére épül:</span> ${succ.map(s => pageLink(s, '', esc(s.title))).join(' <span class="sep" aria-hidden="true">·</span> ')}</p>` : '';
       const foot = document.createElement('footer'); foot.className = 'lesson-foot';
       foot.innerHTML = `<div class="done-row"><button class="done-toggle" type="button" aria-pressed="false"></button><span class="done-note"></span></div>
         ${succHtml}
@@ -608,7 +685,11 @@
         btn.setAttribute('aria-pressed', String(d));
         note.textContent = d ? 'A térképen zöld pipa jelzi.' : '';
       };
-      btn.addEventListener('click', () => { const s = getDone(); s.has(id) ? s.delete(id) : s.add(id); setDone(s); paint(); progressChanged(); });
+      btn.addEventListener('click', () => {
+        const s = getDone(); s.has(id) ? s.delete(id) : s.add(id);
+        if (!setDone(s)) { note.textContent = 'Nem sikerült: ' + SAVE_FAIL + '.'; return; }
+        paint(); progressChanged();
+      });
       paint();
     }
     renderMath(art);
@@ -648,7 +729,6 @@
       const tps = topics.filter(t => ls.some(l => l.topic === t.id));
       return `<a class="level-card" href="#${esc(lv.id)}">
           <span class="lc-head"><span class="level-badge">${esc(lv.id)}</span><span class="lc-name">${esc(lv.name)}</span></span>
-          ${lv.audience ? `<span class="lc-aud">${esc(lv.audience)}</span>` : ''}
           <span class="lc-short">${esc(lv.short || firstSentence(lv.description))}</span>
           <span class="lc-foot">
             <span class="progressbar" title="${ls.length} leckéből ${ready.length} kész, ebből ${nd} megtanulva"><span style="width:${pct(nd, ready.length)}%"></span></span>
@@ -679,6 +759,7 @@
         </div>
         <div class="chips">${topics.map(t => `<button class="chip filter-chip" type="button" data-topic="${esc(t.id)}" aria-pressed="${(stateFilter.topics || []).includes(t.id)}" style="--tc:${t.color}"><span class="dot"></span><span>${esc(t.name)}</span></button>`).join('')}</div>
       </div>
+      <p class="empty-note" hidden>Nincs a keresésnek megfelelő lecke. <button type="button" class="btn clear-filter">Szűrők törlése</button></p>
       <div class="levels"></div>`;
     const levelsHost = main.querySelector('.levels');
     function card(l) {
@@ -689,7 +770,7 @@
       const inner = `<span class="top"><span class="topic">${esc(t.name)}</span><span>${l.available ? (done.has(l.id) ? '<span class="done-mark">✓ kész</span>' : '') : 'hamarosan'}</span></span>
         <span class="title">${esc(l.title)}</span><span class="sum">${esc(text)}</span>
         ${nSol ? `<span class="ex-count" title="megoldott gyakorló feladatok">${nSol}/${nEx} feladat</span>` : ''}`;
-      const attrs = `class="lcard${l.available ? '' : ' soon'}" style="--tc:${t.color}" data-topic="${esc(l.topic)}" data-search="${esc((l.title + ' ' + text + ' ' + (l.summary || '') + ' ' + (l.concepts || []).join(' ')).toLowerCase())}"`;
+      const attrs = `class="lcard${l.available ? '' : ' soon'}" style="--tc:${t.color}" data-topic="${esc(l.topic)}" data-search="${esc(fold(l.title + ' ' + text + ' ' + (l.summary || '') + ' ' + (l.concepts || []).join(' ')))}"`;
       return l.available ? `<a ${attrs} href="${hrefOf(l)}">${inner}</a>` : `<div ${attrs}>${inner}</div>`;
     }
     function renderLevels() {
@@ -715,12 +796,18 @@
     const chips = [...main.querySelectorAll('.filter-chip')];
     const apply = () => {
       const sel = chips.filter(c => c.getAttribute('aria-pressed') === 'true').map(c => c.dataset.topic);
-      const s = q.value.trim().toLowerCase();
+      const s = fold(q.value.trim());
+      let vis = 0;
       main.querySelectorAll('.lcard').forEach(c => {
         const ok = (!sel.length || sel.includes(c.dataset.topic)) && (!s || c.dataset.search.includes(s));
         c.classList.toggle('hidden', !ok);
+        if (ok) vis++;
       });
       main.querySelectorAll('.topic-block').forEach(b => b.classList.toggle('hidden', !b.querySelector('.lcard:not(.hidden)')));
+      // szűréskor a találat nélküli szint eltűnik; ha sehol nincs találat, üzenet + „Szűrők törlése”
+      const filtering = !!(s || sel.length);
+      main.querySelectorAll('section.level').forEach(sec => sec.classList.toggle('hidden', filtering && !sec.querySelector('.lcard:not(.hidden)')));
+      main.querySelector('.empty-note').hidden = vis > 0;
       store.set('fizika.filter', { topics: sel, q: q.value, group });
     };
     chips.forEach(c => c.addEventListener('click', () => { c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); apply(); }));
@@ -731,6 +818,9 @@
       renderLevels(); apply();
     }));
     q.addEventListener('input', apply);
+    main.querySelector('.clear-filter').addEventListener('click', () => {
+      q.value = ''; chips.forEach(c => c.setAttribute('aria-pressed', 'false')); apply(); q.focus();
+    });
     apply();
     // a szintek címe ne bújjon a ragadós fejléc + eszköztár alá (.level { scroll-margin-top: var(--sticky-h) })
     const setStickyH = () => {

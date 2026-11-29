@@ -104,7 +104,7 @@ A kidolgozott példák megoldása lehet nyitva is (sima szöveg), vagy `<details
 - `data-key` (KÖTELEZŐ): a feladat állandó azonosítója a leckén belül, egész szám 1–64 között, leckén belül egyedi. Ehhez kötődik a tanuló „megoldva” állapota (és a haladás átvitele eszközök között), ezért **soha nem számozzuk át**. Új leckében dokumentumsorrendben 1, 2, 3 …; ha később feladat kerül be (akár középre), az a lecke eddigi legnagyobb kulcsa + 1-et kapja; törölt feladat kulcsát nem használjuk újra; átrendezéskor a kulcs a feladattal együtt mozog. (A „N. feladat” látható sorszámot a motor továbbra is a sorrendből számolja – az változhat, a kulcs nem.)
 - `data-difficulty`: 1–5 csillag (a szinten belüli nehézség).
 - `data-title` (nem kötelező): rövid név, a fejlécben „3. feladat – Fékező autó”.
-- `data-tag` (nem kötelező): kis címke a feladat fejlécében, pl. `data-tag="verseny"`, `data-tag="kitekintés"`. L1–L2-ben szabadon használható. Versenyfeladat forrását (pl. „OKTV 2015/16 II. kat. 3.”) csak ellenőrzött adatként írd ide – kitalált forrás tilos; ha nem biztos, `data-tag="klasszikus"`. A feladat szövegét és a megoldást mindig saját szavaiddal írd.
+- `data-tag` (nem kötelező): kis címke a feladat fejlécében, pl. `data-tag="verseny"`, `data-tag="kitekintés"`. L1–L2-ben szabadon használható. Versenyfeladat forrását (pl. „OKTV 2015/16 II. kat. 3.”) csak ellenőrzött adatként írd ide – kitalált forrás tilos; ha nem biztos, `data-tag="klasszikus"`. A feladat szövegét és a megoldást mindig saját szavaiddal írd. Ellenőrzöttnek számít az a forrás is, amelyet a helyi `sources/` gyűjteményben megtalálsz (lásd a 6. fejezetben: „Helyi versenyforrások”).
 - **Hivatkozás feladatra:** minden feladat azonosítót kap a kulcsából: `id="f<data-key>"`, pl. `<a href="#f3">a 3. kulcsú feladat</a>`, más leckéből `../L1/L1-mech-02-egyenletes-mozgas.html#f5`. (Ha a feladatnak saját `id`-je van, az marad.) A fejezetcímek `#s1`, `#s2` … azonosítót kapnak (saját `id` híján).
 - `.check`: számeredmény-ellenőrző. `data-answer` ponttal írt szám (SI vagy a megadott egységben), `data-tol` relatív (`2%`) vagy abszolút (`0.1`) tűrés. Több részkérdésnél több `.check` is lehet. Csak akkor használd, ha egyértelmű számeredmény van.
 - `data-label` és `data-unit` KaTeX matek módban jelenik meg, a közös makrókkal (`\unit`, `\liter`, `\dd` …): pl. `data-label="F_\text{f} ="`, `data-unit="\mathrm{m/s^2}"` vagy `data-unit="\liter"`. Részkérdésnél az elején álló `a) `, `b)\ ` stb. előtagot a core.js álló betűvel és szóközzel szedi (`a) F =` és `a)\ F =` egyaránt jó). Szövegrészt `\text{…}`-be tegyél (`data-label="\text{hossz:}\ \ell ="`).
@@ -397,3 +397,19 @@ Leckeíráshoz nem kell; a keret fejlesztőinek és a `sync.js`-nek szól.
 - Kerüld a fogalmi pongyolaságot (pl. tömeg ≠ súly; hő ≠ hőmérséklet; sebesség ≠ gyorsulás), és a gyakori tévképzeteket külön `box warn`-ban kezeld.
 - Magyar szaknyelv, helyesírás (pl. „Newton II. törvénye”, „munkatétel”, „Kirchhoff-törvények”, „egyenes vonalú egyenletes mozgás”).
 - Versenyszinten (L4–L5) a feladatok legyenek OKTV/Eötvös/IPhO stílusúak, de saját megfogalmazásúak (ne másolj be szó szerint ismert feladatokat).
+
+### Helyi versenyforrások (`sources/`)
+
+A `/media/3TB/Zeno/Fizika/sources/` mappában letöltött versenyanyag van, feladatonkénti indexszel: KöMaL P/M/G (1994–2026), Eötvös-verseny (1949–2026), OKTV (2004/05–2025/26), IPhO, APhO, EuPhO, és a 333 furfangos feladat. Leírás: `sources/README.md`. Valódi versenyfeladatot innen érdemes választani. Keresés:
+
+```
+python3 -I /media/3TB/Zeno/Fizika/sources/search.py lejtő henger --topic mech --src komal --solution -c
+python3 -I /media/3TB/Zeno/Fizika/sources/search.py --id "Eötvös 2015/2"
+```
+
+(Szűrők: `--src komal,eotvos,oktv,ipho,apho,eupho,333`, `--topic mech|hotan|elek|rezg|opt|modern|csill|meres`, `--year 2010-2020`, `--solution`, KöMaL-nál `--type P|M|G` és `--difficulty nehéz`. Ékezet nélkül is talál.)
+
+- **Ellenőrzött forrás:** ha a feladat megvan a `sources/`-ben, és a kiírt PDF-oldalon tényleg ott van ugyanazokkal az adatokkal és kérdéssel, a `data-tag` ellenőrzöttnek számít, webes keresés nem kell hozzá. A `data-tag`-be az index pontos azonosítója kerül, pl. `KöMaL P. 5123`, `KöMaL G. 700`, `Eötvös 2015/2`, `OKTV 2015/16 II. kat. 3.`, `IPhO 2012 T1`, `EuPhO 2022 T1`, `APhO 2013 T1`. Az ismeretlen sorszámú Eötvös-feladatnál (`Eötvös 1976/?`) csak az évet írd: `Eötvös 1976`. Ami nincs a `sources/`-ben (pl. Mikola, Ortvay), arra a webes ellenőrzés kell, különben `klasszikus`.
+- **Számot, adatot a PDF-ből vegyél**, ne a szövegkivonatból: a régi szkennek OCR-szövege és a kéthasábos cikkek kivonata hibás lehet.
+- **Saját szavainkkal:** a feladat szövegét és a megoldást mindig magunk fogalmazzuk meg (a `sources/` anyaga jogvédett). A fizikai helyzet, az adatok és a kérdés egyezzen a forrással; ha érdemben módosítod őket, a címke „… nyomán” legyen (pl. `data-tag="KöMaL P. 5123 nyomán"`).
+- **Csak helyi:** a `sources/` gitignore-olt. Lecke nem linkelhet helyi fájlra (`sources/…`, `file://`), és képet sem vehet át onnan. Linket csak a nyilvános oldalra tehetsz, ha akarsz (a `search.py` „URL” sora, pl. a komal.hu feladatoldala).

@@ -25,7 +25,7 @@ A futás eredménye: `{lessons: [{id, writer, writerCheckPassed, writerNotes, wr
 
 A közös utasítás (`COMMON`) két állandó blokkot tartalmaz. Az `ALREADY_FIXED` sorolja fel, mi javított és elérhető már a keretrendszerben („használd, ne kerüld meg, ne jelentsd újra”). Az „ISMERT, MÉG NYITOTT” rész a még nem javított hiányokat sorolja fel, a megkerülésükkel együtt. Ha egy nyitott hiányt javítunk, a sora átkerül az `ALREADY_FIXED`-be. A szkriptben ezen felül szerepel:
 - a data-key-szabály (az író és a javító promptjában);
-- L3-tól a forrásszabály: valódi versenyfeladat csak WebSearch/WebFetch-csel ellenőrzött `data-tag` forrással jöhet, különben `data-tag="klasszikus"`. A fizikai lektor L3-tól a forrásmegjelölések hitelességét is ellenőrzi;
+- L3-tól a forrásszabály: valódi versenyfeladat csak WebSearch/WebFetch-csel ellenőrzött `data-tag` forrással jöhet, különben `data-tag="klasszikus"`. A fizikai lektor L3-tól a forrásmegjelölések hitelességét is ellenőrzi. 2026-11-től ellenőrzöttnek számít az is, ha a feladat megvan a helyi `sources/` gyűjteményben (`sources/search.py`, lásd AUTHORING.md, 6. fejezet, „Helyi versenyforrások”). Ezt az AUTHORING.md-n keresztül a futó ügynökök is látják; a `lessons.js` `SOURCES` szövegébe a következő futás előtt kerül be;
 - az előfeltétel-lektor súlyossági szabálya: amit semmilyen korábbi lecke nem tanít, az high; amit egy korábbi, de az előfeltétel-láncon kívüli lecke tanít, az medium, a javítása helyi magyarázat vagy egy `curriculumNotes` él.
 
 **Argumentumok** (`args`):
@@ -178,4 +178,5 @@ A `fixOnly` csatorna önmagában is használható (`lessons: []`): keretrendszer
 - A ready lecke azonosítója nem változik (lásd CURRICULUM.md, 5. fejezet).
 - A feladatok `data-key` kulcsa állandó: új feladat a legnagyobb kulcs + 1-et kapja, a kulcsokat nem számozzuk át, törölt kulcsot nem használunk újra, átrendezéskor a kulcs a feladattal együtt mozog (lásd AUTHORING.md, „Feladatok”). Ezekre épül a tanulók elmentett haladása.
 - Az ügynökök a `tools/build.mjs`-t nem futtatják, és csak a saját leckéjükhöz nyúlnak; ideiglenes fájljaik a `tmp/<lecke-id>/` mappába kerülnek.
+- A `sources/` mappa (letöltött versenyanyag: KöMaL, Eötvös, OKTV, IPhO, APhO, EuPhO, 333 furfangos feladat) gitignore-olt, és csak helyi: nem commitoljuk, nem publikáljuk, lecke nem linkel rá. A tartalmát és a keresőt (`search.py`) a `sources/README.md` írja le.
 - Futás közben a `lessons.js`-t és az argumentumokat nem módosítjuk, és a `build.mjs` csak a státuszkapuval (`status.json`) együtt fut, nehogy lektorálatlan vázlat jelenjen meg késznek.

@@ -27,7 +27,8 @@
 // feladatok: hiányzó / hibás (nem 1–64 közötti egész) / ismétlődő data-key (dataKey; csak leckefájlban),
 // .check data-answer nélkül, számmezőnél nem ponttal írt számmal, ill. hibás data-tol (checkAnswer), .check vagy ul.mc feladaton kívül (outsideExercise),
 // ul.mc 2-nél kevesebb válasszal vagy nem pontosan 1 li[data-correct]-tel (mcSpec).
-// Figyelmeztet: görgetendő táblázatok, vonallal áthúzott feliratok (labelOnLine; a vágott – clip – vonalnak csak a látható része számít), csonkolódó
+// Figyelmeztet: görgetendő táblázatok, vonallal áthúzott feliratok (labelOnLine; a vágott – clip – vonalnak csak a látható része számít),
+// kis mértékben átfedő vagy egymásba érő ábrafeliratok (labelTouch; a nagy átfedés hiba – labelOverlap), csonkolódó
 // csúszkafeliratok, sortörésnél kettévágott rövid szövegközi képletek, KaTeX betűmetrika-hiány,
 // link még nem kész (planned) leckére (plannedLink), a szintminimumnál kevesebb feladat (fewExercises),
 // backslash nélküli TeX-parancs gyanúja képletben, pl. «frac12», «x gt 2» (texBackslash),
@@ -325,13 +326,14 @@ function strokeItems(svg) {
   return items;
 }
 function checkUnit(u, withOthers) {
-  const res = { out: [], overlap: [], online: [], ferr: [], kerr: [] };
+  const res = { out: [], overlap: [], touch: [], online: [], ferr: [], kerr: [] };
   for (const { cv, fid } of u.canvases.map(c => ({ cv: c, fid: '' })).concat(withOthers ? u.others.map(o => ({ cv: o.cv, fid: o.id })) : [])) {
     for (const e of cv.querySelectorAll(':scope > .fig-error')) res.ferr.push({ fid, t: T(e.textContent).slice(0, 200) });
     for (const e of cv.querySelectorAll('.katex-error')) res.kerr.push({ fid, t: T((e.getAttribute('title') || '') + ' ⟨' + e.textContent.slice(0, 80) + '⟩') });
     const R = cv.getBoundingClientRect(); if (R.width < 2) continue;
     const V = visBox(cv);
     const ls = [...cv.querySelectorAll(':scope > .fig-label')].map(l => ({ l, r: textRect(l), d: l.getBoundingClientRect(), t: labText(l) })).filter(x => x.r.width > 0);
+    for (const x of ls) x.rot = labFrame(x.l, x.r).sin !== 0;
     for (const x of ls) {
       const left = Math.min(x.r.left, x.d.left), right = Math.max(x.r.right, x.d.right);
       const dx = Math.max(V.left - left, right - V.right), dy = Math.max(R.top - x.r.top, x.r.bottom - R.bottom);
@@ -343,6 +345,15 @@ function checkUnit(u, withOthers) {
       const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
       if (w > 2 && h > 2 && w * h > 0.25 * Math.min(a.width * a.height, b.width * b.height))
         res.overlap.push({ fid, a: ls[i].t, b: ls[j].t });
+      else if (w > -1 && h > 2 && !ls[i].rot && !ls[j].rot) {     // elforgatott feliratnál a befoglaló téglalap túl nagy
+        // kisebb, de látható átfedés vagy összeérés (egy rövid felirat sarka belecsúszik a másikba, két felirat
+        // egymásba ér): a KaTeX-doboz függőleges „levegőjét” (felül-alul 20 %) levágva is fedik egymást, vagy
+        // egymás mellett 1 px-nél közelebb állnak → figyelmeztetés (labelTouch)
+        const ia = { t: a.top + 0.2 * a.height, b: a.bottom - 0.2 * a.height }, ib = { t: b.top + 0.2 * b.height, b: b.bottom - 0.2 * b.height };
+        const h2 = Math.min(ia.b, ib.b) - Math.max(ia.t, ib.t);
+        if (h2 > 2 && (w * h2 > 0.08 * Math.min(a.width * a.height, b.width * b.height) || h2 > 0.3 * Math.min(ia.b - ia.t, ib.b - ib.t)))
+          res.touch.push({ fid, a: ls[i].t, b: ls[j].t });
+      }
     }
     // vonal fut át a feliraton
     const svg = cv.querySelector(':scope > svg'); if (!svg) continue;
@@ -781,6 +792,7 @@ function aggregate(plan, results) {
     r.out.forEach(o => put('labelOut', o.t + o.h, px => `«${o.t}» ${px}px-lel kilóg a vászonból ` + (o.h ? '(vízszintesen – levágódik)' : '(függőlegesen: túl a csúszkás ábra kártyáján, ill. az aláírásba / a csúszkákba lóg)'), st, o.px, o.fid));
     r.overlap.forEach(o => put('labelOverlap', o.a + '\u0000' + o.b, () => `«${o.a}» és «${o.b}»`, st, 0, o.fid));
     r.online.forEach(o => put('labelOnLine', o.t, () => `«${o.t}» feliratot ${o.what} húzza át`, st, 0, o.fid));
+    (r.touch || []).forEach(o => put('labelTouch', o.a + '\u0000' + o.b, () => `«${o.a}» és «${o.b}» részben fedi egymást`, st, 0, o.fid));
     if (si > 0) (r.ferr || []).forEach(o => put('figError', o.t, () => o.t, st, 0, o.fid));   // alapállásban a page() már jelzi
     if (si > 0) (r.kerr || []).forEach(o => put('katexState', o.t, () => o.t, st, 0, o.fid));
   });
@@ -877,7 +889,11 @@ async function checkFile(browser, abs) {
           // a görgetés / állásváltás után megvárjuk a kirajzolást (lásd settle: különben üres vagy félig rajzolt kép)
           const ready = await page.send('Runtime.evaluate', { expression: `__fizchk.settle(${fi})`, awaitPromise: true, returnByValue: true });
           if (ready.result && ready.result.value === false) notes.push(`${r.id || 'ábra ' + (fi + 1)}${suffix ? ' [' + suffix + ']' : ''} (${mode}): a kép készítésekor az ábra még nem volt kész (üres vászon vagy renderelatlan aláírás) – nézd meg a képet`);
-          const shot = await page.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, captureBeyondViewport: r.h + 2 * pad > h, clip: { x: Math.max(0, r.x - pad), y: Math.max(0, r.y - pad), width: r.w + 2 * pad, height: r.h + 2 * pad, scale: mode === 'mobile' ? 2 : 1 } });
+          // egész képpontra kerekített kivágás: tört eltolásnál a képernyőkép újramintavételez, és a vízszintes
+          // 1 px-es vonalak (rács) két halvány sorra kenődnének – a képen eltűnnének, a böngészőben nem
+          const cx = Math.floor(Math.max(0, r.x - pad)), cy = Math.floor(Math.max(0, r.y - pad));
+          const cw = Math.ceil(r.x + r.w + pad) - cx, ch = Math.ceil(r.y + r.h + pad) - cy;
+          const shot = await page.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, captureBeyondViewport: ch > h, clip: { x: cx, y: cy, width: cw, height: ch, scale: mode === 'mobile' ? 2 : 1 } });
           const out = path.join(outDir, `fig-${String(fi + 1).padStart(2, '0')}-${r.id || 'nn'}.${mode}${suffix ? '.' + suffix : ''}.png`);
           fs.writeFileSync(out, Buffer.from(shot.data, 'base64')); shots.push(path.relative(root, out));
         };
@@ -904,8 +920,8 @@ async function checkFile(browser, abs) {
         }
         if (FIGS || DARK) { await page.send('Runtime.evaluate', { expression: '__fizchk.shotMode(false)' }); await sleep(100); }
         plans.forEach((p, ui) => aggregate(p, all[ui]).forEach(a => {
-          const lab = { labelOut: `Ábrafelirat (${M}): `, labelOverlap: `Ábrafeliratok átfedése (${M}): `, labelOnLine: `Ábrafeliratot vonal húzza át (${M}): `, figError: `Ábrahiba csúszkaállásban (${M}): `, katexState: `KaTeX-hiba ábrafeliratban csúszkaállásban (${M}): ` }[a.kind];
-          if (a.kind === 'labelOnLine') addW(a.kind, lab + a.text); else addI(a.kind, lab + a.text);
+          const lab = { labelOut: `Ábrafelirat (${M}): `, labelOverlap: `Ábrafeliratok átfedése (${M}): `, labelOnLine: `Ábrafeliratot vonal húzza át (${M}): `, labelTouch: `Ábrafeliratok részleges átfedése (${M}): `, figError: `Ábrahiba csúszkaállásban (${M}): `, katexState: `KaTeX-hiba ábrafeliratban csúszkaállásban (${M}): ` }[a.kind];
+          if (a.kind === 'labelOnLine' || a.kind === 'labelTouch') addW(a.kind, lab + a.text); else addI(a.kind, lab + a.text);
         }));
         // JS-/konzolhibák: a csúszkaállások bejárása UTÁN, hogy a nem alapállásban keletkezők is látsszanak.
         // A KaTeX „No character metrics” üzenete csak figyelmeztetés (a jel kirajzolódik, legfeljebb rosszul igazodik).

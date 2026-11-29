@@ -64,7 +64,7 @@ ISMERT, MÉG NYITOTT hiányok – a megkerülés megengedett, újra jelenteni ne
 - fig.js: MOSFET és más félvezető rajzjel (a bipoláris tranzisztoron, a diódán, a LED-en és a fotodiódán kívül) nincs – line / polyline / arrow elemekből rajzold.`
 
 const COMMON = `Projekt: ${ROOT} – magyar nyelvű fizika tananyag (statikus HTML+JS, KaTeX, saját SVG ábrakönyvtár), 5 szint (L1 kezdő … L5 diákolimpia).
-Kötelező olvasmány: ${ROOT}/docs/AUTHORING.md (formátum, elemek, feladatok és data-key, ábra-API, jelölések, minőségi elvárások, ellenőrzés). Ábra-példák: ${ROOT}/lessons/_dev/figtest.html. Az ábrakönyvtár forrása: ${ROOT}/assets/js/fig.js. Már kész leckék mintának: ${ROOT}/lessons/L*/ (pl. L1-mech-02-egyenletes-mozgas.html, L2-mech-04-hajitasok.html).
+Kötelező olvasmány: ${ROOT}/docs/AUTHORING.md (formátum, elemek, feladatok és data-key, ábra-API, jelölések, minőségi elvárások, ellenőrzés). Ábra-példák: ${ROOT}/leckek/_dev/figtest.html. Az ábrakönyvtár forrása: ${ROOT}/assets/js/fig.js. Már kész leckék mintának: ${ROOT}/leckek/L*/ (pl. L1-mech-02-egyenletes-mozgas.html, L2-mech-04-hajitasok.html).
 A tanterv: ${ROOT}/data/curriculum.json. A "mit tud a tanuló e lecke előtt" kimutatás: \`node ${ROOT}/tools/prior.mjs <lecke-id> [--full]\` (az előfeltétel-lánc tranzitív lezártja, a --full kapcsolóval minden korábbi lecke fogalmaival, és a később jövő, előre nem vehető leckék).
 Ellenőrzés: \`node ${ROOT}/tools/check.mjs --figs --shot <fájl>\` → hibalista + képek a ${ROOT}/tmp/shots/<lecke-id>/ mappába (ábránként desktop/mobil, csúszkás ábráknál minden vizsgált csúszkaállásban, plusz sötét téma; teljes oldal szeletekben). A képeket a Read eszközzel nézd meg. Kilépési kód: 0 = nincs hiba, 1 = hiba van, 2 = az ellenőrző nem futott le (csővezetékben a $? nem a check kódja – az utolsó kimeneti sort nézd). A check a feliratütközést, a kilógást és a feliratokon áthaladó vonalakat (labelOnLine) minden csúszkaállásban vizsgálja, és kiírja a szószámot is. Statikusan is ellenőriz: hibaként (✗) dataKey, checkAnswer, outsideExercise, mcSpec, brokenAnchor; figyelmeztetésként (~) plannedLink (link még nem kész leckére – várt, lásd lent), fewExercises, texBackslash, jsBackslash, orphanGlyph (képlet melletti rag/írásjel másik sorba tört), labelOnLine, wideTable, brokenInline. A hibákat (✗) mindig javítsd; a figyelmeztetéseket (~) is javítsd, ha valódi problémát jeleznek (pl. vonal megy át egy feliraton → mozgasd a feliratot vagy adj neki bg:true-t). Az fig.js-ben sok kész elem van – nézd meg az AUTHORING.md ábra-API táblázatát, mielőtt saját segédfüggvényt írsz.
 NE futtasd a tools/build.mjs-t, és ne módosíts más fájlt, mint ami a feladatod (párhuzamosan más ügynökök más leckéken dolgoznak). Saját ideiglenes fájlok csak a ${ROOT}/tmp/<lecke-id>/ mappába. A keretrendszer (assets/, tools/, docs/) és a data/ fájljait NE módosítsd; ha hibát vagy hiányt találsz bennük, írd meg a válaszodban (író és javító: frameworkNotes = keretrendszer, curriculumNotes = tanterv; lektor: a lecke észrevételei között, a javasolt teendővel).
@@ -109,7 +109,7 @@ const FIX_HINT = 'Javítsd: a ✗ hibák (pl. labelOverlap, dataKey, checkAnswer
 
 const fixPrompt = (L, todo, ctx = '') => `${COMMON}
 
-FELADAT: Javítsd a ${ROOT}/lessons/${L.level}/${L.id}.html leckét az alábbi észrevételek alapján. Minden high és medium tételt javíts; a low tételeket is javítsd, ha egyszerűek és valódi javulást hoznak. Ha egy észrevétellel szakmailag nem értesz egyet, ellenőrizd újra (számolj utána), és csak akkor hagyd el, ha a lektor téved. Minden kihagyott tételt (bármilyen súlyosságút) írj az unresolved listába: „SKIPPED: <hol> – <ok>” (pl. a lektor téved – miért; low, nem éri meg; keretrendszer-hiány). Ha egy előismeret hiányzik, magyarázd el helyben (linkkel a tanító leckére, ha van), vagy kerüld el az eszköz használatát; ha szerinted tantervi előfeltétel-él kellene, írd a curriculumNotes-ba. Az ábraszámozást és a szövegbeli hivatkozásokat tartsd összhangban. Ha egy kvalitatív feladatot átalakítasz, ellenőrzést ul.mc-vel vagy data-type="text"-tel adj (AUTHORING 4. „Feladatok”).
+FELADAT: Javítsd a ${ROOT}/leckek/${L.level}/${L.id}.html leckét az alábbi észrevételek alapján. Minden high és medium tételt javíts; a low tételeket is javítsd, ha egyszerűek és valódi javulást hoznak. Ha egy észrevétellel szakmailag nem értesz egyet, ellenőrizd újra (számolj utána), és csak akkor hagyd el, ha a lektor téved. Minden kihagyott tételt (bármilyen súlyosságút) írj az unresolved listába: „SKIPPED: <hol> – <ok>” (pl. a lektor téved – miért; low, nem éri meg; keretrendszer-hiány). Ha egy előismeret hiányzik, magyarázd el helyben (linkkel a tanító leckére, ha van), vagy kerüld el az eszköz használatát; ha szerinted tantervi előfeltétel-él kellene, írd a curriculumNotes-ba. Az ábraszámozást és a szövegbeli hivatkozásokat tartsd összhangban. Ha egy kvalitatív feladatot átalakítasz, ellenőrzést ul.mc-vel vagy data-type="text"-tel adj (AUTHORING 4. „Feladatok”).
 ${DATAKEY}${lvl(L) >= 3 ? '\n' + SOURCES : ''}
 Utána futtasd a check.mjs --figs --shot-ot, nézd meg a módosított részek képeit, és ismételd, amíg a check ✓.
 ${REPORT}
@@ -119,7 +119,7 @@ ${JSON.stringify(todo, null, 1)}`
 
 const writePrompt = L => `${COMMON}
 
-FELADAT: Írd meg a(z) "${L.id}" leckét a ${ROOT}/lessons/${L.level}/${L.id}.html fájlba.
+FELADAT: Írd meg a(z) "${L.id}" leckét a ${ROOT}/leckek/${L.level}/${L.id}.html fájlba.
 Lépések:
 1. Olvasd el a docs/AUTHORING.md-t, a figtest.html példáit és legalább egy kész mintaleckét; futtasd a prior.mjs-t erre a leckére (--full kapcsolóval is). Ha a közvetlen előfeltétel-leckék fájljai már léteznek, fusd át őket a jelölések és a stílus összehangolása végett.
 2. Tervezd meg a leckét a tantervi vázlat alapján: minden "concepts" elem bevezetése, minden outline-pont lefedése, a szintnek megfelelő mélységben. Gondold át, mely ábrák segítik leginkább a megértést (legalább 3; ahol egy paraméter hatása a lényeg, ott interaktív csúszkás ábra).
@@ -134,7 +134,7 @@ const main = pipeline(lessons,
     .finally(() => writerFinished(L.wave || 0)),
   (w, L) => parallel(LENSES.map(lens => () => agent(`${COMMON}
 
-FELADAT: Szakmai lektorálás. A lecke: ${ROOT}/lessons/${L.level}/${L.id}.html (id: ${L.id}). Olvasd el a teljes fájlt.
+FELADAT: Szakmai lektorálás. A lecke: ${ROOT}/leckek/${L.level}/${L.id}.html (id: ${L.id}). Olvasd el a teljes fájlt.
 ${lens.text(L)}
 Minden problémánál add meg a helyét és a konkrét javítást. Súlyosság: high = tárgyi hiba / érthetetlenség / sehol nem tanított előismeret / hibás ábra / kitalált forrás; medium = érdemi didaktikai vagy megjelenési hiányosság; low = apróság. A verdict: pass = így kiadható (legfeljebb low), minor = van medium, de nincs high, major = van high; a note-ba rövid összegzés. Ne módosítsd a fájlt.`,
       { label: `review-${lens.key}:${L.id}`, phase: 'Review', schema: ISSUES })))

@@ -40,7 +40,7 @@ A kód: `assets/js/sync.js` (igény szerint töltődik be), `assets/css/sync.css
 
 ## Közzététel GitHub Pages-en
 
-Az oldal build lépés nélkül, ahogy van, közzétehető bármilyen statikus tárhelyen. Minden hivatkozás relatív, így alútvonalon (`/fizika/`) is működik. A gyökérben lévő üres `.nojekyll` fájl kikapcsolja a Jekyll-feldolgozást – enélkül a GitHub Pages kihagyná az aláhúzással kezdődő mappákat (pl. `lessons/_dev/`, `data/_work/`).
+Az oldal build lépés nélkül, ahogy van, közzétehető bármilyen statikus tárhelyen. Minden hivatkozás relatív, így alútvonalon (`/fizika/`) is működik. A gyökérben lévő üres `.nojekyll` fájl kikapcsolja a Jekyll-feldolgozást – enélkül a GitHub Pages kihagyná az aláhúzással kezdődő mappákat (pl. `leckek/_dev/`, `data/_work/`).
 
 **Feltöltés előtt: e-mail-cím.** A GitHub nyilvánosan megmutatja a commitokban szereplő e-mail-címet. Ebben a tárolóban a helyi git-beállítás már a GitHub által adott `…@users.noreply.github.com` címet használja. Ellenőrzés: a `git log --format='%ae %ce' | sort -u` csak ezt a címet mutathatja.
 
@@ -62,8 +62,8 @@ Az oldal build lépés nélkül, ahogy van, közzétehető bármilyen statikus t
 
 ```
 index.html                     nyitóoldal: szintek, témakörök, keresés, haladás
-lessons/L1..L5/<id>.html       leckék
-lessons/_dev/figtest.html      ábrakatalógus / tesztoldal
+leckek/L1..L5/<id>.html       leckék
+leckek/_dev/figtest.html      ábrakatalógus / tesztoldal
 assets/css/style.css           közös stílus (világos/sötét, mobil/desktop)
 assets/css/sync.css            a haladás-átvitel ablakának stílusa
 assets/js/core.js              leckekeret: fejléc, oldalsáv, előismeretek, tartalomjegyzék, lapozó, feladatellenőrző

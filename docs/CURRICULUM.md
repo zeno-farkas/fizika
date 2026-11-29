@@ -162,7 +162,7 @@ Minden lecke rekordja (`data/curriculum.json`, `lessons` tömb) a következő me
 
 | Mező | Jelentés |
 |---|---|
-| `id` | `L<szint>-<témakör>-<NN>-<rövid-név>`, pl. `L2-mech-04-hajitasok`. A fájl helye `lessons/<szint>/<id>.html`. |
+| `id` | `L<szint>-<témakör>-<NN>-<rövid-név>`, pl. `L2-mech-04-hajitasok`. A fájl helye `leckek/<szint>/<id>.html`. |
 | `level`, `topic` | A szint (`L1`…`L5`) és a témakör azonosítója. |
 | `title` | A lecke címe. |
 | `summary` | A tanulási eredmény leírása („A tanuló …”). Ez az írók és a lektorok specifikációja; a tanulónak szóló szöveg a `blurb`. |

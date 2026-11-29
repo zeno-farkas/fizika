@@ -56,7 +56,7 @@ S.setCurriculum(C.lessons);
 const ids = C.lessons.map((l) => l.id);
 const exCount = (l) => {
   if (l.exercises) return l.exercises;
-  const f = path.join(ROOT, 'lessons', l.level, l.id + '.html');
+  const f = path.join(ROOT, 'leckek', l.level, l.id + '.html');
   return fs.existsSync(f) ? (fs.readFileSync(f, 'utf8').match(/class="exercise\b/g) || []).length || 12 : 12;
 };
 

@@ -82,7 +82,7 @@
   };
   const isLesson = document.body.hasAttribute('data-lesson');
   const ROOT = isLesson ? '../../' : '';
-  const hrefOf = l => `${ROOT}lessons/${l.level}/${l.id}.html`;
+  const hrefOf = l => `${ROOT}leckek/${l.level}/${l.id}.html`;
   // keresés: kisbetű, ékezet nélkül („hajitas” = „hajítás”)
   const fold = s => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

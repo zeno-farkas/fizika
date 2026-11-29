@@ -1,6 +1,6 @@
 // data-key pótlása a gyakorló feladatokon (egyszeri átállás + utólagos pótlás; többször futtatva sem árt).
 //
-//   node tools/add-datakeys.mjs                 minden lecke (lessons/L1..L5/*.html)
+//   node tools/add-datakeys.mjs                 minden lecke (leckek/L1..L5/*.html)
 //   node tools/add-datakeys.mjs L1-mech-08 …    megadott leckék (lecke-id, egyedi id-előtag vagy fájl)
 //   --dry                                       nem ír semmit, csak kiírja, mit változtatna
 //
@@ -25,7 +25,7 @@ const MAX_KEY = 64;
 
 const lessonFiles = [];
 for (const lv of ['L1', 'L2', 'L3', 'L4', 'L5']) {
-  const d = path.join(root, 'lessons', lv);
+  const d = path.join(root, 'leckek', lv);
   if (fs.existsSync(d)) for (const f of fs.readdirSync(d).sort()) if (f.endsWith('.html')) lessonFiles.push(path.join(d, f));
 }
 let files = [];

@@ -1,6 +1,6 @@
 # Leckeírási útmutató
 
-Ez a dokumentum a leckék szerzőinek (embereknek és AI-ügynököknek) szól. Minden lecke egyetlen önálló HTML-fájl a `lessons/<szint>/<id>.html` helyen, ahol az `<id>` pontosan a `data/curriculum.json`-ban szereplő azonosító.
+Ez a dokumentum a leckék szerzőinek (embereknek és AI-ügynököknek) szól. Minden lecke egyetlen önálló HTML-fájl a `leckek/<szint>/<id>.html` helyen, ahol az `<id>` pontosan a `data/curriculum.json`-ban szereplő azonosító.
 
 ## 1. Alapelv: csak a korábbiakra építünk
 
@@ -284,7 +284,7 @@ Fig.make('#f-lejto', { x: [-0.5, 9], y: [-0.8, 6], width: 520 }, f => {
 - `v.arc(c, u, w, r, a0, a1, {arrow, color, width, dash})`: körív a térben (`u`, `w` egymásra merőleges egységvektorok, `u`-tól `w` felé, fokban); visszaadja a vetített pontsort (pl. felirathoz a közepe);
 - `v.circle(c, n, r, o)`: `n` normálisú kör (ellipszisnek látszik);
 - `v.solid(csúcsok, lapok, {fill, fillOpacity, color, width, hidden})`: konvex test (lapok: csúcsindexek körbe); a néző felé néző lapok kitöltve, a takart élek szaggatva (`hidden: false`: elhagyva).
-Térbeli vektorműveletek: `Fig.V3` (`add, sub, mul, dot, cross, len, norm`). Példa: `lessons/_dev/figtest.html` 22. ábra.
+Térbeli vektorműveletek: `Fig.V3` (`add, sub, mul, dot, cross, len, norm`). Példa: `leckek/_dev/figtest.html` 22. ábra.
 
 `Fig.V` vektorműveletek: `add, sub, mul(v,k), len, norm, perp, dot, lerp(a,b,t), mid, polar(r, fok), rot(p, fok, c), angle(v)`. Egység ↔ px: `f.u(px)`, `f.uy(px)` (x-, ill. y-irányú lépték; eltérő léptéknél mindkettő kell), `f.px(egység)`.
 
@@ -358,7 +358,7 @@ A paraméter `format: (v, p) => …` függvénnyel formázható kijelzés (`p`: 
 - Mobilon a csúszka neve, ha nem fér ki, külön sorba törik – mégis rövid neveket adj (`'\\text{tömeg}'`, nem egész mondatot).
 - Megoldásban (`<details>`) is lehet ábra: a check.mjs az ellenőrzés és a képek előtt minden `<details>`-t kinyit.
 - A vászon szélén az SVG vág: ami a látható tartományon (`x`, `y`) kívülre esik (pl. a Föld metszete egy nagy körrel, egy hosszú egyenes), az a vászon szélén egyenesen levágódik, a kártyán és az aláíráson túl nem rajzolódik. Ha a vágásnak más alakja kell (pl. a kör csak egy sávon belül látsszon), `f.clip(alakzat, …)`; a feliratok (HTML) nem vágódnak, azokat a check `labelOut` jelzi.
-- Az elemkatalógus (minden elemmel, opcióval, világos/sötét módban kipróbálható): `lessons/_dev/figtest.html`.
+- Az elemkatalógus (minden elemmel, opcióval, világos/sötét módban kipróbálható): `leckek/_dev/figtest.html`.
 
 ### Táblázatok
 - Mobilon a hasáb kb. 320 px széles: egy táblázatban **legfeljebb kb. 4 rövid oszlop** férjen el.
@@ -370,7 +370,7 @@ A paraméter `format: (v, p) => …` függvénnyel formázható kijelzés (`p`: 
 ```
 node tools/build.mjs                         # tanterv → assets/js/curriculum.js
 node tools/prior.mjs L1-mech-08              # mit tud a tanuló a lecke előtt (egyedi id-előtag is elég)
-node tools/check.mjs lessons/L1/<id>.html    # hibák + figyelmeztetések + szószám
+node tools/check.mjs leckek/L1/<id>.html    # hibák + figyelmeztetések + szószám
 node tools/check.mjs L1-mech-08              # ugyanez lecke-id-vel vagy egyedi id-előtaggal
 node tools/check.mjs --figs <fájl>           # + ábránkénti képek minden vizsgált csúszkaállásban és sötét témában
 node tools/check.mjs --shot <fájl>           # + teljes oldal szeletekben: tmp/shots/<id>/page.{desktop,mobile}.N.png
@@ -420,7 +420,7 @@ Közös állapotú ábráknál (`share`) a csúszka nélküli társábrát a cs�
 A képek a `tmp/shots/<id>/` mappába kerülnek; **a mappát minden futás elején kiüríti**, így nem maradnak régi, átszámozott képek. Ha ugyanazt a leckét egyszerre többen vizsgálják (pl. a lektorok párhuzamosan), adj saját mappát: `--out tmp/shots-<szerep>` → a képek a `tmp/shots-<szerep>/<id>/` alá kerülnek, és a másik futás nem törli őket. A teljes oldalas képek (`--shot`) legfeljebb 160 000 px magasságig készülnek (ha az oldal hosszabb, megjegyzés jelzi). `--figs` fájlnevei: `fig-NN-<ábra-id>.{desktop,mobile}.png` (alapállás), `….min.png`, `….max.png`, `….<param>=<érték>.png` (végigjárás), `….sN.png` (a `data-states` N-edik eleme), `….desktop.dark.png` (sötét téma). Az ábraképek az ábra fölött és alatt 16 px-t is mutatnak, így a megengedett (legfeljebb 14 px-es) függőleges feliratkilógás is látszik rajtuk. Minden kép előtt megvárja, hogy a nézetbe görgetett ábra kirajzolódjon (vászon és az aláírás KaTeX-e); ha ez nem sikerül, a kimenetben „a kép készítésekor az ábra még nem volt kész” megjegyzés áll – ilyenkor futtasd újra. A képeket nézd meg (Read eszközzel): olvashatók-e a feliratok, nem lógnak-e ki elemek, fizikailag helyes-e (erők iránya, hossza, grafikon értékei egyeznek-e a szöveggel) – a szélső csúszkaállásokban és sötét témában is. A teljes oldalas képekkel (`--shot`) a tördelést, a dobozokat és a mobilnézetet ellenőrizd.
 
 ### Ideiglenes fájlok
-Saját ideiglenes fájlokat (segédszkriptek, tesztoldalak) csak a `tmp/<lecke-id>/` mappába tegyél, és a végén töröld őket; a leckefájlon kívül mást ne módosíts. A `lessons/L*/` mappán kívüli fájlokra (pl. `tmp/<lecke-id>/proba.html`) az ellenőrző nem alkalmazza a leckeszabályokat (data-lesson = fájlnév, feladat/megoldás, lesson-head, tantervi id), a képeik a `tmp/shots/<fájlnév>/` mappába kerülnek (ha a fájlnév egy létező lecke id-je, akkor `tmp/shots/<fájlnév>.copy/`). A `../../assets/…` útvonalak csak két mappamélységben működnek (`tmp/<mappa>/x.html`). A csúszkaállások vizsgálata miatt másolatra ritkán van szükség.
+Saját ideiglenes fájlokat (segédszkriptek, tesztoldalak) csak a `tmp/<lecke-id>/` mappába tegyél, és a végén töröld őket; a leckefájlon kívül mást ne módosíts. A `leckek/L*/` mappán kívüli fájlokra (pl. `tmp/<lecke-id>/proba.html`) az ellenőrző nem alkalmazza a leckeszabályokat (data-lesson = fájlnév, feladat/megoldás, lesson-head, tantervi id), a képeik a `tmp/shots/<fájlnév>/` mappába kerülnek (ha a fájlnév egy létező lecke id-je, akkor `tmp/shots/<fájlnév>.copy/`). A `../../assets/…` útvonalak csak két mappamélységben működnek (`tmp/<mappa>/x.html`). A csúszkaállások vizsgálata miatt másolatra ritkán van szükség.
 
 ## Függelék: a motor (core.js) más modulok számára
 

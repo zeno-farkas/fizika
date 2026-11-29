@@ -11,7 +11,7 @@ Az út röviden: `data/curriculum.json` → **munkafolyamat** (`tools/workflows/
 A Workflow eszköz szkriptje; `scriptPath`-ként adjuk meg (abszolút úttal). A szkript 10. sorában a `ROOT` a fő munkafa abszolút útja (`/media/3TB/Zeno/Fizika`); az ügynökök ebben a fában dolgoznak.
 
 Leckénként egy csővezeték fut:
-1. **író** (`write:<id>`) – megírja a `lessons/<szint>/<id>.html` fájlt, és a `check.mjs --figs --shot` futtatásáig javítja;
+1. **író** (`write:<id>`) – megírja a `leckek/<szint>/<id>.html` fájlt, és a `check.mjs --figs --shot` futtatásáig javítja;
 2. **három független lektor** párhuzamosan (`review-physics:<id>`, `review-prereq:<id>`, `review-visual:<id>`) – fizikai és matematikai helyesség; előfeltételek és didaktika; ábrák és megjelenés. Nem módosítják a fájlt, `{issues:[{severity, where, problem, fix}], verdict, note}` alakban válaszolnak; a `verdict` értéke `pass` (kiadható, legfeljebb low), `minor` (van medium, nincs high) vagy `major` (van high), a `note` rövid összegzés;
 3. **javító** (`fix:<id>`) – ha van bármilyen észrevétel, vagy ha az író utolsó check-futása nem volt hibátlan (`checkPassed: false`; ilyenkor egy high súlyú „futtasd a check-et, amíg ✓” tétel kerül a lista elejére, észrevétel nélkül is). Minden észrevételt megkap (a low súlyúakat is); a high és a medium tételeket kötelezően javítja, amit kihagy, azt indokkal az `unresolved`-ba írja.
 
@@ -145,7 +145,7 @@ Megszakadhat a használati keret kimerülése, a munkamenet összeomlása vagy k
 2. **Állapotfelmérés a naplóból.** Futtasd a fenti kimentő szkriptet. Az állapottáblázat megmondja, hány lecke készült el, hánynál van meg mindhárom lektor, hány javítás futott le, hány író szakadt meg és hány lépés nem is indult.
 3. **Az észrevételek mentése:** a szkript a `data/_work/reviews-<tétel>.json` fájlba írja őket.
 4. **A félkész vázlatok mentése.** A megszakadt írók fájljait (van fájl, de nincs `write:` eredmény) másold a `data/_work/<tétel>-partial/` mappába.
-5. **Commit.** A kész írók vázlatai commitolhatók: a `status.json` miatt planned állapotban maradnak, és sehol nem jelennek meg késznek. Commitold a `data/_work/` fájljait is. A megszakadt írók fájljait a `lessons/` alatt ne commitold: a folytatás úgyis újraírja őket.
+5. **Commit.** A kész írók vázlatai commitolhatók: a `status.json` miatt planned állapotban maradnak, és sehol nem jelennek meg késznek. Commitold a `data/_work/` fájljait is. A megszakadt írók fájljait a `leckek/` alatt ne commitold: a folytatás úgyis újraírja őket.
 6. **Közös fájlok javítása külön commitban.** Amit a `frameworkNotes`-ok eddig jeleztek (AUTHORING.md, check.mjs, prior.mjs, core.js, fig.js-hiba), azt most lehet javítani, külön commitban – a `lessons.js`-t soha.
 7. **Memória frissítése:** a futás azonosítója, a `scriptPath`, az args fájl, az állapot (pl. „29 megírva, 16 lektorálva, 5 író megszakadt”), és hogy a folytatásig mit tilos módosítani.
 8. **Folytatás** ugyanazzal a szkripttel és **változatlan** argumentumokkal: `Workflow({scriptPath, resumeFromRunId: 'wf_…', args: <ugyanaz>})`. A kész lépések a gyorsítótárból jönnek, csak az elmaradtak futnak le. A folytatás eredménye mutatja a találatokat; ha egy kész író mégis újra lefut, a szkript vagy az argumentumok megváltoztak – állítsd le, és keresd meg az eltérést (`cmp` a futáskor rögzített szkripttel).

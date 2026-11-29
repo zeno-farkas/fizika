@@ -1,11 +1,11 @@
 // Leckeoldalak ellenőrzése headless Chrome-mal (DevTools protokoll, Node ≥ 22).
 //
-//   node tools/check.mjs                         minden lecke (lessons/L1..L5)
-//   node tools/check.mjs lessons/L1/x.html …     megadott fájlok (lecke-id vagy egyedi id-előtag is jó: L1-mech-08)
-//   node tools/check.mjs --shot lessons/L1/x.html
+//   node tools/check.mjs                         minden lecke (leckek/L1..L5)
+//   node tools/check.mjs leckek/L1/x.html …     megadott fájlok (lecke-id vagy egyedi id-előtag is jó: L1-mech-08)
+//   node tools/check.mjs --shot leckek/L1/x.html
 //        → teljes oldal: tmp/shots/<id>/page.desktop.N.png és page.mobile.N.png (1400 px magas szeletek,
 //          minden <details> kinyitva, hogy a megoldásokban lévő ábrák is látszódjanak)
-//   node tools/check.mjs --figs lessons/L1/x.html
+//   node tools/check.mjs --figs leckek/L1/x.html
 //        → ábránként külön kép: tmp/shots/<id>/fig-NN-<ábra-id>.{desktop,mobile}.png; csúszkás ábráknál
 //          minden vizsgált csúszkaállásban is (….min.png, ….max.png, ….<param>=<érték>.png, ….sN.png; a csúszka
 //          nélküli share-társábráról is, a csúszkás ábra állásaiban), és sötét témában is (….desktop.dark.png);
@@ -17,7 +17,7 @@
 //                                                ugyanazt a leckét egyszerre (pl. lektorok), ne töröljék egymás képeit
 //
 // A képek mappáját (tmp/shots/<id>/, ill. <mappa>/<id>/) minden futás elején kiüríti.
-// Leckén kívüli fájlnál (nem lessons/L*/ alatt, pl. tmp/<id>/próba.html) a leckeszabályok
+// Leckén kívüli fájlnál (nem leckek/L*/ alatt, pl. tmp/<id>/próba.html) a leckeszabályok
 // (data-lesson = fájlnév, feladat/megoldás, lesson-head) kimaradnak, a képek: tmp/shots/<fájlnév>/.
 //
 // Hibát jelez (✗): KaTeX-hibák (ábrafeliratban minden csúszkaállásban; az ismeretlen / rossz módban álló, nyers piros
@@ -79,8 +79,8 @@ const cur = (() => { try { return JSON.parse(fs.readFileSync(path.join(root, 'da
 const curIds = new Set(cur ? cur.lessons.map(l => l.id) : []);
 const lessonFiles = [];
 for (const lv of ['L1', 'L2', 'L3', 'L4', 'L5']) {
-  const d = path.join(root, 'lessons', lv);
-  if (fs.existsSync(d)) for (const f of fs.readdirSync(d).sort()) if (f.endsWith('.html')) lessonFiles.push(path.join('lessons', lv, f));
+  const d = path.join(root, 'leckek', lv);
+  if (fs.existsSync(d)) for (const f of fs.readdirSync(d).sort()) if (f.endsWith('.html')) lessonFiles.push(path.join('leckek', lv, f));
 }
 let files = [];
 for (const a of argv.filter(a => !a.startsWith('--'))) {
@@ -818,7 +818,7 @@ function staticChecks(abs, src, isLesson) {
   if (isLesson && cur && m && !curIds.has(m[1])) E('static', `az id nincs a tantervben: ${m[1]}`);
 
   // ---- feladatok: data-key (állandó azonosító a „megoldva” állapothoz és a haladás átviteléhez) ----
-  // leckeszabály: a lessons/L*/ mappán kívüli fájlokra (tmp/…, lessons/_dev/…) nem vonatkozik
+  // leckeszabály: a leckek/L*/ mappán kívüli fájlokra (tmp/…, leckek/_dev/…) nem vonatkozik
   const exLabel = ex => `${ex.n}. feladat (${lineAt(src, ex.at)}. sor)`;
   const keyed = H.exercises.filter(x => x.hasKey);
   if (isLesson && nEx && !keyed.length) E('dataKey', `egyik feladatnak sincs data-key attribútuma (${nEx} feladat) – pótold: node tools/add-datakeys.mjs`, nEx);
@@ -972,7 +972,7 @@ function emptyDir(d, shotsRoot) {
 
 async function checkFile(browser, abs) {
   const rel = path.relative(root, abs);
-  const isLesson = /^lessons\/L[1-5]\/[^/]+\.html$/.test(rel.split(path.sep).join('/'));
+  const isLesson = /^leckek\/L[1-5]\/[^/]+\.html$/.test(rel.split(path.sep).join('/'));
   const src = fs.readFileSync(abs, 'utf8');
   const SC = staticChecks(abs, src, isLesson);
   const I = SC.issues, W = SC.warnings, info = SC.info;
@@ -1003,7 +1003,7 @@ async function checkFile(browser, abs) {
         const M = mode === 'desktop' ? 'desktop' : 'mobil';
         if (mode === 'desktop') {
           if (errs.some(e => /ERR_FILE_NOT_FOUND/.test(e)) && /\.\.\/\.\.\/assets\//.test(src) && !isLesson)
-            notes.push('tipp: a „../../assets/…” útvonal csak két mappamélységben működik (lessons/L1/x.html, tmp/<mappa>/x.html)');
+            notes.push('tipp: a „../../assets/…” útvonal csak két mappamélységben működik (leckek/L1/x.html, tmp/<mappa>/x.html)');
           res.katex.slice(0, 20).forEach(e => addI('katex', 'KaTeX: ' + e));
           if (res.katex.length > 20) addI('katex', `… és még ${res.katex.length - 20} KaTeX-hiba`, res.katex.length - 20);
           res.fig.forEach(e => addI('figError', 'Ábra: ' + e));

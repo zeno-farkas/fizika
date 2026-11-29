@@ -15,7 +15,7 @@ cur.lessons.forEach(l => {
   if (ids.has(l.id)) problems.push(`duplikált id: ${l.id}`);
   for (const p of l.prereqs || []) if (!ids.has(p)) problems.push(`${l.id}: a(z) ${p} előfeltétel nem korábbi lecke`);
   ids.add(l.id);
-  const file = path.join(root, 'lessons', l.level, l.id + '.html');
+  const file = path.join(root, 'leckek', l.level, l.id + '.html');
   const exists = fs.existsSync(file);
   l.status = status[l.id] === 'ready' ? 'ready' : 'planned';
   l.available = l.status === 'ready' && exists;

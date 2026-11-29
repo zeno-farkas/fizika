@@ -20,12 +20,12 @@ if (idx < 0) {
 const id = C.lessons[idx].id;
 const L = C.lessons[idx], by = Object.fromEntries(C.lessons.map(l => [l.id, l]));
 const chain = new Set(); const walk = i => { for (const p of by[i].prereqs) if (!chain.has(p)) { chain.add(p); walk(p); } }; walk(id);
-const exists = l => fs.existsSync(path.join(root, 'lessons', l.level, l.id + '.html'));
+const exists = l => fs.existsSync(path.join(root, 'leckek', l.level, l.id + '.html'));
 const lv = C.levels.find(x => x.id === L.level);
 console.log(`# ${L.id} – ${L.title}\nSzint: ${lv.id} ${lv.name} (${lv.audience})\nBelépő matematika a szinten: ${lv.mathAssumed}\n`);
 console.log(`Összefoglaló: ${L.summary}\nKözvetlen előfeltételek: ${L.prereqs.join(', ') || '–'}\nBevezetendő fogalmak: ${L.concepts.join('; ')}\nTámaszkodhat: ${L.uses.join('; ')}\nVázlat:\n${L.outline.map(o => '  - ' + o).join('\n')}\n`);
 console.log(`## Előfeltétel-lánc (tranzitív, ${chain.size} lecke) – ezek fogalmai biztosan ismertek`);
-for (const l of C.lessons.slice(0, idx)) if (chain.has(l.id)) console.log(`- ${l.id}${exists(l) ? ' [kész: lessons/' + l.level + '/' + l.id + '.html]' : ''} – ${l.title}: ${l.concepts.join('; ')}`);
+for (const l of C.lessons.slice(0, idx)) if (chain.has(l.id)) console.log(`- ${l.id}${exists(l) ? ' [kész: leckek/' + l.level + '/' + l.id + '.html]' : ''} – ${l.title}: ${l.concepts.join('; ')}`);
 console.log(`\n## Minden további korábbi lecke (tájékoztató – ami nincs az előfeltétel-láncban, azt helyben el kell magyarázni vagy jelezni kell (curriculumNotes; amíg a kimeneti sémában nincs ilyen mező: frameworkNotes))`);
 for (const l of C.lessons.slice(0, idx)) if (!chain.has(l.id)) console.log(full ? `- ${l.id} – ${l.title}: ${l.concepts.join('; ')}` : `- ${l.id} – ${l.title}`);
 const next = C.lessons.slice(idx + 1).filter(l => l.prereqs.includes(id));

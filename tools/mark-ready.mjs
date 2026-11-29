@@ -55,7 +55,7 @@ if (unmark) {
   const byId = Object.fromEntries(cur.lessons.map(l => [l.id, l]));
   const cand = [];
   for (const id of ids) {
-    const f = path.join('lessons', byId[id].level, id + '.html');
+    const f = path.join('leckek', byId[id].level, id + '.html');
     if (!fs.existsSync(path.join(root, f))) { rows.push([id, 'kihagyva', 'nincs fájl']); continue; }
     if (js) { const [ok, why] = js(id); if (!ok) { rows.push([id, 'kihagyva', why]); continue; } }
     cand.push([id, f]);

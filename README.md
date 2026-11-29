@@ -62,6 +62,7 @@ Az oldal build lépés nélkül, ahogy van, közzétehető bármilyen statikus t
 
 ```
 index.html                     nyitóoldal: szintek, témakörök, keresés, haladás
+impresszum.html                impresszum: készítők, licenc
 leckek/L1..L5/<id>.html       leckék
 leckek/_dev/figtest.html      ábrakatalógus / tesztoldal
 assets/css/style.css           közös stílus (világos/sötét, mobil/desktop)
@@ -112,5 +113,7 @@ A leckék gyártásának leírása (író → 3 lektor → javító munkafolyama
 
 ## Licencek
 
-- [KaTeX](https://katex.org) (Khan Academy és közreműködők): MIT – `assets/vendor/katex/LICENSE`.
+A tananyag és a saját kód közkincs (Public Domain, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.hu)); részletek: `impresszum.html`. Kivételek a beépített külső könyvtárak, valamint a versenyfeladatok és a feladatgyűjtemény eredeti feladatai.
+
+- [KaTeX](https://katex.org) (Khan Academy és közreműködők): MIT – `assets/vendor/katex/LICENSE`; betűtípusai: SIL OFL 1.1.
 - [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (Kazuhiko Arase): MIT – `assets/vendor/qrcode-generator/LICENSE`.

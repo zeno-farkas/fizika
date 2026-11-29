@@ -83,6 +83,8 @@
   const isLesson = document.body.hasAttribute('data-lesson');
   const ROOT = isLesson ? '../../' : '';
   const hrefOf = l => `${ROOT}leckek/${l.level}/${l.id}.html`;
+  // licencsor: minden lecke alján (a főoldalon az index.html láblécében áll)
+  const SITE_CREDIT = `<p class="site-credit">A tananyag közkincs (Public Domain, CC0 1.0): szabadon másolható, átdolgozható és felhasználható. <a href="${ROOT}impresszum.html">Impresszum és licenc</a></p>`;
   // keresés: kisbetű, ékezet nélkül („hajitas” = „hajítás”)
   const fold = s => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -756,7 +758,8 @@
         <nav class="pager" aria-label="Lapozás a tantervben">
           ${prev ? pageLink(prev, 'prev', pagerInner(false, prev)) : '<span></span>'}
           ${next ? pageLink(next, 'next', pagerInner(true, next)) : ''}
-        </nav>`;
+        </nav>
+        ${SITE_CREDIT}`;
       art.appendChild(foot);
       const btn = foot.querySelector('.done-toggle'), note = foot.querySelector('.done-note');
       const paint = () => {

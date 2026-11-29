@@ -27,8 +27,10 @@
 // feladatok: hiányzó / hibás (nem 1–64 közötti egész) / ismétlődő data-key (dataKey; csak leckefájlban),
 // .check data-answer nélkül, számmezőnél nem ponttal írt számmal, ill. hibás data-tol (checkAnswer), .check vagy ul.mc feladaton kívül (outsideExercise),
 // ul.mc 2-nél kevesebb válasszal vagy nem pontosan 1 li[data-correct]-tel (mcSpec).
-// Figyelmeztet: görgetendő táblázatok, vonallal áthúzott feliratok (labelOnLine; a vágott – clip – vonalnak csak a látható része számít),
-// kis mértékben átfedő vagy egymásba érő ábrafeliratok (labelTouch; a nagy átfedés hiba – labelOverlap), csonkolódó
+// Figyelmeztet: görgetendő táblázatok, vonallal áthúzott feliratok (labelOnLine; a vágott – clip – vonalnak csak a látható része
+// számít, a később rajzolt átlátszatlan kitöltés alatti rész nem), kis mértékben átfedő vagy egymásba érő ábrafeliratok (labelTouch;
+// a nagy átfedés hiba – labelOverlap; a dobozok határesetében a betűk tényleges rajzát nézi), a vászon szélén levágódó betű
+// (labelClip: a KaTeX-doboz ≤ 3 px-lel lóg ki, de a jel is), csonkolódó
 // csúszkafeliratok, sortörésnél kettévágott rövid szövegközi képletek, KaTeX betűmetrika-hiány,
 // link még nem kész (planned) leckére (plannedLink), a szintminimumnál kevesebb feladat (fewExercises),
 // backslash nélküli TeX-parancs gyanúja képletben, pl. «frac12», «x gt 2» (texBackslash),
@@ -176,6 +178,15 @@ const labText = l => { const a = l.querySelector('annotation'); return T(a ? a.t
 const fmtV = v => String(Math.round(v * 1e6) / 1e6);
 const cw = () => document.documentElement.clientWidth;
 
+// a tényleges vágás vízszintesen: csak a vágó (overflow-x ≠ visible) ősök ∩ a nézet – az ábra (figure.fig, overflow-x: clip)
+// lehet szélesebb a vászonnál, a vászonon túli, de az ábrán belüli betű látszik
+function clipBox(el) {
+  let L = 0, R = cw();
+  for (let a = el.parentElement; a && a !== document.body && a !== document.documentElement; a = a.parentElement) {
+    if (getComputedStyle(a).overflowX !== 'visible') { const ar = a.getBoundingClientRect(); L = Math.max(L, ar.left + a.clientLeft); R = Math.min(R, ar.left + a.clientLeft + a.clientWidth); }
+  }
+  return { left: L, right: R };
+}
 // látható vízszintes sáv: az elem doboza ∩ a vágó (overflow-x ≠ visible) ősök ∩ a nézet
 function visBox(el) {
   const r = el.getBoundingClientRect(); let L = r.left, R = r.right;
@@ -194,6 +205,46 @@ function labFrame(l, r) {
   if (Math.abs(sin) < 1e-3) return { cx, cy, w: r.width, h: r.height, cos: 1, sin: 0 };
   const t = l.querySelector('.katex-html') || l;
   return { cx, cy, w: t.offsetWidth || r.width, h: t.offsetHeight || r.height, cos, sin };
+}
+// a felirat tényleges „tintája”: betűnként a rajzolt jel befoglaló téglalapja (canvas measureText actualBoundingBox,
+// a betű helye Range-ből), plusz a KaTeX törtvonalai, gyökjelei (svg). A KaTeX-doboz a betűk fölött-alatt sok üres
+// helyet hagy (strut), ezért az egymásba lógó betűket (pl. egy felső index egy zárójelbe) csak ez látja; és a vászon
+// szélén csak ez mondja meg, hogy a betű maga levágódik-e (a doboz széle gyakran 1–3 px-lel túlnyúlik a jelen).
+const inkCtx = document.createElement('canvas').getContext('2d');
+// a tárolt tinta képernyő-koordinátás: csak egy checkUnit-hívásig érvényes (közben görgetés, újrarajzolás jöhet)
+let inkGen = 0;
+function inkRects(l) {
+  if (l.__fizInk && l.__fizInkGen === inkGen) return l.__fizInk;
+  l.__fizInkGen = inkGen;
+  const out = [], root = l.querySelector('.katex-html') || l, rg = document.createRange();
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
+  while ((n = w.nextNode())) {
+    const s = n.textContent; if (!s.trim()) continue;
+    const cs = getComputedStyle(n.parentElement);
+    // tízszeres betűmérettel mér (a canvas az actualBoundingBox értékeit egész képpontra kerekíti), majd visszaoszt
+    inkCtx.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + (parseFloat(cs.fontSize) * 10) + 'px ' + cs.fontFamily;
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i), two = c >= 0xd800 && c < 0xdc00 && i + 1 < s.length, ch = two ? s.slice(i, i + 2) : s[i];
+      if (/^[\s​-‏⁡-⁤]$/.test(ch)) continue;
+      rg.setStart(n, i); rg.setEnd(n, i + ch.length); if (two) i++;
+      const r = rg.getBoundingClientRect(); if (r.width <= 0 && r.height <= 0) continue;
+      const m = inkCtx.measureText(ch), fa = m.fontBoundingBoxAscent, fd = m.fontBoundingBoxDescent;
+      // ha a mért előrelépés nem egyezik a kirajzolttal, a canvas más betűtípussal mért (pl. a webfont még nem
+      // töltődött be): ezt a jelet kihagyjuk, nehogy téves tintát kapjunk
+      if (Math.abs(m.width / 10 - r.width) > 0.1 * r.width + 0.5) continue;
+      const base = r.top + (fa + fd > 0 ? fa * r.height / (fa + fd) : r.height * 0.8);
+      const ink = { left: r.left - m.actualBoundingBoxLeft / 10, right: r.left + m.actualBoundingBoxRight / 10, top: base - m.actualBoundingBoxAscent / 10, bottom: base + m.actualBoundingBoxDescent / 10 };
+      if (ink.right > ink.left && ink.bottom > ink.top) out.push(ink);
+    }
+  }
+  for (const e of root.querySelectorAll('.frac-line, .overline-line, .underline-line, svg')) { const r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom }); }
+  return (l.__fizInk = out);
+}
+// két felirat tintája fedi-e egymást (legalább 1 px-es közös téglalap)
+function inkHit(a, b) {
+  for (const p of inkRects(a)) for (const q of inkRects(b))
+    if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1) return true;
+  return false;
 }
 function hasBg(l) { const b = getComputedStyle(l).backgroundColor; return !!b && b !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(b); }
 
@@ -221,6 +272,7 @@ function units() {
       if (inp.__fizDef == null) inp.__fizDef = parseFloat(inp.value);
       const sv = spec && keys.length === inps.length && spec[k] && !Array.isArray(spec[k].choices) ? spec[k].value : null;
       u.params.push({ k, inp, min: parseFloat(inp.min), max: parseFloat(inp.max), step: parseFloat(inp.step) || 0, def: inp.__fizDef, ctr,
+        anim: !!(spec && keys.length === inps.length && spec[k] && spec[k].animate),
         off: typeof sv === 'number' && Math.abs(sv - inp.__fizDef) > 1e-9 * Math.max(1, Math.abs(sv)) ? sv : null });
     });
   });
@@ -239,7 +291,7 @@ function plan(u) {
   if (u.plan) return u.plan;
   const P = u.params, st = [], seen = new Set(), notes = [];
   const sig = vals => P.map(p => fmtV(vals[p.k])).join('|');
-  const add = (name, suffix, vals) => { const s = sig(vals); if (seen.has(s)) return false; seen.add(s); st.push({ name, suffix, vals }); return true; };
+  const add = (name, suffix, vals, soft) => { const s = sig(vals); if (seen.has(s)) return false; seen.add(s); st.push({ name, suffix, vals, soft: !!soft }); return true; };
   const base = {}; P.forEach(p => base[p.k] = p.def);
   add('alap', '', base);
   if (!P.length) {
@@ -268,16 +320,20 @@ function plan(u) {
       }
     });
   }
-  // paraméterenkénti végigjárás (a többi alapállásban): ≤ 8 lépésnél minden érték, különben 25/50/75 %
+  // paraméterenkénti végigjárás (a többi alapállásban): ≤ 8 lépésnél minden érték, különben 25/50/75 %;
+  // animált paraméternél még egy, a tartománnyal nem összemérhető pont (38,2 %): egész periódusú animációnál a
+  // 25/50/75 % gyakran mind ugyanabba a fázisba esik (pl. t = 1, 2, 3 egységnyi periódusnál)
   const sweeps = P.map(p => {
     const n = p.step > 0 ? Math.round((p.max - p.min) / p.step) + 1 : Infinity;
-    const vs = n <= 8 ? Array.from({ length: n }, (_, i) => p.min + i * p.step) : [0.25, 0.5, 0.75].map(t => p.min + t * (p.max - p.min));
-    return vs.map(x => snap(p, x)).map(x => ({ name: p.k + '=' + fmtV(x), suffix: p.k + '=' + fmtV(x), vals: Object.assign({}, base, { [p.k]: x }) }));
+    const vs = n <= 8 ? Array.from({ length: n }, (_, i) => p.min + i * p.step) : (p.anim ? [0.25, 0.5, 0.75, 0.382] : [0.25, 0.5, 0.75]).map(t => p.min + t * (p.max - p.min));
+    // az animáció köztes (38,2 %-os) állása „puha”: ami csak itt hibás, az figyelmeztetés (a régi leckék ellenőrzése ne
+    // váljon hibássá egy új vizsgált állás miatt)
+    return vs.map(x => snap(p, x)).map((x, i) => ({ name: p.k + '=' + fmtV(x), suffix: p.k + '=' + fmtV(x), vals: Object.assign({}, base, { [p.k]: x }), soft: p.anim && i === 3 }));
   });
   const all = [];
   for (let i = 0; sweeps.some(s => i < s.length); i++) for (const s of sweeps) if (i < s.length) all.push(s[i]);
   let capped = 0;
-  for (const s of all) { if (seen.has(sig(s.vals))) continue; if (st.length >= ${MAXST}) { capped++; continue; } add(s.name, s.suffix, s.vals); }
+  for (const s of all) { if (seen.has(sig(s.vals))) continue; if (st.length >= ${MAXST}) { capped++; continue; } add(s.name, s.suffix, s.vals, s.soft); }
   if (capped) notes.push(u.id + ': ' + capped + ' csúszkaállás kimaradt (legfeljebb ${MAXST} állapot ábránként)');
   for (const p of P) if (p.off != null) (u.warn = u.warn || []).push(p.k + ': a value (' + fmtV(p.off) + ') nincs a csúszka rácsán (min + k·step), ezért ' + fmtV(p.def) + ' lett – igazítsd a value-t, a step-et vagy a min-t (és a szöveget)');
   return (u.plan = { states: st, notes, err: u.err, warn: u.warn || [] });
@@ -325,8 +381,28 @@ function strokeItems(svg) {
   }
   return items;
 }
+// átlátszatlan (≥ 95 %) egyszínű kitöltésű alakzatok – ami alattuk fut, az nem látszik (a vágott alakzat nem számít)
+function fillItems(svg) {
+  const out = [];
+  for (const e of svg.querySelectorAll('path,polygon,circle,ellipse,rect')) {
+    if (e.closest('defs,marker,clipPath,mask,pattern,symbol')) continue;
+    const cs = getComputedStyle(e);
+    if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+    const f = cs.fill;
+    if (!f || f === 'none' || /url\(/.test(f) || f === 'transparent' || /rgba\(.*,\s*0(\.\d+)?\)$/.test(f)) continue;
+    let op = parseFloat(cs.fillOpacity); if (isNaN(op)) op = 1;
+    let clipped = false;
+    for (let a = e; a && a !== svg; a = a.parentElement) { op *= parseFloat(getComputedStyle(a).opacity); if (a.getAttribute('clip-path')) clipped = true; }
+    if (op < 0.95 || clipped) continue;
+    const ctm = e.getScreenCTM(); if (!ctm) continue;
+    const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+    out.push({ e, inv: ctm.inverse(), l: r.left, r: r.right, t: r.top, b: r.bottom });
+  }
+  return out;
+}
 function checkUnit(u, withOthers) {
-  const res = { out: [], overlap: [], touch: [], online: [], ferr: [], kerr: [] };
+  inkGen++;
+  const res = { out: [], clip: [], overlap: [], touch: [], online: [], ferr: [], kerr: [] };
   for (const { cv, fid } of u.canvases.map(c => ({ cv: c, fid: '' })).concat(withOthers ? u.others.map(o => ({ cv: o.cv, fid: o.id })) : [])) {
     for (const e of cv.querySelectorAll(':scope > .fig-error')) res.ferr.push({ fid, t: T(e.textContent).slice(0, 200) });
     for (const e of cv.querySelectorAll('.katex-error')) res.kerr.push({ fid, t: T((e.getAttribute('title') || '') + ' ⟨' + e.textContent.slice(0, 80) + '⟩') });
@@ -339,6 +415,12 @@ function checkUnit(u, withOthers) {
       const dx = Math.max(V.left - left, right - V.right), dy = Math.max(R.top - x.r.top, x.r.bottom - R.bottom);
       if (dx > 3) res.out.push({ fid, t: x.t, px: Math.round(dx), h: 1 });
       else if (dy > 14) res.out.push({ fid, t: x.t, px: Math.round(dy), h: 0 });
+      else if (dx > -4 && !x.rot) {
+        // a KaTeX-doboz legfeljebb 3 px-lel lóg ki (nem hiba) – de maga a betű levágódik-e?
+        const ink = inkRects(x.l); if (!ink.length) continue;
+        const K = clipBox(cv), cut = Math.max(K.left - Math.min(...ink.map(q => q.left)), Math.max(...ink.map(q => q.right)) - K.right);
+        if (cut > 1.5) res.clip.push({ fid, t: x.t, px: Math.max(1, Math.round(cut)) });
+      }
     }
     for (let i = 0; i < ls.length; i++) for (let j = i + 1; j < ls.length; j++) {
       const a = ls[i].r, b = ls[j].r;
@@ -353,13 +435,17 @@ function checkUnit(u, withOthers) {
         const h2 = Math.min(ia.b, ib.b) - Math.max(ia.t, ib.t);
         if (h2 > 2 && (w * h2 > 0.08 * Math.min(a.width * a.height, b.width * b.height) || h2 > 0.3 * Math.min(ia.b - ia.t, ib.b - ib.t)))
           res.touch.push({ fid, a: ls[i].t, b: ls[j].t });
+        // a dobozok csak a „levegőjükkel” fedik egymást – de a betűk maguk (pl. egy felső index egy zárójelbe lóg)?
+        else if (w > 0 && h > 0 && inkHit(ls[i].l, ls[j].l)) res.touch.push({ fid, a: ls[i].t, b: ls[j].t });
       }
     }
     // vonal fut át a feliraton
     const svg = cv.querySelector(':scope > svg'); if (!svg) continue;
     const cand = ls.filter(x => !hasBg(x.l));
     if (!cand.length) continue;
-    const items = strokeItems(svg), pt = svg.createSVGPoint();
+    const items = strokeItems(svg), occ = fillItems(svg), pt = svg.createSVGPoint();
+    // takarás: a vonal fölé (később) rajzolt átlátszatlan kitöltés (pl. f.circle({fill: 'bg'}), golyó, test) eltakarja
+    for (const it of items) it.occ = occ.filter(o => o.e !== it.e && (it.e.compareDocumentPosition(o.e) & Node.DOCUMENT_POSITION_FOLLOWING) && !(o.r < it.l || o.l > it.r || o.b < it.t || o.t > it.b));
     for (const x of cand) {
       // a szövegdoboz belső ~70 %-án sűrű „vízszintes” és „függőleges” pásztázó vonalak (1 px-es lépéssel,
       // hogy a vékony vonalak se csússzanak át a minták között) – elforgatott feliratnál (text rotate) a felirat
@@ -378,6 +464,7 @@ function checkUnit(u, withOthers) {
           try {
             if (!it.e.isPointInStroke(pt.matrixTransform(it.inv))) return false;
             for (const c of it.clips) { const q = pt.matrixTransform(c.inv); if (!c.shapes.some(s => s.isPointInFill(q))) return false; }
+            for (const o of it.occ) if (sx >= o.l && sx <= o.r && sy >= o.t && sy <= o.b && o.e.isPointInFill(pt.matrixTransform(o.inv))) return false;
             return true;
           } catch (e) { return false; }
         };
@@ -782,17 +869,19 @@ function staticChecks(abs, src, isLesson) {
 // csúszkaállásonkénti eredmények összevonása: ugyanaz a hiba több állásban → egy sor, az állások listájával
 function aggregate(plan, results) {
   const groups = new Map();
+  let soft = false;
   const put = (kind, key, msg, st, px, fid) => {
     const k = kind + '\u0000' + fid + '\u0000' + key;
-    let g = groups.get(k); if (!g) { g = { kind, msg, st: [], px: 0, fid }; groups.set(k, g); }
-    if (!g.st.includes(st)) g.st.push(st); g.px = Math.max(g.px, px || 0);
+    let g = groups.get(k); if (!g) { g = { kind, msg, st: [], px: 0, fid, hard: false }; groups.set(k, g); }
+    if (!g.st.includes(st)) g.st.push(st); g.px = Math.max(g.px, px || 0); if (!soft) g.hard = true;
   };
   results.forEach((r, si) => {
-    const st = plan.states[si].name;
+    const st = plan.states[si].name; soft = !!plan.states[si].soft;
     r.out.forEach(o => put('labelOut', o.t + o.h, px => `«${o.t}» ${px}px-lel kilóg a vászonból ` + (o.h ? '(vízszintesen – levágódik)' : '(függőlegesen: túl a csúszkás ábra kártyáján, ill. az aláírásba / a csúszkákba lóg)'), st, o.px, o.fid));
     r.overlap.forEach(o => put('labelOverlap', o.a + '\u0000' + o.b, () => `«${o.a}» és «${o.b}»`, st, 0, o.fid));
     r.online.forEach(o => put('labelOnLine', o.t, () => `«${o.t}» feliratot ${o.what} húzza át`, st, 0, o.fid));
     (r.touch || []).forEach(o => put('labelTouch', o.a + '\u0000' + o.b, () => `«${o.a}» és «${o.b}» részben fedi egymást`, st, 0, o.fid));
+    (r.clip || []).forEach(o => put('labelClip', o.t, px => `«${o.t}» betűjéből ${px} px levágódik a vászon szélén (a KaTeX-doboz legfeljebb 3 px-lel lóg ki, de a jel maga is)`, st, o.px, o.fid));
     if (si > 0) (r.ferr || []).forEach(o => put('figError', o.t, () => o.t, st, 0, o.fid));   // alapállásban a page() már jelzi
     if (si > 0) (r.kerr || []).forEach(o => put('katexState', o.t, () => o.t, st, 0, o.fid));
   });
@@ -800,7 +889,7 @@ function aggregate(plan, results) {
   return [...groups.values()].map(g => {
     let sts = '';
     if (!(g.st.length === 1 && g.st[0] === 'alap')) sts = g.st.length === n && n > 2 ? ' [minden állásban]' : ' [' + (g.st.length > 5 ? g.st.slice(0, 5).join('; ') + `; … (${g.st.length} állás)` : g.st.join('; ')) + ']';
-    return { kind: g.kind, text: (g.fid ? `${g.fid} (${plan.id} csúszkáival)` : plan.id) + `${sts}: ${g.msg(g.px)}` };
+    return { kind: g.kind, soft: !g.hard, text: (g.fid ? `${g.fid} (${plan.id} csúszkáival)` : plan.id) + `${sts}: ${g.msg(g.px)}` + (g.hard ? '' : ' (csak az animáció köztes állásában – figyelmeztetés, de javítsd)') };
   });
 }
 
@@ -921,8 +1010,8 @@ async function checkFile(browser, abs) {
         }
         if (FIGS || DARK) { await page.send('Runtime.evaluate', { expression: '__fizchk.shotMode(false)' }); await sleep(100); }
         plans.forEach((p, ui) => aggregate(p, all[ui]).forEach(a => {
-          const lab = { labelOut: `Ábrafelirat (${M}): `, labelOverlap: `Ábrafeliratok átfedése (${M}): `, labelOnLine: `Ábrafeliratot vonal húzza át (${M}): `, labelTouch: `Ábrafeliratok részleges átfedése (${M}): `, figError: `Ábrahiba csúszkaállásban (${M}): `, katexState: `KaTeX-hiba ábrafeliratban csúszkaállásban (${M}): ` }[a.kind];
-          if (a.kind === 'labelOnLine' || a.kind === 'labelTouch') addW(a.kind, lab + a.text); else addI(a.kind, lab + a.text);
+          const lab = { labelOut: `Ábrafelirat (${M}): `, labelOverlap: `Ábrafeliratok átfedése (${M}): `, labelOnLine: `Ábrafeliratot vonal húzza át (${M}): `, labelTouch: `Ábrafeliratok részleges átfedése (${M}): `, labelClip: `Ábrafelirat a vászon szélén (${M}): `, figError: `Ábrahiba csúszkaállásban (${M}): `, katexState: `KaTeX-hiba ábrafeliratban csúszkaállásban (${M}): ` }[a.kind];
+          if (a.soft || a.kind === 'labelOnLine' || a.kind === 'labelTouch' || a.kind === 'labelClip') addW(a.kind, lab + a.text); else addI(a.kind, lab + a.text);
         }));
         // JS-/konzolhibák: a csúszkaállások bejárása UTÁN, hogy a nem alapállásban keletkezők is látsszanak.
         // A KaTeX „No character metrics” üzenete csak figyelmeztetés (a jel kirajzolódik, legfeljebb rosszul igazodik).

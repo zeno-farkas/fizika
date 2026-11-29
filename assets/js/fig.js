@@ -40,6 +40,8 @@
    L5-höz: f.errorBars, f.histogram, Fig.fit, Fig.stats (mérés); f.gridMap (leképezett rács), f.heatmap (sűrűségtérkép);
    Fig.eig, Fig.modes, Fig.linsolve (mátrixok, normálmódusok); Fig.cumint (integrálfüggvény); V.reflect, V.refract,
    V.hitCircle, V.hitLine, f.toEdge (sugárkövetés). Szín: 'bg' – az ábra mögötti felület (takaráshoz).
+   L5 2. tétel: Fig.C (komplex számok), f.levels (energiaszint-diagram szétnyíló feliratokkal), f.flowBox +
+   f.flowArrow (folyamatábra, döntési fa), area({fill: x => szín}) (helyfüggő kitöltés, színkép a görbe alatt).
    Akadálymentesség: Fig.make(sel, {alt: 'rövid leírás', …}) → az SVG aria-label-je.
    ========================================================================== */
 (function () {
@@ -105,6 +107,37 @@
     cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
     len: a => Math.hypot(a[0], a[1], a[2]),
     norm: a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
+  };
+  // komplex számok (Fig.C): a z = a + bi szám tömbként [a, b]; minden művelet valós számot is elfogad (C.mul(2, z)).
+  // add, sub, mul, div, scale(z, k), conj, abs, abs2, arg (radián), inv, exp(z) = e^z, expi(θ) = e^{iθ}, polar(r, θ),
+  // sqrt (főág), pow(z, n) (valós kitevő, főág), sum([z1, z2, …]), tex(z, d) → TeX, d tizedesjegyre kerekítve, záró nullák
+  // nélkül ('1{,}5 + 0{,}3\,i').
+  // Fazor, impedancia, Fabry–Pérot- és rácsösszeg (mértani sor), Jones-vektor, alagúthatás, lépcsőpotenciál.
+  const CZ = z => (typeof z === 'number' ? [z, 0] : z);
+  const C = {
+    add: (a, b) => { a = CZ(a); b = CZ(b); return [a[0] + b[0], a[1] + b[1]]; },
+    sub: (a, b) => { a = CZ(a); b = CZ(b); return [a[0] - b[0], a[1] - b[1]]; },
+    mul: (a, b) => { a = CZ(a); b = CZ(b); return [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]]; },
+    div: (a, b) => { a = CZ(a); b = CZ(b); const n = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / n, (a[1] * b[0] - a[0] * b[1]) / n]; },
+    scale: (z, k) => { z = CZ(z); return [z[0] * k, z[1] * k]; },
+    conj: z => { z = CZ(z); return [z[0], -z[1]]; },
+    abs: z => { z = CZ(z); return Math.hypot(z[0], z[1]); },
+    abs2: z => { z = CZ(z); return z[0] * z[0] + z[1] * z[1]; },
+    arg: z => { z = CZ(z); return Math.atan2(z[1], z[0]); },
+    inv: z => C.div(1, z),
+    polar: (r, th) => [r * Math.cos(th), r * Math.sin(th)],
+    expi: th => [Math.cos(th), Math.sin(th)],
+    exp: z => { z = CZ(z); const r = Math.exp(z[0]); return [r * Math.cos(z[1]), r * Math.sin(z[1])]; },
+    sqrt: z => { z = CZ(z); const r = Math.hypot(z[0], z[1]); const a = Math.sqrt((r + z[0]) / 2), b = Math.sqrt(Math.max(0, (r - z[0]) / 2)); return [a, z[1] < 0 ? -b : b]; },
+    pow: (z, n) => { z = CZ(z); const r = Math.hypot(z[0], z[1]); return r === 0 ? [0, 0] : C.polar(Math.pow(r, n), n * Math.atan2(z[1], z[0])); },
+    sum: zs => zs.reduce((s, z) => C.add(s, z), [0, 0]),
+    tex: (z, d = 2) => {
+      z = CZ(z);
+      const re = +z[0].toFixed(d), im = +z[1].toFixed(d);
+      if (im === 0) return hu(re);
+      const ims = Math.abs(im) === 1 ? 'i' : hu(Math.abs(im)) + '\\,i';
+      return re === 0 ? (im < 0 ? '{-}' : '') + ims : hu(re) + (im < 0 ? ' - ' : ' + ') + ims;
+    },
   };
 
   // Felirat-horgonyok: a pont melyik oldalára kerüljön a felirat.
@@ -718,13 +751,27 @@
       return { a: A, b: B, slope: (B[1] - A[1]) / (B[0] - A[0]) };
     }
     // terület a görbe alatt / két görbe között: area(fn, {domain: [a, b], base: 0 | szám | (x => …), fill, fillOpacity,
-    // color, samples}). Alapból kitöltés körvonal nélkül (color: 'none'); a grafikont külön plot rajzolja.
+    // color, samples}); fill függvény is lehet (x => szín, sávonként – pl. színkép a Planck-görbe alatt). Alapból kitöltés körvonal nélkül (color: 'none'); a grafikont külön plot rajzolja.
     // Visszaad: az előjeles terület ∫(fn − base) dx (ábra-egységben; a csúszka-kijelzőhöz, felirathoz).
     area(fn, o = {}) {
       const [a, b] = o.domain || [this.x0, this.x1], n = o.samples || 200;
       const g = typeof o.base === 'function' ? o.base : (() => o.base || 0);
       const top = [], bot = [];
       const fo = o.fillOpacity != null ? o.fillOpacity : 0.18;
+      // fill: x => szín – helyfüggő kitöltés függőleges sávokban (pl. a látható tartomány a hullámhossz színével:
+      // fill: l => Fig.wlColor(l)); a sávok száma o.strips (alapért. a samples, legfeljebb 400)
+      if (typeof o.fill === 'function') {
+        // a sávok átlátszatlanok, és 0,75 px-lel átfedik egymást (különben az élsimítás világos réseket hagy), az
+        // átlátszóságot a közös csoport adja – így az átfedés sem rajzol sötétebb csíkot
+        const m = Math.min(400, o.strips || n), st = Object.assign({}, o, { fill: null, color: 'none', fillOpacity: 1, opacity: null, negFill: null });
+        this.group(() => {
+          for (let i = 0; i < m; i++) {
+            const xa = a + (b - a) * i / m, xb = a + (b - a) * (i + 1) / m, xm = (xa + xb) / 2, ov = Math.sign(b - a) * 0.75 / this.s;
+            this.polygon([[xa, g(xa)], [xa, fn(xa)], [xb + ov, fn(xb)], [xb + ov, g(xb)]], Object.assign({}, st, { fill: o.fill(xm) }));
+          }
+        }, { opacity: fo * (o.opacity != null ? o.opacity : 1) });
+        return integrate(x => fn(x) - g(x), a, b, n);
+      }
       // negFill: a negatív (base alatti) rész más színnel – előjeles terület szemléltetéséhez
       if (o.negFill) {
         const pos = [], neg = [], base = [];
@@ -1012,6 +1059,91 @@
       if (o.sum) {
         const so = Object.assign({ color: 'red', width: 2.4 }, o.sum === true ? {} : o.sum);
         this.arrow(start, pts[pts.length - 1], Object.assign({ head: 'fit', at: 'mid', side: o.side === 'right' ? 'left' : 'right' }, so));
+      }
+      return pts;
+    }
+    // energiaszint-diagram: levels(szintek, {x: [x0, x1], color, width, dash, format, labelAt: 'e' | 'w', size, gap, lead,
+    // labelColor}) – szintenként egy vízszintes vonal x0-tól x1-ig. szintek: számok (az energia, ábra-egységben) vagy
+    // {E, label, x: [a, b], color, width, dash, labelAt, labelColor} objektumok; format: E => TeX → a címke nélküli szintek
+    // felirata (pl. E => Fig.hu(E, 2) + '\\unit{eV}'). A felirat a vonal végén ('e', alapért.) vagy elején ('w') áll; ha az
+    // egy oszlopba eső feliratok gap px-nél (alapért. a betűméret 1,15-szöröse) közelebb kerülnének (pl. a hidrogén
+    // sűrűsödő szintjei), szétnyílnak, és rövid vezetővonal köti őket a szinthez. Visszaad: [{E, a, b, label}] – az
+    // átmenet-nyilakhoz: f.arrow([x, E2], [x, E1]); foton: f.wave(…, {arrow: true}).
+    levels(list, o = {}) {
+      const [xa, xb] = o.x || [this.x0 + 0.15 * (this.x1 - this.x0), this.x0 + 0.75 * (this.x1 - this.x0)];
+      const size = o.size || this.fs, gap = o.gap || size * 1.15, lead = o.lead != null ? o.lead : 16;
+      const L = list.map(q => (typeof q === 'number' ? { E: q } : Object.assign({}, q))).map(q => {
+        const [a, b] = q.x || [xa, xb], side = q.labelAt || o.labelAt || 'e';
+        const label = q.label != null ? q.label : (o.format ? o.format(q.E) : null);
+        this.line([a, q.E], [b, q.E], { color: q.color || o.color || 'fg', width: q.width || o.width || 2, dash: q.dash || o.dash, cap: 'butt' });
+        return { E: q.E, a, b, label, side, color: q.labelColor || o.labelColor || q.color || o.color };
+      });
+      // feliratok oszloponként (oldal + végpont): függőleges szétnyitás px-ben, a sorrend megtartásával
+      const cols = {};
+      L.forEach(q => { if (q.label == null || q.label === '') return; const k = q.side + Math.round(this.X(q.side === 'w' ? q.a : q.b)); (cols[k] = cols[k] || []).push(q); });
+      for (const k in cols) {
+        const g = cols[k].sort((p, q) => this.Y(p.E) - this.Y(q.E)), y0 = g.map(q => this.Y(q.E)), y = y0.slice();
+        for (let it = 0; it < 200; it++) {
+          let moved = false;
+          for (let i = 1; i < y.length; i++) { const d = gap - (y[i] - y[i - 1]); if (d > 0.01) { y[i - 1] -= d / 2; y[i] += d / 2; moved = true; } }
+          if (!moved) break;
+        }
+        const shifted = y.some((v, i) => Math.abs(v - y0[i]) > 1);
+        g.forEach((q, i) => {
+          const sg = q.side === 'w' ? -1 : 1, X0 = this.X(sg < 0 ? q.a : q.b);
+          if (shifted) {
+            const end = [this.x0 + (X0 + sg * (lead - 3)) / this.s, this.y1 - y[i] / this.sy];
+            if (Math.abs(y[i] - y0[i]) > 1) this.line([this.x0 + X0 / this.s, q.E], end, { color: 'muted', width: 1 });
+            this.text([this.x0 + (X0 + sg * lead) / this.s, end[1]], q.label, { anchor: sg < 0 ? 'w' : 'e', offset: 2, size: o.size, color: q.color });
+          } else this.text([this.x0 + X0 / this.s, q.E], q.label, { anchor: sg < 0 ? 'w' : 'e', size: o.size, color: q.color });
+        });
+      }
+      return L.map(({ E, a, b, label }) => ({ E, a, b, label }));
+    }
+    // folyamatábra, döntési fa doboza: flowBox(c, tex, {w, h, shape: 'round' | 'rect' | 'diamond' | 'oval', fill,
+    // fillOpacity, color, width, dash, size, labelColor}) – c a középpont, w × h a méret ábra-egységben (alapért. a felirat
+    // becsült szélessége + margó, ill. kb. két sor magas; a rombusz és az ellipszis ennél nagyobb, hogy a felirat beleférjen;
+    // hosszabb vagy többsoros feliratnál – '\\begin{gathered}…\\\\…\\end{gathered}' – add meg). Visszaad: {c, w, h, shape, edge(p)}: edge(p) a doboz határpontja a p pont felé.
+    flowBox(c, tex, o = {}) {
+      const size = o.size || 15, shape = o.shape || 'round';
+      // alapméret: a rombuszba és az ellipszisbe csak a közepén fér a felirat, ezért azok nagyobbak (a felirat sarka a
+      // határon belül maradjon mobilon is, ahol a felirat legalább 12 px: rombusznál kétszeres szélesség, 3,6 sor magasság)
+      const tw = o.w == null && tex != null && tex !== '' ? texWidth(tex, size) : 0;
+      const wpx = o.w != null ? o.w * this.s : shape === 'diamond' ? tw * 2 + 24 : shape === 'oval' ? tw * 1.2 + 24 : tw + 24;
+      const hpx = o.h != null ? o.h * this.sy : size * (shape === 'diamond' ? 3.6 : 2.2);
+      const w = wpx / this.s, h = hpx / this.sy;
+      const st = { color: o.color || 'fg', width: o.width || 1.6, fill: o.fill || 'blue', fillOpacity: o.fillOpacity != null ? o.fillOpacity : 0.08, dash: o.dash, opacity: o.opacity };
+      const [X, Y] = this.P(c);
+      if (shape === 'diamond') this.polygon([[c[0] - w / 2, c[1]], [c[0], c[1] + h / 2], [c[0] + w / 2, c[1]], [c[0], c[1] - h / 2]], st);
+      else if (shape === 'oval') this.ellipse(c, w / 2, h / 2, st);
+      else el('rect', { x: fmt(X - wpx / 2), y: fmt(Y - hpx / 2), width: fmt(wpx), height: fmt(hpx), rx: shape === 'rect' ? null : fmt(Math.min(9, hpx / 3)), style: this._style(st) }, this.layer);
+      if (tex != null && tex !== '') this.text(c, tex, { anchor: 'c', size, color: o.labelColor });
+      const edge = p => {
+        const dx = (p[0] - c[0]) * this.s, dy = (p[1] - c[1]) * this.sy, ax = Math.abs(dx) / (wpx / 2), ay = Math.abs(dy) / (hpx / 2);
+        const k = shape === 'diamond' ? ax + ay : shape === 'oval' ? Math.hypot(ax, ay) : Math.max(ax, ay);
+        return k > 1e-12 ? [c[0] + (p[0] - c[0]) / k, c[1] + (p[1] - c[1]) / k] : c.slice();
+      };
+      return { c, w, h, shape, edge };
+    }
+    // nyíl két flowBox (vagy pont) között: flowArrow(A, B, {via: [pontok], elbow: 'hv' | 'vh', gap (px), label, labelAt,
+    // side, at, color, width, dash, head}) – a dobozok határától a határáig. via: töréspontok; elbow: 'hv' előbb vízszintesen,
+    // majd függőlegesen (döntési fa ágai), 'vh' fordítva. A felirat (pl. 'igen' / 'nem': '\\text{igen}') a középső
+    // szakaszon, háttérrel. Visszaadja a rajzolt pontsort.
+    flowArrow(A, B, o = {}) {
+      const cA = A.c || A, cB = B.c || B;
+      let via = o.via || [];
+      if (!via.length && o.elbow === 'hv') via = [[cB[0], cA[1]]];
+      else if (!via.length && o.elbow === 'vh') via = [[cA[0], cB[1]]];
+      const p0 = A.edge ? A.edge(via[0] || cB) : cA, p1 = B.edge ? B.edge(via[via.length - 1] || cA) : cB;
+      const pts = [p0, ...via, p1], g = o.gap != null ? o.gap : 2;
+      const pull = (p, q) => { const d = [(q[0] - p[0]) * this.s, (q[1] - p[1]) * this.sy], l = Math.hypot(d[0], d[1]); return l > 2 * g ? [p[0] + (q[0] - p[0]) * g / l, p[1] + (q[1] - p[1]) * g / l] : p; };
+      pts[0] = pull(pts[0], pts[1]); pts[pts.length - 1] = pull(pts[pts.length - 1], pts[pts.length - 2]);
+      const st = { color: o.color || 'fg', width: o.width || 1.6, dash: o.dash, opacity: o.opacity, head: o.head || 9 };
+      if (pts.length > 2) this.polyline(pts.slice(0, -1), st);
+      this.arrow(pts[pts.length - 2], pts[pts.length - 1], st);
+      if (o.label) {
+        const i = Math.floor((pts.length - 1) / 2), a = pts[i], b = pts[i + 1];
+        this._edgeLabel(a, b, { label: o.label, at: o.at || 'mid', side: o.side, labelAt: o.labelAt, color: o.labelColor || o.color, bg: o.bg != null ? o.bg : true, labelSize: o.size });
       }
       return pts;
     }
@@ -1893,6 +2025,7 @@
   window.Fig = {
     V,
     V3,
+    C,           // komplex számok [re, im]: Fig.C.mul(a, b), div, expi(θ), abs, arg, sqrt, tex … (lásd fent)
     make(sel, opts, draw) {
       if (typeof opts === 'function') { draw = opts; opts = {}; }
       whenReady(() => {

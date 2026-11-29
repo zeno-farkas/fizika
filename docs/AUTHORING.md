@@ -50,7 +50,7 @@ A `fig.js` **nem** defer-rel töltődik (hogy a leckében lévő `<script>Fig.ma
 
 A `core.js` a tantervből generálja – ezeket NE írd bele kézzel:
 - a keretet: fejléc (morzsamenü, haladás átvitele, téma), bal oldalt a teljes tananyag oldalsávja (szintenként, témakörönként, kereséssel; mobilon ☰ gombbal nyíló fiók), jobb oldalt a tartalomjegyzék a `<h2>`-kből;
-- a lecke fejlécét: szint- és témakör-címke, „≈ N perc” (a tanterv `minutes` mezőjéből), a cím (`<h1>`-et ne írj), alatta egy bevezető mondat (a tanterv `blurb` mezője, ennek hiányában a `summary`);
+- a lecke fejlécét: szint- és témakör-címke, a cím (`<h1>`-et ne írj), alatta egy bevezető mondat (a tanterv `blurb` mezője, ennek hiányában a `summary`);
 - az előismeret-dobozt, a láblécet („Megtanultam” gomb, „Erre a leckére épül: …” a tanterv alapján, előző/következő lecke). Még nem kész (nem „ready”) leckére a motor nem tesz linket, csak tompított, dőlt „(készül)” feliratot; a lecke szövegében kézzel írt ilyen linket is futáskor felirattá alakítja (lásd az ellenőrző „Link még nem kész leckére” figyelmeztetését).
 
 **Saját bevezető (nem kötelező):** ha a tanterv `blurb` mondata helyett mást szeretnél, írj egy `<p class="lead">…</p>`-t közvetlenül az `<article>`-be, az első `<section>` elé. A motor a cím alá helyezi, és ilyenkor a `blurb` nem jelenik meg. Egy-két mondat legyen, a tanuló szemszögéből („Megtanulod …”, „Kiderül …”).

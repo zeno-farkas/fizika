@@ -8,7 +8,7 @@ Magyar nyelvű, öt szintre bontott, egymásra épülő fizika tananyag statikus
 | L2 Alapozó | 9–10. osztály, középszintű érettségi |
 | L3 Haladó | 11–12. osztály, emelt szintű érettségi |
 | L4 Verseny | OKTV, Eötvös, KöMaL – differenciál- és integrálszámítással |
-| L5 Diákolimpia | IPhO syllabus |
+| L5 Diákolimpia | IPhO-tematika |
 
 Minden lecke csak a korábbi leckékben (és alacsonyabb szinteken) tanultakra épít – a szükséges matematikát is a „Matematikai eszköztár” témakör leckéi tanítják, épp mielőtt szükség van rájuk. A tervezési elveket a [`docs/CURRICULUM.md`](docs/CURRICULUM.md) írja le.
 

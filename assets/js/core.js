@@ -2,7 +2,7 @@
    core.js – a leckeoldalak és a nyitóoldal közös kerete.
    - fejléc (tananyag-oldalsáv gomb, vissza a térképhez, morzsamenü, haladás átvitele, téma-váltó, tartalomjegyzék gomb)
    - bal oldalsáv: a teljes tanterv szintenként és témakörönként, kereséssel; jobb oldalon tartalomjegyzék
-   - lecke fejléc a tantervből (cím, szint, témakör, perc, bevezető mondat, előismeretek)
+   - lecke fejléc a tantervből (cím, szint, témakör, bevezető mondat, előismeretek)
    - dobozok címkéi (az „Összefoglalás” szakasz automatikusan dobozba kerül), feladatok számozása,
      nehézségi csillagok, „✓ megoldva” jelzés
    - lábléc: „Megtanultam”, erre a leckére épülő leckék, előző/következő lecke
@@ -672,7 +672,7 @@
     side.addEventListener('click', e => { if (e.target.closest('a') && openDrawer()) setDrawer(null, false); });
     document.addEventListener('fizika:progress', () => paintSidebar(side));
 
-    // fejléc: szint- és témakör-címke, perc, cím, bevezető mondat
+    // fejléc: szint- és témakör-címke, cím, bevezető mondat
     const head = document.createElement('header'); head.className = 'lesson-head';
     const title = L ? L.title : (document.title || '');
     if (L) document.title = `${L.title} – Fizika ${L.level}`;
@@ -680,7 +680,6 @@
     head.innerHTML = `<div class="meta">
         ${L ? `<a class="chip level" href="${ROOT}index.html#${L.level}">${esc(L.level)} · ${esc(lvl.name)}</a>` : ''}
         ${top ? `<span class="chip topic-chip" style="--tc:${top.color}"><span class="dot"></span>${esc(top.name)}</span>` : ''}
-        ${L && L.minutes ? `<span class="chip" title="becsült idő">≈ ${esc(L.minutes)} perc</span>` : ''}
       </div>
       <h1>${esc(title)}</h1>`;
     const existingH1 = art.querySelector(':scope > h1');

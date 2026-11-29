@@ -882,17 +882,18 @@ async function checkFile(browser, abs) {
         // képek
         const figN = await evalJSON(page, "JSON.stringify(document.querySelectorAll('figure.fig').length)");
         const shoot = async (fi, suffix) => {
-          const pad = 6;
+          // függőlegesen 16 px margó: a megengedett (legfeljebb 14 px-es) függőleges feliratkilógás is látsszon a képen
+          const pad = 6, padY = 16;
           // az ábrát a nézetbe görgetjük: így nem kell az egész oldalt újrarajzolni (captureBeyondViewport lassú)
-          const r = await evalJSON(page, `JSON.stringify(__fizchk.figRect(${fi}, ${pad}))`);
+          const r = await evalJSON(page, `JSON.stringify(__fizchk.figRect(${fi}, ${padY}))`);
           if (r.w < 2 || r.h < 2) return;
           // a görgetés / állásváltás után megvárjuk a kirajzolást (lásd settle: különben üres vagy félig rajzolt kép)
           const ready = await page.send('Runtime.evaluate', { expression: `__fizchk.settle(${fi})`, awaitPromise: true, returnByValue: true });
           if (ready.result && ready.result.value === false) notes.push(`${r.id || 'ábra ' + (fi + 1)}${suffix ? ' [' + suffix + ']' : ''} (${mode}): a kép készítésekor az ábra még nem volt kész (üres vászon vagy renderelatlan aláírás) – nézd meg a képet`);
           // egész képpontra kerekített kivágás: tört eltolásnál a képernyőkép újramintavételez, és a vízszintes
           // 1 px-es vonalak (rács) két halvány sorra kenődnének – a képen eltűnnének, a böngészőben nem
-          const cx = Math.floor(Math.max(0, r.x - pad)), cy = Math.floor(Math.max(0, r.y - pad));
-          const cw = Math.ceil(r.x + r.w + pad) - cx, ch = Math.ceil(r.y + r.h + pad) - cy;
+          const cx = Math.floor(Math.max(0, r.x - pad)), cy = Math.floor(Math.max(0, r.y - padY));
+          const cw = Math.ceil(r.x + r.w + pad) - cx, ch = Math.ceil(r.y + r.h + padY) - cy;
           const shot = await page.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, captureBeyondViewport: ch > h, clip: { x: cx, y: cy, width: cw, height: ch, scale: mode === 'mobile' ? 2 : 1 } });
           const out = path.join(outDir, `fig-${String(fi + 1).padStart(2, '0')}-${r.id || 'nn'}.${mode}${suffix ? '.' + suffix : ''}.png`);
           fs.writeFileSync(out, Buffer.from(shot.data, 'base64')); shots.push(path.relative(root, out));

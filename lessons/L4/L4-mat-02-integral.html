@@ -1,0 +1,932 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Az integrál</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+</head>
+<body data-lesson="L4-mat-02-integral">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>A <a href="../L3/L3-mat-02-valtozasi-sebesseg-terulet.html">változási sebességről és a görbe alatti területről szóló leckében</a> egy grafikon alatti területet keskeny csíkokra vágtunk, és a csíkok területét összeadtuk. Így kaptuk meg a sebességből az elmozdulást, az áramerősségből a töltést, az erőből a munkát. Az $y = x^2$ parabola alatti $b^3/3$ területhez azonban az első $n$ négyzetszám összegére volt szükség, és egy bonyolultabb görbénél ez a módszer gyorsan elakad.</p>
+<p>Ebben a leckében a csíkozásból pontos matematikai eszköz lesz, a <strong>határozott integrál</strong>. A lecke központi eredménye a <strong>Newton–Leibniz-tétel</strong>: egy integrál kiszámításához nem kell összegeket számolni, elég találni egy olyan függvényt, amelynek a deriváltja az integrálandó függvény. A <a href="../L4/L4-mat-01-derivalt.html">deriválási szabályokat</a> visszafelé olvasva jutunk a két legfontosabb integrálási módszerhez, a <strong>helyettesítéshez</strong> és a <strong>parciális integráláshoz</strong>.</p>
+<p>A fizikus számára az integrál legalább annyira gondolkodásmód, mint számolási módszer. Egy testet, egy időtartamot vagy egy utat <strong>kis elemekre</strong> bontunk: olyanokra, amelyeken belül minden állandónak tekinthető. Felírjuk egy elem járulékát ($\dd m$, $\dd q$, $\dd W$), és ezeket összegezzük. A lecke végére ki tudod számolni egy változó sűrűségű rúd tömegközéppontját, egy lézernyaláb teljesítményét, egy bolygó tömegét és a váltakozó áram effektív értékét. Az itt tanultakra épül a <a href="../L4/L4-mech-02-munka-potencial-integral.html">munka és a potenciál integrállal</a>, a <a href="../L4/L4-mat-03-elsorendu-differencialegyenletek.html">differenciálegyenletek</a> és a <a href="../L4/L4-mech-06-merev-test-dinamika.html">merev testek dinamikája</a>.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A határozott integrál: összegek határértéke</h2>
+
+<h3>Riemann-összegek</h3>
+<p>Legyen $f$ egy függvény az $[a;\, b]$ intervallumon. Osszuk fel az intervallumot $n$ részre az $a = x_0 \lt x_1 \lt \dots \lt x_n = b$ osztópontokkal, a $k$-adik rész hossza $\Delta x_k = x_k - x_{k-1}$. Minden részben válasszunk egy tetszőleges $\xi_k$ pontot (ez a görög „kszí” betű), és képezzük az</p>
+$$S_n = \sum_{k=1}^{n} f(\xi_k)\,\Delta x_k$$
+<p>összeget. Ez a <strong>Riemann-összeg</strong>: az $f(\xi_k)$ magasságú, $\Delta x_k$ szélességű téglalapok területének összege. A tengely alatti téglalapok (ahol $f(\xi_k) \lt 0$) negatívan számítanak. Az L3-ban egyenlő részekkel dolgoztunk, és $\xi_k$ a csík bal széle, közepe vagy jobb széle volt; az 1. ábrán mindhárom változat kipróbálható, és a trapézokkal közelítő negyedik is.</p>
+
+<figure class="fig" id="f-riemann"><figcaption>1. ábra. Riemann-összeg $n$ egyenlő csíkkal a $[0;\, 3]$ intervallumon. A téglalapok magassága a függvény értéke a csík bal szélén, közepén vagy jobb szélén; a „trapéz” gomb a csíkokat trapézokkal közelíti. A második függvény $x = 2$ után negatív: ott a (piros) téglalapok negatívan számítanak, és az integrál az előjeles terület. Figyeld a hibát: $n$ kétszerezésekor a bal és a jobb oldali összeg hibája nagyjából a felére, a középső és a trapézos összegé a negyedére csökken.</figcaption></figure>
+<script>
+Fig.make('#f-riemann', { x: [-0.55, 3.75], y: [-2.75, 6.75], width: 560, height: 400, alt: 'Riemann-összeg téglalapjai egy függvény grafikonja alatt, a pontos integrállal és a hibával',
+  params: { fn: { choices: ['x²/2', '2·sin(πx/2)'], value: 0, label: '\\text{függvény}' },
+            n: { min: 1, max: 40, value: 6, step: 1, label: 'n' },
+            rule: { choices: ['bal', 'közép', 'jobb', 'trapéz'], value: 0, label: '\\text{magasság}' } } }, (f, p) => {
+  const F = [x => x * x / 2, x => 2 * Math.sin(Math.PI * x / 2)][p.fn];
+  const exact = [4.5, 4 / Math.PI][p.fn];
+  f.axes({ xticks: 1, yticks: 1, grid: true, xrange: [0, 3.5], yrange: [-2.4, 6.2], xtickLabels: 'bottom', xlabel: 'x', xlabelAt: 'end', ylabel: 'y' });
+  // csíkonként egy riemann-hívás: a pozitív járulék narancs, a negatív piros
+  const rule = ['left', 'mid', 'right', 'trap'][p.rule], dx = 3 / p.n;
+  let S = 0;
+  for (let i = 0; i < p.n; i++) {
+    const xa = i * dx, h = rule === 'trap' ? (F(xa) + F(xa + dx)) / 2 : F(rule === 'right' ? xa + dx : rule === 'mid' ? xa + dx / 2 : xa);
+    const c = h < 0 ? 'red' : 'orange';
+    S += f.riemann(F, [xa, xa + dx], 1, { rule, fill: c, color: c, fillOpacity: h < 0 ? 0.35 : 0.3 });
+  }
+  f.plot(F, { domain: [0, 3.3], color: 'blue', width: 2.6 });
+  f.text([0.4, 6.2], 'S_{' + p.n + '} = ' + Fig.hu(S, 4), { anchor: 'e', size: 15, color: 'orange', bg: true });
+  f.text([0.4, 5.5], '\\textstyle\\int_0^3 f(x)\\,\\dd x = ' + Fig.hu(exact, 4), { anchor: 'e', size: 15, color: 'blue', bg: true });
+  f.text([0.4, 4.8], '\\text{hiba: } S_{' + p.n + '} - \\textstyle\\int = ' + Fig.hu(S - exact, 4), { anchor: 'e', size: 15, bg: true });
+});
+</script>
+
+<p>Az első függvénynél ($f(x) = x^2/2$, pontos érték $4{,}5$) néhány eredmény:</p>
+<table class="compact">
+<tr><th>$n$</th><th>bal</th><th>közép</th><th>jobb</th><th>trapéz</th></tr>
+<tr><td>$3$</td><td>$2{,}5$</td><td>$4{,}375$</td><td>$7$</td><td>$4{,}75$</td></tr>
+<tr><td>$6$</td><td>$3{,}4375$</td><td>$4{,}46875$</td><td>$5{,}6875$</td><td>$4{,}5625$</td></tr>
+<tr><td>$12$</td><td>$3{,}953$</td><td>$4{,}4922$</td><td>$5{,}078$</td><td>$4{,}5156$</td></tr>
+<tr><td>$24$</td><td>$4{,}223$</td><td>$4{,}4980$</td><td>$4{,}785$</td><td>$4{,}5039$</td></tr>
+</table>
+<p>Akárhogyan választjuk is a $\xi_k$ pontokat, a csíkok finomításával az összegek ugyanahhoz a számhoz tartanak. Ez a szám az integrál.</p>
+
+<div class="box def" data-title="Határozott integrál">
+<p>Ha a Riemann-összegek egy közös $I$ számhoz tartanak, amikor a leghosszabb részintervallum hossza is nullához tart, és ez a határérték nem függ sem a felosztástól, sem a $\xi_k$ pontok választásától, akkor $f$ <strong>integrálható</strong> az $[a;\, b]$ intervallumon, és</p>
+$$\int_a^b f(x)\,\dd x = \lim_{\max\Delta x_k \to 0}\ \sum_{k=1}^{n} f(\xi_k)\,\Delta x_k .$$
+<p>Itt $a$ az alsó, $b$ a felső határ, $f$ az <em>integrandus</em> (integrálandó függvény), $x$ az integrálási változó. Minden folytonos függvény integrálható, és akkor is, ha véges sok helyen ugrik (például egy ki-be kapcsolt áram).</p>
+</div>
+<p>A jelölés Leibniztől származik, és pontosan a határátmenetet írja le: a $\int$ egy megnyújtott S betű (<em>summa</em>, összeg), a $\Sigma$ helyére kerül, a $\Delta x_k$ helyére pedig a $\dd x$ differenciál. Az $f(x)\,\dd x$ szorzat egyetlen „végtelenül vékony” csík területe. Ebből két gyakorlati szabály következik:</p>
+<ul>
+  <li><strong>Mértékegység:</strong> az integrál egysége az integrandus egysége szorozva az integrálási változó egységével. Például $\int v\,\dd t$ egysége $\mathrm{m/s}\cdot\mathrm{s} = \mathrm{m}$, $\int I\,\dd t$ egysége $\mathrm{A\cdot s} = \mathrm{C}$.</li>
+  <li><strong>Az integrálási változó „néma”:</strong> $\int_a^b f(x)\,\dd x = \int_a^b f(t)\,\dd t = \int_a^b f(u)\,\dd u$. A betű csak a csíkokat számozza, az eredmény nem függ tőle, csak a határoktól.</li>
+</ul>
+
+<h3>Milyen gyorsan pontosodik a közelítés?</h3>
+<p>A táblázatból kiolvasható, hogy a bal és a jobb oldali összeg hibája $1/n$-nel arányos: $n$ duplázásakor kb. a felére csökken. Ennek az oka az L3-ban már látszott: a jobb és a bal oldali összeg különbsége $\bigl(f(b) - f(a)\bigr)\Delta x$, és a pontos érték nagyjából középen van. A középponti és a trapézos összeg hibája viszont $1/n^2$-tel arányos (duplázáskor a negyedére csökken). Ezeknél a csíkokon a görbe fölé és alá lógó részek nagyrészt kiegyenlítik egymást, és csak a görbület miatti eltérés marad meg. Érdekesség: a trapézos összeg hibája közel a középponti hiba $-2$-szerese (a táblázatban $0{,}25$ és $-0{,}125$). Numerikus számolásnál ezért mindig a középponti vagy a trapézos összeget érdemes használni.</p>
+
+<h3>Az integrál tulajdonságai</h3>
+<p>A csíkok összegéből közvetlenül adódnak a következő szabályok (az L3-ban szemléletesen már használtuk őket):</p>
+<div class="box law" data-title="A határozott integrál tulajdonságai">
+<ul>
+  <li><strong>Linearitás:</strong> $\displaystyle\int_a^b \bigl(c\,f + g\bigr)\dd x = c\int_a^b f\,\dd x + \int_a^b g\,\dd x$.</li>
+  <li><strong>Az intervallum feldarabolása:</strong> $\displaystyle\int_a^b f\,\dd x + \int_b^c f\,\dd x = \int_a^c f\,\dd x$.</li>
+  <li><strong>Megállapodás:</strong> $\displaystyle\int_a^a f\,\dd x = 0$ és $\displaystyle\int_b^a f\,\dd x = -\int_a^b f\,\dd x$ (visszafelé haladva $\Delta x$ negatív).</li>
+  <li><strong>Monotonitás:</strong> ha $f(x) \le g(x)$ az egész $[a;\, b]$-n ($a \lt b$), akkor $\displaystyle\int_a^b f\,\dd x \le \int_a^b g\,\dd x$. Speciálisan ha $m \le f \le M$, akkor $m\,(b-a) \le \displaystyle\int_a^b f\,\dd x \le M\,(b-a)$.</li>
+</ul>
+</div>
+<div class="box warn">
+<p>A szorzatra nincs ilyen egyszerű szabály: $\int f g\,\dd x \ne \int f\,\dd x\cdot\int g\,\dd x$. Például $\int_0^1 x\cdot x\,\dd x = 1/3$, de $\int_0^1 x\,\dd x\cdot\int_0^1 x\,\dd x = 1/4$. A szorzat integrálására a parciális integrálás szolgál (lásd lent).</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A Newton–Leibniz-tétel</h2>
+
+<h3>A területfüggvény deriváltja</h3>
+<p>Rögzítsük az alsó határt, és tekintsük a felső határt változónak:</p>
+$$S(x) = \int_a^x f(t)\,\dd t .$$
+<p>Ez a <strong>területfüggvény</strong> (integrálfüggvény). Az integrálási változót most $t$-vel jelöltük, hogy ne keveredjen a felső határral. Az L3-ban szemléletesen láttuk, hogy $S(x)$ változási sebessége a görbe magassága. Most ezt pontosan be is bizonyítjuk.</p>
+
+<figure class="fig" id="f-terfv"><figcaption>2. ábra. Az $f(t)$ grafikonja alatti terület $0$ és $x$ között ($S(x)$, kék), és a $h$ széles zöld csík, amennyivel $S$ megnő, ha $x$ helyett $x + h$ a felső határ. A csík területe a belső (narancs, szaggatott tetejű) és a külső (piros szaggatott) téglalap területe közé esik: ezek magassága a függvény legkisebb ($m_h$) és legnagyobb ($M_h$) értéke a csíkon. Csökkentsd $h$-t: a két téglalap magassága egyaránt $f(x)$-hez tart.</figcaption></figure>
+<script>
+window.TFV = (() => {
+  const f = t => 1.2 + 0.9 * Math.sin(1.4 * t - 0.5);
+  const S = x => 1.2 * x - (0.9 / 1.4) * (Math.cos(1.4 * x - 0.5) - Math.cos(0.5));
+  return { f, S };
+})();
+Fig.make('#f-terfv', { x: [-0.6, 4.7], y: [-0.5, 2.75], width: 540, height: 260, share: 'tfv', alt: 'A görbe alatti terület 0 és x között és a h széles csík a belső és külső téglalappal',
+  params: { x: { min: 0.8, max: 3.6, value: 1.6, step: 0.05, label: 'x' },
+            h: { min: 0.1, max: 0.8, value: 0.5, step: 0.05, label: 'h' } } }, (f, p) => {
+  const T = window.TFV, x = p.x, h = p.h;
+  f.axes({ xticks: [], yticks: 0.5, grid: true, xrange: [0, 4.55], yrange: [0, 2.5], xlabel: 't', xlabelAt: 'end', ylabel: 'y', originLabel: false });
+  f.area(T.f, { domain: [0, x], fill: 'blue', fillOpacity: 0.2 });
+  f.area(T.f, { domain: [x, x + h], fill: 'green', fillOpacity: 0.45 });
+  let m = Infinity, M = -Infinity;
+  for (let i = 0; i <= 60; i++) { const v = T.f(x + h * i / 60); m = Math.min(m, v); M = Math.max(M, v); }
+  f.rect([x, 0], h, m, { fill: 'orange', fillOpacity: 0.35, color: 'none' });
+  f.line([x, m], [x + h, m], { color: 'orange', width: 2, dash: '4 3' });
+  f.polyline([[x, 0], [x, M], [x + h, M], [x + h, 0]], { color: 'red', width: 1.4, dash: '4 3' });
+  f.line([x, -0.07], [x, 0.07], { color: 'fg', width: 1.4 });
+  f.line([x + h, -0.07], [x + h, 0.07], { color: 'fg', width: 1.4 });
+  f.plot(T.f, { domain: [0, 4.4], color: 'blue', width: 2.6 });
+  f.text([2.7, 2.3], 'y = f(t)', { anchor: 'e', color: 'blue', size: 15, bg: true });
+  f.text([x / 2, 0.35], 'S(x)', { anchor: 'c', size: 15, bg: true });
+  f.text([x, 0], 'x', { anchor: 's', size: 15 });
+  f.text([x + h, 0], 'x+h', { anchor: 's', size: 15, offset: 26 });
+});
+</script>
+<figure class="fig" id="f-terfv2"><figcaption>3. ábra. Az $S(x)$ területfüggvény grafikonja (a 2. ábra csúszkái mozgatják). A zöld húr meredeksége $\bigl(S(x+h) - S(x)\bigr)/h$, a csík területe osztva a szélességével; a narancs érintő meredeksége $S'(x)$. Kis $h$-nál a kettő egyezik, és mindkettő a 2. ábra görbéjének magassága, $f(x)$.</figcaption></figure>
+<script>
+Fig.make('#f-terfv2', { x: [-0.6, 4.7], y: [-0.5, 7.25], width: 540, height: 310, share: 'tfv', alt: 'A területfüggvény grafikonja húrral és érintővel az x pontban' }, (f, p) => {
+  const T = window.TFV, x = p.x, h = p.h;
+  f.axes({ xticks: [], yticks: 1, grid: true, xrange: [0, 4.55], yrange: [0, 5.6], xlabel: 'x', xlabelAt: 'end', ylabel: 'S', ylabelAt: 'end', originLabel: false });
+  f.plot(T.S, { domain: [0, 4.4], color: 'blue', width: 2.6 });
+  f.group(() => {
+    f.tangent(T.S, x, { len: 3.2, color: 'orange', width: 2, dash: '7 4' });
+    f.secant(T.S, x, x + h, { extend: 0.9, color: 'green', width: 2.2 });
+  }, { clip: { rect: [[0, 0], 4.55, 5.5] } });
+  f.point([x, T.S(x)], { color: 'green' });
+  f.point([x + h, T.S(x + h)], { color: 'green' });
+  f.point([x, T.S(x)], { color: 'red', r: 4.5 });
+  f.text([0.35, 6.65], '\\text{húr: } \\dfrac{S(x+h)-S(x)}{h} = ' + Fig.hu((T.S(x + h) - T.S(x)) / h, 3), { anchor: 'e', size: 14, color: 'green', bg: true });
+  f.text([0.35, 5.7], "\\text{érintő: } S'(x) = f(x) = " + Fig.hu(T.f(x), 3), { anchor: 'e', size: 14, color: 'orange', bg: true });
+});
+</script>
+
+<div class="box law" data-title="A területfüggvény deriváltja">
+<p>Ha $f$ folytonos, akkor az $S(x) = \int_a^x f(t)\,\dd t$ területfüggvény deriválható, és</p>
+$$S'(x) = f(x).$$
+</div>
+<div class="box proof">
+<p>Legyen $h \gt 0$. Az intervallum feldarabolása szerint $S(x+h) - S(x) = \int_x^{x+h} f(t)\,\dd t$: ez a zöld csík területe. Ha $m_h$ és $M_h$ a függvény legkisebb és legnagyobb értéke az $[x;\, x+h]$ szakaszon, akkor a monotonitás miatt</p>
+$$m_h\, h \;\le\; S(x+h) - S(x) \;\le\; M_h\, h,$$
+$$m_h \;\le\; \frac{S(x+h) - S(x)}{h} \;\le\; M_h .$$
+<p>Ha $h \to 0$, a szakasz összezsugorodik az $x$ pontra, és mivel $f$ folytonos, $m_h$ és $M_h$ is $f(x)$-hez tart. A közöttük lévő különbségi hányados is csak oda tarthat. Negatív $h$-ra ugyanígy (ekkor a csík $[x+h;\, x]$, és $h \lt 0$-val osztva az egyenlőtlenségek megfordulnak). Tehát a különbségi hányados határértéke $f(x)$. ∎</p>
+</div>
+
+<h3>Primitív függvény</h3>
+<div class="box def" data-title="Primitív függvény, határozatlan integrál">
+<p>Az $F$ függvény az $f$ <strong>primitív függvénye</strong> (egy intervallumon), ha ott $F'(x) = f(x)$. Az $f$ összes primitív függvényének halmaza a <strong>határozatlan integrál</strong>:</p>
+$$\int f(x)\,\dd x = F(x) + C,$$
+<p>ahol $C$ tetszőleges állandó, az <em>integrációs konstans</em>.</p>
+</div>
+<p>Miért elég egyetlen primitív függvényt ismerni? Ha $F$ és $G$ is primitív függvénye $f$-nek, akkor $(G - F)' = f - f = 0$. Az a függvény, amelynek a deriváltja egy intervallumon mindenütt nulla, ott sehol sem nő és sehol sem csökken (a <a href="../L4/L4-mat-01-derivalt.html">derivált előjele</a> mutatja a növekedést), tehát állandó. Pontosan ezt a Lagrange-féle középértéktétel mondja ki, amelyet az előző leckében említettünk: bármely két pontra $f(x_2) - f(x_1) = f'(\xi)\,(x_2 - x_1)$ valamilyen közbülső $\xi$-vel, és ez most $0$. Két primitív függvény így csak egy állandóban különbözhet. Például $x^2$, $x^2 + 5$ és $x^2 - \pi$ egyaránt primitív függvénye $2x$-nek.</p>
+<p>Az előző tétel szerint a folytonos $f$ területfüggvénye maga is primitív függvény. Tehát <em>minden folytonos függvénynek van primitív függvénye</em>, akkor is, ha képlettel nem tudjuk felírni.</p>
+
+<h3>A tétel</h3>
+<div class="box law" data-title="Newton–Leibniz-tétel">
+<p>Ha $f$ folytonos az $[a;\, b]$ intervallumon, és $F$ az $f$ egy primitív függvénye, akkor</p>
+$$\int_a^b f(x)\,\dd x = F(b) - F(a) = \Big[F(x)\Big]_a^b .$$
+</div>
+<p><strong>Bizonyítás.</strong> Az $S(x) = \int_a^x f(t)\,\dd t$ területfüggvény primitív függvény, ezért $S(x) = F(x) + C$. Az $x = a$ helyen $S(a) = 0$, tehát $C = -F(a)$. Az $x = b$ helyen $\int_a^b f\,\dd t = S(b) = F(b) - F(a)$. ∎</p>
+<p>A tétel két irányban is olvasható, és mindkettőnek fizikai jelentése van:</p>
+<ul>
+  <li><strong>Az integrál deriváltja:</strong> $\dfrac{\dd}{\dd x}\displaystyle\int_a^x f(t)\,\dd t = f(x)$. Például ha $Q(t) = \int_0^t I(t')\,\dd t'$ az addig átfolyt töltés, akkor $\dot Q = I$.</li>
+  <li><strong>A derivált integrálja:</strong> $\displaystyle\int_a^b F'(x)\,\dd x = F(b) - F(a)$, vagyis <em>a változási sebesség integrálja a teljes megváltozás</em>. Például $\int_{t_1}^{t_2} v\,\dd t = x(t_2) - x(t_1)$, hiszen a hely az idő függvényében a sebesség egyik primitív függvénye. Az integrálból a kezdőérték nem derül ki, csak a megváltozás (ezért szerepel a határozatlan integrálban a $C$).</li>
+</ul>
+
+<div class="box example" data-title="Két terület egy-egy sorban">
+<p>(a) A <a href="../L3/L3-mat-02-valtozasi-sebesseg-terulet.html">változási sebességről és területről szóló L3-as leckében</a> négyzetszámok összegével kiszámoltuk az $y = x^2$ parabola alatti területet $0$ és $b$ között. Kapjuk meg most egy sorban! (b) Mekkora az $y = 1/x$ hiperbola alatti terület $a$ és $b$ között ($0 \lt a \lt b$)?</p>
+<p><strong>Megoldás.</strong> (a) Mivel $(x^3/3)' = x^2$, a Newton–Leibniz-tétel szerint</p>
+$$\int_0^b x^2\,\dd x = \left[\frac{x^3}{3}\right]_0^b = \frac{b^3}{3}.$$
+<p>(b) Az <a href="../L4/L4-mat-01-derivalt.html">előző leckében</a> láttuk, hogy $(\ln x)' = 1/x$, tehát $\ln x$ primitív függvénye $1/x$-nek ($x \gt 0$):</p>
+$$\int_a^b \frac{\dd x}{x} = \ln b - \ln a = \ln\frac{b}{a}.$$
+<p>A terület csak a $b/a$ aránytól függ: $1$ és $2$ között ugyanakkora ($\ln 2 \approx 0{,}693$), mint $10$ és $20$ között. Ez a hiperbola egy szép tulajdonsága: ha a csíkokat vízszintesen $k$-szorosára nyújtjuk, a görbe magassága $1/k$-szorosára csökken, a terület nem változik. A fizikában ez az <a href="../L3/L3-hotan-01-idealis-gaz-folyamatok.html">izoterm folyamat</a> munkájában jelenik meg (lásd lent).</p>
+</div>
+
+<div class="box warn">
+<p>A Newton–Leibniz-tétel feltétele, hogy $f$ az <em>egész</em> $[a;\, b]$ intervallumon folytonos legyen. A gépies számolás $\displaystyle\int_{-1}^{1}\frac{\dd x}{x^2} = \left[-\frac1x\right]_{-1}^{1} = -2$ képtelen eredményt ad: pozitív függvény integrálja nem lehet negatív. Az $1/x^2$ a $0$-ban nincs értelmezve, és ott minden határon túl nő; a terület végtelen. Integrálás előtt mindig nézd meg, hogy az integrandusnak nincs-e szakadása az intervallumban.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Alapintegrálok és linearitás</h2>
+<p>Minden deriválási képlet egy integrálási képlet is: ha $F' = f$, akkor $\int f\,\dd x = F + C$. A <a href="../L4/L4-mat-01-derivalt.html">deriválttáblázatot</a> visszafelé olvasva kapjuk az alapintegrálokat (az integrációs konstanst a táblázatban nem írjuk ki):</p>
+<table>
+<tr><th>$f(x)$</th><th>$\displaystyle\int f(x)\,\dd x$</th><th>megjegyzés</th></tr>
+<tr><td>$x^n$</td><td>$\dfrac{x^{n+1}}{n+1}$</td><td>$n \ne -1$, tört és negatív $n$-re is</td></tr>
+<tr><td>$\dfrac1x$</td><td>$\ln\abs{x}$</td><td>$x \gt 0$-ra és $x \lt 0$-ra külön</td></tr>
+<tr><td>$\e^{x}$</td><td>$\e^{x}$</td><td></td></tr>
+<tr><td>$a^{x}$</td><td>$\dfrac{a^{x}}{\ln a}$</td><td>$a \gt 0$, $a \ne 1$</td></tr>
+<tr><td>$\sin x$</td><td>$-\cos x$</td><td>radiánban!</td></tr>
+<tr><td>$\cos x$</td><td>$\sin x$</td><td>radiánban!</td></tr>
+<tr><td>$\dfrac{1}{\cos^2 x}$</td><td>$\operatorname{tg} x$</td><td></td></tr>
+<tr><td>$\dfrac{1}{1+x^2}$</td><td>$\operatorname{arctg} x$</td><td>lásd lent</td></tr>
+</table>
+<p>Két sor magyarázatra szorul. Az $1/x$ sorban: ha $x \lt 0$, akkor $\bigl(\ln(-x)\bigr)' = \dfrac{1}{-x}\cdot(-1) = \dfrac1x$ a láncszabállyal, tehát negatív $x$-re $\ln(-x)$ a primitív függvény. A kettő együtt: $\ln\abs{x}$. Az utolsó sorban az $\operatorname{arctg} x$ (arkusz tangens) az a $-\pi/2$ és $\pi/2$ közé eső szög (radiánban), amelynek tangense $x$. Ha $y = \operatorname{arctg} x$, akkor $\operatorname{tg} y = x$, és az <a href="../L4/L4-mat-01-derivalt.html">implicit deriválás</a> szerint (az előző leckében: ha $f(y) = x$, akkor $y' = 1/f'(y)$)</p>
+$$y' = \frac{1}{(\operatorname{tg} y)'} = \cos^2 y = \frac{1}{1 + \operatorname{tg}^2 y} = \frac{1}{1+x^2}.$$
+<p>A linearitás miatt a táblázat elemeiből összerakott függvényeket tagonként integrálhatjuk:</p>
+$$\begin{aligned}\int_1^4\left(3\sqrt x + \frac{2}{x}\right)\dd x &amp;= \Big[2x^{3/2} + 2\ln x\Big]_1^4 \\ &amp;= (16 - 2) + 2\ln 4 \approx 16{,}77.\end{aligned}$$
+
+<div class="box method" data-title="Integrálás ellenőrzése deriválással">
+<p>Az integrálás „visszafelé deriválás”, ezért az eredmény mindig ellenőrizhető: deriváld a kapott primitív függvényt, és vesd össze az integrandussal. Ha egyezik, a határozatlan integrál biztosan jó. Határozott integrálnál ezen felül nézd meg: (1) folytonos-e az integrandus a határok között; (2) helyes-e az előjel (pozitív függvény integrálja $a \lt b$ esetén pozitív); (3) stimmel-e a mértékegység; (4) nagyságrendben egyezik-e az eredmény egy durva becsléssel, például $\text{magasság}\times\text{szélesség}$-gel.</p>
+</div>
+
+<div class="box example" data-title="Elmozdulás és megtett út">
+<p>Egy test sebessége $v(t) = 6t - 3t^2$ (a $t$ másodpercben, a $v$ méter per szekundumban értendő). Mekkora az elmozdulása és a megtett útja a $[0;\, 3\unit{s}]$ időszakban?</p>
+<p><strong>Megoldás.</strong> Az elmozdulás a sebesség integrálja. A $3t^2 - t^3$ függvény primitív függvénye $v$-nek:</p>
+$$\begin{aligned}\Delta x &amp;= \int_0^3 (6t - 3t^2)\,\dd t = \Big[3t^2 - t^3\Big]_0^3 \\ &amp;= 27 - 27 = 0 .\end{aligned}$$
+<p>A test tehát visszaért a kiindulópontba. A megtett út azonban nem nulla: az út a <em>sebesség nagyságának</em> integrálja, $s = \int\abs{v}\,\dd t$. A $v = 3t(2 - t)$ sebesség $t = 2\unit{s}$-nál előjelet vált, ezért itt kettévágjuk az intervallumot:</p>
+$$\begin{aligned}s &amp;= \int_0^2 v\,\dd t - \int_2^3 v\,\dd t \\ &amp;= \Big[3t^2 - t^3\Big]_0^2 - \Big[3t^2 - t^3\Big]_2^3 \\ &amp;= 4 - (0 - 4) = 8\unit{m}.\end{aligned}$$
+<p>A test $4\unit{m}$-t ment előre, majd $4\unit{m}$-t vissza.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Helyettesítéses integrálás</h2>
+<p>A láncszabály szerint ha $F' = f$, akkor $\bigl(F(g(x))\bigr)' = f(g(x))\,g'(x)$. Integrálva ezt kapjuk:</p>
+<div class="box law" data-title="Helyettesítéses integrálás">
+<p>Ha $F' = f$, akkor</p>
+$$\int f\bigl(g(x)\bigr)\,g'(x)\,\dd x = F\bigl(g(x)\bigr) + C .$$
+<p>Határozott integrálnál a határok is átalakulnak:</p>
+$$\int_a^b f\bigl(g(x)\bigr)\,g'(x)\,\dd x = \int_{g(a)}^{g(b)} f(u)\,\dd u .$$
+</div>
+<p>A gyakorlatban a Leibniz-jelölés teszi gépiessé: bevezetjük az új változót, $u = g(x)$, felírjuk a differenciálját, $\dd u = g'(x)\,\dd x$, és az integrálban mindent $u$-val fejezünk ki. A differenciált az <a href="../L4/L4-mat-01-derivalt.html">előző lecke</a> vezette be; itt látszik igazán, mennyire hasznos.</p>
+
+<h3>Lineáris helyettesítés</h3>
+<p>Az $\int\sin(\omega t)\,\dd t$ kiszámításához legyen $u = \omega t$, ekkor $\dd u = \omega\,\dd t$, azaz $\dd t = \dd u/\omega$:</p>
+$$\int\sin(\omega t)\,\dd t = \frac1\omega\int\sin u\,\dd u = -\frac{\cos(\omega t)}{\omega} + C .$$
+<p>Deriválással ellenőrizve: $\bigl(-\cos(\omega t)/\omega\bigr)' = \sin(\omega t)$. Általában ha $F' = f$ és $k \ne 0$:</p>
+$$\int f(kx + b)\,\dd x = \frac{F(kx + b)}{k} + C .$$
+<p>Például $\int\e^{-t/\tau}\,\dd t = -\tau\,\e^{-t/\tau} + C$, és $\int\cos(\omega t + \varphi)\,\dd t = \sin(\omega t + \varphi)/\omega + C$. A $k$-val való osztás a láncszabály belső deriváltjának „visszacsinálása”.</p>
+
+<div class="box example" data-title="Átfolyt töltés váltakozó áramnál">
+<p>Egy vezetőben $I(t) = I_0\sin(\omega t)$ erősségű áram folyik, $I_0 = 2\unit{A}$, $f = 50\unit{Hz}$. Mennyi töltés folyik át egy keresztmetszeten egy fél periódus alatt? Mekkora az áramerősség nagyságának időbeli átlaga?</p>
+<p><strong>Megoldás.</strong> Az $\dd t$ idő alatt $\dd Q = I\,\dd t$ töltés folyik át, tehát $Q = \int I\,\dd t$. A fél periódus $T/2 = \pi/\omega$:</p>
+$$\begin{aligned}Q &amp;= \int_0^{\pi/\omega} I_0\sin(\omega t)\,\dd t \\ &amp;= I_0\left[-\frac{\cos(\omega t)}{\omega}\right]_0^{\pi/\omega} \\ &amp;= \frac{I_0}{\omega}\bigl(-\cos\pi + \cos 0\bigr) = \frac{2I_0}{\omega}.\end{aligned}$$
+<p>Számokkal $\omega = 2\pi f = 100\pi\unit{1/s}$, és $Q = 4/(100\pi)\unit{C} \approx 12{,}7\unit{mC}$. A teljes periódus alatt az átfolyt töltés nulla, mert a második félben ugyanennyi folyik vissza. Az áramerősség nagyságának átlaga a fél periódusra eső töltés osztva a fél periódussal: $\dfrac{2I_0/\omega}{\pi/\omega} = \dfrac{2}{\pi}I_0 \approx 0{,}637\,I_0 \approx 1{,}27\unit{A}$.</p>
+</div>
+
+<h3>Ha a belső derivált ott van</h3>
+<p>A helyettesítést akkor érdemes keresni, ha az integrandusban egy összetett függvény mellett szorzóként a belső függvény deriváltja (vagy annak számszorosa) áll. Három jellegzetes példa:</p>
+<ul>
+  <li>$\displaystyle\int x\,\e^{-x^2}\dd x$: legyen $u = x^2$, $\dd u = 2x\,\dd x$, így $\displaystyle\int x\,\e^{-x^2}\dd x = \frac12\int\e^{-u}\,\dd u = -\frac12\,\e^{-x^2} + C$.</li>
+  <li>$\displaystyle\int\operatorname{tg} x\,\dd x = \int\frac{\sin x}{\cos x}\,\dd x$: legyen $u = \cos x$, $\dd u = -\sin x\,\dd x$, így az eredmény $-\ln\abs{\cos x} + C$.</li>
+  <li>Általában $\displaystyle\int\frac{g'(x)}{g(x)}\,\dd x = \ln\abs{g(x)} + C$: ha a számláló a nevező deriváltja, az integrál a nevező logaritmusa. Például $\displaystyle\int\frac{2x}{1 + x^2}\,\dd x = \ln(1 + x^2) + C$.</li>
+</ul>
+<p>Határozott integrálnál két út van: vagy az új határokkal számolunk tovább $u$-ban, vagy visszahelyettesítünk, és az eredeti határokat használjuk. Az első általában rövidebb:</p>
+$$\int_0^{2} x\,\e^{-x^2}\dd x = \frac12\int_0^{4}\e^{-u}\,\dd u = \frac{1 - \e^{-4}}{2} \approx 0{,}491 .$$
+<div class="box warn">
+<p>Két tipikus hiba: (1) a helyettesítés után <em>a régi határokkal</em> számolunk tovább (itt $\int_0^2\e^{-u}\,\dd u$-t írni hiba, mert $x = 2$-nél $u = 4$); (2) elfelejtjük átírni a $\dd x$-et (az $\int\sin(\omega t)\,\dd t = -\cos(\omega t)$ eredményből hiányzik az $1/\omega$, ami a mértékegységet is elrontja: az $\int\sin(\omega t)\,\dd t$ egysége másodperc).</p>
+</div>
+
+<h3>Helyettesítés visszafelé: $x = g(t)$</h3>
+<p>A dobozbeli képletet jobbról balra is olvashatjuk. Ilyenkor nem az integrandusban keresünk egy belső függvényt, hanem mi írjuk fel az integrálási változót egy új változó függvényeként: $x = g(t)$. Ha $g$ az $[\alpha;\, \beta]$ szakaszon monoton (végig nő vagy végig csökken), és $g(\alpha) = a$, $g(\beta) = b$, akkor $\dd x = g'(t)\,\dd t$, és</p>
+$$\int_a^b f(x)\,\dd x = \int_\alpha^\beta f\bigl(g(t)\bigr)\,g'(t)\,\dd t .$$
+<p>A monotonitás biztosítja, hogy minden $x$-hez egyetlen $t$ tartozzon. A dimenziótlanítás $x = x_0 u$ helyettesítése (lásd lent) ennek a legegyszerűbb, lineáris esete. A $g$-t úgy választjuk, hogy a kényelmetlen kifejezés (gyök, tört) egyszerűsödjön; a kör és a gömb geometriájában ez szinte mindig egy szögfüggvény.</p>
+<div class="box example" data-title="A negyed körlap területe">
+<p>Számítsuk ki az $\displaystyle\int_0^1\sqrt{1 - x^2}\,\dd x$ integrált!</p>
+<p><strong>Megoldás.</strong> Legyen $x = \sin t$, ahol $t$ $0$-tól $\pi/2$-ig fut (itt a $\sin$ nő). Ekkor $\dd x = \cos t\,\dd t$, és $\sqrt{1 - \sin^2 t} = \cos t$, mert ezen a szakaszon $\cos t \ge 0$. A <a href="../L3/L3-mat-04-trigonometria-kozelitesek.html">kétszeres szög koszinuszából</a> $\cos^2 t = \tfrac12(1 + \cos 2t)$, így</p>
+$$\begin{aligned}\int_0^1\sqrt{1 - x^2}\,\dd x &amp;= \int_0^{\pi/2}\cos^2 t\,\dd t \\ &amp;= \frac12\left[t + \frac{\sin 2t}{2}\right]_0^{\pi/2} = \frac\pi4 .\end{aligned}$$
+<p>Ellenőrzés: az $y = \sqrt{1 - x^2}$ grafikon az egységkör negyede ($x^2 + y^2 = 1$, $y \ge 0$), a terület tehát a negyed körlapé, $\pi/4$ ✓. Ugyanígy $\int_{-R}^{R}2\sqrt{R^2 - x^2}\,\dd x = \pi R^2$ a kör területe.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Parciális integrálás</h2>
+<p>A szorzatszabályból, $(fg)' = f'g + fg'$, integrálással kapjuk a második fontos módszert:</p>
+<div class="box law" data-title="Parciális integrálás">
+$$\int f\,g'\,\dd x = f\,g - \int f'\,g\,\dd x,$$
+$$\int_a^b f\,g'\,\dd x = \Big[f\,g\Big]_a^b - \int_a^b f'\,g\,\dd x .$$
+</div>
+<p>A módszer egy szorzat integrálását egy másik szorzat integrálására vezeti vissza. Akkor jó, ha az egyik tényező ($f$) deriválva egyszerűbb lesz, a másik ($g'$) pedig könnyen integrálható.</p>
+<div class="box example" data-title="Három parciális integrálás">
+<p>(a) $\displaystyle\int x\,\e^{-x}\,\dd x$,<br>(b) $\displaystyle\int\ln x\,\dd x$,<br>(c) $\displaystyle\int_0^{2\pi}\sin^2 x\,\dd x$.</p>
+<p><strong>Megoldás.</strong> (a) Legyen $f = x$ (deriválva $1$) és $g' = \e^{-x}$ (így $g = -\e^{-x}$):</p>
+$$\begin{aligned}\int x\,\e^{-x}\,\dd x &amp;= -x\,\e^{-x} - \int(-\e^{-x})\,\dd x \\ &amp;= -(x + 1)\,\e^{-x} + C.\end{aligned}$$
+<p>Ellenőrzés deriválással:</p>
+$$\begin{aligned}\bigl(-(x+1)\e^{-x}\bigr)' &amp;= -\e^{-x} + (x+1)\e^{-x} \\ &amp;= x\,\e^{-x}\ ✓\end{aligned}$$
+<p>(b) Itt nincs is szorzat. A trükk: $\ln x = \ln x\cdot 1$, és $f = \ln x$, $g' = 1$, $g = x$:</p>
+$$\begin{aligned}\int\ln x\,\dd x &amp;= x\ln x - \int\frac1x\cdot x\,\dd x \\ &amp;= x\ln x - x + C.\end{aligned}$$
+<p>(c) Legyen $f = \sin x$ és $g' = \sin x$, tehát $f' = \cos x$ és $g = -\cos x$. A parciális integrálás után a $\cos^2 x = 1 - \sin^2 x$ azonosságot használjuk:</p>
+$$\begin{aligned}\int\sin^2 x\,\dd x &amp;= -\sin x\cos x + \int\cos^2 x\,\dd x \\ &amp;= -\sin x\cos x + x \\ &amp;\quad - \int\sin^2 x\,\dd x .\end{aligned}$$
+<p>Az eredeti integrál a jobb oldalon újra megjelent, ezért egyenletet kaptunk rá. Átrendezve $2\int\sin^2 x\,\dd x = x - \sin x\cos x$ (az állandót a végén írjuk hozzá):</p>
+$$\int\sin^2 x\,\dd x = \frac{x - \sin x\cos x}{2} + C,$$
+$$\int_0^{2\pi}\sin^2 x\,\dd x = \frac{2\pi - 0}{2} = \pi .$$
+<p>Ugyanez rövidebben a <a href="../L3/L3-mat-04-trigonometria-kozelitesek.html">kétszeres szög koszinuszával</a>: $\cos 2x = 1 - 2\sin^2 x$, tehát $\sin^2 x = \tfrac12(1 - \cos 2x)$, és a $\cos 2x$ teljes periódusra vett integrálja nulla. Ugyanígy $\int_0^{2\pi}\cos^2 x\,\dd x = \pi$; a kettő összege $\int_0^{2\pi}1\,\dd x = 2\pi$, ahogy a $\sin^2 + \cos^2 = 1$ azonosság szerint kell.</p>
+</div>
+<div class="box method" data-title="Melyik tényezőt deriváljuk?">
+<ul>
+  <li><strong>Polinom × exponenciális vagy szögfüggvény</strong> ($x^n\e^{kx}$, $x\sin\omega x$): a polinomot deriváljuk ($f = x^n$), mert minden lépésben eggyel csökken a fokszáma; $n$ lépés után elfogy.</li>
+  <li><strong>Logaritmus vagy arkusz tangens × polinom</strong> ($x^n\ln x$, $\operatorname{arctg} x$): a logaritmust (arkusz tangenst) deriváljuk, mert a deriváltja egyszerű törtfüggvény ($1/x$, illetve $1/(1+x^2)$), amely már integrálható.</li>
+  <li><strong>Exponenciális × szögfüggvény</strong> ($\e^{x}\sin x$): kétszer integrálunk parciálisan; a végén az eredeti integrál újra megjelenik, és egyenletet kapunk rá (ugyanez a fogás működött a $\sin^2 x$ integráljánál a fenti (c) részben, ott egy lépés és egy azonosság is elég volt).</li>
+  <li>Ha a $[fg]_a^b$ tag a határokon eltűnik (például mert $f(a) = 0$, vagy $g \to 0$ a végtelenben), a módszer különösen tiszta: ilyenkor $\int_a^b f g'\,\dd x = -\int_a^b f' g\,\dd x$.</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Végtelen határok, dimenziótlanítás, nevezetes integrálok</h2>
+
+<h3>Improprius integrál</h3>
+<p>A fizikában gyakran integrálunk a végtelenig: egy exponenciálisan lecsengő folyamat teljes idejére, vagy egy test egész környezetére. Ilyenkor véges határig integrálunk, és a határt végtelenhez tartjuk:</p>
+$$\int_a^\infty f(x)\,\dd x = \lim_{b\to\infty}\int_a^b f(x)\,\dd x .$$
+<p>Ha a határérték létezik (véges), az <strong>improprius integrál konvergens</strong>, különben divergens. Ugyanígy kezeljük azt az esetet, amikor az integrandus a határon végtelenhez tart. Példák:</p>
+$$\int_1^\infty\frac{\dd x}{x^2} = \lim_{b\to\infty}\left(1 - \frac1b\right) = 1,$$
+$$\int_1^\infty\frac{\dd x}{x} = \lim_{b\to\infty}\ln b = \infty,$$
+$$\int_0^\infty\e^{-x}\,\dd x = \lim_{b\to\infty}\bigl(1 - \e^{-b}\bigr) = 1,$$
+$$\int_0^1\frac{\dd x}{\sqrt x} = \lim_{\varepsilon\to 0+}\bigl(2 - 2\sqrt\varepsilon\bigr) = 2 .$$
+<figure class="fig" id="f-impr"><figcaption>4. ábra. Az $1/x$ (narancs) és az $1/x^2$ (kék) görbe alatti terület $1$ és $b$ között. Növeld $b$-t (a csúszka lépései egyre nagyobbak, $b$ legfeljebb $1000$; $10$ fölött a rajz csak az $x \le 10$ részt mutatja): az $1/x^2$ alatti (kék) terület $1 - 1/b$, sohasem éri el az $1$-et, az $1/x$ alatti terület (kék és narancs együtt) $\ln b$ viszont minden határon túl nő.</figcaption></figure>
+<script>
+Fig.make('#f-impr', { x: [-0.7, 11.3], y: [-0.32, 1.62], width: 560, height: 300, alt: 'Az 1/x és az 1/x² görbe alatti terület 1 és b között; az első minden határon túl nő, a második 1-hez tart',
+  params: { lb: { min: 0, max: 3, value: 0.5, step: 0.25, label: 'b', format: v => Fig.huText(Math.pow(10, v), v < 1 ? 2 : 0, { group: true }) } } }, (f, p) => {
+  const b = Math.pow(10, p.lb), bv = Math.min(b, 10.6), g1 = x => 1 / x, g2 = x => 1 / (x * x);
+  f.axes({ xticks: 1, yticks: 0.5, xrange: [0, 10.8], yrange: [0, 1.2], xtickLabels: 'bottom', xlabel: 'x', xlabelAt: 'end', ylabel: 'y', ylabelAt: 'end' });
+  if (b > 1) {
+    f.area(g1, { domain: [1, bv], base: g2, fill: 'orange', fillOpacity: 0.3 });
+    f.area(g2, { domain: [1, bv], fill: 'blue', fillOpacity: 0.3 });
+  }
+  f.plot(g1, { domain: [0.83, 10.8], color: 'orange', width: 2.4 });
+  f.plot(g2, { domain: [0.91, 10.8], color: 'blue', width: 2.4 });
+  f.line([1, 0], [1, 1], { color: 'muted', width: 1, dash: '3 3' });
+  if (b <= 10.6) f.line([b, 0], [b, 1 / b], { color: 'fg', width: 1.4 });
+  else {
+    f.arrow([9.4, 0.42], [10.6, 0.42], { color: 'fg', width: 1.4 });
+    f.text([10, 0.42], 'b = ' + Fig.hu(b, 0, { group: true }), { anchor: 'n', size: 15, offset: 6 });
+  }
+  f.text([0.9, 1.5], '\\int_1^b x^{-2}\\,\\dd x = 1 - 1/b = ' + Fig.hu(1 - 1 / b, 3), { anchor: 'e', size: 15, color: 'blue', bg: true });
+  f.text([0.9, 1.2], '\\int_1^b x^{-1}\\,\\dd x = \\ln b = ' + Fig.hu(Math.log(b), 3), { anchor: 'e', size: 15, color: 'orange', bg: true });
+});
+</script>
+
+<p>Az $1/x^2$ alatti végtelen hosszú terület véges, az $1/x$ alatti nem: az $1/x$ ehhez túl lassan csökken (4. ábra). A <a href="../L4/L4-mech-02-munka-potencial-integral.html">gravitációs potenciál integrállal való kiszámításánál</a> éppen az $1/r^2$-es erőtörvény miatt lesz véges a végtelenbe vitel munkája.</p>
+
+<p>Az $I_n = \int_0^\infty x^n\e^{-x}\,\dd x$ integrálokat parciális integrálással kapjuk meg. Legyen $f = x^n$, $g' = \e^{-x}$. A $\bigl[-x^n\e^{-x}\bigr]_0^\infty$ tag nulla, mert az exponenciális a végtelenben minden hatványnál gyorsabban tart nullához (ezt az <a href="../L4/L4-mat-04-taylor-parcialis-derivalt.html">Taylor-sorokról szóló leckében</a> látjuk be; számokkal is könnyű kipróbálni: $x = 100$-nál $x^{10}\e^{-x} \approx 4\cdot 10^{-24}$). Ezért</p>
+$$I_n = n\int_0^\infty x^{n-1}\e^{-x}\,\dd x = n\,I_{n-1}, \qquad I_0 = 1,$$
+<p>és innen $I_n = n\cdot(n-1)\cdots 2\cdot 1 = n!$ (olvasd: „$n$ faktoriális”, az első $n$ pozitív egész szorzata; $0! = 1$).</p>
+
+<div class="box example" data-title="Az átlagos élettartam">
+<p>Egy radioaktív minta magjainak száma $N(t) = N_0\,\e^{-t/\tau}$ (az <a href="../L3/L3-mat-03-exponencialis-logaritmus.html">időállandó</a> $\tau$, a felezési idő $T_{1/2} = \tau\ln 2$). Mennyi ideig „él” átlagosan egy mag?</p>
+<p><strong>Megoldás.</strong> A $[t;\, t+\dd t]$ időközben elbomló magok száma $-\dd N = -\dot N\,\dd t = \dfrac{N_0}{\tau}\,\e^{-t/\tau}\,\dd t$; ezek mindegyike $t$ ideig élt. Az átlagos élettartam az élettartamok összege osztva a magok számával:</p>
+$$\begin{aligned}\overline{t} &amp;= \frac{1}{N_0}\int_0^\infty t\,\frac{N_0}{\tau}\,\e^{-t/\tau}\,\dd t \\ &amp;= \tau\int_0^\infty u\,\e^{-u}\,\dd u = \tau .\end{aligned}$$
+<p>Itt az $u = t/\tau$ helyettesítést használtuk, és $I_1 = 1! = 1$. Az időállandó tehát az átlagos élettartam, ezért nevezik <em>átlagos élettartamnak</em> is. Ez $1/\ln 2 \approx 1{,}44$-szer hosszabb a felezési időnél: a sokáig élő magok „felhúzzák” az átlagot.</p>
+</div>
+
+<h3>Dimenziótlanítás: a fizikai paraméterek kiemelése</h3>
+<p>Az előző példában az $u = t/\tau$ helyettesítés után a $\tau$ kikerült az integrál elé, és ami bent maradt, egy <em>tiszta szám</em> lett. Ez a fizikus legfontosabb integrálási fogása. Az exponenciális függvény vagy a szögfüggvény argumentumának mértékegység nélküli számnak kell lennie: $\e^{-t/\tau}$-ban $t/\tau$, $\e^{-ax^2}$-ben $a x^2$ az. Ez rögtön megmutatja a változó természetes egységét.</p>
+<div class="box method" data-title="Integrál dimenziótlanítása">
+<ol>
+  <li>Keresd meg a változó természetes skáláját, $x_0$-t a paraméterekből: abból, ami az exponenciális, a szögfüggvény vagy a zárójel argumentumában áll. ($\e^{-ax^2}$-nél $x_0 = 1/\sqrt a$, $\e^{-t/\tau}$-nál $x_0 = \tau$, $\sqrt{R - r}$-nél $x_0 = R$.)</li>
+  <li>Helyettesíts: $x = x_0 u$, $\dd x = x_0\,\dd u$, és alakítsd át a határokat is ($0$ és $\infty$ marad, $x = R$-ből $u = 1$ lesz).</li>
+  <li>Emelj ki minden paramétert. Az integrál így $(\text{paraméterek hatványa})\times(\text{tiszta szám})$ alakú lesz.</li>
+  <li>A tiszta számot a táblázatból vedd, számold ki, vagy ha nem kell, hagyd meg. Sokszor csak az a kérdés, hogyan függ az eredmény a paraméterektől, és ezt már a 3. lépés megadja.</li>
+</ol>
+</div>
+<p>Példa: hogyan függ $J(a) = \int_0^\infty x^2\e^{-ax^2}\,\dd x$ az $a$ paramétertől? Legyen $x = u/\sqrt a$, $\dd x = \dd u/\sqrt a$:</p>
+$$\begin{aligned}J(a) &amp;= \int_0^\infty\frac{u^2}{a}\,\e^{-u^2}\,\frac{\dd u}{\sqrt a} \\ &amp;= a^{-3/2}\int_0^\infty u^2\e^{-u^2}\,\dd u = c\cdot a^{-3/2}.\end{aligned}$$
+<p>A $c$ számot még nem tudjuk, de azt már igen, hogy ha $a$ négyszeresére nő, az integrál nyolcadára csökken. A méretelemzés ugyanezt adja: ha $x$ hosszúság, akkor $a$ egysége $1/\mathrm{m^2}$, az integrál egysége $\mathrm{m^3}$, és $a$-ból csak $a^{-3/2}$ ad $\mathrm{m^3}$-t (a <a href="../L4/L4-meres-01-dimenzioanalizis-becsles.html">dimenzióanalízis</a> szintén ezt a gondolatot használja).</p>
+
+<h3>A Gauss-integrál és momentumai</h3>
+<p>Az $\e^{-x^2}$ függvénynek van primitív függvénye (mint minden folytonos függvénynek), de az elemi függvényekkel nem írható fel. A teljes számegyenesre vett integrálja mégis pontosan ismert:</p>
+<div class="box law" data-title="Gauss-integrál">
+$$\int_{-\infty}^{\infty}\e^{-x^2}\,\dd x = \sqrt{\pi},$$
+$$\int_{-\infty}^{\infty}\e^{-a x^2}\,\dd x = \sqrt{\frac{\pi}{a}}\quad (a \gt 0).$$
+</div>
+<p>Az első értéket most közöljük; egy szép levezetését (síkbeli integrállal) az L5-ös szinten látjuk. A második az elsőből dimenziótlanítással jön: $x = u/\sqrt a$ helyettesítéssel $\int\e^{-ax^2}\dd x = \frac{1}{\sqrt a}\int\e^{-u^2}\dd u$. A görbe szélessége $1/\sqrt a$-val arányos, a magassága mindig $1$, így a terület is $1/\sqrt a$-val arányos (5. ábra).</p>
+
+<figure class="fig" id="f-gauss"><figcaption>5. ábra. Az $\e^{-ax^2}$ haranggörbe és az $x^2\e^{-ax^2}$ „második momentum” görbéje. Az $a$ növelésével a görbe összeszűkül: a jellemző szélesség $1/\sqrt a$ (a jelölt pontban). A színezett terület a pontos integrál; vesd össze a kiírt értéket a képlettel: a haranggörbénél $\sqrt{\pi/a}$, a momentumnál $\sqrt\pi/(2a^{3/2})$.</figcaption></figure>
+<script>
+Fig.make('#f-gauss', { x: [-3.85, 3.85], y: [-0.3, 1.68], width: 560, height: 297, alt: 'A Gauss-féle haranggörbe és második momentuma, a területük az a paraméter függvényében',
+  params: { a: { min: 0.5, max: 4, value: 1, step: 0.1, label: 'a', format: v => Fig.huText(v, 1) },
+            m: { choices: ['e^(−ax²)', 'x²·e^(−ax²)'], value: 0, label: '\\text{görbe}' } } }, (f, p) => {
+  const a = p.a, g0 = x => Math.exp(-a * x * x), g1 = x => x * x * Math.exp(-a * x * x);
+  const g = p.m ? g1 : g0, other = p.m ? g0 : g1;
+  f.axes({ xticks: 1, yticks: [0.5, 1], tickBg: true, xrange: [-3.6, 3.6], yrange: [0, 1.12], xlabel: 'x', xlabelAt: 'end', ylabel: 'y', ylabelAt: 'end' });
+  f.area(g, { domain: [-3.6, 3.6], fill: p.m ? 'purple' : 'blue', fillOpacity: 0.22 });
+  f.plot(other, { domain: [-3.6, 3.6], color: 'muted', width: 1.4, dash: '5 4' });
+  f.plot(g, { domain: [-3.6, 3.6], color: p.m ? 'purple' : 'blue', width: 2.6 });
+  const xs = 1 / Math.sqrt(a), ys = g(xs);
+  f.line([xs, 0], [xs, ys], { color: 'muted', width: 1, dash: '3 3' });
+  f.point([xs, ys], { color: 'red', label: 'x = 1/\\sqrt{a}', at: 'ne', bg: true });
+  const tex = p.m ? '\\int_{-\\infty}^{\\infty} x^2\\e^{-ax^2}\\dd x = \\dfrac{\\sqrt\\pi}{2a^{3/2}} = ' + Fig.hu(Math.sqrt(Math.PI) / (2 * Math.pow(a, 1.5)), 3)
+                  : '\\int_{-\\infty}^{\\infty} \\e^{-ax^2}\\dd x = \\sqrt{\\pi/a} = ' + Fig.hu(Math.sqrt(Math.PI / a), 3);
+  f.text([-3.6, 1.52], tex, { anchor: 'e', size: 15, color: p.m ? 'purple' : 'blue', bg: true });
+});
+</script>
+
+<p>A Gauss-integrálból parciális integrálással és helyettesítéssel a <strong>momentumok</strong>, az $x^n\e^{-ax^2}$ alakú integrálok is megkaphatók:</p>
+<ul>
+  <li><strong>Páratlan $n$, szimmetrikus határok:</strong> az $x^n\e^{-ax^2}$ páratlan függvény ($f(-x) = -f(x)$), a negatív és a pozitív oldal kiejti egymást: $\int_{-\infty}^{\infty}x\,\e^{-ax^2}\dd x = 0$.</li>
+  <li><strong>$n = 1$, fél egyenes:</strong> az $u = ax^2$ helyettesítéssel $\displaystyle\int_0^\infty x\,\e^{-ax^2}\dd x = \frac{1}{2a}\int_0^\infty\e^{-u}\,\dd u = \frac{1}{2a}$.</li>
+  <li><strong>$n = 2$:</strong> parciális integrálás, $f = x$ és $g' = x\,\e^{-ax^2}$, tehát $g = -\e^{-ax^2}/(2a)$. A $[fg]$ tag a végtelenben nulla, így
+  $$\int_{-\infty}^{\infty}x^2\e^{-ax^2}\dd x = \frac{1}{2a}\int_{-\infty}^{\infty}\e^{-ax^2}\dd x = \frac{\sqrt\pi}{2\,a^{3/2}} .$$</li>
+  <li><strong>Általában</strong> ugyanez a lépés emeli két fokkal a kitevőt: $\displaystyle\int x^{n+2}\e^{-ax^2}\dd x = \frac{n+1}{2a}\int x^{n}\e^{-ax^2}\dd x$ (mindkettő $0$-tól vagy mindkettő $-\infty$-től $\infty$-ig).</li>
+</ul>
+<p>Az előző részben keresett szám tehát $c = \int_0^\infty u^2\e^{-u^2}\dd u = \sqrt\pi/4$ (a szimmetria miatt a teljes egyenesre vett integrál fele).</p>
+
+<h3>Nevezetes határozott integrálok</h3>
+<table>
+<tr><th>integrál</th><th>érték</th></tr>
+<tr><td>$\displaystyle\int_0^1 x^n\,\dd x$</td><td>$\dfrac{1}{n+1}$<br>(ha $n \gt -1$)</td></tr>
+<tr><td>$\displaystyle\int_0^\pi\sin x\,\dd x$</td><td>$2$</td></tr>
+<tr><td>$\displaystyle\int_0^{2\pi}\sin^2 x\,\dd x = \int_0^{2\pi}\cos^2 x\,\dd x$</td><td>$\pi$</td></tr>
+<tr><td>$\displaystyle\int_0^\infty x^n\e^{-x}\,\dd x$</td><td>$n!$</td></tr>
+<tr><td>$\displaystyle\int_{-\infty}^{\infty}\e^{-ax^2}\,\dd x$</td><td>$\sqrt{\pi/a}$</td></tr>
+<tr><td>$\displaystyle\int_0^\infty x\,\e^{-ax^2}\,\dd x$</td><td>$\dfrac{1}{2a}$</td></tr>
+<tr><td>$\displaystyle\int_{-\infty}^{\infty}x^2\e^{-ax^2}\,\dd x$</td><td>$\dfrac{\sqrt\pi}{2\,a^{3/2}}$</td></tr>
+<tr><td>$\displaystyle\int_0^\infty x^3\e^{-ax^2}\,\dd x$</td><td>$\dfrac{1}{2a^2}$</td></tr>
+<tr><td>$\displaystyle\int_0^\infty \frac{\dd x}{1 + x^2}$</td><td>$\dfrac{\pi}{2}$</td></tr>
+</table>
+<p>Az utolsó sor: $\bigl[\operatorname{arctg} x\bigr]_0^\infty = \pi/2 - 0$. A $0$-tól $\infty$-ig vett páros momentumok a teljes egyenesre vett érték felei.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Kis elemekre bontás</h2>
+<p>A fizikában ritkán kapunk kész integrált. Általában egy mennyiséget (tömeget, töltést, munkát, időt) kell kiszámolni, amely <em>összeadódik</em>: két rész együttes tömege a tömegek összege. Ha a „sűrűség” (tömegsűrűség, áramerősség, erő, sebesség) helyről helyre vagy pillanatról pillanatra változik, a testet vagy a folyamatot olyan kicsi elemekre bontjuk, amelyeken belül állandónak tekinthető. Egy elem járuléka a differenciál: sűrűség szorozva az elem méretével. A <a href="../L4/L4-mat-01-derivalt.html">differenciálnál</a> láttuk, hogy ez a közelítés annál pontosabb, minél kisebb az elem, és a hiba gyorsabban tűnik el, mint az elem mérete. Ezért az összeg határértéke, az integrál, már <em>pontos</em>.</p>
+<table>
+<tr><th>mennyiség</th><th>kis elem</th><th>egész</th></tr>
+<tr><td>tömeg (rúd)</td><td>$\dd m = \lambda(x)\,\dd x$</td><td>$m = \int\lambda\,\dd x$</td></tr>
+<tr><td>tömeg (test)</td><td>$\dd m = \rho\,\dd V$</td><td>$m = \int\rho\,\dd V$</td></tr>
+<tr><td>töltés</td><td>$\dd q = I(t)\,\dd t$</td><td>$Q = \int I\,\dd t$</td></tr>
+<tr><td>munka</td><td>$\dd W = F(x)\,\dd x$</td><td>$W = \int F\,\dd x$</td></tr>
+<tr><td>út, idő</td><td>$\dd s = \abs{v}\,\dd t$, &nbsp;$\dd t = \dfrac{\dd s}{\abs{v}}$</td><td>$s = \int\abs{v}\,\dd t$</td></tr>
+</table>
+<p>A $\lambda = \dd m/\dd x$ itt a rúd <strong>vonalmenti tömegsűrűsége</strong> (egységnyi hosszra jutó tömeg, $\mathrm{kg/m}$), a <a href="../L3/L3-elek-01-gauss-potencial.html">vonalmenti töltéssűrűség</a> mintájára. Az utolsó sor fordítva is hasznos: ha a sebességet a hely függvényében ismerjük (például energiamegmaradásból), a mozgás ideje $t = \int\dd s/\abs{v}$.</p>
+
+<div class="box method" data-title="Integrálás kis elemekre bontással">
+<ol>
+  <li><strong>Válaszd meg az elemet</strong> a szimmetriához illően: rúdnál $\dd x$ hosszú darab, korongnál $\dd r$ széles gyűrű, gömbnél $\dd r$ vastag héj, időben $\dd t$ hosszú szakasz. Az elemen belül a változó mennyiség ($\lambda$, $\rho$, $I$, $F$) legyen állandó.</li>
+  <li><strong>Írd fel az elem járulékát</strong> differenciálként: $\dd m = \rho(r)\cdot 4\pi r^2\,\dd r$. Ellenőrizd a mértékegységet.</li>
+  <li><strong>Határozd meg a határokat</strong>: hol kezdődik és hol végződik a test vagy a folyamat a választott változóban.</li>
+  <li><strong>Integrálj</strong>, ha lehet, dimenziótlanítás után.</li>
+  <li><strong>Ellenőrizz határesetben</strong>: állandó sűrűségnél vissza kell kapnod az ismert képletet ($m = \rho V$, $Q = It$, $W = Fs$).</li>
+</ol>
+</div>
+
+<h3>Rúd tömege és tömegközéppontja</h3>
+<p>A <a href="../L3/L3-mech-02-dinamika-halado.html">tömegközéppont</a> helye a részek helyének tömeggel súlyozott átlaga, $x_\text{tkp} = \sum m_i x_i/\sum m_i$. Folytonos tömegeloszlásnál az összeg integrál lesz:</p>
+$$x_\text{tkp} = \frac{1}{m}\int x\,\dd m = \frac{\int x\,\lambda(x)\,\dd x}{\int\lambda(x)\,\dd x}.$$
+
+<figure class="fig" id="f-rud"><figcaption>6. ábra. Egy $L$ hosszú rúd, amelynek vonalmenti sűrűsége egyenletesen nő: $\lambda(x) = \lambda_0\,(1 + kx/L)$ (fent a $\lambda(x)$ grafikon, lent a rúd: az erősebb színű rész sűrűbb). A zöld $\dd x$ hosszú elem tömege $\dd m = \lambda(x)\,\dd x$: ez a grafikon alatti keskeny csík területe, így a rúd tömege a teljes terület. A tömegközéppont (piros háromszög) a rúd közepétől (szaggatott vonal) annál jobban a sűrűbb vég felé tolódik, minél nagyobb $k$.</figcaption></figure>
+<script>
+Fig.make('#f-rud', { x: [-1.3, 11.7], y: [-2.7, 4.7], width: 560, alt: 'Változó sűrűségű rúd, a sűrűség grafikonja, egy kis elem és a tömegközéppont',
+  params: { k: { min: 0, max: 4, value: 1, step: 0.5, label: 'k', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const L = 10, k = p.k, y0 = 0.9, sy = 0.6, lam = x => 1 + k * x / L;
+  const Y = x => y0 + sy * lam(x), xe = 6.5, dx = 0.5;
+  // λ(x) grafikon
+  f.polygon([[0, y0], [L, y0], [L, Y(L)], [0, Y(0)]], { fill: 'blue', fillOpacity: 0.15, color: 'none' });
+  f.polygon([[xe, y0], [xe + dx, y0], [xe + dx, Y(xe + dx)], [xe, Y(xe)]], { fill: 'green', fillOpacity: 0.55, color: 'green', width: 1 });
+  f.arrow([0, y0], [11.2, y0], { color: 'fg', width: 1.3 });
+  f.arrow([0, y0], [0, 4.5], { color: 'fg', width: 1.3 });
+  f.text([0, 4.5], '\\lambda(x)', { anchor: 'e', size: 15 });
+  f.text([11.2, y0], 'x', { anchor: 'e', size: 15 });
+  f.line([0, Y(0)], [L, Y(L)], { color: 'blue', width: 2.4 });
+  f.line([L, y0], [L, Y(L)], { color: 'muted', width: 1, dash: '3 3' });
+  f.text([0, Y(0)], '\\lambda_0', { anchor: 'w', size: 15 });
+  f.text([xe + dx / 2, Y(xe + dx)], '\\lambda(x)\\,\\dd x', { anchor: 'n', size: 15, color: 'green', offset: 8 });
+  // a rúd
+  const N = 40, yr = -1.0, hr = 0.6;
+  // egymásra rakott, a rúd végéig érő sávok: az összesített átlátszatlanság x-szel nő, a sávok között nincs rés
+  const opAt = x => 0.22 + 0.175 * (lam(x) - 1);
+  f.rect([0, yr], L, hr, { fill: 'brown', fillOpacity: opAt(L / N / 2), color: 'none' });
+  for (let i = 1; i < N; i++) {
+    const xa = i * L / N, A0 = opAt(xa - L / N / 2), A1 = opAt(xa + L / N / 2), al = 1 - (1 - A1) / (1 - A0);
+    if (al > 1e-4) f.rect([xa, yr], L - xa, hr, { fill: 'brown', fillOpacity: al, color: 'none' });
+  }
+  f.rect([0, yr], L, hr, { color: 'fg', width: 1.4 });
+  f.rect([xe, yr], dx, hr, { color: 'green', width: 2.2 });
+  f.line([xe, yr + hr], [xe, y0], { color: 'green', width: 1, dash: '3 3' });
+  f.line([xe + dx, yr + hr], [xe + dx, y0], { color: 'green', width: 1, dash: '3 3' });
+  f.text([0, yr], '0', { anchor: 's', size: 15 });
+  f.text([L, yr], 'L', { anchor: 's', size: 15 });
+  f.text([xe + dx / 2, yr], '\\dd x', { anchor: 's', size: 15, color: 'green' });
+  const xt = L * (0.5 + k / 3) / (1 + k / 2);
+  f.polygon([[xt, yr - 0.05], [xt - 0.28, yr - 0.55], [xt + 0.28, yr - 0.55]], { fill: 'red', color: 'red' });
+  f.text([xt, yr - 0.55], 'x_\\text{tkp} = ' + Fig.hu(xt / L, 3) + '\\,L', { anchor: 's', size: 15, color: 'red' });
+  f.line([L / 2, yr - 0.15], [L / 2, yr + hr + 0.15], { color: 'muted', width: 1.2, dash: '4 3' });
+});
+</script>
+
+<div class="box example" data-title="Egyenletesen sűrűsödő rúd">
+<p>Egy $L$ hosszú rúd vonalmenti sűrűsége az egyik végétől mért $x$ távolságban $\lambda(x) = \lambda_0\,(1 + x/L)$ (ez a 6. ábrán $k = 1$). Mekkora a tömege, és hol van a tömegközéppontja?</p>
+<p><strong>Megoldás.</strong> A $\dd x$ hosszú elem tömege $\dd m = \lambda_0(1 + x/L)\,\dd x$, így</p>
+$$\begin{aligned}m &amp;= \int_0^L\lambda_0\left(1 + \frac xL\right)\dd x \\ &amp;= \lambda_0\left(L + \frac{L}{2}\right) = \frac32\,\lambda_0 L,\end{aligned}$$
+$$\int_0^L x\,\dd m = \lambda_0\int_0^L\left(x + \frac{x^2}{L}\right)\dd x = \frac56\,\lambda_0 L^2,$$
+$$x_\text{tkp} = \frac{\tfrac56\,\lambda_0 L^2}{\tfrac32\,\lambda_0 L} = \frac59\,L \approx 0{,}556\,L .$$
+<p>Ellenőrzés: a tömegközéppont a sűrűbb vég felé tolódott, de nem nagyon, mert a sűrűbb vég csak kétszer olyan sűrű. Állandó sűrűségnél ($\lambda = \lambda_0$) ugyanez a számolás $m = \lambda_0 L$-et és $x_\text{tkp} = L/2$-t adja. Az ábra csúszkájával a $k$ általános esete is látható: $x_\text{tkp} = L\,\dfrac{1/2 + k/3}{1 + k/2}$, amely $k \to \infty$ esetén $2L/3$-hoz tart (ez a háromszög súlypontja).</p>
+</div>
+
+<h3>Gyűrűelem: forgásszimmetrikus síklapok</h3>
+<p>Ha egy korongon a mennyiség (vastagság, megvilágítás, felületi sűrűség) csak a középponttól mért $r$ távolságtól függ, a korongot vékony, $\dd r$ szélességű gyűrűkre bontjuk. Egy gyűrű területe a kiterítés után kb. egy $2\pi r$ hosszú, $\dd r$ széles csík:</p>
+$$\dd A = 2\pi r\,\dd r .$$
+<p>(Pontosan $\pi(r + \dd r)^2 - \pi r^2 = 2\pi r\,\dd r + \pi\,\dd r^2$, de a második tag $\dd r$-nél sokkal gyorsabban tűnik el.) Ellenőrzés: $\int_0^R 2\pi r\,\dd r = \pi R^2$ ✓.</p>
+
+<figure class="fig" id="f-gyuru"><figcaption>7. ábra. A gyűrűelem: az $r$ sugarú, $\dd r$ széles gyűrű kiterítve egy $2\pi r$ hosszú, $\dd r$ széles csík (az ábrán nem méretarányos), területe $\dd A = 2\pi r\,\dd r$. Ha a vizsgált mennyiség csak $r$-től függ, a gyűrűn belül állandó.</figcaption></figure>
+<script>
+Fig.make('#f-gyuru', { x: [-3.4, 9.5], y: [-3.2, 3.2], width: 560, alt: 'Korong egy vékony gyűrűelemmel és a gyűrű kiterítve téglalapként',
+  }, f => {
+  const V = Fig.V, R = 2.8, r1 = 1.75, r2 = 2.15;
+  f.circle([0, 0], R, { fill: 'gray', fillOpacity: 0.12, color: 'fg', width: 1.5 });
+  const ring = [];
+  for (let i = 0; i <= 120; i++) ring.push(V.polar(r2, i * 3));
+  for (let i = 120; i >= 0; i--) ring.push(V.polar(r1, i * 3));
+  f.polygon(ring, { fill: 'orange', fillOpacity: 0.55, color: 'none' });
+  f.circle([0, 0], r1, { color: 'orange', width: 1.2 });
+  f.circle([0, 0], r2, { color: 'orange', width: 1.2 });
+  f.point([0, 0], { r: 3 });
+  f.line([0, 0], V.polar(r1, 35), { color: 'fg', width: 1.6, label: 'r', side: 'left' });
+  f.dim(V.polar(r1, -40), V.polar(r2, -40), '\\dd r', { offset: 0, at: 'end' });
+  f.line([0, 0], V.polar(R, 150), { color: 'muted', width: 1.2, dash: '4 3', label: 'R', side: 'right' });
+  f.arrow([2.6, 1.0], [4.3, 0.55], { color: 'muted', width: 1.4 });
+  f.rect([4.4, -0.22], 4.2, 0.44, { fill: 'orange', fillOpacity: 0.55, color: 'orange', width: 1.2 });
+  f.dim([4.4, 0.22], [8.6, 0.22], '2\\pi r', { offset: 0.45 });
+  f.dim([8.6, -0.22], [8.6, 0.22], '', { offset: 0.3 });
+  f.text([8.95, 0], '\\dd r', { anchor: 'e', size: 15 });
+  f.text([6.5, -0.4], '\\dd A = 2\\pi r\\,\\dd r', { anchor: 's', size: 16 });
+  f.text([6.5, 1.55], '\\text{kiterítve}', { anchor: 'n', size: 14, color: 'muted' });
+});
+</script>
+
+<div class="box example" data-title="A lézernyaláb teljesítménye">
+<p>Egy lézernyaláb intenzitása (egységnyi felületre jutó teljesítménye) a nyaláb tengelyétől mért $r$ távolságban $I(r) = I_0\,\e^{-r^2/w^2}$, ahol $w = 1\unit{mm}$ a nyaláb sugara. (Itt $I$ az intenzitás, nem áramerősség. A $w$ sugarat most így definiáljuk; a lézeroptika gyakran az $\e^{-2r^2/w^2}$ alakot használja, ott $w$ az a sugár, ahol az intenzitás a középsőnek $1/\e^2$-ed része.) Mekkora $I_0$, ha a nyaláb teljes teljesítménye $P = 1\unit{mW}$? Hányadrésze jut át a teljesítménynek egy $w$ sugarú kör alakú résen?</p>
+<p><strong>Megoldás.</strong> A gyűrűelemre jutó teljesítmény $\dd P = I(r)\cdot 2\pi r\,\dd r$. Az $u = r^2/w^2$, $\dd u = 2r\,\dd r/w^2$ helyettesítéssel</p>
+$$\begin{aligned}P &amp;= \int_0^\infty I_0\,\e^{-r^2/w^2}\,2\pi r\,\dd r \\ &amp;= \pi w^2 I_0\int_0^\infty\e^{-u}\,\dd u = \pi w^2 I_0 .\end{aligned}$$
+<p>Tehát a nyaláb úgy viselkedik, mintha egy $w$ sugarú körön egyenletesen $I_0$ intenzitással világítana. Ebből $I_0 = P/(\pi w^2) = 10^{-3}/(\pi\cdot 10^{-6})\unit{W/m^2} \approx 318\unit{W/m^2}$. A $w$ sugarú résen átjutó rész ($u$ felső határa $1$):</p>
+$$\frac{P(w)}{P} = \int_0^1\e^{-u}\,\dd u = 1 - \e^{-1} \approx 63\% .$$
+<p>A gyűrűelem miatti $r$ szorzó tette lehetővé a helyettesítést: síkban, sugárirányban integrálva az $\e^{-r^2}$ alakú függvények elemi úton integrálhatók.</p>
+</div>
+
+<h3>Héjelem és hengerhéj: gömb- és hengerszimmetria</h3>
+<p>Ha egy gömb belsejében a sűrűség csak a középponttól mért $r$ távolságtól függ, a gömböt vékony, $\dd r$ vastag gömbhéjakra bontjuk (mint egy hagymát; az L3-ban a <a href="../L3/L3-mat-02-valtozasi-sebesseg-terulet.html#f12">„Hagymahéjak” feladatban</a> így kaptuk meg a gömb térfogatát). Egy héj térfogata felszín × vastagság (8. ábra):</p>
+$$\dd V = 4\pi r^2\,\dd r,\qquad \int_0^R 4\pi r^2\,\dd r = \frac43\pi R^3\ ✓.$$
+<figure class="fig" id="f-hej"><figcaption>8. ábra. A gömbhéjelem: az $r$ sugarú, $\dd r$ vastag gömbhéj (a gömb átmetszetén narancs gyűrű, a két szélességi ellipszis a héj külső és belső felületének egyenlítője) „kiterítve” közelítőleg egy $4\pi r^2$ területű, $\dd r$ vastag lemez (nem méretarányos), térfogata $\dd V = 4\pi r^2\,\dd r$. Ha a sűrűség csak $r$-től függ, a héjon belül állandó.</figcaption></figure>
+<script>
+Fig.make('#f-hej', { x: [-3.3, 9.6], y: [-3.15, 3.15], width: 560, alt: 'Gömb egy vékony gömbhéjjal átmetszetben, és a héj kiterítve vékony lemezként' }, f => {
+  const V = Fig.V, R = 2.8, r1 = 1.75, r2 = 2.15, q = 0.3;
+  f.circle([0, 0], R, { fill: 'gray', fillOpacity: 0.12, color: 'fg', width: 1.5 });
+  const ring = [];
+  for (let i = 0; i <= 120; i++) ring.push(V.polar(r2, i * 3));
+  for (let i = 120; i >= 0; i--) ring.push(V.polar(r1, i * 3));
+  f.polygon(ring, { fill: 'orange', fillOpacity: 0.55, color: 'none' });
+  f.circle([0, 0], r1, { color: 'orange', width: 1.2 });
+  f.circle([0, 0], r2, { color: 'orange', width: 1.2 });
+  for (const r of [r1, r2]) {
+    f.ellipse([0, 0], r, r * q, { a0: 180, a1: 360, color: 'orange', width: 1.4 });
+    f.ellipse([0, 0], r, r * q, { a0: 0, a1: 180, color: 'orange', width: 1, dash: '4 3' });
+  }
+  f.point([0, 0], { r: 3 });
+  f.line([0, 0], V.polar(r1, 105), { color: 'fg', width: 1.6, label: 'r', side: 'left', bg: true });
+  f.dim(V.polar(r1, 55), V.polar(r2, 55), '\\dd r', { offset: 0, labelAt: 'ne' });
+  f.line([0, 0], V.polar(R, -150), { color: 'muted', width: 1.2, dash: '4 3', label: 'R', side: 'left' });
+  f.arrow([2.75, 1.0], [4.3, 0.75], { color: 'muted', width: 1.4 });
+  const C = f.cube3d([4.5, -0.25], [3.4, 0.32, 2.6], { fill: 'orange', fillOpacity: 0.5, k: 0.5, angle: 35, hidden: false });
+  f.text(C.P(1.7, 0.32, 1.3), '4\\pi r^2', { anchor: 'c', size: 15 });
+  f.dim([4.5, -0.25], [4.5, 0.07], '\\dd r', { offset: 0.35, labelAt: 'w' });
+  f.text([6.2, -0.45], '\\dd V = 4\\pi r^2\\,\\dd r', { anchor: 's', size: 16 });
+  f.text([6.6, 1.95], '\\text{kiterítve}', { anchor: 'n', size: 14, color: 'muted' });
+});
+</script>
+<p>Hasonlóan egy $\ell$ hosszú henger (cső, kábel) $r$ sugarú, $\dd r$ vastag hengerhéjának térfogata $\dd V = 2\pi r\,\ell\,\dd r$: a héj palástja $2\pi r\ell$ területű, $\dd r$ vastag lemezzé teríthető ki. (Erre épül a <a href="#f13">csőben áramló víz</a> feladata.)</p>
+
+<div class="box example" data-title="Bolygó sűrűsödő maggal">
+<p>Egy $R$ sugarú bolygó sűrűsége a középpontban $\rho_0$, és kifelé egyenletesen csökken: $\rho(r) = \rho_0\,(1 - r/R)$. Mekkora a bolygó tömege és az átlagos sűrűsége?</p>
+<p><strong>Megoldás.</strong> A héjelem tömege $\dd m = \rho(r)\,4\pi r^2\,\dd r$, és az $r = Ru$ helyettesítéssel</p>
+$$\begin{aligned}M &amp;= 4\pi\rho_0\int_0^R\left(r^2 - \frac{r^3}{R}\right)\dd r \\ &amp;= 4\pi\rho_0 R^3\int_0^1\bigl(u^2 - u^3\bigr)\,\dd u \\ &amp;= 4\pi\rho_0R^3\left(\frac13 - \frac14\right) = \frac{\pi}{3}\,\rho_0 R^3 .\end{aligned}$$
+<p>Az átlagos sűrűség $\overline\rho = M/V = \dfrac{\pi\rho_0R^3/3}{4\pi R^3/3} = \dfrac{\rho_0}{4}$. Bár a sugár mentén a sűrűség átlaga $\rho_0/2$, a térfogat túlnyomó része a ritka külső rétegekben van (a héj térfogata $r^2$-tel nő), ezért a térfogati átlag sokkal kisebb.</p>
+</div>
+
+<h3>Felületelem a gömbön</h3>
+<p>A gömb felszínét a „földrajzi szélességi körök” mentén vágjuk keskeny gömbövekre. A $\theta$ szöget (radiánban) a gömb tengelyétől, az északi pólustól mérjük. A $\theta$ és $\theta + \dd\theta$ közötti öv sugara $R\sin\theta$, szélessége a gömb felszínén mérve $R\,\dd\theta$ (a sugár × szög ívhossz). Kiterítve ez is egy keskeny csík:</p>
+$$\dd A = 2\pi R\sin\theta\cdot R\,\dd\theta = 2\pi R^2\sin\theta\,\dd\theta .$$
+
+<figure class="fig" id="f-gomb" data-states='[{"th":105},{"th":145}]'><figcaption>9. ábra. Felületelem a gömbön: a tengelytől $\theta$ és $\theta + \dd\theta$ szögre levő szélességi körök közötti öv sugara $R\sin\theta$, szélessége $R\,\dd\theta$. Mozgasd a $\theta$ csúszkát: a pólus közelében az öv keskeny kör, az egyenlítőnél a leghosszabb. Az öv $h$ magassága (balra jelölve) viszont $R\sin\theta\,\dd\theta$, így a terület mindig $2\pi R\,h$: ugyanannyi, mint a köré írt (szaggatott) henger ugyanilyen magas, zöld sávjáé.</figcaption></figure>
+<script>
+Fig.make('#f-gomb', { x: [-4.2, 6.4], y: [-3.7, 3.8], width: 540, alt: 'Gömb egy keskeny övvel két szélességi kör között, sugarával és szélességével',
+  params: { th: { min: 25, max: 155, value: 55, step: 5, label: '\\theta', unit: '°' } } }, (f, p) => {
+  const R = 3, pt = 9 * Math.PI / 180, cp = Math.cos(pt), sp = Math.sin(pt), V = Fig.V;
+  const d2r = Math.PI / 180, th = p.th, t1 = th * d2r, t2 = (th + 9) * d2r;
+  const ring = t => ({ yc: R * Math.cos(t) * cp, rx: R * Math.sin(t), ry: R * Math.sin(t) * sp });
+  const A = ring(t1), B = ring(t2);
+  const ept = (q, a) => [q.rx * Math.cos(a * d2r), q.yc + q.ry * Math.sin(a * d2r)];
+  // az öv elülső fele kitöltve
+  const zone = [];
+  for (let a = 180; a <= 360; a += 6) zone.push(ept(A, a));
+  for (let a = 360; a >= 180; a -= 6) zone.push(ept(B, a));
+  f.polygon(zone, { fill: 'orange', fillOpacity: 0.45, color: 'none' });
+  // a köré írt henger (szaggatott) és rajta az öv magasságú sáv (zöld)
+  f.line([-R, -R * cp], [-R, R * cp], { color: 'muted', width: 1, dash: '5 4' });
+  f.line([R, -R * cp], [R, R * cp], { color: 'muted', width: 1, dash: '5 4' });
+  for (const yc of [R * cp, -R * cp]) f.ellipse([0, yc], R, R * sp, { color: 'muted', width: 1, dash: '5 4' });
+  f.line([-R, A.yc], [-R, B.yc], { color: 'green', width: 4 });
+  f.line([-A.rx, A.yc], [-R - 0.45, A.yc], { color: 'muted', width: 0.9, dash: '2 2' });
+  f.line([-B.rx, B.yc], [-R - 0.45, B.yc], { color: 'muted', width: 0.9, dash: '2 2' });
+  f.dim([-R - 0.35, B.yc], [-R - 0.35, A.yc], 'h', { offset: 0, at: 'end' });
+  f.circle([0, 0], R, { color: 'fg', width: 1.6 });
+  for (const q of [A, B]) {
+    f.ellipse([0, q.yc], q.rx, q.ry, { a0: 180, a1: 360, color: 'orange', width: 1.6 });
+    f.ellipse([0, q.yc], q.rx, q.ry, { a0: 0, a1: 180, color: 'orange', width: 1.1, dash: '4 3' });
+  }
+  f.line([0, -3.5], [0, 3.5], { color: 'muted', width: 1, dash: '6 4' });
+  f.point([0, 0], { r: 3 });
+  const P = [A.rx, A.yc], Q = [B.rx, B.yc];
+  f.line([0, 0], P, { color: 'blue', width: 1.8 });
+  f.text(V.mul(P, th < 40 ? 0.6 : 0.45), 'R', { anchor: th > 90 ? 'ne' : 'se', size: 15, color: 'blue', bg: true });
+  f.line([0, A.yc], P, { color: 'red', width: 2.2 });
+  f.angle([0, 0], [0, 1], P, { r: 0.45, label: '\\theta', labelR: th < 40 ? 0.95 : th < 80 ? 0.7 : (th <= 100 ? 1.0 : 1.4), bg: true });
+  f.point(P, { color: 'blue', r: 3.5 });
+  f.point(Q, { color: 'blue', r: 3.5 });
+  // a pólusok közelében a rövid szakasz mellé nem fér a felirat: a tengelytől balra kerül
+  if (th >= 120) f.text([-0.1, A.yc], 'r = R\\sin\\theta', { anchor: 'w', size: 15, color: 'red', bg: true });
+  else f.text([A.rx / 2, A.yc], 'r = R\\sin\\theta', { anchor: th <= 90 ? 'n' : 's', size: 15, color: 'red', bg: true });
+  const M = V.mid(P, Q);
+  f.text(V.mul(M, (R + 0.2) / V.len(M)), 'R\\,\\dd\\theta', { anchor: 'e', size: 15, bg: true });
+  f.text([4.5, -3.1], '\\dd A = 2\\pi R^2\\sin\\theta\\,\\dd\\theta', { anchor: 'c', size: 15 });
+});
+</script>
+
+<p>A $\theta_1$ és $\theta_2$ közötti öv területe tehát</p>
+$$\begin{aligned}A &amp;= 2\pi R^2\int_{\theta_1}^{\theta_2}\sin\theta\,\dd\theta \\ &amp;= 2\pi R^2(\cos\theta_1 - \cos\theta_2) = 2\pi R\,h,\end{aligned}$$
+<p>ahol $h = R\cos\theta_1 - R\cos\theta_2$ az öv magassága a tengely mentén (a 9. ábrán balra jelölve). Ez <strong>Arkhimédész tétele</strong>: a gömböv területe csak a magasságától függ, és ugyanakkora, mint a gömb köré írt henger ugyanilyen magas sávjáé (az ábrán szaggatott henger, zöld sáv). A teljes gömbre ($\theta$ $0$-tól $\pi$-ig, $h = 2R$) $4\pi R^2$, ahogy kell. Például a Föld felszínének az északi szélesség $60^\circ$-tól északra eső része: itt $\theta_1 = 0$ és $\theta_2 = 30^\circ$, $h = R(1 - \cos 30^\circ)$, így a hányad $\dfrac{1 - \cos 30^\circ}{2} \approx 6{,}7\%$.</p>
+
+<div class="box note">
+<p>Ugyanezekkel az elemekkel dolgozunk majd a későbbi leckékben is: a tehetetlenségi nyomaték $\Theta = \int r^2\,\dd m$ kiszámításánál a <a href="../L4/L4-mech-06-merev-test-dinamika.html">merev testek dinamikájában</a>, a falra ható nyomóerőnél a <a href="../L4/L4-mech-08-hidrosztatika-verseny.html">hidrosztatikában</a>, és az áramok mágneses terénél a <a href="../L4/L4-elek-04-biot-savart-ampere.html">Biot–Savart-törvényben</a>.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Átlagérték és fizikai alkalmazások</h2>
+
+<h3>Az átlagérték</h3>
+<div class="box def" data-title="Függvény átlagértéke">
+<p>Az $f$ függvény <strong>átlaga</strong> (átlagértéke) az $[a;\, b]$ intervallumon</p>
+$$\overline f = \frac{1}{b - a}\int_a^b f(x)\,\dd x .$$
+</div>
+<p>Ez a véges sok szám átlagának folytonos megfelelője: ha az intervallumot $n$ egyenlő részre osztjuk, $\frac1n\sum f(\xi_k) = \frac{1}{b-a}\sum f(\xi_k)\,\Delta x$, ami az integrál felé tart. Geometriailag $\overline f$ annak a téglalapnak a magassága, amelynek alapja $b - a$, és területe ugyanakkora, mint a görbe alatti terület. Folytonos függvény az átlagát valahol fel is veszi (a legkisebb és a legnagyobb értéke között minden értéket felvesz).</p>
+
+<figure class="fig" id="f-atlag"><figcaption>10. ábra. A $\sin^2(\omega t)$ függvény átlaga egész számú periódusra $\tfrac12$ (az ábrán $\omega t$ $0$-tól $2\pi$-ig fut: ez a szinuszos áram egy periódusa, de a $\sin^2$ két periódusa): a szaggatott vonal fölé nyúló (kék) részek pontosan kitöltik az alatta maradó (narancs) hézagokat. Ezért szinuszos áramnál a hőteljesítmény átlaga a csúcsérték fele.</figcaption></figure>
+<script>
+Fig.make('#f-atlag', { x: [-0.75, 7.75], y: [-0.38, 1.42], width: 540, height: 230, alt: 'A szinusz négyzetének grafikonja és az átlagát jelző vízszintes vonal; a fölé és alá eső területek egyenlők' }, f => {
+  const s2 = x => Math.sin(x) ** 2, P2 = 2 * Math.PI;
+  f.axes({ xticks: [Math.PI / 2, Math.PI, 1.5 * Math.PI, P2], xtickFormat: 'pi', tickSize: 15, yticks: [0.5, 1], xrange: [0, 7.0], yrange: [0, 1.25], xlabel: '\\omega t', xlabelAt: 'end', ylabel: 'y' });
+  f.area(x => Math.max(s2(x), 0.5), { domain: [0, P2], base: 0.5, fill: 'blue', fillOpacity: 0.3 });
+  f.area(x => Math.min(s2(x), 0.5), { domain: [0, P2], base: 0.5, fill: 'orange', fillOpacity: 0.35 });
+  f.plot(s2, { domain: [0, P2], color: 'blue', width: 2.4 });
+  f.line([0, 0.5], [P2, 0.5], { color: 'red', width: 1.6, dash: '6 4' });
+  f.text([P2, 0.5], '\\overline{\\sin^2} = \\tfrac12', { anchor: 'e', size: 14, color: 'red', offset: 6 });
+  f.text([Math.PI, 1.13], 'y = \\sin^2(\\omega t)', { anchor: 'c', size: 15, color: 'blue', bg: true });
+});
+</script>
+
+<div class="box example" data-title="Az effektív érték">
+<p>A <a href="../L2/L2-elek-07-valtakozo-aram-transzformator.html">váltakozó áramnál</a> kimondtuk, hogy a szinuszos feszültség effektív értéke $U_\text{eff} = U_0/\sqrt2$, mert a teljesítmény átlaga a csúcsérték fele. Most ezt ki is számoljuk.</p>
+<p><strong>Megoldás.</strong> Egy $R$ ellenálláson a pillanatnyi teljesítmény $P(t) = U_0^2\sin^2(\omega t)/R$. Egy $T = 2\pi/\omega$ periódusra vett átlaga az $u = \omega t$ helyettesítéssel és a $\int_0^{2\pi}\sin^2 u\,\dd u = \pi$ eredménnyel</p>
+$$\overline P = \frac{U_0^2}{RT}\int_0^T\sin^2(\omega t)\,\dd t = \frac{U_0^2}{RT}\cdot\frac{\pi}{\omega} = \frac{U_0^2}{2R}.$$
+<p>Az az egyenfeszültség, amely ugyanekkora teljesítményt ad, $U_\text{eff}^2/R = U_0^2/(2R)$-ből $U_\text{eff} = U_0/\sqrt2$. Az eljárás tetszőleges jelalakra működik: $U_\text{eff} = \sqrt{\overline{U^2}}$, a négyzet átlagának gyöke.</p>
+</div>
+
+<h3>Mi szerint átlagolunk?</h3>
+<p>Az átlag függ attól, hogy <em>melyik változó</em> szerint egyenletes a súlyozás. Egy $H$ magasról szabadon eső test sebessége $v = gt$, és $T = \sqrt{2H/g}$ idő alatt ér le, $v_\text{v} = gT$ sebességgel. Az <strong>időbeli átlag</strong>:</p>
+$$\overline v^{\,(t)} = \frac1T\int_0^T g t\,\dd t = \frac{gT}{2} = \frac{v_\text{v}}{2}.$$
+<p>Ez éppen az átlagsebesség, $H/T$, hiszen $\int v\,\dd t$ a megtett út. A <strong>hely szerinti átlag</strong> viszont más. Az $x$ úton a sebesség $v(x) = \sqrt{2gx}$, és</p>
+$$\overline v^{\,(x)} = \frac1H\int_0^H\sqrt{2gx}\,\dd x = \frac{\sqrt{2g}}{H}\cdot\frac23 H^{3/2} = \frac23\,v_\text{v}.$$
+<p>A hely szerinti átlag nagyobb: a test a gyors szakaszokon kevés időt tölt, de sok utat tesz meg, ezért a pályán „egyenletesen elszórt” pontokban többször találjuk gyorsnak, mint egyenletesen elszórt pillanatokban.</p>
+<div class="box warn">
+<p>Az „átlagsebesség” a fizikában mindig az <em>időbeli</em> átlag: $\overline v = \Delta s/\Delta t$. Ha egy feladat hely szerint ad meg sebességet (például „az út első felén $v_1$, a második felén $v_2$”), az idő szerinti átlagot kell képezni: $\Delta t = \int\dd s/v$. Ezért nem $(v_1 + v_2)/2$ az átlag, hanem $2v_1v_2/(v_1 + v_2)$.</p>
+</div>
+
+<h3>Munka és töltés</h3>
+<p>Változó erő munkáját egy egyenes mentén az L3-ban, a <a href="../L3/L3-mat-02-valtozasi-sebesseg-terulet.html">változási sebességről és területről szóló leckében</a> az $F$–$x$ grafikon alatti területként számoltuk; most az integrál jelével írjuk fel: $W = \int_{x_1}^{x_2}F(x)\,\dd x$ (a térbeli, görbe pálya menti munkát a <a href="../L4/L4-mech-02-munka-potencial-integral.html">következő mechanikai lecke</a> tárgyalja). Három példa:</p>
+<ul>
+  <li><strong>Rugó:</strong> a rugó $x$ megnyújtásához $F = Dx$ erő kell, a munka $W = \int_0^x D s\,\dd s = \tfrac12 Dx^2$. Ez a rugalmas energia $E_\text{r}$ ismert képlete, most egy sorban.</li>
+  <li><strong>Izoterm tágulás:</strong> az ideális gáz nyomása állandó hőmérsékleten $p = nRT/V$ (az <a href="../L2/L2-hotan-02-gaztorvenyek.html">ideális gáz állapotegyenletéből</a>, $pV = nRT$, ahol a $T$ hőmérséklet kelvinben értendő), a gáz munkája tágulásnál $W' = \int_{V_1}^{V_2}p\,\dd V = nRT\int_{V_1}^{V_2}\dfrac{\dd V}{V} = nRT\ln\dfrac{V_2}{V_1}$. Az <a href="../L3/L3-hotan-01-idealis-gaz-folyamatok.html">ideális gázok folyamatairól szóló L3-as lecke</a> ezt elemi úton, ügyes felosztással kapta; most a hiperbola alatti terület közvetlenül adja.</li>
+  <li><strong>Töltés:</strong> egy <a href="../L3/L3-elek-02-kondenzatorok-rc-kor.html">kondenzátor kisülésekor</a> az áram $I(t) = \dfrac{U_0}{R}\,\e^{-t/(RC)}$, és a teljes átfolyó töltés $Q = \int_0^\infty I\,\dd t = \dfrac{U_0}{R}\cdot RC = CU_0$, ahogy kell: a kondenzátor teljes töltése átfolyik az ellenálláson.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Határozott integrál:</strong> a Riemann-összegek határértéke, $\displaystyle\int_a^b f\,\dd x = \lim\sum f(\xi_k)\,\Delta x_k$: előjeles terület. Egysége $[f]\cdot[x]$. A középponti és a trapézos közelítés hibája $1/n^2$-tel, a bal és jobb oldalié $1/n$-nel csökken.</li>
+  <li><strong>Tulajdonságok:</strong> lineáris, az intervallum feldarabolható, $\int_b^a = -\int_a^b$, monoton. A szorzat integrálja nem az integrálok szorzata.</li>
+  <li><strong>Primitív függvény:</strong> $F' = f$; két primitív függvény csak állandóban tér el. Határozatlan integrál: $\int f\,\dd x = F + C$.</li>
+  <li><strong>Newton–Leibniz-tétel:</strong> $\displaystyle\int_a^b f\,\dd x = F(b) - F(a)$, és $\dfrac{\dd}{\dd x}\displaystyle\int_a^x f\,\dd t = f(x)$. A változási sebesség integrálja a teljes megváltozás. Feltétel: $f$ folytonos az egész intervallumon.</li>
+  <li><strong>Alapintegrálok:</strong> $\int x^n = \dfrac{x^{n+1}}{n+1}$ ($n\ne-1$), $\int\dfrac1x = \ln\abs x$, $\int\e^x = \e^x$, $\int\sin x = -\cos x$, $\int\cos x = \sin x$, $\int\dfrac{1}{1+x^2} = \operatorname{arctg} x$. Ellenőrzés mindig deriválással.</li>
+  <li><strong>Helyettesítés:</strong> $u = g(x)$, $\dd u = g'(x)\,\dd x$, a határokat is át kell írni. $\int f(kx+b)\,\dd x = F(kx+b)/k$; $\int g'/g = \ln\abs g$.</li>
+  <li><strong>Parciális integrálás:</strong> $\int f g' = fg - \int f' g$. A polinomot, a logaritmust deriváljuk.</li>
+  <li><strong>Improprius integrál:</strong> $\int_a^\infty = \lim_{b\to\infty}\int_a^b$. $\int_0^\infty x^n\e^{-x}\,\dd x = n!$.</li>
+  <li><strong>Dimenziótlanítás:</strong> $x = x_0 u$; az integrál = paraméterek hatványa × tiszta szám. Gauss-integrál: $\int_{-\infty}^\infty\e^{-ax^2}\dd x = \sqrt{\pi/a}$; $\int_{-\infty}^\infty x^2\e^{-ax^2}\dd x = \sqrt\pi/(2a^{3/2})$; $\int_0^\infty x\,\e^{-ax^2}\dd x = 1/(2a)$.</li>
+  <li><strong>Kis elemek:</strong> $\dd m = \lambda\,\dd x$, $\dd m = \rho\,\dd V$, $\dd q = I\,\dd t$, $\dd W = F\,\dd x$, $\dd t = \dd s/v$. Gyűrű: $\dd A = 2\pi r\,\dd r$; gömbhéj: $\dd V = 4\pi r^2\,\dd r$; hengerhéj: $\dd V = 2\pi r\ell\,\dd r$; gömböv: $\dd A = 2\pi R^2\sin\theta\,\dd\theta$ (a gömböv területe $2\pi Rh$). Tömegközéppont: $x_\text{tkp} = \frac1m\int x\,\dd m$.</li>
+  <li><strong>Átlag:</strong> $\overline f = \frac{1}{b-a}\int_a^b f\,\dd x$; $\overline{\sin^2} = \tfrac12$, $U_\text{eff} = \sqrt{\overline{U^2}}$. Mindig tisztázd, mi szerint átlagolsz (idő vagy hely).</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Alapintegrálok">
+  <p>Számítsd ki a következő határozott integrálokat!</p>
+  <p>(a) $\displaystyle\int_1^4\left(3\sqrt x - \frac{1}{x^2}\right)\dd x$,<br>(b) $\displaystyle\int_0^2\e^{x/2}\,\dd x$.</p>
+  <div class="check" data-answer="13.25" data-tol="0.3%" data-label="a)"></div>
+  <div class="check" data-answer="3.43656" data-tol="0.3%" data-label="b)"></div>
+  <details class="hint"><p>(a) Írd fel hatványként: $3x^{1/2} - x^{-2}$, és használd az $x^n$ integrálját. (b) Lineáris helyettesítés: $\int\e^{kx}\,\dd x = \e^{kx}/k$.</p></details>
+  <details class="solution">
+  <p>(a) Egy primitív függvény $2x^{3/2} + x^{-1}$ (deriválva: $3x^{1/2} - x^{-2}$ ✓):</p>
+  $$\begin{aligned}\Big[2x^{3/2} + \tfrac1x\Big]_1^4 &amp;= \bigl(16 + \tfrac14\bigr) - (2 + 1) \\ &amp;= 13{,}25 .\end{aligned}$$
+  <p>(b) $\displaystyle\int_0^2\e^{x/2}\,\dd x = \Big[2\e^{x/2}\Big]_0^2 = 2(\e - 1) \approx 3{,}437$.</p>
+  <p>Becslés ellenőrzésként: (b)-ben az integrandus $1$ és $\e \approx 2{,}72$ között nő, a szakasz $2$ hosszú, tehát az eredmény $2$ és $5{,}4$ között van ✓.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="1" data-title="Csapdák">
+  <p>a) Mennyi $\displaystyle\int_{-1}^{1}\frac{\dd x}{x^2}$?</p>
+  <ul class="mc">
+    <li data-why="Ez a gépies számolás eredménye: a primitív függvény a 0-ban nincs értelmezve, ezért a Newton–Leibniz-tétel itt nem alkalmazható. Pozitív függvény integrálja nem lehet negatív.">$-2$</li>
+    <li data-why="Az 1/x² páros függvény, de ettől a két fél nem lesz véges: a 0 közelében minden határon túl nő.">$2$</li>
+    <li data-why="A két oldal nem ejti ki egymást: az 1/x² mindkét oldalon pozitív.">$0$</li>
+    <li data-correct>nem véges: az integrál divergens</li>
+  </ul>
+  <p>b) Hogyan függ az $\displaystyle\int_0^\infty\e^{-a x^4}\,\dd x$ integrál az $a \gt 0$ paramétertől?</p>
+  <ul class="mc">
+    <li data-why="Ez akkor lenne, ha a kitevőben ax állna. Az ax⁴ dimenziótlanságához x skálája a^(−1/4).">$a^{-1}$-gyel arányos</li>
+    <li data-why="Ez az e^(−ax²) integráljára igaz.">$a^{-1/2}$-del arányos</li>
+    <li data-correct>$a^{-1/4}$-nel arányos</li>
+    <li data-why="Nagyobb a esetén a függvény gyorsabban cseng le, tehát az integrál csökken, nem nő.">$a^{1/4}$-nel arányos</li>
+  </ul>
+  <details class="hint"><p>a) Folytonos-e az integrandus az egész intervallumon? Nézd meg, mi történik $\int_\varepsilon^1\dd x/x^2$-tel, ha $\varepsilon\to 0$. b) Dimenziótlaníts: $x = u\cdot a^{-1/4}$.</p></details>
+  <details class="solution">
+  <p>a) $\displaystyle\int_\varepsilon^1\frac{\dd x}{x^2} = \frac1\varepsilon - 1$, ami $\varepsilon \to 0$ esetén minden határon túl nő. Már a jobb oldali fél is divergens, így az egész integrál végtelen. A $[-1/x]_{-1}^1 = -2$ számolás azért hibás, mert a Newton–Leibniz-tétel csak akkor alkalmazható, ha az integrandus az <em>egész</em> intervallumon folytonos.</p>
+  <p>b) Az $x = a^{-1/4}u$, $\dd x = a^{-1/4}\dd u$ helyettesítéssel $a x^4 = u^4$, így $\displaystyle\int_0^\infty\e^{-ax^4}\dd x = a^{-1/4}\int_0^\infty\e^{-u^4}\dd u$. A megmaradó integrál egy tiszta szám (kb. $0{,}906$), tehát az integrál $a^{-1/4}$-nel arányos.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Integrál a definícióból">
+  <p>Számítsd ki az $\displaystyle\int_0^b x^3\,\dd x$ integrált a definíció alapján, azaz Riemann-összegek határértékeként! Használd fel, hogy $1^3 + 2^3 + \dots + n^3 = \left(\dfrac{n(n+1)}{2}\right)^2$. Az eredményt $c\cdot b^4$ alakban add meg, és ellenőrizd a Newton–Leibniz-tétellel!</p>
+  <div class="check" data-answer="0.25" data-tol="0.5%" data-label="c ="></div>
+  <details class="hint"><p>$n$ egyenlő részre osztva $\Delta x = b/n$, és a jobb széleken a magasság $(kb/n)^3$. Emeld ki a $b^4/n^4$ szorzót.</p></details>
+  <details class="solution">
+  <p>A jobb oldali Riemann-összeg:</p>
+  $$\begin{aligned}S_n &amp;= \sum_{k=1}^n\left(\frac{kb}{n}\right)^3\frac bn = \frac{b^4}{n^4}\sum_{k=1}^n k^3 \\ &amp;= \frac{b^4}{n^4}\cdot\frac{n^2(n+1)^2}{4} \\ &amp;= \frac{b^4}{4}\left(1 + \frac1n\right)^2 .\end{aligned}$$
+  <p>Ha $n\to\infty$, a zárójel $1$-hez tart, így $\int_0^b x^3\,\dd x = b^4/4$, $c = 1/4$. A Newton–Leibniz-tétellel egy sor: $(x^4/4)' = x^3$, tehát $\bigl[x^4/4\bigr]_0^b = b^4/4$ ✓. Ebből látszik, mennyi munkát takarít meg a tétel: nem kell ismerni a köbszámok összegképletét.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Egyre erősebben fékező szerelvény">
+  <p>Egy $v_0 = 20\unit{m/s}$ sebességű metrószerelvény fékezni kezd. A fékrendszer a lassulást egyenletesen növeli: $a(t) = -ct$, ahol $c = 0{,}1\unit{m/s^3}$. Mennyi idő alatt áll meg, és mekkora a fékút?</p>
+  <div class="check" data-answer="20" data-tol="0.5%" data-unit="\mathrm{s}" data-label="t_\text{f} ="></div>
+  <div class="check" data-answer="266.667" data-tol="0.5%" data-unit="\mathrm{m}" data-label="s ="></div>
+  <details class="hint"><p>$v(t) = v_0 + \int_0^t a\,\dd t'$ és $x(t) = \int_0^t v\,\dd t'$. A megállás feltétele $v(t_\text{f}) = 0$.</p></details>
+  <details class="solution">
+  <p>A sebesség a gyorsulás integrálja, kezdőértékkel:</p>
+  $$v(t) = v_0 - \int_0^t c\,t'\,\dd t' = v_0 - \frac{c\,t^2}{2}.$$
+  <p>(Itt az integrálási változót $t'$-vel jelöltük, hogy ne keveredjen a felső határral.) $v = 0$, ha $t_\text{f} = \sqrt{2v_0/c} = \sqrt{400}\unit{s} = 20\unit{s}$. (A megálláskor a lassulás már $c\,t_\text{f} = 2\unit{m/s^2}$: ez erős, de még elviselhető fékezés.) A fékút:</p>
+  $$\begin{aligned}s &amp;= \int_0^{t_\text{f}}\left(v_0 - \frac{ct^2}{2}\right)\dd t = v_0 t_\text{f} - \frac{c\,t_\text{f}^3}{6} \\ &amp;= v_0 t_\text{f} - \frac{v_0 t_\text{f}}{3} = \frac23\,v_0 t_\text{f} \approx 266{,}7\unit{m}.\end{aligned}$$
+  <p>(A második lépésben $c\,t_\text{f}^2 = 2v_0$-t használtuk.) Összehasonlításképp: egyenletes lassulásnál a fékút $\tfrac12 v_0 t_\text{f}$ lenne. Itt a szerelvény az elején alig lassul, ezért az átlagsebessége nagyobb, a $v_0$ kétharmada.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="2" data-title="Helyettesítés és parciális integrálás">
+  <p>Számítsd ki!</p>
+  <p>(a) $\displaystyle\int_0^{\pi/2}\sin^3 x\,\dd x$,<br>(b) $\displaystyle\int_0^{\pi}x\sin x\,\dd x$,<br>(c) $\displaystyle\int_1^{\e}\ln x\,\dd x$.</p>
+  <div class="check" data-answer="0.666667" data-tol="0.3%" data-label="a)"></div>
+  <div class="check" data-answer="3.14159" data-tol="0.3%" data-label="b)"></div>
+  <div class="check" data-answer="1" data-tol="0.3%" data-label="c)"></div>
+  <details class="hint"><p>(a) $\sin^3 x = \sin x\,(1 - \cos^2 x)$, és $u = \cos x$. (b) Parciálisan: $f = x$, $g' = \sin x$. (c) Lásd a „Három parciális integrálás” példát.</p></details>
+  <details class="solution">
+  <p>(a) Legyen $u = \cos x$, $\dd u = -\sin x\,\dd x$. A határok: $x = 0$-nál $u = 1$, $x = \pi/2$-nél $u = 0$:</p>
+  $$\begin{aligned}&amp;\int_0^{\pi/2}(1 - \cos^2 x)\sin x\,\dd x \\ &amp;= -\int_1^0(1 - u^2)\,\dd u \\ &amp;= \int_0^1(1 - u^2)\,\dd u = \frac23 .\end{aligned}$$
+  <p>(b) $f = x$, $g = -\cos x$:</p>
+  $$\begin{aligned}&amp;\int_0^\pi x\sin x\,\dd x \\ &amp;= \Big[-x\cos x\Big]_0^\pi + \int_0^\pi\cos x\,\dd x \\ &amp;= \pi + \Big[\sin x\Big]_0^\pi = \pi .\end{aligned}$$
+  <p>(c) $\bigl[x\ln x - x\bigr]_1^{\e} = (\e - \e) - (0 - 1) = 1$.</p>
+  <p><em>Mire figyeljünk?</em> Az (a)-ban a helyettesítés megfordította a határokat ($1$-től $0$-ig); a mínuszjel és a határok cseréje kiejti egymást. A (b) eredménye szemléletes: a $\sin x$ görbe alatti terület $2$, és az $x$ súlyozás átlagosan $\pi/2$-vel szoroz (a görbe szimmetrikus az $x = \pi/2$ egyenesre).</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="3" data-title="Egyutas egyenirányítás" data-tag="klasszikus">
+  <p>Egy egyenirányító dióda a szinuszos áramnak csak a pozitív félhullámait engedi át: $I(t) = I_0\sin(\omega t)$, ha $\sin(\omega t) \ge 0$, egyébként $I = 0$. Itt $I_0 = 2\unit{A}$. Mekkora az áramerősség időbeli átlaga (ezt mutatja egy egyenáramú mérőműszer, amelynek mutatója a gyorsan váltakozó áramnak csak az időbeli átlagát tudja követni), és mekkora az effektív értéke?</p>
+  <div class="check" data-answer="0.63662" data-tol="0.5%" data-unit="\mathrm{A}" data-label="\overline I ="></div>
+  <div class="check" data-answer="1" data-tol="0.5%" data-unit="\mathrm{A}" data-label="I_\text{eff} ="></div>
+  <details class="hint"><p>Egy teljes $T$ periódusra átlagolj; az integrál csak a periódus első felében nem nulla. Az effektív érték $\sqrt{\overline{I^2}}$.</p></details>
+  <details class="solution">
+  <p>Az átfolyt töltés egy periódusban a kidolgozott példa szerint $2I_0/\omega$, és $T = 2\pi/\omega$:</p>
+  $$\begin{aligned}\overline I &amp;= \frac1T\int_0^{T/2}I_0\sin(\omega t)\,\dd t = \frac{\omega}{2\pi}\cdot\frac{2I_0}{\omega} \\ &amp;= \frac{I_0}{\pi} \approx 0{,}637\unit{A}.\end{aligned}$$
+  <p>A négyzet átlaga: a $\sin^2$ fél periódusra vett integrálja a teljes periódusra vettnek a fele, $\int_0^{T/2}\sin^2(\omega t)\,\dd t = T/4$. Ezért</p>
+  $$\overline{I^2} = \frac{I_0^2}{T}\cdot\frac T4 = \frac{I_0^2}{4},\qquad I_\text{eff} = \frac{I_0}{2} = 1\unit{A}.$$
+  <p><em>Tanulság:</em> az effektív érték nem az átlag. Itt az arányuk $\pi/2 \approx 1{,}57$. A teljes hullámnál $I_0/\sqrt2$ volt az effektív érték; a hő a felére csökkent (a fél periódusban nincs áram), ezért az effektív érték $\sqrt2$-ed részére: $\frac{I_0}{\sqrt2}\cdot\frac{1}{\sqrt2} = \frac{I_0}{2}$ ✓.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="3" data-title="Kúp és félgömb tömegközéppontja" data-tag="klasszikus">
+  <p>a) Egy $h$ magas, homogén tömör forgáskúp tömegközéppontja milyen $d$ távolságra van az alaplaptól? Az eredményt $h$ többszöröseként add meg! b) Egy $R$ sugarú homogén tömör félgömbé milyen messze van a sík laptól ($R$ többszöröseként)?</p>
+  <div class="check" data-answer="0.25" data-tol="0.5%" data-label="a)\ d/h ="></div>
+  <div class="check" data-answer="0.375" data-tol="0.5%" data-label="b)\ z_\text{tkp}/R ="></div>
+  <details class="hint"><p>Vágd a testeket a tengelyre merőleges, $\dd y$ vastag korongokra. A korong térfogata $\pi r(y)^2\,\dd y$. A kúpnál a csúcstól mért $y$ távolságban $r(y) = r_0\,y/h$ (hasonlóság), a félgömbnél a sík laptól $z$ magasságban $r(z)^2 = R^2 - z^2$.</p></details>
+  <details class="solution">
+  <p>a) A csúcstól mért $y$ távolságban a korong tömege $\dd m = \rho\pi r_0^2\,(y/h)^2\,\dd y$. Az állandók kiesnek a hányadosból:</p>
+  $$y_\text{tkp} = \frac{\int_0^h y\cdot y^2\,\dd y}{\int_0^h y^2\,\dd y} = \frac{h^4/4}{h^3/3} = \frac34\,h$$
+  <p>a csúcstól, tehát az alaplaptól $d = h - y_\text{tkp} = h/4$ (a mezőbe $d/h = 0{,}25$ kerül).</p>
+  <p>b) A sík laptól $z$ magasságban $\dd m = \rho\pi(R^2 - z^2)\,\dd z$:</p>
+  $$\begin{aligned}z_\text{tkp} &amp;= \frac{\int_0^R z\,(R^2 - z^2)\,\dd z}{\int_0^R(R^2 - z^2)\,\dd z} \\ &amp;= \frac{R^4/2 - R^4/4}{R^3 - R^3/3} = \frac38\,R .\end{aligned}$$
+  <p><em>Miért jó ez az elem?</em> A korongon belül minden pont ugyanabban a magasságban van, ezért a korong tömege egyetlen $y$ (vagy $z$) értékhez rendelhető. Ellenőrzés: a nevezőben a kúp, illetve a félgömb térfogata jelenik meg ($\pi r_0^2 h/3$ és $2\pi R^3/3$), ahogy kell. A tömegközéppont mindkét testnél a vastagabb rész felé tolódik a középhez képest.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="3" data-title="Sűrű magú bolygó">
+  <p>Egy $R$ sugarú bolygó sűrűsége a középponttól mért $r$ távolságban $\rho(r) = \rho_0\left(1 - \dfrac{r^2}{R^2}\right)$. a) Hányszorosa az átlagos sűrűség $\rho_0$-nak? b) A bolygó tömegének hányadrésze van az $R/2$ sugarú belső gömbben?</p>
+  <div class="check" data-answer="0.4" data-tol="0.5%" data-label="a)\ \overline\rho/\rho_0 ="></div>
+  <div class="check" data-answer="0.265625" data-tol="0.5%" data-label="b)"></div>
+  <details class="hint"><p>Héjelem: $\dd m = \rho(r)\,4\pi r^2\,\dd r$. Dimenziótlaníts: $r = Ru$.</p></details>
+  <details class="solution">
+  <p>Az $r = Ru$ helyettesítéssel a $0$ és $r_1 = Ru_1$ közötti tömeg</p>
+  $$\begin{aligned}M(u_1) &amp;= 4\pi\rho_0 R^3\int_0^{u_1}(u^2 - u^4)\,\dd u \\ &amp;= 4\pi\rho_0R^3\left(\frac{u_1^3}{3} - \frac{u_1^5}{5}\right).\end{aligned}$$
+  <p>a) A teljes tömeg ($u_1 = 1$):</p>
+  $$\begin{aligned}M &amp;= 4\pi\rho_0R^3\cdot\frac{2}{15} = \frac{8\pi}{15}\rho_0R^3, \\ \overline\rho &amp;= \frac{M}{4\pi R^3/3} = \frac25\,\rho_0 = 0{,}4\,\rho_0 .\end{aligned}$$
+  <p>b) $u_1 = 1/2$ esetén a zárójel értéke és a keresett hányad:</p>
+  $$\begin{aligned}\frac{1}{24} - \frac{1}{160} &amp;= \frac{17}{480}, \\ \frac{17/480}{2/15} &amp;= \frac{17}{64} \approx 0{,}266 .\end{aligned}$$
+  <p>A belső gömb a térfogatnak csak $1/8$-a, mégis a tömeg $27\%$-a van benne. A dimenziótlanítás előnye, hogy a b) kérdéshez nem kellett újra integrálni: ugyanaz a függvény, más felső határral.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="13" data-difficulty="3" data-title="Víz a csőben">
+  <p>Egy $R$ sugarú, egyenes csőben a víz lassan, rétegesen áramlik: a cső tengelyétől mért $r$ távolságban a sebessége $v(r) = v_\text{max}\left(1 - \dfrac{r^2}{R^2}\right)$ (a falnál a víz áll, a tengelyen a leggyorsabb). a) A <a href="../L3/L3-mech-08-aramlasok.html">térfogatáram</a> (az egy keresztmetszeten egységnyi idő alatt átáramló térfogat) $q_V = \pi R^2\,\overline v$ alakban írható. Mekkora $\overline v/v_\text{max}$? b) Egy $\ell$ hosszú csőszakaszban levő víz mozgási energiája hányszorosa annak, amekkora akkor lenne, ha az egész víz egyformán $\overline v$ sebességgel mozogna?</p>
+  <div class="check" data-answer="0.5" data-tol="0.5%" data-label="a)\ \overline v/v_\text{max} ="></div>
+  <div class="check" data-answer="1.33333" data-tol="0.5%" data-label="b)"></div>
+  <details class="hint"><p>a) Gyűrűelem: az $r$ és $r + \dd r$ közötti gyűrűn $\dd q_V = v(r)\cdot 2\pi r\,\dd r$ térfogat áramlik át egységnyi idő alatt. b) Hengerhéj: $\dd m = \rho\cdot 2\pi r\ell\,\dd r$, a mozgási energiája $\tfrac12 v(r)^2\,\dd m$. Mindkettőt dimenziótlanítsd: $r = Ru$.</p></details>
+  <details class="solution">
+  <p>a) A sebesség csak $r$-től függ, ezért egy vékony gyűrűn állandó:</p>
+  $$\begin{aligned}q_V &amp;= \int_0^R v_\text{max}\left(1 - \frac{r^2}{R^2}\right)2\pi r\,\dd r \\ &amp;= 2\pi R^2 v_\text{max}\int_0^1\bigl(u - u^3\bigr)\,\dd u \\ &amp;= 2\pi R^2 v_\text{max}\left(\frac12 - \frac14\right) = \frac{\pi R^2 v_\text{max}}{2} .\end{aligned}$$
+  <p>Tehát $\overline v = v_\text{max}/2$.</p>
+  <p>b) A $\dd r$ vastag hengerhéjban levő víz tömege $\dd m = \rho\,2\pi r\ell\,\dd r$, és ezen belül minden részecske ugyanakkora sebességgel mozog:</p>
+  $$\begin{aligned}E_\text{m} &amp;= \int_0^R\frac12\,v(r)^2\,\rho\,2\pi r\ell\,\dd r \\ &amp;= \pi\rho\ell R^2 v_\text{max}^2\int_0^1\bigl(1 - u^2\bigr)^2 u\,\dd u .\end{aligned}$$
+  <p>A megmaradó integrált a $w = u^2$, $\dd w = 2u\,\dd u$ helyettesítéssel kapjuk: $\tfrac12\int_0^1(1 - w)^2\,\dd w = \tfrac16$. Így $E_\text{m} = \pi\rho\ell R^2 v_\text{max}^2/6$. Ha minden víz $\overline v = v_\text{max}/2$ sebességgel mozogna, a mozgási energia</p>
+  $$E_0 = \frac12\,\rho\pi R^2\ell\,\overline v^{\,2} = \frac{\pi\rho\ell R^2 v_\text{max}^2}{8},$$
+  <p>és az arány $E_\text{m}/E_0 = 8/6 = 4/3 \approx 1{,}33$.</p>
+  <p><em>Mire figyeljünk?</em> A mozgási energiához a sebesség <em>négyzetének</em> átlaga kell, és az nagyobb, mint az átlag négyzete: itt (a keresztmetszet szerint átlagolva) $\overline{v^2} = v_\text{max}^2/3$, míg $\overline v^{\,2} = v_\text{max}^2/4$. <em>Miért jó ez az elem?</em> A gyűrű, illetve a hengerhéj az a legnagyobb darab, amelyen belül a sebesség állandó; a térfogatáramhoz a keresztmetszet gyűrűi, a tömeghez és az energiához a térfogat héjai kellenek.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="3" data-title="Mekkora részt lát a Földből az űrállomás?" data-tag="klasszikus">
+  <p>a) A Nemzetközi Űrállomás kb. $h = 400\unit{km}$ magasan kering. A Föld felszínének hány százaléka látszik egyszerre az állomásról? ($R = 6371\unit{km}$.) b) Milyen magasról látszana a felszín negyede?</p>
+  <div class="check" data-answer="2.9538" data-tol="0.5%" data-unit="\%" data-label="a)"></div>
+  <div class="check" data-answer="6371" data-tol="0.5%" data-unit="\mathrm{km}" data-label="b)\ h ="></div>
+  <details class="hint"><p>A látóhatárig húzott látósugár érinti a gömböt, tehát merőleges a sugárra. Ebből a látható gömbsüveg $\theta$ félnyílásszögére $\cos\theta = R/(R + h)$. A süveg területe Arkhimédész tétele szerint $2\pi R\cdot(\text{magasság})$.</p></details>
+  <details class="solution">
+  <p>A látható rész egy gömbsüveg, amelynek határán a látósugár érinti a Földet. Az érintési pontba húzott sugár merőleges a látósugárra, így a derékszögű háromszögből $\cos\theta = \dfrac{R}{R+h}$. A süveg magassága</p>
+  $$h_\text{s} = R(1 - \cos\theta) = \frac{R\,h}{R + h},$$
+  <p>a területe $2\pi R\,h_\text{s}$, a teljes felszín $4\pi R^2$, tehát a hányad</p>
+  $$\frac{h_\text{s}}{2R} = \frac{h}{2(R + h)} = \frac{400}{2\cdot 6771} \approx 2{,}95\% .$$
+  <p>b) $\dfrac{h}{2(R+h)} = \dfrac14$-ből $h = R = 6371\unit{km}$. Végtelen messziről is csak a felszín fele látszik (a hányad $h\to\infty$ esetén $1/2$-hez tart).</p>
+  <p><em>Miért jó ez az ötlet?</em> A gömbövre vonatkozó $2\pi Rh$ képlet után nem kell újra integrálni; a feladat geometriai része a süveg magasságának meghatározása.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="4" data-title="A mérési hibák eloszlása">
+  <p>Ha egy mennyiséget nagyon sokszor megmérünk, és a hibát sok kis, független hatás okozza, a mért értékek valódi értéktől való $x$ eltérése jó közelítéssel a <em>normális eloszlást</em> követi: a mérések $\rho(x)\,\dd x$ hányada esik az $[x;\, x + \dd x]$ sávba, ahol $\rho(x) = C\,\e^{-x^2/(2\sigma^2)}$. A $C$ állandót az határozza meg, hogy az összes mérés hányada $1$: $\int_{-\infty}^\infty\rho\,\dd x = 1$. a) Mekkora $C\sigma$? b) Mutasd meg, hogy az eltérés négyzetének átlaga $\overline{x^2} = \int x^2\rho\,\dd x = \sigma^2$ (ez a $\sigma$ <em>szórás</em> jelentése); add meg $\overline{x^2}/\sigma^2$-et! c) Mekkora az eltérés nagyságának átlaga, $\overline{\abs x}$, $\sigma$ egységében?</p>
+  <div class="check" data-answer="0.398942" data-tol="0.5%" data-label="a)\ C\sigma ="></div>
+  <div class="check" data-answer="1" data-tol="0.5%" data-label="b)\ \overline{x^2}/\sigma^2 ="></div>
+  <div class="check" data-answer="0.797885" data-tol="0.5%" data-label="c)\ \overline{\abs x}/\sigma ="></div>
+  <details class="hint"><p>A nevezetes integrálok táblázatában $a = 1/(2\sigma^2)$. A c)-ben a páros függvény miatt $\int_{-\infty}^\infty\abs x\,\e^{-ax^2}\dd x = 2\int_0^\infty x\,\e^{-ax^2}\dd x$.</p></details>
+  <details class="solution">
+  <p>Legyen $a = 1/(2\sigma^2)$.</p>
+  <p>a) $1 = C\sqrt{\pi/a} = C\sigma\sqrt{2\pi}$, tehát $C = \dfrac{1}{\sigma\sqrt{2\pi}}$, $C\sigma = 1/\sqrt{2\pi} \approx 0{,}399$.</p>
+  <p>b) A második momentum képletével:</p>
+  $$\begin{aligned}\overline{x^2} &amp;= C\cdot\frac{\sqrt\pi}{2a^{3/2}} = C\cdot\frac{1}{2a}\sqrt{\frac\pi a} \\ &amp;= \frac{1}{2a}\cdot C\sqrt{\frac\pi a} = \frac{1}{2a} = \sigma^2 .\end{aligned}$$
+  <p>(A $C\sqrt{\pi/a}$ éppen a normálási feltétel, $1$.)</p>
+  <p>c) $\overline{\abs x} = 2C\displaystyle\int_0^\infty x\,\e^{-ax^2}\dd x = \frac{2C}{2a} = 2\sigma^2 C = \sigma\sqrt{\frac2\pi} \approx 0{,}798\,\sigma$.</p>
+  <p><em>Mire figyeljünk?</em> A $\overline{\abs x}$ és a $\sqrt{\overline{x^2}} = \sigma$ nem ugyanaz: a nagy eltérések a négyzetes átlagban jobban számítanak. A dimenziótlanítás ellenőrzést is ad: mindhárom eredmény $\sigma$ megfelelő hatványa szorozva egy tiszta számmal.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="4" data-title="A kisülő kondenzátor hője" data-tag="klasszikus">
+  <p>Egy $C = 100\unit{\mu F}$ kapacitású, $U_0 = 12\unit{V}$-ra feltöltött kondenzátort egy $R$ ellenálláson át kisütünk. a) Mennyi hő fejlődik az ellenálláson a teljes kisülés alatt? (Számold ki integrállal, és hasonlítsd össze a kondenzátor energiájával!) b) Mennyi hő fejlődik az első $\tau = RC$ idő alatt?</p>
+  <div class="check" data-answer="7.2" data-tol="0.5%" data-unit="\mathrm{mJ}" data-label="a)\ Q_\text{h} ="></div>
+  <div class="check" data-answer="6.22559" data-tol="0.5%" data-unit="\mathrm{mJ}" data-label="b)\ Q_\text{h} ="></div>
+  <details class="hint"><p>A pillanatnyi hőteljesítmény $P = I^2R$, az áram $I(t) = \dfrac{U_0}{R}\,\e^{-t/(RC)}$. A $\dd t$ idő alatti hő $\dd Q_\text{h} = I^2R\,\dd t$. Figyelj: $I^2$-ben a kitevő $-2t/(RC)$.</p></details>
+  <details class="solution">
+  <p>a) $P(t) = I^2R = \dfrac{U_0^2}{R}\,\e^{-2t/(RC)}$. A lineáris helyettesítés szerint $\int\e^{-2t/(RC)}\dd t = -\frac{RC}{2}\e^{-2t/(RC)}$, így</p>
+  $$\begin{aligned}Q_\text{h} &amp;= \frac{U_0^2}{R}\int_0^\infty\e^{-2t/(RC)}\,\dd t \\ &amp;= \frac{U_0^2}{R}\cdot\frac{RC}{2} = \frac12 CU_0^2 .\end{aligned}$$
+  <p>Számokkal $\tfrac12\cdot 10^{-4}\cdot 144\unit{J} = 7{,}2\unit{mJ}$. Ez pontosan a kondenzátor $E_C = \tfrac12 CU_0^2$ energiája, és <em>nem függ $R$-től</em>: nagy ellenállásnál kisebb az áram, de tovább tart a kisülés.</p>
+  <p>b) A felső határ $\tau$, és $\e^{-2\tau/(RC)} = \e^{-2}$:</p>
+  $$\begin{aligned}Q_\text{h}(\tau) &amp;= \frac12CU_0^2\bigl(1 - \e^{-2}\bigr) \\ &amp;\approx 7{,}2\cdot 0{,}865\unit{mJ} \approx 6{,}23\unit{mJ}.\end{aligned}$$
+  <p>Az első időállandó alatt az energia $86{,}5\%$-a hővé válik, bár a töltésnek csak $63\%$-a folyik át: a kondenzátor energiája a feszültség négyzetével arányos ($E_C \sim U^2 \sim \e^{-2t/\tau}$), ezért kétszer olyan gyorsan cseng le, mint a töltés ($\sim\e^{-t/\tau}$).</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="5" data-title="Ha a Föld megállna a pályáján" data-tag="klasszikus">
+  <p>Képzeljük el, hogy a Föld egy pillanat alatt megáll a Nap körüli (körnek tekintett) pályáján, és onnan nyugalomból a Nap felé zuhan. Mennyi idő alatt érne a Nap középpontjáig (a Napot pontszerűnek tekintve)? Az eredményt napokban add meg; a keringési idő $T = 365{,}25$ nap.</p>
+  <div class="check" data-answer="64.568" data-tol="0.5%" data-unit="\text{nap}" data-label="t ="></div>
+  <details class="hint"><p>Az energiamegmaradásból $v(r)$ kifejezhető; az idő $t = \int\dd r/\abs v$. Dimenziótlaníts $u = r/R$-rel, majd helyettesíts visszafelé (lásd a „Helyettesítés visszafelé” részt): $u = \sin^2\varphi$. A $T$-t Kepler III. törvényéből (körpálya) fejezd ki: $T = 2\pi\sqrt{R^3/(\gamma M)}$.</p></details>
+  <details class="solution">
+  <p>A <a href="../L3/L3-csill-01-gravitacios-energia-palyak.html">gravitációs energia</a> megmaradása (egységnyi tömegre, $R$ a kezdeti távolság, $M$ a Nap tömege):</p>
+  $$\frac{v^2}{2} - \frac{\gamma M}{r} = -\frac{\gamma M}{R},$$
+  $$v = \sqrt{2\gamma M\,\frac{R - r}{rR}} .$$
+  <p>A $\dd r$ úton eltöltött idő $\dd t = \dd r/v$, így</p>
+  $$t = \int_0^R\frac{\dd r}{v} = \sqrt{\frac{R}{2\gamma M}}\int_0^R\sqrt{\frac{r}{R - r}}\,\dd r .$$
+  <p>Dimenziótlanítás, $r = Ru$:</p>
+  $$t = \sqrt{\frac{R^3}{2\gamma M}}\int_0^1\sqrt{\frac{u}{1 - u}}\,\dd u .$$
+  <p>A tiszta szám kiszámításához helyettesítsünk visszafelé: $u = \sin^2\varphi$, ahol $\varphi$ $0$-tól $\pi/2$-ig fut (itt a $\sin^2\varphi$ monoton nő, $0$-tól $1$-ig). Ekkor $\dd u = 2\sin\varphi\cos\varphi\,\dd\varphi$ és $\sqrt{u/(1-u)} = \sin\varphi/\cos\varphi$. <em>Miért jó ez az ötlet?</em> Az $1 - \sin^2\varphi = \cos^2\varphi$ azonosság eltünteti a gyököt, és a $\cos\varphi$ a nevezőben kiesik a $\dd u$-ban álló $\cos\varphi$-vel:</p>
+  $$\int_0^1\sqrt{\frac{u}{1-u}}\,\dd u = \int_0^{\pi/2}2\sin^2\varphi\,\dd\varphi = \frac\pi2 .$$
+  <p>(A $\sin^2$ negyed periódusra vett integrálja a teljes periódusra vett $\pi$ negyede.) Tehát $t = \dfrac{\pi}{2}\sqrt{\dfrac{R^3}{2\gamma M}}$, és $T = 2\pi\sqrt{R^3/(\gamma M)}$ felhasználásával</p>
+  $$t = \frac{T}{4\sqrt2} = \frac{365{,}25}{5{,}657}\unit{nap} \approx 64{,}6\unit{nap}.$$
+  <p><em>Mire figyeljünk?</em> Az integrandus $r = R$-nél végtelenhez tart (indulóban $v = 0$), mégis véges az integrál: improprius integrál. <em>Ellenőrzés Keplerrel:</em> a zuhanás egy végtelenül elnyúlt ellipszispálya fele, amelynek fél nagytengelye $R/2$. Kepler III. törvénye szerint ennek keringési ideje $T\cdot(1/2)^{3/2}$, a fele pedig $T/(2\cdot 2^{3/2}) = T/(4\sqrt2)$ ✓.</p>
+  </details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

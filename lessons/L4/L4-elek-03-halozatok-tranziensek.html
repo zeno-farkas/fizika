@@ -1,0 +1,947 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hálózatok versenyszinten és átmeneti jelenségek</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+const HT = {
+  // legfeljebb d tizedesre kerekített szám TeX-ben, záró nullák nélkül
+  h(v, d = 2) { const k = Math.pow(10, d); return Fig.hu(Math.round(v * k) / k); },
+  // végtelen létra eredője R_1 = 1 egységben, q = R_2/R_1
+  rx(q) { return 0.5 + Math.sqrt(0.25 + q); }
+};
+</script>
+</head>
+<body data-lesson="L4-elek-03-halozatok-tranziensek">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>Egy versenyfeladat hálózata gyakran nem bontható soros és párhuzamos részekre: végtelen létra, végtelen rács, kiegyenlítetlen híd, több telep és áramgenerátor vegyesen. Az <a href="../L3/L3-elek-03-halozatok-meromuszerek.html">összetett hálózatokról szóló L3-as leckében</a> két eszközt kaptunk ezekhez: a hurokáramokat és a szimmetriát. Most négy újabb eszközt veszünk sorra:</p>
+<ul>
+  <li><strong>önhasonlóság</strong>: a végtelen létrából egy fokot levágva ugyanazt a létrát kapjuk – ebből egyetlen egyenlet adja az eredőt;</li>
+  <li><strong>szuperpozíció</strong>: a hálózat egyenletei lineárisak, ezért a források hatása összeadódik – ezzel a végtelen rács is kiszámolható;</li>
+  <li><strong>csomóponti potenciálok</strong> és <strong>csillag–delta átalakítás</strong>: rendszeres módszer bármely hálózatra;</li>
+  <li><strong>Thévenin- és Norton-tétel</strong>: bármilyen bonyolult lineáris hálózat két kivezetés felől nézve egyetlen teleppel helyettesíthető.</li>
+</ul>
+<p>A lecke második felében a kapcsolás pillanata utáni <strong>átmeneti jelenségeket</strong> vizsgáljuk. Az <a href="L4-mat-03-elsorendu-differencialegyenletek.html">elsőrendű differenciálegyenletekről</a> szóló leckében egy ellenállás és egy kondenzátor (vagy tekercs) soros körére már felírtuk és megoldottuk az egyenletet. Itt megmutatjuk, hogyan kezelhető ugyanígy egy egész hálózat, ha egyetlen kondenzátor vagy tekercs van benne, és mit mond a folyamatról az energiamérleg. Végül megfejtjük, miért vész el energia két kondenzátor összekapcsolásakor akkor is, ha a vezetékek ellenállása elhanyagolható.</p>
+<div class="box note" data-title="Jelölések">
+  <p>Ideális feszültségforrás: $\varepsilon$ elektromotoros erő (mint az L3-as hálózatleckében), az átmeneti jelenségeknél a telep feszültsége $U_0$ (mint az L3-as kondenzátorleckében). Ideális áramgenerátor árama $I_0$. Ágáram $I$, hurokáram $J$, csomóponti potenciál $\varphi$. Thévenin–Norton: üresjárási feszültség $U_\text{ü}$, rövidzárási áram $I_\text{rz}$, belső (helyettesítő) ellenállás $R_\text{b}$. Energia: a kondenzátoré $E_C$ (az L3-as kondenzátorleckében $E_\text{el}$), a tekercsé $E_L$, a fejlődő Joule-hő $Q_\text{J}$; időállandó $\tau$.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Végtelen létra: önhasonlóság</h2>
+<p>Az <a href="../L2/L2-elek-04-egyenaramu-halozatok.html#f14">L2-es versenyfeladatban</a> egy csupa $R$-ből álló végtelen létra eredőjét kerestük. Most általánosítunk: a létra minden fokán egy $R_1$ soros és egy $R_2$ keresztirányú ellenállás van (1. ábra).</p>
+
+<figure class="fig" id="f-letra"><figcaption>1. ábra. Végtelen létra: minden fokon egy soros $R_1$ és egy keresztirányú $R_2$. Az első fok után következő rész (szaggatott keret) ugyanaz a végtelen létra, tehát ugyanakkora, $R_x$ az eredője.</figcaption></figure>
+<script>
+Fig.make('#f-letra', { x: [-1.0, 12.4], y: [0.1, 5.2], width: 560, alt: 'Végtelen ellenálláslétra; az első fok utáni rész szaggatott keretben, eredője ugyanaz' }, f => {
+  const yt = 3.5, yb = 0.9, L = 2.8;
+  f.point([0, yt], { r: 3.5, hollow: true, label: 'A', at: 'w' });
+  f.point([0, yb], { r: 3.5, hollow: true, label: 'B', at: 'w' });
+  for (let k = 0; k < 3; k++) {
+    f.resistor([k * L, yt], [(k + 1) * L, yt], { label: 'R_1', labelAt: 'n', labelOffset: 15 });
+    f.resistor([(k + 1) * L, yt], [(k + 1) * L, yb], { label: 'R_2', labelAt: k ? 'e' : 'w', labelOffset: 15 });
+    f.node([(k + 1) * L, yt]); f.node([(k + 1) * L, yb]);
+  }
+  f.wire([[0, yb], [3 * L, yb]]);
+  f.wire([[3 * L, yt], [9.7, yt]], { dash: '4 3' }); f.wire([[3 * L, yb], [9.7, yb]], { dash: '4 3' });
+  f.text([10.3, 2.2], '\\cdots', { anchor: 'c', size: 22 });
+  f.rect([3.25, 0.35], 7.75, 4.05, { dash: '6 4', color: 'blue', width: 1.6 });
+  f.text([7.1, 4.4], '\\text{ugyanaz a végtelen létra: } R_x', { anchor: 'n', color: 'blue', size: 15 });
+});
+</script>
+
+<h3>Az önhasonló egyenlet</h3>
+<p>Ha az első fokot (egy $R_1$ és egy $R_2$) levágjuk, a maradék rész ugyanaz a végtelen létra, tehát az eredője is ugyanaz az $R_x$. Ez a maradék az első $R_2$-vel párhuzamosan, a párhuzamos rész pedig az első $R_1$-gyel sorosan kapcsolódik:</p>
+$$R_x = R_1 + \frac{R_2 R_x}{R_2 + R_x}.$$
+<p>A nevezővel szorozva és rendezve másodfokú egyenletet kapunk:</p>
+$$\begin{aligned} R_x^2 - R_1 R_x - R_1 R_2 &= 0,\\ R_x &= \frac{R_1}{2} + \sqrt{\frac{R_1^2}{4} + R_1 R_2}. \end{aligned}$$
+<p>A másik gyök negatív – ellenállásokból álló hálózat eredője nem lehet az, ezért elvetjük. Ellenőrizzük a határeseteket! Ha $R_2 \to \infty$ (nincsenek keresztágak), $R_x \to \infty$: végtelen sok soros $R_1$. Ha $R_2 \to 0$ (a keresztágak rövidzárak), $R_x \to R_1$: csak az első soros ellenálláson át jut az áram a $B$-be. $R_1 = R_2 = R$ esetén visszakapjuk az L2-es eredményt: $R_x = \frac{1 + \sqrt 5}{2}R \approx 1{,}618\,R$.</p>
+
+<h3>Jogos-e? Véges létrák sorozata</h3>
+<p>Az egyenlet felírásakor hallgatólagosan feltettük, hogy a végtelen létrának <em>van</em> meghatározott eredője. Ezt úgy ellenőrizhetjük, hogy egyre hosszabb véges létrákat nézünk. Legyen $R_n$ az $n$ fokú létra eredője; egy fokkal hosszabb létrát úgy kapunk, hogy elé teszünk egy újabb fokot:</p>
+$$R_{n} = R_1 + \frac{R_2 R_{n-1}}{R_2 + R_{n-1}}.$$
+<p>A létra végét kétféleképpen zárhatjuk le: nyitva hagyjuk (az utolsó $R_2$ után semmi), vagy rövidre zárjuk az utolsó $R_2$-t. Az előbbi az igazinál nagyobb, az utóbbi kisebb ellenállást ad, hiszen a végtelen létra „farka” valahol a szakadás és a rövidzár között van. A 2. ábra mutatja, hogy a két sorozat két oldalról, nagyon gyorsan ugyanahhoz az $R_x$-hez tart.</p>
+
+<figure class="fig" id="f-konv" data-states='[{"q":0.25},{"q":4}]'><figcaption>2. ábra. Az $n$ fokú létra eredője $R_1$ egységében. Piros: nyitott végű létra (felülről közelít), kék: rövidre zárt végű (alulról közelít); a szaggatott vonal a végtelen létra $R_x$-e. Állítsd az $R_2/R_1$ arányt!</figcaption></figure>
+<script>
+Fig.make('#f-konv', { x: [-1.0, 9.6], y: [-0.8, 6.2], width: 520, alt: 'A véges létrák eredője két oldalról közelít a végtelen létra eredőjéhez',
+  params: { q: { min: 0.25, max: 4, step: 0.25, value: 1, label: 'R_2/R_1', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const q = p.q, Rx = HT.rx(q), step = R => 1 + q * R / (q + R);
+  f.axes({ xrange: [0, 8.8], yrange: [0, 5.7], xticks: 1, yticks: 1, xlabel: 'n', ylabel: 'R_n/R_1' });
+  f.line([0, Rx], [8.6, Rx], { color: 'green', dash: '6 4', width: 1.6 });
+  f.text([8.6, Rx], 'R_x', { anchor: 'e', color: 'green' });
+  const up = [], lo = [];
+  let a = 1 + q, b = 1;
+  for (let n = 1; n <= 8; n++) { up.push([n, a]); lo.push([n, b]); a = step(a); b = step(b); }
+  f.polyline(up, { color: 'red', width: 1.2 }); f.polyline(lo, { color: 'blue', width: 1.2 });
+  up.forEach(P => f.point(P, { r: 3.2, color: 'red' })); lo.forEach(P => f.point(P, { r: 3.2, color: 'blue' }));
+  f.text(up[0], '\\text{nyitott}', { anchor: 'n', offset: 7, color: 'red', size: 13 });
+  f.text(lo[0], '\\text{rövidzárt}', { anchor: 's', offset: 7, color: 'blue', size: 13 });
+  const k = (Rx - 1) / Rx;
+  f.text([8.6, 5.55], 'R_x/R_1 = ' + Fig.hu(Rx, 3), { anchor: 'w', size: 14, color: 'green' });
+  f.text([8.6, 4.9], 'k = ' + Fig.hu(k, 3) + ',\\ \\ k^2 = ' + Fig.hu(k * k, 3), { anchor: 'w', size: 14 });
+});
+</script>
+
+<p>Miért ilyen gyors a közelítés? Legyen $f(R) = R_1 + R_2R/(R_2 + R)$ a „fok elé tevés” függvénye; ennek $R_x$ a fixpontja: $f(R_x) = R_x$. Ha $R_{n-1}$ kicsit eltér $R_x$-től, akkor $R_n - R_x \approx f'(R_x)\,(R_{n-1} - R_x)$ – ez a <a href="L4-mat-01-derivalt.html">derivált</a> szerinti lineáris közelítés. A hányados deriváltja:</p>
+$$\begin{aligned} f'(R) &= \frac{R_2^2}{(R_2 + R)^2},\\ f'(R_x) &= \left(\frac{R_2}{R_2 + R_x}\right)^2 = k^2, \end{aligned}$$
+<p>ahol a $k$ betűnek mindjárt fizikai jelentést adunk. Az eltérés tehát fokonként $k^2$-szeresére csökken: mértani sorozat szerint. $R_1 = R_2$ esetén $k^2 \approx 0{,}146$, így már az ötfokú nyitott létra eredője is csak kb. $0{,}01\%$-kal tér el $R_x$-től – egy ötfokú létra gyakorlatilag végtelen.</p>
+
+<h3>Feszültség fokról fokra</h3>
+<p>Kapcsoljunk $U_1$ feszültséget az $A$ és $B$ pont közé. Az első $R_1$ után a hálózat többi része $R_2 \parallel R_x$, ami a fixpont-egyenlet szerint éppen $R_x - R_1$. A feszültségosztó szabálya szerint a következő fok bemenetére</p>
+$$\frac{U_2}{U_1} = \frac{R_x - R_1}{R_x} = k$$
+<p>jut, és mivel onnan nézve is ugyanaz a végtelen létra látszik, minden fok ugyanannyiszorosára csökkenti a feszültséget: $U_n = U_1 k^{\,n-1}$, <a href="../L3/L3-mat-03-exponencialis-logaritmus.html">mértani sorozat</a>. (Az $R_x - R_1 = R_2R_x/(R_2 + R_x)$ alakból $k = R_2/(R_2 + R_x)$ is adódik; ezt használtuk fent.) $R_1 = R_2$ esetén $k = 1 - 1/1{,}618 \approx 0{,}382$: minden fok kb. $2{,}6$-od részére osztja a feszültséget. Az ilyen létra az elektronikában osztóként (csillapítótagként) is használatos.</p>
+<p>Egy hasznos következmény: ha egy <em>véges</em> létrát a végén pontosan $R_x$-szel (illetve a megfelelő lezáró ellenállással) zárunk le, a bemeneti ellenállása fokszámtól függetlenül $R_x$ lesz – a lezárás „elhiteti” a létrával, hogy végtelen. Erről szól <a href="#f2">a 2. kulcsú gyakorló feladat</a>.</p>
+
+<div class="box method" data-title="Végtelen hálózat önhasonlósággal">
+  <ol>
+    <li>Keress a hálózatban olyan részt, amely ugyanolyan, mint az egész (vagy annak arányosan felnagyított, kicsinyített mása – lásd a <a href="#f11">11. kulcsú feladatot</a>, a geometriai létrát).</li>
+    <li>Írd fel az egész eredőjét a rész eredőjével kifejezve: ugyanaz az ismeretlen áll mindkét oldalon.</li>
+    <li>Oldd meg az egyenletet, és válaszd a fizikailag értelmes (pozitív) gyököt.</li>
+    <li>Ellenőrizz határesetekkel ($R \to 0$, $R \to \infty$), és ha kétséges, véges lánccal (nyitott és rövidre zárt vég).</li>
+  </ol>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Végtelen rács: a szuperpozíció trükkje</h2>
+
+<h3>A szuperpozíció elve</h3>
+<p>Ellenállásokból és ideális forrásokból álló hálózatban a Kirchhoff-egyenletek <strong>lineárisak</strong>: minden tagjuk vagy egy áram és egy ellenállás szorzata, vagy egy forrás adata ($\varepsilon$, $I_0$). Ha egy áramrendszer megoldja a hálózatot az egyik forráskészlettel, egy másik áramrendszer egy másik forráskészlettel, akkor a kettő összege megoldja a hálózatot a két forráskészlet összegével – az egyenletek összeadhatók. (Ugyanez a gondolat, mint az elektromos mezők szuperpozíciója.)</p>
+<div class="box law" data-title="A szuperpozíció elve lineáris hálózatban">
+  <p>Bármely ág árama és bármely két pont közötti feszültség az egyes források által <em>külön-külön</em> keltett áramok, illetve feszültségek összege. Egy forrás „kikapcsolása”: az ideális feszültségforrás helyére rövidzár ($\varepsilon = 0$), az ideális áramgenerátor helyére szakadás ($I_0 = 0$) kerül.</p>
+</div>
+
+<h3>Két szomszédos rácspont</h3>
+<p>Egy végtelen négyzetrács minden éle $R$ ellenállású. Mekkora az eredő ellenállás két szomszédos rácspont, $A$ és $B$ között? A rács minden irányban végtelen, soros vagy párhuzamos részeket hiába keresünk. A szimmetria akkor segít, ha az áram egyetlen pontban lép be, és a rács e pont körül szimmetrikus. (Az azonos potenciálú pontok összekötését az <a href="../L3/L3-elek-03-halozatok-meromuszerek.html">L3-ban</a> a kockán láttuk; itt a szuperpozíció az új eszköz.) A két pont közötti mérés nem ilyen, ezért két, külön-külön szimmetrikus részre bontjuk (3. ábra).</p>
+<ol>
+  <li><strong>Befolyó áram.</strong> Vezessünk $I$ áramot az $A$ pontba, és vezessük el a rács távoli pereméről (a „végtelenből”). Az $A$ körüli $90^\circ$-os forgatások a rácsot és a peremet is önmagába viszik, ezért az $A$-ból induló négy él egyenrangú: mindegyiken $I/4$ folyik kifelé. Az $AB$ élen tehát $I/4$ folyik $A$-tól $B$ felé.</li>
+  <li><strong>Kifolyó áram.</strong> Most a peremen vezessünk be $I$ áramot, és vegyük ki a $B$ pontból. Ugyanezért a $B$-be futó négy élen egyaránt $I/4$ folyik befelé; az $AB$ élen is $I/4$, megint $A$-tól $B$ felé.</li>
+  <li><strong>Összeg.</strong> A két áramrendszer összegében az $A$-ba $I$ folyik be, a $B$-ből $I$ folyik ki, a peremen pedig a be- és kivezetett áram kiejti egymást – ez éppen a keresett mérés. Az $AB$ élen $I/4 + I/4 = I/2$ folyik, így</li>
+</ol>
+$$U_{AB} = R\cdot\frac{I}{2},\qquad R_{AB} = \frac{U_{AB}}{I} = \frac{R}{2}.$$
+
+<figure class="fig" id="f-racs"><figcaption>3. ábra. Szuperpozíció a végtelen négyzetrácson (minden él $R$ ellenállású; csak egy részlet látszik). „Befolyik”: az $A$-ba vezetett $I$ áram a négy élen egyenlően oszlik szét. „Kifolyik”: a $B$-ből kivett áram négy egyenlő részből gyűlik össze. „Együtt”: a kettő összege; az $AB$ élen $I/2$ folyik. A ferde nyíl a kívülről bevezetett, illetve kivett $I$ áram.</figcaption></figure>
+<script>
+Fig.make('#f-racs', { x: [-0.6, 7.6], y: [-1.0, 4.6], width: 480, alt: 'Végtelen négyzetrács részlete; a befolyó és a kifolyó áram szuperpozíciója a két szomszédos pont között',
+  params: { s: { choices: ['befolyik', 'kifolyik', 'együtt'], value: 0, label: '\\text{áram}' } } }, (f, p) => {
+  const V = Fig.V;
+  for (let i = 0; i <= 7; i++) f.line([i, -0.35], [i, 4.35], { color: 'muted', width: 1.2 });
+  for (let j = 0; j <= 4; j++) f.line([-0.35, j], [7.35, j], { color: 'muted', width: 1.2 });
+  for (let i = 0; i <= 7; i++) for (let j = 0; j <= 4; j++) f.point([i, j], { r: 2.2, color: 'muted' });
+  const A = [3, 2], B = [4, 2], dirs = [[-1, 0], [0, 1], [0, -1]];
+  const lab = { size: 15, bg: true };
+  if (p.s !== 1) dirs.forEach(d => {
+    f.arrow(V.add(A, V.mul(d, 0.1)), V.add(A, V.mul(d, 0.58)), { color: 'red', width: 2.2 });
+    f.text(V.add(A, V.mul(d, 0.8)), 'I/4', Object.assign({ anchor: 'c', color: 'red' }, lab));
+  });
+  if (p.s !== 0) dirs.forEach(d0 => {
+    const d = [-d0[0], d0[1]];
+    f.arrow(V.add(B, V.mul(d, 0.58)), V.add(B, V.mul(d, 0.1)), { color: 'blue', width: 2.2 });
+    f.text(V.add(B, V.mul(d, 0.8)), 'I/4', Object.assign({ anchor: 'c', color: 'blue' }, lab));
+  });
+  // az AB él árama: a felirat az él fölött / alatt, nem takar csomópontot
+  if (p.s === 0) { f.arrow([3.1, 2], [3.58, 2], { color: 'red', width: 2.2 }); f.text([3.34, 2], 'I/4', { anchor: 'n', offset: 5, color: 'red', size: 15 }); }
+  if (p.s === 1) { f.arrow([3.42, 2], [3.9, 2], { color: 'blue', width: 2.2 }); f.text([3.66, 2], 'I/4', { anchor: 'n', offset: 5, color: 'blue', size: 15 }); }
+  if (p.s === 2) { f.line([3, 2], [4, 2], { color: 'green', width: 3.5 }); f.arrow([3.15, 2], [3.85, 2], { color: 'green', width: 2.2 }); f.text([3.5, 2], 'I/2', { anchor: 's', offset: 6, color: 'green', size: 15 }); }
+  // a síkon kívülről érkező / oda távozó áram (a perem felé)
+  if (p.s !== 1) f.arrow([2.4, 2.6], [2.9, 2.1], { color: 'red', width: 2.2, label: 'I', labelAt: 'w', at: 'start' });
+  if (p.s !== 0) f.arrow([4.1, 2.1], [4.6, 2.6], { color: 'blue', width: 2.2, label: 'I', labelAt: 'e', at: 'end' });
+  f.point(A, { r: 4.2, color: 'red', label: 'A', at: 'sw' });
+  f.point(B, { r: 4.2, color: 'blue', label: 'B', at: 'se' });
+  const msg = ['\\text{az } A\\text{-ba } I \\text{ folyik be, a peremen távozik}', '\\text{a } B\\text{-ből } I \\text{ folyik ki, a peremen érkezik}', 'U_{AB} = R\\cdot\\frac{I}{2} \\;\\Rightarrow\\; R_{AB} = \\frac{R}{2}'][p.s];
+  f.text([3.5, -0.68], msg, { anchor: 'c', size: 15 });
+});
+</script>
+
+<div class="box note">
+  <p><strong>Mit jelent a „végtelenből”?</strong> Gondoljunk egy nagy, de véges rácsra, amelynek a peremét egy körülfutó vezeték köti össze. Az $A$ közelében az áram eloszlása annál jobban megközelíti a szimmetrikus négyfelé oszlást, minél nagyobb a rács; a végtelen rács ennek a határesete. Síkbeli rácsban az $A$ és egy tőle $r$ távolságú pont közötti potenciálkülönbség $\ln r$-rel arányosan nő (mint az <a href="../L3/L3-elek-01-gauss-potencial.html#f-vezetek">egyenletesen töltött egyenes vezeték</a> $1/r$-es terében: az $1/r$ <a href="L4-mat-02-integral.html">integrálja</a> $\ln r$), tehát a „végtelen távoli pont” potenciálja önmagában nem véges – de a szuperpozícióban csak a két részmegoldás <em>különbsége</em> szerepel, és az $AB$ él árama mindkettőben jól meghatározott.</p>
+</div>
+
+<h3>Más rácsok</h3>
+<p>A gondolatmenet minden olyan végtelen rácsra működik, amelyben minden rácspontnak ugyanannyi, $z$ szomszédja van, és a pontok egyenrangúak. Az $AB$ élen ekkor $I/z + I/z$ folyik, és</p>
+$$R_{AB} = \frac{2R}{z}.$$
+<p>Háromszögrácsban $z = 6$, így $R/3$; méhsejtrácsban (hatszögrács) $z = 3$, így $2R/3$; a térbeli egyszerű köbös rácsban $z = 6$, így szintén $R/3$. Vigyázat: a trükk csak <em>szomszédos</em> pontokra adja meg ilyen egyszerűen az eredőt. Távolabbi pontoknál a szimmetria nem mondja meg, mekkora áram folyik a két pont közötti úton (a négyzetrács átlós pontjai között például $2R/\pi$ jön ki – ehhez már egy egész rácson vett összegzés kell).</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Csillag–delta átalakítás</h2>
+<p>A kiegyenlítetlen Wheatstone-hídban (5. ábra) nincs két sorosan vagy párhuzamosan kapcsolt ellenállás. Három ellenállás azonban, amely háromszöget (<strong>delta</strong>, $\Delta$) alkot, mindig helyettesíthető három, egy közös pontból kiinduló ellenállással (<strong>csillag</strong>, Y), és fordítva. Az átalakítás után a híd már soros–párhuzamos hálózat.</p>
+
+<figure class="fig" id="f-csillag"><figcaption>4. ábra. Delta (háromszög) és csillag kapcsolás ugyanazzal a három kivezetéssel ($A$, $B$, $C$). A kettő kívülről egyenértékű, ha bármely két kivezetés között ugyanakkora az ellenállás (a harmadikat szabadon hagyva).</figcaption></figure>
+<script>
+Fig.make('#f-csillag', { x: [-0.7, 11.3], y: [-0.4, 4.8], width: 540, alt: 'Delta és csillag kapcsolás három kivezetéssel',
+  }, f => {
+  const A = [2.3, 4.1], B = [0.3, 0.5], C = [4.3, 0.5];
+  f.resistor(A, B, { label: 'R_{AB}', labelAt: 'nw', labelOffset: 16 });
+  f.resistor(C, A, { label: 'R_{CA}', labelAt: 'ne', labelOffset: 16 });
+  f.resistor(B, C, { label: 'R_{BC}', labelAt: 's', labelOffset: 16 });
+  [[A, 'A', 'n'], [B, 'B', 'w'], [C, 'C', 'e']].forEach(([P, t, a]) => f.point(P, { r: 3.5, label: t, at: a }));
+  const O = [8.4, 1.75], A2 = [8.4, 4.1], B2 = [6.4, 0.5], C2 = [10.4, 0.5];
+  f.resistor(O, A2, { label: 'R_A', labelAt: 'e', labelOffset: 16 });
+  f.resistor(O, B2, { label: 'R_B', labelAt: 'nw', labelOffset: 16 });
+  f.resistor(O, C2, { label: 'R_C', labelAt: 'ne', labelOffset: 16 });
+  f.node(O);
+  [[A2, 'A', 'n'], [B2, 'B', 'w'], [C2, 'C', 'e']].forEach(([P, t, a]) => f.point(P, { r: 3.5, label: t, at: a }));
+  f.arrow([4.95, 2.4], [6.0, 2.4], { double: true, width: 2 });
+  f.text([2.3, 1.75], '\\Delta', { anchor: 'c', size: 18, color: 'muted' });
+  f.text([9.9, 3.5], '\\text{Y}', { anchor: 'c', size: 18, color: 'muted' });
+});
+</script>
+
+<p>Egy három kivezetésű, ellenállásokból álló hálózatot kívülről a három páronkénti ellenállás teljesen jellemez (lásd a levezetést alább), ezért elég azt kikötni, hogy bármely két kivezetés között – a harmadikat szabadon hagyva – ugyanannyi legyen az ellenállás. A $\Delta$-ban az $A$ és $B$ között $R_{AB}$ párhuzamos az $R_{BC} + R_{CA}$ úttal, az Y-ban $R_A$ és $R_B$ soros. Jelölje $S = R_{AB} + R_{BC} + R_{CA}$ a delta ellenállásainak összegét:</p>
+$$\begin{aligned} R_A + R_B &= \frac{R_{AB}(R_{BC} + R_{CA})}{S},\\ R_B + R_C &= \frac{R_{BC}(R_{CA} + R_{AB})}{S},\\ R_C + R_A &= \frac{R_{CA}(R_{AB} + R_{BC})}{S}. \end{aligned}$$
+<p>A három egyenletet összeadva és felezve $R_A + R_B + R_C = (R_{AB}R_{BC} + R_{BC}R_{CA} + R_{CA}R_{AB})/S$. Ebből a második egyenletet kivonva $R_A$ marad, és ugyanígy a többi:</p>
+<div class="box law" data-title="Csillag–delta átalakítás">
+  <p><strong>Deltából csillag:</strong> a csillag egy ága a mellette fekvő két delta-ellenállás szorzata osztva a három összegével:</p>
+  $$\begin{aligned} R_A &= \frac{R_{AB}R_{CA}}{S},\\ R_B &= \frac{R_{AB}R_{BC}}{S},\\ R_C &= \frac{R_{BC}R_{CA}}{S}. \end{aligned}$$
+  <p><strong>Csillagból delta:</strong></p>
+  $$R_{AB} = R_A + R_B + \frac{R_AR_B}{R_C},$$
+  <p>és ciklikusan a másik kettő.</p>
+  <p>Egyforma ellenállásoknál $R_\text{Y} = R_\Delta/3$.</p>
+</div>
+<p>A második képlet az elsőből jön: az első három képletből $R_AR_B + R_BR_C + R_CR_A = R_{AB}R_{BC}R_{CA}/S$, és ezt $R_C = R_{BC}R_{CA}/S$-sel elosztva éppen $R_{AB}$ adódik.</p>
+
+<details class="more"><summary>Levezetés: miért elég a három páronkénti ellenállás?</summary>
+  <p>Itt $R'_{XY}$ az $X$ és $Y$ kivezetés között mért (páronkénti) ellenállás, nem egy delta-elem. Legyen $C$ a viszonyítási pont. A szuperpozíció miatt a hálózat bármely terhelésnél úgy viselkedik, mint két alapeset összege: „$I_A$ befolyik $A$-ba és kifolyik $C$-ből” és „$I_B$ befolyik $B$-be és kifolyik $C$-ből”. Ha az első esetben $U_{AC} = R'_{AC}I_A$ és $U_{BC} = rI_A$, a másodikban $U_{BC} = R'_{BC}I_B$ és $U_{AC} = rI_B$ (a két „átmeneti” együttható egyenlősége a hálózatok kölcsönösségi tulajdonsága – ezt itt nem bizonyítjuk), akkor a hálózatot három szám jellemzi: $R'_{AC}$, $R'_{BC}$ és $r$. Az „$I$ befolyik $A$-ba, kifolyik $B$-ből” eset a két alapeset különbsége ($I_A = I$, $I_B = -I$), így $R'_{AB} = R'_{AC} + R'_{BC} - 2r$. A három páronkénti ellenállás tehát meghatározza $r$-et is, és vele a teljes viselkedést.</p>
+</details>
+
+<div class="box example" data-title="Kiegyenlítetlen híd eredője">
+  <p>Az 5. ábra hídjában $R_{AC} = R_{AD} = 20\unit{\Omega}$, a hídág $R_{CD} = 40\unit{\Omega}$, továbbá $R_{CB} = 20\unit{\Omega}$ és $R_{DB} = 50\unit{\Omega}$. Mekkora az eredő az $A$ és a $B$ pont között?</p>
+  <figure class="fig" id="f-hid"><figcaption>5. ábra. Kiegyenlítetlen híd. Az $A$, $C$, $D$ pontok közötti háromszöget (delta) csillaggá alakítva soros–párhuzamos hálózatot kapunk. Válts a két nézet között!</figcaption></figure>
+  <script>
+  Fig.make('#f-hid', { x: [-0.9, 8.1], y: [-0.4, 4.7], width: 440, alt: 'Kiegyenlítetlen híd és a csillaggá alakított változata',
+    params: { v: { choices: ['híd', 'csillaggal'], value: 0, label: '\\text{nézet}' } } }, (f, p) => {
+    const A = [0.4, 2.15], C = [3.6, 4.0], D = [3.6, 0.3], B = [6.8, 2.15], O = [2.0, 2.15], o = { labelOffset: 15 };
+    const lb = v => v + '\\,\\Omega';
+    if (p.v === 0) {
+      f.resistor(A, C, Object.assign({ label: lb(20), labelAt: 'nw' }, o));
+      f.resistor(A, D, Object.assign({ label: lb(20), labelAt: 'sw' }, o));
+      f.resistor(C, D, Object.assign({ label: lb(40), labelAt: 'e' }, o));
+    } else {
+      f.resistor(A, O, { label: lb(5), labelAt: 'n', labelOffset: 15, len: f.u(40), color: 'purple' });
+      f.resistor(O, C, Object.assign({ label: lb(10), labelAt: 'nw', color: 'purple' }, o));
+      f.resistor(O, D, Object.assign({ label: lb(10), labelAt: 'sw', color: 'purple' }, o));
+      f.node(O);
+    }
+    f.resistor(C, B, Object.assign({ label: lb(20), labelAt: 'ne' }, o));
+    f.resistor(D, B, Object.assign({ label: lb(50), labelAt: 'se' }, o));
+    [[A, 'A', 'w'], [B, 'B', 'e']].forEach(([P, t, a]) => f.point(P, { r: 3.5, hollow: true, label: t, at: a }));
+    [[C, 'C', 'n'], [D, 'D', 's']].forEach(([P, t, a]) => f.point(P, { r: 3.5, label: t, at: a }));
+  });
+  </script>
+  <p><strong>Megoldás.</strong> A híd nem kiegyenlített ($20/20 \ne 20/50$), a hídágban folyik áram. Alakítsuk az $A$, $C$, $D$ deltát csillaggá! $S = 80\unit{\Omega}$, és</p>
+  $$\begin{aligned} R_A &= \frac{20\cdot 20}{80}\unit{\Omega} = 5\unit{\Omega},\\ R_C &= \frac{20\cdot 40}{80}\unit{\Omega} = 10\unit{\Omega},\\ R_D &= \frac{20\cdot 40}{80}\unit{\Omega} = 10\unit{\Omega}. \end{aligned}$$
+  <p>Most $R_A$ sorosan kapcsolódik két párhuzamos ághoz: $R_C + R_{CB} = 30\unit{\Omega}$ és $R_D + R_{DB} = 60\unit{\Omega}$, ezek eredője $20\unit{\Omega}$. Tehát</p>
+  $$R_{AB} = 5\unit{\Omega} + 20\unit{\Omega} = 25\unit{\Omega}.$$
+  <p>Ellenőrzésként hurokárammal vagy (a következő szakasz módszerével) két ismeretlen csomóponti potenciállal ugyanez jön ki. Figyeld meg: az átalakításnál a $C$ és a $D$ pont megmarad, csak a köztük és az $A$ között lévő háromszög cserélődik – a $CB$ és a $DB$ ág érintetlen.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Csomóponti potenciálok</h2>
+<p>A hurokáram-módszerben a csomóponti törvény magától teljesült, és a huroktörvényeket írtuk fel. A <strong>csomóponti potenciálok módszere</strong> fordítva dolgozik: a huroktörvény teljesül magától, és a csomóponti törvényeket írjuk fel.</p>
+<p>Válasszunk egy csomópontot viszonyítási pontnak („földeljük”, $\varphi = 0$), a többi csomópont potenciálja legyen ismeretlen. Bármely ág árama a két végpontjának potenciáljából adódik: egy $R$ ellenállású ágban a $j$ pontból a $k$ pont felé $(\varphi_j - \varphi_k)/R$ folyik, és ha az ágban a $k$ felé mutató pozitív pólusú $\varepsilon$ telep is van, akkor $(\varphi_j - \varphi_k + \varepsilon)/R$. A huroktörvény ezzel automatikusan teljesül, hiszen minden pontnak egyetlen potenciálja van. Minden ismeretlen potenciálú csomópontra egy egyenletet írunk: a csomópontból kifolyó áramok összege nulla (vagy egyenlő a csomópontba vezetett áramgenerátoráram összegével).</p>
+
+<div class="box method" data-title="Csomóponti potenciálok lépésenként">
+  <ol>
+    <li>Válassz viszonyítási csomópontot (legjobb az, amelyhez a legtöbb ág csatlakozik), $\varphi = 0$.</li>
+    <li>Az ideális feszültségforrással a földhöz kötött csomópontok potenciálja ismert; a többi ismeretlen.</li>
+    <li>Minden ismeretlen csomópontra: $\sum (\text{kifolyó ágáramok}) = \sum (\text{befolyó generátoráramok})$, az ágáramokat potenciálkülönbségből kifejezve.</li>
+    <li>Oldd meg a lineáris egyenletrendszert, majd számold ki az ágáramokat.</li>
+  </ol>
+  <p>Ismeretlenek száma: (csomópontok − 1 − ismert potenciálúak). A hurokáramoké (síkbeli hálózatban): az ablakok száma, mínusz az áramgenerátorral rögzített hurokáramok. Azt a módszert válaszd, amelyikben kevesebb van.</p>
+</div>
+
+<figure class="fig" id="f-csomopont" data-states='[{"e2":7.5},{"e2":0}]'><figcaption>6. ábra. Az L3-as hálózat csomóponti potenciállal: $\varepsilon_1 = 10\unit{V}$, $R_1 = R_2 = 2\unit{\Omega}$, $R_3 = 6\unit{\Omega}$, a telepek pozitív pólusa felül, az alsó csomópont a viszonyítási pont. Egyetlen ismeretlen van: a felső csomópont $\varphi$ potenciálja. Állítsd az $\varepsilon_2$ elektromotoros erőt!</figcaption></figure>
+<script>
+Fig.make('#f-csomopont', { x: [-1.6, 12.2], y: [0.2, 6.6], width: 520, alt: 'Két telepes hálózat; a felső csomópont potenciálja az egyetlen ismeretlen',
+  params: { e2: { min: 0, max: 12, value: 4, step: 0.5, label: '\\varepsilon_2', unit: 'V', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const yt = 5.4, yb = 1, xl = 1, xm = 5.7, xr = 10.4, h = HT.h;
+  const phi = (30 + 3 * p.e2) / 7, I1 = (10 - phi) / 2, I2 = (p.e2 - phi) / 2, I3 = phi / 6;
+  f.battery([xl, yt], [xl, 3.5], { label: '\\varepsilon_1', labelAt: 'w', labelOffset: 18 });
+  f.resistor([xl, 3.5], [xl, yb], { label: 'R_1', labelAt: 'w' });
+  f.resistor([xm, yt], [xm, yb], { label: 'R_3', labelAt: 'e' });
+  f.battery([xr, yt], [xr, 3.5], { label: '\\varepsilon_2', labelAt: 'e', labelOffset: 18 });
+  f.resistor([xr, 3.5], [xr, yb], { label: 'R_2', labelAt: 'e' });
+  f.wire([[xl, yt], [xr, yt]]); f.wire([[xl, yb], [xr, yb]]);
+  f.node([xm, yt]); f.node([xm, yb]); f.earth([xm, yb]);
+  f.text([xm + 0.12, yt - 0.12], '\\varphi = ' + h(phi) + '\\,\\mathrm{V}', { anchor: 'se', offset: 4, color: 'purple' });
+  f.text([xm + 0.35, yb], '\\varphi = 0', { anchor: 'se', offset: 4, color: 'purple', size: 14 });
+  const red = { color: 'red', width: 2.4 };
+  const lab = (n, v) => 'I_' + n + ' = ' + h(Math.abs(v)) + '\\,\\mathrm{A}';
+  if (Math.abs(I1) > 1e-9) f.arrow(I1 > 0 ? [1.4, yt] : [3.4, yt], I1 > 0 ? [3.4, yt] : [1.4, yt], Object.assign({ label: lab(1, I1), labelAt: 'n', offset: 8 }, red));
+  if (Math.abs(I2) > 1e-9) f.arrow(I2 > 0 ? [10.0, yt] : [8.0, yt], I2 > 0 ? [8.0, yt] : [10.0, yt], Object.assign({ label: lab(2, I2), labelAt: 'n', offset: 8 }, red));
+  else f.text([9.0, yt], 'I_2 = 0', { anchor: 'n', offset: 8, color: 'red' });
+  f.arrow([xm - 0.55, 4.9], [xm - 0.55, 4.1], Object.assign({ label: lab(3, I3), labelAt: 'w', offset: 6 }, red));
+});
+</script>
+
+<div class="box example" data-title="Az L3-as hálózat egyetlen egyenlettel">
+  <p>A 6. ábra hálózatát az <a href="../L3/L3-elek-03-halozatok-meromuszerek.html">L3-ban</a> két hurokárammal oldottuk meg ($\varepsilon_2 = 4\unit{V}$). Most csak egy ismeretlen van: a felső csomópont $\varphi$ potenciálja. A belőle kifolyó áramok: a bal ágon lefelé $(\varphi - \varepsilon_1)/R_1$ (a telep a felső csomópont felé emeli a potenciált, ezért levonjuk), a jobb ágon $(\varphi - \varepsilon_2)/R_2$, a középsőn $\varphi/R_3$. Összegük nulla:</p>
+  $$\begin{aligned} \frac{\varphi - 10}{2} + \frac{\varphi - 4}{2} + \frac{\varphi}{6} &= 0,\\ \frac{7}{6}\varphi = 7,\qquad \varphi &= 6\unit{V}. \end{aligned}$$
+  <p>Ebből az ágáramok: a bal ágban $(10 - 6)/2 = 2\unit{A}$ folyik felfelé, a jobb ágban $(4 - 6)/2 = -1\unit{A}$, vagyis $1\unit{A}$ lefelé (a telep töltődik), a középsőben $6/6 = 1\unit{A}$ lefelé – ugyanaz, mint az L3-ban, csak egy egyenletből.</p>
+</div>
+
+<p>Az egyenletet $\varphi$-re rendezve általános szabályt kapunk. Ha két csomópont között párhuzamosan $n$ ág van, a $k$-adikban $\varepsilon_k$ telep (lehet nulla is) és $R_k$ ellenállás, akkor</p>
+<div class="box law" data-title="Millman-tétel">
+  $$\varphi = \frac{\sum_k \varepsilon_k/R_k}{\sum_k 1/R_k}.$$
+  <p>A két csomópont közötti feszültség az elektromotoros erők súlyozott átlaga, a súlyok az ágak ellenállásainak reciprokai. Ezért mindig a legkisebb és a legnagyobb $\varepsilon_k$ közé esik.</p>
+</div>
+<p>A 6. ábrán $\varepsilon_2 = 7{,}5\unit{V}$-nál a jobb oldali telepen nem folyik áram: ekkor $\varphi$ éppen $7{,}5\unit{V}$, a telep „egyetért” a hálózat többi részével. Ez az L3-ban megfigyelt szabály, most egy képletből.</p>
+
+<h3>Ideális áramgenerátor a hálózatban</h3>
+<p>Az <a href="../L3/L3-elek-03-halozatok-meromuszerek.html">L3-ban</a> bevezetett ideális áramgenerátor árama rögzített, a feszültsége akkora, amekkorát a hálózat kíván. Mindkét módszerben <em>csökkenti</em> az ismeretlenek számát:</p>
+<ul>
+  <li>a csomóponti módszerben az áramát egyszerűen beírjuk a csomóponti egyenletbe ismert áramként;</li>
+  <li>a hurokáram-módszerben, ha az áramgenerátor olyan ágban van, amely csak egyetlen hurokhoz tartozik, akkor annak a huroknak az árama ismert: $J = I_0$. Erre a hurokra nem kell (és nem is lehet egyszerűen) huroktörvényt írni, hiszen a generátor feszültsége ismeretlen.</li>
+</ul>
+
+<figure class="fig" id="f-aramgen"><figcaption>7. ábra. Áramgenerátor a hálózatban: $I_0 = 3\unit{A}$, $R_1 = 4\unit{\Omega}$, $R_3 = 6\unit{\Omega}$, $\varepsilon = 12\unit{V}$ (pozitív pólusa felül), $R_2 = 2\unit{\Omega}$. A bal oldali hurok árama a generátor miatt ismert: $J_1 = I_0$.</figcaption></figure>
+<script>
+Fig.make('#f-aramgen', { x: [-1.6, 12.2], y: [0.25, 6.2], width: 520, alt: 'Hálózat ideális áramgenerátorral és teleppel, két hurokárammal' }, f => {
+  const yt = 5.4, yb = 1, xl = 1, xm = 5.7, xr = 10.4;
+  f.isource([xl, yb], [xl, 3.3], { label: 'I_0', labelAt: 'w' });
+  f.resistor([xl, 3.3], [xl, yt], { label: 'R_1', labelAt: 'w' });
+  f.resistor([xm, yt], [xm, yb], { label: 'R_3', labelAt: 'e' });
+  f.battery([xr, yt], [xr, 3.5], { label: '\\varepsilon', labelAt: 'e', labelOffset: 18 });
+  f.resistor([xr, 3.5], [xr, yb], { label: 'R_2', labelAt: 'e' });
+  f.wire([[xl, yt], [xr, yt]]); f.wire([[xl, yb], [xr, yb]]);
+  f.node([xm, yt]); f.node([xm, yb]); f.earth([xm, yb]);
+  f.text([xm, yt], '\\varphi', { anchor: 'n', offset: 10, color: 'purple' });
+  [[3.3, 'J_1 = I_0'], [8.1, 'J_2']].forEach(([x, t]) => {
+    f.arc([x, 3.4], 0.72, 250, -50, { arrow: true, color: 'blue', width: 1.8 });
+    f.text([x, 1.75], t, { anchor: 'c', color: 'blue', size: 15 });
+  });
+});
+</script>
+
+<div class="box example" data-title="Áramgenerátor: két módszer, egy-egy ismeretlen">
+  <p>Mekkora áram folyik a 7. ábra ágaiban, és mekkora az áramgenerátor feszültsége?</p>
+  <p><strong>Hurokárammal.</strong> $J_1 = I_0 = 3\unit{A}$ ismert. A jobb hurok (mindkét hurokáram az óramutató járása szerint) huroktörvénye a középső ágon felfelé, a telepen a pozitív pólustól a negatív felé haladva:</p>
+  $$\begin{aligned} (J_1 - J_2)R_3 - \varepsilon - J_2R_2 &= 0,\\ 18 - 6J_2 - 12 - 2J_2 &= 0,\\ J_2 &= 0{,}75\unit{A}. \end{aligned}$$
+  <p><strong>Csomóponti potenciállal.</strong> A felső csomópontba $I_0$ folyik be, kifolyik $\varphi/R_3$ és $(\varphi - \varepsilon)/R_2$:</p>
+  $$3 = \frac{\varphi}{6} + \frac{\varphi - 12}{2}\;\Longrightarrow\; \varphi = 13{,}5\unit{V}.$$
+  <p>A kettő egyezik: a középső ágban $13{,}5/6 = 2{,}25\unit{A} = J_1 - J_2$ folyik lefelé, a jobb ágban $(13{,}5 - 12)/2 = 0{,}75\unit{A}$ lefelé – a telepet tölti az áramgenerátor. A generátor feszültsége a $\varphi$ és az $R_1$-en eső feszültség összege: $13{,}5 + 3\cdot 4 = 25{,}5\unit{V}$.</p>
+  <p><strong>Mire figyeljünk?</strong> Az áramgenerátorral sorba kötött $R_1$ egyetlen ágáramot sem befolyásol – csak a generátor feszültségét (és teljesítményét) növeli. Az ideális modellnek határai is vannak: áramgenerátort nem hagyhatunk szakadásban (a feszültsége végtelen lenne), feszültségforrást nem zárhatunk rövidre.</p>
+</div>
+
+<h3>Források átalakítása</h3>
+<p>Az <a href="../L2/L2-elek-04-egyenaramu-halozatok.html">L2-es hálózatleckében</a> láttuk, hogy a valódi telep kapocsfeszültsége $U = \varepsilon - rI$. Ugyanezt a jelleggörbét adja egy $I_0$ áramú ideális áramgenerátor, ha vele <em>párhuzamosan</em> egy $r$ ellenállás van: a kivezetéseken kifolyó $I$ áram mellett az $r$-en $I_0 - I$ folyik, így $U = r(I_0 - I) = rI_0 - rI$. A két jelleggörbe akkor azonos, ha $rI_0 = \varepsilon$.</p>
+<div class="box law" data-title="Feszültségforrás ↔ áramforrás">
+  <p>Az $\varepsilon$ elektromotoros erejű, $r$ belső ellenállású (soros) feszültségforrás kívülről egyenértékű egy $I_0 = \varepsilon/r$ áramú ideális áramgenerátorral, amellyel párhuzamosan $r$ ellenállás van – és fordítva.</p>
+</div>
+<p>Az átalakítás gyakran egy csapásra megold egy hálózatot. A 7. ábrán a jobb ág ($12\unit{V}$, $2\unit{\Omega}$) egy $6\unit{A}$-es áramgenerátorrá alakul, vele párhuzamosan $2\unit{\Omega}$. Az $R_1$ elhagyható (sorosan áll az áramgenerátorral). Ekkor két áramgenerátor és két ellenállás van párhuzamosan: az áramok összeadódnak, $3 + 6 = 9\unit{A}$, az ellenállások eredője $2 \parallel 6 = 1{,}5\unit{\Omega}$, így $\varphi = 9\cdot 1{,}5 = 13{,}5\unit{V}$ ✓.</p>
+<div class="box warn">
+  <p><strong>„Az átalakított forrásban ugyanannyi hő fejlődik.”</strong> Nem: az egyenértékűség csak <em>kifelé</em> érvényes. Terheletlen (nyitott) kivezetéseknél a soros telep belső ellenállásán nem folyik áram, az átalakított áramgenerátor viszont végig $I_0$-t hajt át a párhuzamos $r$-en, $rI_0^2$ teljesítménnyel. A forrás belsejére vonatkozó kérdést mindig az eredeti kapcsolásban számold.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Thévenin- és Norton-tétel</h2>
+<p>Az L3-ban a voltmérő terhelő hatásánál és a teljesítményillesztésnél azt tapasztaltuk, hogy egy feszültségosztó két kivezetése „úgy viselkedik”, mint egy telep belső ellenállással. Ez nem véletlen.</p>
+<div class="box law" data-title="Thévenin- és Norton-tétel">
+  <p>Bármely ellenállásokból és ideális forrásokból álló hálózat két kivezetése ($a$, $b$) felől nézve egyenértékű</p>
+  <ul>
+    <li>egy $U_\text{ü}$ elektromotoros erejű, $R_\text{b}$ belső ellenállású teleppel (<strong>Thévenin</strong>),</li>
+    <li>illetve egy $I_\text{rz}$ áramú ideális áramgenerátorral és vele párhuzamos $R_\text{b}$ ellenállással (<strong>Norton</strong>).</li>
+  </ul>
+  <p>$U_\text{ü}$ az üresjárási (terheletlen) feszültség, $I_\text{rz}$ a rövidzárási áram az $a$–$b$ kivezetéseken, $R_\text{b}$ pedig az $a$ és $b$ közötti ellenállás, ha a hálózat összes forrását kikapcsoljuk. A három mennyiség között: $R_\text{b} = U_\text{ü}/I_\text{rz}$.</p>
+</div>
+
+<div class="box proof" data-title="Miért igaz?">
+  <p>Terheljük a kivezetéseket valamivel, ami $I$ áramot vesz fel. A terhelést – bármi is az – gondolatban helyettesíthetjük egy ideális áramgenerátorral, amely ugyanezt az $I$ áramot szívja ki az $a$ pontból (és juttatja vissza a $b$-be): a hálózat többi része ezt nem veszi észre. Most alkalmazzuk a szuperpozíciót két részre bontva:</p>
+  <ul>
+    <li>csak a belső források működnek, a külső áramgenerátor kikapcsolva (szakadás): ez az üresjárás, $U_{ab} = U_\text{ü}$;</li>
+    <li>csak a külső áramgenerátor működik, a belső források kikapcsolva: a hálózat ekkor csupa ellenállás, eredője $R_\text{b}$, és az $I$ kiszívott áram $U_{ab} = -R_\text{b}I$ feszültséget okoz.</li>
+  </ul>
+  <p>Összegük: $U_{ab} = U_\text{ü} - R_\text{b}I$ – minden $I$-re. Ez pontosan egy $U_\text{ü}$ elektromotoros erejű, $R_\text{b}$ belső ellenállású telep jelleggörbéje. A Norton-alak ebből a források átalakításával következik: $I_\text{rz} = U_\text{ü}/R_\text{b}$.</p>
+</div>
+
+<p>$R_\text{b}$ háromféleképpen kapható meg: (1) a források kikapcsolásával, soros–párhuzamos számolással (vagy csillag–deltával); (2) $U_\text{ü}/I_\text{rz}$ alapján, ha a rövidzárási áram könnyen számolható; (3) méréssel: két különböző terhelésnél mért áram és feszültség egyenesének meredekségéből.</p>
+
+<figure class="fig" id="f-ekviv"><figcaption>8. ábra. Egy hálózat és a két helyettesítő kapcsolása. A hálózat: $U_0 = 12\unit{V}$, $R_1 = 6\unit{\Omega}$, $R_2 = 3\unit{\Omega}$, $R_3 = 2\unit{\Omega}$. Thévenin: $U_\text{ü} = 4\unit{V}$, $R_\text{b} = 4\unit{\Omega}$; Norton: $I_\text{rz} = 1\unit{A}$, $R_\text{b} = 4\unit{\Omega}$. Az $a$, $b$ kivezetéseken kívülről a három kapcsolás megkülönböztethetetlen.</figcaption></figure>
+<script>
+Fig.make('#f-ekviv', { x: [-1.0, 9.8], y: [0.0, 4.5], width: 460, alt: 'Egy hálózat, a Thévenin- és a Norton-helyettesítő kapcsolása; választható nézet',
+  params: { v: { choices: ['hálózat', 'Thévenin', 'Norton'], value: 0, label: '\\text{nézet}' } } }, (f, p) => {
+  const yt = 3.5, yb = 0.8, a = [8.8, yt], b = [8.8, yb];
+  if (p.v === 0) {
+    f.battery([0.6, yt], [0.6, yb], { label: 'U_0', labelAt: 'w', labelOffset: 18 });
+    f.resistor([0.6, yt], [4, yt], { label: 'R_1', labelAt: 'n' });
+    f.resistor([4, yt], [4, yb], { label: 'R_2', labelAt: 'e' });
+    f.resistor([4, yt], [7.6, yt], { label: 'R_3', labelAt: 'n' });
+    f.wire([[7.6, yt], a]); f.wire([[0.6, yb], b]);
+    f.node([4, yt]); f.node([4, yb]);
+  } else if (p.v === 1) {
+    f.battery([2, yt], [2, yb], { label: 'U_\\text{ü}', labelAt: 'w', labelOffset: 18 });
+    f.resistor([2, yt], [6.4, yt], { label: 'R_\\text{b}', labelAt: 'n' });
+    f.wire([[6.4, yt], a]); f.wire([[2, yb], b]);
+  } else {
+    f.isource([2.4, yb], [2.4, yt], { label: 'I_\\text{rz}', labelAt: 'w' });
+    f.resistor([5.4, yt], [5.4, yb], { label: 'R_\\text{b}', labelAt: 'e' });
+    f.wire([[2.4, yt], a]); f.wire([[2.4, yb], b]);
+    f.node([5.4, yt]); f.node([5.4, yb]);
+  }
+  f.point(a, { r: 3.5, hollow: true, label: 'a', at: 'e' });
+  f.point(b, { r: 3.5, hollow: true, label: 'b', at: 'e' });
+});
+</script>
+
+<div class="box example" data-title="A 8. ábra hálózatának helyettesítője">
+  <p>Határozzuk meg a 8. ábra hálózatának Thévenin- és Norton-helyettesítőjét, és ezzel a terhelő áramot $R_\text{t} = 8\unit{\Omega}$-os terhelésnél!</p>
+  <p><strong>Üresjárás.</strong> Terheletlenül $R_3$-on nem folyik áram, így $U_\text{ü}$ az $R_1$–$R_2$ osztó feszültsége: $U_\text{ü} = 12\cdot 3/9 = 4\unit{V}$.</p>
+  <p><strong>Belső ellenállás.</strong> A telepet rövidzárral helyettesítve $R_1$ és $R_2$ párhuzamos ($2\unit{\Omega}$), ehhez sorosan $R_3$: $R_\text{b} = 2 + 2 = 4\unit{\Omega}$.</p>
+  <p><strong>Ellenőrzés a rövidzárási árammal.</strong> Az $a$–$b$ rövidre zárásakor $R_2 \parallel R_3 = 1{,}2\unit{\Omega}$, a telep árama $12/7{,}2 \approx 1{,}667\unit{A}$, a párhuzamos rész feszültsége $2\unit{V}$, az $R_3$ árama $I_\text{rz} = 1\unit{A}$; valóban $U_\text{ü}/I_\text{rz} = 4\unit{\Omega}$ ✓.</p>
+  <p><strong>Terhelés.</strong> $I = U_\text{ü}/(R_\text{b} + R_\text{t}) = 4/12 \approx 0{,}333\unit{A}$, a kapocsfeszültség $8/3 \approx 2{,}67\unit{V}$. Bármilyen más terhelésnél ugyanilyen egyszerű a számolás – az egész hálózatot nem kell újra megoldani.</p>
+</div>
+
+<figure class="fig" id="f-munkapont" data-states='[{"Rt":4},{"Rt":0.5}]'><figcaption>9. ábra. A 8. ábra hálózatának jelleggörbéje (kék egyenes, $U = U_\text{ü} - R_\text{b}I$) és az $R_\text{t}$ terhelés egyenese ($U = R_\text{t}I$, narancs). A metszéspont a munkapont; a narancs téglalap területe a terhelés teljesítménye, $P = UI$. Állítsd a terhelő ellenállást!</figcaption></figure>
+<script>
+Fig.make('#f-munkapont', { x: [-1.0, 7.6], y: [-0.8, 5.6], width: 500, alt: 'Kétpólus jelleggörbéje, terhelési egyenes és munkapont; a téglalap területe a teljesítmény',
+  params: { Rt: { min: 0, max: 20, value: 8, step: 0.5, label: 'R_\\text{t}', unit: 'Ω', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const R = p.Rt, I = 4 / (4 + R), U = R * I, X = I / 0.2;
+  f.axes({ xrange: [0, 6.6], yrange: [0, 5.1], xscale: 0.2, xticks: 0.2, yticks: 1, xlabel: 'I\\,(\\mathrm{A})',  xlabelAt: 'end', ylabel: 'U\\,(\\mathrm{V})' });
+  f.rect([0, 0], X, U, { fill: 'orange', fillOpacity: 0.18, color: 'none' });
+  f.line([0, 4], [5, 0], { color: 'blue', width: 2.4 });
+  const xe = R > 0 ? Math.min(6.4, 4.9 / (0.2 * R)) : 6.4;
+  f.line([0, 0], [xe, 0.2 * R * xe], { color: 'orange', width: 2.2 });
+  f.point([0, 4], { r: 3.5, color: 'blue', label: 'U_\\text{ü}', at: 'ne' });
+  f.point([5, 0], { r: 3.5, color: 'blue', label: 'I_\\text{rz}', at: 'ne' });
+  f.point([X, U], { r: 4.5, color: 'red' });
+  f.text([6.5, 5.0], 'P = ' + HT.h(U * I) + '\\,\\mathrm{W}', { anchor: 'w', size: 15, color: 'red', bg: true });
+  f.text([6.5, 4.4], 'I = ' + HT.h(I) + '\\,\\mathrm{A},\\ U = ' + HT.h(U) + '\\,\\mathrm{V}', { anchor: 'w', size: 14, bg: true });
+});
+</script>
+
+<p>A helyettesítő teleppel az L3 eredményei általánosan érvényesek:</p>
+<ul>
+  <li><strong>Teljesítményillesztés.</strong> Egy hálózatból a terhelés akkor kapja a legnagyobb teljesítményt, ha $R_\text{t} = R_\text{b}$; ekkor $P_\text{max} = U_\text{ü}^2/(4R_\text{b})$. A 8. ábra hálózatából legfeljebb $16/16 = 1\unit{W}$ vehető ki ($R_\text{t} = 4\unit{\Omega}$-nál; a 9. ábrán ekkor a legnagyobb a téglalap).</li>
+  <li><strong>A voltmérő terhelő hatása.</strong> Az $R_V$ ellenállású voltmérő a két mérési pont közé kötve $U_\text{mért} = U_\text{ü}R_V/(R_V + R_\text{b})$-t mutat, a relatív eltérés $-R_\text{b}/(R_V + R_\text{b}) \approx -R_\text{b}/R_V$. Ez az L3-ban konkrét példán kimondott szabály általános indoklása: a voltmérő akkor nem torzít, ha $R_V$ sokkal nagyobb, mint a hálózat belső ellenállása a mérési pontok között.</li>
+</ul>
+<div class="box warn">
+  <p><strong>A helyettesítő csak kifelé helyettesít.</strong> Illesztett terhelésnél ($R_\text{t} = 4\unit{\Omega}$) a Thévenin-telep $U_\text{ü}I = 4\cdot 0{,}5 = 2\unit{W}$-ot adna le, a hatásfok $50\%$ lenne. A valódi hálózatban viszont a $12\unit{V}$-os telep árama ekkor $1{,}5\unit{A}$ (számold utána!), a teljesítménye $18\unit{W}$, és ebből csak $1\unit{W}$ jut a terhelésre. A hálózat belsejében fejlődő hőt és a hatásfokot mindig az eredeti kapcsolásban kell számolni.</p>
+</div>
+
+<div class="box method" data-title="Melyik módszert válasszam?">
+  <ul>
+    <li><strong>Szimmetria, önhasonlóság</strong> – ha van: mindig ezzel kezdd, sokszor számolás nélkül célba ér.</li>
+    <li><strong>Soros–párhuzamos összevonás, csillag–delta</strong> – ha csak egy eredő ellenállás kell.</li>
+    <li><strong>Csomóponti potenciálok vagy hurokáramok</strong> – ha sok áram kell; azt válaszd, amelyikben kevesebb az ismeretlen.</li>
+    <li><strong>Thévenin–Norton</strong> – ha egyetlen ág érdekel (műszer, terhelés, hídág), különösen ha ennek az ágnak az ellenállása változik.</li>
+    <li><strong>Szuperpozíció</strong> – ha több forrás van, és külön-külön egyszerű a hatásuk.</li>
+  </ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Átmeneti jelenségek: RC- és RL-hálózatok</h2>
+<p>Az <a href="L4-mat-03-elsorendu-differencialegyenletek.html">elsőrendű differenciálegyenletekről</a> szóló leckében a soros RC-kör töltésére és az RL-kör bekapcsolására felírtuk és megoldottuk a differenciálegyenletet: mindkettő $\dot y = (y_\infty - y)/\tau$ alakú, megoldása $y = y_\infty + (y_0 - y_\infty)\e^{-t/\tau}$, és $\tau = RC$, illetve $\tau = L/R$. Most bonyolultabb hálózatokban vizsgáljuk a kapcsolás utáni folyamatot, ha a hálózatban egyetlen kondenzátor vagy egyetlen tekercs van.</p>
+
+<h3>Mi nem ugorhat meg?</h3>
+<p>A kondenzátor töltése $Q = CU_C$, árama $I = \dot Q = C\dot U_C$. Ha a feszültsége ugrana, az áram végtelen lenne. A tekercs feszültsége $L\dot I$ nagyságú (az <a href="../L3/L3-elek-07-indukcio-onindukcio.html">önindukciós feszültség</a>), ha az árama ugrana, a feszültsége lenne végtelen. Ugyanez energiával: az $E_C = \frac12 CU_C^2$ és az $E_L = \frac12 LI_L^2$ energia nem változhat meg nulla idő alatt, mert ahhoz végtelen teljesítmény kellene.</p>
+<div class="box law" data-title="Folytonossági feltételek és beállt állapot">
+  <ul>
+    <li>A kondenzátor <strong>feszültsége</strong> és a tekercs <strong>árama</strong> a kapcsoláskor folytonos: $U_C(0^+) = U_C(0^-)$, $I_L(0^+) = I_L(0^-)$. Minden más (ellenállások árama, a kondenzátor árama, a tekercs feszültsége) ugorhat.</li>
+    <li>Beállt egyenáramú állapotban semmi sem változik: a kondenzátoron nem folyik áram (szakadásként viselkedik), a tekercsen nem esik feszültség (rövidzárként viselkedik).</li>
+  </ul>
+</div>
+<p>(A $0^-$ a kapcsolás előtti, a $0^+$ a közvetlenül utána következő pillanat.) A kapcsolás pillanatában tehát a kondenzátor egy $U_C(0)$ feszültségű feszültségforrásként, a tekercs egy $I_L(0)$ áramú áramgenerátorként viselkedik; a töltetlen kondenzátor rövidzárként, az áramtalan tekercs szakadásként.</p>
+
+<h3>A differenciálegyenlet egy egész hálózatra</h3>
+<p>A kapcsolás után a kondenzátoron kívüli hálózatrész ellenállásokból és állandó forrásokból áll. A Thévenin-tétel szerint a kondenzátor kivezetései felől ez egy $U_\text{ü}$, $R_\text{b}$ teleppel helyettesíthető, és a kör egyetlen hurokká egyszerűsödik:</p>
+$$U_\text{ü} = R_\text{b}I + U_C,\qquad I = C\dot U_C,$$
+<p>amiből</p>
+$$\dot U_C = \frac{U_\text{ü} - U_C}{R_\text{b}C}.$$
+<p>Ez a már ismert egyenlet $U_{C,\infty} = U_\text{ü}$ végértékkel és $\tau = R_\text{b}C$ időállandóval. Tekercsnél ugyanígy $U_\text{ü} = R_\text{b}I_L + L\dot I_L$, tehát $I_{L,\infty} = U_\text{ü}/R_\text{b} = I_\text{rz}$ és $\tau = L/R_\text{b}$. A hálózat minden más árama és feszültsége a lineáris egyenletek miatt $U_C$ (illetve $I_L$) és az állandó forrásadatok lineáris kifejezése, tehát <em>ugyanazzal az időállandóval</em> közelít a saját végértékéhez – akkor is, ha a kapcsoláskor ugrik.</p>
+
+<div class="box method" data-title="Átmeneti folyamat egy energiatárolóval">
+  <ol>
+    <li><strong>Kapcsolás előtt</strong> (beállt állapot): számold ki $U_C(0^-)$-t vagy $I_L(0^-)$-t (C szakadás, L rövidzár).</li>
+    <li><strong>Közvetlenül utána</strong>: a kondenzátort $U_C(0)$ feszültségforrással, a tekercset $I_L(0)$ áramgenerátorral helyettesítve számold ki a keresett $x$ mennyiség $x(0^+)$ értékét.</li>
+    <li><strong>Új beállt állapot</strong>: $x_\infty$ (C szakadás, L rövidzár).</li>
+    <li><strong>Időállandó</strong>: $\tau = R_\text{b}C$ vagy $\tau = L/R_\text{b}$, ahol $R_\text{b}$ a kondenzátor (tekercs) kivezetései felől látott ellenállás a <em>kapcsolás utáni</em> hálózatban, kikapcsolt forrásokkal.</li>
+    <li><strong>Eredmény</strong>: $x(t) = x_\infty + \bigl(x(0^+) - x_\infty\bigr)\e^{-t/\tau}$.</li>
+  </ol>
+</div>
+
+<figure class="fig" id="f-tranziens" data-states='[{"k":0,"R":1,"X":10},{"k":1,"R":1,"X":100},{"k":1,"R":10,"X":10}]'><figcaption>10. ábra. Bekapcsolás $U_0 = 12\unit{V}$-ra soros RC-, illetve RL-körben. RC: a kondenzátor feszültsége (kék) nő, az ellenállásé (piros, $U_R = RI$) csökken. RL: az ellenállás feszültsége (kék, arányos az árammal) nő, a tekercsé (piros) csökken. Minden pillanatban a kettő összege $U_0$. A narancs szaggatott egyenes a kezdeti érintő: éppen $\tau$ alatt érné el a végértéket. Az időtengely az időállandóhoz igazodik (mindig legalább $5\tau$ látszik), ezért a beállításokat a $\tau$ kijelzett értékével hasonlítsd össze. Válts a két kör között, és állítsd az elemeket!</figcaption></figure>
+<script>
+Fig.make('#f-tranziens', { x: [-1.1, 9.8], y: [-0.8, 5.9], width: 540, alt: 'Bekapcsolási jelenség RC- és RL-körben; a két feszültség exponenciálisan változik, összegük állandó',
+  params: { k: { choices: ['RC', 'RL'], value: 0, label: '\\text{kör}' },
+            R: { min: 1, max: 10, step: 1, value: 5, label: 'R', format: (v, p) => v + (p.k ? ' Ω' : ' kΩ') },
+            X: { min: 10, max: 100, step: 10, value: 50, label: 'C\\text{ ill. }L', format: (v, p) => p.k ? Fig.huText(v / 100, 1) + ' H' : v + ' μF' } } }, (f, p) => {
+  const U0 = 12, tau = p.k ? (p.X / 100) / p.R : p.R * p.X / 1000;   // s
+  // a időtengely a τ-hoz igazodik: a legkisebb „kerek” T ≥ 5τ (az ábrán x = 8 ↔ T)
+  const T = [0.05, 0.1, 0.2, 0.5, 1, 2, 5].find(v => v >= 5 * tau - 1e-9), ms = T < 1;
+  const sc = (ms ? 1000 * T : T) / 8, X = t => t / T * 8;          // ábra-egység → ms vagy s
+  f.axes({ xrange: [0, 8.6], yrange: [0, 5.3], xscale: sc, xticks: sc * 1.6, yscale: 2.5, yticks: 2,
+    xlabel: ms ? 't\\,(\\mathrm{ms})' : 't\\,(\\mathrm{s})', ylabel: 'U\\,(\\mathrm{V})' });
+  f.line([0, 4.8], [8.0, 4.8], { color: 'muted', dash: '4 3', width: 1.2 });
+  const xt = X(tau), up = x => 4.8 * (1 - Math.exp(-x / xt)), dn = x => 4.8 * Math.exp(-x / xt);
+  f.line([0, 0], [xt, 4.8], { color: 'orange', dash: '6 4', width: 1.8 });
+  f.line([xt, 0], [xt, 4.8], { color: 'muted', dash: '3 3', width: 1.2 });
+  f.text([xt, 0.45], '\\tau', { anchor: 'e', offset: 4, color: 'orange', bg: true });
+  f.plot(up, { domain: [0, 8], color: 'blue', width: 2.4, samples: 400 });
+  f.plot(dn, { domain: [0, 8], color: 'red', width: 2.4, samples: 400 });
+  f.point([xt, up(xt)], { r: 3.5, color: 'blue' });
+  f.text([8.05, up(8)], p.k ? 'U_R' : 'U_C', { anchor: 'e', color: 'blue' });
+  f.text([xt * Math.log(4), 1.2], p.k ? 'U_L' : 'U_R', { anchor: 'ne', offset: 6, color: 'red' });
+  const Ival = p.k ? 'I_\\infty = ' + HT.h(U0 / p.R, 2) + '\\,\\mathrm{A}' : 'I(0^+) = ' + HT.h(U0 / p.R, 2) + '\\,\\mathrm{mA}';
+  f.text([8.6, 5.55], '\\tau = ' + HT.h(tau * 1000, 0) + '\\,\\mathrm{ms},\\ \\ ' + Ival, { anchor: 'w', size: 14 });
+});
+</script>
+
+<div class="box example" data-title="Mennyit ugrik a potenciál? (Eötvös-verseny, 1960)">
+  <p>A 11. ábra kapcsolásában a $B$ pont és a föld között régóta $200\unit{V}$ egyenfeszültség van, mindhárom ellenállás $R = 1\unit{M\Omega}$, a kondenzátor kapacitása $C = 1\unit{\mu F}$. A $K$ kapcsolót hirtelen nyitjuk. Mennyit ugrik az $A$ pont potenciálja közvetlenül a nyitás után (például egy ezredmásodpercen belül)? Hogyan változik utána?</p>
+  <figure class="fig" id="f-e1960"><figcaption>11. ábra. Az 1960-as Eötvös-verseny 2. feladatának kapcsolása ($B$: $+200\unit{V}$, $R = 1\unit{M\Omega}$, $C = 1\unit{\mu F}$). Lépkedj végig az állapotokon: a kondenzátor feszültsége a nyitáskor nem ugrik, az $A$ és a $D$ pont potenciálja igen.</figcaption></figure>
+  <script>
+  Fig.make('#f-e1960', { x: [-1.2, 9.6], y: [-0.9, 7.3], width: 440, share: 'e1960', alt: 'Ellenállásokból, kondenzátorból és kapcsolóból álló kapcsolás; az állapotok között választható',
+    params: { s: { choices: ['K zárva', 't = 0⁺', 't → ∞'], value: 0, label: '\\text{állapot}' } } }, (f, p) => {
+    const x = 6, xl = 2, yA = 4.3, yg = 0.6;
+    const st = [{ A: 100, D: 0, I1: 100, I2: 0 }, { A: 150, D: 50, I1: 50, I2: 50 }, { A: 200, D: 0, I1: 0, I2: 0 }][p.s];
+    f.point([7.3, 6.7], { r: 3.5, hollow: true, label: 'B', at: 'e' });
+    f.wire([[7.3, 6.7], [x, 6.7]]);
+    f.resistor([x, 6.7], [x, yA], { label: 'R', labelAt: 'e' });
+    f.resistor([x, yA], [x, 2.3], { label: 'R', labelAt: 'e' });
+    f.switch([x, 2.3], [x, yg], { closed: p.s === 0, label: 'K', labelAt: 'e' });
+    f.capacitor([x, yA], [xl, yA], { label: 'C', labelAt: 'n', labelOffset: 18 });
+    f.resistor([xl, yA], [xl, yg], { label: 'R', labelAt: 'w' });
+    f.wire([[xl, yg], [x, yg]]); f.earth([4, yg]);
+    f.node([x, yA]); f.node([xl, yA]);
+    f.text([x - 0.5, yA + 0.45], 'A', { anchor: 'c' });
+    f.text([xl, yA], 'D', { anchor: 'nw', offset: 5 });
+    f.text([x + 0.2, yA], '\\varphi_A = ' + st.A + '\\,\\mathrm{V}', { anchor: 'e', color: 'purple', size: 14 });
+    f.text([xl, yA + 0.75], '\\varphi_D = ' + st.D + '\\,\\mathrm{V}', { anchor: 'n', color: 'purple', size: 14 });
+    f.text([4, yA - 0.45], 'U_C = ' + (st.A - st.D) + '\\,\\mathrm{V}', { anchor: 's', color: 'blue', size: 14 });
+    f.text([4, -0.45], '\\text{áram } B\\text{-ből: } ' + st.I1 + '\\,\\mu\\mathrm{A},\\ \\text{a } C\\text{-n át: } ' + st.I2 + '\\,\\mu\\mathrm{A}', { anchor: 'c', size: 13 });
+  });
+  </script>
+  <figure class="fig" id="f-e1960-t"><figcaption>12. ábra. Az $A$ (kék) és a $D$ pont (zöld) potenciálja az idő függvényében; a $K$ kapcsolót $t = 0$-kor nyitjuk. A kondenzátor feszültsége, $\varphi_A - \varphi_D$, folytonos ($100\unit{V}$), a két potenciál együtt ugrik $50\unit{V}$-ot, majd $\tau = 2\unit{s}$ időállandóval közelít a végértékéhez ($200\unit{V}$, illetve $0$). A 11. ábra állapotválasztója a megfelelő pillanatot jelöli (narancs kör).</figcaption></figure>
+  <script>
+  Fig.make('#f-e1960-t', { x: [-3.9, 12.6], y: [-0.9, 6.1], width: 460, share: 'e1960', alt: 'Az A és a D pont potenciálja a kapcsoló nyitása előtt és után: ugrás, majd exponenciális közelítés' }, (f, p) => {
+    const Y = v => v / 40, E = t => Math.exp(-t / 2);
+    f.axes({ origin: [-2.6, 0], xrange: [-2.6, 11.4], yrange: [0, 5.7], xticks: [-2, 0, 2, 4, 6, 8, 10], yscale: 40, yticks: 50,
+      xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: '\\varphi\\,(\\mathrm{V})' });
+    f.line([-2.6, Y(200)], [11, Y(200)], { color: 'muted', dash: '4 3', width: 1.1 });
+    f.line([2, 0], [2, Y(200 - 50 * E(2))], { color: 'orange', dash: '3 3', width: 1.2 });
+    f.text([2, 2.1], '\\tau', { anchor: 'e', offset: 4, color: 'orange', bg: true });
+    f.line([-2.6, Y(100)], [0, Y(100)], { color: 'blue', width: 2.4 });
+    f.plot(t => Y(200 - 50 * E(t)), { domain: [0, 10.8], color: 'blue', width: 2.4 });
+    f.line([-2.6, 0], [0, 0], { color: 'green', width: 2.4 });
+    f.plot(t => Y(50 * E(t)), { domain: [0, 10.8], color: 'green', width: 2.4 });
+    f.line([0, Y(100)], [0, Y(150)], { color: 'blue', dash: '2 3', width: 1.4 });
+    f.line([0, 0], [0, Y(50)], { color: 'green', dash: '2 3', width: 1.4 });
+    f.point([0, Y(100)], { r: 3.5, color: 'blue', hollow: true }); f.point([0, Y(150)], { r: 3.5, color: 'blue' });
+    f.point([0, 0], { r: 3.5, color: 'green', hollow: true }); f.point([0, Y(50)], { r: 3.5, color: 'green' });
+    f.text([0, Y(125)], '+50\\,\\mathrm{V}', { anchor: 'e', offset: 6, color: 'blue', size: 13 });
+    f.text([0, Y(25)], '+50\\,\\mathrm{V}', { anchor: 'w', offset: 6, color: 'green', size: 13 });
+    f.text([-1.3, Y(100)], '\\varphi_A', { anchor: 'n', offset: 5, color: 'blue' });
+    f.text([10.6, Y(200)], '\\varphi_A', { anchor: 'n', offset: 5, color: 'blue' });
+    f.text([8.2, 0], '\\varphi_D', { anchor: 'n', offset: 7, color: 'green' });
+    const tm = [-1, 0, 10.6][p.s], va = [100, 150, 200 - 50 * E(10.6)][p.s], vd = [0, 50, 50 * E(10.6)][p.s];
+    [va, vd].forEach(v => f.point([tm, Y(v)], { r: 6.5, color: 'orange', hollow: true }));
+  });
+  </script>
+  <p><strong>Megoldás.</strong> <em>Nyitás előtt</em> (beállt állapot) a kondenzátoros ágban nem folyik áram, így a $D$ pont potenciálja 0. A két jobb oldali ellenállás osztót alkot: $\varphi_A = 100\unit{V}$, és a kondenzátor feszültsége $U_C = 100\unit{V}$.</p>
+  <p><em>Közvetlenül a nyitás után</em> $U_C = 100\unit{V}$ marad. Az áram útja most $B \to R \to A \to C \to D \to R \to$ föld; az ágban folyó közös $I$ áramra a huroktörvény:</p>
+  $$\begin{aligned} 200\unit{V} &= RI + U_C + RI,\\ I &= \frac{100\unit{V}}{2\unit{M\Omega}} = 50\unit{\mu A}. \end{aligned}$$
+  <p>Így $\varphi_A = 200\unit{V} - RI = 150\unit{V}$: <strong>a potenciál $50\unit{V}$-ot ugrik</strong>. A $D$ pont potenciálja $0$-ról $50\unit{V}$-ra ugrik.</p>
+  <p><em>Utána</em> a kondenzátor tovább töltődik. A kondenzátor felől nézve (a telepet rövidzárral helyettesítve) a két $R$ sorosan látszik: $R_\text{b} = 2\unit{M\Omega}$, $\tau = R_\text{b}C = 2\unit{s}$. A végén nem folyik áram, $\varphi_{A,\infty} = 200\unit{V}$. Tehát (12. ábra)</p>
+  $$\varphi_A(t) = 200\unit{V} - 50\unit{V}\cdot\e^{-t/(2\,\mathrm{s})}.$$
+  <p><strong>Mire figyeljünk?</strong> Az „ezredmásodpercen belül” kitétel azért fontos, mert $1\unit{ms} \ll \tau$: ennyi idő alatt a kondenzátor feszültsége gyakorlatilag nem változik. Az ugrást nem a kondenzátor feszültsége, hanem az ellenállásokon folyó áram ugrása okozza.</p>
+</div>
+
+<h3>Kikapcsolás tekercses körben</h3>
+<p>A tekercs árama folytonos – és ezt az áramot a tekercs a kikapcsolás után is áthajtja azon, ami az útjába kerül. Ez veszélyes is lehet.</p>
+
+<figure class="fig" id="f-rlki"><figcaption>13. ábra. $U_0 = 12\unit{V}$, $R_1 = 4\unit{\Omega}$, a tekercs $L = 0{,}2\unit{H}$ (ellenállása elhanyagolható), vele párhuzamosan $R_2 = 20\unit{\Omega}$. A $K$ kapcsolót régóta zárt állapotból nyitjuk. A nyilak a tekercs árama (piros) és a párhuzamos ellenállás árama (kék) a nyitás előtt és közvetlenül utána; ezután mindkettő $\tau = 10\unit{ms}$ időállandóval lecseng.</figcaption></figure>
+<script>
+Fig.make('#f-rlki', { x: [-1.0, 11.4], y: [0.0, 4.9], width: 480, alt: 'Tekercs párhuzamos ellenállással; a kapcsoló nyitása után a tekercs árama az ellenálláson folyik tovább',
+  params: { s: { choices: ['t < 0', 't = 0⁺'], value: 0, label: '\\text{állapot}' } } }, (f, p) => {
+  const yt = 3.9, yb = 0.9;
+  f.battery([0.7, yt], [0.7, yb], { label: 'U_0', labelAt: 'w', labelOffset: 18 });
+  f.switch([0.7, yt], [3.0, yt], { closed: p.s === 0, label: 'K', labelAt: 'n' });
+  f.resistor([3.0, yt], [5.6, yt], { label: 'R_1', labelAt: 'n' });
+  f.inductor([5.6, yt], [5.6, yb], { label: 'L', labelAt: 'e' });
+  f.wire([[5.6, yt], [8.6, yt]]); f.wire([[0.7, yb], [8.6, yb]]);
+  f.resistor([8.6, yt], [8.6, yb], { label: 'R_2', labelAt: 'w' });
+  f.node([5.6, yt]); f.node([5.6, yb]);
+  f.arrow([4.9, 3.0], [4.9, 1.8], { color: 'red', width: 2.4, label: p.s ? 'I_L(0^+) = 3\\,\\mathrm{A}' : 'I_L = 3\\,\\mathrm{A}', labelAt: 'w' });
+  if (p.s === 1) {
+    f.arrow([9.3, 1.8], [9.3, 3.0], { color: 'blue', width: 2.4, label: '3\\,\\mathrm{A}', labelAt: 'e' });
+    f.text([8.6, 0.3], 'U_{R_2}(0^+) = 60\\,\\mathrm{V}', { anchor: 'c', color: 'blue', size: 14 });
+  } else f.text([8.6, 0.3], '\\text{az } R_2\\text{-n nem folyik áram}', { anchor: 'c', color: 'muted', size: 13 });
+});
+</script>
+
+<div class="box example" data-title="Feszültséglökés kikapcsoláskor">
+  <p>A 13. ábra kapcsolójának nyitása előtt a beállt állapotban a tekercs rövidzár: az $R_2$-n nem folyik áram, a tekercsen $I_L = U_0/R_1 = 3\unit{A}$. Nyitás után a telep kiesik, a tekercs és $R_2$ egyetlen hurkot alkot. A tekercs árama nem ugrik, ezért a $3\unit{A}$ most az $R_2$-n folyik át (a hurokban körbe, az $R_2$-n alulról felfelé), és</p>
+  $$U_{R_2}(0^+) = 3\unit{A}\cdot 20\unit{\Omega} = 60\unit{V},$$
+  <p>ötször nagyobb feszültség, mint a telepé! Ezután $\tau = L/R_2 = 0{,}2/20\unit{s} = 10\unit{ms}$ időállandóval cseng le: $I_L = 3\unit{A}\cdot\e^{-t/10\,\mathrm{ms}}$. Minél nagyobb a párhuzamos ellenállás, annál nagyobb a lökés (és annál gyorsabb a lecsengés). Ha $R_2$ nincs ott, a kapcsoló érintkezői között szikra húz – ez a gyújtótekercs és a <a href="../L3/L3-elek-07-indukcio-onindukcio.html">kikapcsolási szikra</a> alapja, és ezért kötnek a relék tekercsével párhuzamosan védőelemet.</p>
+</div>
+
+<h3>Energiamérleg integrállal</h3>
+<p>Az L3-ban a kondenzátor töltésének energiamérlegét a telep munkájából számoltuk: $W_\text{telep} = CU_0^2$, ebből $\frac12 CU_0^2$ a kondenzátorba kerül, a másik fele hővé alakul. Az <a href="L4-mat-02-integral.html">integrállal</a> a hőt közvetlenül is kiszámolhatjuk. Töltéskor $I = (U_0/R)\,\e^{-t/\tau}$, $\tau = RC$:</p>
+$$\begin{aligned} Q_\text{J} &= \int_0^\infty I^2R\,\dd t = \frac{U_0^2}{R}\int_0^\infty \e^{-2t/\tau}\,\dd t\\ &= \frac{U_0^2}{R}\cdot\frac{\tau}{2} = \frac12 CU_0^2. \end{aligned}$$
+<p>Az $R$ kiesett: a hő független az ellenállástól. Kis ellenállásnál nagy az áram, de rövid ideig folyik – a kettő pontosan kiegyenlíti egymást, mert $I^2R \sim 1/R$, a folyamat hossza pedig $\sim R$. Ugyanígy a 13. ábrán az $R_2$-ben fejlődő hő $\int (3\unit{A})^2\e^{-2t/\tau}\cdot 20\unit{\Omega}\,\dd t = 9\cdot 20\cdot 0{,}005\unit{J} = 0{,}9\unit{J}$, ami éppen a tekercs kezdeti energiája, $E_L = \frac12\cdot 0{,}2\cdot 3^2\unit{J} = 0{,}9\unit{J}$ ✓.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Két kondenzátor összekapcsolása</h2>
+<p>Egy $C_1 = 100\unit{\mu F}$-os, $U_0 = 10\unit{V}$-ra töltött kondenzátort egy $R$ ellenálláson át egy töltetlen, $C_2 = 25\unit{\mu F}$-os kondenzátorral kötünk össze (az azonos fegyverzeteket egymással). Az áram addig folyik, amíg a két feszültség ki nem egyenlítődik. A töltés megmarad:</p>
+$$\begin{aligned} C_1U_0 &= (C_1 + C_2)\,U_\text{v},\\ U_\text{v} &= \frac{C_1U_0}{C_1 + C_2} = 8\unit{V}. \end{aligned}$$
+<p>Az energia viszont nem: előtte $\frac12 C_1U_0^2 = 5\unit{mJ}$, utána $\frac12 (C_1 + C_2)U_\text{v}^2 = 4\unit{mJ}$. Általánosan a veszteség</p>
+$$\begin{aligned} \Delta E &= \frac12 C_1U_0^2 - \frac12\,\frac{C_1^2U_0^2}{C_1 + C_2}\\ &= \frac12\,\frac{C_1C_2}{C_1 + C_2}\,U_0^2 = \frac12\,C_\text{s}\,U_0^2, \end{aligned}$$
+<p>ahol $C_\text{s} = C_1C_2/(C_1 + C_2)$ a két kondenzátor <em>soros</em> eredője. Itt $C_\text{s} = 20\unit{\mu F}$, $\Delta E = 1\unit{mJ}$: a kezdeti energia ötöde hővé alakul – <strong>akármekkora az $R$</strong>.</p>
+
+<h3>Miért nem függ az ellenállástól?</h3>
+<p>Írjuk fel a folyamat differenciálegyenletét! Legyen $u = U_1 - U_2$ az ellenálláson eső feszültség, $I = u/R$. Az áram az első kondenzátort meríti, a másodikat tölti: $C_1\dot U_1 = -I$, $C_2\dot U_2 = I$. Ebből</p>
+$$\dot u = \dot U_1 - \dot U_2 = -I\left(\frac{1}{C_1} + \frac{1}{C_2}\right) = -\frac{u}{RC_\text{s}}.$$
+<p>A különbség exponenciálisan cseng le, $\tau = RC_\text{s}$ időállandóval – a két kondenzátor az ellenálláson át <em>sorosan</em> kapcsolódik egymáshoz. A fejlődő hő:</p>
+$$Q_\text{J} = \int_0^\infty \frac{u^2}{R}\,\dd t = \frac{U_0^2}{R}\cdot\frac{\tau}{2} = \frac12 C_\text{s}U_0^2 = \Delta E\ \checkmark$$
+<p>Ugyanaz a mechanizmus, mint a töltésnél: kisebb $R$ mellett nagyobb, de rövidebb ideig tartó áram, és a hő ugyanannyi (14–15. ábra).</p>
+
+<figure class="fig" id="f-kk-u" data-states='[{"R":1},{"R":10}]'><figcaption>14. ábra. A két kondenzátor feszültsége a kiegyenlítődés alatt ($C_1 = 100\unit{\mu F}$, $U_0 = 10\unit{V}$, $C_2 = 25\unit{\mu F}$): $U_1$ (kék) $10\unit{V}$-ról, $U_2$ (piros) nulláról tart a közös $8\unit{V}$-hoz. A narancs szaggatott vonal a $\tau = RC_\text{s}$ időállandó ($C_\text{s} = 20\unit{\mu F}$ a soros eredő). Állítsd az ellenállást – a csúszka a 15. ábrát is vezérli!</figcaption></figure>
+<script>
+Fig.make('#f-kk-u', { x: [-1.1, 9.9], y: [-0.8, 4.9], width: 520, alt: 'Két kondenzátor feszültsége a kiegyenlítődés alatt', share: 'kk',
+  params: { R: { min: 1, max: 10, step: 1, value: 4, label: 'R', unit: 'kΩ' } } }, (f, p) => {
+  const tau = p.R * 0.02, X = t => t / 0.075;
+  f.axes({ xrange: [0, 8.4], yrange: [0, 4.4], xscale: 0.075, xticks: 0.1, yscale: 2.5, yticks: 2, xlabel: 't\\,(\\mathrm{s})', ylabel: 'U\\,(\\mathrm{V})' });
+  f.line([0, 3.2], [8.2, 3.2], { color: 'muted', dash: '4 3', width: 1.2 });
+  const u1 = x => (8 + 2 * Math.exp(-x * 0.075 / tau)) / 2.5, u2 = x => 8 * (1 - Math.exp(-x * 0.075 / tau)) / 2.5;
+  f.plot(u1, { domain: [0, 8], color: 'blue', width: 2.4, samples: 300 });
+  f.plot(u2, { domain: [0, 8], color: 'red', width: 2.4, samples: 300 });
+  f.text([8.05, 3.2], 'U_1', { anchor: 'ne', color: 'blue' });
+  f.text([8.05, 3.2], 'U_2', { anchor: 'se', color: 'red' });
+  f.text([X(tau), 0.45], '\\tau', { anchor: 'e', offset: 4, color: 'orange', bg: true });
+  f.line([X(tau), 0], [X(tau), 4.1], { color: 'orange', dash: '3 3', width: 1.2 });
+});
+</script>
+
+<figure class="fig" id="f-kk-p"><figcaption>15. ábra. Az ellenálláson fejlődő hőteljesítmény, $P = u^2/R$, a 14. ábra csúszkájával beállított $R$ mellett (narancs). Halványan, szaggatva: $R = 1\unit{k\Omega}$ (magas, keskeny csúcs) és $R = 10\unit{k\Omega}$ (alacsony, széles). A görbe alatti terület, a fejlődő hő, mindig $\frac12 C_\text{s}U_0^2 = 1\unit{mJ}$; ugyanekkora a szaggatott keretű téglalap is, amelynek magassága a csúcsteljesítmény, $P_0 = U_0^2/R$, szélessége $\tau/2$.</figcaption></figure>
+<script>
+Fig.make('#f-kk-p', { x: [-1.1, 9.9], y: [-0.8, 4.9], width: 520, alt: 'A hőteljesítmény az idő függvényében; a görbe alatti terület állandó', share: 'kk' }, (f, p) => {
+  const tau = p.R * 0.02, P0 = 100 / p.R;   // s, mW
+  const gR = R => x => 100 / R * Math.exp(-2 * x * 0.075 / (R * 0.02)) / 25;   // ábra-egységben
+  const g = gR(p.R);
+  f.axes({ xrange: [0, 8.4], yrange: [0, 4.4], xscale: 0.075, xticks: 0.1, yscale: 25, yticks: 20, xlabel: 't\\,(\\mathrm{s})', ylabel: 'P\\,(\\mathrm{mW})' });
+  [1, 10].forEach(R => { if (R !== p.R) f.plot(gR(R), { domain: [0, 8], color: 'muted', dash: '5 4', width: 1.4, opacity: 0.6, samples: 400 }); });
+  f.area(g, { domain: [0, 8], fill: 'orange', fillOpacity: 0.3 });
+  f.plot(g, { domain: [0, 8], color: 'orange', width: 2.4, samples: 400 });
+  f.rect([0, 0], tau / 2 / 0.075, P0 / 25, { color: 'red', dash: '4 3', width: 1.4, fill: 'none' });
+  f.text([tau / 2 / 0.075, P0 / 25], 'P_0 = ' + HT.h(P0, 1) + '\\,\\mathrm{mW}', { anchor: 'e', offset: 6, color: 'red', size: 14 });
+  const Q = Fig.integrate(t => P0 * Math.exp(-2 * t / tau), 0, 0.6, 400);   // mJ
+  f.text([8.3, 3.9], 'Q_\\text{J} = \\int P\\,\\mathrm{d}t \\approx ' + Fig.hu(Q, 2) + '\\,\\mathrm{mJ}', { anchor: 'w', size: 15 });
+});
+</script>
+
+<div class="box note">
+  <p><strong>És ha $R = 0$?</strong> Szupravezető vezetékkel összekötve sem marad meg az energia. A valódi kör sosem csak kapacitásokból áll: a vezetékhurok induktivitása miatt a töltés ide-oda leng a két kondenzátor között, mint a <a href="../L2/L2-elek-08-rezgokor-em-hullamok.html">rezgőkörben</a> (ezt a később sorra kerülő <a href="L4-mat-06-masodrendu-linearis-de.html">másodrendű differenciálegyenletek</a> írják le), és az energia elektromágneses sugárzás és szikra formájában távozik. A töltésmegmaradás szigorú törvény; az, hogy a kondenzátorokban maradó energia mennyi, a töltésmegmaradásból már következik – és a különbségnek valahová el kell tűnnie.</p>
+  <p>A helyzet a tökéletesen rugalmatlan ütközésre emlékeztet. Ott a lendület megmarad, a közös végsebességet ez határozza meg, és a mozgási energia egy része – függetlenül attól, hogy mi fékezi a testeket egymáshoz képest – mindenképpen elvész. A megfeleltetés: töltés ↔ lendület, feszültség ↔ sebesség, kapacitás ↔ tömeg ($Q = CU$ ↔ lendület $= mv$, $E_C = \frac12 CU^2$ ↔ $E_\text{m} = \frac12 mv^2$); a soros eredő $C_\text{s}$ szerepét az ütközésnél az $m_1m_2/(m_1 + m_2)$ játssza (lásd az <a href="../L3/L3-mech-05-utkozesek-tomegkozeppont.html">ütközések leckéjét</a>).</p>
+</div>
+<div class="box warn">
+  <p><strong>„A végfeszültséget az energiamegmaradásból számolom.”</strong> Hibás: $\frac12 C_1U_0^2 = \frac12(C_1 + C_2)U_\text{v}^2$-ből $U_\text{v} = U_0\sqrt{C_1/(C_1 + C_2)} \approx 8{,}94\unit{V}$ jönne, ami megsértené a töltésmegmaradást. Kondenzátorok átrendeződésénél a <em>töltés</em> marad meg (szigetelt fegyverzetrendszerenként), az energiából csak a hőt kapjuk utólag.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Önhasonlóság:</strong> végtelen létrára $R_x = R_1 + R_2R_x/(R_2 + R_x)$, $R_x = R_1/2 + \sqrt{R_1^2/4 + R_1R_2}$. Fokonként a feszültség $k = (R_x - R_1)/R_x$-szorosára csökken; a véges létrák eredője fokonként $k^2$-szer kisebb hibával közelít.</li>
+  <li><strong>Szuperpozíció:</strong> lineáris hálózatban a források hatása összeadódik (feszültségforrás kikapcsolva: rövidzár, áramforrás: szakadás). Végtelen rács szomszédos pontjai között $R_{AB} = 2R/z$; négyzetrácsban $R/2$.</li>
+  <li><strong>Csillag–delta:</strong> $R_A = R_{AB}R_{CA}/S$; $R_{AB} = R_A + R_B + R_AR_B/R_C$.</li>
+  <li><strong>Csomóponti potenciálok:</strong> ismeretlen a csomópontok potenciálja, egyenlet a csomóponti törvény. Párhuzamos ágakra (Millman): $\varphi = \sum(\varepsilon_k/R_k)/\sum(1/R_k)$. Az áramgenerátor ismert áramként (csomóponti módszer) vagy ismert hurokáramként ($J = I_0$) csökkenti az ismeretlenek számát.</li>
+  <li><strong>Forrásátalakítás:</strong> $(\varepsilon, r \text{ soros}) \leftrightarrow (I_0 = \varepsilon/r,\ r \text{ párhuzamos})$ – csak kifelé egyenértékű.</li>
+  <li><strong>Thévenin–Norton:</strong> két kivezetés felől minden lineáris hálózat egy $U_\text{ü}$, $R_\text{b}$ telep (vagy $I_\text{rz}$, $R_\text{b}$ áramforrás); $R_\text{b} = U_\text{ü}/I_\text{rz}$ = a kikapcsolt forrású hálózat ellenállása. Illesztés: $R_\text{t} = R_\text{b}$, $P_\text{max} = U_\text{ü}^2/(4R_\text{b})$.</li>
+  <li><strong>Átmeneti folyamat:</strong> $U_C$ és $I_L$ folytonos; beállt állapotban C szakadás, L rövidzár. Bármely mennyiség $x(t) = x_\infty + (x(0^+) - x_\infty)\e^{-t/\tau}$, $\tau = R_\text{b}C$ vagy $L/R_\text{b}$ (a tároló felől látott ellenállással).</li>
+  <li><strong>Energia:</strong> RC-töltésnél a hő $\frac12 CU_0^2$, R-től függetlenül; két kondenzátor összekapcsolásakor a töltés megmarad, $\Delta E = \frac12 C_\text{s}U_0^2$ ($U_0$ a kezdeti feszültségkülönbség, $C_\text{s}$ a soros eredő), szintén $R$-től függetlenül.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Létra kétféle ellenállással">
+  <p>Egy végtelen létra minden fokán $R_1 = 1\unit{\Omega}$ soros és $R_2 = 2\unit{\Omega}$ keresztirányú ellenállás van (1. ábra). a) Mekkora az eredője? b) A bemenetre $U_1 = 16\unit{V}$-ot kapcsolunk. Mekkora a feszültség az ötödik fok bemenetén, $U_5$?</p>
+  <div class="check" data-answer="2" data-tol="1%" data-unit="\Omega" data-label="a)\ R_x ="></div>
+  <div class="check" data-answer="1" data-tol="1%" data-unit="\mathrm{V}" data-label="b)\ U_5 ="></div>
+  <details class="hint"><p>Használd az $R_x = R_1/2 + \sqrt{R_1^2/4 + R_1R_2}$ képletet, majd a fokonkénti $k = (R_x - R_1)/R_x$ arányt.</p></details>
+  <details class="solution">
+    <p>a) $R_x = 0{,}5 + \sqrt{0{,}25 + 2} = 0{,}5 + 1{,}5 = 2\unit{\Omega}$. Ellenőrzés: $1 + (2\cdot 2)/(2 + 2) = 2$ ✓.</p>
+    <p>b) Az első $R_1$ után a többi rész $R_x - R_1 = 1\unit{\Omega}$, így $k = 1/2$: minden fok felezi a feszültséget. $U_5 = U_1k^4 = 16/16 = 1\unit{V}$.</p>
+    <p><strong>Mire figyeljünk?</strong> A $k$ arány minden fokra ugyanaz, mert minden csomópontból ugyanaz a végtelen létra látszik – ezért mértani sorozat a feszültség.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="2" data-tag="KöMaL P. 4388" data-title="Lezáró ellenállás">
+  <figure class="fig" id="f-p4388"><figcaption>16. ábra. Egy T alakú tag ($R_1$–$R_2$–$R_1$) a lezáró $R$ ellenállással.</figcaption></figure>
+  <script>
+  Fig.make('#f-p4388', { x: [-0.9, 9.0], y: [0.0, 3.9], width: 400, alt: 'Létra két fokkal és lezáró ellenállással' }, f => {
+    const yt = 3.0, yb = 0.5;
+    f.point([0, yt], { r: 3.5, hollow: true }); f.point([0, yb], { r: 3.5, hollow: true });
+    f.resistor([0, yt], [3.2, yt], { label: 'R_1', labelAt: 'n' });
+    f.resistor([3.2, yt], [3.2, yb], { label: 'R_2', labelAt: 'e' });
+    f.resistor([3.2, yt], [6.8, yt], { label: 'R_1', labelAt: 'n' });
+    f.wire([[6.8, yt], [7.6, yt]]);
+    f.resistor([7.6, yt], [7.6, yb], { label: 'R', labelAt: 'e' });
+    f.wire([[0, yb], [7.6, yb]]); f.node([3.2, yt]); f.node([3.2, yb]);
+  });
+  </script>
+  <p>A 16. ábra kapcsolásában $R_1$ és $R_2$ adott. a) Mekkorára válasszuk $R$ értékét, hogy a bemenetről nézve az eredő is éppen $R$ legyen? Add meg általánosan, és számold ki $R_1 = 3\unit{\Omega}$, $R_2 = 12\unit{\Omega}$ esetén! b) (Kiegészítés a versenyfeladathoz.) Tíz ilyen T alakú tagot ($R_1$–$R_2$–$R_1$) kapcsolunk egymás után (az egyik tag kimenete a következő bemenete), és az utolsó tag kimenetére $R$-et kötünk. Mekkora a bemeneti ellenállás?</p>
+  <div class="check" data-answer="9" data-tol="1%" data-unit="\Omega" data-label="a)\ R ="></div>
+  <div class="check" data-answer="9" data-tol="1%" data-unit="\Omega" data-label="b)\ R_\text{be} ="></div>
+  <details class="hint"><p>Az ábrán a jobb szélső $R_1$ és $R$ soros, ez párhuzamos $R_2$-vel, ehhez jön sorosan az első $R_1$. Az eredmény legyen $R$. A b)-hez: mit lát az utolsó előtti fok?</p></details>
+  <details class="solution">
+    <p>a) A feltétel:</p>
+    $$R = R_1 + \frac{R_2(R_1 + R)}{R_2 + R_1 + R}.$$
+    <p>Szorozzunk a nevezővel: $R(R_1 + R_2 + R) = R_1(R_1 + R_2 + R) + R_2R_1 + R_2R$. Kifejtve az $RR_1$ és $RR_2$ tagok kiesnek, és $R^2 = R_1^2 + 2R_1R_2$ marad:</p>
+    $$R = \sqrt{R_1(R_1 + 2R_2)} = \sqrt{3\cdot 27}\unit{\Omega} = 9\unit{\Omega}.$$
+    <p>b) Az a) feltétele azt mondja ki, hogy egy $R$-rel lezárt T tag bemenetéről $R$ látszik. Az utolsó tag tehát az előtte lévő felé úgy viselkedik, mint egy $R$ ellenállás – vagyis az utolsó előtti tag is $R$-rel van lezárva, és így tovább visszafelé. A bemeneti ellenállás a tagok számától függetlenül $R_\text{be} = 9\unit{\Omega}$.</p>
+    <p><strong>Miért jó ez az ötlet?</strong> A lezárás egy véges létrával utánozza a végtelent: a lezárt tag bemenetén ugyanaz látszik, mint a kimenetén, ezért akárhány tag fűzhető egymás után. (Kitekintés: a kábelek „illesztett lezárása” is ezen a gondolaton alapul.)</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Háromszögrács">
+  <p>Egy végtelen háromszögrács (minden rácspontnak hat szomszédja van) minden éle $R$ ellenállású. Mekkora az eredő két szomszédos rácspont között?</p>
+  <ul class="mc">
+    <li data-why="Ez a négyzetrács eredménye, ott négy szomszéd van: R/2 = 2R/4.">$R/2$</li>
+    <li data-correct>$R/3$</li>
+    <li data-why="Ez akkor jönne ki, ha csak az egyik részlépést (befolyó vagy kifolyó áram) vennéd: az AB élen I/6 folyna. A két részt össze kell adni.">$R/6$</li>
+    <li data-why="Ez a méhsejtrácsé (három szomszéd): 2R/3.">$2R/3$</li>
+  </ul>
+  <details class="hint"><p>Szuperpozíció: az $A$-ba vezetett $I$ hat egyenlő részre oszlik, a $B$-ből kivett $I$ hat egyenlő részből gyűlik össze.</p></details>
+  <details class="solution">
+    <p>Az $A$-ba vezetett, a végtelenben elvezetett $I$ áram a szimmetria miatt hat egyenlő részre oszlik, az $AB$ élen $I/6$ folyik. A $B$-ből kivett, a végtelenből érkező áramnál ugyancsak $I/6$, azonos irányban. Az összegben az $AB$ élen $I/3$ folyik: $U_{AB} = RI/3$, $R_{AB} = R/3$ (a $2R/z$ képlet $z = 6$-tal).</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-tag="KöMaL P. 3312" data-title="Kivett él">
+  <p>Egy végtelen négyzetrács minden éle $R$ ellenállású. Két szomszédos rácspont közül kivesszük az őket összekötő ellenállást. Mekkora lesz a két pont között az eredő ellenállás?</p>
+  <div class="check" data-answer="1" data-tol="1%" data-label="R'/R ="></div>
+  <details class="hint"><p>A teljes rács eredője a két pont között $R/2$. Ez két párhuzamos részből áll: a kivett élből és a „maradék” rácsból.</p></details>
+  <details class="solution">
+    <p>A teljes rácsban az $A$ és $B$ között két, párhuzamosan kapcsolt rész van: a közvetlen $AB$ él ($R$) és a rács többi része ($R'$). Az eredőjük a szuperpozíciós trükk szerint $R/2$:</p>
+    $$\begin{aligned} \frac{1}{R/2} &= \frac{1}{R} + \frac{1}{R'},\\ \frac{1}{R'} &= \frac{2}{R} - \frac{1}{R} = \frac{1}{R},\qquad R' = R. \end{aligned}$$
+    <p><strong>Mire figyeljünk?</strong> Az él kivétele után a rács már nem szimmetrikus az $A$ körüli forgatásra – a szuperpozíciót ezért nem a csonkított rácsra, hanem a teljesre alkalmazzuk, és a csonkított rácsot a párhuzamos kapcsolásból számoljuk vissza. Érdekes következmény: az $AB$ él és a rács többi része egyenlő arányban, fele-fele részben vezeti az áramot.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="2" data-title="Fekete doboz három kivezetéssel">
+  <p>Egy dobozból három kivezetés ($A$, $B$, $C$) áll ki; belül három ellenállás van. Méréskor (a harmadik kivezetést szabadon hagyva) $R_{AB} = 30\unit{\Omega}$, $R_{BC} = 50\unit{\Omega}$, $R_{CA} = 40\unit{\Omega}$ adódik. a) Ha az ellenállások csillagba vannak kötve, mekkora az $A$-hoz csatlakozó? b) Ha deltába, mekkora a $B$ és $C$ közé kötött? c) El lehet-e dönteni ilyen mérésekkel, melyik kapcsolás van a dobozban?</p>
+  <div class="check" data-answer="10" data-tol="1%" data-unit="\Omega" data-label="a)\ R_A ="></div>
+  <div class="check" data-answer="110" data-tol="1%" data-unit="\Omega" data-label="b)\ R_{BC}^{\Delta} ="></div>
+  <ul class="mc">
+    <li data-why="A rövidzárral mért érték is a három páronkénti ellenállásból számolható (csillagnál $R_C + R_AR_B/(R_A + R_B)$, deltánál $R_{BC}^\Delta \parallel R_{CA}^\Delta$), és mindkét kapcsolásban ugyanannyi: kívülről egyenértékűek.">igen, ha két kivezetést ($A$, $B$) rövidre zárunk, és a harmadik és a rövidzár között mérünk</li>
+    <li data-correct>nem, külső méréssel a kettő megkülönböztethetetlen</li>
+  </ul>
+  <details class="hint"><p>Csillagnál $R_A + R_B = 30\unit{\Omega}$ stb.; a delta ellenállásait a csillag–delta képlet adja.</p></details>
+  <details class="solution">
+    <p>a) Csillagnál a mért értékek két-két ág összegei: $R_A + R_B = 30$, $R_B + R_C = 50$, $R_C + R_A = 40$. Összeadva $R_A + R_B + R_C = 60$, ebből $R_A = 60 - 50 = 10\unit{\Omega}$, $R_B = 20\unit{\Omega}$, $R_C = 30\unit{\Omega}$.</p>
+    <p>b) A csillagból a delta: $R_{BC}^\Delta = R_B + R_C + R_BR_C/R_A = 20 + 30 + 600/10 = 110\unit{\Omega}$. A többi: $R_{AB}^\Delta = 10 + 20 + 200/30 \approx 36{,}7\unit{\Omega}$, $R_{CA}^\Delta = 30 + 10 + 300/20 = 55\unit{\Omega}$. Ellenőrzés: $R_{AB}^\Delta \parallel (R_{BC}^\Delta + R_{CA}^\Delta) = 36{,}67\cdot 165/201{,}67 = 30\unit{\Omega}$ ✓.</p>
+    <p>c) Nem: a két kapcsolás kívülről egyenértékű, ezért egyetlen külső egyenáramú mérés sem különbözteti meg őket. (Csak a dobozba nézve, vagy például az egyes ellenállások melegedéséből.)</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="3" data-title="Három telep egy fogyasztóra">
+  <p>Három valódi telep és egy fogyasztó párhuzamosan van kötve (a pozitív pólusok közösek). A telepek adatai: $\varepsilon_1 = 12\unit{V}$, $r_1 = 2\unit{\Omega}$; $\varepsilon_2 = 9\unit{V}$, $r_2 = 3\unit{\Omega}$; $\varepsilon_3 = 6\unit{V}$, $r_3 = 6\unit{\Omega}$. A fogyasztó ellenállása $R = 4\unit{\Omega}$. a) Mekkora a fogyasztó árama? b) Mekkora áram folyik a harmadik telepen, és melyik irányban?</p>
+  <div class="check" data-answer="2" data-tol="1%" data-unit="\mathrm{A}" data-label="a)\ I_R ="></div>
+  <div class="check" data-answer="0.3333" data-tol="1%" data-unit="\mathrm{A}" data-label="b)\ |I_3| ="></div>
+  <ul class="mc">
+    <li data-correct>a harmadik telep töltődik (a pozitív pólusán lép be az áram)</li>
+    <li data-why="A közös feszültség 8 V, nagyobb a harmadik telep 6 V-os elektromotoros erejénél, ezért a többi telep tölti.">a harmadik telep áramot ad a fogyasztónak</li>
+  </ul>
+  <details class="hint"><p>Millman-tétel: a fogyasztó is egy ág, $\varepsilon = 0$-val.</p></details>
+  <details class="solution">
+    <p>a) Egyetlen ismeretlen a közös pozitív pólus $\varphi$ potenciálja (a negatív pólusok közös pontja $0$). A Millman-tétel szerint</p>
+    $$\begin{aligned} \varphi &= \frac{12/2 + 9/3 + 6/6 + 0/4}{1/2 + 1/3 + 1/6 + 1/4}\unit{V}\\ &= \frac{10}{1{,}25}\unit{V} = 8\unit{V}. \end{aligned}$$
+    <p>A fogyasztó árama $8/4 = 2\unit{A}$.</p>
+    <p>b) A harmadik telep ágában $(\varepsilon_3 - \varphi)/r_3 = (6 - 8)/6 \approx -0{,}333\unit{A}$ folyik ki a pozitív pólusból, vagyis $1/3\unit{A}$ <em>befelé</em>: a telep töltődik. Ellenőrzés: az első telep $(12 - 8)/2 = 2\unit{A}$-t, a második $(9 - 8)/3 = 1/3\unit{A}$-t ad; ez együtt éppen a fogyasztó $2\unit{A}$-je és a harmadik telep $1/3\unit{A}$-es töltőárama ✓.</p>
+    <p><strong>Mire figyeljünk?</strong> A közös feszültség az elektromotoros erők súlyozott átlaga, és ha egy telep elektromotoros ereje ez alatt van, a többiek töltik – ezért kerülendő különböző telepek párhuzamos kötése.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="3" data-title="Galvanométer a kiegyenlítetlen hídban">
+  <figure class="fig" id="f-hid7"><figcaption>17. ábra. Az L3-as Wheatstone-híd $R_x = 220\unit{\Omega}$-mal. Az egyik osztó $R_1$ és $R_2$ ($C$ pont), a másik $R_3$ és $R_x$ ($D$ pont); a telep pozitív pólusa (a hosszabb vonal) a bal csúcshoz csatlakozik.</figcaption></figure>
+  <script>
+  Fig.make('#f-hid7', { x: [-1.4, 11.4], y: [-2.45, 6.0], width: 400, alt: 'Kiegyenlítetlen Wheatstone-híd galvanométerrel a két osztópont között' }, f => {
+    const L = [1, 2.5], T = [5, 5], B = [5, 0], R = [9, 2.5];
+    f.resistor(L, T, { label: 'R_1 = 100\\,\\Omega', labelAt: 'nw', labelOffset: 16 });
+    f.resistor(T, R, { label: 'R_2 = 200\\,\\Omega', labelAt: 'ne', labelOffset: 16 });
+    f.resistor(L, B, { label: 'R_3 = 100\\,\\Omega', labelAt: 'sw', labelOffset: 16 });
+    f.resistor(B, R, { label: 'R_x = 220\\,\\Omega', labelAt: 'se', labelOffset: 16, color: 'red', labelColor: 'red' });
+    f.meter(T, B, 'G', { r: 17 });
+    f.text([5, 2.5], 'R_G = 50\\,\\Omega', { anchor: 'e', offset: 24 });
+    f.wire([L, [-0.4, 2.5], [-0.4, -1.4], [4.4, -1.4]]); f.wire([[5.6, -1.4], [10.4, -1.4], [10.4, 2.5], R]);
+    f.battery([4.4, -1.4], [5.6, -1.4], { label: '6\\,\\mathrm{V}', labelAt: 's', labelOffset: 16 });
+    [L, T, B, R].forEach(q => f.node(q));
+    f.text(T, 'C', { anchor: 'n', offset: 8 }); f.text(B, 'D', { anchor: 's', offset: 8 });
+  });
+  </script>
+  <p>Az <a href="../L3/L3-elek-03-halozatok-meromuszerek.html#f-hid">L3-as Wheatstone-hídban</a> (17. ábra) az egyik osztót $R_1 = 100\unit{\Omega}$ (a telep pozitív pólusánál) és $R_2 = 200\unit{\Omega}$ alkotja, a másikat $R_3 = 100\unit{\Omega}$ (szintén a pozitív pólusnál) és az $R_x = 220\unit{\Omega}$-os ismeretlen. A telep $6\unit{V}$-os, ideális; a galvanométer ellenállása $50\unit{\Omega}$, és a két osztópont, $C$ és $D$ közé van kötve. Mekkora áram folyik a galvanométeren, és milyen irányban? Használd a Thévenin-tételt!</p>
+  <div class="check" data-answer="0.674" data-tol="1%" data-unit="\mathrm{mA}" data-label="I_G ="></div>
+  <details class="hint"><p>Vedd ki a galvanométert: a $C$–$D$ pontpár üresjárási feszültsége a két osztó feszültségének különbsége. A belső ellenállás: a telepet rövidzárral helyettesítve két párhuzamos pár sorosan.</p></details>
+  <details class="solution">
+    <p>Legyen a telep negatív pólusa $0$, a pozitív $6\unit{V}$. A galvanométer nélkül</p>
+    $$\begin{aligned} \varphi_C &= 6\unit{V}\cdot\frac{200}{300} = 4\unit{V},\\ \varphi_D &= 6\unit{V}\cdot\frac{220}{320} = 4{,}125\unit{V}, \end{aligned}$$
+    <p>tehát $U_\text{ü} = \varphi_D - \varphi_C = 0{,}125\unit{V}$ ($D$ a magasabb). A telepet rövidzárral helyettesítve a $C$ pontból $R_1 \parallel R_2$, a $D$-ből $R_3 \parallel R_x$ vezet a közös pólushoz:</p>
+    $$\begin{aligned} R_\text{b} &= \frac{100\cdot 200}{300}\unit{\Omega} + \frac{100\cdot 220}{320}\unit{\Omega}\\ &= (66{,}67 + 68{,}75)\unit{\Omega} = 135{,}4\unit{\Omega}. \end{aligned}$$
+    <p>A galvanométer árama $I_G = U_\text{ü}/(R_\text{b} + R_G) = 0{,}125/185{,}4\unit{A} \approx 0{,}674\unit{mA}$, a $D$-től a $C$ felé.</p>
+    <p><strong>Miért jó ez az ötlet?</strong> Hurokárammal három ismeretlen kellene. A Thévenin-alakból azt is látjuk, hogy kis eltérésnél $I_G$ arányos $U_\text{ü}$-vel, azaz $R_x$ eltérésével – ez a híd érzékenysége. ($R_x = 201\unit{\Omega}$-ra ugyanígy kb. $36\unit{\mu A}$ jön ki, mint az L3-ban.)</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="3" data-title="Kondenzátor töltése áramgenerátorral">
+  <p>Egy $I_0 = 2\unit{mA}$-es ideális áramgenerátorra párhuzamosan egy $R = 5\unit{k\Omega}$-os ellenállás és egy töltetlen $C = 10\unit{\mu F}$-os kondenzátor kapcsolódik; a generátort $t = 0$-kor indítjuk. Mekkora a kondenzátor feszültsége $t = 0{,}1\unit{s}$-kor? Mekkora lesz a végén?</p>
+  <div class="check" data-answer="8.647" data-tol="1%" data-unit="\mathrm{V}" data-label="U_C(0{,}1\,\mathrm{s}) ="></div>
+  <div class="check" data-answer="10" data-tol="1%" data-unit="\mathrm{V}" data-label="U_{C,\infty} ="></div>
+  <details class="hint"><p>Az áramgenerátor a vele párhuzamos $R$-rel egy Norton-forrás: alakítsd át Thévenin-teleppé.</p></details>
+  <details class="solution">
+    <p>A kondenzátor felől nézve az $I_0$ áramgenerátor és a párhuzamos $R$ Norton-forrás, ami egyenértékű egy $U_\text{ü} = I_0R = 10\unit{V}$-os, $R_\text{b} = R = 5\unit{k\Omega}$ belső ellenállású teleppel. Így a kondenzátor úgy töltődik, mint egy soros RC-körben:</p>
+    $$\begin{aligned} \tau &= RC = 5\cdot 10^3\cdot 10^{-5}\unit{s} = 0{,}05\unit{s},\\ U_C &= 10\unit{V}\cdot\left(1 - \e^{-t/\tau}\right). \end{aligned}$$
+    <p>$t = 0{,}1\unit{s} = 2\tau$-nál $U_C = 10(1 - \e^{-2}) \approx 8{,}65\unit{V}$. A végén az egész $I_0$ az ellenálláson folyik, $U_{C,\infty} = 10\unit{V}$.</p>
+    <p>Közvetlenül is: a csomóponti törvény $I_0 = U_C/R + C\dot U_C$, ugyanez a differenciálegyenlet.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="3" data-tag="Eötvös 1961/2" data-title="Ugrás tekercses körben">
+  <figure class="fig" id="f-e1961"><figcaption>18. ábra. A kapcsolás: a $B$ pont és a föld között $300\unit{V}$, minden $R = 100\unit{\Omega}$, $L = 10\unit{H}$.</figcaption></figure>
+  <script>
+  Fig.make('#f-e1961', { x: [-1.2, 9.2], y: [0.0, 7.2], width: 400, alt: 'Ellenállásokból, tekercsből és kapcsolóból álló kapcsolás' }, f => {
+    const x = 6, xl = 2, yA = 4.3, yg = 0.6;
+    f.point([7.3, 6.7], { r: 3.5, hollow: true, label: 'B', at: 'e' });
+    f.wire([[7.3, 6.7], [x, 6.7]]);
+    f.resistor([x, 6.7], [x, yA], { label: 'R', labelAt: 'e' });
+    f.resistor([x, yA], [x, 2.3], { label: 'R', labelAt: 'e' });
+    f.switch([x, 2.3], [x, yg], { closed: true, label: 'K', labelAt: 'e' });
+    f.inductor([x, yA], [xl, yA], { label: 'L', labelAt: 'n' });
+    f.resistor([xl, yA], [xl, yg], { label: 'R', labelAt: 'w' });
+    f.wire([[xl, yg], [x, yg]]); f.earth([4, yg]);
+    f.node([x, yA]); f.node([xl, yA]);
+    f.text([x, yA], 'A', { anchor: 'e', offset: 8 });
+  });
+  </script>
+  <p>A 18. ábra kapcsolásában a $B$ pont és a föld között régóta $300\unit{V}$ egyenfeszültség van, mindhárom ellenállás $100\unit{\Omega}$-os, a tekercs induktivitása $10\unit{H}$ (ellenállása elhanyagolható). A $K$ kapcsolót hirtelen nyitjuk. a) Mennyivel változik az $A$ pont potenciálja közvetlenül a nyitás után? b) Mekkora lesz a potenciálja hosszú idő múlva? c) Mekkora a folyamat időállandója?</p>
+  <div class="check" data-answer="100" data-tol="1%" data-unit="\mathrm{V}" data-label="a)\ \Delta\varphi_A ="></div>
+  <div class="check" data-answer="150" data-tol="1%" data-unit="\mathrm{V}" data-label="b)\ \varphi_{A,\infty} ="></div>
+  <div class="check" data-answer="50" data-tol="1%" data-unit="\mathrm{ms}" data-label="c)\ \tau ="></div>
+  <details class="hint"><p>Nyitás előtt a tekercs rövidzár. Nyitás után a tekercs árama nem ugrik – és a nyitás után a kör egyetlen hurok.</p></details>
+  <details class="solution">
+    <p><em>Nyitás előtt</em> a tekercs rövidzár, így $A$-tól a földig két $100\unit{\Omega}$-os ág van párhuzamosan ($50\unit{\Omega}$). A $B$-ből $300/150 = 2\unit{A}$ folyik, $\varphi_A = 2\cdot 50 = 100\unit{V}$, és a tekercsen $1\unit{A}$ folyik.</p>
+    <p>a) <em>Nyitás után</em> egyetlen út marad: $B \to R \to A \to L \to R \to$ föld. Ebben a hurokban mindenhol ugyanaz az áram folyik, és ez a tekercs árama, amely nem ugrik: $I = 1\unit{A}$. Így a felső ellenálláson $100\unit{V}$ esik, $\varphi_A = 300 - 100 = 200\unit{V}$: a potenciál $100\unit{V}$-ot <strong>nő</strong>. (A tekercsen ekkor $200 - 100 = 100\unit{V}$ esik – ez fékezi az áram növekedését.)</p>
+    <p>b) A végén a tekercs ismét rövidzár, a kör árama $300/200 = 1{,}5\unit{A}$, $\varphi_A = 300 - 150 = 150\unit{V}$.</p>
+    <p>c) A tekercs felől nézve (a feszültségforrást rövidzárral helyettesítve) a két ellenállás soros: $R_\text{b} = 200\unit{\Omega}$, $\tau = L/R_\text{b} = 10/200\unit{s} = 50\unit{ms}$.</p>
+    <p><strong>Mire figyeljünk?</strong> A kondenzátoros változatban (11. ábra) a potenciál felugrik, majd tovább <em>nő</em>; itt felugrik $200\unit{V}$-ra, majd <em>csökken</em> $150\unit{V}$-ra: $\varphi_A(t) = 150\unit{V} + 50\unit{V}\cdot\e^{-t/50\,\mathrm{ms}}$. A tekercs az áram, a kondenzátor a feszültség ugrásának áll ellen.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="4" data-tag="Eötvös 1957/2" data-title="Három kondenzátor sorban, rövidre zárva">
+  <p>Három kondenzátor kapacitása $1\unit{\mu F}$, $2\unit{\mu F}$ és $5\unit{\mu F}$; rendre $20\unit{V}$, $30\unit{V}$ és $10\unit{V}$ feszültségre töltjük őket. Ezután sorba kapcsoljuk őket (mindig az egyik pozitív fegyverzetét a következő negatívjához), és a sor két végét egy vezetékkel összekötjük. a) Mekkora lesz az egyes kondenzátorok feszültsége előjelesen, a kezdeti polaritáshoz képest (a negatív érték átpolarizálódást jelent)? b) Mennyi hő fejlődik?</p>
+  <div class="check" data-answer="-15.29" data-tol="1%" data-unit="\mathrm{V}" data-label="a)\ U_1 ="></div>
+  <div class="check" data-answer="12.35" data-tol="1%" data-unit="\mathrm{V}" data-label="U_2 ="></div>
+  <div class="check" data-answer="2.941" data-tol="1%" data-unit="\mathrm{V}" data-label="U_3 ="></div>
+  <div class="check" data-answer="1.059" data-tol="1%" data-unit="\mathrm{mJ}" data-label="b)\ Q_\text{J} ="></div>
+  <details class="hint"><p>Soros kapcsolásban minden kondenzátoron ugyanaz a $\Delta Q$ töltés halad át. A végén a feszültségek összege nulla (a vezeték rövidre zárja a sort). Az előjelet a kezdeti polaritáshoz képest értsd.</p></details>
+  <details class="solution">
+    <p>a) Az összekötő vezetéken és a soron át áram indul, és minden kondenzátoron ugyanakkora $\Delta Q$ töltés halad át, a kezdeti polaritással szemben (kisüti őket). A kezdeti töltések $Q_1 = 20\unit{\mu C}$, $Q_2 = 60\unit{\mu C}$, $Q_3 = 50\unit{\mu C}$. A végén a sor feszültsége nulla:</p>
+    $$\frac{Q_1 - \Delta Q}{C_1} + \frac{Q_2 - \Delta Q}{C_2} + \frac{Q_3 - \Delta Q}{C_3} = 0,$$
+    <p>ahonnan</p>
+    $$\begin{aligned} \Delta Q &= \frac{U_1 + U_2 + U_3}{1/C_1 + 1/C_2 + 1/C_3}\\ &= \frac{60\unit{V}}{1{,}7\unit{1/\mu F}} \approx 35{,}29\unit{\mu C}. \end{aligned}$$
+    <p>A végső feszültségek: $U_1 = (20 - 35{,}29)/1 \approx -15{,}29\unit{V}$ (az első kondenzátor <em>átpolarizálódik</em>!), $U_2 = (60 - 35{,}29)/2 \approx 12{,}35\unit{V}$, $U_3 = (50 - 35{,}29)/5 \approx 2{,}94\unit{V}$. Összegük nulla ✓.</p>
+    <p>b) A sor úgy viselkedik, mint egyetlen $C_\text{s} = 1/(1{,}7\unit{1/\mu F}) \approx 0{,}588\unit{\mu F}$-os, $60\unit{V}$-ra töltött kondenzátor, amelyet kisütünk – ezen a $\Delta Q$-n kívül minden töltés helyben marad. A hő:</p>
+    $$Q_\text{J} = \frac12 C_\text{s}\,(60\unit{V})^2 = \frac{3600}{2\cdot 1{,}7}\unit{\mu J} \approx 1{,}059\unit{mJ}.$$
+    <p>Ellenőrzés energiákkal: előtte $\frac12(1\cdot 400 + 2\cdot 900 + 5\cdot 100)\unit{\mu J} = 1350\unit{\mu J}$, utána $\frac12(1\cdot 15{,}29^2 + 2\cdot 12{,}35^2 + 5\cdot 2{,}94^2)\unit{\mu J} \approx 291\unit{\mu J}$, a különbség $1059\unit{\mu J}$ ✓.</p>
+    <p><strong>Mire figyeljünk?</strong> Az „összes energia elvész” gondolat hibás: a kondenzátorok nem sülnek ki teljesen, csak a sor eredő feszültsége lesz nulla. A hő – mint a két kondenzátor összekapcsolásánál – nem függ a vezeték ellenállásától.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="4" data-tag="KöMaL P. 4577" data-title="Geometriai létra">
+  <figure class="fig" id="f-p4577"><figcaption>19. ábra. Végtelen létra, amelynek minden foka $q$-szorosa az előzőnek.</figcaption></figure>
+  <script>
+  Fig.make('#f-p4577', { x: [-1.0, 12.6], y: [0.0, 4.2], width: 560, alt: 'Végtelen létra, a fokok ellenállása mértani sorozat szerint nő' }, f => {
+    const yt = 3.3, yb = 0.6, L = 2.45, lab = ['R', 'Rq', 'Rq^2', 'Rq^3'];
+    f.point([0, yt], { r: 3.5, hollow: true, label: 'A', at: 'w' });
+    f.point([0, yb], { r: 3.5, hollow: true, label: 'B', at: 'w' });
+    for (let k = 0; k < 4; k++) {
+      f.resistor([k * L, yt], [(k + 1) * L, yt], { label: lab[k], labelAt: 'n', labelOffset: 15 });
+      f.resistor([(k + 1) * L, yt], [(k + 1) * L, yb], { label: lab[k], labelAt: 'e', labelOffset: 14 });
+      f.node([(k + 1) * L, yt]); f.node([(k + 1) * L, yb]);
+    }
+    f.wire([[0, yb], [4 * L, yb]]);
+    f.wire([[4 * L, yt], [11.2, yt]], { dash: '4 3' }); f.wire([[4 * L, yb], [11.2, yb]], { dash: '4 3' });
+    f.text([12.0, 1.95], '\\cdots', { anchor: 'c', size: 22 });
+  });
+  </script>
+  <p>A 19. ábra végtelen létrájában az első fok soros és keresztirányú ellenállása is $R$, a másodiké $Rq$, a harmadiké $Rq^2$, és így tovább ($q \gt 0$). a) Mekkora az eredő az $A$ és $B$ pont között? b) Számold ki $q = 2$ esetén! c) Mi lesz az eredő, ha $q \to \infty$, és ha $q \to 0$? Értelmezd!</p>
+  <div class="check" data-answer="1.781" data-tol="0.5%" data-label="b)\ R_{AB}/R ="></div>
+  <div class="check" data-answer="2" data-tol="1%" data-label="c)\ q\to\infty:\ R_{AB}/R ="></div>
+  <div class="check" data-answer="1" data-tol="1%" data-label="q\to 0:\ R_{AB}/R ="></div>
+  <details class="hint"><p>Az első fok utáni rész nem ugyanaz, mint az egész, hanem annak $q$-szorosa: minden ellenállása $q$-szoros, tehát az eredője $qR_{AB}$.</p></details>
+  <details class="solution">
+    <p>a) Az első fok levágása után a maradék létra minden ellenállása $q$-szorosa az eredetinek, ezért eredője $qR_x$ (ha $R_x$ az egészé). A maradék az első keresztirányú $R$-rel párhuzamos, ehhez jön sorosan az első soros $R$:</p>
+    $$R_x = R + \frac{R\cdot qR_x}{R + qR_x}.$$
+    <p>$x = R_x/R$ jelöléssel $(x - 1)(1 + qx) = qx$, azaz $qx^2 + (1 - 2q)x - 1 = 0$. A pozitív gyök:</p>
+    $$x = 1 - \frac{1}{2q} + \sqrt{1 + \frac{1}{4q^2}}.$$
+    <p>b) $q = 2$: $x = 0{,}75 + \sqrt{1{,}0625} \approx 1{,}781$, $R_{AB} \approx 1{,}781\,R$. ($q = 1$-re visszakapjuk az $1{,}618$-at ✓.)</p>
+    <p>c) $q \to \infty$: $x \to 2$. A második foktól minden ellenállás végtelen nagy, a maradék létra szakadás: csak a két első $R$ marad sorosan. $q \to 0$: $1 - 1/(2q) + (1/(2q))\sqrt{1 + 4q^2} \approx 1 - 1/(2q) + 1/(2q) + q \to 1$. A második foktól az ellenállások eltűnnek, a második keresztág rövidzár: csak az első soros $R$ marad.</p>
+    <p><strong>Miért jó ez az ötlet?</strong> Az önhasonlóság nem csak azonos ismétlődést jelent: elég, ha a rész az egész <em>arányosan</em> felnagyított mása. Ugyanez a gondolat működik a fraktálszerű hálózatoknál.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="5" data-tag="KöMaL P. 3434" data-title="Háromsoros végtelen háló">
+  <figure class="fig" id="f-p3434"><figcaption>20. ábra. Egyik irányban végtelen, háromsoros háló; minden ellenállás $1\unit{k\Omega}$-os.</figcaption></figure>
+  <script>
+  Fig.make('#f-p3434', { x: [-1.0, 12.6], y: [-0.3, 5.3], width: 520, alt: 'Három sorból álló, egyik irányban végtelen ellenálláshálózat' }, f => {
+    const ys = [4.6, 2.4, 0.2], xs = [0.4, 3.2, 6.0, 8.8];
+    xs.forEach(x => { f.resistor([x, ys[0]], [x, ys[1]]); f.resistor([x, ys[1]], [x, ys[2]]); ys.forEach(y => f.node([x, y])); });
+    ys.forEach(y => {
+      for (let i = 0; i < 3; i++) f.resistor([xs[i], y], [xs[i + 1], y]);
+      f.wire([[8.8, y], [10.6, y]], { dash: '4 3' });
+    });
+    f.text([11.4, 2.4], '\\cdots', { anchor: 'c', size: 22 });
+    ['A', 'B', 'C'].forEach((t, i) => { f.wire([[-0.3, ys[i]], [0.4, ys[i]]]); f.point([-0.3, ys[i]], { r: 3.5, hollow: true, label: t, at: 'w' }); });
+  });
+  </script>
+  <p>A 20. ábrán látható, egyik irányban végtelen háló három vízszintes sorból áll; minden ellenállása $1\unit{k\Omega}$-os. Mekkora az eredő ellenállás a) az $A$ és $C$, b) az $A$ és $B$ pont között?</p>
+  <div class="check" data-answer="1.236" data-tol="0.5%" data-unit="\mathrm{k\Omega}" data-label="a)\ R_{AC} ="></div>
+  <div class="check" data-answer="0.7047" data-tol="0.5%" data-unit="\mathrm{k\Omega}" data-label="b)\ R_{AB} ="></div>
+  <details class="hint"><p>a) A középső sor tükörszimmetria miatt egyetlen potenciálon van. b) Bontsd a mérést két részre: $A$-ban $I/2$ be, $C$-ben $I/2$ ki (ez az a) esete), plusz $A$-ban és $C$-ben $I/2$–$I/2$ be, $B$-ben $I$ ki (szimmetrikus eset, a felső és alsó sor „összehajtható”).</p></details>
+  <details class="solution">
+    <p>Jelölje $R = 1\unit{k\Omega}$, és $\Phi = (1 + \sqrt 5)/2$ a csupa-$R$ végtelen létra eredőjének együtthatóját ($R_x = \Phi R$).</p>
+    <p>a) Kössük $A$-t $U$, $C$-t $0$ potenciálra. A vízszintes középvonalra vett tükrözés felcseréli $A$-t és $C$-t, ezért a középső sor minden pontja $U/2$ potenciálú: ezek a pontok egyetlen pontnak tekinthetők, a középső sor vízszintes ellenállásain nem folyik áram. A felső fél egy végtelen létra, amelynek „alsó sínje” a középső sor, és az $A$ pontnál a létra egy keresztággal kezdődik: az eredője $R \parallel \Phi R = R/\Phi = (\Phi - 1)R \approx 0{,}618\,R$. Az alsó fél ugyanilyen, sorosan:</p>
+    $$R_{AC} = \frac{2R}{\Phi} = (\sqrt5 - 1)R \approx 1{,}236\unit{k\Omega}.$$
+    <p>b) Vezessünk $I$-t az $A$-ba és vegyük ki a $B$-ből. Ez két áramkép összege:</p>
+    <ul>
+      <li><strong>Antiszimmetrikus rész:</strong> $A$-ba $I/2$ be, $C$-ből $I/2$ ki. Az a) szerint ekkor a középső sor $U/2$-n van, és $\varphi_A - \varphi_B = \frac{I}{2}\cdot\frac{R}{\Phi}$.</li>
+      <li><strong>Szimmetrikus rész:</strong> $A$-ba és $C$-be $I/2$–$I/2$ be, $B$-ből $I$ ki. A felső és az alsó sor most tükörképe egymásnak, azonos potenciálon vannak, „összehajthatók”: az egymásra kerülő ellenállások párhuzamosak. Így egy kétsínes létra lesz: a sínek között $R/2$ keresztágak, az egyik sínen $R/2$, a másikon $R$ soros ellenállások. Kétsínes létrában a két sín soros ellenállásai egy fokon belül összevonhatók ($3R/2$), hiszen ugyanaz az áram folyik rajtuk oda és vissza. A bemenet egy keresztággal kezdődik: $R_\text{s} = \frac{R}{2} \parallel \left(\frac{3R}{2} + R_\text{s}\right)$. $y = R_\text{s}/R$-rel $y^2 + 1{,}5y - 0{,}75 = 0$, $y = (\sqrt{21} - 3)/4 \approx 0{,}396$. Ebben az esetben $\varphi_A - \varphi_B = I\cdot R_\text{s}$.</li>
+    </ul>
+    <p>Az összeg:</p>
+    $$\begin{aligned} R_{AB} &= \frac{R}{2\Phi} + R_\text{s} = \frac{\sqrt5 - 1}{4}R + \frac{\sqrt{21} - 3}{4}R\\ &= \frac{\sqrt5 + \sqrt{21} - 4}{4}R \approx 0{,}705\unit{k\Omega}. \end{aligned}$$
+    <p><strong>Miért jó ez az ötlet?</strong> Az $A$–$B$ mérés nem szimmetrikus, de két szimmetrikus mérés összegére bontható: az egyikben tükrözéssel, a másikban „összehajtással” egyszerűsödik a háló, és mindkettő egy-egy végtelen létra. (Egy számítógéppel megoldott, 30 oszlopos véges háló $0{,}70466\unit{k\Omega}$-ot ad, egyezésben.)</p>
+  </details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

@@ -1,0 +1,833 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dimenzióanalízis, skálázás, becslések</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// közös segédfüggvény: log-log tengelyek. X(u), Y(u): a tízes alapú logaritmus → ábra-koordináta;
+// xe, ye: a látható tartomány logaritmusa; xl, yl: [lg érték, TeX-felirat] párok a beosztáshoz.
+window.DA4 = {
+  logAxes(f, X, Y, xe, ye, o) {
+    const lg = Math.log10, x0 = X(xe[0]), x1 = X(xe[1]), y0 = Y(ye[0]), y1 = Y(ye[1]);
+    for (let e = Math.floor(xe[0]); e <= xe[1]; e++) for (let m = 1; m <= 9; m++) {
+      const u = e + lg(m);
+      if (u < xe[0] - 1e-9 || u > xe[1] + 1e-9) continue;
+      f.line([X(u), y0], [X(u), y1], { color: 'grid', width: m === 1 ? 1.3 : 0.6 });
+    }
+    for (let e = Math.floor(ye[0]); e <= ye[1]; e++) for (let m = 1; m <= 9; m++) {
+      const u = e + lg(m);
+      if (u < ye[0] - 1e-9 || u > ye[1] + 1e-9) continue;
+      f.line([x0, Y(u)], [x1, Y(u)], { color: 'grid', width: m === 1 ? 1.3 : 0.6 });
+    }
+    f.arrow([x0, y0], [x1 + 0.45, y0], { width: 1.5, head: 9 });
+    f.arrow([x0, y0], [x0, y1 + 0.45], { width: 1.5, head: 9 });
+    (o.xl || []).forEach(([u, s]) => { f.line([X(u), y0 - 0.07], [X(u), y0 + 0.07], { width: 1.2 }); f.text([X(u), y0], s, { anchor: 's', size: 13, offset: 6 }); });
+    (o.yl || []).forEach(([u, s]) => { f.line([x0 - 0.07, Y(u)], [x0 + 0.07, Y(u)], { width: 1.2 }); f.text([x0, Y(u)], s, { anchor: 'w', size: 13, offset: 6 }); });
+    if (o.xlabel) f.text([x1 + 0.45, y0], o.xlabel, { anchor: o.xlabelAt || 'nw', offset: 8 });
+    if (o.ylabel) f.text([x0, y1 + 0.45], o.ylabel, { anchor: o.ylabelAt || 'e', offset: 8 });
+  }
+};
+</script>
+</head>
+<body data-lesson="L4-meres-01-dimenzioanalizis-becsles">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>1945 júliusában az új-mexikói sivatagban felrobbantották az első atombombát. A robbanás energiája évekig titok maradt. A tűzgömb növekedéséről készült, ezredmásodpercenként exponált filmkockákat viszont 1947-ben nyilvánosságra hozták: mindegyik kockán ott volt egy méretskála és a robbanás óta eltelt idő. Geoffrey Ingram Taylor brit fizikus ebből a képsorból néhány sornyi számolással megbecsülte a robbanás energiáját. 1950-ben közölt eredménye meglepően közel esett a titkos értékhez. Nem ismerte a bomba szerkezetét, és nem oldott meg bonyolult egyenleteket: csak azt használta ki, hogy a fizikai összefüggések két oldalán <em>ugyanolyan fajta</em> mennyiségnek kell állnia.</p>
+<p>Ez a <strong>dimenzióanalízis</strong>. A versenyfeladatokban és a kutatásban is ez az első lépés: mielőtt bármit pontosan kiszámolnánk, megnézzük, milyen alakú lehet egyáltalán az eredmény, és nagyjából mekkora. Ebben a leckében megtanulod:</p>
+<ul>
+  <li>mi egy fizikai mennyiség <strong>dimenziója</strong>, és hogyan épül fel az SI-alapdimenziókból;</li>
+  <li>hogyan szűrheted ki a hibás képleteket a <strong>dimenzióhomogenitás</strong> és a <strong>határesetek</strong> segítségével;</li>
+  <li>hogyan jósolható meg egy összefüggés alakja a <strong>kitevők egyenletrendszeréből</strong> (inga, vízhullám, atombomba);</li>
+  <li>mit mond a <strong>Π-tétel</strong> a dimenziótlan csoportokról, és mit jelent a <strong>Reynolds-szám</strong>;</li>
+  <li>hogyan követ a méretből mindenféle <strong>skálázási törvény</strong>: miért vastag lábú az elefánt, és miért ugrik majdnem ugyanolyan magasra a bolha, mint az ember;</li>
+  <li>hogyan oldj meg versenyszintű <strong>becslési feladatokat</strong>.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Dimenziók és SI-alapdimenziók</h2>
+<p>A <a href="../L1/L1-meres-01-mi-a-fizika.html">fizikai mennyiség</a> mérőszám és mértékegység szorzata. A mértékegység önkényes választás: a hosszt mérhetjük méterben, hüvelykben vagy fényévben. Ami nem önkényes, az az, hogy <em>hosszúságról</em> van szó. Ezt a „fajtát” nevezzük a mennyiség dimenziójának.</p>
+
+<div class="box def" data-title="Dimenzió">
+<p>Egy fizikai mennyiség <strong>dimenziója</strong> megmutatja, hogyan épül fel az alapmennyiségekből: melyik alapmennyiség hányadik hatványán szerepel benne. Az $x$ mennyiség dimenzióját $[x]$ jelöli. Az SI hét <strong>alapdimenziója</strong> és jele (álló, talpatlan betűkkel):</p>
+<table class="compact">
+  <tr><th>alapmennyiség</th><th>dimenzió</th><th>SI-egység</th></tr>
+  <tr><td>hosszúság</td><td>$\mathsf{L}$</td><td>$\mathrm{m}$</td></tr>
+  <tr><td>tömeg</td><td>$\mathsf{M}$</td><td>$\mathrm{kg}$</td></tr>
+  <tr><td>idő</td><td>$\mathsf{T}$</td><td>$\mathrm{s}$</td></tr>
+  <tr><td>áramerősség</td><td>$\mathsf{I}$</td><td>$\mathrm{A}$</td></tr>
+  <tr><td>hőmérséklet</td><td>$\Theta$</td><td>$\mathrm{K}$</td></tr>
+  <tr><td>anyagmennyiség</td><td>$\mathsf{N}$</td><td>$\mathrm{mol}$</td></tr>
+  <tr><td>fényerősség</td><td>$\mathsf{J}$</td><td>$\mathrm{cd}$</td></tr>
+</table>
+<p>Minden más (származtatott) mennyiség dimenziója ezek hatványainak szorzata, például $[v] = \mathsf{L}\mathsf{T}^{-1}$. Ha minden kitevő nulla, a mennyiség <strong>dimenziótlan</strong>: $[x] = 1$.</p>
+</div>
+
+<div class="box note"><p><strong>Jelölés.</strong> A dimenziójeleket álló, talpatlan betűvel írjuk ($\mathsf{T}$ az idő dimenziója), hogy ne keverjük össze a dőlt betűs mennyiségekkel: a $T$ periódusidő dimenziója $[T] = \mathsf{T}$, a $T$ hőmérsékleté $[T] = \Theta$. Ha a dimenzió helyett az SI-alapegységeket írod ($[v] = \mathrm{m\,s^{-1}}$), az ugyanolyan jó: a számolás lépésről lépésre ugyanaz. A mechanikában csak az $\mathsf{L}$, $\mathsf{M}$, $\mathsf{T}$ kell.</p></div>
+
+<p>A származtatott dimenziókat a definíciókból kapjuk. A gyorsulás sebesség per idő: $[a] = \mathsf{L}\mathsf{T}^{-2}$. Az erő Newton II. törvényéből ($F = ma$): $[F] = \mathsf{M}\mathsf{L}\mathsf{T}^{-2}$. A munka erő szorozva úttal: $[W] = \mathsf{M}\mathsf{L}^2\mathsf{T}^{-2}$, és minden energiának ugyanez a dimenziója, hiszen az energiák összeadhatók és munkává alakíthatók. A gyakran előforduló mennyiségek:</p>
+<table class="compact">
+  <tr><th>mennyiség</th><th>SI-egység</th><th>dimenzió</th></tr>
+  <tr><td>sebesség $v$</td><td>$\mathrm{m/s}$</td><td>$\mathsf{L}\mathsf{T}^{-1}$</td></tr>
+  <tr><td>gyorsulás $a$, $g$</td><td>$\mathrm{m/s^2}$</td><td>$\mathsf{L}\mathsf{T}^{-2}$</td></tr>
+  <tr><td>erő $F$</td><td>$\mathrm{N} = \mathrm{kg\,m/s^2}$</td><td>$\mathsf{M}\mathsf{L}\mathsf{T}^{-2}$</td></tr>
+  <tr><td>energia $E$, munka $W$</td><td>$\mathrm{J} = \mathrm{N\,m}$</td><td>$\mathsf{M}\mathsf{L}^{2}\mathsf{T}^{-2}$</td></tr>
+  <tr><td>teljesítmény $P$</td><td>$\mathrm{W} = \mathrm{J/s}$</td><td>$\mathsf{M}\mathsf{L}^{2}\mathsf{T}^{-3}$</td></tr>
+  <tr><td>nyomás $p$</td><td>$\mathrm{Pa} = \mathrm{N/m^2}$</td><td>$\mathsf{M}\mathsf{L}^{-1}\mathsf{T}^{-2}$</td></tr>
+  <tr><td>sűrűség $\rho$</td><td>$\mathrm{kg/m^3}$</td><td>$\mathsf{M}\mathsf{L}^{-3}$</td></tr>
+  <tr><td>rugóállandó $D$</td><td>$\mathrm{N/m}$</td><td>$\mathsf{M}\mathsf{T}^{-2}$</td></tr>
+  <tr><td>viszkozitás $\eta$</td><td>$\mathrm{Pa\,s}$</td><td>$\mathsf{M}\mathsf{L}^{-1}\mathsf{T}^{-1}$</td></tr>
+  <tr><td>felületi feszültség $\alpha$</td><td>$\mathrm{N/m}$</td><td>$\mathsf{M}\mathsf{T}^{-2}$</td></tr>
+  <tr><td>gravitációs állandó $\gamma$</td><td>$\mathrm{N\,m^2/kg^2}$</td><td>$\mathsf{M}^{-1}\mathsf{L}^{3}\mathsf{T}^{-2}$</td></tr>
+  <tr><td>töltés $Q$</td><td>$\mathrm{C} = \mathrm{A\,s}$</td><td>$\mathsf{I}\mathsf{T}$</td></tr>
+</table>
+<p>A <a href="../L3/L3-mech-08-aramlasok.html">viszkozitást</a> eddig csak a mértékegységével ismertük ($\mathrm{Pa\cdot s}$), de a dimenzióanalízishez ennyi elég: $\mathrm{Pa\cdot s} = \mathrm{N\,s/m^2} = \mathrm{kg\,m^{-1}\,s^{-1}}$. A <a href="../L3/L3-mech-08-aramlasok.html">felületi feszültség</a> jele $\alpha$. Azt adja meg, mekkora erővel húzza a folyadékhártya a szélét egységnyi hosszon, ezért egysége $\mathrm{N/m}$ (ugyanez $\mathrm{J/m^2}$, a felület egységnyi növeléséhez szükséges munka). Pontos tárgyalása a <a href="L4-mech-09-rugalmassag-feluleti-feszultseg.html">rugalmasságról és felületi feszültségről szóló leckében</a> jön. Vízre $\alpha \approx 0{,}073\unit{N/m}$.</p>
+
+<h3>Dimenziótlan mennyiségek</h3>
+<p>Dimenziótlan minden arány, amelynek számlálója és nevezője azonos dimenziójú: a relatív hiba, a hatásfok, a törésmutató, a súrlódási együttható. Dimenziótlan a <a href="../L2/L2-mat-07-radian-egysegkor.html">radiánban mért szög</a> is: $\varphi = i/r$, ív osztva sugárral. A „rad” csak emlékeztető, nem alapegység. Ezért van az, hogy a szögsebesség egysége $\mathrm{rad/s}$ és $\mathrm{1/s}$ is lehet.</p>
+<p>Fontos szabály: <strong>a függvények argumentuma dimenziótlan</strong>. A $\sin(\omega t)$-ben $\omega t$ szög (radián), az $\e^{-t/\tau}$-ban $t/\tau$ tiszta szám, és logaritmust is csak számnak vehetünk. Amikor az <a href="../L3/L3-meres-01-adatelemzes-linearizalas.html">adatelemzési leckében</a> $\lg T$-t ábrázoltuk, valójában a $T/(1\unit{s})$ mérőszám logaritmusát vettük.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Dimenzióhomogenitás: a képlet első ellenőrzése</h2>
+<p>Almát körtével nem adunk össze: $3\unit{m} + 2\unit{s}$ értelmetlen. Ez a hétköznapi szabály a fizikai összefüggések leghasznosabb ellenőrzése.</p>
+<div class="box law" data-title="Dimenzióhomogenitás">
+<p>Egy helyes fizikai egyenletben</p>
+<ul>
+  <li>az egyenlőségjel két oldalán azonos a dimenzió;</li>
+  <li>összeadni, kivonni és összehasonlítani csak azonos dimenziójú tagokat lehet;</li>
+  <li>a kitevők és a függvények ($\sin$, $\cos$, $\exp$, $\lg$, $\ln$) argumentumai dimenziótlanok.</li>
+</ul>
+</div>
+<p>Ez az elv független a mértékegység választásától: ha egy összefüggés méterben és másodpercben igaz, akkor hüvelykben és órában is igaznak kell lennie. Ha a két oldal dimenziója különbözne, egységváltáskor az egyik oldal másképp változna, mint a másik.</p>
+
+<div class="box example" data-title="Melyik lehet helyes?">
+<p>Egy diák a ferdén elhajított test emelkedési magasságára négy képletet írt fel. Melyik lehet helyes?</p>
+$$\text{(A)}\ \ h = \frac{v_0\sin\alpha}{2g},\qquad \text{(B)}\ \ h = \frac{v_0^2\sin^2\alpha}{2g},$$
+$$\text{(C)}\ \ h = \frac{v_0^2}{2g} + \sin^2\alpha,$$
+$$\text{(D)}\ \ h = \frac{v_0^2\,g\sin^2\alpha}{2}.$$
+<p><strong>Megoldás.</strong> A $\sin\alpha$ dimenziótlan, így csak a $v_0$ és a $g$ hatványai számítanak. (A): $[v_0/g] = \mathsf{L}\mathsf{T}^{-1}/(\mathsf{L}\mathsf{T}^{-2}) = \mathsf{T}$, ez idő, nem hossz. (C): hosszhoz tiszta számot adunk – értelmetlen. (D): $[v_0^2 g] = \mathsf{L}^3\mathsf{T}^{-4}$. Egyedül (B) dimenziója $\mathsf{L}^2\mathsf{T}^{-2}/(\mathsf{L}\mathsf{T}^{-2}) = \mathsf{L}$: ez lehet helyes – és valóban ez az <a href="../L2/L2-mech-04-hajitasok.html">emelkedési magasság</a>. Figyeld meg: a dimenzióvizsgálat (A)-t, (C)-t és (D)-t kizárja, de arról, hogy (B)-ben a 2-es osztó jó-e, nem mond semmit.</p>
+</div>
+
+<div class="box warn" data-title="Amit a dimenzióvizsgálat nem lát">
+<ul>
+  <li><strong>Számszorzót nem lát.</strong> A $v_0^2\sin^2\alpha/g$ és a $v_0^2\sin^2\alpha/(2g)$ dimenziója ugyanaz.</li>
+  <li><strong>Dimenziótlan függvényt nem lát.</strong> A $\sin\alpha$ helyett $\cos\alpha$, $\sin 2\alpha$ vagy $\alpha^2$ is ugyanilyen dimenziójú lenne.</li>
+  <li><strong>Azonos dimenziójú, mégis különböző mennyiségeket nem választ szét.</strong> A forgatónyomaték ($\mathrm{N\,m}$) és az energia ($\mathrm{J} = \mathrm{N\,m}$) dimenziója ugyanaz, mégsem adhatók össze értelmesen; a frekvencia ($\mathrm{Hz}$) és a szögsebesség ($\mathrm{rad/s}$) is $\mathsf{T}^{-1}$ dimenziójú, de $\omega = 2\pi f$.</li>
+</ul>
+<p>Ezért a dimenzióvizsgálat <em>szükséges</em>, de nem elégséges feltétel: ami megbukik rajta, az biztosan hibás, ami átmegy, az csak <em>lehet</em> helyes.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Határesetek és egyéb próbák</h2>
+<p>A számszorzót és a dimenziótlan tényezőket más próbákkal foghatjuk meg. A legerősebb a <strong>határesetek vizsgálata</strong>: a paramétereket nullához, végtelenhez vagy különleges értékhez közelítjük, és megnézzük, hogy a képlet azt adja-e, amit egyszerűbb, ismert esetből tudunk.</p>
+
+<div class="box method" data-title="Képlet ellenőrzése öt próbával">
+<ol>
+  <li><strong>Dimenzió:</strong> mindkét oldal és minden összeadott tag dimenziója egyezik?</li>
+  <li><strong>Határesetek:</strong> mit ad a képlet, ha egy paraméter $0$ vagy $\infty$, vagy ha egy szög $0^\circ$ vagy $90^\circ$? Ismert eredményt kapunk?</li>
+  <li><strong>Szimmetria:</strong> ha két test vagy mennyiség szerepe felcserélhető, a képlet is szimmetrikus bennük?</li>
+  <li><strong>Irány és előjel:</strong> jó irányba változik-e az eredmény (nagyobb súrlódás → kisebb gyorsulás; nehezebb test → kisebb lassulás)? Nem lesz-e negatív, ami nem lehet az?</li>
+  <li><strong>Nagyságrend:</strong> hétköznapi adatokkal észszerű számot ad-e?</li>
+</ol>
+<p>Versenyen minden végeredményre fuss rá legalább az első kettővel – egy perc, és a hibák nagy részét megfogja.</p>
+</div>
+
+<div class="box example" data-title="Hajítás toronyból">
+<p>Egy $h$ magas toronyból $v_0$ sebességgel, a vízszinteshez képest $\alpha$ szögben elhajított test vízszintes hajítási távolságára ez a képlet adódott:</p>
+$$d = \frac{v_0^2}{g}\cos\alpha\left(\sin\alpha + \sqrt{\sin^2\alpha + \frac{2gh}{v_0^2}}\right).$$
+<p>Ellenőrizzük a módszer-doboz próbáival!</p>
+<p><strong>Megoldás.</strong> 1. <em>Dimenzió:</em> a zárójelben $\sin\alpha$ tiszta szám, és $[2gh/v_0^2] = \mathsf{L}\mathsf{T}^{-2}\mathsf{L}/(\mathsf{L}^2\mathsf{T}^{-2}) = 1$, a gyök alatt tehát két tiszta szám áll – rendben. Az előtényező $[v_0^2/g] = \mathsf{L}$. ✓</p>
+<p>2. <em>Határesetek:</em></p>
+<ul>
+  <li>$h = 0$: $d = \dfrac{v_0^2}{g}\cos\alpha\cdot 2\sin\alpha = \dfrac{v_0^2\sin 2\alpha}{g}$, a <a href="../L2/L2-mech-04-hajitasok.html">vízszintes talajon</a> ismert hajítási távolság ✓;</li>
+  <li>$\alpha = 0$ (vízszintes hajítás): $d = \dfrac{v_0^2}{g}\sqrt{\dfrac{2gh}{v_0^2}} = v_0\sqrt{\dfrac{2h}{g}}$, a vízszintes sebesség szorozva az esés idejével ✓;</li>
+  <li>$\alpha = 90^\circ$: $\cos\alpha = 0$, $d = 0$ – függőlegesen feldobva visszaesik a torony tetejére ✓.</li>
+</ul>
+<p>3. <em>Szimmetria:</em> itt nincs két felcserélhető szereplő, ez a próba most nem alkalmazható.</p>
+<p>4. <em>Irány:</em> nagyobb $h$-nál nagyobb a gyök, tehát a távolság – magasabbról messzebbre jut ✓.</p>
+<p>5. <em>Nagyságrend:</em> $v_0 = 10\unit{m/s}$, $\alpha = 45^\circ$, $h = 10\unit{m}$ esetén $d \approx 16\unit{m}$, észszerű. A képlet tehát minden alkalmazható próbán átment. Ez nem bizonyítás, de nagy biztonság: egy hibás tényező vagy előjel szinte biztosan elrontaná valamelyik határesetet. Az 1. ábrán kipróbálhatod.</p>
+</div>
+
+<figure class="fig" id="f-hajitas"><figcaption>1. ábra. Hajítás $h$ magas toronyból, $v_0 = 10\unit{m/s}$ kezdősebességgel. A kijelzett $d$ a fenti képletből számolt érték; a piros pont a mozgásegyenletekből, az $x(t)$ és $y(t)$ pályapontok alapján, a képlettől függetlenül kapott földet érési hely – a kettő mindig egybeesik. Állítsd be a határeseteket: $h = 0$, $\alpha = 0^\circ$, $\alpha = 90^\circ$!</figcaption></figure>
+<script>
+Fig.make('#f-hajitas', { x: [-1.7, 9.3], y: [-1.5, 7.6], width: 540,
+  alt: 'Toronyból ferdén elhajított test pályája; a hajítási távolság a szögtől és a toronymagasságtól függ',
+  params: { a: { min: 0, max: 90, value: 45, step: 15, label: '\\alpha', unit: '°' },
+            h: { min: 0, max: 10, value: 10, step: 2.5, label: 'h', unit: 'm', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const V = Fig.V, s = 0.45, g = 9.81, v0 = 10, al = p.a * Math.PI / 180, h = p.h;
+  const ca = Math.cos(al), sa = Math.sin(al);
+  const d = v0 * v0 / g * ca * (sa + Math.sqrt(sa * sa + 2 * g * h / (v0 * v0)));
+  f.ground([-1.7, 0], [9.3, 0]);
+  if (h > 0) f.rect([-0.55, 0], 0.55, h * s, { fill: 'gray', fillOpacity: 0.25, color: 'muted' });
+  const P0 = [0, h * s];
+  // pálya: az x(t), y(t) pontjai kis időlépésenként; a földet érést (y = 0) az utolsó két pont közti
+  // lineáris interpolációból kapjuk – a d képlettől függetlenül
+  const pts = [[0, h * s]];
+  let xe = 0, vert = ca < 1e-9;
+  for (let i = 1; i <= 4000; i++) {
+    const t = i * 0.001, x = v0 * ca * t, y = h + v0 * sa * t - g * t * t / 2;
+    if (vert && y <= h) { xe = 0; break; }               // függőleges hajítás: visszaér a torony tetejére
+    if (y <= 0) {
+      const [xp, yp] = [pts[pts.length - 1][0] / s, pts[pts.length - 1][1] / s];
+      xe = xp + (x - xp) * yp / (yp - y);
+      pts.push([xe * s, 0]);
+      break;
+    }
+    pts.push([x * s, y * s]);
+  }
+  if (vert) {
+    // fel-le mozgás: kissé jobbra tolva rajzoljuk, hogy ne takarja a v0 nyilat
+    const top = (h + v0 * v0 / (2 * g)) * s;
+    f.line([0.35, h * s], [0.35, top], { color: 'teal', width: 2 });
+    f.arrow([0.6, top], [0.6, h * s + 0.12], { color: 'teal', width: 2, head: 8 });
+  } else f.polyline(pts, { color: 'teal', width: 2 });
+  f.line(P0, V.add(P0, [1.6, 0]), { color: 'muted', dash: true });
+  f.arrow(P0, V.add(P0, V.polar(1.9, p.a)), { color: 'blue', width: 2.6, label: 'v_0', labelAt: p.a > 60 ? 'w' : 'nw' });
+  if (p.a > 0 && p.a < 90) f.angle(P0, V.add(P0, [1, 0]), V.add(P0, V.polar(1, p.a)), { label: '\\alpha', r: 0.9, bg: true });
+  f.point(vert ? P0 : [xe * s, 0], { color: 'red', r: 5 });
+  if (xe * s > 0.6) f.dim([0, 0], [xe * s, 0], 'd', { offset: -0.75 });
+  if (h > 0) f.dim([-0.55, 0], [-0.55, h * s], 'h', { offset: 0.55 });
+  f.text([9.1, 7.2], 'd = ' + Fig.hu(d, 2) + '\\unit{m}', { anchor: 'w', size: 16, color: 'red', bg: true });
+});
+</script>
+
+<p>A határesetek mögött egy általános gondolat áll: egy jó képlet <em>folytonosan</em> megy át az egyszerűbb esetekbe. Ha a teljes megoldás túl bonyolult, sokszor a határesetekből is kitalálható. A gyakorló feladatok között a <a href="#f5">mozgó ék</a> ilyen.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A dimenzióanalízis módszere: az inga</h2>
+<p>A dimenzióhomogenitás nemcsak ellenőrzésre jó: meg is <em>jósolhatjuk</em> vele egy összefüggés alakját. Nézzük a fonalinga periódusidejét! A <a href="../L2/L2-rezg-01-harmonikus-rezges.html">rezgésekről szóló leckében</a> levezettük, hogy $T = 2\pi\sqrt{\ell/g}$. Most tegyünk úgy, mintha nem ismernénk.</p>
+<p><strong>1. Mitől függhet?</strong> Ez a fizikai rész: a fonal hosszától ($\ell$), a nehezék tömegétől ($m$), a nehézségi gyorsulástól ($g$) és a kitérés szögétől ($\theta_0$). A légellenállást és a fonal tömegét elhanyagoljuk.</p>
+<p><strong>2. A kitevők.</strong> A $\theta_0$ dimenziótlan, a dimenziókra nincs hatása, ezért egyelőre félretesszük. Keressük a periódusidőt hatványszorzat alakban:</p>
+$$T = C\cdot \ell^{a}\, m^{b}\, g^{c},$$
+<p>ahol $C$ dimenziótlan szám. A dimenziók:</p>
+$$\mathsf{T} = \mathsf{L}^{a}\,\mathsf{M}^{b}\,(\mathsf{L}\mathsf{T}^{-2})^{c} = \mathsf{L}^{a+c}\,\mathsf{M}^{b}\,\mathsf{T}^{-2c}.$$
+<p><strong>3. Egyenletrendszer.</strong> A két oldalon minden alapdimenzió kitevője egyezik:</p>
+$$\begin{aligned} \mathsf{L}:&amp;\quad a + c = 0,\\ \mathsf{M}:&amp;\quad b = 0,\\ \mathsf{T}:&amp;\quad -2c = 1. \end{aligned}$$
+<p>Innen $c = -\tfrac12$, $a = \tfrac12$, $b = 0$:</p>
+$$T = C\sqrt{\frac{\ell}{g}}.$$
+<p>Három ismeretlen kitevő, három alapdimenzió: az <a href="../L2/L2-mat-02-linearis-fuggveny-egyenletrendszer.html">egyenletrendszernek</a> egyetlen megoldása van. Két dolog derült ki számolás nélkül. A periódusidő <strong>nem függ a tömegtől</strong>: a tömeg dimenzióját semmi más nem tudná kiejteni, hiszen a többi mennyiségben nincs $\mathsf{M}$. És <strong>négyszer hosszabb ingának kétszer akkora a periódusideje</strong>, a Holdon (ahol $g$ hatodannyi) pedig $\sqrt6 \approx 2{,}4$-szer lassabban leng.</p>
+
+<div class="box method" data-title="Dimenzióanalízis lépésről lépésre">
+<ol>
+  <li><strong>Fizika:</strong> sorold fel azokat a mennyiségeket, amelyektől a keresett mennyiség függhet. Ez a döntő lépés – ha kihagysz egy fontosat, rossz vagy semmilyen eredményt kapsz; ha fölösleges mennyiséget veszel be, túl sok lesz az ismeretlen.</li>
+  <li><strong>Hatványszorzat:</strong> írd fel a keresett mennyiséget $C\cdot x_1^{a}\,x_2^{b}\cdots$ alakban.</li>
+  <li><strong>Dimenziók:</strong> írd fel mindkét oldal dimenzióját az alapdimenziókkal.</li>
+  <li><strong>Egyenletrendszer:</strong> alapdimenziónként egyenlő kitevők; oldd meg.</li>
+  <li><strong>Értelmezés:</strong> mitől nem függ? Hogyan skálázódik? A $C$ számot a dimenzióanalízis nem adja meg – azt mérés, pontos elmélet vagy egy ismert eset dönti el.</li>
+</ol>
+</div>
+
+<h3>Ami a módszerből nem jön ki</h3>
+<p>A $C$ szám mellett a $\theta_0$ szerepe is homályban marad. Mivel $\theta_0$ dimenziótlan, akármilyen függvénye beszorozhatja a képletet:</p>
+$$T = \sqrt{\frac{\ell}{g}}\cdot f(\theta_0).$$
+<p>A dimenzióanalízis csak annyit mond, hogy a periódusidő a $\sqrt{\ell/g}$ „természetes időegység” valahányszorosa, és ez a szorzó csak a kitérés szögétől függhet. Az $f$ függvényt csak a mozgásegyenlet megoldása adja meg. Kis kitérésnél $f \approx 2\pi$ (ez az L2-ben levezetett harmonikus közelítés), nagy kitérésnél $f$ nő (2. ábra). A $2\pi \approx 6{,}3$ arra is figyelmeztet, hogy a „$C$ általában 1 körüli” ökölszabály csak durván igaz: a $2\pi$, a $4\pi$ és a $4\pi/3$ gyakori vendég.</p>
+
+<figure class="fig" id="f-inga"><figcaption>2. ábra. A fonalinga periódusidejének és a $\sqrt{\ell/g}$ időegységnek a hányadosa, $f(\theta_0) = T/\sqrt{\ell/g}$, a kitérés szögének függvényében (a mozgásegyenlet pontos megoldásából, számítógéppel kiszámolva). A dimenzióanalízis csak azt mondja meg, hogy ez a hányados <em>csak</em> $\theta_0$-tól függ, a függvényt nem. Kis szögnél $f \approx 2\pi$ (szaggatott vonal); $30^\circ$-nál a periódusidő még csak 1,7%-kal hosszabb, $90^\circ$-nál már 18%-kal. A függőleges tengely 6-tól indul. (Nyugalomból $90^\circ$-nál nagyobb kitérésből a fonalinga nem indítható: a fonal meglazulna, és a nehezék szabadon esne.)</figcaption></figure>
+<script>
+Fig.make('#f-inga', { x: [-1.4, 10.4], y: [-1.0, 7.4], width: 540,
+  alt: 'A fonalinga periódusidejének dimenziótlan szorzója a kitérési szög függvényében, kis szögeknél 2 pi',
+  params: { t: { min: 0, max: 90, value: 60, step: 10, label: '\\theta_0', unit: '°' } } }, (f, p) => {
+  const K = m => { let a = 1, b = Math.sqrt(1 - m); for (let i = 0; i < 30; i++) { const a1 = (a + b) / 2; b = Math.sqrt(a * b); a = a1; } return Math.PI / (2 * a); };
+  const F = th => 4 * K(Math.pow(Math.sin(th * Math.PI / 360), 2));
+  const X = th => th / 10, Y = v => (v - 6) * 3.6;
+  f.axes({ xrange: [0, 9.5], yrange: [0, 6.0], xscale: 10, xticks: 15, grid: false,
+    yticks: [6.5, 7, 7.5].map(Y), ytickFormat: v => Fig.hu(v / 3.6 + 6, 1),
+    xtickFormat: v => Fig.hu(v, 0) + '^\\circ', originLabel: false,
+    xlabel: '\\theta_0', xlabelAt: 'end', ylabel: 'f = T/\\sqrt{\\ell/g}', ylabelAt: 'end' });
+  f.line([0, Y(2 * Math.PI)], [X(93), Y(2 * Math.PI)], { color: 'muted', dash: true });
+  f.text([X(93), Y(2 * Math.PI)], '2\\pi', { anchor: 'e', size: 14, color: 'muted' });
+  f.plot(x => Y(F(x * 10)), { domain: [0, X(90)], color: 'red', width: 2.2 });
+  const th = p.t, v = F(th);
+  f.line([X(th), 0], [X(th), Y(v)], { color: 'red', dash: '4 3', width: 1 });
+  f.point([X(th), Y(v)], { color: 'red', r: 5 });
+  f.text([5.6, 6.55], 'f = ' + Fig.hu(v, 3) + ' = ' + Fig.hu(v / (2 * Math.PI), 3) + '\\cdot 2\\pi', { anchor: 'e', size: 15, color: 'red', bg: true });
+  // kis inga a bal felső részen
+  const P = [2.3, 5.4], L = 1.5, ang = th * Math.PI / 180, B = [P[0] + L * Math.sin(ang), P[1] - L * Math.cos(ang)];
+  f.line([P[0] - 0.5, P[1]], [P[0] + 0.5, P[1]], { width: 2 });
+  f.line(P, [P[0], P[1] - L], { color: 'muted', dash: '3 3', width: 1 });
+  f.line(P, B, { width: 1.5 });
+  if (th >= 30) f.angle(P, [P[0], P[1] - 1], B, { label: '\\theta_0', r: 0.55 });
+  f.ball(B, 0.16, { fill: 'blue' });
+});
+</script>
+
+<div class="box example" data-title="Rugós rezgő: kiesik a g">
+<p>Egy függőleges rugón $m$ tömegű test rezeg. A periódusidő függhet a tömegtől, a $D$ rugóállandótól és $g$-től. Mit mond a dimenzióanalízis?</p>
+<p><strong>Megoldás.</strong> $[D] = \mathrm{N/m} = \mathsf{M}\mathsf{T}^{-2}$. A $T = C\,m^{a} D^{b} g^{c}$ alakból</p>
+$$\mathsf{T} = \mathsf{M}^{a}\,(\mathsf{M}\mathsf{T}^{-2})^{b}\,(\mathsf{L}\mathsf{T}^{-2})^{c}.$$
+<p>$\mathsf{L}$: $c = 0$; $\mathsf{M}$: $a + b = 0$; $\mathsf{T}$: $-2b - 2c = 1$. Tehát $b = -\tfrac12$, $a = \tfrac12$, és $T = C\sqrt{m/D}$. A $g$ kiesett: egyedül ő tartalmaz $\mathsf{L}$-t, így nem szerepelhet. Ugyanaz a rugós rezgő a Holdon és egy gyorsuló liftben is ugyanannyi idő alatt rezeg le – ezt a <a href="../L2/L2-rezg-01-harmonikus-rezges.html">rezgéstanban</a> abból láttuk, hogy a nehézségi erő csak az egyensúlyi helyzetet tolja el. A $C = 2\pi$ itt is a pontos elméletből jön.</p>
+</div>
+
+<div class="box example" data-title="Kepler III. törvénye két sorban">
+<p>Egy kis tömegű bolygó $a$ sugarú körpályán kering egy $M$ tömegű csillag körül. A mozgását csak a gravitációs gyorsulás határozza meg, ez pedig $\gamma M/r^2$: a $\gamma$ és az $M$ csak $\gamma M$ szorzatként szerepel. Mekkora a keringési idő?</p>
+<p><strong>Megoldás.</strong> $[\gamma M] = \mathsf{M}^{-1}\mathsf{L}^3\mathsf{T}^{-2}\cdot\mathsf{M} = \mathsf{L}^3\mathsf{T}^{-2}$. A $T = C\,a^{x}(\gamma M)^{y}$ alakból $\mathsf{T}$: $-2y = 1$, $\mathsf{L}$: $x + 3y = 0$, azaz $y = -\tfrac12$, $x = \tfrac32$:</p>
+$$T = C\sqrt{\frac{a^3}{\gamma M}}, \qquad T^2 \sim a^3 .$$
+<p>Ez <a href="../L2/L2-csill-01-gravitacio-kepler.html">Kepler III. törvénye</a> ($C = 2\pi$). A döntő fizikai ötlet az volt, hogy $\gamma$ és $M$ csak együtt számít: ezzel egy ismeretlennel kevesebb lett, és az egyenletrendszer egyértelművé vált.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Hullámok a vízen</h2>
+<h3>Mély víz: a nehézségi erő hullámai</h3>
+<p>Mekkora sebességgel terjednek a hullámok a tenger felszínén? Ha a víz nagyon mély, a hullám nem „érzi” a fenekét. A felszínt a nehézségi erő húzza vissza ($g$), a mozgó víz tehetetlenségét a sűrűség jellemzi ($\rho$), és a hullámot a hullámhossza jellemzi ($\lambda$). A $v = C\,g^{a}\lambda^{b}\rho^{c}$ alakból</p>
+$$\mathsf{L}\mathsf{T}^{-1} = (\mathsf{L}\mathsf{T}^{-2})^{a}\,\mathsf{L}^{b}\,(\mathsf{M}\mathsf{L}^{-3})^{c}.$$
+<p>$\mathsf{M}$: $c = 0$; $\mathsf{T}$: $-2a = -1$; $\mathsf{L}$: $a + b - 3c = 1$. Innen $a = b = \tfrac12$:</p>
+$$v = C\sqrt{g\lambda}.$$
+<p>A sűrűség kiesett: higanyon ugyanolyan gyorsak lennének a hullámok, mint vízen (a nehézségi erő és a tehetetlenség is a sűrűséggel arányos). A hosszú hullámok gyorsabbak: a négyszer hosszabb hullám kétszer olyan gyors. A pontos elmélet szerint $C = 1/\sqrt{2\pi} \approx 0{,}40$, vagyis</p>
+$$v = \sqrt{\frac{g\lambda}{2\pi}} .$$
+<p>Egy $100\unit{m}$ hosszú óceáni hullám így kb. $12{,}5\unit{m/s}$-mal halad. Ha a sebesség függ a hullámhossztól, a hullám <strong>diszperzív</strong>: egy távoli vihar hullámai közül a hosszúak érnek elsőnek a partra.</p>
+
+<h3>Sekély víz és két dimenziótlan csoport</h3>
+<p>Ha a víz mélysége, $h$, is számít, a módszer elakad: négy ismeretlen kitevő ($g$, $\lambda$, $\rho$, $h$), és csak három egyenlet. Hiszen $h$ és $\lambda$ dimenziója ugyanaz, a $h/\lambda$ arány tiszta szám. A legtöbb, amit mondhatunk:</p>
+$$v = \sqrt{g\lambda}\cdot F\!\left(\frac{h}{\lambda}\right).$$
+<p>Nagyon mély vízben ($h \gg \lambda$) $F$ állandóhoz tart: ez az előző eset. Nagyon sekély vízben ($h \ll \lambda$) egy fizikai érv segít: ekkor a hullámhossz már nem számít, a víz rétegként előre-hátra mozog az egész mélységben. Ha $v$ nem függhet $\lambda$-tól, akkor $F(h/\lambda) \sim \sqrt{h/\lambda}$, és</p>
+$$v = C'\sqrt{g h}$$
+<p>(a pontos elmélet szerint $C' = 1$). Ezért lassul le a parthoz érő hullám, és ezért ilyen félelmetes a <strong>cunami</strong>: hullámhossza száz kilométeres, így a $4\unit{km}$ mély óceán is „sekély” neki, és $\sqrt{9{,}81\cdot 4000}\unit{m/s} \approx 200\unit{m/s}$, azaz kb. $700\unit{km/h}$ sebességgel száguld.</p>
+
+<h3>Kapilláris hullámok</h3>
+<p>Egészen rövid, milliméteres fodroknál a visszatérítő erő nem a nehézségi erő, hanem a felületi feszültség: a görbült felszín igyekszik kisimulni. Most $g$ helyett $\alpha$ a fontos ($[\alpha] = \mathsf{M}\mathsf{T}^{-2}$). A $v = C\,\alpha^{a}\rho^{b}\lambda^{c}$ alakból $\mathsf{M}$: $a + b = 0$; $\mathsf{T}$: $-2a = -1$; $\mathsf{L}$: $-3b + c = 1$, így $a = \tfrac12$, $b = -\tfrac12$, $c = -\tfrac12$:</p>
+$$v = C\sqrt{\frac{\alpha}{\rho\lambda}} \qquad \left(C = \sqrt{2\pi}\right).$$
+<p>Itt fordítva: a <em>rövidebb</em> fodor a gyorsabb. A két eset ott vált át egymásba, ahol a két képlet nagyságrendileg ugyanazt adja: $g\lambda \approx \alpha/(\rho\lambda)$, vagyis</p>
+$$\lambda \approx \sqrt{\frac{\alpha}{\rho g}} = \sqrt{\frac{0{,}073}{1000\cdot 9{,}81}}\unit{m} \approx 2{,}7\unit{mm}.$$
+<p>Ez a víz <strong>kapilláris hossza</strong>: ennél kisebb méretben a felületi feszültség, nagyobban a nehézségi erő uralkodik (ezért gömbölyű a kis vízcsepp, és ezért lapos a nagy tócsa). A teljes elmélet szerint a két sebességnégyzet egyszerűen összeadódik, $v^2 = \dfrac{g\lambda}{2\pi} + \dfrac{2\pi\alpha}{\rho\lambda}$. A 3. ábra log-log ábrán mutatja ezt: a két határesetet egy-egy egyenes adja, amelynek meredeksége a kitevő ($+\tfrac12$ és $-\tfrac12$), ahogy az <a href="../L3/L3-meres-01-adatelemzes-linearizalas.html">adatelemzési leckében</a> tanultuk.</p>
+
+<figure class="fig" id="f-hullam"><figcaption>3. ábra. Vízhullámok terjedési sebessége mély vízben a hullámhossz függvényében, log-log ábrán. Kék szaggatott: a nehézségi hullámok egyenese ($v \sim \lambda^{1/2}$), zöld szaggatott: a kapilláris hullámoké ($v \sim \lambda^{-1/2}$), piros: a teljes összefüggés. A sebességnek minimuma van: kb. $1{,}7\unit{cm}$-es hullámhossznál $0{,}23\unit{m/s}$. Ennél lassabban semmilyen hullám nem halad a víz felszínén – ezért nem húz maga után hullámnyomot a nagyon lassan úszó kacsa vagy a vízbe lógatott, lassan húzott horgászzsinór.</figcaption></figure>
+<script>
+Fig.make('#f-hullam', { x: [-1.5, 10.0], y: [-1.0, 7.0], width: 540,
+  alt: 'Log-log grafikon: a vízhullámok sebessége a hullámhossz függvényében, a kapilláris és a nehézségi ág és a minimum',
+  params: { l: { min: -4, max: 2, value: -1, step: 0.25, label: '\\lambda',
+    format: v => { const L = Math.pow(10, v); return L < 0.01 ? Fig.sig(L * 1e3, 2, { text: true }) + ' mm' : L < 1 ? Fig.sig(L * 100, 2, { text: true }) + ' cm' : Fig.sig(L, 2, { text: true }) + ' m'; } } } }, (f, p) => {
+  const g = 9.81, al = 0.073, rho = 1000, lg = Math.log10;
+  const X = u => (u + 4) * 1.4, Y = u => (u + 1) * 2.5, U = x => x / 1.4 - 4;
+  DA4.logAxes(f, X, Y, [-4, 2], [-1, 1.3], {
+    xl: [[-4, '0{,}1\\unit{mm}'], [-3, '1\\unit{mm}'], [-2, '1\\unit{cm}'], [-1, '10\\unit{cm}'], [0, '1\\unit{m}'], [1, '10\\unit{m}'], [2, '100\\unit{m}']],
+    yl: [[Math.log10(0.2), '0{,}2'], [Math.log10(0.5), '0{,}5'], [0, '1'], [1, '10']],
+    xlabel: '\\lambda', ylabel: 'v\\ (\\mathrm{m/s})', xlabelAt: 'n', ylabelAt: 'e' });
+  const vg = u => Math.sqrt(g * Math.pow(10, u) / (2 * Math.PI)), vc = u => Math.sqrt(2 * Math.PI * al / (rho * Math.pow(10, u)));
+  const box = [[X(-4), Y(-1)], [X(2), Y(-1)], [X(2), Y(1.3)], [X(-4), Y(1.3)]];
+  f.clip(box, () => {
+    f.plot(x => { const u = U(x); return Y(0.5 * lg(vg(u) ** 2 + vc(u) ** 2)); }, { domain: [X(-4), X(2)], color: 'red', width: 2.2 });
+    // az aszimptoták a piros görbe fölé rajzolva, hogy ahol egybeesnek, ott is látsszanak
+    f.plot(x => Y(lg(vg(U(x)))), { domain: [X(-2.4), X(2)], color: 'blue', dash: true, width: 1.8 });
+    f.plot(x => Y(lg(vc(U(x)))), { domain: [X(-4), X(-1)], color: 'green', dash: true, width: 1.8 });
+  });
+  f.text([X(-3.3), Y(lg(vc(-3.3)))], '\\text{kapilláris: } v\\sim\\lambda^{-1/2}', { anchor: 'ne', size: 13, color: 'green', offset: 8, bg: true });
+  f.text([X(-1.2), Y(lg(vg(-1.2)))], '\\text{nehézségi: } v\\sim\\lambda^{1/2}', { anchor: 'se', size: 13, color: 'blue', offset: 8, bg: true });
+  const u = p.l, v = Math.sqrt(vg(u) ** 2 + vc(u) ** 2);
+  f.point([X(u), Y(lg(v))], { color: 'red', r: 5 });
+  const lam = Math.pow(10, u);
+  const ls = lam < 0.01 ? Fig.sig(lam * 1000, 2) + '\\unit{mm}' : lam < 1 ? Fig.sig(lam * 100, 2) + '\\unit{cm}' : Fig.sig(lam, 2) + '\\unit{m}';
+  f.text([X(-3.9), Y(1.15)], '\\lambda = ' + ls + ',\\ v = ' + Fig.sig(v, 2) + '\\unit{m/s}', { anchor: 'e', size: 14, color: 'red', bg: true });
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az atombomba energiája egy fényképsorból</h2>
+<p>Térjünk vissza Taylor problémájához! Egy nagyon erős, pontszerű robbanás egy rendkívül forró, nagy nyomású gázgömböt hoz létre, amelyet éles lökéshullám határol. A gömb $R$ sugara az idővel nő. Mitől függhet?</p>
+<ul>
+  <li>a felszabadult $E$ energiától;</li>
+  <li>a $t$ időtől, ami a robbanás óta eltelt;</li>
+  <li>a levegő $\rho$ sűrűségétől: a lökéshullám ennyi tömeget söpör maga előtt.</li>
+</ul>
+<p>A levegő $p_0$ légköri nyomását elhanyagoljuk: a tűzgömbben a nyomás az első ezredmásodpercekben a légköri nyomás sok ezerszerese. (Hogy pontosan meddig jogos ez, a Π-tételnél kiderül.) A bomba tömegét és a hasadóanyag fajtáját is elhanyagoljuk: a bomba néhány tonnás anyaga eltörpül a lökéshullám által már elsodort levegő mellett (egy $100\unit{m}$ sugarú gömbben kb. $5000\unit{t}$ levegő van). Az $R = C\,E^{a}\rho^{b}t^{c}$ alakból, $[E] = \mathsf{M}\mathsf{L}^2\mathsf{T}^{-2}$ felhasználásával:</p>
+$$\mathsf{L} = (\mathsf{M}\mathsf{L}^{2}\mathsf{T}^{-2})^{a}\,(\mathsf{M}\mathsf{L}^{-3})^{b}\,\mathsf{T}^{c}.$$
+$$\begin{aligned} \mathsf{M}:&amp;\quad a + b = 0,\\ \mathsf{L}:&amp;\quad 2a - 3b = 1,\\ \mathsf{T}:&amp;\quad -2a + c = 0. \end{aligned}$$
+<p>Az elsőből $b = -a$, ezt a másodikba írva $5a = 1$. Tehát $a = \tfrac15$, $b = -\tfrac15$, $c = \tfrac25$:</p>
+$$R = C\left(\frac{E\,t^2}{\rho}\right)^{1/5}, \qquad\text{azaz}\qquad E = \frac{1}{C^5}\cdot\frac{\rho R^5}{t^2}.$$
+<p>A jóslat ellenőrizhető: $R \sim t^{2/5}$, a log-log ábrán $0{,}4$ meredekségű egyenest kell kapnunk. A 4. ábrán Taylor 1950-es cikkének adatai láthatók. Az illesztett egyenes meredeksége $0{,}41$ – a dimenzióanalízis jóslata teljesül. Csak a legelső, $11\unit{m}$-es pont esik kissé az egyenes alá: akkor a gömbben még csak kb. $7\unit{t}$ levegő volt, a bomba tömegével összemérhető. Taylor a $C$ értékét a lökéshullám egyenleteinek numerikus megoldásából is meghatározta: levegőre $C \approx 1{,}03$, vagyis $C = 1$ nagyon jó közelítés.</p>
+
+<figure class="fig" id="f-taylor"><figcaption>4. ábra. A Trinity-robbanás tűzgömbjének sugara az idő függvényében (G. I. Taylor 1950-es adatai a filmkockákról) log-log ábrán. A piros egyenes az $R = (Et^2/\rho)^{1/5}$ jóslat $\rho = 1{,}25\unit{kg/m^3}$-rel ($C = 1$). Az egyenes meredeksége mindig $2/5$ (a jobb alsó háromszög mutatja: tízszeres idő alatt a sugár $10^{0{,}4} \approx 2{,}5$-szeresére nő); az energia csak eltolja. Keresd meg azt az energiát, amelynél az egyenes a pontokra illeszkedik! (1 kilotonna TNT $= 4{,}184\cdot 10^{12}\unit{J}$.)</figcaption></figure>
+<script>
+Fig.make('#f-taylor', { x: [-1.5, 10.0], y: [-1.0, 7.0], width: 540,
+  alt: 'Log-log grafikon: a tűzgömb sugara az idő függvényében, mérési pontok és a kétötödös meredekségű egyenes',
+  params: { E: { min: 4, max: 60, value: 20, step: 1, label: 'E', unit: 'kt' } } }, (f, p) => {
+  const lg = Math.log10, rho = 1.25;
+  const X = u => (u + 1.1) * 2.65, Y = u => (u - 1) * 3.9;
+  DA4.logAxes(f, X, Y, [-1.1, 2], [1, 2.5], {
+    xl: [[-1, '0{,}1'], [0, '1'], [1, '10'], [2, '100']],
+    yl: [[Math.log10(20), '20'], [Math.log10(50), '50'], [2, '100'], [Math.log10(200), '200']],
+    xlabel: 't\\ (\\mathrm{ms})', ylabel: 'R\\ (\\mathrm{m})', xlabelAt: 'n' });
+  const t = [0.10, 0.24, 0.38, 0.52, 0.66, 0.80, 0.94, 1.08, 1.22, 1.36, 1.50, 1.65, 1.79, 1.93, 3.26, 3.53, 3.80, 4.07, 4.34, 4.61, 15.0, 25.0, 34.0, 53.0, 62.0];
+  const R = [11.1, 19.9, 25.4, 28.8, 31.9, 34.2, 36.3, 38.9, 41.0, 42.8, 44.4, 46.0, 46.9, 48.7, 59.0, 61.1, 62.9, 64.3, 65.6, 67.3, 106.5, 130.0, 145.0, 175.0, 185.0];
+  const E = p.E * 4.184e12, Rt = tm => Math.pow(E * Math.pow(tm * 1e-3, 2) / rho, 0.2);
+  const box = [[X(-1.1), Y(1)], [X(2), Y(1)], [X(2), Y(2.5)], [X(-1.1), Y(2.5)]];
+  f.clip(box, () => f.plot(x => Y(lg(Rt(Math.pow(10, x / 2.65 - 1.1)))), { domain: [X(-1.1), X(2)], color: 'red', width: 2 }));
+  // meredekségi háromszög a jobb alsó, üres részen: egy nagyságrend t-ben, 0,4 nagyságrend R-ben
+  const A = [X(1), Y(1.35)], B = [X(2), Y(1.35)], Cc = [X(2), Y(1.75)];
+  f.polyline([A, B, Cc], { color: 'red', width: 1.2 });
+  f.line(A, Cc, { color: 'red', width: 1.2, dash: '5 3' });
+  f.text(Fig.V.mid(A, B), '1', { anchor: 'n', size: 13, color: 'red', offset: 3 });
+  f.text(Fig.V.mid(B, Cc), '0{,}4', { anchor: 'e', size: 13, color: 'red', offset: 4 });
+  f.text(Fig.V.mid(A, B), '\\text{meredekség: } 0{,}4/1 = 2/5', { anchor: 's', size: 13, color: 'red', offset: 4 });
+  t.forEach((ti, i) => f.point([X(lg(ti)), Y(lg(R[i]))], { color: 'blue', r: 3.6 }));
+  f.text([X(-1.05), Y(2.42)], 'E = ' + Fig.sci(E, 2) + '\\unit{J}', { anchor: 'e', size: 15, color: 'red', bg: true });
+});
+</script>
+
+<div class="box example" data-title="Az energia egyetlen filmkockából">
+<p>A robbanás után $t = 1{,}93\unit{ms}$-mal a tűzgömb sugara $R = 48{,}7\unit{m}$ volt. Mekkora a robbanás energiája $C = 1$-gyel és $\rho = 1{,}25\unit{kg/m^3}$-rel?</p>
+<p><strong>Megoldás.</strong></p>
+$$\begin{aligned} E &amp;= \frac{\rho R^5}{t^2} = \frac{1{,}25\cdot 48{,}7^5}{(1{,}93\cdot 10^{-3})^2}\unit{J}\\ &amp;= \frac{1{,}25\cdot 2{,}74\cdot 10^{8}}{3{,}72\cdot 10^{-6}}\unit{J} \approx 9{,}2\cdot 10^{13}\unit{J}. \end{aligned}$$
+<p>Ez kb. $22$ kilotonna TNT robbanásának felel meg. Az összes pontra illesztett egyenesből $8\cdot 10^{13}\unit{J}$ (kb. 19 kilotonna) jön ki, Taylor a $C = 1{,}03$-as tényezővel kb. 17 kilotonnát kapott. A mai elfogadott érték 20–25 kilotonna. Figyeld meg, mennyire érzékeny az eredmény: $E \sim R^5$, így a sugár 10%-os hibája az energiában $1{,}1^5 \approx 1{,}6$-szoros eltérést okoz. Ezért érdemes sok pontra illeszteni.</p>
+</div>
+
+<div class="box history"><p><strong>Egy rossz pillanatban közölt cikk.</strong> Taylor számolása már 1941-ben elkészült, amikor a brit kormány megkérdezte tőle, mire lehet számítani egy nagyon erős robbanásnál. Adatokat a filmkockák nyilvánosságra hozatala után kapott hozzá. Amikor 1950-ben közölte a Trinity-energia becslését, kínos meglepetést okozott, hogy egy titkos adat ilyen pontosan kiolvasható volt néhány nyilvános fényképből. Ugyanezt a skálázási törvényt tőle függetlenül Neumann János és a szovjet Leonyid Szedov is megtalálta.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Dimenziótlan csoportok: a Π-tétel</h2>
+<p>Láttuk, hogy a módszer néha egyértelmű választ ad (inga, Taylor), néha egy ismeretlen függvény marad benne (inga a kitérési szöggel, hullám a mélységgel). Mikor melyik? Erre felel a Buckingham-féle <strong>Π-tétel</strong>. Szemléletes megfogalmazása:</p>
+
+<div class="box law" data-title="Buckingham-féle Π-tétel (szemléletesen)">
+<p>Ha egy fizikai összefüggésben $n$ mennyiség szerepel (a keresettet is beleszámolva), és ezek dimenziójában $r$ független alapdimenzió fordul elő, akkor az összefüggés felírható $n - r$ független <strong>dimenziótlan csoport</strong> ($\Pi_1, \Pi_2, \ldots$) közötti kapcsolatként:</p>
+$$\Pi_1 = \Phi(\Pi_2, \ldots, \Pi_{n-r}).$$
+<p>Minden dimenziótlan csoport a mennyiségek hatványainak szorzata; „független”: egyik sem állítható elő a többi hatványainak szorzataként.</p>
+</div>
+<p>Miért igaz? Az összefüggés nem függhet attól, milyen egységekben mérünk. Ha a méter, a kilogramm és a másodperc helyett más egységet választunk, minden dimenziós mennyiség mérőszáma megváltozik – csak a dimenziótlan kombinációké nem. Az összefüggés tehát csak ezektől függhet. Hány ilyen kombináció van? Minden alapdimenzió egy egyenletet ad a kitevőkre, így $r$ egyenletünk van $n$ ismeretlenre, és $n - r$ kitevő szabadon választható.</p>
+<ul>
+  <li><strong>Egyetlen csoport</strong> ($n - r = 1$): $\Pi_1 = $ állandó. A képlet a számszorzótól eltekintve egyértelmű. Inga $\theta_0$ nélkül: $T$, $\ell$, $m$, $g$ ($n = 4$), $\mathsf{L}, \mathsf{M}, \mathsf{T}$ ($r = 3$); $\Pi_1 = T\sqrt{g/\ell}$ = állandó. Taylor: $R$, $E$, $\rho$, $t$; $\Pi_1 = R\,(\rho/(Et^2))^{1/5}$ = állandó.</li>
+  <li><strong>Két csoport</strong>: $\Pi_1 = \Phi(\Pi_2)$, egy ismeretlen függvény. Inga a szöggel: $T\sqrt{g/\ell} = f(\theta_0)$. Vízhullám véges mélységben: $v/\sqrt{g\lambda} = F(h/\lambda)$.</li>
+</ul>
+<p>Ebből látszik, <strong>miért nem dönti el a módszer a konstansokat</strong>: egy dimenziótlan számról a dimenziók semmit nem tudnak. Az állandó (vagy a $\Phi$ függvény) a fizika „belső” tartalma, amelyet a mozgásegyenletek megoldása vagy a kísérlet ad meg. A dimenzióanalízis annyit tesz, hogy a sok változós problémát kevesebb változósra szűkíti. Ez önmagában óriási nyereség: ha egy kísérletben $\Phi(\Pi_2)$-t kell kimérni, egyetlen sorozat elég, nem kell minden paramétert külön-külön változtatni.</p>
+
+<div class="box example" data-title="A második csoport is beszél">
+<p>a) A Kepler-példában vegyük be a bolygó $m$ tömegét is, és $\gamma$-t és $M$-et külön! Mit mond a Π-tétel? b) Meddig érvényes Taylor képlete, ha a levegő $p_0 \approx 10^5\unit{Pa}$ nyomását is figyelembe vesszük ($E \approx 8\cdot 10^{13}\unit{J}$)?</p>
+<p><strong>Megoldás.</strong> a) $T$, $a$, $\gamma$, $M$, $m$: $n = 5$, $r = 3$, tehát két csoport: $\Pi_1 = T\sqrt{\gamma M/a^3}$ és $\Pi_2 = m/M$. Így $T = \sqrt{a^3/(\gamma M)}\cdot\Phi(m/M)$. A kéttest-probléma pontos megoldása (ezt a <a href="L4-csill-01-centralis-mozgas-kepler.html">centrális mozgásról szóló későbbi leckében</a> vezetjük le, itt csak szemléltetésre idézzük) $T = 2\pi\sqrt{a^3/(\gamma(M + m))}$, vagyis $\Phi(x) = 2\pi/\sqrt{1 + x}$ – kis tömegű bolygóra ez $2\pi$. A Π-tétel tehát helyesen jelezte, hogy a tömegarány számíthat; azt, hogy hogyan, már nem mondja meg.</p>
+<p>b) Az új mennyiség egy új csoportot hoz. A legegyszerűbb: a légköri nyomás és a tűzgömb átlagos energiasűrűségének aránya, $\Pi_2 = p_0R^3/E$. Taylor képlete addig jó, amíg $\Pi_2 \ll 1$, azaz</p>
+$$R \ll \left(\frac{E}{p_0}\right)^{1/3} = \left(\frac{8\cdot 10^{13}}{10^{5}}\right)^{1/3}\unit{m} \approx 900\unit{m}.$$
+<p>A 4. ábra pontjai $200\unit{m}$ alatt vannak, ott $\Pi_2 \lesssim 0{,}01$. A legkésőbbi pontok mégis kissé a $2/5$-ös egyenes alá esnek – ez a nyomás hatásának kezdete.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A Reynolds-szám</h2>
+<p>Az <a href="../L3/L3-mech-08-aramlasok.html">áramlásokról szóló leckében</a> láttuk, hogy az áramlás lassan lamináris, gyorsan turbulens, és hogy a turbulencia annál könnyebben alakul ki, minél nagyobb a sebesség és a méret, és minél kisebb a viszkozitás. Most pontosítjuk ezt. Egy test körüli (vagy csőbeli) áramlást a $\rho$ sűrűség, az $\eta$ viszkozitás, a $v$ sebesség és az $L$ jellemző méret (a test átmérője, a cső átmérője) határoz meg: $n = 4$, $r = 3$, tehát pontosan egy dimenziótlan csoport van. Keressük $\Pi = \rho\, v^{b} L^{c}\eta^{d}$ alakban:</p>
+$$\begin{aligned} \mathsf{M}:&amp;\quad 1 + d = 0,\\ \mathsf{T}:&amp;\quad -b - d = 0,\\ \mathsf{L}:&amp;\quad -3 + b + c - d = 0. \end{aligned}$$
+<p>Tehát $d = -1$, $b = 1$, $c = 1$:</p>
+<div class="box def" data-title="Reynolds-szám">
+$$\mathrm{Re} = \frac{\rho\, v L}{\eta} = \frac{vL}{\nu}, \qquad \nu = \frac{\eta}{\rho}.$$
+<p>A $\nu$ <strong>kinematikai viszkozitás</strong> ($\mathrm{m^2/s}$): levegőre kb. $1{,}5\cdot 10^{-5}\unit{m^2/s}$, vízre $1{,}0\cdot 10^{-6}\unit{m^2/s}$, glicerinre kb. $1{,}1\cdot 10^{-3}\unit{m^2/s}$. A Reynolds-szám a mozgó közeg tehetetlenségéből származó és a viszkózus erők nagyságrendi aránya: $\dfrac{\rho v^2L^2}{\eta v L} = \mathrm{Re}$.</p>
+</div>
+<p>Kis Reynolds-számnál ($\mathrm{Re} \ll 1$) a viszkozitás uralkodik: az áramlás rendezett, réteges, és ha a hajtóerő megszűnik, a mozgás azonnal leáll – nincs „lendület”. Nagy Reynolds-számnál a tehetetlenség uralkodik: a test mögött örvények keletkeznek, az áramlás turbulens. Csőben az áramlás $\mathrm{Re} \approx 2000$ (a cső átmérőjével számolva) fölött válik turbulenssé. Figyeld meg a kinematikai viszkozitásokat: a levegő $\nu$-je tizenötször akkora, mint a vízé – azonos méretnél és sebességnél a levegőben kisebb a Reynolds-szám.</p>
+
+<figure class="fig" id="f-re"><figcaption>5. ábra. A Reynolds-szám logaritmikus skálán, néhány jellemző példával (szürke). Válaszd ki a közeget, és állítsd be a test méretét és sebességét: a piros jel a beállított áramlás Reynolds-száma. A baktérium világában ($\mathrm{Re} \sim 10^{-5}$) a víz sokkal viszkózusabbnak „érződik”, mint nekünk a méz; a bálna körül tomboló turbulencia van. A két tartomány határa nem éles: $\mathrm{Re} \sim 1$ körül kezd (sárga átmeneti sáv), $10^3$ körül már erős a tehetetlenség hatása.</figcaption></figure>
+<script>
+Fig.make('#f-re', { x: [-0.6, 10.5], y: [-2.8, 3.1], width: 560,
+  alt: 'Logaritmikus Reynolds-skála baktériumtól bálnáig, a beállított áramlás Reynolds-számával',
+  params: { m: { choices: ['levegő', 'víz', 'glicerin'], value: 1, label: '\\text{közeg}' },
+            l: { min: -6, max: 1, value: -2, step: 0.5, label: 'L', format: v => { const L = Math.pow(10, v); return L < 1e-3 ? Fig.sig(L * 1e6, 2, { text: true }) + ' μm' : L < 1e-2 ? Fig.sig(L * 1e3, 2, { text: true }) + ' mm' : L < 1 ? Fig.sig(L * 100, 2, { text: true }) + ' cm' : Fig.sig(L, 2, { text: true }) + ' m'; } },
+            u: { min: -5, max: 2, value: -1, step: 0.5, label: 'v', format: v => Fig.sig(Math.pow(10, v), 2, { text: true }) + ' m/s' } } }, (f, p) => {
+  const X = e => (e + 6) * 0.6;
+  // tartományok
+  f.rect([X(-6), -0.35], X(0) - X(-6), 0.7, { fill: 'green', fillOpacity: 0.18, color: 'none' });
+  f.rect([X(0), -0.35], X(3) - X(0), 0.7, { fill: 'yellow', fillOpacity: 0.25, color: 'none' });
+  f.rect([X(3), -0.35], X(10) - X(3), 0.7, { fill: 'red', fillOpacity: 0.15, color: 'none' });
+  f.arrow([X(-6), 0], [X(10) + 0.4, 0], { width: 1.5, head: 9 });
+  f.text([X(10) + 0.4, 0], '\\mathrm{Re}', { anchor: 'n', offset: 10 });
+  for (let e = -6; e <= 10; e++) {
+    f.line([X(e), -0.12], [X(e), 0.12], { width: e % 2 === 0 ? 1.3 : 0.8 });
+    if (e % 2 === 0) f.text([X(e), -0.35], '10^{' + (e < 0 ? '-' + (-e) : e) + '}', { anchor: 's', size: 12, offset: 4 });
+  }
+  f.text([X(-3), -1.25], '\\text{viszkózus}', { anchor: 'c', size: 13, color: 'green' });
+  f.text([X(1.5), -1.25], '\\text{átmenet}', { anchor: 'c', size: 13, color: 'orange' });
+  f.text([X(7), -1.25], '\\text{tehetetlenségi, turbulens}', { anchor: 'c', size: 13, color: 'red' });
+  // példák
+  const ex = [[-4.5, '\\text{baktérium}', 1.2], [-2.3, '\\text{spermium}', 2.3], [2.8, '\\text{légy}', 1.2], [6.5, '\\text{úszó ember}', 2.3], [8.4, '\\text{bálna}', 1.2]];
+  ex.forEach(([e, s, hgt]) => {
+    f.line([X(e), 0.35], [X(e), hgt], { color: 'muted', width: 1 });
+    f.point([X(e), hgt], { color: 'muted', r: 3 });
+    f.text([X(e), hgt], s, { anchor: 'n', size: 12, color: 'muted', offset: 4 });
+  });
+  const nu = [1.5e-5, 1.0e-6, 1.1e-3][p.m];
+  const Re = Math.pow(10, p.l + p.u) / nu, e = Math.log10(Re), ec = Math.max(-6, Math.min(10, e));
+  f.point([X(ec), 0], { color: 'red', r: 7 });
+  const tx = '\\mathrm{Re} \\approx ' + Fig.sig(Re, 2) + (e < -6 ? '\\ (\\text{a skála alatt})' : e > 10 ? '\\ (\\text{a skála fölött})' : '');
+  f.text([4.95, -2.3], tx, { anchor: 'c', size: 15, color: 'red', bg: true });
+});
+</script>
+
+<h3>A közegellenállás alakja</h3>
+<p>Mekkora erővel fékezi a közeg az $L$ méretű, $v$ sebességű testet? Most öt mennyiség van ($F$, $\rho$, $v$, $L$, $\eta$), tehát két csoport: az egyik a Reynolds-szám, a másik például $F/(\rho v^2L^2)$. A Π-tétel szerint</p>
+$$F = \rho v^2 L^2\cdot\Phi(\mathrm{Re}).$$
+<p>A két határesetben a fizikából tudjuk, mi marad ki:</p>
+<ul>
+  <li><strong>$\mathrm{Re} \ll 1$:</strong> a tehetetlenség nem számít, a $\rho$-nak ki kell esnie. Ez csak úgy lehet, ha $\Phi(\mathrm{Re}) \sim 1/\mathrm{Re}$, és ekkor $F \sim \rho v^2L^2\cdot\eta/(\rho vL) = \eta L v$. A közegellenállás tehát a sebességgel arányos – ez a <a href="../L3/L3-mech-02-dinamika-halado.html">haladó dinamikában</a> tapasztalati törvényként használt lineáris közegellenállás, és most azt is tudjuk, hogy az együtthatója $\eta L$-lel arányos. (Gömbre a pontos képlet $F = 6\pi\eta r v$, Stokes törvénye; levezetése a <a href="../L5/L5-mech-03-hidrodinamika.html">hidrodinamikai leckében</a> jön.)</li>
+  <li><strong>$\mathrm{Re} \gg 1$:</strong> a viszkozitás nem számít, $\eta$ kiesik, $\Phi$ közel állandó: $F \sim \rho v^2 L^2$. Ez a <a href="../L1/L1-mech-05-eredo-ero-surlodas.html">közegellenállásnál</a> már látott szabály (kétszer akkora sebességnél négyszer akkora erő, és a homlokfelülettel nő). Szokásos tapasztalati alakja $F = \tfrac12 C\rho A v^2$, ahol $A$ a homlokfelület, $C$ az alaktényező. Összevetve: $\Phi = C\cdot A/(2L^2)$, a $C$ alaktényező tehát – egy geometriai számszorzótól, $2L^2/A$-tól eltekintve – éppen a $\Phi$ állandó értéke.</li>
+</ul>
+<p>Így a két tapasztalati erőtörvény egyetlen görbe két vége lett, és azt is látjuk, mikor melyik érvényes (6. ábra).</p>
+
+<figure class="fig" id="f-phi"><figcaption>6. ábra. A dimenziótlan ellenálláserő, $\Phi = F/(\rho v^2 L^2)$ a Reynolds-szám függvényében gömbre ($L = d$ az átmérő), log-log ábrán. A piros görbe <em>mért</em> (tapasztalati) görbe, egy jól illeszkedő közelítő képlettel rajzolva, $\mathrm{Re} = 10^5$-ig. Kis Reynolds-számnál a $\Phi = 3\pi/\mathrm{Re}$ egyenesen fut (Stokes-törvény, meredekség $-1$), nagy Reynolds-számnál elsimul ($\Phi \approx 0{,}16$, azaz $C \approx 0{,}4$: négyzetes közegellenállás). A csúszkával a Reynolds-számot állíthatod.</figcaption></figure>
+<script>
+Fig.make('#f-phi', { x: [-1.5, 10.0], y: [-1.0, 7.0], width: 540,
+  alt: 'Log-log grafikon: gömb dimenziótlan ellenálláserője a Reynolds-szám függvényében, a Stokes-egyenessel és a vízszintes négyzetes határesettel',
+  params: { r: { min: -2, max: 5, value: 0, step: 0.5, label: '\\mathrm{Re}',
+    format: v => Fig.sig(Math.pow(10, v), 2, { text: true }) } } }, (f, p) => {
+  const lg = Math.log10, X = u => (u + 2) * 1.15, Y = w => (w + 1.2) * 1.4, U = x => x / 1.15 - 2;
+  // gömb ellenállás-tényezője (tapasztalati közelítő képlet, Re < 2·10^5): C = 24/Re + 6/(1 + √Re) + 0,4
+  const Cd = Re => 24 / Re + 6 / (1 + Math.sqrt(Re)) + 0.4, Phi = Re => Math.PI / 8 * Cd(Re);
+  DA4.logAxes(f, X, Y, [-2, 5], [-1.2, 3.1], {
+    xl: [-2, -1, 0, 1, 2, 3, 4, 5].map(e => [e, '10^{' + (e < 0 ? '-' + (-e) : e) + '}']),
+    yl: [[-1, '0{,}1'], [0, '1'], [1, '10'], [2, '100'], [3, '1000']],
+    xlabel: '\\mathrm{Re}', ylabel: '\\Phi', xlabelAt: 'n', ylabelAt: 'e' });
+  const box = [[X(-2), Y(-1.2)], [X(5), Y(-1.2)], [X(5), Y(3.1)], [X(-2), Y(3.1)]];
+  const Pinf = Math.PI / 8 * 0.4;
+  f.clip(box, () => {
+    f.plot(x => Y(lg(Phi(Math.pow(10, U(x))))), { domain: [X(-2), X(5)], color: 'red', width: 2.2 });
+    f.plot(x => Y(lg(3 * Math.PI) - U(x)), { domain: [X(-2), X(2.2)], color: 'blue', dash: true, width: 1.8 });
+    f.line([X(0.5), Y(lg(Pinf))], [X(5), Y(lg(Pinf))], { color: 'green', dash: true, width: 1.8 });
+  });
+  f.text([X(-1), Y(lg(3 * Math.PI) + 1)], '\\text{Stokes: } \\Phi = 3\\pi/\\mathrm{Re}', { anchor: 'ne', size: 13, color: 'blue', offset: 8, bg: true });
+  f.text([X(3.6), Y(lg(Pinf))], '\\text{négyzetes: } \\Phi \\approx 0{,}16', { anchor: 's', size: 13, color: 'green', offset: 4, bg: true });
+  const Re = Math.pow(10, p.r), ph = Phi(Re);
+  f.point([X(p.r), Y(lg(ph))], { color: 'red', r: 5 });
+  f.text([X(5), Y(2.85)], '\\mathrm{Re} = ' + Fig.sig(Re, 2) + ',\\ \\Phi = ' + Fig.sig(ph, 2) + ',\\ C = ' + Fig.sig(Cd(Re), 2), { anchor: 'w', size: 14, color: 'red', bg: true });
+});
+</script>
+
+<div class="box example" data-title="Baktérium és úszó">
+<p>Mekkora a Reynolds-szám a) egy $1\unit{\mu m}$ méretű, $30\unit{\mu m/s}$ sebességgel úszó baktériumra, b) egy $2\unit{m}$ hosszú, $1{,}5\unit{m/s}$ sebességgel úszó emberre?</p>
+<p><strong>Megoldás.</strong> a) $\mathrm{Re} = \dfrac{10^{-6}\cdot 3\cdot 10^{-5}}{10^{-6}} = 3\cdot 10^{-5}$. b) $\mathrm{Re} = \dfrac{2\cdot 1{,}5}{10^{-6}} = 3\cdot 10^{6}$. A különbség tizenegy nagyságrend! Az úszó ember egy karcsapás után métereket siklik; a baktérium, ha abbahagyja a csapkodást, kb. egy atomnyi távolságon belül megáll. A baktériumnak ezért nem az evezés (előre-hátra csapás) működik – az ugyanannyit vinne vissza, mint előre –, hanem a dugóhúzószerűen forgó ostor.</p>
+</div>
+
+<div class="box note"><p><strong>Hasonlóság és modellkísérlet.</strong> Ha két áramlás geometriailag hasonló, és Reynolds-számuk megegyezik, akkor a dimenziótlan csoportok is egyeznek, tehát az áramlásképük is hasonló: a kicsinyített modellen mért $\Phi(\mathrm{Re})$ a valódi testre is érvényes. Ezért lehet szélcsatornában repülőgép- és autómodelleken mérni, és hajómodelleket vontatócsatornában vizsgálni. A modellnél nagyobb sebességgel vagy kisebb kinematikai viszkozitású közeggel kell pótolni a kisebb méretet (lásd a <a href="#f8">modellkísérletes feladatot</a>).</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Skálázás: miért nem lehet hangyaméretű elefánt?</h2>
+<p>A dimenzióanalízis rokona a <strong>skálázási érvelés</strong>: megkérdezzük, hogyan változik egy mennyiség, ha a rendszer minden hosszát ugyanannyiszorosára, $k$-szorosára nagyítjuk (a $k$ itt a nagyítás aránya). A geometriai alap egyszerű (<a href="../L2/L2-mat-04-geometria-hasonlosag-testek.html">hasonló testek</a>):</p>
+$$\ell \sim k,\qquad A \sim k^2,\qquad V,\ m \sim k^3$$
+<p>(hossz, felület, térfogat és tömeg).</p>
+<p>Ez a <strong>négyzet–köb törvény</strong>. Az élővilág méretbeli korlátainak nagy része ebből következik – Galileo Galilei 1638-ban, a <em>Két új tudomány</em> című könyvében már pontosan így érvelt.</p>
+
+<h3>Csontok</h3>
+<p>Egy állat súlya a tömegével, azaz $k^3$-nal nő, a lábcsontjai teherbírása viszont a keresztmetszetükkel, azaz $k^2$-tel. A csontban ébredő nyomófeszültség (erő per keresztmetszet) tehát</p>
+$$\sigma \sim \frac{k^3}{k^2} = k .$$
+<p>Egy tízszeresére nagyított kutya csontjaiban tízszer akkora a feszültség – a csont anyaga viszont ugyanaz, ugyanakkora feszültséget bír ki. Ha a feszültséget állandónak akarjuk tartani, a csont $d$ vastagságára $d^2 \sim k^3$, azaz $d \sim k^{3/2}$ kell, a csont hosszának pedig csak $\ell \sim k$. A nagy állat csontja tehát <em>arányaiban</em> vastagabb: $d/\ell \sim k^{1/2}$. Az elefánt ezért vastag, oszlopszerű lábakon jár, a gazella vékonyakon (7. ábra). (A valódi állatok ezt a nagy állatoknál a lábak egyenesebb tartásával is kompenzálják, de a tendencia egyértelmű.) Szárazföldi állat ezért nem lehet akármilyen nagy: a legnagyobb dinoszauruszok tömege néhányszor tíz tonna volt. A bálnát a víz felhajtóereje tartja – partra vetve a saját súlya alatt fullad meg.</p>
+
+<figure class="fig" id="f-csont"><figcaption>7. ábra. Galilei gondolatkísérlete: egy állat minden méretét $k$-szorosára nagyítjuk, és a két lábcsontot ugyanakkora hosszra rajzolva hasonlítjuk össze. Bal oldalt a geometriailag hasonló csont: ebben a nyomófeszültség $k$-szorosára nő. Jobb oldalt az a csont, amelyben a feszültség ugyanakkora marad, mint az eredeti állatban: ennek arányaiban $\sqrt k$-szor vastagabbnak kell lennie; a szaggatott vonalak az eredeti ($k = 1$) csont vastagságát jelzik.</figcaption></figure>
+<script>
+Fig.make('#f-csont', { x: [0, 10], y: [-0.7, 6.5], width: 440,
+  alt: 'Két lábcsont azonos hosszra rajzolva: a geometriailag hasonló és az azonos feszültséghez szükséges, vastagabb csont',
+  params: { k: { min: 1, max: 10, value: 4, step: 1, label: 'k' } } }, (f, p) => {
+  const bone = (cx, d) => {
+    f.group(() => {
+      const y0 = 0.4, y1 = 5.4, r = 0.5 * d + 0.12;
+      f.rect([cx - d / 2, y0 + r * 0.6], d, y1 - y0 - 1.2 * r, { fill: 'orange', fillOpacity: 1, color: 'none' });
+      [[cx - 0.45 * d, y1 - r * 0.75], [cx + 0.45 * d, y1 - r * 0.75], [cx - 0.45 * d, y0 + r * 0.75], [cx + 0.45 * d, y0 + r * 0.75]]
+        .forEach(c => f.circle(c, r, { fill: 'orange', fillOpacity: 1, color: 'none' }));
+    }, { opacity: 0.55 });
+  };
+  const d0 = 0.32, k = p.k;
+  bone(2.7, d0);
+  bone(7.3, d0 * Math.sqrt(k));
+  [-1, 1].forEach(sg => f.line([7.3 + sg * d0 / 2, 0.9], [7.3 + sg * d0 / 2, 4.9], { color: 'fg', dash: '4 3', width: 1.2 }));
+  f.text([2.7, 0], '\\text{hasonló nagyítás}', { anchor: 's', size: 13, offset: 4 });
+  f.text([7.3, 0], '\\text{azonos } \\sigma', { anchor: 's', size: 13, offset: 4 });
+  f.text([2.7, 5.9], k === 1 ? '\\sigma = \\sigma_0' : '\\sigma \\to ' + Fig.hu(k, 0) + '\\,\\sigma_0', { anchor: 'n', size: 14, color: 'red' });
+  f.text([7.3, 5.9], k === 1 ? 'd/\\ell = (d/\\ell)_0' : 'd/\\ell \\to ' + Fig.hu(Math.sqrt(k), 2) + '\\,(d/\\ell)_0', { anchor: 'n', size: 14, color: 'blue' });
+});
+</script>
+
+<h3>Erő és ugrás</h3>
+<p>Az izom által kifejthető erő az izom keresztmetszetével arányos, $F \sim k^2$, a súly $k^3$-nal nő. A <em>saját súlyhoz viszonyított</em> erő tehát $\sim 1/k$: minél kisebb az állat, annál „erősebb”. A hangya a saját súlyának többszörösét (akár tíz–ötvenszeresét) cipeli; egy tízszeres méretű hangya már csak a saját súlyának néhányszorosát bírná el.</p>
+<p>Meglepőbb az ugrás. Az elrugaszkodáskor az izom munkája erő szorozva az összehúzódás hosszával: $W \sim k^2\cdot k = k^3$, tehát arányos a tömeggel. Ez a munka emeli a testet $h$ magasra: $W = mgh$, így</p>
+$$h = \frac{W}{mg} \sim \frac{k^3}{k^3} = \text{állandó}.$$
+<p>A skálázási érv szerint <strong>minden állat nagyjából ugyanolyan magasra ugrik</strong>, méretétől függetlenül. Valóban: a bolha, a sáska, az ember és a ló is néhány tized métert tud emelni a tömegközéppontján (az ember álló helyből kb. fél métert). A bolha ugrása csak a saját testméretéhez képest látványos – a négyzet–köb törvény szerint ennek így is kell lennie. A kis állatnál viszont az elrugaszkodás hossza, és vele az ideje is kicsi, a gyorsulás pedig óriási: a bolha néhány tized milliméteren gyorsul fel, ehhez az izom túl lassú, ezért a lábában rugalmas fehérjében tárolt energia „pattintja” el.</p>
+
+<h3>Hő és esés</h3>
+<p>A melegvérű állat hőt termel – nagyjából a tömegével arányosan, $\sim k^3$ –, és a bőrén adja le, $\sim k^2$. A tömegre jutó hőveszteség $\sim 1/k$: a kis emlősöknek sokkal többet kell enniük a testtömegükhöz képest. A $2\unit{g}$ körüli etruszk cickány szinte folyamatosan eszik; ennél kisebb emlős nem is él. Egy hangyányira kicsinyített elefánt egyszerűen kihűlne. A hangya pedig azért nem lehet elefántnyi, mert a lábai a $\sigma \sim k$ miatt összeroppannának, és mert a rovarok légcsöveiben a levegő csak diffúzióval jut el a sejtekhez, ami csak milliméteres–centiméteres távolságon elég gyors.</p>
+<p>Ugyanilyen a zuhanás. Ha a test egyenletesen esik (mint az <a href="../L1/L1-mech-05-eredo-ero-surlodas.html">ejtőernyős</a> a kiugrás után egy idővel), a közegellenállás egyenlő a nehézségi erővel; ez a sebesség a <a href="../L3/L3-mech-02-dinamika-halado.html">határsebesség</a>. Nagy Reynolds-számnál a közegellenállás $F = c\,v^2$ alakú, ahol a fenti eredmény szerint $c \sim \rho L^2$. Így $mg = c\,v_\text{h}^2$, azaz $v_\text{h} = \sqrt{mg/c}$. Mivel $c \sim k^2$ és $m \sim k^3$, $v_\text{h} \sim \sqrt{k}$: a nagyobb állat gyorsabban ér földet. J. B. S. Haldane brit biológus 1926-os, <em>A megfelelő méretről</em> szóló esszéjében írta: egy egeret ledobhatunk egy kb. ezer yard (900 m) mély aknába, és ha a talaj elég puha, az alján megrázza magát és elszalad; a patkány elpusztul, az ember összetörik, a ló szétloccsan.</p>
+
+<details class="more"><summary>Kitekintés: a Kleiber-törvény</summary>
+<p>Ha az állatok anyagcseréjét (nyugalmi teljesítményét) a felületük szabná meg, a teljesítmény $P \sim k^2 \sim m^{2/3}$ volna. A mérések egerektől elefántokig log-log ábrán szép egyenest adnak, de a meredekség inkább $3/4$-hez esik közel: $P \sim m^{3/4}$ (Kleiber-törvény, 1932). A kitevő magyarázata máig vita tárgya – a skálázási érvek ereje és korlátja egyszerre látszik benne: a log-log ábra azonnal elárulja, hogy egy egyszerű modell nem teljes.</p>
+</details>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Becslések versenyszinten</h2>
+<p>A <a href="../L2/L2-mat-01-normalalak-becsles.html">normálalakról szóló leckében</a> megtanultuk a Fermi-becslés módszerét: a kérdést külön megbecsülhető tényezőkre bontjuk, egy-két értékes jeggyel számolunk, és az eredményt nagyságrendként értelmezzük. Versenyfeladatokban a becslés ennél több: <em>fizikai modellt</em> kell választani, és a dimenzióanalízis vagy egy egyszerű törvény adja a képlet vázát. Néhány új eszköz:</p>
+<ul>
+  <li><strong>Mértani közép</strong> a bizonytalan tényezőre: ha csak annyit tudsz, hogy egy mennyiség 10 és 1000 között van, a legjobb tipp nem 500, hanem $\sqrt{10\cdot 1000} = 100$ – nagyságrendi becslésnél a logaritmusok átlagát vesszük.</li>
+  <li><strong>A hibák nem halmozódnak teljesen.</strong> Ha $n$ tényező mindegyikét kb. kétszeres tévedéssel becsüljük, véletlen irányban, akkor a logaritmusok hibái úgy adódnak össze, mint az <a href="../L3/L3-meres-01-adatelemzes-linearizalas.html">egymástól független mérési hibák</a>: az eredmény jellemzően csak $\sqrt n$-szer akkora logaritmikus hibát hordoz, nem $n$-szer akkorát.</li>
+  <li><strong>Először a képlet, aztán a számok.</strong> A dimenzióanalízis sokszor megmondja, mely adatok kellenek, és milyen hatványon – ez megmutatja, melyik adatot kell pontosabban becsülni (az $R^5$-ben a sugár 10%-os hibája 60%-os energiahibát okozott).</li>
+  <li><strong>A végén ellenőrzés:</strong> dimenzió, határesetek, és összevetés egy ismert adattal.</li>
+</ul>
+
+<div class="box method" data-title="Becslési feladat megoldása versenyen">
+<ol>
+  <li><strong>Modell:</strong> melyik jelenség szabja meg a választ? Mondd ki, mit hanyagolsz el.</li>
+  <li><strong>Váz:</strong> egyszerű törvény vagy dimenzióanalízis adja a képletet (a számszorzót tekintsd 1-nek, ha nem ismered).</li>
+  <li><strong>Adatok:</strong> kerek, emlékezetes értékek egy-két jeggyel; a feltevéseidet írd le.</li>
+  <li><strong>Eredmény:</strong> egy-két értékes jegy, mértékegységgel; értelmezd.</li>
+  <li><strong>Ellenőrzés:</strong> józan ész, ismert adat, más úton számolt becslés.</li>
+</ol>
+</div>
+
+<div class="box example" data-title="Mennyi levegő van a Föld felett?">
+<p>Becsüljük meg a Föld légkörének tömegét!</p>
+<p><strong>Megoldás.</strong> <em>Modell:</em> a légköri nyomás a levegőoszlop súlyából származik, és a légkör vékony a Föld sugarához képest ($g$ állandónak vehető). Így a teljes légkör súlya a légnyomás szorozva a Föld felszínével: $mg = p_0\cdot 4\pi R^2$.</p>
+$$\begin{aligned} m &amp;= \frac{4\pi R^2 p_0}{g} = \frac{4\pi\,(6{,}4\cdot 10^{6})^2\cdot 10^{5}}{9{,}8}\unit{kg}\\ &amp;\approx 5\cdot 10^{18}\unit{kg}. \end{aligned}$$
+<p>Ez kb. a Föld tömegének egymilliomod része. Egyetlen adatból, a légnyomásból, néhány százalékos pontossággal kaptuk meg – a jó modell többet ér sok adatnál.</p>
+</div>
+
+<div class="box example" data-title="Milyen magas lehet egy hegy?">
+<p>Miért nincs a Földön 20 km magas hegy? És milyen magas lehet a Marson, ahol $g = 3{,}7\unit{m/s^2}$?</p>
+<p><strong>Megoldás.</strong> <em>Modell:</em> a hegy alján a kőzetre nehezedő nyomás nagyjából $\rho g h$. Ha ez meghaladja a kőzet nyomószilárdságát, a kőzet lassan elfolyik, összenyomódik, a hegy „szétterül”. A gránit nyomószilárdsága kb. $2\cdot 10^{8}\unit{Pa}$, sűrűsége $2700\unit{kg/m^3}$:</p>
+$$\begin{aligned} h_\text{max} &amp;\approx \frac{\sigma_\text{max}}{\rho g} = \frac{2\cdot 10^{8}}{2700\cdot 9{,}8}\unit{m}\\ &amp;\approx 7{,}6\unit{km} \approx 8\unit{km}. \end{aligned}$$
+<p>A Mount Everest $8{,}8\unit{km}$-es magassága meglepően jól illik ehhez. (A durva modellt a kőzetek sokfélesége, a hegyek alakja és a földkéreg úszása is módosítja – a nagyságrend mégis jó.) A skálázás itt is segít: $h_\text{max} \sim 1/g$. A Marson ugyanilyen kőzetből $9{,}8/3{,}7 \approx 2{,}6$-szor magasabb hegy állhat, kb. $2{,}6\cdot 8\unit{km} \approx 20\unit{km}$-es (ha az Everest magasságából indulunk, kb. $23\unit{km}$-es). Az Olympus Mons, a Naprendszer legmagasabb ismert vulkánja, kb. $22\unit{km}$ magas.</p>
+</div>
+
+<div class="box warn" data-title="Gyakori hibák a dimenzióanalízisben">
+<ul>
+  <li><strong>Kimarad egy döntő mennyiség.</strong> Ha az ingánál $g$-t felejted ki, nincs megoldás (az idő dimenzióját semmi nem adja). Ez jó jel: a módszer szól, hogy hiányzik valami.</li>
+  <li><strong>Fölösleges mennyiség marad bent.</strong> Ha a levegő sűrűségét is bevennéd az inga változói közé, egy új dimenziótlan csoport jelenne meg, és az eredmény határozatlanná válna. Előbb gondold át, mi számít!</li>
+  <li><strong>Szög és arány.</strong> A dimenziótlan mennyiségek (szög, tömegarány, $h/\lambda$) tetszőleges függvénye beléphet a képletbe; nem tűnnek el csak azért, mert nem adnak egyenletet.</li>
+  <li><strong>A $C$ nem mindig 1.</strong> Becslésnél 1-nek vehető, de a $2\pi$ vagy az $1/\sqrt{2\pi}$ is számít, ha pontos eredmény kell.</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Dimenzió:</strong> hogyan épül fel egy mennyiség az alapmennyiségekből; mechanikában $\mathsf{L}$, $\mathsf{M}$, $\mathsf{T}$. Pl. $[F] = \mathsf{M}\mathsf{L}\mathsf{T}^{-2}$, $[E] = \mathsf{M}\mathsf{L}^2\mathsf{T}^{-2}$, $[\eta] = \mathsf{M}\mathsf{L}^{-1}\mathsf{T}^{-1}$.</li>
+  <li><strong>Dimenzióhomogenitás:</strong> csak azonos dimenziójú tagok adhatók össze és tehetők egyenlővé; a függvények argumentuma és a kitevők dimenziótlanok. A dimenzió szükséges, de nem elégséges feltétel.</li>
+  <li><strong>Ellenőrzés:</strong> dimenzió, határesetek ($0$, $\infty$, nevezetes szögek), szimmetria, irány, nagyságrend.</li>
+  <li><strong>Dimenzióanalízis:</strong> a keresett mennyiség hatványszorzat; alapdimenziónként egy egyenlet a kitevőkre. Inga: $T = C\sqrt{\ell/g}$; mélyvízi hullám: $v = C\sqrt{g\lambda}$; Taylor: $R = C\,(Et^2/\rho)^{1/5}$.</li>
+  <li><strong>Π-tétel:</strong> $n$ mennyiség, $r$ alapdimenzió → $n - r$ dimenziótlan csoport. Egy csoportnál a képlet a számszorzóig egyértelmű, többnél ismeretlen függvény marad. A számszorzót és a függvényt a módszer nem adja meg.</li>
+  <li><strong>Reynolds-szám:</strong> $\mathrm{Re} = \rho vL/\eta = vL/\nu$, a tehetetlenségi és a viszkózus hatások aránya. Közegellenállás: $F = \rho v^2L^2\,\Phi(\mathrm{Re})$; $\mathrm{Re} \ll 1$: $F \sim \eta Lv$, $\mathrm{Re} \gg 1$: $F \sim \rho v^2L^2$. Azonos $\mathrm{Re}$ → hasonló áramlás (modellkísérlet).</li>
+  <li><strong>Skálázás</strong> ($k$-szoros nagyítás): felület $\sim k^2$, tömeg $\sim k^3$; csontfeszültség $\sim k$, relatív erő $\sim 1/k$, ugrómagasság $\sim$ állandó, határsebesség $\sim\sqrt k$.</li>
+  <li><strong>Becslés:</strong> modell → képletváz → kerek adatok → nagyságrend → ellenőrzés; bizonytalan tényezőnél mértani közép.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Kifolyás">
+  <p>Egy tartályban a víz $h$ magasan áll a kis nyílás fölött. Négy diák négy képletet írt fel a kiáramló víz sebességére. Melyik lehet a dimenziója alapján helyes?</p>
+  <ul class="mc">
+    <li data-why="$[gh] = \mathsf{L}^2\mathsf{T}^{-2}$: ez sebességnégyzet, nem sebesség.">$v = 2gh$</li>
+    <li data-why="$[g/h] = \mathsf{T}^{-2}$, a gyöke $\mathsf{T}^{-1}$ – frekvencia, nem sebesség.">$v = \sqrt{2g/h}$</li>
+    <li data-correct>$v = \sqrt{2gh}$</li>
+    <li data-why="$[\sqrt{h}] = \mathsf{L}^{1/2}$, a $g$ dimenziója pedig $\mathsf{L}\mathsf{T}^{-2}$: összegük értelmetlen.">$v = \sqrt{h} + 2g$</li>
+  </ul>
+  <details class="hint"><p>A sebesség dimenziója $\mathsf{L}\mathsf{T}^{-1}$, a $g$-é $\mathsf{L}\mathsf{T}^{-2}$, a $h$-é $\mathsf{L}$. Melyik kombináció ad $\mathsf{L}\mathsf{T}^{-1}$-et?</p></details>
+  <details class="solution">
+  <p>$[gh] = \mathsf{L}\mathsf{T}^{-2}\cdot\mathsf{L} = \mathsf{L}^2\mathsf{T}^{-2}$, ennek gyöke $\mathsf{L}\mathsf{T}^{-1}$: csak a $v = \sqrt{2gh}$ lehet helyes. Valóban ez <a href="../L3/L3-mech-08-aramlasok.html">Torricelli törvénye</a>. A 2-es szorzót a dimenzió nem dönti el – azt az energiamegmaradás adja ($\tfrac12 mv^2 = mgh$).</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="1" data-title="A gravitációs állandó egysége">
+  <p>Fejezd ki a $\gamma$ gravitációs állandó mértékegységét SI-alapegységekkel, $\mathrm{kg}^{x}\,\mathrm{m}^{y}\,\mathrm{s}^{z}$ alakban! Add meg a kitevőket!</p>
+  <div class="check" data-answer="-1" data-tol="0.01" data-label="x ="></div>
+  <div class="check" data-answer="3" data-tol="0.01" data-label="y ="></div>
+  <div class="check" data-answer="-2" data-tol="0.01" data-label="z ="></div>
+  <details class="hint"><p>Rendezd a gravitációs törvényt $\gamma$-ra: $\gamma = F r^2/(m_1 m_2)$, és írd be a newton alapegységeit.</p></details>
+  <details class="solution">
+  <p>$\gamma = \dfrac{F r^2}{m_1m_2}$, így</p>
+  $$[\gamma] = \frac{\mathrm{kg\,m\,s^{-2}}\cdot\mathrm{m^2}}{\mathrm{kg^2}} = \mathrm{kg^{-1}\,m^{3}\,s^{-2}}.$$
+  <p>Tehát $x = -1$, $y = 3$, $z = -2$. Ellenőrzés: $\gamma M$ dimenziója $\mathsf{L}^3\mathsf{T}^{-2}$, és $\gamma M/R^2$ valóban gyorsulás ($\mathsf{L}\mathsf{T}^{-2}$).</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Gitárhúr">
+  <p>Egy kifeszített húr alapfrekvenciája a húr $\ell$ hosszától, az $F$ feszítőerőtől és a $\mu$ hosszegységenkénti tömegtől ($\mathrm{kg/m}$) függ.</p>
+  <p>a) Dimenzióanalízissel határozd meg, hányadik hatványon szerepel $F$ a frekvencia képletében!</p>
+  <p>b) A húrt kicseréljük egy ugyanolyan anyagú, de kétszer akkora átmérőjű húrra, a feszítőerőt négyszeresére növeljük, a rezgő hosszat a felére csökkentjük. Hányszorosára változik a frekvencia?</p>
+  <div class="check" data-answer="0.5" data-tol="0.01" data-label="a)\ \text{kitevő:}"></div>
+  <div class="check" data-answer="2" data-tol="1%" data-label="b)\ f'/f ="></div>
+  <details class="hint"><p>$f = C\,\ell^{a}F^{b}\mu^{c}$, $[f] = \mathsf{T}^{-1}$, $[\mu] = \mathsf{M}\mathsf{L}^{-1}$. A b) részben: a kétszeres átmérőjű húr keresztmetszete, és így $\mu$-je is négyszeres.</p></details>
+  <details class="solution">
+  <p>a) $\mathsf{T}^{-1} = \mathsf{L}^{a}\,(\mathsf{M}\mathsf{L}\mathsf{T}^{-2})^{b}\,(\mathsf{M}\mathsf{L}^{-1})^{c}$. $\mathsf{T}$: $-2b = -1$, tehát $b = \tfrac12$. $\mathsf{M}$: $b + c = 0$, $c = -\tfrac12$. $\mathsf{L}$: $a + b - c = 0$, $a = -1$. Így</p>
+  $$f = \frac{C}{\ell}\sqrt{\frac{F}{\mu}}$$
+  <p>(a <a href="../L2/L2-rezg-02-mechanikai-hullamok-hang.html">hullámtanból</a> $C = \tfrac12$, mert $c = \sqrt{F/\mu}$ és $\lambda = 2\ell$).</p>
+  <p>b) $\mu' = 4\mu$, $F' = 4F$, $\ell' = \ell/2$:</p>
+  $$\frac{f'}{f} = \frac{\ell}{\ell'}\sqrt{\frac{F'}{F}\cdot\frac{\mu}{\mu'}} = 2\cdot\sqrt{\frac{4}{4}} = 2.$$
+  <p>A frekvencia kétszeresére nő (egy oktávval magasabb hang). A vastagabb húr hatását éppen kiegyenlítette a nagyobb feszítőerő.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Alacsony pálya a Hold körül">
+  <p>Egy műhold közvetlenül egy bolygó felszíne fölött kering körpályán. A keringési idő a bolygó $R$ sugarától, $\rho$ átlagsűrűségétől és a $\gamma$ gravitációs állandótól függhet.</p>
+  <p>a) Mutasd meg dimenzióanalízissel, hogy a keringési idő nem függ a bolygó sugarától!</p>
+  <p>b) A Föld körüli alacsony pályán a keringési idő kb. $84{,}5\unit{perc}$. Mekkora a Hold körüli alacsony pályán? (A Föld átlagsűrűsége $5510\unit{kg/m^3}$, a Holdé $3340\unit{kg/m^3}$.)</p>
+  <div class="check" data-answer="108.5" data-tol="1.5%" data-unit="\mathrm{perc}" data-label="b)\ T_\text{Hold} ="></div>
+  <details class="hint"><p>$T = C\,R^{a}\rho^{b}\gamma^{c}$; $[\gamma] = \mathsf{M}^{-1}\mathsf{L}^3\mathsf{T}^{-2}$. A tömeg és a hossz egyenletéből $a$ kijön.</p></details>
+  <details class="solution">
+  <p>a) $\mathsf{T} = \mathsf{L}^{a}\,(\mathsf{M}\mathsf{L}^{-3})^{b}\,(\mathsf{M}^{-1}\mathsf{L}^{3}\mathsf{T}^{-2})^{c}$. $\mathsf{T}$: $-2c = 1$, $c = -\tfrac12$. $\mathsf{M}$: $b - c = 0$, $b = -\tfrac12$. $\mathsf{L}$: $a - 3b + 3c = 0$, azaz $a = 3b - 3c = 0$. Tehát</p>
+  $$T = \frac{C}{\sqrt{\gamma\rho}},$$
+  <p>a sugár valóban kiesett. (Pontosan: $T = \sqrt{3\pi/(\gamma\rho)}$, ami a Földre $84\unit{perc}$-et ad.) Fizikailag: a felszíni gravitációs gyorsulás $g \sim \gamma\rho R$, a pálya kerülete $\sim R$, és $T \sim \sqrt{R/g}$ – az $R$ kiesik.</p>
+  <p>b) A sűrűség $-\tfrac12$ hatványon szerepel:</p>
+  $$\begin{aligned} T_\text{Hold} &amp;= 84{,}5\unit{perc}\cdot\sqrt{\frac{5510}{3340}}\\ &amp;= 84{,}5\unit{perc}\cdot 1{,}284 \approx 108{,}5\unit{perc}. \end{aligned}$$
+  <p>Az Apollo-űrhajók parancsnoki egysége valóban kb. két óránként kerülte meg a Holdat. <em>Miért jó ez az ötlet?</em> Ha csak arányt kérdeznek, a dimenzióanalízis ismeretlen $C$-je kiesik, és a pontos választ kapjuk.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="3" data-title="Mozgó ék" data-tag="klasszikus">
+  <p>Egy $M$ tömegű, $\alpha$ hajlásszögű ék súrlódásmentes vízszintes asztalon szabadon mozoghat. A lejtőjén egy $m$ tömegű kis test csúszik le súrlódás nélkül. Az alábbi képletek közül melyik adja meg helyesen az ék gyorsulását?</p>
+  <ul class="mc">
+    <li data-why="$M \to \infty$ esetén nem tart nullához: a végtelen nehéz ék is gyorsulna.">$A = g\sin\alpha\cos\alpha$</li>
+    <li data-why="$m \to 0$ esetén nem tart nullához – egy elhanyagolható tömegű test nem gyorsíthatja az éket.">$A = \dfrac{M g\sin\alpha\cos\alpha}{M + m\sin^2\alpha}$</li>
+    <li data-correct>$A = \dfrac{m g\sin\alpha\cos\alpha}{M + m\sin^2\alpha}$</li>
+    <li data-why="$\alpha \to 90^\circ$ esetén nem nulla: függőleges „lejtőn” a test szabadon esne, és nem nyomná oldalra az éket.">$A = \dfrac{m g\sin\alpha}{M + m\sin^2\alpha}$</li>
+  </ul>
+  <details class="hint"><p>Mind a négy képlet dimenziója helyes. Nézd meg a határeseteket: $m \to 0$, $M \to \infty$, $\alpha \to 0^\circ$, $\alpha \to 90^\circ$! Mit kell ezekben kapnod?</p></details>
+  <details class="solution">
+  <p>Mivel a dimenzió mindegyiknél rendben van, a határesetek döntenek:</p>
+  <ul>
+    <li>$m \to 0$: a kis test nem mozdíthatja meg az éket, $A \to 0$ kell – ez kizárja a második képletet;</li>
+    <li>$M \to \infty$: a végtelen nehéz ék áll, $A \to 0$ – kizárja az elsőt;</li>
+    <li>$\alpha \to 90^\circ$: a test függőleges fal mellett szabadon esik, nem nyomja az éket, $A \to 0$ – kizárja a negyediket ($\sin 90^\circ = 1$);</li>
+    <li>$\alpha \to 0^\circ$: vízszintes asztalon a test nem nyomja oldalra az éket, $A \to 0$ – a harmadik képlet ezt is teljesíti.</li>
+  </ul>
+  <p>A harmadik képlet egy meglepő határesetet is jól ad: $M \to 0$ esetén $A \to g\cos\alpha/\sin\alpha$. Ekkor a tömeg nélküli ék nem fejthet ki rá ható eredő erőt, ezért a test és az ék közti nyomóerő nulla, a test szabadon esik, és az ék éppen úgy húzódik ki alóla, hogy a lejtő a test alatt maradjon. A teljes levezetéshez a gyorsuló ék rendszerében kell dolgozni (<a href="../L3/L3-mech-03-gyorsulo-rendszerek.html">tehetetlenségi erőkkel</a>) – a határesetekkel viszont egy perc alatt kiválasztottuk a jó választ. <em>Mire figyeljünk?</em> Egyetlen határeset ritkán elég: ide három kellett.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="2" data-title="Hullámzás az óceánon">
+  <p>Egy távoli vihar hullámai mély vízben $12\unit{s}$ periódusidővel érkeznek a partra. Mekkora a hullámhosszuk és a terjedési sebességük? (Mély vízben $v = \sqrt{g\lambda/(2\pi)}$.)</p>
+  <div class="check" data-answer="225" data-tol="2%" data-unit="\mathrm{m}" data-label="\lambda ="></div>
+  <div class="check" data-answer="18.7" data-tol="2%" data-unit="\mathrm{m/s}" data-label="v ="></div>
+  <details class="hint"><p>Használd a $v = \lambda/T$ összefüggést is, és küszöböld ki $v$-t!</p></details>
+  <details class="solution">
+  <p>$\lambda/T = \sqrt{g\lambda/(2\pi)}$, négyzetre emelve $\lambda^2/T^2 = g\lambda/(2\pi)$, így</p>
+  $$\lambda = \frac{gT^2}{2\pi} = \frac{9{,}81\cdot 144}{6{,}283}\unit{m} \approx 225\unit{m},$$
+  $$v = \frac{\lambda}{T} = \frac{gT}{2\pi} \approx 18{,}7\unit{m/s} \approx 67\unit{km/h}.$$
+  <p>Dimenzióellenőrzés: $[gT^2] = \mathsf{L}$, $[gT] = \mathsf{L}\mathsf{T}^{-1}$ ✓. A sebesség a periódusidővel arányos: a hosszú periódusú hullámok érkeznek elsőnek – a szörfösök ebből tudják, mikor jön a vihar „hullámvonulata”. (A kiszámolt $v$ az egyes hullámhegyek sebessége. A hullámcsomag, vagyis az energia mély vízben ennek csak a felével, kb. $9\unit{m/s}$-mal halad – erről a későbbi hullámtani leckékben lesz szó –, de az érkezési sorrend ugyanaz: a hosszú periódusúak érnek oda elsőnek.)</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="3" data-title="A híres filmkocka">
+  <p>A Trinity-robbanás egyik leghíresebb filmkockáján $t = 25\unit{ms}$-mal a robbanás után a tűzgömb sugara $R = 130\unit{m}$.</p>
+  <p>a) Becsüld meg ebből a robbanás energiáját Taylor képletével ($C = 1$, $\rho = 1{,}25\unit{kg/m^3}$), kilotonna TNT-ben ($1\unit{kt} = 4{,}184\cdot 10^{12}\unit{J}$)!</p>
+  <p>b) Mekkora volt a tűzgömb sugara a skálázási törvény szerint $t = 0{,}10\unit{s}$-nál?</p>
+  <div class="check" data-answer="17.7" data-tol="3%" data-unit="\mathrm{kt}" data-label="a)\ E ="></div>
+  <div class="check" data-answer="226" data-tol="2%" data-unit="\mathrm{m}" data-label="b)\ R ="></div>
+  <details class="hint"><p>a) $E = \rho R^5/t^2$. b) Nem kell az energia: $R \sim t^{2/5}$, ezért $R_2 = R_1\,(t_2/t_1)^{2/5}$.</p></details>
+  <details class="solution">
+  <p>a) $R^5 = 130^5\unit{m^5} = 3{,}71\cdot 10^{10}\unit{m^5}$, $t^2 = 6{,}25\cdot 10^{-4}\unit{s^2}$:</p>
+  $$\begin{aligned} E &amp;= \frac{1{,}25\cdot 3{,}71\cdot 10^{10}}{6{,}25\cdot 10^{-4}}\unit{J}\\ &amp;\approx 7{,}4\cdot 10^{13}\unit{J} \approx 17{,}7\unit{kt}. \end{aligned}$$
+  <p>b) $R = 130\unit{m}\cdot 4^{0{,}4} = 130\unit{m}\cdot 1{,}741 \approx 226\unit{m}$. Ellenőrzés a Π-tétel második csoportjával: $p_0R^3/E = \dfrac{10^5\cdot 1{,}16\cdot 10^{7}}{7{,}4\cdot 10^{13}} \approx 0{,}016$, még mindig kicsi, a képlet használható. <em>Miért jó ez az ötlet?</em> Az arány számolásakor sem $C$, sem $\rho$ nem kell, így az ismeretlen tényezők pontatlansága nem rontja az eredményt.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="3" data-title="Autómodell a víz alatt">
+  <p>Egy $4{,}0\unit{m}$ hosszú autó körüli áramlást akarjuk vizsgálni $30\unit{m/s}$ (108 km/h) sebességnél, egy 1:5 arányban kicsinyített modellen.</p>
+  <p>a) Mekkora sebességű légáram kellene a szélcsatornában a modell körül, hogy az áramlás hasonló legyen?</p>
+  <p>b) Mekkora sebességgel kell vontatni a modellt vízben? (Kinematikai viszkozitás: levegő $1{,}5\cdot 10^{-5}\unit{m^2/s}$, víz $1{,}0\cdot 10^{-6}\unit{m^2/s}$.)</p>
+  <div class="check" data-answer="150" data-tol="1%" data-unit="\mathrm{m/s}" data-label="a)\ v ="></div>
+  <div class="check" data-answer="10" data-tol="2%" data-unit="\mathrm{m/s}" data-label="b)\ v ="></div>
+  <details class="hint"><p>Hasonló áramláshoz a Reynolds-számnak egyeznie kell: $v_\text{m}L_\text{m}/\nu_\text{m} = vL/\nu$.</p></details>
+  <details class="solution">
+  <p>Az autóra $\mathrm{Re} = \dfrac{30\cdot 4{,}0}{1{,}5\cdot 10^{-5}} = 8\cdot 10^{6}$. A modell hossza $0{,}80\unit{m}$.</p>
+  <p>a) Levegőben: $v_\text{m} = v\cdot\dfrac{L}{L_\text{m}} = 30\unit{m/s}\cdot 5 = 150\unit{m/s}$. Ez már a hangsebesség közel fele – ott a levegő összenyomhatósága is számít (egy újabb dimenziótlan csoport, a sebesség és a hangsebesség aránya), tehát ez a modellkísérlet nem lenne hű.</p>
+  <p>b) Vízben:</p>
+  $$\begin{aligned} v_\text{m} &amp;= v\cdot\frac{L}{L_\text{m}}\cdot\frac{\nu_\text{víz}}{\nu_\text{lev}}\\ &amp;= 30\cdot 5\cdot\frac{1{,}0\cdot 10^{-6}}{1{,}5\cdot 10^{-5}}\unit{m/s} = 10\unit{m/s}. \end{aligned}$$
+  <p>A víz kis kinematikai viszkozitása miatt sokkal kisebb sebesség is elég. <em>Mire figyeljünk?</em> A Reynolds-számba a <em>kinematikai</em> viszkozitás kerül; a víz $\eta$-ja ugyan ötvenszer akkora, mint a levegőé, de a sűrűsége ezerszer akkora.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="3" data-title="Kutyából elefánt">
+  <p>Képzeljünk el egy $30\unit{kg}$-os kutyát, amelyet minden irányban egyformán nagyítva $4500\unit{kg}$-os állattá teszünk (ugyanolyan sűrűséggel).</p>
+  <p>a) Hányszorosára nő a csontok hossza?</p>
+  <p>b) Hányszorosára nő a lábcsontokban a nyomófeszültség, ha a csontok is geometriailag hasonlóan nőnek?</p>
+  <p>c) Hányszorosára kellene nőnie a csont vastagságának, hogy a feszültség ne változzon?</p>
+  <div class="check" data-answer="5.31" data-tol="1%" data-label="a)\ \ell'/\ell ="></div>
+  <div class="check" data-answer="5.31" data-tol="1%" data-label="b)\ \sigma'/\sigma ="></div>
+  <div class="check" data-answer="12.2" data-tol="1.5%" data-label="c)\ d'/d ="></div>
+  <details class="hint"><p>A tömeg $k^3$-nal arányos: $k = (4500/30)^{1/3}$. A feszültség súly per keresztmetszet.</p></details>
+  <details class="solution">
+  <p>a) A tömegarány $150$, így $k = 150^{1/3} \approx 5{,}31$.</p>
+  <p>b) $\sigma \sim k^3/k^2 = k$: a feszültség $5{,}31$-szeresére nő – ezt a csont nem bírná.</p>
+  <p>c) $d'^2/d^2 = 150$ (a keresztmetszetnek a súllyal arányosan kell nőnie), így $d'/d = \sqrt{150} = k^{3/2} \approx 12{,}2$. A csont hossza ötszörös, vastagsága tizenkétszeres: arányaiban $12{,}2/5{,}31 = \sqrt{5{,}31} \approx 2{,}3$-szor zömökebb. Ilyen az elefánt lába a kutyáéhoz képest.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="4" data-title="Séta a Holdon" data-tag="klasszikus">
+  <p>Gyalogláskor a lábunk ingaként lendül, a testünk pedig minden lépésnél egy körív mentén halad át a talajon álló, nyújtott láb fölött.</p>
+  <p>a) Dimenzióanalízissel milyen képlet adódik a járás legnagyobb sebességére, ha az csak a láb $L$ hosszától és $g$-től függ? Mutasd meg, hogy a körív mentén haladó test akkor emelkedne el a talajtól, ha $v^2 > gL$!</p>
+  <p>b) Számold ki $v_\text{max} = \sqrt{gL}$ értékét $L = 0{,}9\unit{m}$-es lábhosszra a Földön és a Holdon ($g_\text{Hold} = 1{,}62\unit{m/s^2}$)!</p>
+  <div class="check" data-answer="2.97" data-tol="2%" data-unit="\mathrm{m/s}" data-label="b)\ v_\text{Föld} ="></div>
+  <div class="check" data-answer="1.21" data-tol="2%" data-unit="\mathrm{m/s}" data-label="b)\ v_\text{Hold} ="></div>
+  <details class="hint"><p>a) Az $L$ sugarú körív tetején a centripetális gyorsulás $v^2/L$; ennél nagyobbat a nehézségi erő nem tud adni.</p></details>
+  <details class="solution">
+  <p>a) $v = C\,L^{a}g^{b}$; $\mathsf{T}$: $-2b = -1$, $\mathsf{L}$: $a + b = 1$, tehát $v = C\sqrt{gL}$. A dimenziótlan csoport $\mathrm{Fr} = v^2/(gL)$, a <strong>Froude-szám</strong>. A <a href="../L2/L2-mech-09-korozgas-dinamika.html">körmozgás dinamikája</a> szerint a körív tetején $mg - N = mv^2/L$, és $N \ge 0$ csak $v^2 \le gL$ esetén lehet: gyorsabban a test elemelkedne, vagyis futni kezdenénk. Tehát $C = 1$, $\mathrm{Fr}_\text{max} = 1$.</p>
+  <p>b) Föld: $\sqrt{9{,}81\cdot 0{,}9}\unit{m/s} \approx 2{,}97\unit{m/s}$ (kb. $11\unit{km/h}$; a valóságban már kb. $2\unit{m/s}$ fölött futni kezdünk). Hold: $\sqrt{1{,}62\cdot 0{,}9}\unit{m/s} \approx 1{,}21\unit{m/s}$. Ezért szökdécseltek az Apollo-űrhajósok a Holdon: lassú sétánál gyorsabban csak ugrálva tudtak haladni.</p>
+  <p><em>Miért jó ez az ötlet?</em> Azonos Froude-számnál a különböző méretű állatok járása hasonló. Ebből becsülik meg a dinoszauruszok sebességét a lábnyomok távolságából és a csípőmagasságból.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="4" data-title="Caesar utolsó lélegzete" data-tag="klasszikus">
+  <p>Julius Caesar utolsó leheletének molekulái kétezer év alatt egyenletesen elkeveredtek a légkörben. Nagyságrendileg hány molekula van belőlük a te következő belégzésedben? (Egy lélegzet kb. $0{,}5\liter$ levegő, a levegő sűrűsége $1{,}2\unit{kg/m^3}$; a légkör tömegét a lecke példájából vedd: $5\cdot 10^{18}\unit{kg}$; egy „átlagos” levegőmolekula tömege kb. $29\unit{u}$, ahol $1\unit{u} = 1{,}66\cdot 10^{-27}\unit{kg}$.)</p>
+  <ul class="mc">
+    <li data-why="Ennyi molekula lenne, ha a lehelet csak kb. száz lélegzetnyi (néhány tíz liter) levegővel keveredett volna el; egy szobányi levegővel is már csak kb. $10^{17}$ lenne. A légkör ennél sokkal több.">kb. $10^{20}$</li>
+    <li data-why="Ez kb. a lehelet molekuláinak $10^{-12}$ része – a légkör és egy lélegzet aránya ennél sokkal kisebb, kb. $10^{-22}$.">kb. $10^{10}$</li>
+    <li data-correct>kb. 1 (néhány darab)</li>
+    <li data-why="A számolás szerint a várható érték 1 körüli – nem elhanyagolhatóan kicsi.">kb. $10^{-10}$, vagyis gyakorlatilag egy sem</li>
+  </ul>
+  <details class="hint"><p>Számold ki egy lélegzet tömegét, majd egy molekula tömegével osztva a lélegzet $N_1$ molekulaszámát és a légkör $N_\text{lk}$ molekulaszámát. Caesar molekuláinak aránya a légkörben $N_1/N_\text{lk}$; ennyi része a te lélegzetednek is az övé.</p></details>
+  <details class="solution">
+  <p>Egy molekula tömege $m_0 = 29\cdot 1{,}66\cdot 10^{-27}\unit{kg} \approx 4{,}8\cdot 10^{-26}\unit{kg}$ (az <a href="../L2/L2-modern-02-atommag-radioaktivitas.html">atomi tömegegységgel</a>). Egy lélegzet tömege $0{,}5\cdot 10^{-3}\unit{m^3}\cdot 1{,}2\unit{kg/m^3} = 6\cdot 10^{-4}\unit{kg}$, így</p>
+  $$N_1 = \frac{6\cdot 10^{-4}\unit{kg}}{4{,}8\cdot 10^{-26}\unit{kg}} \approx 1{,}3\cdot 10^{22}.$$
+  <p>A légkör:</p>
+  $$N_\text{lk} = \frac{5\cdot 10^{18}\unit{kg}}{4{,}8\cdot 10^{-26}\unit{kg}} \approx 1\cdot 10^{44}.$$
+  <p>Caesar molekuláinak aránya a légkörben $N_1/N_\text{lk} \approx 1{,}3\cdot 10^{-22}$. A te lélegzetedben ezekből</p>
+  $$N_1\cdot\frac{N_1}{N_\text{lk}} = \frac{(1{,}3\cdot 10^{22})^2}{1\cdot 10^{44}} \approx 1{,}7$$
+  <p>molekula van: nagyságrendileg egy. A becslés meglepő szépsége, hogy egy lélegzetben nagyjából (nagyságrendben) ugyanannyi molekula van, ahány lélegzetnyi a légkör: kb. $1{,}3\cdot 10^{22}$, illetve $5\cdot 10^{18}/(6\cdot 10^{-4}) \approx 8\cdot 10^{21}$. <em>Mire figyeljünk?</em> Sok mindent elhanyagoltunk (a molekulák egy része azóta vízben oldódott, növényekbe épült), ezek a nagyságrendet lefelé tolják, de egy-két nagyságrendnél nem többel.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="5" data-title="Meddig jó a Stokes-törvény?">
+  <p>A ködcseppek kis Reynolds-számnál esnek, ezért rájuk a Stokes-féle közegellenállás érvényes: $F = 6\pi\eta r v$ (a képletet itt adottnak vesszük).</p>
+  <p>a) Írd fel a határsebességet egy $r$ sugarú, $\rho_\text{v} = 1000\unit{kg/m^3}$ sűrűségű vízcseppre! Hogyan függ $r$-től?</p>
+  <p>b) Legfeljebb mekkora lehet a csepp sugara, hogy a határsebességgel eső csepp Reynolds-száma (az $L = 2r$ átmérővel számolva) ne haladja meg az 1-et? (Levegő: $\eta = 1{,}8\cdot 10^{-5}\unit{Pa\,s}$, $\rho_\text{l} = 1{,}2\unit{kg/m^3}$; a felhajtóerő elhanyagolható.)</p>
+  <p>c) Mekkora ennél a sugárnál a határsebesség?</p>
+  <div class="check" data-answer="40" data-tol="3%" data-unit="\mathrm{\mu m}" data-label="b)\ r_\text{max} ="></div>
+  <div class="check" data-answer="0.19" data-tol="3%" data-unit="\mathrm{m/s}" data-label="c)\ v_\text{h} ="></div>
+  <details class="hint"><p>a) $mg = 6\pi\eta r v_\text{h}$, ahol $m = \tfrac43 r^3\pi\rho_\text{v}$. b) Írd be $v_\text{h}$-t a $\mathrm{Re} = \rho_\text{l}v_\text{h}\cdot 2r/\eta = 1$ feltételbe, és fejezd ki $r^3$-t.</p></details>
+  <details class="solution">
+  <p>a) Egyensúlyban a nehézségi erő és a közegellenállás egyenlő:</p>
+  $$\frac43\pi r^3\rho_\text{v} g = 6\pi\eta r v_\text{h} \quad\Rightarrow\quad v_\text{h} = \frac{2\rho_\text{v} g r^2}{9\eta}.$$
+  <p>Tehát $v_\text{h} \sim r^2$ – sokkal erősebb függés, mint a nagy cseppek $\sqrt r$-es törvénye (lásd a „Hő és esés” részt: ott $v_\text{h} \sim \sqrt{k}$). Dimenzióellenőrzés: $[\rho g r^2/\eta] = \dfrac{\mathsf{M}\mathsf{L}^{-3}\cdot\mathsf{L}\mathsf{T}^{-2}\cdot\mathsf{L}^2}{\mathsf{M}\mathsf{L}^{-1}\mathsf{T}^{-1}} = \mathsf{L}\mathsf{T}^{-1}$ ✓.</p>
+  <p>b) A Reynolds-szám:</p>
+  $$\mathrm{Re} = \frac{\rho_\text{l}\, v_\text{h}\cdot 2r}{\eta} = \frac{4\rho_\text{l}\rho_\text{v} g r^3}{9\eta^2}.$$
+  <p>$\mathrm{Re} = 1$-ből</p>
+  $$\begin{aligned} r_\text{max} &amp;= \left(\frac{9\eta^2}{4\rho_\text{l}\rho_\text{v}g}\right)^{1/3}\\ &amp;= \left(\frac{9\cdot 3{,}24\cdot 10^{-10}}{4\cdot 1{,}2\cdot 1000\cdot 9{,}81}\right)^{1/3}\unit{m}\\ &amp;= (6{,}19\cdot 10^{-14})^{1/3}\unit{m} \approx 4{,}0\cdot 10^{-5}\unit{m}. \end{aligned}$$
+  <p>Tehát $r_\text{max} \approx 40\unit{\mu m}$.</p>
+  <p>c) $v_\text{h} = \dfrac{2\cdot 1000\cdot 9{,}81\cdot(3{,}96\cdot 10^{-5})^2}{9\cdot 1{,}8\cdot 10^{-5}}\unit{m/s} \approx 0{,}19\unit{m/s}$. Ellenőrzés: $\mathrm{Re} = \dfrac{1{,}2\cdot 0{,}19\cdot 7{,}9\cdot 10^{-5}}{1{,}8\cdot 10^{-5}} \approx 1{,}0$ ✓.</p>
+  <p>A ködcseppek ($r \approx 10\unit{\mu m}$) tehát bőven a Stokes-tartományban vannak: határsebességük $(10/40)^2 \cdot 0{,}19\unit{m/s} \approx 1{,}2\unit{cm/s}$, ezért lebegnek szinte mozdulatlanul. A milliméteres esőcseppek már a négyzetes tartományban esnek. <em>Miért jó ez az ötlet?</em> Egy erőtörvényt mindig az érvényességi feltételével együtt kell használni: a kiszámolt eredményből visszaszámolt Reynolds-szám megmutatja, jogos volt-e a modell.</p>
+  </details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

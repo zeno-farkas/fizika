@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hibaterjedés és legkisebb négyzetek módszere</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// közös segédfüggvények és adatok a lecke ábráihoz
+window.HT = {
+  // egyenesillesztés legkisebb négyzetekkel: y = m·x + b
+  fit(xs, ys) {
+    const n = xs.length, mx = xs.reduce((s, v) => s + v, 0) / n, my = ys.reduce((s, v) => s + v, 0) / n;
+    let D = 0, Sxy = 0;
+    for (let i = 0; i < n; i++) { D += (xs[i] - mx) ** 2; Sxy += (xs[i] - mx) * (ys[i] - my); }
+    const m = Sxy / D, b = my - m * mx, r = ys.map((y, i) => y - (m * xs[i] + b));
+    const S = r.reduce((s, v) => s + v * v, 0), s = n > 2 ? Math.sqrt(S / (n - 2)) : 0;
+    return { n, mx, my, D, m, b, r, S, s, dm: s / Math.sqrt(D), db: s * Math.sqrt(1 / n + mx * mx / D) };
+  },
+  // a fonalinga mérése (L3-meres-01): l (m), tíz lengés ideje (s)
+  l: [0.30, 0.45, 0.60, 0.75, 0.90, 1.05, 1.20],
+  t10: [11.4, 13.6, 15.8, 17.8, 19.1, 20.8, 22.1],
+  // hibasáv (pont)
+  bar(f, x, y, d, w, o) {
+    f.line([x, y - d], [x, y + d], o); f.line([x - w, y - d], [x + w, y - d], o); f.line([x - w, y + d], [x + w, y + d], o);
+  }
+};
+// a Monte Carlo-ábrák közös véletlenszámai: 400 független, egységnyi szórású számpár
+HT.G = (() => { const r = Fig.rng(11); const a = []; for (let i = 0; i < 400; i++) a.push([r.gauss(), r.gauss()]); return a; })();
+</script>
+</head>
+<body data-lesson="L4-meres-02-hibaterjedes-illesztes">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>Egy mérés eredménye ritkán közvetlenül a keresett mennyiség. A nehézségi gyorsulást nem olvassuk le egy műszerről. Megmérünk egy hosszt és egy időt, és ezekből számoljuk ki – a hosszal és az idővel együtt a hibájukat is „beleszámoljuk” az eredménybe. A <a href="../L2/L2-meres-01-meresi-hibak.html">mérési hibákról szóló leckében</a> erre egyszerű szabályokat tanultunk: összegnél az abszolút, szorzatnál a relatív hibák összeadódnak. Ez a <em>legrosszabb eset</em> becslése: feltételezi, hogy minden hiba egyszerre, ugyanabba az irányba téved. A <a href="../L3/L3-meres-01-adatelemzes-linearizalas.html">mérési adatok kiértékeléséről szóló leckében</a> viszont azt láttuk, hogy a független véletlen hibák részben kioltják egymást: $n$ mérés átlagának hibája nem $\sigma$, hanem csak $\sigma/\sqrt n$.</p>
+<p>Ebben a leckében ezt a két gondolatot egyesítjük, és a <a href="L4-mat-04-taylor-parcialis-derivalt.html">parciális deriválttal</a> tetszőleges képletre kiterjesztjük. A második rész a grafikonillesztésé. A szélső egyenesek módszere jó, de szubjektív: két ember két különböző egyenest húz. A számítógépes programok egy pontos eljárással, a <strong>legkisebb négyzetek módszerével</strong> illesztenek. Ezt most levezetjük, és a meredekség hibáját is képlettel kapjuk meg. Megtanulod:</p>
+<ul>
+  <li>miért <strong>négyzetesen</strong> adódnak össze a független hibák, és mi a helyzet, ha a hibák összefüggnek (<strong>korrelált hibák</strong>);</li>
+  <li>az <strong>általános hibaterjedési törvényt</strong>, és mikor melyik becslést (maximális vagy statisztikus) érdemes használni;</li>
+  <li>hogyan derül ki egy mérés <strong>hibakönyveléséből</strong> (hibamérlegéből: abból a táblázatból, amely megmutatja, melyik mért mennyiség mennyivel járul hozzá a végeredmény hibájához), melyik mérést kell javítani (fizikai inga);</li>
+  <li>a <strong>normálegyenleteket</strong>, vagyis hogy miért éppen az a legjobb egyenes, amelyet a program kiad;</li>
+  <li>a <strong>meredekség és a tengelymetszet hibáját</strong>, összevetve a szélső egyenesekkel;</li>
+  <li>a <strong>maradékok (reziduumok)</strong> grafikonjából felismerni a rossz modellt és a hibás adatot.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miért négyzetesen adódnak össze a független hibák?</h2>
+<p>Egy asztal hosszát egy méteres mérőszalaggal két részletben mérjük: $L = a + b$. Mindkét leolvasás véletlenül téved, az első $e_1$-gyel, a második $e_2$-vel. Ha a mérést sokszor megismételnénk, az $e_1$ hibák szórása $\sigma_1$, az $e_2$ hibáké $\sigma_2$ volna. Mekkora az összeg hibájának szórása?</p>
+<p>Az összeg hibája $e = e_1 + e_2$. Ennek négyzete</p>
+$$e^2 = e_1^2 + e_2^2 + 2\,e_1e_2 .$$
+<p>Átlagoljuk ezt sok ismétlésre. Az átlagot $\avg{\ldots}$ jelöli. A szórás jelentése szerint $\avg{e_1^2} = \sigma_1^2$ és $\avg{e_2^2} = \sigma_2^2$. A vegyes tag a döntő. Ha a két hiba <strong>független</strong>, vagyis az egyik nagyságából és előjeléből semmi sem következik a másikéra, akkor az $e_1e_2$ szorzat ugyanakkora eséllyel pozitív, mint negatív, és az átlaga nulla. Így</p>
+$$\sigma^2 = \sigma_1^2 + \sigma_2^2, \qquad \sigma = \sqrt{\sigma_1^2 + \sigma_2^2} .$$
+<p>Ugyanezzel az érveléssel kaptuk az előző szinten az átlag hibáját: ott $n$ egyforma, $\sigma$ szórású hiba összegének szórása $\sqrt{n\sigma^2} = \sqrt n\,\sigma$ lett. A független hibák tehát <strong>négyzetesen</strong> adódnak össze, mint egy derékszögű háromszög befogói. $\sigma_1 = 1{,}5\unit{mm}$ és $\sigma_2 = 2{,}0\unit{mm}$ esetén az összeg hibája $2{,}5\unit{mm}$, nem $3{,}5\unit{mm}$.</p>
+<p>Az 1. és a 2. ábrán a számítógép 400-szor „megméri” az asztalt: minden ismétlésnél véletlen $e_1$ és $e_2$ hibát sorsol. Az 1. ábra a hibapárokat mutatja, a 2. ábra az összegük hisztogramját.</p>
+
+<figure class="fig" id="f-mc-pont"><figcaption>1. ábra. 400 szimulált mérés hibapárja: minden pont egy ismétlés, vízszintesen az első, függőlegesen a második leolvasás hibája. Független hibáknál a pontfelhő a tengelyekkel párhuzamos „tojás”. Ha a két hiba azonos irányú (például mindkettő ugyanattól a megnyúlt mérőszalagtól származik), a pontok egy emelkedő egyenesre esnek, ellentétesnél egy lejtőre.</figcaption></figure>
+<script>
+Fig.make('#f-mc-pont', { alt: 'Két mérési hiba 400 szimulált párja pontfelhőként', x: [-10.6, 10.6], y: [-10.2, 10.8], width: 400, share: 'mc',
+  params: { s1: { min: 0.5, max: 3, value: 1.5, step: 0.5, label: '\\sigma_1', unit: 'mm', format: v => Fig.huText(v, 1) },
+            s2: { min: 0.5, max: 3, value: 2, step: 0.5, label: '\\sigma_2', unit: 'mm', format: v => Fig.huText(v, 1) },
+            k: { choices: ['független', 'azonos irányú', 'ellentétes'], value: 0, label: '\\text{a hibák}' } } }, (f, p) => {
+  for (const [g1, g2] of HT.G) {
+    const e1 = p.s1 * g1, e2 = p.k === 0 ? p.s2 * g2 : (p.k === 1 ? p.s2 * g1 : -p.s2 * g1);
+    if (Math.abs(e1) < 9.6 && Math.abs(e2) < 9.6) f.point([e1, e2], { r: 1.7, color: 'blue', opacity: 0.45 });
+  }
+  f.axes({ xticks: 4, yticks: 4, xrange: [-9.6, 9.8], yrange: [-9.6, 9.8], tickBg: true,
+    xlabel: 'e_1\\,(\\mathrm{mm})', ylabel: 'e_2\\,(\\mathrm{mm})', labelBg: true });
+});
+</script>
+
+<figure class="fig" id="f-mc-hiszt"><figcaption>2. ábra. Az összeg hibájának ($e_1 + e_2$) hisztogramja ugyanabból a 400 ismétlésből, az 1. ábra csúszkáival beállított esetben (az osztályok szélessége a várható szóráshoz igazodik). A zöld sáv a mért szórás ($\pm\sigma_\text{mért}$), a kék szaggatott vonal a négyzetes összeg ($\pm\sqrt{\sigma_1^2 + \sigma_2^2}$), a narancs a legrosszabb eset becslése ($\pm(\sigma_1 + \sigma_2)$). Független hibáknál a kék vonal, azonos irányúaknál a narancs vonal esik a sáv szélére. Ellentétes hibáknál a hibák részben kioltják egymást, a szórás $\abs{\sigma_1 - \sigma_2}$ (lila vonal).</figcaption></figure>
+<script>
+Fig.make('#f-mc-hiszt', { alt: 'Az összeg hibájának hisztogramja a mért szórással és a becslésekkel', x: [-17.6, 17.6], y: [-1.5, 12.2], width: 560, share: 'mc' }, (f, p) => {
+  const e = HT.G.map(([g1, g2]) => p.s1 * g1 + (p.k === 0 ? p.s2 * g2 : (p.k === 1 ? p.s2 * g1 : -p.s2 * g1)));
+  const n = e.length, avg = e.reduce((s, v) => s + v, 0) / n;
+  const sd = Math.sqrt(e.reduce((s, v) => s + (v - avg) ** 2, 0) / (n - 1));
+  const q = Math.hypot(p.s1, p.s2), lin = p.s1 + p.s2, dif = Math.abs(p.s1 - p.s2);
+  const exp = [q, lin, dif][p.k], w = exp < 1.2 ? 0.25 : (exp < 2.4 ? 0.5 : 1);   // osztályszélesség (mm)
+  const cnt = {}; for (const v of e) { const k = Math.round(v / w); if (Math.abs(k * w) <= 16) cnt[k] = (cnt[k] || 0) + 1; }
+  const mx = Math.max(...Object.values(cnt)), H = 7.3 / mx;
+  f.rect([avg - sd, 0], 2 * sd, 7.5, { fill: 'green', fillOpacity: 0.14, color: 'none' });
+  for (const k in cnt) f.rect([(+k - 0.5) * w, 0], w, cnt[k] * H, { fill: 'blue', fillOpacity: 0.35, color: 'blue', width: 0.8 });
+  for (const s of [-1, 1]) {
+    f.line([s * q, 0], [s * q, 7.5], { color: 'blue', dash: '5 3', width: 1.6 });
+    f.line([s * lin, 0], [s * lin, 7.5], { color: 'orange', dash: '7 4', width: 1.8 });
+    if (p.k === 2) f.line([s * dif, 0], [s * dif, 7.5], { color: 'purple', dash: '2 3', width: 1.8 });
+  }
+  f.arrow([-16.8, 0], [17.0, 0], { width: 1.4, head: 9 });
+  for (let k = -15; k <= 15; k += 5) { f.line([k, -0.12], [k, 0.12], { width: 1.2 }); f.text([k, 0], Fig.hu(k), { anchor: 's', size: 13, offset: 6 }); }
+  f.text([17.0, 0], 'e_1 + e_2\\,(\\mathrm{mm})', { anchor: 'nw', offset: 6, size: 14 });
+  f.text([0, 11.3], '\\text{' + ['független', 'azonos irányú', 'ellentétes'][p.k] + ' hibák: } \\sigma_1 = ' + Fig.hu(p.s1, 1) + '\\unit{mm},\\ \\sigma_2 = ' + Fig.hu(p.s2, 1) + '\\unit{mm}', { anchor: 'c', size: 14 });
+  f.text([-17.2, 9.6], '\\sigma_\\text{mért} = ' + Fig.hu(sd, 2) + '\\unit{mm}', { anchor: 'e', size: 14, color: 'green' });
+  f.text([-17.2, 8.0], '\\sqrt{\\sigma_1^2 + \\sigma_2^2} = ' + Fig.hu(q, 2) + '\\unit{mm}', { anchor: 'e', size: 14, color: 'blue' });
+  f.text([-17.2, 6.4], '\\sigma_1 + \\sigma_2 = ' + Fig.hu(lin, 1) + '\\unit{mm}', { anchor: 'e', size: 14, color: 'orange' });
+  if (p.k === 2) f.text([-17.2, 4.8], '\\lvert\\sigma_1 - \\sigma_2\\rvert = ' + Fig.hu(dif, 1) + '\\unit{mm}', { anchor: 'e', size: 14, color: 'purple' });
+});
+</script>
+
+<p>Független hibáknál a mért szórás (néhány százalékos véletlen ingadozással) a négyzetes összeggel egyezik. Az ábrákon két további esetet is kipróbálhatsz:</p>
+<ul>
+  <li><strong>Azonos irányú hibák:</strong> $e_2$ mindig $e_1$-gyel arányos, ugyanolyan előjellel. Ilyen hibát okoz például a melegben megnyúlt mérőszalag, amely mindkét részletet ugyanannyi százalékkal kisebbnek méri. Ekkor $\avg{e_1e_2} = \sigma_1\sigma_2$, és $\sigma^2 = (\sigma_1 + \sigma_2)^2$: a hibák egyszerűen összeadódnak.</li>
+  <li><strong>Ellentétes hibák:</strong> $e_2 = -(\sigma_2/\sigma_1)\,e_1$. Ekkor $\sigma = \abs{\sigma_1 - \sigma_2}$, a hibák kioltják egymást. Ha például a két részlet határán tett jelet egy kicsit odébb tesszük, az első részlet ugyanannyival hosszabb lesz, amennyivel a második rövidebb – az összegre ez nincs hatással.</li>
+</ul>
+<p>Az ilyen, egymással összefüggő hibákat <strong>korrelált hibáknak</strong> nevezzük. A négyzetes összegzés csak <em>független</em> hibákra érvényes. Korrelált hibáknál a vegyes tag nem tűnik el.</p>
+
+<div class="box note">
+<p>Most már érthető, mit becsültek az L2-ben tanult szabályok. Az abszolút hibák egyszerű összeadása pontosan a teljesen azonos irányú hibák esete: ez a lehető legrosszabb. Független hibáknál ennél mindig kisebb (vagy egyenlő) a valódi szórás, hiszen $\sqrt{\sigma_1^2 + \sigma_2^2} \le \sigma_1 + \sigma_2$.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az általános hibaterjedési törvény</h2>
+<h3>A teljes differenciálból</h3>
+<p>Legyen a keresett mennyiség a független mért mennyiségek függvénye: $f(x_1, x_2, \ldots, x_n)$. Ha az $x_i$ mennyiséget $e_i$ hibával mérjük, akkor a <a href="L4-mat-04-taylor-parcialis-derivalt.html">teljes differenciál</a> szerint, kis hibákra</p>
+$$e_f \approx \frac{\partial f}{\partial x_1}\,e_1 + \frac{\partial f}{\partial x_2}\,e_2 + \ldots + \frac{\partial f}{\partial x_n}\,e_n .$$
+<p>A parciális derivált az <strong>érzékenység</strong>: megmondja, hányszorosára „nagyítja” a képlet az adott mennyiség hibáját. Az $f$ hibája tehát a $c_ie_i$ alakú tagok összege, ahol $c_i = \partial f/\partial x_i$ állandó szám (a mért értékeknél kiszámolva). Négyzetre emelve és átlagolva a vegyes tagok független hibáknál most is kiesnek.</p>
+
+<div class="box law" data-title="Az általános hibaterjedési törvény">
+<p>Ha $f(x_1, \ldots, x_n)$ az egymástól független $x_i$ mennyiségekből számolható, és ezek (statisztikus) hibája $\Delta x_i$, akkor</p>
+$$(\Delta f)^2 = \sum_{i=1}^{n}\left(\frac{\partial f}{\partial x_i}\,\Delta x_i\right)^2 .$$
+<p>A tagokat a mért értékeknél kell kiszámolni. A legrosszabb eset becslése (<strong>maximális hiba</strong>):</p>
+$$\Delta f_{\max} = \sum_{i=1}^{n}\left|\frac{\partial f}{\partial x_i}\right|\Delta x_i .$$
+</div>
+
+<p>A $\Delta x_i$ itt a mennyiség <em>hibáját</em> jelöli (nem a mozgástani elmozdulást). A két legfontosabb különeset:</p>
+<ul>
+  <li><strong>Összeg és különbség</strong>, $f = x \pm y$: mindkét parciális derivált $\pm 1$, így $\Delta f = \sqrt{(\Delta x)^2 + (\Delta y)^2}$. Az abszolút hibák adódnak össze négyzetesen.</li>
+  <li><strong>Hatványszorzat</strong>, $f = C\,x^a y^b$: a <a href="L4-mat-04-taylor-parcialis-derivalt.html">teljes differenciál</a> $f$-fel osztva $\dfrac{\dd f}{f} = a\dfrac{\dd x}{x} + b\dfrac{\dd y}{y}$, ezért
+  $$\frac{\Delta f}{f} = \sqrt{\left(a\,\frac{\Delta x}{x}\right)^2 + \left(b\,\frac{\Delta y}{y}\right)^2} .$$
+  A relatív hibák a kitevőkkel szorozva adódnak össze négyzetesen. A pontos szám ($C$, $\pi$, $2$) nem visz be hibát.</li>
+</ul>
+<p>Az átlag hibája is különeset: $\bar x = (x_1 + \ldots + x_n)/n$ minden parciális deriváltja $1/n$, így $\Delta\bar x = \sqrt{n\,(\sigma/n)^2} = \sigma/\sqrt n$.</p>
+
+<div class="box example" data-title="Vízszintes hajítás">
+<p>Egy asztal széléről vízszintesen kilőtt golyó $h = (0{,}80 \pm 0{,}01)\unit{m}$ magasról esik le, és $d = (1{,}20 \pm 0{,}02)\unit{m}$ távolságban ér talajt. Mekkora a kezdősebessége és annak hibája? Hasonlítsuk össze a maximális és a statisztikus becslést!</p>
+<p><strong>Megoldás.</strong> Az esés ideje $t = \sqrt{2h/g}$, a <a href="../L2/L2-mech-04-hajitasok.html">vízszintes hajításnál</a> $d = v_0t$, tehát</p>
+$$v_0 = d\,\sqrt{\frac{g}{2h}} = d^{1}\,h^{-1/2}\sqrt{\frac g2} = 2{,}97\unit{m/s}.$$
+<p>Hatványszorzat: a $d$ kitevője $1$, a $h$-é $-\tfrac12$ (a $g$-t pontosnak vesszük). A két relatív hozzájárulás</p>
+$$\frac{\Delta d}{d} = \frac{0{,}02}{1{,}20} = 1{,}67\%,$$
+$$\frac12\cdot\frac{\Delta h}{h} = \frac12\cdot\frac{0{,}01}{0{,}80} = 0{,}63\%.$$
+<p>Statisztikusan $\sqrt{1{,}67^2 + 0{,}63^2}\,\% = 1{,}78\%$, maximálisan $1{,}67\% + 0{,}63\% = 2{,}29\%$. Így</p>
+$$v_0 = (2{,}97 \pm 0{,}05)\unit{m/s} \quad\text{(statisztikus)},$$
+<p>illetve $\pm 0{,}07\unit{m/s}$ (maximális). Figyeld meg: a nagyobbik tag szinte egymaga adja a statisztikus hibát. A négyzetösszegben a kis tagok alig számítanak – $0{,}63\%$ csak $0{,}11\%$-kal növelte az eredményt.</p>
+</div>
+
+<h3>Maximális vagy statisztikus?</h3>
+<p>A két becslés akkor tér el a legjobban, ha sok egyforma hozzájárulás van. $N$ egyenlő, $\delta$ nagyságú tagnál a maximális hiba $N\delta$, a statisztikus csak $\sqrt N\,\delta$. Ha egy tag dominál, a kettő közel egyenlő. Melyiket használjuk?</p>
+<ul>
+  <li>A <strong>statisztikus</strong> becslés a <em>független, véletlen</em> hibákra való. Ilyen a stopperelés ingadozása és a leolvasás bizonytalansága. Ez a jellemző ($1\sigma$-s) hiba: egy szórásnyi sáv, amelyben a valódi érték nagyjából kétharmad eséllyel van.</li>
+  <li>A <strong>maximális</strong> becslés biztos korlátot ad, ha a hibák iránya ismeretlen, és akár össze is függhetnek. Ilyen lehet egy műszer gyári pontossága. Ez óvatos, de sok tagnál erősen túlbecsül.</li>
+  <li>Versenyen és jegyzőkönyvben mindkettő elfogadott, de <strong>mondd meg, melyiket</strong> használtad. Ugyanabban a számolásban ne keverd őket.</li>
+</ul>
+
+<div class="box method" data-title="Hibaterjedés lépésenként (hibakönyvelés)">
+<p>A hibakönyvelés (hibamérleg) egy táblázat, amely megmutatja, melyik mért mennyiség mennyivel járul hozzá a végeredmény hibájához.</p>
+<ol>
+  <li>Írd fel a végeredményt a <strong>közvetlenül mért, egymástól független</strong> mennyiségekkel. Ha egy mennyiség többször szerepel, hagyd így – ne bontsd független darabokra (lásd lent).</li>
+  <li>Számold ki a parciális deriváltakat a mért értékeknél. Hatványszorzatnál elég a kitevő: relatív hibákkal dolgozz.</li>
+  <li>Készíts táblázatot: mennyiség, hibája, érzékenység, <strong>hozzájárulás</strong> ($\abs{\partial f/\partial x_i}\,\Delta x_i$).</li>
+  <li>Összegezd négyzetesen (vagy maximális becslésnél egyszerűen). Kerekítsd az eredményt a hiba helyi értékére.</li>
+  <li>Nézd meg, melyik tag a legnagyobb. <strong>Azt a mérést kell javítani.</strong> A többi pontosítása alig változtat az eredményen.</li>
+</ol>
+</div>
+
+<h3>Korrelált hibák: ugyanaz a mennyiség kétszer</h3>
+<p>A hibaterjedési törvény feltétele, hogy a változók függetlenek legyenek. A leggyakoribb hiba ennek megsértése: ugyanaz a mért mennyiség több helyen is szerepel a képletben, és a számoló a „részeket” külön-külön kezeli.</p>
+
+<div class="box example" data-title="Lencse fókusztávolsága">
+<p>Egy gyűjtőlencse tárgytávolsága $t = (30{,}0 \pm 0{,}5)\unit{cm}$, a képtávolság $k = (60{,}0 \pm 1{,}0)\unit{cm}$ (független hibákkal). Mekkora a fókusztávolság és a hibája?</p>
+<p><strong>Megoldás.</strong> A <a href="../L2/L2-opt-01-geometriai-optika.html">leképezési törvényből</a> $\dfrac1f = \dfrac1t + \dfrac1k$, vagyis</p>
+$$f = \frac{tk}{t + k} = \frac{30\cdot 60}{90}\unit{cm} = 20{,}0\unit{cm}.$$
+<p>A parciális deriváltak (a hányadosszabállyal):</p>
+$$\begin{aligned} \frac{\partial f}{\partial t} &amp;= \frac{k(t+k) - tk}{(t+k)^2} = \frac{k^2}{(t+k)^2} \\ &amp;= \frac{3600}{8100} = 0{,}444, \end{aligned}$$
+$$\frac{\partial f}{\partial k} = \frac{t^2}{(t+k)^2} = \frac{900}{8100} = 0{,}111 .$$
+<p>A hozzájárulások: $0{,}444\cdot 0{,}5\unit{cm} = 0{,}222\unit{cm}$ és $0{,}111\cdot 1{,}0\unit{cm} = 0{,}111\unit{cm}$. Így</p>
+$$\Delta f = \sqrt{0{,}222^2 + 0{,}111^2}\unit{cm} = 0{,}25\unit{cm},$$
+$$f = (20{,}0 \pm 0{,}3)\unit{cm}.$$
+<p><strong>A csapda.</strong> Csábító volna a „szorzat per összeg” szerkezetet lépésenként kezelni. A számláló $tk = 1800\unit{cm^2}$, relatív hibája $\sqrt{(0{,}5/30)^2 + (1/60)^2} = 2{,}36\%$. A nevező $t + k = (90{,}0 \pm 1{,}12)\unit{cm}$, relatív hibája $1{,}24\%$. A hányados relatív hibája ezekből $\sqrt{2{,}36^2 + 1{,}24^2}\,\% = 2{,}66\%$, azaz $\Delta f = 0{,}53\unit{cm}$ – több mint kétszer annyi, mint a helyes érték. A hiba oka: a számláló és a nevező <em>ugyanazt</em> a $t$-t és $k$-t tartalmazza, a hibáik korreláltak. Ha $t$ nő, a számláló és a nevező is nő, és a hányados sokkal kevésbé változik, mint ha függetlenek volnának. A parciális deriválás ezt automatikusan figyelembe veszi.</p>
+</div>
+
+<div class="box warn">
+<p><strong>Ugyanaz a mennyiség kétszer.</strong> A $T^2 = T\cdot T$ relatív hibája $2\,\Delta T/T$ (a kitevő a szorzó), és nem $\sqrt 2\,\Delta T/T$, ahogy két független tényezőnél volna. A két tényező hibája ugyanis teljesen azonos irányú. A szabály: a hibaterjedést mindig a <strong>független, közvetlenül mért</strong> mennyiségekre írd fel, és a képletet ne bontsd független darabokra.</p>
+</div>
+
+<p>A korreláció hasznunkra is lehet. Ha két mennyiséget ugyanazzal a műszerrel mérünk, és a műszer kalibrációs hibája (például „$2\%$-kal többet mutat”) mindkettőt ugyanazzal a tényezővel torzítja, akkor a <em>hányadosukban</em> ez a hiba kiesik. Ezért mérünk gyakran arányokat: az ellenállások arányát hídkapcsolásban, a hosszak arányát ugyanazzal a vonalzóval. Különbségnél pedig a közös nullponthiba esik ki: a fénykapuk közti távolság nem függ attól, hol van a mérőszalag kezdete.</p>
+
+<details class="more"><summary>Kitekintés: részben korrelált hibák</summary>
+<p>Két mennyiségnél a négyzetre emelés után a vegyes tag is megmarad:</p>
+$$\begin{aligned} (\Delta f)^2 = {} &amp;\left(\frac{\partial f}{\partial x}\right)^2(\Delta x)^2 + \left(\frac{\partial f}{\partial y}\right)^2(\Delta y)^2 \\ &amp;+ 2\,\frac{\partial f}{\partial x}\,\frac{\partial f}{\partial y}\,\avg{e_xe_y} . \end{aligned}$$
+<p>Az $\avg{e_xe_y}$ a két hiba szorzatának átlaga, a <em>kovariancia</em>. Független hibáknál nulla, teljesen azonos irányúaknál $\Delta x\,\Delta y$, ellentéteseknél $-\Delta x\,\Delta y$ – ezek az 1. ábra három esetei. Az egyenesillesztésben a meredekség és a tengelymetszet hibája ilyen részben korrelált pár, ezt a 6. ábrán látni is fogjuk.</p>
+</details>
+
+<div class="box warn">
+<p><strong>A lineáris közelítés határai.</strong> A törvény a teljes differenciálra épül, ezért csak akkor megbízható, ha a hibák kicsik: a függvény a $\pm\Delta x$ tartományban jó közelítéssel egyenes. Két tipikus kivétel van. (1) Szélsőérték közelében a derivált nulla, és a törvény nulla hibát ad, pedig a második rendű tag (Taylor-sor!) megmarad. (2) Ha a hiba összemérhető magával a mennyiséggel, például $1/x$-nél $x \approx \Delta x$ esetén, a közelítés értelmetlen. Szögeket mindig <strong>radiánban</strong> helyettesíts a deriváltba: $\Delta(\sin\alpha) = \cos\alpha\cdot\Delta\alpha$, ahol $\Delta\alpha$ radiánban értendő.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Hibakönyvelés a gyakorlatban: g mérése fizikai ingával</h2>
+<p>Egy $L$ hosszú, homogén rudat a közepétől $d$ távolságra lévő furatánál felfüggesztünk, és kis kitéréssel lengetjük. A <a href="../L3/L3-rezg-01-rezgesek-dinamikaja.html">fizikai inga</a> lengésideje $T = 2\pi\sqrt{\Theta/(mgd)}$, ahol a Steiner-tétel szerint $\Theta = \tfrac{1}{12}mL^2 + md^2$. A tömeg kiesik, és $g$-re rendezve</p>
+$$g = \frac{4\pi^2}{T^2}\left(d + \frac{L^2}{12\,d}\right).$$
+
+<div class="box example" data-title="A nehézségi gyorsulás hibája">
+<p>A mért adatok: $L = (1{,}000 \pm 0{,}002)\unit{m}$, $d = (0{,}200 \pm 0{,}002)\unit{m}$, húsz lengés ideje $t_{20} = (31{,}50 \pm 0{,}20)\unit{s}$. Mekkora $g$ és a hibája? Melyik mérést érdemes javítani?</p>
+<p><strong>Megoldás.</strong> $T = t_{20}/20 = (1{,}575 \pm 0{,}010)\unit{s}$ (pontos számmal osztunk). A zárójel értéke $0{,}2 + 1/2{,}4 = 0{,}6167\unit{m}$, így</p>
+$$g = \frac{39{,}478}{1{,}575^2}\cdot 0{,}6167\unit{m/s^2} = 9{,}814\unit{m/s^2}.$$
+<p>Most a relatív érzékenységek. Jelöljük a zárójelet $J$-vel: $J = d + L^2/(12d)$. Ekkor $\ln g = \ln(4\pi^2) - 2\ln T + \ln J$, és a logaritmus deriváltja adja a relatív érzékenységet:</p>
+$$\frac{1}{g}\frac{\partial g}{\partial L} = \frac{L/(6d)}{J} = \frac{0{,}8333}{0{,}6167\unit{m}} = 1{,}351\unit{\frac1m},$$
+$$\begin{aligned} \frac{1}{g}\frac{\partial g}{\partial d} &amp;= \frac{1 - L^2/(12d^2)}{J} \\ &amp;= \frac{1 - 2{,}083}{0{,}6167\unit{m}} = -1{,}757\unit{\frac1m}, \end{aligned}$$
+$$\frac{1}{g}\frac{\partial g}{\partial T} = -\frac{2}{T} .$$
+<p>A hibakönyvelés:</p>
+<table class="compact">
+<tr><th>mennyiség</th><th>hiba</th><th>hozzájárulás $\Delta g/g$</th></tr>
+<tr><td>$L$</td><td>$0{,}002\unit{m}$</td><td>$1{,}351\cdot 0{,}002 = 0{,}27\%$</td></tr>
+<tr><td>$d$</td><td>$0{,}002\unit{m}$</td><td>$1{,}757\cdot 0{,}002 = 0{,}35\%$</td></tr>
+<tr><td>$T$</td><td>$0{,}010\unit{s}$</td><td>$2\cdot 0{,}010/1{,}575 = 1{,}27\%$</td></tr>
+</table>
+<p>Statisztikusan $\sqrt{0{,}27^2 + 0{,}35^2 + 1{,}27^2}\,\% = 1{,}34\%$, maximálisan $1{,}89\%$. Az eredmény</p>
+$$g = (9{,}81 \pm 0{,}13)\unit{m/s^2}.$$
+<p>A hibát szinte egészen az időmérés adja. Ha húsz helyett ötven lengést mérünk (a stopperelés hibája ugyanannyi marad), $\Delta T = 0{,}004\unit{s}$, a hozzájárulása $0{,}51\%$-ra csökken, és az összes hiba $0{,}67\%$ lesz. Ekkor viszont már a $d$ mérése is számít. A hosszakat pontosítani drága volna – van egy jobb ötlet.</p>
+</div>
+
+<p>Az <a href="../L3/L3-rezg-01-rezgesek-dinamikaja.html">előző szinten</a> láttuk, hogy a lengő rúd lengésidejének a $d$ függvényében minimuma van. A $J(d) = d + L^2/(12d)$ függvény deriváltja $1 - L^2/(12d^2)$, ez $d = L/\sqrt{12}$-nél nulla. Pontosan ez a $g$ $d$ szerinti relatív érzékenységének számlálója! Ha a furat a minimum helyén van, a $d$ hibája <strong>első rendben nem számít</strong>: a lengésidő ott érzéketlen a felfüggesztési pont kis elmozdulására. A 3. ábrán a lengésidő érintője mutatja az érzékenységet, a 4. ábrán a hibakönyvelés látható a $d$ függvényében.</p>
+
+<figure class="fig" id="f-inga"><figcaption>3. ábra. Az $L = 1\unit{m}$ hosszú lengő rúd lengésideje a felfüggesztési pont és a rúd közepe közti $d$ távolság függvényében. A piros szakasz az érintő a beállított $d$-nél: a meredeksége, $T'(d)$, mutatja, mennyire érzékeny a lengésidő a $d$ hibájára. A minimumnál ($d = L/\sqrt{12} \approx 0{,}29\unit{m}$) az érintő vízszintes.</figcaption></figure>
+<script>
+Fig.make('#f-inga', { alt: 'A lengő rúd lengésideje a felfüggesztési távolság függvényében, érintővel', x: [-0.075, 0.6], y: [1.27, 2.36], width: 540, height: 330, share: 'inga',
+  params: { d: { min: 0.08, max: 0.5, value: 0.2, step: 0.01, label: 'd', unit: 'm', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const T = d => 2 * Math.PI * Math.sqrt((d + 1 / (12 * d)) / 9.81), dop = 1 / Math.sqrt(12);
+  f.axes({ origin: [0, 1.4], xrange: [0, 0.56], yrange: [1.4, 2.3], xticks: 0.1, yticks: 0.2, zeroTick: true, originLabel: false,
+    xlabel: 'd\\,(\\mathrm{m})', ylabel: 'T\\,(\\mathrm{s})' });
+  f.line([dop, 1.4], [dop, T(dop)], { color: 'muted', dash: '4 3' });
+  f.plot(T, { domain: [0.074, 0.55], color: 'blue' });
+  f.point([dop, T(dop)], { r: 3, color: 'green', label: 'T_{\\min}', at: 'se', bg: true });
+  let tg;   // az érintőt a rajzterületre vágjuk (kis d-nél meredek, és kinyúlna a tengely fölé)
+  f.clip({ rect: [[0, 1.4], 0.56, 0.86] }, () => { tg = f.tangent(T, p.d, { len: 0.17 }); });
+  f.point(tg.p, { color: 'red' });
+  f.text([0.55, 2.28], "T'(d) = " + Fig.hu(tg.slope, 2) + '\\unit{s/m}', { anchor: 'sw', size: 14, color: 'red', bg: true });
+});
+</script>
+
+<figure class="fig" id="f-inga-hiba"><figcaption>4. ábra. A hibakönyvelés ugyanazokkal a mérési hibákkal ($\Delta L = \Delta d = 2\unit{mm}$, $t_{20}$ hibája $0{,}2\unit{s}$), a 3. ábra csúszkájával állított $d$-nél. Az oszlopok a $\Delta g/g$ egyes hozzájárulásai, alattuk a statisztikus és a maximális összeg. Kis $d$-nél a $d$ mérése, a minimum közelében csak az időmérés számít.</figcaption></figure>
+<script>
+Fig.make('#f-inga-hiba', { alt: 'A g relatív hibájának hozzájárulásai oszlopdiagramon', x: [-1.75, 4.5], y: [-0.65, 5.2], width: 540, share: 'inga' }, (f, p) => {
+  const L = 1, d = p.d, J = d + L * L / (12 * d), T = 2 * Math.PI * Math.sqrt(J / 9.81);
+  const cL = (L / (6 * d)) / J * 0.002 * 100, cd = Math.abs((1 - L * L / (12 * d * d)) / J) * 0.002 * 100, cT = 2 * 0.01 / T * 100;
+  const rows = [['L', cL, 'teal'], ['d', cd, 'purple'], ['T', cT, 'orange'],
+    ['\\text{statisztikus}', Math.hypot(cL, cd, cT), 'blue'], ['\\text{maximális}', cL + cd + cT, 'red']];
+  const ys = [4.2, 3.45, 2.7, 1.55, 0.8];
+  f.axes({ xrange: [0, 4.1], yrange: [0, 4.75], xticks: 1, yticks: [], xtickFormat: v => Fig.hu(v) + '\\%' });
+  rows.forEach(([lab, v, col], i) => {
+    f.rect([0, ys[i] - 0.25], v, 0.5, { fill: col, fillOpacity: 0.35, color: col, width: 1 });
+    f.text([-0.1, ys[i]], lab, { anchor: 'w', size: 14 });
+    f.text([v, ys[i]], Fig.hu(v, 2) + '\\%', { anchor: 'e', size: 13, offset: 6 });
+  });
+  f.line([-1.7, 2.12], [4.4, 2.12], { color: 'muted', width: 0.8, dash: '3 3' });
+  f.text([1.375, 4.95], '\\Delta g/g\\ \\text{hozzájárulásai},\\ d = ' + Fig.hu(d, 2) + '\\unit{m}', { anchor: 'c', size: 14 });
+});
+</script>
+
+<p>Ötven lengéssel és $d = L/\sqrt{12} = 0{,}289\unit{m}$-rel a $d$ hozzájárulása eltűnik, az $L$-é $0{,}20\%$, a $T$-é $0{,}52\%$, összesen $0{,}56\%$. <em>Miért jó ez az ötlet?</em> Nem a rossz mérést javítottuk, hanem olyan elrendezést választottunk, amely érzéketlen rá. A versenyfeladatokban és a valódi kísérletekben is ez a legerősebb fogás: a mérést úgy tervezzük, hogy a rosszul mérhető mennyiség csak gyengén (vagy egyáltalán ne) hasson az eredményre.</p>
+
+<div class="box note">
+<p>A $d = L/\sqrt{12}$ helyen a $d$ hibája nem „nulla”, csak <em>első rendben</em> esik ki. A Taylor-sor következő tagja, $\tfrac12 J''(d)\,(\Delta d)^2$, megmarad. Ez $2\unit{mm}$-es hibánál a $g$-ben csak néhányszor $10^{-5}$ relatív eltérést okoz, ami bőven elhanyagolható.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az illesztés mint szélsőérték-feladat</h2>
+<h3>Mit jelent a „legjobban illeszkedő” egyenes?</h3>
+<p>Mérési pontjaink $(x_1; y_1), \ldots, (x_n; y_n)$, és egy $y = mx + b$ egyenest keresünk. (A meredekséget $m$, a tengelymetszetet $b$ jelöli, mint az L3-ban.) Két feltevéssel élünk:</p>
+<ul>
+  <li>az $x_i$ értékek hibája elhanyagolható, csak az $y_i$-k tévednek;</li>
+  <li>minden $y_i$ hibája ugyanakkora (és a hibák függetlenek).</li>
+</ul>
+<p>Az $i$-edik pont függőleges eltérése az egyenestől a <strong>maradék</strong> (reziduum):</p>
+$$r_i = y_i - (mx_i + b).$$
+<p>Olyan $m$-et és $b$-t keresünk, amelyre a maradékok „összességében” a legkisebbek. Az összegük nem jó mérőszám, mert a pozitív és a negatív maradékok kioltják egymást. Az abszolút értékük összege már jobb, de nem deriválható, és sokszor nem egyértelmű a minimum. A szórásnál bevált ötletet követjük: a <strong>négyzetösszeget</strong> tesszük a lehető legkisebbé:</p>
+$$S(m, b) = \sum_{i=1}^{n}\bigl(y_i - mx_i - b\bigr)^2 \to \text{minimum}.$$
+<p>Ez a <strong>legkisebb négyzetek módszere</strong>. Az $S$ kétváltozós függvény, a minimumban mindkét parciális deriváltja nulla.</p>
+
+<h3>A normálegyenletek</h3>
+<p>Deriváljuk $S$-et $b$ szerint ($m$ állandó), majd $m$ szerint ($b$ állandó). A láncszabállyal az $(y_i - mx_i - b)^2$ tag $b$ szerinti deriváltja $-2(y_i - mx_i - b)$, az $m$ szerinti $-2x_i(y_i - mx_i - b)$:</p>
+$$\frac{\partial S}{\partial b} = -2\sum_i\bigl(y_i - mx_i - b\bigr) = 0,$$
+$$\frac{\partial S}{\partial m} = -2\sum_i x_i\bigl(y_i - mx_i - b\bigr) = 0 .$$
+<p>Rendezve a <strong>normálegyenleteket</strong> kapjuk, két lineáris egyenletet $m$-re és $b$-re:</p>
+$$\begin{aligned} m\sum x_i^2 + b\sum x_i &amp;= \sum x_iy_i, \\ m\sum x_i + b\,n &amp;= \sum y_i . \end{aligned}$$
+<p>A második egyenletet $n$-nel osztva $\bar y = m\bar x + b$, ahol $\bar x$ és $\bar y$ a koordináták átlaga. <strong>Az illesztett egyenes átmegy a pontok súlypontján</strong>, $(\bar x; \bar y)$-on, és a maradékok összege nulla. Írjuk be $b = \bar y - m\bar x$-et az első egyenletbe:</p>
+$$m\Bigl(\sum x_i^2 - \bar x\sum x_i\Bigr) = \sum x_iy_i - \bar y\sum x_i .$$
+<p>A bal oldali zárójel és a jobb oldal is egyszerűbb alakra hozható. Mivel $\sum x_i = n\bar x$,</p>
+$$\begin{aligned} \sum (x_i - \bar x)^2 &amp;= \sum x_i^2 - 2\bar x\sum x_i + n\bar x^2 \\ &amp;= \sum x_i^2 - \bar x\sum x_i, \end{aligned}$$
+$$\begin{aligned} &amp;\sum (x_i - \bar x)(y_i - \bar y) \\ &amp;\quad = \sum x_iy_i - \bar y\sum x_i . \end{aligned}$$
+
+<div class="box law" data-title="Egyenesillesztés legkisebb négyzetekkel">
+<p>A $D = \sum (x_i - \bar x)^2$ jelöléssel (ez a $D$ nem a rugóállandó, hanem a pontok vízszintes szétszórtságának mértéke)</p>
+$$m = \frac{\sum (x_i - \bar x)(y_i - \bar y)}{D}, \qquad b = \bar y - m\,\bar x .$$
+</div>
+
+<p>Miért minimum ez, és nem maximum vagy nyeregpont? $S$ négyzetek összege, tehát sosem negatív, és ha $m$ vagy $b$ nagyon nagy, $S$ is minden határon túl nő. Egy ilyen függvénynek van legkisebb értéke, és ott a parciális deriváltak nullák. Mivel a normálegyenleteknek csak egy megoldásuk van (ha legalább két különböző $x_i$ van), ez a pont csak a minimum lehet. Az 5. és a 6. ábrán ezt meg is nézheted: kézzel állíthatod az egyenest, és közben látod, hol jár az $(m; b)$ pont az $S$ „völgyében”.</p>
+
+<figure class="fig" id="f-illeszt" data-states='[{"m":2.2,"b":11.8},{"m":2.3,"b":11.4},{"m":1.98,"b":10.1}]'><figcaption>5. ábra. Egy rugó hossza ($l$) a húzóerő ($F$) függvényében, öt mérési pont. Az egyenest a csúszkákkal állíthatod; a piros szakaszok a maradékok. Az $S$ a négyzetösszegük. Keresd meg a legkisebb $S$-et! A legjobb egyenesnél $m = 1{,}97\unit{cm/N}$ és $b = 10{,}07\unit{cm}$.</figcaption></figure>
+<script>
+Fig.make('#f-illeszt', { alt: 'Öt mérési pont, egy kézzel állítható egyenes és a maradékok', x: [-0.95, 6.2], y: [6.4, 22.6], width: 520, height: 360, share: 'lsq',
+  params: { m: { min: 1.5, max: 2.5, value: 1.7, step: 0.02, label: 'm', unit: 'cm/N', format: v => Fig.huText(v, 2) },
+            b: { min: 8.5, max: 11.8, value: 11, step: 0.1, label: 'b', unit: 'cm', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const X = [1, 2, 3, 4, 5], Y = [12.1, 14.0, 15.8, 18.1, 19.9];
+  f.axes({ origin: [0, 8], xrange: [0, 5.75], yrange: [8, 21.8], xticks: 1, yticks: 2, zeroTick: true, originLabel: false,
+    xlabel: 'F\\,(\\mathrm{N})', ylabel: 'l\\,(\\mathrm{cm})' });
+  f.line([0, p.b], [5.6, p.m * 5.6 + p.b], { color: 'blue', width: 2 });
+  let S = 0;
+  X.forEach((x, i) => { const yl = p.m * x + p.b; S += (Y[i] - yl) ** 2; f.line([x, Y[i]], [x, yl], { color: 'red', width: 2.2 }); });
+  X.forEach((x, i) => f.point([x, Y[i]], { r: 3.5, color: 'fg' }));
+  f.text([2.9, 10.5], 'S = ' + Fig.sig(S, 3) + '\\unit{cm^2}', { anchor: 'e', size: 15, color: 'red', bg: true });
+  f.text([2.9, 9.3], 'S_{\\min} = 0{,}059\\unit{cm^2}', { anchor: 'e', size: 14, color: 'green', bg: true });
+});
+</script>
+
+<figure class="fig" id="f-S"><figcaption>6. ábra. Az $S(m, b)$ négyzetösszeg szintvonalai az $(m; b)$ síkon (a szintek $0{,}2$; $0{,}5$; $1$; $2$; $4$; $8\unit{cm^2}$). A piros pont az 5. ábrán beállított egyenes, a zöld a minimum. A zöld szaggatott egyenesen $\partial S/\partial b = 0$, a lilán $\partial S/\partial m = 0$: a két normálegyenlet. A metszéspontjuk a minimum. A völgy ferde: ha a meredekséget növeljük, a tengelymetszetet csökkenteni kell (az egyenes a súlypont körül billen).</figcaption></figure>
+<script>
+Fig.make('#f-S', { alt: 'A négyzetösszeg szintvonalai a meredekség–tengelymetszet síkon', x: [1.22, 2.72], y: [8.05, 13.2], width: 480, height: 435, share: 'lsq' }, (f, p) => {
+  const S = (m, b) => { let s = 0; [[1, 12.1], [2, 14.0], [3, 15.8], [4, 18.1], [5, 19.9]].forEach(([x, y]) => { s += (y - m * x - b) ** 2; }); return s; };
+  f.contour(S, [0.2, 0.5, 1, 2, 4, 8], { n: 90, x: [1.4, 2.6], y: [8.5, 12.0], color: 'teal', width: 1.3 });
+  f.clip({ rect: [[1.4, 8.5], 1.15, 3.45] }, () => {
+    f.line([1.4, 15.98 - 3 * 1.4], [2.6, 15.98 - 3 * 2.6], { color: 'green', dash: '6 4', width: 1.5 });
+    f.line([1.4, (259.4 - 55 * 1.4) / 15], [2.6, (259.4 - 55 * 2.6) / 15], { color: 'purple', dash: '6 4', width: 1.5 });
+  });
+  f.axes({ origin: [1.4, 8.5], xrange: [1.4, 2.6], yrange: [8.5, 12.1], xticks: 0.2, yticks: 0.5, zeroTick: true, originLabel: false, labelBg: true,
+    xlabel: 'm\\,(\\mathrm{cm/N})', ylabel: 'b\\,(\\mathrm{cm})' });
+  f.line([2.12, 12.85], [2.24, 12.85], { color: 'green', dash: '6 4', width: 1.5 });
+  f.text([2.25, 12.85], '\\partial S/\\partial b = 0', { anchor: 'e', size: 13, color: 'green' });
+  f.line([2.12, 12.45], [2.24, 12.45], { color: 'purple', dash: '6 4', width: 1.5 });
+  f.text([2.25, 12.45], '\\partial S/\\partial m = 0', { anchor: 'e', size: 13, color: 'purple' });
+  f.point([1.97, 10.07], { r: 4, color: 'green' });
+  f.point([p.m, p.b], { r: 4.5, color: 'red', label: '(m;\\ b)', at: 'ne', bg: true });
+});
+</script>
+
+<div class="box example" data-title="Rugó kézzel illesztve">
+<p>Számoljuk ki az 5. ábra legjobb egyenesét! A mérések: $F = 1, 2, 3, 4, 5\unit{N}$, a rugó hossza $l = 12{,}1$; $14{,}0$; $15{,}8$; $18{,}1$; $19{,}9\unit{cm}$. Mekkora a rugóállandó és a rugó terheletlen hossza?</p>
+<p><strong>Megoldás.</strong> A rugóállandót most $D_\text{rugó}$ jelöli, mert a $D$ betű az illesztés összegéé. A rugó hossza $l = l_0 + F/D_\text{rugó}$, tehát az $l$–$F$ egyenes meredeksége $1/D_\text{rugó}$, tengelymetszete $l_0$. Az átlagok: $\bar F = 3\unit{N}$, $\bar l = 79{,}9/5 = 15{,}98\unit{cm}$. Táblázatba szedve:</p>
+<table class="compact">
+<tr><th>$F_i - \bar F$</th><th>$l_i - \bar l$</th><th>szorzat</th><th>$(F_i - \bar F)^2$</th></tr>
+<tr><td>$-2$</td><td>$-3{,}88$</td><td>$7{,}76$</td><td>$4$</td></tr>
+<tr><td>$-1$</td><td>$-1{,}98$</td><td>$1{,}98$</td><td>$1$</td></tr>
+<tr><td>$0$</td><td>$-0{,}18$</td><td>$0$</td><td>$0$</td></tr>
+<tr><td>$1$</td><td>$2{,}12$</td><td>$2{,}12$</td><td>$1$</td></tr>
+<tr><td>$2$</td><td>$3{,}92$</td><td>$7{,}84$</td><td>$4$</td></tr>
+</table>
+<p>Az összegek $19{,}70\unit{N\,cm}$ és $D = 10\unit{N^2}$, így</p>
+$$m = \frac{19{,}70}{10}\unit{cm/N} = 1{,}97\unit{cm/N},$$
+$$b = 15{,}98 - 1{,}97\cdot 3 = 10{,}07\unit{cm}.$$
+<p>A rugóállandó $D_\text{rugó} = 1/m = 0{,}508\unit{N/cm} = 50{,}8\unit{N/m}$, a terheletlen hossz $l_0 = 10{,}07\unit{cm}$. A hibájukat a következő szakaszban számoljuk ki.</p>
+</div>
+
+<div class="box history">
+<p>A módszert Adrien-Marie Legendre közölte 1805-ben, üstökösök pályájának számításához. Carl Friedrich Gauss 1809-ben azt írta, hogy már 1795 óta használja. Ő ezzel számolta ki 1801-ben a frissen felfedezett, majd a Nap fénye miatt szem elől tévesztett Ceres kisbolygó pályáját, és a csillagászok az év végén az általa jósolt helyen találták meg újra. Gauss azt is megmutatta, hogy a négyzetösszeg minimuma bizonyos értelemben a „legvalószínűbb” egyenes, ha a hibák a harang alakú eloszlást követik. Ezt itt bizonyítás nélkül elfogadjuk.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A meredekség és a tengelymetszet hibája</h2>
+<h3>A hibaterjedési törvényből</h3>
+<p>A meredekség képlete első ránézésre bonyolult, de valójában az $y_i$-k <em>lineáris</em> függvénye. Mivel $\sum (x_i - \bar x) = 0$, a számlálóban a $\bar y$-os tag kiesik: $\sum(x_i - \bar x)(y_i - \bar y) = \sum(x_i - \bar x)\,y_i$. Így</p>
+$$m = \sum_i w_i\,y_i, \qquad w_i = \frac{x_i - \bar x}{D} .$$
+<p>A súlyok ($w_i$) csak a pontosnak tekintett $x_i$-ktől függnek. Az $m$ tehát a független $y_i$ mennyiségekből számolható, és $\partial m/\partial y_i = w_i$. Ha minden $y_i$ hibája $\sigma$, a hibaterjedési törvény szerint</p>
+$$(\Delta m)^2 = \sum_i w_i^2\,\sigma^2 = \frac{\sigma^2}{D^2}\sum_i (x_i - \bar x)^2 = \frac{\sigma^2}{D} .$$
+<p>A tengelymetszethez írjuk fel $b$-t is az $y_i$-kkel: $b = \bar y - m\bar x = \sum_i\left(\frac1n - \bar x\,w_i\right)y_i$. Ebből</p>
+$$\begin{aligned} (\Delta b)^2 &amp;= \sigma^2\sum_i\Bigl(\frac1n - \bar x\,w_i\Bigr)^2 \\ &amp;= \sigma^2\Bigl(\frac1n - \frac{2\bar x}{n}\sum_i w_i + \bar x^2\sum_i w_i^2\Bigr) \\ &amp;= \sigma^2\Bigl(\frac1n + \frac{\bar x^2}{D}\Bigr), \end{aligned}$$
+<p>mert $\sum w_i = 0$ és $\sum w_i^2 = 1/D$.</p>
+
+<h3>Honnan tudjuk a $\sigma$-t?</h3>
+<p>Ha az $y_i$ hibáját előre ismerjük (például a műszer leolvasásából), azt írjuk $\sigma$ helyére. Gyakran azonban nem ismerjük. Ekkor magukból a pontokból becsüljük: a maradékok szórásából. A maradékok négyzetösszegét $n - 2$-vel osztjuk:</p>
+$$s = \sqrt{\frac{\sum r_i^2}{n - 2}} .$$
+<p>Miért $n - 2$? A <a href="../L3/L3-meres-01-adatelemzes-linearizalas.html">szórásnál</a> $n - 1$-gyel osztottunk, mert az eltéréseket az adatokból számolt átlagtól mértük, és ez „egy adatot elhasznált”. Most két mennyiséget ($m$ és $b$) számoltunk az adatokból, és a maradékokra két feltétel teljesül ($\sum r_i = 0$, $\sum x_ir_i = 0$). Két pontra az egyenes pontosan illeszkedik, $S = 0$, és a szóródásról semmit sem tudunk – a képlet ezt $0/0$ alakkal jelzi.</p>
+
+<div class="box law" data-title="A meredekség és a tengelymetszet hibája">
+$$\Delta m = \frac{s}{\sqrt D}, \qquad \Delta b = s\,\sqrt{\frac1n + \frac{\bar x^2}{D}},$$
+$$s = \sqrt{\frac{\sum r_i^2}{n - 2}},$$
+<p>ahol $D = \sum (x_i - \bar x)^2$. Ha az $y_i$ hibája előre ismert, $s$ helyére azt írjuk.</p>
+</div>
+
+<p>Mit olvashatunk ki a képletekből?</p>
+<ul>
+  <li>A $D$ a pontok vízszintes szétszórtságát méri. Ha a mérési tartomány kétszer olyan széles, $D$ négyszeres, és a meredekség hibája a felére csökken. <strong>Széles tartományban mérj!</strong></li>
+  <li>$n$ pontnál $D$ nagyjából $n$-nel arányos, így $\Delta m \sim 1/\sqrt n$ – ugyanaz a négyzetgyökös szabály, mint az átlagnál.</li>
+  <li>A $\Delta b$ akkor kicsi, ha $\bar x \approx 0$: a tengelymetszet az $x = 0$ helyen van, és ha ez messze esik a pontoktól, a hibája nagy. Az egyenes a súlypont körül „billeg” (lásd lent a 7. ábrát), ezért a súlypontban a legpontosabb, és attól távolodva egyre bizonytalanabb.</li>
+</ul>
+
+<div class="box example" data-title="A rugó hibái">
+<p>Folytassuk a rugó példáját! Mekkora a rugóállandó és a terheletlen hossz hibája?</p>
+<p><strong>Megoldás.</strong> A maradékok $l_i - (10{,}07 + 1{,}97F_i)$: $0{,}06$; $-0{,}01$; $-0{,}18$; $0{,}15$; $-0{,}02\unit{cm}$. A négyzetösszeg $0{,}059\unit{cm^2}$ (az 5. ábra $S_{\min}$-je), így</p>
+$$s = \sqrt{\frac{0{,}059}{3}}\unit{cm} = 0{,}140\unit{cm},$$
+$$\Delta m = \frac{0{,}140}{\sqrt{10}}\unit{cm/N} = 0{,}044\unit{cm/N},$$
+$$\Delta b = 0{,}140\cdot\sqrt{\frac15 + \frac{9}{10}}\unit{cm} = 0{,}15\unit{cm}.$$
+<p>A meredekség relatív hibája $0{,}044/1{,}97 = 2{,}3\%$. A $D_\text{rugó} = 1/m$ relatív hibája ugyanennyi (a kitevő $-1$), így $D_\text{rugó} = (50{,}8 \pm 1{,}1)\unit{N/m}$ és $l_0 = (10{,}07 \pm 0{,}15)\unit{cm}$. Ellenőrzés: $s = 0{,}14\unit{cm}$ az egyes hosszmérések tipikus hibája. Ez milliméteres beosztású vonalzóval, a rugó végének leolvasásánál reális.</p>
+</div>
+
+<figure class="fig" id="f-mcfit"><figcaption>7. ábra. Szimulált kísérletek: a valódi összefüggés a vastag szaggatott egyenes, minden pont $\sigma = 0{,}25\unit{s^2}$ szórással téved (a szemléletesség kedvéért ez a valódi ingamérésnél ötször nagyobb). Egy kísérlet pontjait kiemeltük, a vékony kék vonalak 40 különböző kísérlet illesztett egyenesei. A vonalak a pontok súlypontja (függőleges szaggatott vonal) körül billegnek. A szöveg 300 kísérlet meredekségeinek szórását veti össze a $\sigma/\sqrt D$ képlettel. Próbáld ki: a mérési pontokat a tartomány két végére téve kisebb lesz a meredekség hibája.</figcaption></figure>
+<script>
+Fig.make('#f-mcfit', { alt: 'Sok szimulált kísérlet illesztett egyenesei a súlypont körül billegve', x: [-0.16, 1.45], y: [-0.75, 6.15], width: 540, height: 360,
+  params: { n: { min: 3, max: 12, value: 7, step: 1, label: 'n' },
+            a: { choices: ['egyenletesen', 'a két végén'], value: 0, label: '\\text{pontok}' } } }, (f, p) => {
+  const m0 = 4.024, b0 = 0.08, sg = 0.25, n = p.n;
+  const xs = [];
+  for (let i = 0; i < n; i++) {
+    if (p.a === 0) xs.push(0.3 + 0.9 * i / (n - 1)); else xs.push(i < Math.ceil(n / 2) ? 0.3 : 1.2);
+  }
+  const r = Fig.rng(5 + n + 20 * p.a), slopes = [];
+  f.axes({ xrange: [0, 1.36], yrange: [0, 5.85], xticks: 0.2, yticks: 1,
+    xlabel: 'l\\,(\\mathrm{m})', ylabel: 'T^2\\,(\\mathrm{s^2})' });
+  let first = null;
+  for (let k = 0; k < 300; k++) {
+    const ys = xs.map(x => m0 * x + b0 + sg * r.gauss()), F = HT.fit(xs, ys);
+    slopes.push(F.m);
+    if (k === 0) first = ys;
+    if (k < 40) f.clip({ rect: [[0, 0], 1.36, 5.85] }, () => f.line([0, F.b], [1.32, F.m * 1.32 + F.b], { color: 'blue', width: 0.8, opacity: 0.35 }));
+  }
+  const mx = xs.reduce((s, v) => s + v, 0) / n, D = xs.reduce((s, v) => s + (v - mx) ** 2, 0);
+  f.line([0, b0], [1.32, m0 * 1.32 + b0], { color: 'fg', dash: '7 4', width: 2 });
+  f.line([mx, 0], [mx, 4.1], { color: 'muted', dash: '3 3', width: 1 });
+  xs.forEach((x, i) => f.point([x, first[i]], { r: 3, color: 'fg' }));
+  const am = slopes.reduce((s, v) => s + v, 0) / slopes.length;
+  const sd = Math.sqrt(slopes.reduce((s, v) => s + (v - am) ** 2, 0) / (slopes.length - 1));
+  f.text([0.06, 5.1], '\\text{a meredekségek szórása: }' + Fig.hu(sd, 2) + '\\unit{s^2/m}', { anchor: 'e', size: 14, color: 'blue', bg: true });
+  f.text([0.06, 4.45], '\\sigma/\\sqrt{D} = ' + Fig.hu(sg / Math.sqrt(D), 2) + '\\unit{s^2/m}', { anchor: 'e', size: 14, bg: true });
+});
+</script>
+
+<h3>Összevetés a szélső egyenesekkel</h3>
+<p>Az <a href="../L3/L3-meres-01-adatelemzes-linearizalas.html">L3-ban</a> a fonalinga $T^2$–$l$ grafikonjára szélső egyeneseket húztunk, és $\Delta m \approx 0{,}21\unit{s^2/m}$ jött ki. Mit ad ugyanerre a hét pontra a legkisebb négyzetek módszere?</p>
+
+<div class="box example" data-title="Az inga újra: legkisebb négyzetek">
+<p>A mért hosszak $l = 0{,}30$; $0{,}45$; …; $1{,}20\unit{m}$ ($0{,}15\unit{m}$-es lépésekkel), a $T^2$ értékek $1{,}300$; $1{,}850$; $2{,}496$; $3{,}168$; $3{,}648$; $4{,}326$; $4{,}884\unit{s^2}$. Határozzuk meg $g$-t és a golyó sugarát a hibájukkal! (A fonál hosszát a golyó tetejéig mérték, ezért $T^2 = \tfrac{4\pi^2}{g}(l + r)$, lásd a <a href="../L3/L3-meres-01-adatelemzes-linearizalas.html">mérési adatok kiértékeléséről szóló leckét</a>.)</p>
+<p><strong>Megoldás.</strong> $\bar l = 0{,}75\unit{m}$, $D = 2\,(0{,}45^2 + 0{,}30^2 + 0{,}15^2)\unit{m^2} = 0{,}63\unit{m^2}$, $\bar Y = 3{,}096\unit{s^2}$, és $\sum(l_i - \bar l)(Y_i - \bar Y) = 2{,}529\unit{m\,s^2}$. Így</p>
+$$m = \frac{2{,}529}{0{,}63}\unit{s^2/m} = 4{,}014\unit{s^2/m},$$
+$$b = 3{,}096 - 4{,}014\cdot 0{,}75 = 0{,}086\unit{s^2}.$$
+<p>A maradékok négyzetösszege $0{,}01064\unit{s^4}$, ebből</p>
+$$s = \sqrt{\frac{0{,}01064}{5}}\unit{s^2} = 0{,}046\unit{s^2},$$
+$$\Delta m = \frac{0{,}046}{\sqrt{0{,}63}}\unit{s^2/m} = 0{,}058\unit{s^2/m}.$$
+<p>A $g = 4\pi^2/m = 9{,}835\unit{m/s^2}$ relatív hibája a meredekségével egyezik ($1{,}45\%$), tehát</p>
+$$g = (9{,}84 \pm 0{,}14)\unit{m/s^2}.$$
+<p>A tengelymetszet hibája $\Delta b = 0{,}046\cdot\sqrt{1/7 + 0{,}75^2/0{,}63}\unit{s^2} = 0{,}047\unit{s^2}$. A golyó sugara $r = b/m = 2{,}1\unit{cm}$. A hibáját szinte csak $b$ adja (relatív hibája $55\%$, a meredekségé csak $1{,}5\%$), így $r = (2{,}1 \pm 1{,}2)\unit{cm}$.</p>
+</div>
+
+<figure class="fig" id="f-savok"><figcaption>8. ábra. Az inga mérési pontjai az L3-ban becsült hibasávokkal. Kék: a legkisebb négyzetek egyenese; piros és narancs szaggatott: a legmeredekebb és a leglaposabb egyenes, amely még minden hibasávon átmegy. A szélső egyenesekből kb. négyszer akkora meredekséghiba adódik, mint a legkisebb négyzetekből.</figcaption></figure>
+<script>
+Fig.make('#f-savok', { alt: 'Az inga mérési pontjai hibasávokkal, a legkisebb négyzetes és a két szélső egyenes', x: [-0.16, 1.45], y: [-0.75, 6.15], width: 540, height: 380 }, f => {
+  const pts = HT.l.map((l, i) => { const T = HT.t10[i] / 10; return [l, T * T, 2 * T * 0.03]; });
+  const F = HT.fit(pts.map(q => q[0]), pts.map(q => q[1]));
+  f.axes({ xrange: [0, 1.36], yrange: [0, 5.85], xticks: 0.2, yticks: 1,
+    xlabel: 'l\\,(\\mathrm{m})', ylabel: 'T^2\\,(\\mathrm{s^2})' });
+  const ok = [];
+  for (let s = F.m - 1.5; s <= F.m + 1.5; s += 0.0005) {
+    const lo = Math.max(...pts.map(([x, y, d]) => y - d - s * x)), hi = Math.min(...pts.map(([x, y, d]) => y + d - s * x));
+    if (lo <= hi) ok.push([s, (lo + hi) / 2]);
+  }
+  const [s1, c1] = ok[ok.length - 1], [s0, c0] = ok[0];
+  f.line([0, c1], [1.3, s1 * 1.3 + c1], { color: 'red', dash: '7 4', width: 1.7 });
+  f.line([0, c0], [1.3, s0 * 1.3 + c0], { color: 'orange', dash: '7 4', width: 1.7 });
+  f.line([0, F.b], [1.3, F.m * 1.3 + F.b], { color: 'blue', width: 2 });
+  for (const [x, y, d] of pts) { HT.bar(f, x, y, d, 0.015, { width: 1.4 }); f.point([x, y], { r: 3, color: 'fg' }); }
+  f.text([0.04, 5.2], '\\text{legkisebb négyzetek: }\\Delta m = ' + Fig.hu(F.dm, 3) + '\\unit{s^2/m}', { anchor: 'e', size: 14, color: 'blue', bg: true });
+  f.text([0.04, 4.6], '\\text{szélső egyenesek: }\\Delta m = ' + Fig.hu((s1 - s0) / 2, 2) + '\\unit{s^2/m}', { anchor: 'e', size: 14, color: 'red', bg: true });
+});
+</script>
+
+<p>A két módszer ugyanazt a legjobb egyenest adja (az L3-ban szemmel $4{,}01\unit{s^2/m}$-t olvastunk le), de a hiba kb. négyszeres különbséggel jön ki. Ennek két oka van.</p>
+<ul>
+  <li>Az L3-ban a hibasávokat óvatosan, egy mérés „szinte biztos” határaként vettük fel ($\Delta(T^2) \approx 0{,}07$–$0{,}13\unit{s^2}$). A pontok tényleges szóródása ennél jóval kisebb: $s = 0{,}046\unit{s^2}$. Ha a hibasávok átlagát, $0{,}10\unit{s^2}$-et írnánk $\sigma$ helyére, $\Delta m = 0{,}13\unit{s^2/m}$ jönne ki.</li>
+  <li>A szélső egyenesek a <em>legrosszabb</em> esetet keresik: az egyik szélső pontot a sávja aljára, a másikat a tetejére tolják. Ez a maximális hibabecslés grafikus megfelelője. A legkisebb négyzetek módszere a statisztikus becslést adja: egy szórásnyi hibát.</li>
+</ul>
+<p>Mindkét eljárás elfogadott. Kézi grafikonnál a szélső egyenes gyors és szemléletes, számítógépes kiértékelésnél a legkisebb négyzetek a szabvány. A jegyzőkönyvben itt is írd le, melyiket használtad.</p>
+
+<div class="box method" data-title="Egyenesillesztés legkisebb négyzetekkel lépésenként">
+<ol>
+  <li><strong>Linearizálj</strong>: írd az összefüggést $Y = mX + b$ alakba. A hibás mennyiség lehetőleg a függőleges tengelyre kerüljön.</li>
+  <li>Számold ki $\bar X$-et, $\bar Y$-t, a $D = \sum(X_i - \bar X)^2$ és a $\sum(X_i - \bar X)(Y_i - \bar Y)$ összeget. Ebből $m$ és $b = \bar Y - m\bar X$.</li>
+  <li>Számold ki a maradékokat, és <strong>ábrázold őket</strong> (lásd a következő szakaszt). Ha rendszerességet mutatnak, állj meg: a modell rossz, a hibaképletek értelmetlenek.</li>
+  <li>$s = \sqrt{\sum r_i^2/(n-2)}$; vesd össze a mérések várt hibájával. $\Delta m = s/\sqrt D$, $\Delta b = s\sqrt{1/n + \bar X^2/D}$.</li>
+  <li>A keresett fizikai mennyiségeket és hibáikat a hibaterjedési törvénnyel kapod meg $m$-ből és $b$-ből.</li>
+</ol>
+</div>
+
+<div class="box note">
+<p>A fenti képletek akkor helyesek, ha minden pont hibája ugyanakkora. Ha a pontok hibája nagyon különböző (például logaritmálás után), a pontosabb pontoknak nagyobb súlyt kellene adni. Ez a <em>súlyozott illesztés</em>, amelyet a <a href="../L5/L5-meres-01-bizonytalansag-elemzes.html">mérési bizonytalanságról szóló L5-ös leckében</a> tanulunk. Ha az $x_i$-k is pontatlanok, a legegyszerűbb, ha a pontosabban mért mennyiséget tesszük a vízszintes tengelyre.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Reziduumgrafikon: rendszeres eltérés felismerése</h2>
+<p>A legkisebb négyzetek módszere <em>bármilyen</em> ponthalmazra illeszt egy egyenest, és a hibáját is kiszámolja – akkor is, ha a pontok egyáltalán nem egyenesen vannak. Ezért mindig meg kell nézni, hogy az egyenes valóban jó modell-e. Erre a legjobb eszköz a <strong>reziduumgrafikon</strong>: az $r_i$ maradékokat ábrázoljuk az $x_i$ függvényében. A 9. és a 10. ábrán háromféle eset látható.</p>
+
+<figure class="fig" id="f-rez-adat"><figcaption>9. ábra. A fonalinga mérési pontjai és az illesztett egyenes háromféle esetben: helyes linearizálás ($T^2$–$l$), rossz linearizálás ($T$–$l$), illetve a helyes ábrázolás egy elírt adattal (az $l = 1{,}05\unit{m}$-es pontnál $20{,}8\unit{s}$ helyett $19{,}8\unit{s}$-ot jegyeztek fel).</figcaption></figure>
+<script>
+Fig.make('#f-rez-adat', { alt: 'Mérési pontok és az illesztett egyenes három esetben', x: [-0.16, 1.45], y: [-0.75, 6.15], width: 540, height: 330, share: 'rez',
+  params: { v: { choices: ['T² – l', 'T – l', 'elírt adat'], value: 0, label: '\\text{eset}' } } }, (f, p) => {
+  const t = HT.t10.slice(); if (p.v === 2) t[5] = 19.8;
+  const k = p.v === 1 ? 2 : 1;                      // ábra-egység = adat · k
+  const Y = t.map(v => p.v === 1 ? v / 10 : (v / 10) ** 2), F = HT.fit(HT.l, Y);
+  f.axes({ xrange: [0, 1.36], yrange: [0, 5.85], xticks: 0.2, yticks: p.v === 1 ? 0.5 : 1, yscale: 1 / k,
+    xlabel: 'l\\,(\\mathrm{m})', ylabel: p.v === 1 ? 'T\\,(\\mathrm{s})' : 'T^2\\,(\\mathrm{s^2})' });
+  f.line([0, F.b * k], [1.3, (F.m * 1.3 + F.b) * k], { color: 'blue', width: 2 });
+  HT.l.forEach((l, i) => f.point([l, Y[i] * k], { r: 3.5, color: p.v === 2 && i === 5 ? 'red' : 'fg' }));
+  f.text([0.04, 5.2], 'm = ' + Fig.hu(F.m, 3) + (p.v === 1 ? '\\unit{s/m}' : '\\unit{s^2/m}'), { anchor: 'e', size: 14, color: 'blue', bg: true });
+});
+</script>
+
+<figure class="fig" id="f-rez"><figcaption>10. ábra. A 9. ábra illesztésének maradékai (reziduumai) az $l$ függvényében; a szürke sáv a $\pm s$ tartomány. Jó modellnél a maradékok véletlenszerűen, előjelet váltogatva szórnak a nulla körül. Rossz linearizálásnál ív alakú mintázatot mutatnak. Elírt adatnál egy pont messze kilóg, és a többit is elhúzza. Figyelem: a függőleges skála esetenként más!</figcaption></figure>
+<script>
+Fig.make('#f-rez', { alt: 'Az illesztés maradékai a hossz függvényében', x: [-0.16, 1.45], y: [-1.55, 1.75], width: 540, height: 230, share: 'rez' }, (f, p) => {
+  const t = HT.t10.slice(); if (p.v === 2) t[5] = 19.8;
+  const Y = t.map(v => p.v === 1 ? v / 10 : (v / 10) ** 2), F = HT.fit(HT.l, Y);
+  const u = p.v === 2 ? 0.25 : 0.05;               // 1 ábra-egység = u
+  f.rect([0, -F.s / u], 1.32, 2 * F.s / u, { fill: 'gray', fillOpacity: 0.18, color: 'none' });
+  f.axes({ xrange: [0, 1.36], yrange: [-1.35, 1.45], xticks: 0.2, yticks: u, yscale: u, xtickLabels: 'bottom',
+    xlabel: 'l\\,(\\mathrm{m})', ylabel: p.v === 1 ? 'r\\,(\\mathrm{s})' : 'r\\,(\\mathrm{s^2})' });
+  HT.l.forEach((l, i) => {
+    const y = F.r[i] / u;
+    f.line([l, 0], [l, y], { color: 'red', width: 2 });
+    f.point([l, y], { r: 3.5, color: p.v === 2 && i === 5 ? 'red' : 'fg' });
+  });
+  f.text([1.33, 1.42], 's = ' + Fig.hu(F.s, 3) + (p.v === 1 ? '\\unit{s}' : '\\unit{s^2}'), { anchor: 'sw', size: 14, bg: true });
+});
+</script>
+
+<p>Mit kell keresni a reziduumgrafikonon?</p>
+<ul>
+  <li><strong>Véletlen szórás, váltakozó előjel</strong>: a modell rendben van. A $T^2$–$l$ esetben a hét maradék előjele $+ - + + - + -$.</li>
+  <li><strong>Ív, hosszú azonos előjelű sorozatok</strong>: a modell rossz, az összefüggés nem lineáris. A $T$–$l$ esetben a két szélén negatív, középen pozitív a maradék: a $T = 2\pi\sqrt{l/g}$ gyökfüggvény lefelé görbül, a húrja alatta halad. Magán a 9. ábrán ez alig látszik – a pontok „szinte egyenesen” vannak. A reziduumgrafikon a görbületet felnagyítja.</li>
+  <li><strong>Egy kilógó pont</strong>: durva hiba (elírás, elszámolt lengésszám). A $-0{,}26\unit{s^2}$-es maradék a vele együtt számolt $s = 0{,}146\unit{s^2}$-nek csak kb. $1{,}8$-szerese, mert a kiugró pont maga is megnövelte $s$-et. A többi hat pontból számolt $s = 0{,}049\unit{s^2}$-hez képest viszont több mint ötszörös. Az elírt adat a meredekséget is elrontotta: $3{,}82\unit{s^2/m}$, ebből $g = 10{,}3\unit{m/s^2}$.</li>
+  <li><strong>Az $s$ nagysága</strong>: vesd össze a mérések várt hibájával. Ha $s$ sokkal nagyobb, a modell rossz, vagy a hibát alábecsülted. Ha sokkal kisebb, a hibát túlbecsülted (mint az inga hibasávjainál).</li>
+  <li><strong>A maradékok nagysága szisztematikusan nő</strong> az $x$-szel: a pontok hibája nem egyforma (például állandó a relatív hiba). Ilyenkor súlyozott illesztés kellene.</li>
+</ul>
+
+<div class="box warn">
+<p><strong>A kis $\Delta m$ nem bizonyítja, hogy jó a modell.</strong> A $T$–$l$ illesztés maradékainak szórása ($0{,}043\unit{s}$) a $T$-nek csak $2$–$4\%$-a, és a meredekség hibája is kicsi. Mégis értelmetlen: a pontokat egy olyan egyenessel írtuk le, amely nem a fizikai törvény. A hibaképletek csak akkor érvényesek, ha a maradékok tisztán véletlenek. Ezért az illesztés első lépése mindig a reziduumgrafikon megtekintése, csak utána következik a hibaszámítás.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Valódi adatsor kiértékelése</h2>
+<p>Végül egy teljes kiértékelést mutatunk be lépésről lépésre, ahogyan egy versenyen vagy laborban kell.</p>
+
+<div class="box example" data-title="Kondenzátor kisülése">
+<p>Egy kondenzátort $9\unit{V}$-ra töltünk, majd egy $R = 100\unit{k\Omega}$ ($\pm 1\%$) ellenálláson át kisütjük, és digitális voltmérőről 10 másodpercenként leolvassuk a feszültségét. A voltmérő belső ellenállása olyan nagy, hogy hatása elhanyagolható. Határozzuk meg a kondenzátor kapacitását a hibájával!</p>
+<table class="compact">
+<tr><th>$t$ (s)</th><th>$U$ (V)</th><th>$\ln(U/\mathrm{V})$</th><th>maradék ($10^{-3}$)</th></tr>
+<tr><td>$0$</td><td>$9{,}03$</td><td>$2{,}201$</td><td>$4{,}8$</td></tr>
+<tr><td>$10$</td><td>$7{,}25$</td><td>$1{,}981$</td><td>$-2{,}5$</td></tr>
+<tr><td>$20$</td><td>$5{,}86$</td><td>$1{,}768$</td><td>$-3{,}2$</td></tr>
+<tr><td>$30$</td><td>$4{,}76$</td><td>$1{,}560$</td><td>$1{,}1$</td></tr>
+<tr><td>$40$</td><td>$3{,}86$</td><td>$1{,}351$</td><td>$3{,}8$</td></tr>
+<tr><td>$50$</td><td>$3{,}09$</td><td>$1{,}128$</td><td>$-6{,}5$</td></tr>
+<tr><td>$60$</td><td>$2{,}52$</td><td>$0{,}924$</td><td>$1{,}7$</td></tr>
+<tr><td>$70$</td><td>$2{,}02$</td><td>$0{,}703$</td><td>$-7{,}2$</td></tr>
+<tr><td>$80$</td><td>$1{,}66$</td><td>$0{,}507$</td><td>$8{,}7$</td></tr>
+<tr><td>$90$</td><td>$1{,}33$</td><td>$0{,}285$</td><td>$-0{,}7$</td></tr>
+</table>
+<p><strong>1. Modell és linearizálás.</strong> A <a href="../L3/L3-elek-02-kondenzatorok-rc-kor.html">kisülő kondenzátor</a> feszültsége $U = U_0\,\e^{-t/\tau}$, ahol $\tau = RC$. Logaritmálva $\ln U = \ln U_0 - t/\tau$: a $\ln U$–$t$ grafikon egyenes, meredeksége $m = -1/\tau$ (fél-log ábrázolás).</p>
+<p><strong>2. Illesztés.</strong> $\bar t = 45\unit{s}$, $D = 8250\unit{s^2}$, $\overline{\ln U} = 1{,}2408$, $\sum (t_i - \bar t)(\ln U_i - \overline{\ln U}) = -175{,}07\unit{s}$. Ebből</p>
+$$m = -\frac{175{,}07}{8250}\unit{\frac1s} = -0{,}021220\unit{\frac1s},$$
+$$b = 1{,}2408 + 0{,}021220\cdot 45 = 2{,}1957 .$$
+<p><strong>3. Maradékok.</strong> A táblázat utolsó oszlopa (és a 12. ábra). Az előjelek $+ - - + + - + - + -$: nincs hosszú azonos előjelű sorozat, és nincs kilógó pont. A kisülés valóban exponenciális. A maradékok négyzetösszege $2{,}29\cdot 10^{-4}$, tehát</p>
+$$s = \sqrt{\frac{2{,}29\cdot 10^{-4}}{8}} = 5{,}4\cdot 10^{-3} .$$
+<p>Ez összhangban van a várt hibával. A voltmérő utolsó jegye $0{,}01\unit{V}$, és $\Delta(\ln U) = \Delta U/U$ (a logaritmus deriváltja $1/U$), ami $0{,}001$-től ($9\unit{V}$-nál) $0{,}0075$-ig ($1{,}3\unit{V}$-nál) nő.</p>
+<p><strong>4. A meredekség hibája és az időállandó.</strong></p>
+$$\Delta m = \frac{5{,}4\cdot 10^{-3}}{\sqrt{8250}}\unit{\frac1s} = 5{,}9\cdot 10^{-5}\unit{\frac1s},$$
+$$\tau = -\frac1m = 47{,}12\unit{s},$$
+$$\Delta\tau = \frac{\Delta m}{m^2} = 0{,}13\unit{s}.$$
+<p>(A $\tau = -1/m$ függvény deriváltja $1/m^2$, vagy ugyanaz relatív hibával: a kitevő $-1$, ezért $\Delta\tau/\tau = \Delta m/\abs{m} = 0{,}28\%$.)</p>
+<p><strong>5. A kapacitás.</strong> $C = \tau/R = 47{,}12\unit{s}/10^5\unit{\Omega} = 471{,}2\unit{\mu F}$. A relatív hibák négyzetesen adódnak össze:</p>
+$$\frac{\Delta C}{C} = \sqrt{0{,}28^2 + 1^2}\,\% = 1{,}04\%,$$
+$$C = (471 \pm 5)\unit{\mu F}.$$
+<p><strong>6. Értékelés.</strong> A hiba szinte egészen az ellenállás gyári tűréséből jön. A feszültségmérésből adódó hiba ennek csak kb. negyede. Ha pontosabb $C$ kell, az $R$-t kell pontosabban megmérni (például hídkapcsolással), a kisülést nem kell újramérni. Megjegyzés: a $\ln U$ hibája a mérés végén hétszer nagyobb, mint az elején, a súlyozatlan illesztés tehát nem a legjobb. A meredekség így is helyes értéket ad (nem tér el rendszeresen), csak a hibája lehetne kisebb.</p>
+</div>
+
+<figure class="fig" id="f-rc"><figcaption>11. ábra. A kisülő kondenzátor feszültségének logaritmusa az idő függvényében (fél-log ábrázolás), a legkisebb négyzetek egyenesével. A hibasávok ($\Delta U/U$, $\Delta U = 0{,}01\unit{V}$) tízszeresre nagyítva látszanak: a mérés végén a logaritmált adatok pontatlanabbak.</figcaption></figure>
+<script>
+Fig.make('#f-rc', { alt: 'A feszültség logaritmusa az idő függvényében, illesztett egyenessel és hibasávokkal', x: [-11, 110], y: [-0.33, 2.62], width: 540, height: 320 }, f => {
+  const t = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90], U = [9.03, 7.25, 5.86, 4.76, 3.86, 3.09, 2.52, 2.02, 1.66, 1.33];
+  const Y = U.map(Math.log), F = HT.fit(t, Y);
+  f.axes({ xrange: [0, 97], yrange: [0, 2.45], xticks: 20, yticks: 0.5,
+    xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: '\\ln(U/\\mathrm{V})' });
+  f.line([0, F.b], [95, F.m * 95 + F.b], { color: 'blue', width: 2 });
+  t.forEach((x, i) => { HT.bar(f, x, Y[i], 10 * 0.01 / U[i], 1.2, { width: 1.4, color: 'red' }); f.point([x, Y[i]], { r: 3, color: 'fg' }); });
+  f.text([96, 2.2], '\\tau = ' + Fig.hu(-1 / F.m, 2) + '\\unit{s}', { anchor: 'sw', size: 15, color: 'blue', bg: true });
+});
+</script>
+
+<figure class="fig" id="f-rc-rez"><figcaption>12. ábra. A 11. ábra illesztésének maradékai az idő függvényében ($10^{-3}$ egységben). A szürke sáv a leolvasás várt hibája, $\pm\Delta U/U$ ($\Delta U = 0{,}01\unit{V}$): az idővel egyre szélesebb, mert a feszültség csökken. A maradékok előjele szabálytalanul váltakozik, a nagyságuk pedig nagyjából a sávval együtt nő – ez a jele, hogy súlyozott illesztés volna a legjobb.</figcaption></figure>
+<script>
+Fig.make('#f-rc-rez', { alt: 'A kondenzátor-kisülés illesztésének maradékai az időben szélesedő hibasávval', x: [-11, 110], y: [-13.5, 14.5], width: 540, height: 260 }, f => {
+  const t = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90], U = [9.03, 7.25, 5.86, 4.76, 3.86, 3.09, 2.52, 2.02, 1.66, 1.33];
+  const F = HT.fit(t, U.map(Math.log)), e = U.map(u => 1000 * 0.01 / u);
+  f.polygon(t.map((x, i) => [x, e[i]]).concat(t.map((x, i) => [x, -e[i]]).reverse()), { fill: 'gray', fillOpacity: 0.2, color: 'none' });
+  f.axes({ xrange: [0, 97], yrange: [-11.5, 12.6], xticks: 20, yticks: 5, xtickLabels: 'bottom',
+    xlabel: 't\\,(\\mathrm{s})', xlabelAt: 'end', ylabel: 'r\\,(10^{-3})' });
+  t.forEach((x, i) => {
+    const y = 1000 * F.r[i];
+    f.line([x, 0], [x, y], { color: 'red', width: 2 });
+    f.point([x, y], { r: 3.5, color: 'fg' });
+  });
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Független hibák</strong> négyzetesen adódnak össze, mert a vegyes tag átlaga nulla: $\sigma = \sqrt{\sigma_1^2 + \sigma_2^2}$. Teljesen azonos irányú (korrelált) hibák egyszerűen összeadódnak, ellentétesek kioltják egymást.</li>
+  <li><strong>Általános hibaterjedés:</strong> $(\Delta f)^2 = \sum_i\bigl(\partial f/\partial x_i\cdot\Delta x_i\bigr)^2$ független, közvetlenül mért $x_i$-kre. Maximális becslés: $\sum\abs{\partial f/\partial x_i}\,\Delta x_i$. Hatványszorzatnál a relatív hibák a kitevőkkel szorozva adódnak össze négyzetesen.</li>
+  <li><strong>Maximális vagy statisztikus:</strong> sok egyforma tagnál $N\delta$ kontra $\sqrt N\,\delta$; egy domináns tagnál a kettő közel egyenlő. Mondd meg, melyiket használod.</li>
+  <li><strong>Korreláció:</strong> ugyanazt a mennyiséget ne kezeld két független változóként (a $T^2$ relatív hibája $2\,\Delta T/T$). A közös kalibrációs hiba arányban, a közös nullponthiba különbségben kiesik.</li>
+  <li><strong>Hibakönyvelés:</strong> a legnagyobb hozzájárulást kell javítani. Még jobb olyan elrendezés, amely érzéketlen a rosszul mért mennyiségre ($\partial f/\partial x = 0$, például a fizikai inga minimumánál).</li>
+  <li><strong>Legkisebb négyzetek:</strong> $S = \sum(y_i - mx_i - b)^2$ minimuma; a normálegyenletekből $m = \sum(x_i - \bar x)(y_i - \bar y)/D$, $b = \bar y - m\bar x$, ahol $D = \sum(x_i - \bar x)^2$. Az egyenes átmegy a súlyponton.</li>
+  <li><strong>Hibák:</strong> $\Delta m = s/\sqrt D$, $\Delta b = s\sqrt{1/n + \bar x^2/D}$, $s = \sqrt{\sum r_i^2/(n-2)}$. Széles $x$-tartomány és sok pont csökkenti a hibát. A szélső egyenesek a maximális becslés grafikus megfelelői, nagyobb hibát adnak.</li>
+  <li><strong>Reziduumgrafikon:</strong> véletlen, előjelet váltó maradékok – jó modell; ív – rossz modell; egy kilógó pont – durva hiba. A hibaszámítás csak jó modellnél érvényes.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Asztal két részletben">
+  <p>Egy asztal hosszát két részletben mérjük: $a = (100{,}0 \pm 0{,}3)\unit{cm}$ és $b = (64{,}0 \pm 0{,}4)\unit{cm}$; a két leolvasás hibája független. Mekkora az asztal hosszának a) statisztikus, b) maximális hibája?</p>
+  <div class="check" data-answer="0.5" data-tol="2%" data-unit="\mathrm{cm}" data-label="a)\ \Delta L ="></div>
+  <div class="check" data-answer="0.7" data-tol="2%" data-unit="\mathrm{cm}" data-label="b)\ \Delta L_{\max} ="></div>
+  <details class="hint"><p>Összegnél az abszolút hibák adódnak össze – statisztikusan négyzetesen, maximálisan egyszerűen.</p></details>
+  <details class="solution">
+  <p>$L = 164{,}0\unit{cm}$. a) $\Delta L = \sqrt{0{,}3^2 + 0{,}4^2}\unit{cm} = 0{,}5\unit{cm}$. b) $\Delta L_{\max} = 0{,}3 + 0{,}4 = 0{,}7\unit{cm}$.</p>
+  <p><em>Mire figyeljünk?</em> Ha ugyanazzal a melegben megnyúlt mérőszalaggal mérünk, annak hibája mindkét részletben azonos irányú – az ilyen rendszeres hiba nem négyzetesen, hanem egyszerűen adódik össze, és a teljes hosszra vetítve számolandó.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="1" data-title="Mozgási energia">
+  <p>Egy kocsi tömegét $1\%$-os, sebességét $2\%$-os (statisztikus) relatív hibával mérjük. Hány százalék a mozgási energia relatív hibája? Melyik mérést érdemes pontosítani?</p>
+  <div class="check" data-answer="4.12" data-tol="2%" data-unit="\%" data-label="\Delta E_\text{m}/E_\text{m} ="></div>
+  <details class="hint"><p>$E_\text{m} = \tfrac12 mv^2$ hatványszorzat: a $v$ kitevője $2$, ez a szorzó a relatív hibája előtt.</p></details>
+  <details class="solution">
+  $$\frac{\Delta E_\text{m}}{E_\text{m}} = \sqrt{1^2 + (2\cdot 2)^2}\,\% = 4{,}1\%.$$
+  <p>A maximális becslés $1\% + 4\% = 5\%$ volna. A sebesség járuléka ($4\%$) messze nagyobb a tömegénél, ezért a sebességmérést kell javítani: ha a tömeget hibátlanul mérnénk, a hiba is csak $4{,}1\%$-ról $4\%$-ra csökkenne. <em>Miért jó ez az ötlet?</em> A négyzetes összegzésben a kis tagok szinte elvesznek – mindig a legnagyobb tagra figyelj.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Törésmutató">
+  <p>Egy fénysugár a levegőből üvegbe lép. A beesési szöget $\alpha = (50{,}0 \pm 0{,}5)^\circ$-nak, a törési szöget $\beta = (30{,}0 \pm 0{,}5)^\circ$-nak mérjük (független hibákkal). Mekkora az üveg törésmutatója és annak (statisztikus) hibája?</p>
+  <div class="check" data-answer="1.532" data-tol="0.3%" data-label="a)\ n ="></div>
+  <div class="check" data-answer="0.0257" data-tol="4%" data-label="b)\ \Delta n ="></div>
+  <details class="hint"><p>$n = \sin\alpha/\sin\beta$. A relatív hiba hozzájárulásai $\dfrac{\cos\alpha}{\sin\alpha}\Delta\alpha$ és $\dfrac{\cos\beta}{\sin\beta}\Delta\beta$. A szöghibát radiánba kell átváltani!</p></details>
+  <details class="solution">
+  <p>a) $n = \sin 50^\circ/\sin 30^\circ = 0{,}7660/0{,}5 = 1{,}532$.</p>
+  <p>b) $\ln n = \ln\sin\alpha - \ln\sin\beta$, így a relatív érzékenységek $\operatorname{ctg}\alpha = \cos\alpha/\sin\alpha$ és $-\operatorname{ctg}\beta$. A szöghiba radiánban $\Delta\alpha = \Delta\beta = 0{,}5\cdot\pi/180 = 0{,}00873$.</p>
+  $$\begin{aligned} \frac{\Delta n}{n} &amp;= \Delta\alpha\,\sqrt{\operatorname{ctg}^2\alpha + \operatorname{ctg}^2\beta} \\ &amp;= 0{,}00873\cdot\sqrt{0{,}839^2 + 1{,}732^2} \\ &amp;= 0{,}00873\cdot 1{,}925 = 1{,}68\%, \end{aligned}$$
+  <p>$\Delta n = 1{,}532\cdot 0{,}0168 = 0{,}026$. Tehát $n = 1{,}53 \pm 0{,}03$. <em>Mire figyeljünk?</em> Ha a fokban mért $0{,}5$-öt írnánk be, ötvenhétszer nagyobb hibát kapnánk. A kisebb szög ($\beta$) a nagyobb hibaforrás, mert ott a $\operatorname{ctg}$ nagyobb: kis szögnél a szinusz relatív változása nagy.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Arány ugyanazzal a műszerrel">
+  <p>Egy feszültségosztó két ellenállásán ugyanazzal a digitális voltmérővel mérjük a feszültséget: $U_1 = 4{,}00\unit{V}$, $U_2 = 6{,}00\unit{V}$. A műszer gyári kalibrációja $\pm 2\%$-os: ismeretlen, de minden mért értéket ugyanazzal a tényezővel torzít. A leolvasási hiba elhanyagolható. Mekkora az $U_2/U_1$ arány relatív hibája a kalibráció miatt?</p>
+  <ul class="mc">
+    <li data-why="Ez a maximális becslés két független hibára. A két hiba itt nem független: azonos irányú és azonos arányú.">$4\%$</li>
+    <li data-why="A négyzetes összegzés csak független hibákra érvényes; itt a két hiba teljesen korrelált.">$2{,}8\%$</li>
+    <li data-why="A $2\%$ az egyes feszültségek hibája. Az arányban a közös szorzó kiesik.">$2\%$</li>
+    <li data-correct>gyakorlatilag nulla</li>
+  </ul>
+  <details class="hint"><p>Ha a műszer mindent $(1 + \varepsilon)$-szor akkorának mutat, mennyi lesz a mutatott értékek hányadosa?</p></details>
+  <details class="solution">
+  <p>A mutatott értékek $U_1(1 + \varepsilon)$ és $U_2(1 + \varepsilon)$, hányadosuk $U_2/U_1$ – a közös tényező kiesik. A két hiba teljesen korrelált, a hibaterjedési törvény független változókra vonatkozó alakja itt nem használható. Az összegük, $U_1 + U_2 = 10{,}00\unit{V}$, viszont teljes $2\%$-os ($0{,}2\unit{V}$) hibájú: ott a korrelált hibák egyszerűen összeadódnak. <em>Miért jó ez az ötlet?</em> Ezért mérünk szívesen arányokat: a hídkapcsolások, a kompenzációs módszerek mind ezt használják ki.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="3" data-title="Szabadesés fénykapukkal">
+  <p>Egy ejtett test sebességét az idő függvényében mérjük. A pillanatnyi sebességet két egymáshoz közeli fénykapu méri (a közük és az áthaladás ideje alapján), az órát pedig a test indulása után indítjuk, ezért $t = 0$-ban a test már mozog:</p>
+  <table class="compact">
+  <tr><th>$t$ (s)</th><td>$0{,}10$</td><td>$0{,}20$</td><td>$0{,}30$</td><td>$0{,}40$</td><td>$0{,}50$</td></tr>
+  <tr><th>$v$ (m/s)</th><td>$1{,}48$</td><td>$2{,}45$</td><td>$3{,}43$</td><td>$4{,}42$</td><td>$5{,}38$</td></tr>
+  </table>
+  <p>Illessz egyenest a legkisebb négyzetek módszerével! Add meg a) a gyorsulást, b) a sebességet $t = 0$-ban, c) a gyorsulás hibáját!</p>
+  <div class="check" data-answer="9.77" data-tol="0.3%" data-unit="\mathrm{m/s^2}" data-label="a)\ g ="></div>
+  <div class="check" data-answer="0.501" data-tol="0.01" data-unit="\mathrm{m/s}" data-label="b)\ v_0 ="></div>
+  <div class="check" data-answer="0.025" data-tol="8%" data-unit="\mathrm{m/s^2}" data-label="c)\ \Delta g ="></div>
+  <details class="hint"><p>$\bar t = 0{,}3\unit{s}$, $\bar v = 3{,}432\unit{m/s}$, $D = 0{,}1\unit{s^2}$. A maradékokból $s = \sqrt{\sum r_i^2/3}$.</p></details>
+  <details class="solution">
+  <p>a) Az eltérések: $t_i - \bar t = -0{,}2;\ -0{,}1;\ 0;\ 0{,}1;\ 0{,}2$, $v_i - \bar v = -1{,}952;\ -0{,}982;\ -0{,}002;\ 0{,}988;\ 1{,}948$. A szorzatok összege $0{,}3904 + 0{,}0982 + 0 + 0{,}0988 + 0{,}3896 = 0{,}977\unit{m}$, így</p>
+  $$g = m = \frac{0{,}977}{0{,}1}\unit{m/s^2} = 9{,}77\unit{m/s^2}.$$
+  <p>b) $v_0 = b = 3{,}432 - 9{,}77\cdot 0{,}3 = 0{,}501\unit{m/s}$.</p>
+  <p>c) A maradékok ($10^{-3}\unit{m/s}$-ban): $2$; $-5$; $-2$; $11$; $-6$. A négyzetösszeg $1{,}9\cdot 10^{-4}\unit{m^2/s^2}$, így $s = \sqrt{1{,}9\cdot 10^{-4}/3} = 0{,}0080\unit{m/s}$, és</p>
+  $$\Delta g = \frac{0{,}0080}{\sqrt{0{,}1}}\unit{m/s^2} = 0{,}025\unit{m/s^2}.$$
+  <p>Az eredmény $g = (9{,}77 \pm 0{,}03)\unit{m/s^2}$. Ez kb. másfél szórásnyira van a $9{,}81\unit{m/s^2}$-től: a légellenállás vagy a fénykapuk távolságának rendszeres hibája okozhatja. <em>Mire figyeljünk?</em> A statisztikus hiba a rendszeres hibát nem tartalmazza.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="3" data-title="Origón átmenő egyenes">
+  <p>Ha az elmélet szerint az egyenes biztosan átmegy az origón ($y = mx$), csak egy paramétert illesztünk.</p>
+  <p>a) Vezesd le, hogy $S(m) = \sum (y_i - mx_i)^2$ minimuma $m = \sum x_iy_i/\sum x_i^2$-nél van, és hogy azonos $\sigma$ hibájú $y_i$-kre $\Delta m = \sigma/\sqrt{\sum x_i^2}$!</p>
+  <p>b) Egy ellenálláson átfolyó áram és a rajta eső feszültség: $I = 10, 20, 30, 40, 50\unit{mA}$; $U = 1{,}02$; $1{,}98$; $3{,}05$; $3{,}96$; $5{,}03\unit{V}$. Mekkora az ellenállás és a hibája? (Most $s^2 = \sum r_i^2/(n-1)$, mert egy paramétert illesztettünk.)</p>
+  <div class="check" data-answer="100.2" data-tol="0.15%" data-unit="\Omega" data-label="b)\ R ="></div>
+  <div class="check" data-answer="0.50" data-tol="10%" data-unit="\Omega" data-label="b)\ \Delta R ="></div>
+  <details class="hint"><p>a) $\dd S/\dd m = -2\sum x_i(y_i - mx_i)$. Az $m$ az $y_i$-k lineáris függvénye, $\partial m/\partial y_i = x_i/\sum x_j^2$. b) $\sum I_iU_i = 551{,}2\unit{mA\,V}$, $\sum I_i^2 = 5500\unit{mA^2}$.</p></details>
+  <details class="solution">
+  <p>a) $\dfrac{\dd S}{\dd m} = -2\sum x_i(y_i - mx_i) = 0$, ebből $m\sum x_i^2 = \sum x_iy_i$. A második derivált $2\sum x_i^2 \gt 0$, tehát minimum. A hibaterjedési törvénnyel</p>
+  $$\begin{aligned} (\Delta m)^2 &amp;= \sum_i\left(\frac{x_i}{\sum x_j^2}\right)^2\sigma^2 \\ &amp;= \frac{\sigma^2\sum x_i^2}{\bigl(\sum x_j^2\bigr)^2} = \frac{\sigma^2}{\sum x_i^2}. \end{aligned}$$
+  <p>b) $R = m = 551{,}2/5500\unit{V/mA} = 0{,}10022\unit{V/mA} = 100{,}22\unit{\Omega}$. A maradékok ($\mathrm{V}$): $0{,}018$; $-0{,}024$; $0{,}043$; $-0{,}049$; $0{,}019$, négyzetösszegük $5{,}54\cdot 10^{-3}\unit{V^2}$. Így $s = \sqrt{5{,}54\cdot 10^{-3}/4} = 0{,}037\unit{V}$, és</p>
+  $$\begin{aligned} \Delta R &amp;= \frac{0{,}037\unit{V}}{\sqrt{5500}\unit{mA}} \\ &amp;= 5{,}0\cdot 10^{-4}\unit{V/mA} = 0{,}50\unit{\Omega}. \end{aligned}$$
+  <p>Tehát $R = (100{,}2 \pm 0{,}5)\unit{\Omega}$. <em>Mire figyeljünk?</em> Az origón átmenő illesztést csak akkor szabad használni, ha az elmélet valóban kizárja a tengelymetszetet (itt: áram nélkül nincs feszültség). Ha a műszernek nullponthibája van, a szabad tengelymetszetű illesztés a biztonságosabb, és $b$ értékéből a nullponthiba is kiderül.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="3" data-title="Mit mutatnak a maradékok?">
+  <p>Egy diák kilenc mérési pontra egyenest illesztett. A maradékok előjele az $x$ szerint sorban: $+\ +\ -\ -\ -\ -\ -\ +\ +$, a nagyságuk a széleken a legnagyobb. Mire következtethet?</p>
+  <ul class="mc">
+    <li data-why="Véletlen hibáknál az előjelek szabálytalanul váltakoznának; kilenc pontból ilyen hosszú, szimmetrikus sorozat véletlenül nagyon ritka.">A hibák véletlenek, az illesztés rendben van.</li>
+    <li data-correct>Az összefüggés nem lineáris (görbe), más ábrázolás vagy más modell kell.</li>
+    <li data-why="Egy kiugró pontnál egyetlen nagy maradék lenne, nem a teljes mintázat.">Az egyik pont durva hiba, azt kell elhagyni.</li>
+    <li data-why="A hibasávok nagysága nem változtat a maradékok előjelén.">A pontok hibáját túl kicsinek vette fel.</li>
+  </ul>
+  <details class="hint"><p>Rajzold le: hol van az egyenes a pontokhoz képest a széleken és középen?</p></details>
+  <details class="solution">
+  <figure class="fig" id="f-gorbe"><figcaption>13. ábra. Kilenc pont egy enyhén felfelé görbülő összefüggésből, a rájuk illesztett egyenessel; a piros szakaszok a maradékok. A széleken a pontok az egyenes fölött, középen alatta vannak: $+\ +\ -\ -\ -\ -\ -\ +\ +$.</figcaption></figure>
+<script>
+Fig.make('#f-gorbe', { alt: 'Görbe mentén fekvő kilenc pont, az illesztett egyenes és a maradékok előjele', x: [-0.7, 10.4], y: [-0.6, 7.0], width: 420 }, f => {
+  const xs = [1, 2, 3, 4, 5, 6, 7, 8, 9], ys = xs.map(x => 0.8 + 0.35 * x + 0.1 * (x - 5) ** 2);
+  const F = HT.fit(xs, ys);
+  f.axes({ xrange: [0, 9.9], yrange: [0, 6.4], xticks: [], yticks: [], originLabel: false, xlabel: 'x', ylabel: 'y' });
+  f.line([0.4, F.m * 0.4 + F.b], [9.6, F.m * 9.6 + F.b], { color: 'blue', width: 2 });
+  xs.forEach((x, i) => {
+    const yl = F.m * x + F.b;
+    f.line([x, ys[i]], [x, yl], { color: 'red', width: 2.2 });
+    f.point([x, ys[i]], { r: 3.5, color: 'fg' });
+    f.text([x, Math.min(ys[i], yl)], F.r[i] > 0 ? '+' : '-', { anchor: 's', size: 14, offset: 8, color: 'red' });
+  });
+});
+</script>
+  <p>A széleken a pontok az egyenes fölött, középen alatta vannak: a pontok egy felfelé nyíló (konvex) görbére esnek, amelynek a húrja az egyenes. Ez rendszeres eltérés, a modell rossz. Lehet, hogy rossz a linearizálás (például $T^2$ helyett $T$-t ábrázolt), vagy az összefüggésben magasabb rendű tag is van. A meredekségre ilyenkor számolt hiba értelmetlen.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="4" data-title="Érzéketlen felfüggesztés" data-tag="klasszikus">
+  <p>Egy $L = 0{,}90\unit{m}$ hosszú, homogén rúddal fizikai ingás $g$-mérést tervezünk. A felfüggesztési furat és a rúd közepe közti $d$ távolságot csak $\Delta d = 5\unit{mm}$ pontossággal ismerjük (a furat széles). Az <a href="../L3/L3-rezg-01-rezgesek-dinamikaja.html#f12">L3-ban</a> teljes négyzetté alakítással megkerestük, hol leng a leggyorsabban egy léc; most deriválttal és a hibakönyvelés szemszögéből nézzük ugyanezt.</p>
+  <p>a) Milyen $d$-t válasszunk, hogy a $d$ hibája első rendben ne befolyásolja a $g$ értékét?</p>
+  <p>b) A kész furatról kiderül, hogy $3\unit{cm}$-rel messzebb van a rúd közepétől, mint az a) szerinti hely. Hány százalékkal járul ekkor hozzá a $d$ hibája a $g$ relatív hibájához (első rendben)? Vesd össze a $d = 15\unit{cm}$-es furattal!</p>
+  <p>c) Mekkora az a) szerinti helyen a $g$ relatív hibájában a $T$ és az $L$ hozzájárulásának aránya, ha $\Delta T/T = 0{,}2\%$ és $\Delta L/L = 0{,}2\%$?</p>
+  <div class="check" data-answer="0.2598" data-tol="0.5%" data-unit="\mathrm{m}" data-label="a)\ d ="></div>
+  <div class="check" data-answer="0.188" data-tol="5%" data-unit="\%" data-label="b)\ \text{hozzájárulás:}"></div>
+  <div class="check" data-answer="2" data-tol="1%" data-label="c)\ \text{arány:}"></div>
+  <details class="hint"><p>$g = \dfrac{4\pi^2}{T^2}\,J$, ahol $J = d + \dfrac{L^2}{12d}$. Mikor nulla $\partial g/\partial d$? A b) részben a relatív érzékenység $\dfrac1g\dfrac{\partial g}{\partial d} = \dfrac{1 - L^2/(12d^2)}{J}$, ezt kell $\Delta d$-vel szorozni. A c) részben számold ki a $g$ relatív érzékenységét $L$-re az a) szerinti helyen.</p></details>
+  <details class="solution">
+  <p>a) $\dfrac{\partial g}{\partial d} = \dfrac{4\pi^2}{T^2}\Bigl(1 - \dfrac{L^2}{12d^2}\Bigr) = 0$, ha $d = L/\sqrt{12} = 0{,}90/3{,}464\unit{m} = 0{,}260\unit{m}$. Ez a lengésidő minimumának helye (a 3. ábrán a $T(d)$ görbe érintője itt vízszintes).</p>
+  <p>b) Most $d = 0{,}290\unit{m}$. Itt $L^2/12 = 0{,}0675\unit{m^2}$, $L^2/(12d^2) = 0{,}804$ és $J = 0{,}290 + 0{,}0675/0{,}290 = 0{,}523\unit{m}$, így</p>
+  $$\frac1g\frac{\partial g}{\partial d} = \frac{1 - 0{,}804}{0{,}523\unit{m}} = 0{,}376\unit{\frac1m}.$$
+  <p>A hozzájárulás $0{,}376\unit{1/m}\cdot 0{,}005\unit{m} = 0{,}19\%$. A $d = 0{,}15\unit{m}$-es furatnál ugyanez $\abs{1 - 3}/0{,}60\unit{m} = 3{,}33\unit{1/m}$, a hozzájárulás $1{,}7\%$ – majdnem kilencszer több. A minimum közelében a $J'(d)$ derivált a minimumtól mért távolsággal arányosan nő, ezért egy kis tervezési pontatlanság még nem baj. Pontosan a minimumban az első rendű tag eltűnik, és csak a másodrendű marad: $J'' = L^2/(6d^3) = 7{,}70\unit{1/m^2}$, így $\tfrac12 J''(\Delta d)^2/J = 1{,}9\cdot 10^{-4}$, vagyis $0{,}02\%$.</p>
+  <p>c) A relatív érzékenység $L$-re $\dfrac{L/(6d)}{J}\cdot L = \dfrac{L^2/(6d)}{2d} = \dfrac{L^2}{12d^2} = 1$ (a minimumban $J = 2d$), vagyis $\Delta L/L = 0{,}2\%$ hozzájárulása $0{,}2\%$. A $T$-é $2\cdot 0{,}2\% = 0{,}4\%$. Az arány $2$. <em>Miért jó ez az ötlet?</em> A legrosszabbul mért mennyiség (a furat helye) kiesett. A maradék két tagból az időmérés a nagyobb, ezért sok lengés idejét érdemes mérni. Rokon gondolat a Kater-féle megfordítható inga: ott is úgy tervezik a mérést, hogy a rosszul mérhető mennyiség (ott a tömegközéppont helye) kiessen.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="4" data-title="Csillapodó rezgés újra">
+  <p>Az L3-ban egy csillapodó rezgés amplitúdóját 20 másodpercenként olvastuk le ($t = 0, 20, \ldots, 160\unit{s}$): $A = 12{,}0$; $9{,}5$; $7{,}1$; $5{,}7$; $4{,}3$; $3{,}5$; $2{,}7$; $2{,}1$; $1{,}6\unit{cm}$. Ott két pontból $\tau \approx 80\unit{s}$ jött ki. Határozd meg az időállandót és a hibáját a $\ln A$–$t$ egyenes legkisebb négyzetes illesztésével!</p>
+  <div class="check" data-answer="80.0" data-tol="0.8%" data-unit="\mathrm{s}" data-label="\tau ="></div>
+  <div class="check" data-answer="0.74" data-tol="12%" data-unit="\mathrm{s}" data-label="\Delta\tau ="></div>
+  <details class="hint"><p>$\ln A$ értékei: $2{,}485$; $2{,}251$; $1{,}960$; $1{,}740$; $1{,}459$; $1{,}253$; $0{,}993$; $0{,}742$; $0{,}470$. $\bar t = 80\unit{s}$, $D = 24\,000\unit{s^2}$, $\sum(t_i - \bar t)(\ln A_i - \overline{\ln A}) = -300{,}2\unit{s}$. A maradékok négyzetösszege $2{,}25\cdot 10^{-3}$. $\Delta\tau = \Delta m/m^2$.</p></details>
+  <details class="solution">
+  <p>A meredekség $m = -300{,}2/24\,000\unit{1/s} = -0{,}012508\unit{1/s}$, így $\tau = -1/m = 79{,}95\unit{s}$. A maradékok ($10^{-3}$-ban): $1$; $17$; $-24$; $7$; $-25$; $19$; $10$; $9$; $-13$ – előjelük szabálytalan, a modell rendben van. Négyzetösszegük $2{,}25\cdot 10^{-3}$, így</p>
+  $$s = \sqrt{\frac{2{,}25\cdot 10^{-3}}{7}} = 0{,}0179,$$
+$$\Delta m = \frac{0{,}0179}{\sqrt{24\,000}}\unit{\frac1s} = 1{,}16\cdot 10^{-4}\unit{\frac1s},$$
+  $$\Delta\tau = \frac{\Delta m}{m^2} = \frac{1{,}16\cdot 10^{-4}}{1{,}564\cdot 10^{-4}}\unit{s} = 0{,}74\unit{s}.$$
+  <p>Tehát $\tau = (80{,}0 \pm 0{,}7)\unit{s}$. A két végpontból számolt érték szerencsésen egybeesett ezzel. Az illesztés azonban minden pontot felhasznál, és a hibát is megadja. <em>Mire figyeljünk?</em> Az $s = 0{,}018$ azt jelenti, hogy egy-egy amplitúdó-leolvasás relatív hibája kb. $2\%$ – az $1{,}6\unit{cm}$-es leolvasásnál ez $0{,}3\unit{mm}$, ami egy skáláról becsülve inkább optimista. A kis amplitúdóknál nagyobb lehet a relatív hiba, ezt a súlyozott illesztés kezelné.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="4" data-title="Hova tegyük a mérési pontokat?">
+  <p>Tíz mérést végezhetünk a $0 \le x \le 9$ tartományban; minden $y$ mérés hibája ugyanakkora. Két tervet hasonlítunk össze: (A) egyenletesen, az $x = 0, 1, 2, \ldots, 9$ helyeken mérünk; (B) öt mérést az $x = 0$, ötöt az $x = 9$ helyen végzünk. Hányszor nagyobb az (A) terv meredekséghibája a (B)-énél? Mi a (B) terv hátránya?</p>
+  <div class="check" data-answer="1.567" data-tol="1%" data-label="\Delta m_A/\Delta m_B ="></div>
+  <details class="hint"><p>$\Delta m = \sigma/\sqrt D$. Számold ki mindkét tervre a $D = \sum(x_i - \bar x)^2$ összeget; mindkettőnél $\bar x = 4{,}5$.</p></details>
+  <details class="solution">
+  <p>(A): $D_A = 2\,(4{,}5^2 + 3{,}5^2 + 2{,}5^2 + 1{,}5^2 + 0{,}5^2) = 82{,}5$. (B): minden pont $4{,}5$-re van a súlyponttól, $D_B = 10\cdot 4{,}5^2 = 202{,}5$. Az arány</p>
+  $$\frac{\Delta m_A}{\Delta m_B} = \sqrt{\frac{D_B}{D_A}} = \sqrt{\frac{202{,}5}{82{,}5}} = 1{,}57 .$$
+  <p>A (B) terv tehát kb. másfélszer pontosabb meredekséget ad. A hátránya súlyos: két $x$ értéken át <em>bármilyen</em> görbe „egyenesnek” látszik, a linearitást nem lehet ellenőrizni, és reziduumgrafikont sem lehet értelmesen készíteni. A gyakorlatban kompromisszumot kötünk: a pontok nagy része a tartomány két szélén, néhány közöttük. <em>Miért jó ez az ötlet?</em> A meredekség hibája csak a pontok vízszintes szórásától függ – ezt tudatosan növelhetjük.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="5" data-title="Késve induló ejtés" data-tag="klasszikus">
+  <p>Egy elektromágnes acélgolyót tart, és kikapcsolásakor indul az elektronikus óra. A golyó azonban csak egy ismeretlen $t_0$ késéssel válik el a mágnestől (a mágneses tér lassan szűnik meg). A golyó $h$ magasságú esés után egy fénykapun halad át, ez állítja meg az órát. A mért adatok:</p>
+  <table class="compact">
+  <tr><th>$h$ (m)</th><td>$0{,}20$</td><td>$0{,}40$</td><td>$0{,}60$</td><td>$0{,}80$</td><td>$1{,}00$</td><td>$1{,}20$</td></tr>
+  <tr><th>$t$ (s)</th><td>$0{,}217$</td><td>$0{,}300$</td><td>$0{,}365$</td><td>$0{,}420$</td><td>$0{,}466$</td><td>$0{,}510$</td></tr>
+  </table>
+  <p>a) Milyen ábrázolásban kapunk egyenest úgy, hogy a késés ne rontsa el a $g$ értékét? b) Határozd meg $g$-t és hibáját, valamint a késést! (Az idő mérése pontatlanabb, mint a magasságé. Kis hibáknál az időmérés hibáját a függőleges tengelyen lévő $\sqrt h$ hibájaként is felfoghatod; a megoldás végén megmutatjuk a feltevésünkhöz jobban illő ábrázolást is.)</p>
+  <div class="check" data-answer="9.78" data-tol="0.4%" data-unit="\mathrm{m/s^2}" data-label="b)\ g ="></div>
+  <div class="check" data-answer="0.056" data-tol="12%" data-unit="\mathrm{m/s^2}" data-label="b)\ \Delta g ="></div>
+  <div class="check" data-answer="14.6" data-tol="5%" data-unit="\mathrm{ms}" data-label="b)\ t_0 ="></div>
+  <details class="hint"><p>$h = \tfrac12 g(t - t_0)^2$, tehát $\sqrt h = \sqrt{g/2}\,(t - t_0)$. Ábrázold $\sqrt h$-t $t$ függvényében! A meredekség $m = \sqrt{g/2}$, így $g = 2m^2$ és $\Delta g/g = 2\,\Delta m/m$; a tengelymetszet $b = -mt_0$. Összegek: $\bar t = 0{,}37967\unit{s}$, $D = 0{,}059089\unit{s^2}$, $\sum(t_i - \bar t)(\sqrt{h_i} - \overline{\sqrt h}) = 0{,}130688\unit{s\,m^{1/2}}$, a maradékok négyzetösszege $9{,}40\cdot 10^{-6}\unit{m}$.</p></details>
+  <details class="solution">
+  <p>a) A golyó a $t_0$ pillanatban indul nyugalomból, ezért $h = \tfrac12 g(t - t_0)^2$. Gyököt vonva $\sqrt h = \sqrt{g/2}\cdot t - \sqrt{g/2}\cdot t_0$: a $\sqrt h$–$t$ grafikon egyenes. A késés csak a tengelymetszetbe kerül, a meredekségbe nem – ugyanaz a fogás, mint az L3-as ingánál a golyó sugara.</p>
+  <p>b) A $\sqrt h$ értékek ($\mathrm{m^{1/2}}$): $0{,}4472$; $0{,}6325$; $0{,}7746$; $0{,}8944$; $1{,}0000$; $1{,}0954$. Az illesztés:</p>
+  $$m = \frac{0{,}130688}{0{,}059089}\unit{\frac{m^{1/2}}{s}} = 2{,}2117\unit{\frac{m^{1/2}}{s}},$$
+$$\begin{aligned} b &amp;= 0{,}80736 - 2{,}2117\cdot 0{,}37967 \\ &amp;= -0{,}03236\unit{m^{1/2}}. \end{aligned}$$
+  <p>$s = \sqrt{9{,}40\cdot 10^{-6}/4} = 1{,}53\cdot 10^{-3}\unit{m^{1/2}}$, $\Delta m = s/\sqrt D = 6{,}3\cdot 10^{-3}\unit{m^{1/2}/s}$. Ebből</p>
+  $$g = 2m^2 = 9{,}783\unit{m/s^2},$$
+$$\Delta g = \frac{2\,\Delta m}{m}\cdot g = 0{,}0057\cdot g = 0{,}056\unit{m/s^2},$$
+  <p>és $t_0 = -b/m = 0{,}03236/2{,}2117\unit{s} = 14{,}6\unit{ms}$. Tehát $g = (9{,}78 \pm 0{,}06)\unit{m/s^2}$, a késés kb. $15\unit{ms}$.</p>
+  <p><em>Mire figyeljünk?</em> Ha a késésről nem tudva a $h$–$t^2$ origón átmenő egyenest illesztenénk, $g \approx 9{,}15\unit{m/s^2}$ jönne ki – közel $7\%$-os rendszeres hiba. A maradékok ekkor $-15$; $-12$; $-9$; $-7$; $+7$; $+10\unit{mm}$ lennének: egyetlen előjelváltás, rendszeres mintázat. A reziduumgrafikon tehát itt is jelezte volna, hogy a modell hiányos. <em>Miért jó ez az ötlet?</em> Az ismeretlen, de állandó zavaró hatást olyan ábrázolással kezeljük, amelyben csak a tengelymetszetet tolja el.</p>
+  <p><em>Mire figyeljünk még?</em> Az illesztés feltevése szerint a hibás mennyiség a függőleges tengelyre kerüljön – itt viszont a pontatlanabb $t$ van vízszintesen. Ehhez jobban illik, ha $t$-t ábrázoljuk $\sqrt h$ függvényében: $t = t_0 + \sqrt{2/g}\,\sqrt h$. Ekkor a meredekség $\sqrt{2/g} = 1/m$, a tengelymetszet közvetlenül $t_0$. Ugyanezekből az adatokból gyakorlatilag ugyanazt kapjuk: $g \approx 9{,}78\unit{m/s^2}$, $t_0 \approx 15\unit{ms}$, mert a pontok nagyon közel vannak az egyeneshez.</p>
+  </details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

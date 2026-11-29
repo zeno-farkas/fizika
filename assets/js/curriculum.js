@@ -4549,8 +4549,9 @@ window.CURRICULUM = {
     "Skálázás: miért nem lehet hangyaméretű elefánt?",
     "Becslési versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-mat-01-derivalt",
@@ -4634,8 +4635,9 @@ window.CURRICULUM = {
     "Kényszerfeladatok: csúszó létra közepének pályája, kötélen húzott csónak",
     "Gyakorló versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-mat-02-integral",
@@ -4673,8 +4675,9 @@ window.CURRICULUM = {
     "Kis elemekre bontás: rúd tömege és tömegközéppontja, gyűrű- és héjelem (SVG)",
     "Fizikai alkalmazások és gyakorló feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 13
   },
   {
    "id": "L4-mech-02-munka-potencial-integral",
@@ -4710,8 +4713,9 @@ window.CURRICULUM = {
     "Kötél végén forgó test vagy kényszerpálya energiája",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L4-mat-03-elsorendu-differencialegyenletek",
@@ -4747,8 +4751,9 @@ window.CURRICULUM = {
     "Iránymező rajzolása (interaktív SVG)",
     "Euler-módszer JS-ben: összevetés a pontos megoldással; gyakorlás megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-mech-03-kozegellenallas-raketa",
@@ -4786,8 +4791,9 @@ window.CURRICULUM = {
     "Többlépcsős rakéta előnye számpéldán",
     "Versenyfeladatok (asztalról lecsúszó lánc, esőcseppbe gyűlő pára) megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-mech-04-kenyszerek-nem-inercia",
@@ -4823,8 +4829,9 @@ window.CURRICULUM = {
     "Ellenőrzés energiával és határesetekkel",
     "OKTV- és Eötvös-típusú versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-mech-05-pontrendszerek",
@@ -4971,8 +4978,9 @@ window.CURRICULUM = {
     "Parciális derivált, teljes differenciál, gradiens",
     "Gyakorlás megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-mech-08-hidrosztatika-verseny",
@@ -5092,8 +5100,9 @@ window.CURRICULUM = {
     "Szinuszos feszültségű RC-kör megoldása komplex próbafüggvénnyel: amplitúdó és fázis",
     "N fazor összege, előkészítés a rácshoz; gyakorlás megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-mat-06-masodrendu-linearis-de",
@@ -5290,8 +5299,9 @@ window.CURRICULUM = {
     "Reziduumgrafikon: rendszeres eltérés felismerése",
     "Valós adatsorok kiértékelése megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L4-hotan-01-termodinamika-differencialis",
@@ -5333,8 +5343,9 @@ window.CURRICULUM = {
     "Két véges test közti hőerőgép maximális munkája, Curzon–Ahlborn-hatásfok",
     "Légköri hőmérséklet-gradiens; versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-hotan-02-statisztikus-fizika-alapjai",
@@ -5407,8 +5418,9 @@ window.CURRICULUM = {
     "Befagyó tó: a jégvastagság időfüggése",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-elek-01-elektrosztatika-integralokkal",
@@ -5446,8 +5458,9 @@ window.CURRICULUM = {
     "Töltésrendszer felépítésének munkája",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-elek-02-vezetok-dielektrikumok-energia",
@@ -5523,8 +5536,9 @@ window.CURRICULUM = {
     "Két kondenzátor összekapcsolásának energiavesztesége",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-elek-04-biot-savart-ampere",
@@ -5559,8 +5573,9 @@ window.CURRICULUM = {
     "Helmholtz-tekercs homogén mezője",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 13
   },
   {
    "id": "L4-elek-05-reszecskek-em-mezoben",
@@ -5756,8 +5771,9 @@ window.CURRICULUM = {
     "Délibáb: rétegzett közegben görbülő sugár (SVG); a csillagok fénytörése a légkörben",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 13
   },
   {
    "id": "L4-opt-02-interferencia-elhajlas",
@@ -5831,8 +5847,9 @@ window.CURRICULUM = {
     "Relativisztikus Doppler-jelenség, kvazárok vöröseltolódása",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-modern-02-relativisztikus-dinamika",

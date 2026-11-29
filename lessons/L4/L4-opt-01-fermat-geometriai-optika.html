@@ -1,0 +1,991 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fermat-elv és geometriai optika versenyszinten</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// A lecke ábráinak közös segédfüggvényei (pontos sugárkövetés a törési törvénnyel).
+window.FO = (() => {
+  const V = Fig.V;
+  // Snellius–Descartes vektorosan: d beeső irány, nr a beesés oldala felé mutató egységnormális, eta = n1/n2
+  const refract = (d, nr, eta) => {
+    const ci = -V.dot(nr, d), k = 1 - eta * eta * (1 - ci * ci);
+    if (k < 0) return null;
+    return V.norm(V.add(V.mul(d, eta), V.mul(nr, eta * ci - Math.sqrt(k))));
+  };
+  // a p + s·d félegyenes és a (c, R) kör metszéspontja (far: a távolabbi)
+  const hitCircle = (p, d, c, R, far) => {
+    const w = V.sub(p, c), b = V.dot(w, d), disc = b * b - (V.dot(w, w) - R * R);
+    if (disc < 0) return null;
+    const s = far ? -b + Math.sqrt(disc) : -b - Math.sqrt(disc);
+    return V.add(p, V.mul(d, s));
+  };
+  // a p pontból d irányban induló egyenes vége az [x0, x1] × [y0, y1] téglalap szélén
+  const toBox = (p, d, box) => {
+    let s = 1e9;
+    if (d[0] > 1e-12) s = Math.min(s, (box[1] - p[0]) / d[0]);
+    if (d[0] < -1e-12) s = Math.min(s, (box[0] - p[0]) / d[0]);
+    if (d[1] > 1e-12) s = Math.min(s, (box[3] - p[1]) / d[1]);
+    if (d[1] < -1e-12) s = Math.min(s, (box[2] - p[1]) / d[1]);
+    return V.add(p, V.mul(d, Math.max(0, s)));
+  };
+  return { refract, hitCircle, toBox };
+})();
+</script>
+</head>
+<body data-lesson="L4-opt-01-fermat-geometriai-optika">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>Nyári délben a forró aszfalt a távolban vizesnek látszik, és a vízben a szembejövő autók tükörképe is megjelenik. Egy üveggolyó a mögötte levő tárgyakat fejjel lefelé mutatja, a közúti táblák apró üveggyöngyei pedig a fényszóró fényét pontosan visszaküldik a vezetőnek. A Nap lemenő korongja lapultnak látszik, és már a látóhatár alatt van, amikor még látjuk. Mindezt ugyanaz az egyetlen elv magyarázza: a <strong>Fermat-elv</strong>.</p>
+<p>A <a href="L4-mat-01-derivalt.html">deriváltról szóló leckében</a> a vízimentő példáján láttuk, hogy a legrövidebb idejű útra éppen a törési törvény teljesül. Most ezt általános elvvé tesszük, és megnézzük, mit ad a geometriai optikának, ha a deriválást és a <a href="L4-mat-04-taylor-parcialis-derivalt.html">Taylor-közelítést</a> is bevetjük. A lecke végére</p>
+<ul>
+  <li>a Fermat-elvből levezeted a visszaverődés és a törés törvényét, és látni fogod, hogy a fény útja nem mindig a legrövidebb, csak <em>stacionárius</em>;</li>
+  <li>kiszámolod egy gömb alakú határfelület képalkotását, és ebből levezeted a lencsekészítő-egyenletet;</li>
+  <li>kezelni tudod a vastag lencsét, az üveggömböt, a vízcseppet és a tükörből és lencséből álló rendszereket;</li>
+  <li>megbecsülöd a gömbi felületek leképezési hibáját;</li>
+  <li>követed a fénysugarat olyan közegben, amelynek a törésmutatója helyről helyre változik: megérted a délibábot és a csillagok fénytörését a légkörben.</li>
+</ul>
+<div class="box note" data-title="Jelölések ebben a leckében">
+<p>A jelölések az <a href="../L2/L2-opt-01-geometriai-optika.html">L2</a>- és az <a href="../L3/L3-opt-01-lekepezes-optikai-eszkozok.html">L3-optikából</a> ismertek: $t$ a tárgytávolság, $k$ a képtávolság, $f$ a fókusztávolság, $N$ a nagyítás, $D = 1/f$ a törőképesség (dioptria). A tárgy és a kép nagysága (magassága) itt $y_\text{T}$ és $y_\text{K}$ – az L2-ben ez $T$ és $K$ volt, de ebben a leckében a $K$ a képpont, a $T$ a hőmérséklet jele. A fény az ábrákon balról jobbra halad. A törésmutató $n = c/v$ ($v$ a fény sebessége a közegben), az optikai úthossz $L$. A beesési és törési szöget a beesési merőlegestől mérjük ($\alpha$, $\beta$); a vízszinteshez képest mért emelkedési szög $\varphi$, a csillagászatban a függőlegestől mért zenittávolság $z$.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A legrövidebb idő elve</h2>
+
+<h3>A vízimentő, és amit a fény tud</h3>
+<p>Idézzük fel a <a href="L4-mat-01-derivalt.html#f-mento">vízimentő-feladatot</a>! A mentő a homokon gyorsabban fut ($v_1$), mint ahogy a vízben úszik ($v_2$). A teljes idő a vízbe lépés $x$ helyének függvénye, és a $T'(x) = 0$ feltétel a</p>
+$$\frac{\sin\alpha_1}{v_1} = \frac{\sin\alpha_2}{v_2}$$
+<p>összefüggést adta. A fénynél $v = c/n$, ezért ez éppen a <a href="../L2/L2-opt-01-geometriai-optika.html">Snellius–Descartes-törvény</a>: $n_1\sin\alpha_1 = n_2\sin\alpha_2$. A fény úgy törik meg a határfelületen, mintha a leggyorsabb utat keresné.</p>
+<p>A fény persze nem „tervez”: a <a href="../L2/L2-rezg-02-mechanikai-hullamok-hang.html">Huygens-elv</a> szerint hullámként minden irányba terjed, és csak azok az irányok erősítik egymást, amelyek mentén a szomszédos utak futási ideje (és így a fázisa) gyakorlatilag ugyanaz. Ezek pedig éppen azok az utak, amelyek közelében az idő nem változik elsőrendben, ahol tehát az időfüggvény deriváltja nulla. A fázisról az <a href="L4-opt-02-interferencia-elhajlas.html">interferenciáról szóló leckében</a> lesz szó; itt csak a geometriai következményeket használjuk.</p>
+
+<h3>Optikai úthossz és a Fermat-elv</h3>
+<p>Ha a fény egy $n$ törésmutatójú közegben $s$ utat tesz meg, az ehhez szükséges idő $s/v = n s/c$. Több szakaszból álló útnál az idők összeadódnak:</p>
+$$t_\text{út} = \frac{1}{c}\sum_i n_i s_i .$$
+<p>Ha a törésmutató folytonosan változik, az utat apró $\dd s$ darabokra bontjuk, és az összeg <a href="L4-mat-02-integral.html">integrál</a> lesz.</p>
+
+<div class="box def" data-title="Optikai úthossz">
+<p>Egy út <strong>optikai úthossza</strong> a geometriai hossz és a törésmutató szorzatainak összege:</p>
+$$L = \sum_i n_i s_i ,$$
+<p>folytonosan változó közegben</p>
+$$L = \int n\,\dd s .$$
+<p>Az optikai úthossz az a távolság, amelyet a fény ugyanannyi idő alatt vákuumban tenne meg: $L = c\,t_\text{út}$.</p>
+</div>
+
+<div class="box law" data-title="A Fermat-elv">
+<p>Két pont között a fény olyan úton halad, amelynek az optikai úthossza <strong>stacionárius</strong>: ha az utat kicsit eltorzítjuk, az optikai úthossz elsőrendben nem változik. Ha az utat egy $x$ paraméter írja le (például a törési pont helye), akkor a valódi útra</p>
+$$\frac{\dd L}{\dd x} = 0 .$$
+<p>Többparaméteres eltorzításnál minden <a href="L4-mat-04-taylor-parcialis-derivalt.html">parciális derivált</a> nulla. A stacionárius pont legtöbbször minimum, de lehet maximum vagy inflexiós pont is.</p>
+</div>
+
+<h3>A törés törvénye a Fermat-elvből</h3>
+<p>Legyen a határfelület az $x$ tengely, az $A$ pont fölötte $a$ magasan az $n_1$ közegben, a $B$ pont alatta $b$ mélyen az $n_2$ közegben, a két pont vízszintes távolsága $\ell$. Ha a fény az $x$ helyen lépi át a határt (1. ábra), akkor</p>
+$$L(x) = n_1\sqrt{a^2 + x^2} + n_2\sqrt{b^2 + (\ell - x)^2} .$$
+<p>Deriválva (láncszabállyal), ugyanúgy, mint a vízimentőnél:</p>
+$$\begin{aligned}\frac{\dd L}{\dd x} &amp;= n_1\frac{x}{\sqrt{a^2 + x^2}} - n_2\frac{\ell - x}{\sqrt{b^2 + (\ell - x)^2}}\\ &amp;= n_1\sin\alpha - n_2\sin\beta .\end{aligned}$$
+<p>A stacionárius útra ez nulla: $n_1\sin\alpha = n_2\sin\beta$. A második derivált pozitív ($L$ konvex függvény, mert mindkét gyökös tag konvex), ezért itt valóban minimum van. A 2. ábrán az látszik, hogy a minimum körül a görbe <em>lapos</em>: ha a törési pontot $\Delta x$-szel elmozdítjuk, az optikai úthossz csak $\Delta x^2$-tel arányosan nő. Ez a „stacionárius” szó lényege.</p>
+
+<figure class="fig" id="f-tores"><figcaption>1. ábra. Próbaút (lila) az $A$ pontból a $B$ pontba, a határfelületet az $x$ helyen átlépve; a narancs vonal a valódi fénysugár. Mozgasd az $x$ csúszkát, és figyeld, mikor lesz egyenlő a két $n\sin$ szorzat! Az $n_2$ csúszkával a második közeg törésmutatója változtatható ($n_1 = 1$).</figcaption></figure>
+<script>
+Fig.make('#f-tores', { alt: 'Fénytörés két közeg határán: próbaút és a valódi sugár, a két n·sin szorzat kijelzésével', x: [-4.0, 4.2], y: [-2.4, 2.5], width: 520,
+  share: 'tores',
+  params: { x: { min: -2.5, max: 3, value: -0.5, step: 0.1, label: 'x', format: v => Fig.huText(v, 1) },
+            n: { min: 1, max: 2, value: 1.5, step: 0.1, label: 'n_2', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const V = Fig.V, A = [-3, 1.8], B = [3, -1.8], n2 = p.n;
+  const L = x => Math.hypot(x - A[0], A[1]) + n2 * Math.hypot(B[0] - x, B[1]);
+  const dL = x => (x - A[0]) / Math.hypot(x - A[0], A[1]) - n2 * (B[0] - x) / Math.hypot(B[0] - x, B[1]);
+  const xs = Fig.roots(dL, [-3, 3])[0];
+  f.rect([f.x0, f.y0], f.x1 - f.x0, -f.y0, { fill: 'blue', fillOpacity: 0.08, color: 'none', width: 0 });
+  f.line([f.x0, 0], [f.x1, 0], { color: 'blue', width: 1.6 });
+  f.text([f.x1, 0], 'n_1 = 1', { anchor: 'nw', offset: 6, color: 'muted', size: 14 });
+  f.text([f.x1, 0], 'n_2 = ' + Fig.hu(n2, 1), { anchor: 'sw', offset: 6, color: 'blue', size: 14 });
+  f.ray([A, [xs, 0], B], { color: 'orange', opacity: 0.55, arrows: false });
+  const P = [p.x, 0];
+  f.line([p.x, 1.5], [p.x, -1.5], { color: 'muted', width: 1, dash: '4 3' });
+  f.ray([A, P, B], { color: 'purple', width: 2 });
+  f.angle(P, [p.x, 1], A, { label: '\\alpha', r: 0.6, color: 'purple', bg: true });
+  if (Math.abs(p.x - B[0]) >= 0.4) f.angle(P, [p.x, -1], B, { label: '\\beta', r: 0.6, color: 'purple', bg: true });
+  f.point(A, { label: 'A', at: 'nw', r: 4 });
+  f.point(B, { label: 'B', at: 'se', r: 4 });
+  const sa = (p.x - A[0]) / Math.hypot(p.x - A[0], A[1]), sb = (B[0] - p.x) / Math.hypot(B[0] - p.x, B[1]);
+  f.text([0.5, 2.25], 'n_1\\sin\\alpha = ' + Fig.hu(sa, 2), { anchor: 'e', offset: 0, size: 14, bg: true });
+  f.text([0.5, 1.7], 'n_2\\sin\\beta = ' + Fig.hu(n2 * sb, 2), { anchor: 'e', offset: 0, size: 14, bg: true });
+  f.text([0.5, 1.15], 'L = ' + Fig.hu(L(p.x), 2), { anchor: 'e', offset: 0, size: 14, color: 'purple', bg: true });
+});
+</script>
+
+<figure class="fig" id="f-tores-L"><figcaption>2. ábra. A próbaút optikai úthosszának többlete a valódi sugáréhoz képest, az $x$ törési hely függvényében (az 1. ábra csúszkái állítják). A minimumnál ($x^*$) a görbe érintője vízszintes: kis eltérésnél a többlet csak másodrendű.</figcaption></figure>
+<script>
+Fig.make('#f-tores-L', { alt: 'Az optikai úthossz többlete a törési hely függvényében, minimummal', x: [-3.7, 3.8], y: [-0.55, 3.3], width: 520, height: 260, share: 'tores' }, (f, p) => {
+  const A = [-3, 1.8], B = [3, -1.8], n2 = p.n;
+  const L = x => Math.hypot(x - A[0], A[1]) + n2 * Math.hypot(B[0] - x, B[1]);
+  const dL = x => (x - A[0]) / Math.hypot(x - A[0], A[1]) - n2 * (B[0] - x) / Math.hypot(B[0] - x, B[1]);
+  const xs = Fig.roots(dL, [-3, 3])[0], L0 = L(xs);
+  f.axes({ origin: [-3, 0], xticks: 1, yticks: 1, xlabel: 'x', ylabel: 'L - L^*', ylabelAt: 'end', xrange: [-3, 3.5], yrange: [0, 3.1], originLabel: false });
+  f.clip({ rect: [[-3, -0.1], 6.6, 3.2] }, () => f.plot(x => L(x) - L0, { domain: [-2.5, 3], color: 'purple', width: 2 }));
+  f.line([xs, 0], [xs, 1.2], { color: 'orange', dash: '4 3', width: 1.4 });
+  f.text([xs, 1.2], 'x^*', { anchor: 'n', color: 'orange', size: 14 });
+  const y = L(p.x) - L0;
+  if (y < 3.1) f.point([p.x, y], { r: 4.5, color: 'purple' });
+});
+</script>
+
+<h3>A visszaverődés: stacionárius, de nem mindig a legrövidebb</h3>
+<p>Síktükörnél ugyanígy: ha $A$ és $B$ ugyanazon az oldalon van, $L(x) = \sqrt{a^2 + x^2} + \sqrt{b^2 + (\ell - x)^2}$, és $\dd L/\dd x = \sin\alpha - \sin\alpha' = 0$, vagyis a beesési szög egyenlő a visszaverődési szöggel. (Ha $B$-t tükrözzük a tükör síkjára, az $A$-tól a tükörképig vezető egyenes adja a legrövidebb utat – a régi trükk ugyanezt mondja.) Térben a visszaverődési pontnak két koordinátája van; a második, a rajz síkjára merőleges $y$ szerinti $\partial L/\partial y = 0$ feltétel azt adja, hogy a visszavert sugár a beesési síkban marad.</p>
+<p>Görbült tükörnél viszont meglepetés ér. Tegyük $A$-t és $B$-t egy ellipszis két fókuszpontjába! Az <a href="../L2/L2-csill-01-gravitacio-kepler.html#f-ellipszis">ellipszis definíciója</a> szerint bármely $P$ pontjára $AP + PB = 2a$ (a nagytengely hossza, $a$ a fél nagytengely). Ha a tükör maga az ellipszis, akkor <em>minden</em> út ugyanolyan hosszú: az $A$-ból bármerre induló fény $B$-be jut. (Ezért gyűjti az ellipszis alakú tükör az egyik fókuszban levő lámpa fényét a másik fókuszba.) Ha a tükör az ellipszist a kistengely $V$ végpontjában (a fókuszokat összekötő szakasz felezőmerőlegesén levő csúcsban) érinti, és</p>
+<ul>
+  <li>kevésbé görbült (például sík), akkor a tükör minden más pontja az ellipszisen kívül van, ott $AP + PB \gt 2a$: a valódi út <strong>minimum</strong>;</li>
+  <li>erősebben görbült, akkor a tükör többi pontja az ellipszisen belül van, ott $AP + PB \lt 2a$: a valódi út <strong>maximum</strong>!</li>
+</ul>
+<p>A fény mindhárom esetben ugyanazt a $V$ ponton átmenő utat járja be: ott a tükör normálisa felezi az $AVB$ szöget. Ami közös: az optikai úthossz deriváltja ott nulla.</p>
+
+<figure class="fig" id="f-tukor" data-states='[{"m":1,"s":1.5},{"m":2,"s":-1.5}]'><figcaption>3. ábra. Az $A$ és $B$ pont egy ellipszis (szürke szaggatott) fókuszpontjai. A tükör (kék) a $V$ pontban érinti az ellipszist. A valódi sugár (narancs) mindhárom tükörnél $V$-ben verődik vissza. Mozgasd a $P$ próbapontot ($s$), és válts tükröt: a lila próbaút sík tükörnél hosszabb, erősen görbült tükörnél rövidebb, mint a valódi út.</figcaption></figure>
+<script>
+Fig.make('#f-tukor', { alt: 'Visszaverődés sík, ellipszis alakú és erősen görbült tükrön; próbaút és valódi sugár', x: [-3.9, 3.9], y: [-2.55, 2.3], width: 520, share: 'tukor',
+  params: { m: { choices: ['sík', 'ellipszis', 'erősen görbült'], value: 0, label: '\\text{tükör}' },
+            s: { min: -1.8, max: 1.8, value: 1.0, step: 0.1, label: 's', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const c = Math.sqrt(5), A = [-c, 0], B = [c, 0];
+  const shape = [x => -2, x => -2 * Math.sqrt(Math.max(0, 1 - x * x / 9)), x => 0.4 - Math.sqrt(5.76 - x * x)][p.m];
+  const ell = []; for (let i = 0; i <= 120; i++) { const a = 2 * Math.PI * i / 120; ell.push([3 * Math.cos(a), 2 * Math.sin(a)]); }
+  f.polyline(ell, { color: 'gray', width: 1, dash: '5 4' });
+  const mir = []; for (let i = 0; i <= 60; i++) { const x = -2.1 + 4.2 * i / 60; mir.push([x, shape(x)]); }
+  f.polyline(mir, { color: 'blue', width: 3 });
+  const P = [p.s, shape(p.s)], Vx = [0, -2];
+  f.ray([A, Vx, B], { color: 'orange', width: 2 });
+  f.line(A, P, { color: 'purple', width: 1.8, dash: '6 4' });
+  f.line(P, B, { color: 'purple', width: 1.8, dash: '6 4' });
+  f.point(A, { label: 'A', at: 'n', r: 4 }); f.point(B, { label: 'B', at: 'n', r: 4 });
+  f.point(Vx, { label: 'V', at: 's', r: 3.5, color: 'orange' });
+  f.point(P, { label: 'P', at: p.s > 0 ? 'se' : 'sw', r: 4, color: 'purple', bg: true });
+  const LP = Math.hypot(P[0] - A[0], P[1]) + Math.hypot(B[0] - P[0], P[1]);
+  f.text([-3.8, 2.1], 'AP + PB = ' + Fig.hu(LP, 3), { anchor: 'e', offset: 0, size: 14, color: 'purple', bg: true });
+  f.text([3.8, 2.1], 'AV + VB = 6{,}000', { anchor: 'w', offset: 0, size: 14, color: 'orange', bg: true });
+});
+</script>
+
+<figure class="fig" id="f-tukor-L"><figcaption>4. ábra. A próbaút hossza mínusz a valódi út hossza ($2a = 6$) a $P$ pont $s$ helyének függvényében, a három tükörre (a kiválasztott vastagon). Sík tükör: minimum; ellipszis: állandó; erősen görbült tükör: maximum. Mindhárom görbe érintője $s = 0$-nál vízszintes.</figcaption></figure>
+<script>
+Fig.make('#f-tukor-L', { alt: 'A próbaút hosszának eltérése a három tükörre: minimum, állandó, maximum', x: [-2.75, 2.6], y: [-0.75, 0.75], width: 520, height: 250, share: 'tukor' }, (f, p) => {
+  const c = Math.sqrt(5);
+  const shapes = [x => -2, x => -2 * Math.sqrt(Math.max(0, 1 - x * x / 9)), x => 0.4 - Math.sqrt(5.76 - x * x)];
+  const D = (sh, x) => Math.hypot(x + c, sh(x)) + Math.hypot(c - x, sh(x)) - 6;
+  f.axes({ origin: [-2, 0], xticks: 1, yticks: 0.5, xlabel: 's', ylabel: '\\Delta L', ylabelAt: 'end', xrange: [-2, 2.3], yrange: [-0.65, 0.65], ytickFormat: v => Fig.hu(v, 1), tickBg: true, originLabel: false });
+  const cols = ['red', 'green', 'blue'], names = ['\\text{sík}', '\\text{ellipszis}', '\\text{erősen görbült}'];
+  shapes.forEach((sh, i) => f.plot(x => D(sh, x), { domain: [-1.8, 1.8], color: cols[i], width: i === p.m ? 2.6 : (i === 1 ? 2 : 1.2), opacity: i === p.m || i === 1 ? 1 : 0.45, dash: i === 1 && i !== p.m ? '7 4' : false }));
+  f.text([1.8, D(shapes[0], 1.8)], names[0], { anchor: 'e', size: 13, color: 'red' });
+  f.text([-1.75, 0], names[1], { anchor: 'n', size: 13, color: 'green', offset: 5 });
+  f.text([2.55, -0.68], names[2], { anchor: 'w', offset: 0, size: 13, color: 'blue' });
+  f.point([p.s, D(shapes[p.m], p.s)], { r: 4.5, color: 'purple' });
+});
+</script>
+
+<div class="box warn" data-title="Gyakori tévedés">
+<p>„A fény mindig a legrövidebb idő alatt befutható utat választja.” Nem: a 3. ábra erősen görbült tükrénél a valódi út a szomszédos utak közül a <em>leghosszabb</em>. A pontos állítás az, hogy az optikai úthossz stacionárius. Egy másik hiba a geometriai és az optikai úthossz összekeverése: törésnél a fény útja nem a legrövidebb geometriai út (az az egyenes volna), hanem az $\sum n_i s_i$ stacionárius.</p>
+</div>
+
+<h3>A leképezés a Fermat-elv nyelvén</h3>
+<p>Az ellipszistükör azt is megmutatja, mit jelent a Fermat-elv szerint a tökéletes leképezés. Ha egy $O$ tárgypontból induló <em>minden</em> sugár átmegy a $K$ képponton, akkor mindegyik $O \to K$ út valódi sugár, tehát mindegyiken stacionárius az optikai úthossz. Ha az utakat egy folytonos $h$ paraméter (például a lencsén való áthaladás magassága) címkézi, akkor $\dd L/\dd h = 0$ minden $h$-ra, vagyis $L(h)$ állandó:</p>
+<div class="box law" data-title="Leképezés és optikai úthossz">
+<p>Ha a $K$ pont az $O$ pont éles képe, akkor az $O$-ból a $K$-ba vezető összes sugár optikai úthossza ugyanakkora.</p>
+</div>
+<p>Ezért nincs „útkülönbség” a lencse közepén és szélén átmenő sugár között: a középen átmenő sugár geometriailag rövidebb utat tesz meg, de vastagabb üvegen halad át. A következő szakaszban ebből az egy mondatból vezetjük le a gömbi határfelület leképezési törvényét.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Gömbi határfelület paraxiális leképezése</h2>
+<p>Legyen két közeg ($n_1$ és $n_2$) határa egy $R$ sugarú gömbfelület, amelynek $C$ középpontja az optikai tengelyen van, a felület tengelyen levő pontja (csúcsa) $V$. A tengelyen, a csúcs előtt $t$ távolságban levő $O$ tárgypont képét keressük, a csúcs mögött $k$ távolságban (5. ábra).</p>
+
+<figure class="fig" id="f-gomb-lev"><figcaption>5. ábra. A gömbi határfelület leképezése a Fermat-elvvel. Az $O$ pontból a felület $h$ magasságban levő $P$ pontján át a $K$ pontba vezető út optikai hossza $n_1\cdot OP + n_2\cdot PK$. A felület a $P$ pont magasságában $z$-vel „hajlik el” a csúcs síkjától (a $z$ mértékét az ábrán eltúloztuk).</figcaption></figure>
+<script>
+Fig.make('#f-gomb-lev', { alt: 'Gömbi határfelület: tárgypont, képpont, a felület pontja h magasságban és a z behajlás', x: [-6.4, 9.0], y: [-1.75, 3.0], width: 580 }, f => {
+  const R = 3, C = [R, 0], th = Math.asin(0.6), P = [R - R * Math.cos(th), R * Math.sin(th)], O = [-5, 0], K = [7.6, 0];
+  // a felület: a C középpontú kör íve
+  const surf = []; for (let i = 0; i <= 40; i++) { const a = Math.PI - 0.7 + 1.4 * i / 40; surf.push([C[0] + R * Math.cos(a), R * Math.sin(a)]); }
+  f.polygon(surf.concat([[f.x1, surf[surf.length - 1][1]], [f.x1, surf[0][1]]]), { fill: 'blue', fillOpacity: 0.09, color: 'none', width: 0 });
+  f.polyline(surf, { color: 'blue', width: 2 });
+  f.axis(0);
+  f.ray([O, P, K], { color: 'orange', width: 2 });
+  f.line(C, P, { color: 'muted', width: 1.2 });
+  f.text(Fig.V.lerp(C, P, 0.4), 'R', { anchor: 'sw', size: 15, offset: 2 });
+  f.line([P[0], 0], P, { color: 'muted', width: 1, dash: '3 3' });
+  f.line([0, -0.15], [0, 2.75], { color: 'muted', width: 1, dash: '3 3' });
+  f.line([P[0], P[1]], [P[0], 2.75], { color: 'muted', width: 1, dash: '3 3' });
+  f.dim([0, 2.6], [P[0], 2.6], 'z', { offset: 0, at: 'end' });
+  f.dim([P[0], 0], P, 'h', { offset: 0.35, labelAt: 'e' });
+  f.dim(O, [0, 0], 't', { offset: -1.15 });
+  f.dim([0, 0], K, 'k', { offset: -1.15 });
+  f.point(O, { label: 'O', at: 'n', r: 4 });
+  f.point(K, { label: 'K', at: 'n', r: 4, color: 'purple' });
+  f.point(C, { label: 'C', at: 's', r: 3.5 });
+  f.point([0, 0], { label: 'V', at: 'sw', r: 3 });
+  f.point(P, { label: 'P', at: 'nw', r: 3.5 });
+  f.text([-5.6, 2.3], 'n_1', { anchor: 'e', size: 16 });
+  f.text([8.6, 2.3], 'n_2', { anchor: 'w', size: 16, color: 'blue' });
+});
+</script>
+
+<h3>Levezetés a Fermat-elvből</h3>
+<p>A felület $P$ pontja $h$ magasan van, és a csúcs síkjától $z$-vel tér el. A $C$ középpontú körből $z = R - \sqrt{R^2 - h^2}$, és a <a href="L4-mat-04-taylor-parcialis-derivalt.html">Taylor-közelítéssel</a> ($\sqrt{1 - u} \approx 1 - u/2$):</p>
+$$z = R\left(1 - \sqrt{1 - \frac{h^2}{R^2}}\right) \approx \frac{h^2}{2R} .$$
+<p>A két szakasz hossza Pitagorasz-tétellel, a $h^2$-es tagig megtartva ($z$ maga is $h^2$-es, ezért $z^2$ már elhanyagolható):</p>
+$$\begin{aligned}OP &amp;= \sqrt{(t + z)^2 + h^2} \approx t + z + \frac{h^2}{2t},\\ PK &amp;= \sqrt{(k - z)^2 + h^2} \approx k - z + \frac{h^2}{2k}.\end{aligned}$$
+<p>Az optikai úthossz tehát</p>
+$$\begin{aligned}L(h) &amp;= n_1\cdot OP + n_2\cdot PK \\ &amp;\approx n_1 t + n_2 k - (n_2 - n_1)\,z\\ &amp;\qquad + \frac{h^2}{2}\left(\frac{n_1}{t} + \frac{n_2}{k}\right)\\ &amp;= n_1 t + n_2 k + \frac{h^2}{2}\left(\frac{n_1}{t} + \frac{n_2}{k} - \frac{n_2 - n_1}{R}\right).\end{aligned}$$
+<p>A $K$ pont akkor kép, ha $L(h)$ nem függ $h$-tól, vagyis a zárójel nulla:</p>
+<div class="box law" data-title="Gömbi határfelület leképezési törvénye">
+$$\frac{n_1}{t} + \frac{n_2}{k} = \frac{n_2 - n_1}{R}$$
+<p>(tengelyközeli sugarakra). Előjelek: a fény balról jobbra halad; $t \gt 0$ valódi tárgynál (a felület előtt), $k \gt 0$ valódi képnél (a felület mögött, az $n_2$ közegben); $R \gt 0$, ha a $C$ középpont a felület mögött van (a felület a beeső fény felé domborodik), $R \lt 0$, ha előtte. Síkfelületre $R = \infty$. A nagyítás $N = \dfrac{n_1 k}{n_2 t}$.</p>
+</div>
+<p>A nagyítást a csúcsra eső sugárból kapjuk. Legyen a tárgy magassága $y_\text{T}$, a képé $y_\text{K}$ (az L2 $T$-je és $K$-ja, lásd a jelölésdobozt). A $V$ csúcsban a beesési merőleges maga a tengely, így a tárgy csúcsából jövő sugár beesési szöge $y_\text{T}/t$, a törési szög $y_\text{K}/k$ (kis szögek), a törési törvény pedig $n_1 y_\text{T}/t = n_2 y_\text{K}/k$, vagyis $N = y_\text{K}/y_\text{T} = n_1k/(n_2t)$. Az $(n_2 - n_1)/R$ mennyiség a felület <strong>törőképessége</strong>: annál erősebben gyűjt, minél nagyobb a törésmutató-ugrás és minél görbültebb a felület.</p>
+
+<div class="box proof" data-title="Ugyanez a törési törvényből">
+<p>A $P$ pontban a beesési merőleges a $CP$ egyenes, amely a tengellyel $\gamma \approx h/R$ szöget zár be. A beeső sugár a tengellyel $u_1 \approx h/t$, a megtört sugár $u_2 \approx h/k$ szöget zár be. A háromszögek külső szögeiből (6. ábra) a beesési szög $\alpha = u_1 + \gamma$ (az $OPC$ háromszög $P$-nél levő külső szöge), a törési szög $\beta = \gamma - u_2$ (a $PCK$ háromszögben a $C$-nél levő külső szög $\gamma = \beta + u_2$). Kis szögekre a törési törvény $n_1\alpha = n_2\beta$:</p>
+<figure class="fig" id="f-gomb-szog"><figcaption>6. ábra. A gömbi határfelület szögei. A $CP$ egyenes a beesési merőleges; $u_1$ és $u_2$ a beeső és a megtört sugár, $\gamma$ a beesési merőleges hajlásszöge a tengelyhez. A beesési szög $\alpha$ (a beeső sugár és a merőleges között), a törési szög $\beta$. A szögeket eltúloztuk.</figcaption></figure>
+<script>
+Fig.make('#f-gomb-szog', { alt: 'Gömbi határfelület: a beeső és a megtört sugár, a beesési merőleges és a köztük levő szögek', x: [-5.8, 8.4], y: [-0.6, 2.9], width: 560 }, f => {
+  const V = Fig.V, R = 3, C = [R, 0], P = [0.6, 1.8], O = [-5, 0], K = [7.6, 0];
+  const surf = []; for (let i = 0; i <= 40; i++) { const a = Math.PI - 0.75 + 1.5 * i / 40; surf.push([C[0] + R * Math.cos(a), R * Math.sin(a)]); }
+  f.polygon(surf.concat([[f.x1, surf[surf.length - 1][1]], [f.x1, surf[0][1]]]), { fill: 'blue', fillOpacity: 0.09, color: 'none', width: 0 });
+  f.polyline(surf, { color: 'blue', width: 2 });
+  f.axis(0);
+  const Nout = V.add(P, V.mul(V.norm(V.sub(P, C)), 1.3));
+  f.line(C, Nout, { color: 'muted', width: 1.2, dash: '5 4' });
+  f.line(C, P, { color: 'muted', width: 1.2 });
+  f.ray([O, P, K], { color: 'orange', width: 2 });
+  f.angle(O, [O[0] + 1, 0], P, { label: 'u_1', r: 1.6, labelR: 2.15, bg: true });
+  f.angle(K, [K[0] - 1, 0], P, { label: 'u_2', r: 1.6, labelR: 2.2, bg: true });
+  f.angle(C, [C[0] - 1, 0], P, { label: '\\gamma', r: 0.8, labelR: 1.1, color: 'teal', bg: true });
+  f.angle(P, O, Nout, { label: '\\alpha', r: 0.9, labelR: 1.25, color: 'red', bg: true });
+  f.angle(P, K, C, { label: '\\beta', r: 0.9, labelR: 1.3, color: 'purple', bg: true });
+  f.point(O, { label: 'O', at: 's', r: 4 });
+  f.point(K, { label: 'K', at: 's', r: 4, color: 'purple' });
+  f.point(C, { label: 'C', at: 's', r: 3.5 });
+  f.point([0, 0], { label: 'V', at: 'sw', r: 3 });
+  f.point(P, { label: 'P', at: 'n', r: 3.5 });
+  f.text([-5.6, 2.5], 'n_1', { anchor: 'e', size: 16 });
+  f.text([8.2, 2.5], 'n_2', { anchor: 'w', size: 16, color: 'blue' });
+});
+</script>
+$$n_1\left(\frac ht + \frac hR\right) = n_2\left(\frac hR - \frac hk\right),$$
+<p>és $h$-val osztva ugyanazt a törvényt kapjuk. A Fermat-elves levezetés előnye, hogy a következő ($h^4$-es) tag a leképezési hibát is megadja, és hogy szögek nélkül, egyetlen függvény sorfejtésével dolgozik.</p>
+</div>
+
+<figure class="fig" id="f-gomb" data-states='[{"t":5.5,"n":2},{"t":8,"n":1.4}]'><figcaption>7. ábra. Az $O$ tárgypontból induló sugarak egy $R = 2$ egység sugarú, domború végű üvegrúdba lépnek (pontos számítás a törési törvénnyel). A lila pont a paraxiális $K$ kép (a leképezési törvényből), a piros pont az, ahol a legszélső sugár metszi a tengelyt. Állítsd a $t$ tárgytávolságot és az üveg $n_2$ törésmutatóját!</figcaption></figure>
+<script>
+Fig.make('#f-gomb', { alt: 'Domború végű üvegrúd: egy tárgypont sugarai, a paraxiális kép és a széli sugár metszéspontja', x: [-8.6, 13.4], y: [-2.7, 3.1], width: 600,
+  params: { t: { min: 5.5, max: 8, value: 8, step: 0.5, label: 't', unit: 'egység', format: v => Fig.huText(v, 1) },
+            n: { min: 1.4, max: 2, value: 1.5, step: 0.1, label: 'n_2', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const V = Fig.V, R = 2, C = [R, 0], n2 = p.n, O = [-p.t, 0], box = [f.x0, f.x1 - 0.05, -2, 2];
+  const surf = []; for (let i = 0; i <= 50; i++) { const a = Math.PI / 2 + Math.PI * i / 50; surf.push([C[0] + R * Math.cos(a), R * Math.sin(a)]); }
+  f.polygon(surf.concat([[f.x1, -R], [f.x1, R]]), { fill: 'blue', fillOpacity: 0.09, color: 'blue', width: 1.6 });
+  f.axis(0);
+  const hs = [0.4, 0.8, 1.2, 1.6];
+  let xm = null;
+  for (const sg of [1, -1]) hs.forEach((h, i) => {
+    const P = [C[0] - Math.sqrt(R * R - h * h), sg * h];
+    const d = V.norm(V.sub(P, O)), nr = V.mul(V.sub(P, C), 1 / R);
+    const d2 = FO.refract(d, nr, 1 / n2);
+    const E = FO.toBox(P, d2, box);
+    const col = i === hs.length - 1 ? 'red' : 'orange';
+    f.ray([O, P, E], { color: col, width: 1.5, arrows: sg > 0 && i === 1 });
+    if (i === hs.length - 1 && sg > 0) xm = P[0] - P[1] * d2[0] / d2[1];
+  });
+  const den = (n2 - 1) / R - 1 / p.t, k = den > 0 ? n2 / den : Infinity;
+  f.point(O, { label: 'O', at: 'n', r: 4 });
+  f.point(C, { label: 'C', at: 's', r: 3, bg: true });
+  if (k < 13.1) f.point([k, 0], { r: 5, color: 'purple' });
+  if (xm !== null && xm < 13.2 && xm > 0) f.point([xm, 0], { r: 4.5, color: 'red' });
+  f.text([13.3, 2.75], 'k_\\text{parax} = ' + (k < 1e6 ? Fig.hu(k, 1) : '\\infty') + (k > 13.1 ? '\\ (\\text{az ábrán kívül})' : ''), { anchor: 'w', offset: 0, size: 14, color: 'purple' });
+  f.text([-8.5, 2.75], 'n_1 = 1', { anchor: 'e', offset: 0, size: 14, color: 'muted' });
+});
+</script>
+
+<p>A 7. ábrán két dolgot is látunk. A tengelyhez közeli sugarak valóban a leképezési törvény $K$ pontjában metszik a tengelyt. A széli sugarak viszont korábban, a felülethez közelebb: ez a <strong>szférikus hiba</strong>, amelyet a lecke egy későbbi szakaszában becslünk meg.</p>
+
+<div class="box example" data-title="Domború végű üvegrúd">
+<p>Egy $n = 1{,}5$ törésmutatójú üvegrúd vége $R = 2{,}0\unit{cm}$ sugarú, kifelé domborodó félgömb. A rúd tengelyén, a csúcs előtt $t = 10\unit{cm}$-re pontszerű fényforrás van. Hol keletkezik a képe, és mekkora a nagyítás egy kis tárgy esetén?</p>
+<p><strong>Megoldás.</strong> A fény levegőből lép üvegbe: $n_1 = 1$, $n_2 = 1{,}5$, és a gömb középpontja a felület mögött, az üvegben van, tehát $R = +2{,}0\unit{cm}$. Centiméterben:</p>
+$$\begin{aligned}\frac{1}{10} + \frac{1{,}5}{k} &amp;= \frac{1{,}5 - 1}{2{,}0} = 0{,}25,\\ \frac{1{,}5}{k} &amp;= 0{,}15,\qquad k = 10\unit{cm}.\end{aligned}$$
+<p>A kép valódi, a rúdban, a csúcstól $10\unit{cm}$-re. A nagyítás $N = \dfrac{n_1 k}{n_2 t} = \dfrac{10}{1{,}5\cdot 10} = 0{,}67$: a kép fordított és kicsinyített. Vegyük észre: bár $t = k$, a nagyítás nem 1, mert a két oldalon más a törésmutató.</p>
+</div>
+
+<div class="box example" data-title="Az aranyhal a gömbakváriumban">
+<p>Egy vékony falú, $R$ sugarú gömb alakú akvárium közepén úszik egy aranyhal. Hol és mekkorának látjuk ($n_\text{víz} = 1{,}33$, az üvegfal hatását elhanyagoljuk)?</p>
+<p><strong>Megoldás.</strong> A fény a vízből ($n_1 = 1{,}33$) lép a levegőbe ($n_2 = 1$) a hozzánk közeli falon. A gömb középpontja a fény útjában a felület <em>előtt</em> van, ezért a sugár előjele negatív: $R \to -R$. A tárgy a középpontban van: $t = R$.</p>
+$$\begin{aligned}\frac{1{,}33}{R} + \frac{1}{k} &amp;= \frac{1 - 1{,}33}{-R} = \frac{0{,}33}{R},\\ \frac1k &amp;= -\frac{1}{R},\qquad k = -R .\end{aligned}$$
+<p>A kép látszólagos, és a felület előtt $R$-re, vagyis <strong>ugyanott van, ahol a hal</strong> – ez nem véletlen: a középpontból induló sugarak merőlegesen érik a falat, így meg sem törnek. A nagyítás $N = \dfrac{1{,}33\cdot(-R)}{1\cdot R} = -1{,}33$: egyenes állású, $1{,}33$-szoros kép. A hal tehát nagyobbnak látszik, de nem közelebb.</p>
+</div>
+
+<div class="box warn" data-title="Gyakori hiba: a sugár előjele">
+<p>Az $R$ előjele a <em>fény haladási irányához</em> képest dől el, nem ahhoz, hogy a felület „domborúnak” vagy „homorúnak” látszik-e kívülről. Az akvárium fala kívülről domború, de a belülről kifelé haladó fény számára homorú: $R \lt 0$. A legbiztosabb: nézd meg, hogy a $C$ középpont a felület mögött (ahová a fény megy: $R \gt 0$) vagy előtte van ($R \lt 0$).</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A lencsekészítő-egyenlet és a vastag lencse</h2>
+
+<h3>Két felület egymás után</h3>
+<p>Egy $n$ törésmutatójú lencsét levegőben két gömbfelület határol ($R_1$ és $R_2$, a fenti előjelszabállyal). Az <a href="../L3/L3-opt-01-lekepezes-optikai-eszkozok.html">L3-ban</a> megismert lépésenkénti módszerrel: az első felület képe a második tárgya. Az első felület az üvegben, a csúcsától $k_1$-re alkot képet:</p>
+$$\frac{1}{t} + \frac{n}{k_1} = \frac{n - 1}{R_1}.$$
+<p>Ha a lencse $d$ vastagsága elhanyagolható, a második felület tárgytávolsága $t_2 = d - k_1 \approx -k_1$ (a sugarak a második felület mögötti pont felé tartanak: látszólagos tárgy). A második felületen a fény üvegből levegőbe lép:</p>
+$$\frac{n}{-k_1} + \frac{1}{k} = \frac{1 - n}{R_2}.$$
+<p>A két egyenletet összeadva $n/k_1$ kiesik:</p>
+<div class="box law" data-title="A lencsekészítő-egyenlet (vékony lencse)">
+$$\frac{1}{t} + \frac{1}{k} = (n - 1)\left(\frac{1}{R_1} - \frac{1}{R_2}\right) = \frac{1}{f}.$$
+<p>Ha a lencse $n_\text{k}$ törésmutatójú közegben van, az $(n - 1)$ helyére $\left(\dfrac{n}{n_\text{k}} - 1\right)$ kerül.</p>
+</div>
+<p>Ez a <a href="../L2/L2-opt-01-geometriai-optika.html">leképezési törvény</a>, és most már a fókusztávolságot is tudjuk az alakból és az anyagból számolni. Egy kétszer domború lencsénél $R_1 \gt 0$, $R_2 \lt 0$, a két tag összeadódik: $n = 1{,}5$ és $R_1 = -R_2 = 20\unit{cm}$ esetén $1/f = 0{,}5\cdot 2/20$, $f = 20\unit{cm}$. Ugyanez a lencse vízben ($n_\text{k} = 1{,}33$): $1/f = (1{,}5/1{,}33 - 1)\cdot 2/20$, $f = 78\unit{cm}$. Ugyanezért látunk a víz alatt életlenül: a szaruhártya törésmutatója közel van a vízéhez, így víz alatt alig tör.</p>
+
+<h3>Vastag lencse</h3>
+<p>Ha a $d$ vastagság nem hanyagolható el, vezessük be a két felület törőképességét: $P_1 = (n - 1)/R_1$, $P_2 = (1 - n)/R_2$. Párhuzamos beeső fénynél az első felület képe $k_1 = n/P_1$-nél van, a második felület tárgytávolsága $t_2 = d - k_1$, és innen a második felületből mért <strong>hátsó fókusztávolság</strong> ($k_\text{F}$) a leképezési törvényből adódik. A rendszer <strong>fókusztávolsága</strong> ($f$) más: ez az a hossz, amely a beeső sugár $h$ magasságát és a kilépő sugár tengellyel bezárt $u$ szögét összeköti, $u = h/f$ (vékony lencsénél ez éppen a fókusztávolság).</p>
+<div class="box law" data-title="Vastag lencse">
+$$\frac1f = P_1 + P_2 - \frac{d}{n}\,P_1 P_2,$$
+$$P_1 = \frac{n - 1}{R_1},\qquad P_2 = \frac{1 - n}{R_2}.$$
+</div>
+<div class="box proof" data-title="Levezetés">
+<p>A $h$ magasságban beeső párhuzamos sugár az első felület után $k_1 = n/P_1$ felé tart. A második felületet $h_2 = h\,(1 - d/k_1) = h\,(1 - dP_1/n)$ magasságban éri el. A második felület leképezési törvényéből a kilépő sugár a második csúcs mögött $k_\text{F}$-nél metszi a tengelyt, ahol</p>
+$$\frac{1}{k_\text{F}} = P_2 - \frac{n}{t_2} = P_2 + \frac{nP_1}{n - dP_1}.$$
+<p>A kilépő sugár szöge $u = h_2/k_\text{F}$, így</p>
+$$\begin{aligned}\frac1f = \frac{u}{h} &amp;= \left(1 - \frac{dP_1}{n}\right)\left(P_2 + \frac{nP_1}{n - dP_1}\right)\\ &amp;= P_1 + P_2 - \frac dn P_1P_2 .\end{aligned}$$
+</div>
+<p>Hol van ilyenkor „a lencse”? A beeső sugár egyenesét és a kilépő sugár egyenesét meghosszabbítva azok egy síkban metszik egymást: ez a <strong>hátsó főpont</strong> ($H'$) síkja, és a fókuszpont ettől éppen $f$-re van (8. ábra). Ugyanígy van egy első főpont ($H$) is. A vastag lencse (és bármilyen lencserendszer) tengelyközeli sugarakra úgy viselkedik, mint egy $f$ fókusztávolságú vékony lencse, csak a tárgytávolságot $H$-tól, a képtávolságot $H'$-től kell mérni. Kétszer domború lencsénél a főpontok a lencse belsejében vannak; a teleobjektívnél (lásd az <a href="../L3/L3-opt-01-lekepezes-optikai-eszkozok.html#f11">L3-as feladatot</a>) a $H'$ az egész rendszer elé kerül, ezért fér el a hosszú fókusztávolság rövid csőben.</p>
+
+<figure class="fig" id="f-vastag"><figcaption>8. ábra. Vastag, kétszer domború lencse ($R_1 = -R_2 = 10\unit{cm}$, $n = 1{,}5$), és egy $h$ magasságban beeső párhuzamos sugár (paraxiális számítás, a magasságokat eltúloztuk). A beeső sugár egyenese és a kilépő sugár visszafelé meghosszabbított egyenese a $H'$ hátsó főponti síkban metszi egymást. A hátsó csúcstól mért $k_\text{F}$ rövidebb, mint a $H'$-től mért $f$. A $H$ első főpont a szimmetria miatt ugyanannyira van az első csúcstól, mint $H'$ a hátsótól. Állítsd a $d$ vastagságot! $d = 2\unit{cm}$-nél ez a <a href="#f5">gyakorló feladatok vastag lencséje</a>.</figcaption></figure>
+<script>
+Fig.make('#f-vastag', { alt: 'Vastag lencse: párhuzamos sugár törése a két felületen, a főponti síkok, a hátsó fókusztávolság és a fókusztávolság', x: [-3.2, 16.4], y: [-2.4, 4.9], width: 580,
+  params: { d: { min: 2, max: 6, value: 4, step: 1, label: 'd', unit: 'cm' } } }, (f, p) => {
+  const R = 10, n = 1.5, d = p.d, h = 2.8, ap = 3.6;
+  const P1 = (n - 1) / R, P2 = (n - 1) / R, k1 = n / P1;
+  const kF = 1 / (P2 + n / (k1 - d)), fl = 1 / (P1 + P2 - d / n * P1 * P2);
+  const h2 = h * (1 - d / k1), xF = d + kF, xH2 = xF - fl, xH1 = fl - kF;
+  const s1 = y => R - Math.sqrt(R * R - y * y), s2 = y => d - s1(y);
+  const out = [];
+  for (let i = 0; i <= 30; i++) { const y = -ap + 2 * ap * i / 30; out.push([s1(y), y]); }
+  for (let i = 30; i >= 0; i--) { const y = -ap + 2 * ap * i / 30; out.push([s2(y), y]); }
+  f.polygon(out, { fill: 'blue', fillOpacity: 0.12, color: 'blue', width: 1.6 });
+  f.axis(0);
+  // főponti síkok
+  f.line([xH1, -1.2], [xH1, 4.0], { color: 'muted', width: 1, dash: '4 3' });
+  f.line([xH2, -2.0], [xH2, 4.0], { color: 'green', width: 1.4, dash: '5 4' });
+  f.text([xH1, 4.0], 'H', { anchor: 'nw', size: 14, color: 'muted', offset: 2 });
+  f.text([xH2, 4.0], 'H\'', { anchor: 'ne', size: 14, color: 'green', offset: 2 });
+  // sugármenet: a kilépő egyenes y = h2·(xF − x)/kF, metszéspont a hátsó felülettel iterálva
+  const A1 = [s1(h), h];
+  let y2 = h2; for (let i = 0; i < 30; i++) y2 = h2 * (xF - s2(y2)) / kF;
+  const A2 = [s2(y2), y2], xe = f.x1 - 0.3, E = [xe, h2 * (xF - xe) / kF];
+  f.line(A1, [xH2, h], { color: 'orange', width: 1.3, dash: '4 3' });
+  f.line(A2, [xH2, h], { color: 'orange', width: 1.3, dash: '4 3' });
+  f.ray([[f.x0, h], A1, A2, E], { color: 'orange', width: 2 });
+  f.point([xH2, h], { r: 3.5, color: 'green' });
+  f.point([xF, 0], { label: 'F', at: 'n', r: 4.5, color: 'purple' });
+  f.point([d, 0], { r: 3 });
+  f.line([d, 0], [d, -1.15], { color: 'muted', width: 1, dash: '2 3' });
+  f.dim([d, -1.0], [xF, -1.0], 'k_\\text{F}', { offset: 0, bg: true, labelAt: 'c' });
+  f.dim([xH2, -1.85], [xF, -1.85], 'f', { offset: 0, bg: true, labelAt: 'c' });
+  f.line([xF, 0], [xF, -2.0], { color: 'muted', width: 1, dash: '2 3' });
+  f.dim([-1.6, 0], [-1.6, h], 'h', { offset: 0, labelAt: 'w' });
+  f.text([16.3, 4.55], 'k_\\text{F} = ' + Fig.hu(kF, 2) + '\\unit{cm},\\ \\ f = ' + Fig.hu(fl, 2) + '\\unit{cm}', { anchor: 'w', offset: 0, size: 14, color: 'purple', bg: true });
+});
+</script>
+<p>Ugyanez a képlet érvényes két, egymástól $\ell$ távolságra levő vékony lencsére levegőben is, ha $P_1 = 1/f_1$, $P_2 = 1/f_2$, és $d/n$ helyére $\ell$ kerül:</p>
+$$\frac1f = \frac1{f_1} + \frac{1}{f_2} - \frac{\ell}{f_1 f_2}.$$
+<p>Az L3 teleobjektívjére ($f_1 = 20\unit{cm}$, $f_2 = -10\unit{cm}$, $\ell = 15\unit{cm}$): $1/f = 0{,}05 - 0{,}1 + 0{,}075 = 0{,}025\unit{cm^{-1}}$, $f = 40\unit{cm}$ – egyezik az ott lépésenként kapott eredménnyel. Ha $\ell = 0$, visszakapjuk az érintkező lencsék $D = D_1 + D_2$ szabályát.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Üveggömb, vízcsepp, tükör és lencse</h2>
+
+<h3>A gömblencse</h3>
+<p>Egy $R$ sugarú, $n$ törésmutatójú tömör gömb a legegyszerűbb vastag lencse: $R_1 = R$, $R_2 = -R$, $d = 2R$, így $P_1 = P_2 = (n - 1)/R$ és</p>
+$$\begin{aligned}\frac1f &amp;= \frac{2(n - 1)}{R} - \frac{2R}{n}\cdot\frac{(n - 1)^2}{R^2}\\ &amp;= \frac{2(n - 1)}{R}\left(1 - \frac{n - 1}{n}\right) = \frac{2(n - 1)}{nR},\end{aligned}$$
+$$f = \frac{nR}{2(n - 1)} .$$
+<p>A gömb szimmetriája miatt mindkét főpont a középpontban van, ezért ezt a fókusztávolságot a gömb <strong>középpontjától</strong> mérjük; a hátsó felülettől a fókuszpont $f - R$-re van. Üveggolyóra ($n = 1{,}5$): $f = 1{,}5R$, a fókusz a golyó mögött $R/2$-re. Vízcseppre ($n = 1{,}33$): $f \approx 2{,}0R$, a fókusz egy sugárnyira a csepp mögött. Ezért gyújthat meg egy vízzel teli gömb alakú üvegváza vagy akvárium a fókuszába eső száraz anyagot, ha a napfény oda gyűlik. (Az esőcseppre sokat emlegetett veszély viszont tévhit: a fókusza a csepp mögött kb. $R$-re van, ezért a levélen fekvő – ráadásul nem is gömb alakú – csepp nem gyújthat.)</p>
+
+<figure class="fig" id="f-golyo" data-states='[{"n":2},{"n":1.35}]'><figcaption>9. ábra. Párhuzamos fénynyaláb egy $R = 2$ egység sugarú gömbben (pontos számítás). A lila pont a paraxiális fókusz ($f = nR/[2(n - 1)]$ a középponttól), a zöld pontokban a beeső és a kilépő sugár egyenese metszi egymást: a tengelyközeli sugaraknál ezek a középpont fölött vannak (ez a főpont síkja). Állítsd a törésmutatót! $n = 2$-nél a fókusz éppen a gömb hátsó felületére esik.</figcaption></figure>
+<script>
+Fig.make('#f-golyo', { alt: 'Gömblencse: párhuzamos sugarak törése egy üveggömbben, a fókusz és a főpontok helye', x: [-4.6, 6.6], y: [-2.6, 2.75], width: 560,
+  params: { n: { min: 1.3, max: 2, value: 1.5, step: 0.05, label: 'n', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const V = Fig.V, R = 2, n = p.n, box = [f.x0, f.x1 - 0.05, -2.5, 2.5];
+  f.circle([0, 0], R, { color: 'blue', width: 1.6, fill: 'blue', fillOpacity: 0.1 });
+  f.axis(0);
+  const hs = [0.3, 0.7, 1.1, 1.5, 1.85];
+  for (const sg of [1, -1]) hs.forEach((h, i) => {
+    const P1 = [-Math.sqrt(R * R - h * h), sg * h];
+    const d1 = FO.refract([1, 0], V.mul(P1, 1 / R), 1 / n);
+    const P2 = FO.hitCircle(P1, d1, [0, 0], R, true);
+    const d2 = FO.refract(d1, V.mul(P2, -1 / R), n);
+    if (!d2) return;
+    const E = FO.toBox(P2, d2, box);
+    f.ray([[f.x0, sg * h], P1, P2, E], { color: i === hs.length - 1 ? 'red' : 'orange', width: 1.4, arrows: false });
+    if (i < 3) { const xH = P2[0] + (sg * h - P2[1]) * d2[0] / d2[1]; f.point([xH, sg * h], { r: 3, color: 'green' }); }
+  });
+  f.arrowOn([[f.x0, 1.1], [-1.5, 1.1]], 0.6, { color: 'orange' });
+  const F = n * R / (2 * (n - 1));
+  f.point([F, 0], { r: 5, color: 'purple' });
+  f.line([0, -2.3], [0, 2.3], { color: 'green', width: 1, dash: '4 3' });
+  f.text([0, -2.3], 'H = H\'', { anchor: 's', size: 13, color: 'green', offset: 3 });
+  f.text([-4.5, 2.5], 'f = \\dfrac{nR}{2(n-1)} = ' + Fig.hu(F / R, 2) + '\\,R', { anchor: 'e', offset: 0, size: 14, color: 'purple' });
+});
+</script>
+
+<p>Nagyon kis üveggolyó erős nagyító: Antoni van Leeuwenhoek a 17. században apró üveggyöngyökkel több százszoros nagyítást ért el, és így fedezte fel a baktériumokat (lásd a gyakorló feladatokat). Ha $n = 2$, akkor $f = R$: a gömb a párhuzamos fényt a saját hátsó felületére gyűjti. Ha ott a gömb tükröz (vagy a fény egy része visszaverődik), a visszavert fény a középpontra tükrözött úton, a beeső sugárral párhuzamosan, ellentétes irányban tér vissza (a $h$ magasságban belépő sugár $-h$ magasságban lép ki). Ezen alapul a <strong>gyöngyös fényvisszaverő</strong>: a közúti táblák festékében és a láthatósági mellények csíkjában $n \approx 1{,}9$-es apró üveggyöngyök vannak, ezért a fényszóró fényét a vezető felé küldik vissza. A macska szeme is így „világít” a sötétben: a szemlencse az ideghártya (retina) mögötti fényvisszaverő rétegre fókuszál.</p>
+
+<h3>Tükör és lencse rendszere</h3>
+<p>A tükör is leképező elem: a <a href="../L2/L2-opt-01-geometriai-optika.html">gömbtükör</a> leképezési törvénye $1/t + 1/k = 1/f$, $f = R/2$, ahol $k \gt 0$ a tükör előtti valódi kép. Tükröt és lencsét tartalmazó rendszerben a visszavert fény visszafelé halad, és újra átmegy a lencsén. A lépésenkénti módszer itt is működik, de figyelni kell, hogy a „mögött” most melyik oldalt jelenti. Egyszerűbb, ha a rendszert kiterítjük.</p>
+
+<div class="box method" data-title="Tükör és lencse: a kiterítés módszere">
+<ol>
+  <li>A síktükör mögé rajzoljuk a rendszer tükörképét: a visszavert fény úgy halad tovább, mintha a tükör helyén semmi sem volna, és a tükör mögött a lencse tükörképén menne át. Így egy olyan lencserendszert kapunk, amelyben a fény végig egy irányba halad (10. ábra).</li>
+  <li>Gömbtükörnél a tükör helyére egy ugyanakkora törőképességű ($1/f_\text{t} = 2/R$) vékony lencsét képzelünk, a mögötte levő elemeket ugyanígy tükrözzük.</li>
+  <li>A kiterített rendszert az ismert módon, lépésenként számoljuk (az első kép a második tárgya). A végső képet a tükörre visszatükrözve kapjuk meg a valódi helyét.</li>
+  <li>Állás: minden elem, amelynek a nagyítása pozitív, egyszer megfordítja a képet. A fordítások számának párossága dönti el a végső állást.</li>
+  <li>Ha az elemek érintkeznek (például a hátoldalán tükröző lencse), a törőképességek összeadódnak: a fény kétszer megy át a lencsén, és egyszer verődik vissza, ezért $D = 2D_\text{lencse} + D_\text{tükör}$; az egész úgy viselkedik, mint egy $1/D$ fókusztávolságú tükör.</li>
+</ol>
+</div>
+
+<div class="box example" data-title="Lencse síktükörrel">
+<p>Egy $f = 20\unit{cm}$-es gyűjtőlencse mögött $10\unit{cm}$-re síktükör áll, a tengelyre merőlegesen. A lencse előtt $30\unit{cm}$-re tárgy van. Hol keletkezik a végső kép, és milyen?</p>
+<p><strong>Megoldás kiterítéssel.</strong> A tükör mögött $10\unit{cm}$-re (a lencsétől $20\unit{cm}$-re) a lencse tükörképe áll. A kiterített rendszer két, $\ell = 20\unit{cm}$ távolságra levő, $20\unit{cm}$-es lencse (10. ábra).</p>
+<figure class="fig" id="f-kiterites"><figcaption>10. ábra. Fent a valódi rendszer: gyűjtőlencse ($f = 20\unit{cm}$), mögötte $10\unit{cm}$-re síktükör; a tárgyból két sugár (narancs: a tengellyel párhuzamos, piros: a lencse közepén átmenő). Lent ugyanez kiterítve: a tükör helyén csak a tükörsík van (szaggatott), mögötte a lencse tükörképe ($L'$), és a fény végig jobbra halad. A szaggatott piros vonal a második lencse nélkül a $k_1 = 60\unit{cm}$-es kép felé tartana. A kiterített rendszer $K'$ képét a tükörsíkra tükrözve kapjuk a valódi képet a lencse előtt $13{,}3\unit{cm}$-re.</figcaption></figure>
+<script>
+Fig.make('#f-kiterites', { alt: 'Lencse és síktükör: a valódi sugármenet és a kiterített, két lencséből álló rendszer', x: [-35, 47], y: [-12, 32.5], width: 580 }, f => {
+  const Y = 21, xi = -40 / 3, up = (pts) => pts.map(q => [q[0], q[1] + Y]);
+  // --- fent: valódi rendszer ---
+  f.line([-35, Y], [16, Y], { color: 'muted', width: 1.2, dash: '10 4 2 4' });
+  f.lens(0, 7, { y0: Y });
+  f.mirror([10, Y - 7.5], [10, Y + 7.5], { back: 'right' });
+  f.objectArrow(-30, 6, { y0: Y, color: 'fg' });
+  f.objectArrow(xi, -4, { y0: Y, color: 'purple' });
+  f.ray(up([[-30, 6], [0, 6], [10, 3], [0, 0], [xi, -4]]), { color: 'orange', width: 1.8 });
+  f.ray(up([[-30, 6], [0, 0], [10, -2], [0, -4], [xi, -4]]), { color: 'red', width: 1.8 });
+  f.text([0, Y + 7], 'L', { anchor: 'n', size: 14, color: 'blue', offset: 9 });
+  f.text([10, Y + 7.5], '\\text{tükör}', { anchor: 'n', size: 13, color: 'blue', offset: 6 });
+  f.text([-30, Y], '\\text{tárgy}', { anchor: 's', size: 13 });
+  f.text([xi, Y - 4], '\\text{kép}', { anchor: 's', size: 13, color: 'purple' });
+  f.text([46, Y + 6], '\\text{valódi rendszer}', { anchor: 'w', size: 14, color: 'muted', offset: 0 });
+  // --- lent: kiterített rendszer ---
+  f.line([-35, 0], [f.x1, 0], { color: 'muted', width: 1.2, dash: '10 4 2 4' });
+  f.lens(0, 7);
+  f.lens(20, 7, { color: 'teal' });
+  f.line([10, -8], [10, 8], { color: 'blue', width: 1.2, dash: '5 4' });
+  f.objectArrow(-30, 6, { color: 'fg' });
+  f.objectArrow(20 + 40 / 3, -4, { color: 'purple' });
+  f.ray([[-30, 6], [0, 6], [20, 0], [45, -7.5]], { color: 'orange', width: 1.8 });
+  f.ray([[-30, 6], [0, 0], [20, -4], [45, -4]], { color: 'red', width: 1.8 });
+  f.line([20, -4], [45, -9], { color: 'red', width: 1.3, dash: '4 3', opacity: 0.8 });
+  f.text([40, -9.2], 'K_1\\ \\text{felé}', { anchor: 's', size: 13, color: 'red', offset: 2 });
+  f.text([0, 7], 'L', { anchor: 'n', size: 14, color: 'blue', offset: 9 });
+  f.text([20, 7], 'L\'', { anchor: 'n', size: 14, color: 'teal', offset: 9 });
+  f.text([10, 8], '\\text{tükörsík}', { anchor: 'n', size: 13, color: 'blue', offset: 3 });
+  f.text([20 + 40 / 3, 0], 'K\'', { anchor: 'n', size: 14, color: 'purple', offset: 4 });
+  f.text([-30, 0], '\\text{tárgy}', { anchor: 's', size: 13 });
+  f.text([46, 8], '\\text{kiterítve}', { anchor: 'w', size: 14, color: 'muted', offset: 0 });
+});
+</script>
+<p>1. lencse: $k_1 = \dfrac{20\cdot 30}{30 - 20} = 60\unit{cm}$, $N_1 = 2$.</p>
+<p>2. lencse: $t_2 = 20 - 60 = -40\unit{cm}$ (látszólagos tárgy), $\dfrac{1}{k_2} = \dfrac{1}{20} + \dfrac{1}{40} = \dfrac{3}{40}$, $k_2 = 13{,}3\unit{cm}$, $N_2 = \dfrac{13{,}3}{-40} = -\dfrac13$.</p>
+<p>Visszatükrözve: a kép a lencse <em>tárgy felőli</em> oldalán, a lencsétől $13{,}3\unit{cm}$-re keletkezik, valódi kép. Nagysága $|N| = 2\cdot\tfrac13 = \tfrac23$-szoros. Csak egy elem fordított ($N_1 \gt 0$), ezért a kép fordított állású.</p>
+<p>Ha a tárgy a lencse fókuszában van, a lencséből párhuzamos nyaláb lép ki, a tükörről párhuzamosan verődik vissza, és a lencse ugyanabba a fókuszsíkba gyűjti: a kép a tárgy mellett, vele egy síkban keletkezik, bármekkora is a lencse és a tükör távolsága. Ez az <strong>autokollimáció</strong>, a fókusztávolság pontos mérésének egyik módszere.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Leképezési hibák becslése</h2>
+<p>Az <a href="../L3/L3-opt-01-lekepezes-optikai-eszkozok.html">L3-ban</a> láttuk, hogy a gömbfelület széli sugarai közelebb metszik a tengelyt, mint a tengelyközeliek (szférikus hiba), és hogy a törésmutató a színtől függ (kromatikus hiba). A Taylor-sor segítségével a szférikus hiba nagysága is megbecsülhető.</p>
+
+<h3>Egyetlen törőfelület</h3>
+<p>Párhuzamos fény esik egy $R$ sugarú üvegfelületre ($n_1 = 1$, $n_2 = n$). A $h$ magasságban beeső sugár beesési szögére $\sin\alpha = h/R$, a törési szögre $\sin\beta = \sin\alpha/n$. A megtört sugár a tengelyt az $F_h$ pontban, a $C$ középponttól $CF_h$ távolságban metszi (11. ábra). A $CPF_h$ háromszögben a $P$-nél levő szög $\beta$, az $F_h$-nál levő $\alpha - \beta$ (a sugár ennyivel fordul el a töréskor), ezért a <a href="../L3/L3-mat-04-trigonometria-kozelitesek.html#s3">szinusztétellel</a></p>
+$$\begin{aligned}CF_h &amp;= R\,\frac{\sin\beta}{\sin(\alpha - \beta)}\\ &amp;= \frac{R}{\sqrt{n^2 - u^2} - \sqrt{1 - u^2}}, \qquad u = \frac hR .\end{aligned}$$
+<p>(A második alakhoz $\sin(\alpha - \beta)$-t az <a href="../L3/L3-mat-04-trigonometria-kozelitesek.html#s2">addíciós tétellel</a> bontottuk ki, és $\sin\beta = u/n$-nel egyszerűsítettünk.) A nevezőt $u^2$-ig sorba fejtve:</p>
+$$\begin{aligned}\sqrt{n^2 - u^2} - \sqrt{1 - u^2} &amp;\approx (n - 1) + \frac{u^2}{2}\left(1 - \frac1n\right)\\ &amp;= (n - 1)\left(1 + \frac{u^2}{2n}\right),\end{aligned}$$
+$$CF_h \approx \frac{R}{n - 1}\left(1 - \frac{h^2}{2nR^2}\right).$$
+<p>A paraxiális fókusz ($h \to 0$) a csúcstól $R + R/(n - 1) = nR/(n - 1)$-re van, egyezésben a leképezési törvénnyel ($t = \infty$). A $h$ magasságú sugár ennél</p>
+$$\boxed{\ \Delta \approx \frac{h^2}{2n(n - 1)R}\ }$$
+<p>-rel közelebb metszi a tengelyt. Számpélda: $n = 1{,}5$, $R = 5\unit{cm}$, $h = 1\unit{cm}$: $\Delta \approx 1/7{,}5\unit{cm} = 1{,}33\unit{mm}$, a pontos képletből $1{,}34\unit{mm}$. A becslés tehát kitűnő, és megmutatja, mitől függ a hiba: a nyílás <em>négyzetétől</em>.</p>
+
+<figure class="fig" id="f-szferikus"><figcaption>11. ábra. A tengellyel párhuzamosan, $h$ magasságban beeső sugár (narancs) a $P$ pontban törik; a beesési merőleges a $CP$ egyenes. A beesési szög $\alpha$ (váltószögként $C$-nél is megjelenik), a törési szög $\beta$, a megtört sugár a tengellyel $\alpha - \beta$ szöget zár be. A $CPF_h$ háromszögre írjuk fel a szinusztételt. A halvány, tengelyközeli sugár a paraxiális $F$ fókuszba megy; a széli sugár $\Delta$-val közelebb metszi a tengelyt ($n = 1{,}5$, pontos számítás).</figcaption></figure>
+<script>
+Fig.make('#f-szferikus', { alt: 'Szférikus hiba egy törőfelületen: a széli sugár a paraxiális fókusz előtt metszi a tengelyt', x: [-3.6, 10.2], y: [-1.15, 3.25], width: 560 }, f => {
+  const V = Fig.V, R = 3, n = 1.5, C = [R, 0], h = 2.2, box = [f.x0, f.x1 - 0.1, -1.1, 3.2];
+  const surf = []; for (let i = 0; i <= 40; i++) { const a = Math.PI - 0.95 + 1.9 * i / 40; surf.push([C[0] + R * Math.cos(a), R * Math.sin(a)]); }
+  f.polygon(surf.concat([[f.x1, surf[surf.length - 1][1]], [f.x1, surf[0][1]]]), { fill: 'blue', fillOpacity: 0.09, color: 'none', width: 0 });
+  f.polyline(surf, { color: 'blue', width: 2 });
+  f.axis(0);
+  const trace = hh => {
+    const P = [C[0] - Math.sqrt(R * R - hh * hh), hh];
+    const d2 = FO.refract([1, 0], V.mul(V.sub(P, C), 1 / R), 1 / n);
+    return { P, d2, xF: P[0] - P[1] * d2[0] / d2[1] };
+  };
+  const t0 = trace(0.45);
+  f.ray([[f.x0, 0.45], t0.P, FO.toBox(t0.P, t0.d2, box)], { color: 'orange', width: 1.2, opacity: 0.45, arrows: false });
+  const { P, d2, xF } = trace(h), Fh = [xF, 0], Fp = [n * R / (n - 1), 0];
+  const Nout = V.add(P, V.mul(V.norm(V.sub(P, C)), 1.0));
+  f.line(C, Nout, { color: 'muted', width: 1.2, dash: '5 4' });
+  f.line(C, P, { color: 'muted', width: 1.2 });
+  f.ray([[f.x0, h], P, FO.toBox(P, d2, box)], { color: 'orange', width: 2 });
+  f.angle(P, [P[0] - 1, h], Nout, { label: '\\alpha', r: 0.75, labelR: 1.05, color: 'red', bg: true });
+  f.angle(P, Fh, C, { label: '\\beta', r: 0.9, labelR: 1.25, color: 'purple', bg: true });
+  f.angle(C, [C[0] - 1, 0], P, { label: '\\alpha', r: 0.7, labelR: 1.0, color: 'red', bg: true });
+  f.angle(Fh, [xF - 1, 0], P, { label: '\\alpha - \\beta', r: 1.9, labelR: 2.75, bg: true });
+  f.dim([-1.6, 0], [-1.6, h], 'h', { offset: 0, labelAt: 'w' });
+  f.point(P, { label: 'P', at: 'n', r: 3.5 });
+  f.point(C, { label: 'C', at: 's', r: 3.5 });
+  f.point([0, 0], { label: 'V', at: 'sw', r: 3 });
+  f.point(Fh, { label: 'F_h', at: 'n', r: 4, color: 'red' });
+  f.point(Fp, { label: 'F', at: 'n', r: 4, color: 'purple' });
+  f.dim(Fh, Fp, '\\Delta', { offset: -0.45, labelAt: 's' });
+  f.text([-3.4, 2.95], 'n_1 = 1', { anchor: 'e', size: 14 });
+  f.text([10.1, 2.95], 'n_2 = n', { anchor: 'w', size: 14, color: 'blue' });
+});
+</script>
+
+<div class="box note" data-title="Mekkora a folt?">
+<p>A paraxiális fókusz síkjában a széli sugár a tengelytől $\Delta\cdot h/k_\text{F}$ távolságban halad el (a sugár hajlásszöge $\approx h/k_\text{F}$, ahol $k_\text{F} = nR/(n - 1)$ a csúcs és a paraxiális fókusz távolsága). A folt mérete tehát $h^3$-nal arányos: ha a rekesszel felére szűkítjük a nyalábot, a szférikus hibából eredő folt nyolcadára csökken. A lencse törését két felület között „megosztva” a hiba csökkenthető: síkdomború lencsénél a domború oldal nézzen a párhuzamos nyaláb felé, így mindkét felület tör, és egyiknek sem kell nagyot.</p>
+</div>
+
+<h3>Gömbtükör és paraboloid a Fermat-elvvel</h3>
+<p>A tükrös távcső tükre párhuzamos fényt gyűjt. Mikor tökéletes ez a leképezés? A Fermat-elv szerint akkor, ha a beeső síkhullám egy (a tengelyre merőleges) síkjától a fókuszig minden út egyforma hosszú. Keressük meg ezt az alakot! A tükör csúcsa legyen az origó, a tengely a $z$ tengely, a fény a $+z$ irányból érkezik, az $F$ fókuszpont a $(0;\ f)$ pontban van. Egy messzi, $z = Z_0$ síktól a tükör $P = (h;\ z)$ pontjáig a sugár $Z_0 - z$ utat tesz meg, onnan a fókuszig $PF = \sqrt{h^2 + (z - f)^2}$-et. A csúcson át vezető út $Z_0 + f$, így az egyenlő úthossz feltétele</p>
+$$\begin{aligned}Z_0 - z + PF &amp;= Z_0 + f,\\ PF &amp;= z + f .\end{aligned}$$
+<p>Ez azt mondja, hogy a $P$ pont ugyanolyan messze van $F$-től, mint a csúcs mögött $f$-re levő $z = -f$ síktól. Négyzetre emelve</p>
+$$\begin{aligned}h^2 + z^2 - 2zf + f^2 &amp;= z^2 + 2zf + f^2,\\ h^2 &amp;= 4fz .\end{aligned}$$
+<p>Ez egy parabola (forgatva forgási paraboloid). Bármely más, a tengelyre merőleges referenciasíkkal ugyanezt kapjuk: a $Z_0$ mindkét oldalon kiesik. A kapott tulajdonság – a pontok egyenlő távolságra vannak egy ponttól (a fókusztól) és egy egyenestől (a vezéregyenestől, itt $z = -f$) – a parabola klasszikus, fókuszos jellemzése. A forgási paraboloid tehát <strong>pontosan</strong> egy pontba gyűjti a tengellyel párhuzamos fényt. A csúcs közelében a gömbfelület $z \approx h^2/(2R)$ alakjával összevetve a csúcsbeli görbületi sugár $R = 2f$, egyezésben a gömbtükör $f = R/2$ fókusztávolságával. Az $f$ fókusztávolságú paraboloid alakja tehát</p>
+$$z_\text{parab} = \frac{h^2}{4f} = \frac{h^2}{2R},$$
+<p>a gömbé (a $\sqrt{1 - u} \approx 1 - u/2 - u^2/8$ sorfejtéssel)</p>
+$$z_\text{gömb} = R - \sqrt{R^2 - h^2} \approx \frac{h^2}{2R} + \frac{h^4}{8R^3} .$$
+<p>A gömb a paraxiális tartományban megegyezik a paraboloiddal, csak a negyedrendű tagban tér el: a szélén $h^4/(8R^3)$-nel mélyebb. Egy $20\unit{cm}$ átmérőjű, $f = 1\unit{m}$-es távcsőtükörnél ez $1{,}6\unit{\mu m}$ – néhány fényhullámhossz. A gömbtükör hosszanti szférikus hibája ($h^2/(4R)$, a <a href="L4-mat-04-taylor-parcialis-derivalt.html#f11">Taylor-sorról szóló lecke</a> feladatából) ugyanebből az eltérésből fakad.</p>
+
+<div class="box method" data-title="Leképezési hiba becslése">
+<ol>
+  <li>Írd fel a pontos geometriai mennyiséget (metszéspont helye, optikai úthossz) a nyílás $h$ magasságának függvényében.</li>
+  <li>Fejtsd sorba $h$ szerint. A nulladrendű (vagy $h^2$-es) tag a paraxiális eredmény (leképezési törvény), a következő tag a hiba.</li>
+  <li>Ellenőrizd: a paraxiális tagnak egyeznie kell a leképezési törvénnyel; a hiba előjele (közelebb vagy messzebb metsz) adja a hiba jellegét.</li>
+  <li>Számszerű becslésnél vesd össze a hibát a fókusztávolsággal vagy (tükörnél, a felület alakjánál) a hullámhosszal.</li>
+</ol>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Görbülő fénysugár: délibáb és légköri fénytörés</h2>
+
+<h3>Rétegzett közeg</h3>
+<p>Ha a törésmutató csak a magasságtól függ, a közeget vékony vízszintes rétegekre bonthatjuk. Minden határon $n_i\sin\alpha_i = n_{i+1}\sin\alpha_{i+1}$, ahol a szöget a függőlegestől (a rétegek normálisától) mérjük. Ezek láncolatából</p>
+$$n\sin\alpha = \text{állandó}$$
+<p>a sugár teljes útja mentén, a rétegek vastagságától és számától függetlenül; folytonosan változó $n(y)$ esetén is (12. ábra). A vízszinteshez mért $\varphi = 90^\circ - \alpha$ emelkedési szöggel: $n(y)\cos\varphi = \text{állandó}$. Ha a sugár egyre kisebb törésmutatójú rétegbe halad, egyre laposabban megy, és ahol $n(y) = n_0\sin\alpha_0$ lenne, ott vízszintes lesz, és visszafordul – ez a teljes visszaverődés folytonos változata.</p>
+
+<figure class="fig" id="f-retegek"><figcaption>12. ábra. Fénysugár lefelé csökkenő törésmutatójú rétegekben. Minden határon $n\sin\alpha$ ugyanannyi, ezért a sugár egyre laposabb lesz, végül az $n = 1{,}1$-es réteg határán teljes visszaverődést szenved (ebbe a rétegbe már be sem lép), és szimmetrikus úton visszafelé emelkedik.</figcaption></figure>
+<script>
+Fig.make('#f-retegek', { alt: 'Fénysugár rétegzett közegben: lefelé csökkenő törésmutató, a sugár visszafordul', x: [-0.4, 9.8], y: [0.05, 2.95], width: 540 }, f => {
+  const ns = [1.4, 1.3, 1.2, 1.1], hgt = 0.62, top = 2.6;
+  ns.forEach((n, i) => {
+    const y1 = top - i * hgt;
+    f.rect([f.x0, y1 - hgt], f.x1 - f.x0, hgt, { fill: 'blue', fillOpacity: 0.05 + 0.6 * (n - 1), color: 'none', width: 0 });
+    f.line([f.x0, y1 - hgt], [f.x1, y1 - hgt], { color: 'blue', width: 0.8, opacity: 0.5 });
+    f.text([f.x1, y1 - hgt / 2], 'n = ' + Fig.hu(n, 1), { anchor: 'w', size: 13, offset: 4, bg: true });
+  });
+  const s0 = 1.4 * Math.sin(55 * Math.PI / 180);
+  let p = [0.2, top - 0.2 * hgt], pts = [p];
+  const yb = [];
+  for (let i = 0; i < ns.length; i++) {
+    const s = s0 / ns[i];
+    if (s >= 1) break;
+    const a = Math.asin(s), dy = (i === 0 ? hgt * 0.8 : hgt);
+    p = [p[0] + dy * Math.tan(a), p[1] - dy]; pts.push(p); yb.push({ p, a, n: ns[i] });
+    if (i + 1 < ns.length && s0 / ns[i + 1] >= 1) break;
+  }
+  const back = pts.slice(0, -1).reverse().map(q => [2 * p[0] - q[0], q[1]]);
+  const all = pts.concat(back);
+  f.ray(all, { color: 'orange', width: 2, arrows: false });
+  f.arrowOn(all, [0.12, 0.88], { color: 'orange' });
+  yb.slice(0, -1).forEach(b => f.line([b.p[0], b.p[1] + 0.32], [b.p[0], b.p[1] - 0.32], { color: 'muted', width: 1, dash: '3 3' }));
+  const q = yb[0].p;
+  f.angle(q, [q[0], q[1] + 1], pts[0], { label: '\\alpha_1', r: 0.3 });
+  f.text([p[0], p[1]], '\\text{teljes visszaverődés}', { anchor: 's', size: 13, offset: 6, bg: true });
+  f.text([p[0], 2.75], 'n\\sin\\alpha = \\text{állandó}', { anchor: 'c', size: 15, bg: true });
+});
+</script>
+
+<h3>Mennyire görbül a sugár?</h3>
+<p>Írjuk le a sugarat $y(x)$ függvénnyel! A meredeksége $y' = \operatorname{tg}\varphi$, ezért $\cos\varphi = 1/\sqrt{1 + y'^2}$, és az invariáns:</p>
+$$n(y) = C\sqrt{1 + y'^2},\qquad C = \text{állandó}.$$
+<p>Deriváljuk $x$ szerint (<a href="L4-mat-01-derivalt.html">implicit deriválás</a>, a bal oldalon láncszabállyal: $\dd n/\dd x = n'(y)\,y'$):</p>
+$$n'(y)\,y' = C\,\frac{y'\,y''}{\sqrt{1 + y'^2}},$$
+<p>és $y'$-vel osztva, majd $C = n/\sqrt{1 + y'^2}$-et visszaírva</p>
+$$y'' = \frac{n'(y)}{n(y)}\left(1 + y'^2\right).$$
+<p>Majdnem vízszintes sugárra ($y'^2 \ll 1$):</p>
+<div class="box law" data-title="Sugár rétegzett közegben">
+$$y'' \approx \frac{1}{n}\frac{\dd n}{\dd y}.$$
+<p>A sugár a nagyobb törésmutató felé görbül. Ha $\dd n/\dd y$ állandó, a sugár parabola, amelynek <a href="L4-mech-01-kinematika-derivalttal.html">görbületi sugara</a> a csúcsában</p>
+$$\rho = \frac{n}{\abs{\dd n/\dd y}} .$$
+</div>
+<p>(Az $y = x^2/(2\rho)$ parabolát a csúcsa közelében egy $\rho$ sugarú kör simulja, mert a kör alja is $\rho - \sqrt{\rho^2 - x^2} \approx x^2/(2\rho)$ – ugyanaz a sorfejtés, mint a gömbfelületnél.) A Fermat-elvvel ez szemléletes: a fény „szívesebben” halad a kisebb törésmutatójú, gyorsabb rétegben, ezért az egyenes helyett kicsit a gyors réteg felé kitérő út az időben rövidebb.</p>
+
+<p>A levegő törésmutatója a mérések szerint a sűrűségével arányosan tér el 1-től: $n - 1 \sim \rho$ (ezt tapasztalati tényként, közölt adatként használjuk). $15\,{}^\circ\mathrm{C}$-on, légköri nyomáson $n - 1 \approx 2{,}8\cdot 10^{-4}$. Az ideális gáz sűrűsége az <a href="../L2/L2-hotan-02-gaztorvenyek.html">állapotegyenletből</a> ($pV = (m/M)RT$) $\rho = pM/(RT)$, vagyis állandó nyomáson fordítottan arányos a kelvinben mért hőmérséklettel. Így $n - 1 \sim p/T$, állandó nyomáson $n - 1 \sim 1/T$: a meleg levegő ritkább, a törésmutatója kisebb. Számoláshoz: $n - 1 = 2{,}8\cdot 10^{-4}\cdot\dfrac{p}{p_0}\cdot\dfrac{288\unit{K}}{T}$, ahol $p_0$ a normál légköri nyomás.</p>
+
+<h3>A délibáb</h3>
+<p>Napsütésben a sötét aszfalt vagy a homok felszíne sokkal melegebb, mint a levegő, és a fölötte levő néhány centiméteres réteg is felmelegszik: alul a legkisebb a törésmutató. A szem felől lefelé induló sugár (a fény útja megfordítható) ebben a rétegben visszafordulhat, ha elég laposan érkezik. Felülről (a hideg levegőből, $n_\text{fent}$) a forró talaj melletti $n_\text{lent}$ réteg felé haladva a visszafordulás feltétele $n_\text{fent}\cos\varphi \ge n_\text{lent}$. Kis szögre $\cos\varphi \approx 1 - \varphi^2/2$, így a határszög</p>
+$$\varphi_\text{h} \approx \sqrt{2\,\frac{n_\text{fent} - n_\text{lent}}{n}} \approx \sqrt{2\,\Delta n} .$$
+<p>A rétegen belüli pontos hőmérséklet-eloszlás nem számít: csak a két szélső törésmutató. A $\varphi_\text{h}$-nál laposabban lefelé néző szem az eget (vagy a távoli tárgyakat) látja a talaj irányában, mintha egy vízfelület tükrözné őket: ez az <strong>alsó délibáb</strong>.</p>
+
+<figure class="fig" id="f-delibab" data-states='[{"dT":30},{"dT":10}]'><figcaption>13. ábra. Az $1{,}5\unit{m}$ magasan levő szemből lefelé induló sugarak (a fény útja megfordítható) a forró út fölötti vékony rétegben (piros sáv, vastagsága eltúlozva). A meredekebb sugarak az utat érik el (szürke szaggatott): ott az utat látjuk. A laposabbak a rétegben visszafordulnak (narancs): ott az eget és a távoli tárgyakat látjuk, tükrözve. A függőleges lépték kb. hatvanszoros. $\Delta T$ az úttest és a levegő hőmérséklet-különbsége (a levegő $T = 300\unit{K}$).</figcaption></figure>
+<script>
+Fig.make('#f-delibab', { alt: 'Délibáb: forró út fölött visszaforduló fénysugarak a szemből nézve', x: [-45, 425], y: [-0.55, 3.3], width: 600, height: 300,
+  params: { dT: { min: 5, max: 30, value: 20, step: 5, label: '\\Delta T', unit: 'K' } } }, (f, p) => {
+  const T0 = 300, dl = 0.06, h = 1.5;
+  const n = y => 1 + 2.8e-4 * 288 / (T0 + p.dT * Math.exp(-Math.max(y, 0) / dl));
+  const dn = y => (n(y + 1e-4) - n(y - 1e-4)) / 2e-4;
+  f.rect([f.x0, 0], f.x1 - f.x0, 0.18, { fill: 'red', fillOpacity: 0.18, color: 'none', width: 0 });
+  f.ground([f.x0, 0], [f.x1, 0]);
+  // fa a távolban
+  f.line([395, 0], [395, 1.95], { color: 'brown', width: 4 });
+  f.circle([395, 2.15], 16, { px: true, color: 'green', fill: 'green', fillOpacity: 0.5 });
+  const dN = n(10) - n(0), phc = Math.sqrt(2 * dN), xmin = h / phc;
+  const angs = [4, 5, 6, 7, 8, 9, 10, 12];
+  angs.forEach(a => {
+    const sol = Fig.ode((x, s) => [s[1], dn(s[0]) / n(s[0])], [h, -a / 1000], [0, 420], { n: 1680 });
+    const pts = []; let hit = false;
+    for (const [x, s] of sol) { if (s[0] < 0) { hit = true; break; } pts.push([x, s[0]]); if (s[0] > 3.2) break; }
+    if (hit) { const q = pts[pts.length - 1]; pts.push([q[0] + q[1] * 1000 / a, 0]); }
+    f.polyline(pts, { color: hit ? 'gray' : 'orange', width: 1.6, dash: hit ? '5 3' : false });
+    if (hit) f.point(pts[pts.length - 1], { r: 2.5, color: 'gray' });
+  });
+  f.point([0, h], { r: 4.5, color: 'fg' });
+  f.text([0, h], '\\text{szem}', { anchor: 'n', size: 13, offset: 6 });
+  f.dim([-25, 0], [-25, h], '1{,}5\\unit{m}', { offset: 0, labelAt: 'e', bg: true });
+  [100, 200, 300].forEach(x => f.text([x, 0], x + '\\unit{m}', { anchor: 's', size: 12, offset: 10, color: 'muted', bg: true }));
+  f.text([420, 3.15], '\\varphi_\\text{h} = ' + Fig.hu(phc * 1000, 1) + '\\unit{mrad},\\ \\ h/\\varphi_\\text{h} = ' + Fig.hu(xmin, 0) + '\\unit{m}', { anchor: 'w', offset: 0, size: 14 });
+  if (xmin < 410) f.line([xmin, 0], [xmin, 0.8], { color: 'orange', width: 1.4, dash: '4 3' });
+  else f.text([420, 2.7], '\\text{a délibáb az ábrán kívül, } x \\gt ' + Fig.hu(xmin, 0) + '\\unit{m}\\text{-en kezdődik}', { anchor: 'w', offset: 0, size: 13, color: 'orange', bg: true });
+});
+</script>
+
+<div class="box example" data-title="Milyen messze kezdődik a „víz”?">
+<p>A levegő hőmérséklete $T = 300\unit{K}$, az úttest fölötti vékony rétegé $\Delta T = 20\unit{K}$-nel több. A vezető szeme $h = 1{,}5\unit{m}$ magasan van. Milyen messze kezdődik az út „vizes” része?</p>
+<p><strong>Megoldás.</strong> A törésmutatók különbsége (állandó nyomáson $n - 1 \sim 1/T$):</p>
+$$\begin{aligned}\Delta n &amp;= 2{,}8\cdot 10^{-4}\cdot 288\cdot\left(\frac{1}{300} - \frac{1}{320}\right)\\ &amp;= 1{,}68\cdot 10^{-5}.\end{aligned}$$
+<p>A határszög $\varphi_\text{h} = \sqrt{2\Delta n} = 5{,}8\cdot 10^{-3}\unit{rad} = 0{,}33^\circ$. Az ennél laposabban lefelé induló sugarak (a réteg vékonysága miatt gyakorlatilag) a talajjal $h/\varphi_\text{h}$ távolságban találkoznának, ezért a délibáb kb. $1{,}5/0{,}0058 \approx 260\unit{m}$-nél kezdődik. A „víz” tehát mindig messze van, és ahogy közeledünk, előttünk hátrál.</p>
+</div>
+
+<p>A délibábban a távoli fát kétszer látjuk: egyenesen (a felső, majdnem egyenes úton) és fordítva (a forró réteg fölött visszaforduló úton). Mindkét út stacionárius: a Fermat-elv nem mondja, hogy csak egy valódi út lehet két pont között. Hideg tenger vagy jégmező fölött fordított a helyzet: alul van a hideg, sűrűbb levegő, a törésmutató fölfelé csökken, a sugarak lefelé görbülnek. Ilyenkor a látóhatár mögötti hajók, partok a valódi helyük <em>fölött</em> látszanak, néha fordítva is: ez a <strong>felső délibáb</strong>, a <em>fata morgana</em>. A magyar „délibáb” szó az alföldi nyári délutánok alsó délibábját jelenti: a távoli tanyák, fák tükörképét egy nem létező tó vizében.</p>
+
+<h3>A csillagok fénytörése a légkörben</h3>
+<p>A csillag fénye a légkör tetejéig egyenesen jön, majd egyre sűrűbb rétegeken át jut a szemünkbe. Ha a légkört (rövid távon) sík rétegeknek tekintjük, a rétegezett közeg invariánsa összeköti a légkör tetejét ($n = 1$, $z$ a valódi zenittávolság) és a talajt ($n_0$, $z'$ a látszó zenittávolság):</p>
+$$\sin z = n_0\sin z' .$$
+<p>A légkör szerkezete itt sem számít! Az eltérés kicsi, $z = z' + \delta$; elsőrendű Taylor-közelítéssel $\sin(z' + \delta) \approx \sin z' + \delta\cos z'$, így</p>
+$$\delta = z - z' \approx (n_0 - 1)\operatorname{tg} z' .$$
+<p>A $\operatorname{tg} z' = 1$-hez tartozó $\delta \approx 2{,}8\cdot 10^{-4}\unit{rad}$ szög kb. $1'$ (ívperc). A csillag tehát a valódinál magasabban látszik: $45^\circ$ magasan kb. $1'$-cel, $10^\circ$ magasan ($z' = 80^\circ$) kb. $5{,}5'$-cel. A látóhatár közelében a sík rétegek közelítése már nem jó (a $\operatorname{tg} z'$ végtelenhez tartana): a görbült légkörben a valódi érték a horizonton kb. $35'$. Ez több, mint a Nap látszó átmérője ($32'$): amikor a lenyugvó Nap alsó széle a látóhatárt érinti, valójában már teljesen a látóhatár alatt van. A Nap alsó széle erősebben emelkedik meg, mint a felső, ezért a lenyugvó korong lapultnak látszik.</p>
+
+<figure class="fig" id="f-csillag"><figcaption>14. ábra. Csillag fénye a légkörön át (a törésmutató-változást erősen eltúloztuk: a talajon $n_0 = 1{,}3$). A sugár a sűrűbb alsó rétegek felé görbül; a megfigyelő a beérkező sugár irányában (lila szaggatott: látszó irány, $z'$), a valódinál magasabban látja a csillagot. A szürke szaggatott vonal a csillag valódi iránya ($z$), vele párhuzamosan érkezik a fény a légkör tetejére; $z' \lt z$. Állítsd a valódi zenittávolságot!</figcaption></figure>
+<script>
+Fig.make('#f-csillag', { alt: 'Csillag fényének görbülése a légkörben: valódi és látszó irány', x: [-1.2, 9.2], y: [-0.7, 5.6], width: 500,
+  params: { z: { min: 0, max: 70, value: 50, step: 10, label: 'z', unit: '°' } } }, (f, p) => {
+  const V = Fig.V, n0 = 1.3, Ha = 3.2, z = p.z * Math.PI / 180;
+  const zp = Math.asin(Math.sin(z) / n0), nf = y => 1 + (n0 - 1) * Math.max(0, 1 - y / Ha);
+  for (let i = 0; i < 8; i++) f.rect([f.x0, i * Ha / 8], f.x1 - f.x0, Ha / 8, { fill: 'blue', fillOpacity: 0.03 + 0.022 * (8 - i), color: 'none', width: 0 });
+  f.line([f.x0, Ha], [f.x1, Ha], { color: 'blue', width: 0.8, dash: '4 3', opacity: 0.6 });
+  f.text([f.x1, Ha], '\\text{a légkör teteje}', { anchor: 'sw', size: 12, color: 'muted', offset: 4 });
+  f.ground([f.x0, 0], [f.x1, 0]);
+  // sugár a talajtól fölfelé (a fény útja megfordítva)
+  const C = n0 * Math.sin(zp), pts = [[0, 0]]; let x = 0;
+  const N = 200;
+  for (let i = 1; i <= N; i++) { const y = Ha * i / N, ym = Ha * (i - 0.5) / N, s = C / nf(ym); x += (Ha / N) * s / Math.sqrt(1 - s * s); pts.push([x, y]); }
+  const top = pts[pts.length - 1], dz = [Math.sin(z), Math.cos(z)];
+  const Ls = Math.min((5.25 - Ha) / Math.cos(z), z > 0 ? (8.7 - top[0]) / Math.sin(z) : 1e9);
+  const S = V.add(top, V.mul(dz, Ls));
+  const all = pts.concat([V.sub(S, V.mul(dz, 0.3))]).reverse();
+  f.polyline(all, { color: 'orange', width: 2.2 });
+  f.arrowOn(all, [0.25, 0.75], { color: 'orange' });
+  f.text(S, '\\bigstar', { anchor: 'c', size: 18, color: 'orange' });
+  // látszó irány
+  const dzp = [Math.sin(zp), Math.cos(zp)], App = V.mul(dzp, 5.3);
+  f.line([0, 0], App, { color: 'purple', width: 1.4, dash: '6 4' });
+  f.text(V.mul(dzp, 4.3), '\\text{látszó irány}', { anchor: p.z < 30 ? 'e' : 'w', size: 13, color: 'purple', offset: 6, bg: true });
+  // valódi irány a megfigyelőnél
+  const Tr = V.mul(dz, 3.2);
+  f.line([0, 0], Tr, { color: 'gray', width: 1.6, dash: '4 3' });
+  f.text(V.mul(dz, 2.6), '\\text{valódi irány}', { anchor: 'e', size: 13, color: 'muted', offset: 6, bg: true });
+  f.line([0, 0], [0, 5.2], { color: 'muted', width: 1 });
+  if (p.z >= 20) f.angle([0, 0], [0, 1], Tr, { label: 'z', r: 1.55, labelR: 1.85 });
+  if (p.z >= 30) f.angle([0, 0], [0, 1], App, { label: 'z\'', r: 0.85, labelR: 0.62, color: 'purple' });
+  f.point([0, 0], { r: 4 });
+  f.text([9.1, 0.35], 'z - z\' = ' + Fig.hu((z - zp) * 180 / Math.PI, 1) + '^\\circ', { anchor: 'w', offset: 0, size: 14, color: 'purple', bg: true });
+});
+</script>
+
+<p>A légkör a vízszintes sugarakat is görbíti. Fölfelé haladva a levegő ritkul: a nyomás kb. exponenciálisan, $H \approx 8{,}4\unit{km}$-es léptékkel csökken, $\dfrac1p\dfrac{\dd p}{\dd y} \approx -\dfrac1H$ (ez a barometrikus formula, amelyet a <a href="L4-hotan-02-statisztikus-fizika-alapjai.html">statisztikus fizikáról szóló leckében</a> vezetünk le; itt közölt adat). A levegő közben hűl is, a kettő együtt $\dd n/\dd y \approx -2{,}7\cdot 10^{-8}\unit{m^{-1}}$-t ad. A vízszintes sugár görbületi sugara így $\rho = n/\abs{\dd n/\dd y} \approx 3{,}7\cdot 10^{4}\unit{km}$, a Föld sugarának kb. hatszorosa. A fény tehát a Föld görbülete felé hajlik, ezért a látóhatár kicsit messzebb van, mint a geometriai. Ha hideg tenger fölött a hőmérséklet fölfelé nő (hőmérsékleti inverzió), a sugár görbülete elérheti a Földét: a fény a felszín mentén „vezetődik”, és a szokásosnál sokkal messzebbre ellátni (lásd a gyakorló feladatokat).</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Optikai úthossz:</strong> $L = \sum n_i s_i = \int n\,\dd s = c\cdot t_\text{út}$.</li>
+  <li><strong>Fermat-elv:</strong> a valódi út optikai úthossza stacionárius ($\dd L/\dd x = 0$); többnyire minimum, de lehet maximum is (erősen görbült homorú tükör). Ebből következik a visszaverődés és a törés törvénye.</li>
+  <li><strong>Leképezés:</strong> egy tárgypontból a képpontjába vezető minden sugár optikai úthossza egyenlő.</li>
+  <li><strong>Gömbi határfelület:</strong> $\dfrac{n_1}{t} + \dfrac{n_2}{k} = \dfrac{n_2 - n_1}{R}$, $N = \dfrac{n_1 k}{n_2 t}$; $R \gt 0$, ha a középpont a felület mögött van (a fény haladási irányában).</li>
+  <li><strong>Lencsekészítő-egyenlet:</strong> $\dfrac1f = (n - 1)\left(\dfrac{1}{R_1} - \dfrac{1}{R_2}\right)$; $n_\text{k}$ közegben $(n/n_\text{k} - 1)$.</li>
+  <li><strong>Vastag lencse, rendszer:</strong> $\dfrac1f = P_1 + P_2 - \dfrac dn P_1P_2$; két vékony lencse $\ell$ távolságban: $\dfrac1f = \dfrac{1}{f_1} + \dfrac{1}{f_2} - \dfrac{\ell}{f_1f_2}$. A távolságokat a $H$, $H'$ főpontoktól mérjük.</li>
+  <li><strong>Gömblencse:</strong> $f = \dfrac{nR}{2(n - 1)}$ a középponttól; $n = 2$-nél a fókusz a hátsó felületen van (fényvisszaverő gyöngy).</li>
+  <li><strong>Tükör + lencse:</strong> kiterítés; érintkező elemekre $D = 2D_\text{lencse} + D_\text{tükör}$.</li>
+  <li><strong>Szférikus hiba:</strong> egy felületre $\Delta \approx \dfrac{h^2}{2n(n - 1)R}$, a folt $\sim h^3$; a gömb és a paraboloid eltérése $h^4/(8R^3)$.</li>
+  <li><strong>Rétegzett közeg:</strong> $n\sin\alpha = $ állandó; majdnem vízszintes sugárra $y'' \approx \dfrac1n\dfrac{\dd n}{\dd y}$, $\rho = n/\abs{\dd n/\dd y}$; a sugár a nagyobb törésmutató felé görbül.</li>
+  <li><strong>Délibáb:</strong> határszög $\varphi_\text{h} \approx \sqrt{2\Delta n}$. <strong>Csillagok fénytörése:</strong> $z - z' \approx (n_0 - 1)\operatorname{tg} z'$, kb. $1'\cdot\operatorname{tg} z'$; a horizonton kb. $35'$.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Üveglemez az úton">
+  <p>Egy fénysugár merőlegesen áthalad egy $d = 2{,}0\unit{cm}$ vastag, $n = 1{,}5$ törésmutatójú üveglemezen. a) Mennyivel nő az optikai úthossz ahhoz képest, mintha a lemez helyén levegő ($n = 1$) volna? b) Mennyivel később ér célba a fény?</p>
+  <div class="check" data-answer="1.0" data-tol="1%" data-unit="\mathrm{cm}" data-label="a)\ \Delta L ="></div>
+  <div class="check" data-answer="33.3" data-tol="1.5%" data-unit="\mathrm{ps}" data-label="b)\ \Delta t ="></div>
+  <details class="hint"><p>Ugyanazon a $d$ szakaszon az optikai úthossz $n d$ helyett $1\cdot d$ volna.</p></details>
+  <details class="solution">
+  <p>a) $\Delta L = (n - 1)\,d = 0{,}5\cdot 2{,}0\unit{cm} = 1{,}0\unit{cm}$.</p>
+  <p>b) $\Delta t = \Delta L/c = 0{,}010\unit{m}/(3{,}0\cdot 10^8\unit{m/s}) = 3{,}3\cdot 10^{-11}\unit{s} = 33\unit{ps}$.</p>
+  <p><strong>Mire figyeljünk?</strong> Az optikai úthossz nem „hosszabb út”: a fény geometriailag ugyanakkorát halad, csak lassabban. A különbség a vákuumbeli megfelelő hossz. Az <a href="L4-opt-02-interferencia-elhajlas.html">interferenciáról szóló leckében</a> ebből számoljuk majd a fáziskülönbséget.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="2" data-title="Mit állít a Fermat-elv?">
+  <p>Egy homorú tükör előtt két pont, $A$ és $B$ van, és $A$-ból a tükrön át egy fénysugár jut $B$-be. Melyik állítás igaz biztosan erre a sugárra?</p>
+  <ul class="mc">
+    <li data-why="Nem: a 3. ábra erősen görbült tükrénél a valódi út hosszabb a szomszédos próbautaknál.">Az összes, a tükrön egyszer visszaverődő $A \to B$ út közül ez a legrövidebb.</li>
+    <li data-why="Nem: ugyanez az ábra mutatja, hogy enyhén görbült (vagy sík) tükörnél a valódi út a legrövidebb.">Az összes, a tükrön egyszer visszaverődő $A \to B$ út közül ez a leghosszabb.</li>
+    <li data-correct>Ha a visszaverődési pontot kicsit elmozdítjuk a tükrön, az út hossza elsőrendben nem változik.</li>
+    <li data-why="Nem: ez csak akkor igaz, ha a tükör ellipszis, amelynek A és B a fókuszpontjai.">Minden, a tükrön egyszer visszaverődő $A \to B$ út ugyanolyan hosszú.</li>
+  </ul>
+  <details class="solution">
+  <p>A Fermat-elv csak a stacionaritást állítja: a valódi visszaverődési pontban az úthossz deriváltja nulla. Hogy ez minimum, maximum vagy (ellipszistükörnél) állandó érték, a tükör görbületétől függ: attól, hogy a tükör a visszaverődési pontban az $A$, $B$ fókuszú, $V$-n átmenő ellipszisnél jobban vagy kevésbé görbül-e (3. ábra).</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Buborék az üveggolyóban" data-tag="klasszikus">
+  <p>Egy $R = 5{,}0\unit{cm}$ sugarú, $n = 1{,}5$ törésmutatójú tömör üveggolyóban egy kis légbuborék van, a középponttól $2{,}0\unit{cm}$-re, a megfigyelő felé eső oldalon. A megfigyelő a buborékon és a középponton átmenő egyenes mentén nézi a golyót. Milyen mélyen látja a buborékot a hozzá közelebbi felülettől mérve? Hányszorosára nagyítja a golyó a buborékot?</p>
+  <div class="check" data-answer="2.5" data-tol="1%" data-unit="\mathrm{cm}" data-label="a)\ \text{mélység:}"></div>
+  <div class="check" data-answer="1.25" data-tol="1%" data-unit="" data-label="b)\ |N| ="></div>
+  <details class="hint"><p>A buborékból kiinduló fény üvegből levegőbe lép a közelebbi felületen: $n_1 = 1{,}5$, $n_2 = 1$. Hol van a gömb középpontja a fény haladási irányához képest?</p></details>
+  <details class="solution">
+  <p>A buborék a közelebbi felülettől $t = 5{,}0 - 2{,}0 = 3{,}0\unit{cm}$-re van. A gömb középpontja a fény útjában a felület <em>előtt</em> van, ezért $R = -5{,}0\unit{cm}$. Centiméterben:</p>
+  $$\begin{aligned}\frac{1{,}5}{3} + \frac{1}{k} &amp;= \frac{1 - 1{,}5}{-5} = 0{,}1,\\ \frac1k &amp;= 0{,}1 - 0{,}5 = -0{,}4,\end{aligned}$$
+  <p>$k = -2{,}5\unit{cm}$: látszólagos kép a felület <em>előtt</em> (a fény felőli oldalon, vagyis a golyóban), a megfigyelő felől nézve $2{,}5\unit{cm}$ mélyen. A nagyítás</p>
+  $$N = \frac{n_1 k}{n_2 t} = \frac{1{,}5\cdot(-2{,}5)}{1\cdot 3{,}0} = -1{,}25,$$
+  <p>egyenes állású, $1{,}25$-szörös kép.</p>
+  <p><strong>Mire figyeljünk?</strong> Síkfelületnél ($R = \infty$) a látszó mélység $t\cdot n_2/n_1 = 2{,}0\unit{cm}$ volna (a medence „sekélyebbnek látszik”). A görbült felület ezt $2{,}5\unit{cm}$-re módosítja, és nagyít is – mint az aranyhal-példában.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Leeuwenhoek üveggyöngye" data-tag="klasszikus">
+  <p>Egy $1{,}0\unit{mm}$ átmérőjű, $n = 1{,}5$ törésmutatójú üveggyöngyöt nagyítóként használunk. a) Mekkora a fókusztávolsága? b) Mekkora a szögnagyítása, ha a szem ellazult állapotban, végtelenre állítva nézi a képet ($d = 25\unit{cm}$ a tisztánlátás távolsága)?</p>
+  <div class="check" data-answer="0.75" data-tol="1%" data-unit="\mathrm{mm}" data-label="a)\ f ="></div>
+  <div class="check" data-answer="333" data-tol="1.5%" data-unit="" data-label="b)\ \Gamma ="></div>
+  <details class="hint"><p>Gömblencse: $f = nR/[2(n - 1)]$. A nagyító szögnagyítása ellazult szemmel $\Gamma = d/f$ (<a href="../L3/L3-opt-01-lekepezes-optikai-eszkozok.html">L3</a>).</p></details>
+  <details class="solution">
+  <p>a) $R = 0{,}5\unit{mm}$, $f = \dfrac{1{,}5\cdot 0{,}5\unit{mm}}{2\cdot 0{,}5} = 0{,}75\unit{mm}$ (a gyöngy középpontjától).</p>
+  <p>b) $\Gamma = d/f = 250\unit{mm}/0{,}75\unit{mm} \approx 333$.</p>
+  <p><strong>Miért jó ez az ötlet?</strong> A nagyítás a fókusztávolsággal fordítottan arányos, a gömb fókusztávolsága pedig a sugarával arányos – minél kisebb a golyó, annál erősebb. A gyöngyöt a szemhez egészen közel kell tartani, a látómező pici, és a tárgyat a gyöngy felületétől $f - R = 0{,}25\unit{mm}$-re kell tenni. Mégis, Leeuwenhoek ilyen gyöngyökkel látott először baktériumokat.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="3" data-title="Vastag lencse" data-tag="klasszikus">
+  <p>Egy kétszer domború lencse két felületének görbületi sugara $10\unit{cm}$, a lencse középen $d = 2{,}0\unit{cm}$ vastag, a törésmutatója $n = 1{,}5$. A lencsére a tengellyel párhuzamos fény esik. a) Milyen messze van a fókuszpont a hátsó felület csúcsától? b) Mekkora a lencse fókusztávolsága? c) Hol van a hátsó főpont?</p>
+  <div class="check" data-answer="9.655" data-tol="0.3%" data-unit="\mathrm{cm}" data-label="a)\ k_\text{F} ="></div>
+  <div class="check" data-answer="10.345" data-tol="0.3%" data-unit="\mathrm{cm}" data-label="b)\ f ="></div>
+  <div class="check" data-answer="0.69" data-tol="3%" data-unit="\mathrm{cm}" data-label="c)\ \text{a hátsó csúcs előtt:}"></div>
+  <details class="hint"><p>a) Két lépés: az első felület képe az üvegben a második felület (látszólagos) tárgya, $t_2 = d - k_1$. b) A vastag lencse képlete, vagy a kilépő sugár szöge: $f = h/u$.</p></details>
+  <details class="solution">
+  <p>$R_1 = 10\unit{cm}$, $R_2 = -10\unit{cm}$. a) Első felület ($t = \infty$): $\dfrac{1{,}5}{k_1} = \dfrac{0{,}5}{10}$, $k_1 = 30\unit{cm}$. A második felület tárgya: $t_2 = 2 - 30 = -28\unit{cm}$. A második felületen ($n_1 = 1{,}5$, $n_2 = 1$):</p>
+  $$\frac{1{,}5}{-28} + \frac{1}{k_\text{F}} = \frac{1 - 1{,}5}{-10} = 0{,}05,$$
+  $$\frac{1}{k_\text{F}} = 0{,}05 + 0{,}05357 = 0{,}10357\unit{cm^{-1}},$$
+  <p>$k_\text{F} = 9{,}66\unit{cm}$.</p>
+  <p>b) $P_1 = P_2 = 0{,}05\unit{cm^{-1}}$:</p>
+  $$\begin{aligned}\frac1f &amp;= 0{,}05 + 0{,}05 - \frac{2}{1{,}5}\cdot 0{,}05^2\\ &amp;= 0{,}09667\unit{cm^{-1}},\end{aligned}$$
+  <p>$f = 10{,}34\unit{cm}$. (Vékony lencseként $10\unit{cm}$ jönne ki.)</p>
+  <p>c) A hátsó főpont a fókuszponttól $f$-re van a lencse felé: $f - k_\text{F} = 0{,}69\unit{cm}$-rel a hátsó csúcs előtt, a lencse belsejében (a 8. ábrán ez $d = 2\unit{cm}$-nél látszik).</p>
+  <p><strong>Mire figyeljünk?</strong> Vastag lencsénél két különböző „fókusztávolság” van: a csúcstól mért $k_\text{F}$ (ezt méri a vonalzó) és a főponttól mért $f$ (ez adja a képméretet). A leképezési törvény $f$-fel, a főpontoktól mért távolságokkal érvényes.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="3" data-title="Ezüstözött lencse" data-tag="klasszikus">
+  <p>Egy síkdomború üveglencse ($n = 1{,}5$) domború felületének görbületi sugara $R = 20\unit{cm}$. a) A lencse sík oldalát ezüstréteggel bevonjuk, és a domború oldalán át világítjuk meg. Mekkora fókusztávolságú tükörként viselkedik? b) Mekkora a fókusztávolság, ha a domború oldalt ezüstözzük, és a sík oldal felől világítunk?</p>
+  <div class="check" data-answer="20" data-tol="1%" data-unit="\mathrm{cm}" data-label="a)\ f ="></div>
+  <div class="check" data-answer="6.667" data-tol="1%" data-unit="\mathrm{cm}" data-label="b)\ f ="></div>
+  <details class="hint"><p>a) A lencse vékony, a tükör érintkezik vele. A fény kétszer megy át a lencsén és egyszer verődik vissza: $D = 2D_\text{lencse} + D_\text{tükör}$. b) Milyen tükör a lencse belsejéből nézve az ezüstözött domború felület? Hol gyűjti a fényt, és hol látszik ez a pont a sík lapon át nézve?</p></details>
+  <details class="solution">
+  <p>A lencse fókusztávolsága: $1/f_\text{L} = 0{,}5\cdot(1/20 - 0) = 1/40\unit{cm^{-1}}$, $f_\text{L} = 40\unit{cm}$.</p>
+  <p>a) A sík tükör törőképessége $0$: $D = 2/40 = 1/20\unit{cm^{-1}}$, a rendszer egy $f = 20\unit{cm}$-es homorú tükör.</p>
+  <p>b) Itt a fény a domború felületen nem törik meg: csak a sík lapon törik kétszer (befelé és kifelé; a sík felület törőképessége $0$), közben az üvegben levő homorú tükrön verődik vissza. A $D = 2D_\text{lencse} + D_\text{tükör}$ szabály formálisan mégis használható: úgy számolunk, mintha a domború felület és a tükör között végtelenül vékony légrés volna. Ekkor a fény kétszer törne a domború felületen, és levegőben verődne vissza egy $f_\text{t} = R/2 = 10\unit{cm}$-es homorú tükrön, összesen $2(n - 1)/R + 2/R = 2n/R$ törőképességgel – ugyanannyival, amennyit az üvegbeli tükör közvetlenül ad (lásd az ellenőrzést):</p>
+  $$D = \frac{2}{40} + \frac{1}{10} = 0{,}15\unit{cm^{-1}},$$
+  <p>$f = 1/D = 6{,}67\unit{cm} = R/(2n)$.</p>
+  <p><strong>Közvetlen ellenőrzés.</strong> Az üvegben levő tükör fókusztávolsága is $R/2$, mert a visszaverődés törvénye nem függ a törésmutatótól: a párhuzamos nyalábot a tükörtől $10\unit{cm}$-re gyűjtené (az üvegben). Ezt a pontot a sík lapon át nézzük, és a sík felület $n$-szer közelebbinek mutatja (látszólagos emelés, $R = \infty$ a leképezési törvényben): $10/1{,}5 = 6{,}67\unit{cm}$. Vékony lencsénél ez a fókusztávolság.</p>
+  <p><strong>Mire figyeljünk?</strong> Az a) részben a lencsén valóban kétszer megy át a fény, ezért kétszer kell számolni a törőképességét. A b) részben a $2D_\text{lencse} + D_\text{tükör}$ szabály csak formálisan, a légrés-trükkel alkalmazható – a fizikai kép a fenti közvetlen ellenőrzés. Az a) részt kiterítéssel is ellenőrizhetjük: a tükör helyére egy $D_\text{tükör}$ törőképességű lencse kerül, mögé a lencse tükörképe – három érintkező vékony lencse, a törőképességek összeadódnak.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="3" data-title="Hol van valójában a csillag?" data-tag="klasszikus">
+  <p>Egy csillag $30^\circ$ magasan látszik a látóhatár fölött. a) Mennyivel van valójában alacsonyabban (ívpercben)? ($n_0 - 1 = 2{,}8\cdot 10^{-4}$, sík rétegű légkör.) b) A horizonton a fénytörés kb. $35'$. Az egyenlítőn, napéjegyenlőségkor a Nap függőlegesen nyugszik, és az égbolt $15^\circ$-ot fordul óránként. Hány perccel később tűnik el a Nap, mint fénytörés nélkül?</p>
+  <div class="check" data-answer="1.67" data-tol="2%" data-unit="'" data-label="a)\ \delta ="></div>
+  <div class="check" data-answer="2.33" data-tol="2%" data-unit="\mathrm{min}" data-label="b)\ \Delta t ="></div>
+  <details class="hint"><p>a) A látszó zenittávolság $z' = 90^\circ - 30^\circ$. b) Mennyi idő alatt fordul az égbolt $35'$-et?</p></details>
+  <details class="solution">
+  <p>a) $z' = 60^\circ$, $\delta \approx (n_0 - 1)\operatorname{tg} 60^\circ = 2{,}8\cdot 10^{-4}\cdot 1{,}732 = 4{,}85\cdot 10^{-4}\unit{rad}$. Ívpercben ($1\unit{rad} = 3438'$): $\delta \approx 1{,}67'$.</p>
+  <p>b) Az égbolt $15^\circ = 900'$-et fordul óránként, azaz $15'$-et percenként. $35'$-hez $35/15 = 2{,}33\unit{perc}$ kell: a Nap kb. $2$ perc $20$ másodperccel később nyugszik le (és ugyanennyivel korábban kel), így a nappal kb. $4{,}7$ perccel hosszabb.</p>
+  <p><strong>Miért jó ez az ötlet?</strong> A rétegzett közeg invariánsa miatt a légkör bonyolult hőmérséklet- és sűrűségeloszlását nem kell ismerni: a sík rétegű légkörben az eltérés csak a talajszinti törésmutatótól függ. Ezért tudják a csillagászok a fénytörést $45^\circ$ fölött nagy pontossággal korrigálni.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="13" data-difficulty="2" data-title="Hajó a hideg tenger fölött">
+  <p>Nyugodt, napos tavaszi időben a hideg tenger fölött a levegő alul hideg, és fölfelé melegszik. Egy távoli hajóról a fény majdnem vízszintesen jut a parton álló megfigyelő szemébe. Hol látja a megfigyelő a hajót ahhoz a helyhez képest, ahol egyenletes hőmérsékletű levegőben látná?</p>
+  <ul class="mc">
+    <li data-correct>Magasabban: a hajó megemelkedni látszik.</li>
+    <li data-why="A sugár a nagyobb törésmutatójú, vagyis a hidegebb, sűrűbb alsó réteg felé görbül: lefelé hajlik, így felülről, a vártnál meredekebben érkezik a szembe.">Alacsonyabban: a hajó lesüllyedni látszik.</li>
+    <li data-why="A törésmutató a magassággal változik, ezért a sugár görbül ($y'' \approx n'/n \ne 0$), a látszó irány eltér a homogén levegőben várttól.">Ugyanott: a függőleges hőmérséklet-változás nem számít.</li>
+  </ul>
+  <details class="solution">
+  <p>Ha a hőmérséklet fölfelé nő, a sűrűség és vele $n - 1$ fölfelé csökken: $\dd n/\dd y \lt 0$. A sugár egyenlete szerint ($y'' \approx n'/n$) ekkor $y'' \lt 0$: a sugár lefelé görbül, a Föld felé. A hajóról induló, a szemhez érkező sugár ezért felülről, a homogén levegőben várt iránynál kicsit meredekebben érkezik. A szem a beérkező sugár meghosszabbításában látja a hajót, tehát a valódinál <strong>magasabban</strong>. Erős inverziónál a látóhatár mögötti hajó is előbukkanhat, a felső délibábban akár fordított képpel is (lásd a <a href="#s7">délibábról szóló szakaszt</a>).</p>
+  <p><strong>Mire figyeljünk?</strong> A szabály egyetlen mondat: a sugár a nagyobb törésmutató felé görbül. Az alsó délibábnál (forró út) a nagyobb törésmutató fent van, a sugár felfelé görbül, a tárgy képe lent, „a vízben” jelenik meg; itt fordítva.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="4" data-title="Mit árul el a délibáb?" data-tag="klasszikus">
+  <p>Egy terepjáró vezetőjének szeme $h = 1{,}6\unit{m}$ magasan van. A forró úton a „vízfolt” $x_\text{min} = 250\unit{m}$-nél kezdődik. A levegő hőmérséklete $T = 300\unit{K}$, a törésmutatója állandó nyomáson $n - 1 = 2{,}8\cdot 10^{-4}\cdot\dfrac{288\unit{K}}{T}$. a) Mekkora a hideg levegő és az úttest fölötti forró réteg törésmutatójának $\Delta n$ különbsége? b) Milyen meleg a forró réteg? c) A hátsó ülésen egy gyerek szeme $0{,}80\unit{m}$ magasan van. Hol kezdődik számára a „víz”?</p>
+  <div class="check" data-answer="2.048e-5" data-tol="2%" data-unit="" data-label="a)\ \Delta n ="></div>
+  <div class="check" data-answer="324.7" data-tol="0.5%" data-unit="\mathrm{K}" data-label="b)\ T_\text{lent} ="></div>
+  <div class="check" data-answer="125" data-tol="1%" data-unit="\mathrm{m}" data-label="c)\ x_\text{min} ="></div>
+  <details class="hint"><p>A délibáb ott kezdődik, ahol a határszögű sugár a talajt elérné: $x_\text{min} = h/\varphi_\text{h}$, és $\varphi_\text{h} = \sqrt{2\Delta n}$. Most visszafelé kell számolni: a mért távolságból a határszöget, abból $\Delta n$-t, abból a hőmérsékletet.</p></details>
+  <details class="solution">
+  <p>a) A határszög $\varphi_\text{h} = h/x_\text{min} = 1{,}6/250 = 6{,}4\cdot 10^{-3}\unit{rad}$. A visszafordulás feltételéből ($n_\text{fent}\cos\varphi_\text{h} = n_\text{lent}$, $\cos\varphi \approx 1 - \varphi^2/2$, $n \approx 1$):</p>
+  $$\Delta n = \frac{\varphi_\text{h}^2}{2} = \frac{(6{,}4\cdot 10^{-3})^2}{2} = 2{,}05\cdot 10^{-5}.$$
+  <p>b) A törésmutató-különbség a két hőmérséklet reciprokának különbségével arányos:</p>
+  $$\Delta n = 2{,}8\cdot 10^{-4}\cdot 288\unit{K}\cdot\left(\frac1T - \frac{1}{T_\text{lent}}\right),$$
+  $$\begin{aligned}\frac{1}{T_\text{lent}} &amp;= \frac{1}{300\unit{K}} - \frac{2{,}05\cdot 10^{-5}}{0{,}0806\unit{K}}\\ &amp;= 3{,}079\cdot 10^{-3}\unit{K^{-1}},\end{aligned}$$
+  <p>$T_\text{lent} \approx 325\unit{K}$ (kb. $52\,{}^\circ\mathrm{C}$), vagyis a forró réteg kb. $25\unit{K}$-nel melegebb a levegőnél.</p>
+  <p>c) A $\Delta n$ és vele a határszög nem függ a szem magasságától, ezért $x_\text{min} = 0{,}80\unit{m}/6{,}4\cdot 10^{-3} = 125\unit{m}$. A „víz” távolsága a szemmagassággal arányos: ha leguggolunk, közelebb jön.</p>
+  <p><strong>Miért jó ez az ötlet?</strong> A délibáb kezdete „hőmérőként” használható: a rétegen belüli hőmérséklet-eloszlás nem számít, az invariáns csak a két szélső törésmutatót köti össze. <strong>Mire figyeljünk?</strong> A mérés érzékeny: $\Delta n \sim 1/x_\text{min}^2$, így a távolság $10\%$-os hibája $\Delta n$-ben (és $T_\text{lent} - T$-ben) kb. $20\%$-os hibát okoz (<a href="../L2/L2-meres-01-meresi-hibak.html">hibaterjedés</a>: szorzatban, hatványban a relatív hibák összeadódnak).</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="4" data-title="A tükör csiszolása" data-tag="klasszikus">
+  <p>Egy amatőr csillagász $f = 0{,}60\unit{m}$ fókusztávolságú távcsőtükröt csiszol. A csiszolás gömbfelületet ad, a pontos alak viszont a forgási paraboloid volna (ugyanazzal a csúcsbeli görbülettel). a) Mennyivel tér el a két felület egy $D = 15\unit{cm}$ átmérőjű tükör szélén? b) A visszavert hullám útkülönbsége a felületi eltérés kétszerese. A Rayleigh-feltétel szerint a kép gyakorlatilag hibátlan, ha ez az útkülönbség sehol sem nagyobb $\lambda/4$-nél ($\lambda = 550\unit{nm}$). Legfeljebb mekkora átmérőjű lehet ennél a fókusztávolságnál a gömbtükör? c) Hogyan függ ez a legnagyobb átmérő a fókusztávolságtól?</p>
+  <div class="check" data-answer="2.289" data-tol="1.5%" data-unit="\mathrm{\mu m}" data-label="a)\ \delta z ="></div>
+  <div class="check" data-answer="6.245" data-tol="1.5%" data-unit="\mathrm{cm}" data-label="b)\ D_\text{max} ="></div>
+  <ul class="mc">
+    <li data-why="A feltétel $h^4 \le R^3\lambda$, a negyedik gyök $R^{3/4}$-et ad, nem $R$-et.">$D_\text{max} \sim f$</li>
+    <li data-correct>$D_\text{max} \sim f^{3/4}$</li>
+    <li data-why="Ez akkor volna, ha a hiba $h^2$-tel nőne; a gömb és a paraboloid eltérése negyedrendű.">$D_\text{max} \sim \sqrt f$</li>
+    <li data-why="A hosszabb fókuszú tükör kevésbé görbült, ezért ugyanakkora átmérőnél kisebb az eltérés.">$D_\text{max}$ nem függ $f$-től</li>
+  </ul>
+  <details class="hint"><p>A paraboloid $z_\text{parab} = h^2/(4f) = h^2/(2R)$ a csúcsbeli $R = 2f$ görbületi sugárral. A gömb alakját fejtsd sorba a negyedrendű tagig ($\sqrt{1 - u} \approx 1 - u/2 - u^2/8$), és a különbségre írd fel a $2\,\delta z \le \lambda/4$ feltételt.</p></details>
+  <details class="solution">
+  <p>a) $R = 2f = 1{,}2\unit{m}$, a szélén $h = 0{,}075\unit{m}$. A gömb $z_\text{gömb} \approx h^2/(2R) + h^4/(8R^3)$, a paraboloid $h^2/(2R)$, az eltérés</p>
+  $$\begin{aligned}\delta z &amp;= \frac{h^4}{8R^3} = \frac{3{,}16\cdot 10^{-5}\unit{m^4}}{8\cdot 1{,}728\unit{m^3}}\\ &amp;= 2{,}29\cdot 10^{-6}\unit{m}.\end{aligned}$$
+  <p>Ez $2{,}29\unit{\mu m}$, az útkülönbség $4{,}6\unit{\mu m}$, kb. $8{,}3$ hullámhossz – ennél a tükörnél a gömb alak messze nem elég jó.</p>
+  <p>b) A feltétel $2\,\delta z \le \lambda/4$:</p>
+  $$\frac{h^4}{4R^3} \le \frac{\lambda}{4}\quad\Longrightarrow\quad h_\text{max} = \sqrt[4]{R^3\lambda}.$$
+  $$\begin{aligned}h_\text{max} &amp;= \sqrt[4]{1{,}728\cdot 5{,}5\cdot 10^{-7}}\unit{m}\\ &amp;= 3{,}12\cdot 10^{-2}\unit{m},\end{aligned}$$
+  <p>$D_\text{max} = 2h_\text{max} \approx 6{,}2\unit{cm}$.</p>
+  <p>c) $h_\text{max} = \sqrt[4]{8f^3\lambda}$, tehát $D_\text{max} \sim f^{3/4}$. A $f/D_\text{max}$ arány (a „fényerő” reciproka) csak $f^{1/4}$-nel nő: $f = 0{,}6\unit{m}$-nél kb. $10$.</p>
+  <p><strong>Miért jó ez az ötlet?</strong> A Fermat-elv megadja a pontos alakot (a párhuzamos nyaláb minden sugarának ugyanakkora optikai úthosszal kell a fókuszba érnie), a Taylor-sor pedig a gömbtől való eltérést, és vele a hiba skálázását. Ebből jön az amatőr távcsőépítők régi szabálya: a kis, hosszú fókuszú (kb. $f/D \gtrsim 10$) tükör maradhat gömb, a nagy fényerejűt néhány mikrométernyi anyag lehordásával „parabolizálni” kell, és interferenciás módszerrel ellenőrzik az alakot. (A tűrés a legjobb élességi síkban, a paraxiális fókusz helyett, kicsit enyhébb.)</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="4" data-title="Görbe pályán a lemezben" data-tag="IPhO 1974 T2">
+  <p>Egy $d$ vastagságú, átlátszó, síkpárhuzamos lemez törésmutatója a lemez síkjával párhuzamos $x$ irányban változik: $n(x) = \dfrac{n_0}{1 - x/R}$, ahol $n_0 = 1{,}2$ és $R = 13\unit{cm}$. Egy fénysugár az $A$ pontban ($x = 0$) a lemez alsó lapjára merőlegesen lép be, és a felső lap $B$ pontjában $\alpha = 30^\circ$-os szögben (a lap normálisától mérve) lép ki a levegőbe. a) Mekkora a törésmutató a $B$ pontban? b) Mekkora $x_B$? c) Milyen vastag a lemez?</p>
+  <div class="check" data-answer="1.3" data-tol="0.5%" data-unit="" data-label="a)\ n_B ="></div>
+  <div class="check" data-answer="1" data-tol="1%" data-unit="\mathrm{cm}" data-label="b)\ x_B ="></div>
+  <div class="check" data-answer="5" data-tol="1%" data-unit="\mathrm{cm}" data-label="c)\ d ="></div>
+  <details class="hint"><p>A rétegek most függőlegesek (a törésmutató $x$-től függ), ezért az invariáns $n(x)\sin\beta = \text{állandó}$, ahol $\beta$ a sugár és az $x$ tengely (a rétegek normálisa) szöge. Az $A$ pontban $\beta = 90^\circ$. A $B$ pontban a kilépésre a törési törvényt kell alkalmazni; ott a lap normálisa az $x$ tengelyre merőleges.</p></details>
+  <details class="solution">
+  <p>a) Az $x$ irány a rétegek normálisa. Az $A$ pontban a sugár a lap normálisa, vagyis az $x$ tengelyre merőleges irányban halad: $\beta_A = 90^\circ$, így az invariáns értéke $n_0$. A $B$ pontban $n_B\sin\beta_B = n_0$. A kilépéskor a sugár és a lap normálisa közti szög $90^\circ - \beta_B$, a törési törvény: $n_B\cos\beta_B = \sin\alpha$. A két egyenletet négyzetre emelve és összeadva</p>
+  $$n_B^2 = n_0^2 + \sin^2\alpha = 1{,}44 + 0{,}25 = 1{,}69,$$
+  <p>tehát $n_B = 1{,}3$.</p>
+  <p>b) $n_B = \dfrac{n_0}{1 - x_B/R}$-ből $x_B = R\left(1 - \dfrac{n_0}{n_B}\right) = 13\unit{cm}\cdot\dfrac{1}{13} = 1{,}0\unit{cm}$.</p>
+  <p>c) A pálya alakja: $\sin\beta(x) = \dfrac{n_0}{n(x)} = \dfrac{R - x}{R}$. Nézzük azt a kört, amelynek középpontja az $O = (R;\ 0)$ pont (az alsó lapon), és átmegy $A$-n! Ennek egy $x$ helyen levő pontjában az érintő az $x$ tengellyel olyan $\beta$ szöget zár be, amelyre $\sin\beta = (R - x)/R$ (a sugár és a függőleges szöge ugyanennyi). Ez éppen a fénysugár iránya: a sugár a kör mentén halad. (Ugyanez integrálással: $\dd y/\dd x = \operatorname{tg}\beta = \dfrac{R - x}{\sqrt{R^2 - (R - x)^2}}$, ennek primitív függvénye $y = \sqrt{R^2 - (R - x)^2}$.) A $B$ pont a körön van:</p>
+  $$\begin{aligned}d &amp;= \sqrt{R^2 - (R - x_B)^2}\\ &amp;= \sqrt{13^2 - 12^2}\unit{cm} = 5\unit{cm}.\end{aligned}$$
+  <figure class="fig" id="f-ipho"><figcaption>15. ábra. A fénysugár a lemezben az $O$ középpontú, $R$ sugarú körív mentén halad $A$-tól $B$-ig, majd $30^\circ$-os szögben lép ki. A lemez árnyalása a törésmutatót mutatja (jobbra nő).</figcaption></figure>
+  <script>
+  Fig.make('#f-ipho', { alt: 'Változó törésmutatójú lemezben körív mentén haladó fénysugár', x: [-2.9, 14.2], y: [-1.6, 8.6], width: 500 }, f => {
+    const V = Fig.V, R = 13, d = 5, xB = 1, n0 = 1.2;
+    for (let i = 0; i < 15; i++) { const x = -1.5 + 0.5 * i; const n = n0 / (1 - (x + 0.25) / R); f.rect([x, 0], 0.5, d, { fill: 'blue', fillOpacity: 0.04 + (n - 1.1) * 0.35, color: 'none', width: 0 }); }
+    f.rect([-1.5, 0], 7.5, d, { color: 'blue', width: 1.4, fill: 'none' });
+    const a0 = Math.PI, a1 = Math.PI - Math.asin(d / R), arc = [], ext = [];
+    for (let i = 0; i <= 40; i++) { const a = a0 + (a1 - a0) * i / 40; arc.push([R + R * Math.cos(a), R * Math.sin(a)]); }
+    for (let i = 0; i <= 20; i++) { const a = a1 - 0.2 * i / 20; ext.push([R + R * Math.cos(a), R * Math.sin(a)]); }
+    f.polyline(ext, { color: 'gray', width: 1, dash: '5 4' });
+    const B = [xB, d], dir = [Math.sin(Math.PI / 6), Math.cos(Math.PI / 6)];
+    const all = [[0, -1.3], [0, 0]].concat(arc.slice(1)).concat([V.add(B, V.mul(dir, 3.2))]);
+    f.polyline(all, { color: 'orange', width: 2.2 });
+    f.arrowOn(all, [0.08, 0.5, 0.9], { color: 'orange' });
+    f.line(B, [xB, d + 2.8], { color: 'muted', width: 1, dash: '3 3' });
+    f.angle(B, [xB, d + 1], V.add(B, dir), { label: '30^\\circ', r: 1.5, labelR: 2.45 });
+    f.line([R, 0], B, { color: 'muted', width: 1.2 });
+    f.text(V.lerp([R, 0], B, 0.42), 'R', { anchor: 'ne', size: 15 });
+    f.point([0, 0], { label: 'A', at: 'se', r: 3.5 }); f.point(B, { label: 'B', at: 'nw', r: 3.5 }); f.point([R, 0], { label: 'O', at: 's', r: 3.5 });
+    f.line([6, 0], [R, 0], { color: 'muted', width: 1, dash: '3 3' });
+    f.dim([-2.0, 0], [-2.0, d], 'd', { offset: 0, labelAt: 'w' });
+    f.arrow([1.5, -0.8], [4.5, -0.8], { color: 'muted', width: 1.4, label: 'x', labelAt: 'e' });
+    f.text([4.0, 1.2], 'n(x)', { anchor: 'c', size: 14, bg: true });
+  });
+  </script>
+  <p><strong>Miért jó ez az ötlet?</strong> A lemez szerkezetéről semmit nem kellett tudni az $n_B$ kiszámításához: az invariáns a belépést és a kilépést közvetlenül összeköti. A pálya alakjához pedig elég volt felismerni, hogy a $\sin\beta = (R - x)/R$ feltételt egy kör érintője teljesíti.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="5" data-title="Hullámvezetés a tenger fölött" data-tag="klasszikus">
+  <p>Ha a vízszintes fénysugár görbületi sugara megegyezik a Föld sugarával ($R_\text{F} = 6371\unit{km}$), a fény a felszín mentén körbe „vezetődik”, és a látóhatár mögötti tárgyak is láthatók lesznek. a) Mekkora $\dd n/\dd y$ kell ehhez? b) A levegő törésmutatója $n - 1 = 2{,}8\cdot 10^{-4}\cdot\dfrac{p}{p_0}\cdot\dfrac{288\unit{K}}{T}$, a nyomás fölfelé $\dfrac{1}{p}\dfrac{\dd p}{\dd y} = -\dfrac1H$ szerint csökken, $H = 8{,}4\unit{km}$. Mekkora hőmérséklet-gradiens ($\dd T/\dd y$) szükséges a tenger fölött $T = 288\unit{K}$, $p = p_0$ mellett?</p>
+  <div class="check" data-answer="-1.57e-7" data-tol="2%" data-unit="\mathrm{m^{-1}}" data-label="a)\ \dd n/\dd y ="></div>
+  <div class="check" data-answer="0.127" data-tol="3%" data-unit="\mathrm{K/m}" data-label="b)\ \dd T/\dd y ="></div>
+  <details class="hint"><p>a) $\rho = n/\abs{\dd n/\dd y}$, és a sugárnak lefelé (a Föld felé) kell görbülnie. b) Vedd az $n - 1$ logaritmusát, és deriváld $y$ szerint: $\dfrac{1}{n - 1}\dfrac{\dd n}{\dd y} = \dfrac1p\dfrac{\dd p}{\dd y} - \dfrac1T\dfrac{\dd T}{\dd y}$.</p></details>
+  <details class="solution">
+  <p>a) A sugár a nagyobb törésmutató felé görbül, tehát lefelé kell nőnie a törésmutatónak: $\dd n/\dd y \lt 0$, és $\abs{\dd n/\dd y} = n/R_\text{F} \approx 1/(6{,}371\cdot 10^6\unit{m}) = 1{,}57\cdot 10^{-7}\unit{m^{-1}}$.</p>
+  <p>b) A logaritmikus deriválással:</p>
+  $$\frac{1}{n - 1}\frac{\dd n}{\dd y} = -\frac1H - \frac1T\frac{\dd T}{\dd y}.$$
+  <p>A bal oldal $-1{,}57\cdot 10^{-7}/2{,}8\cdot 10^{-4} = -5{,}61\cdot 10^{-4}\unit{m^{-1}}$, az $1/H = 1{,}19\cdot 10^{-4}\unit{m^{-1}}$. Ebből</p>
+  $$\begin{aligned}\frac1T\frac{\dd T}{\dd y} &amp;= 5{,}61\cdot 10^{-4} - 1{,}19\cdot 10^{-4}\\ &amp;= 4{,}42\cdot 10^{-4}\unit{m^{-1}},\end{aligned}$$
+  $$\frac{\dd T}{\dd y} = 288\unit{K}\cdot 4{,}42\cdot 10^{-4}\unit{m^{-1}} \approx 0{,}127\unit{K/m}.$$
+  <p>A hőmérsékletnek tehát fölfelé kb. $13\unit{K}$-t kell nőnie száz méteren: erős hőmérsékleti inverzió (meleg levegő a hideg tenger fölött).</p>
+  <p><strong>Mire figyeljünk?</strong> Normál légkörben a hőmérséklet fölfelé csökken (kb. $6{,}5\unit{K/km}$), ez a nyomás csökkenésének hatását kicsit gyengíti; a sugár görbületi sugara így kb. hat földsugár. Az inverzió ezzel ellentétes: a felső meleg réteg ritkább, a fény lefelé görbül. Ilyen helyzetben jelenik meg a felső délibáb (fata morgana), és ilyenkor látszanak a sok száz kilométerre levő hegycsúcsok is.</p>
+  </details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="5" data-title="Gradiens-indexű optikai szál" data-tag="klasszikus">
+  <p>Egy optikai szál magjának törésmutatója a tengelytől mért $y$ távolsággal parabolikusan csökken: $n(y) = n_0\left(1 - \dfrac{y^2}{2a^2}\right)$, ahol $n_0 = 1{,}50$. A mag sugara $r = 50\unit{\mu m}$, itt a törésmutató $1{,}48$. a) Mutasd meg, hogy a tengelyhez közeli, kis szögben haladó sugár szinuszgörbe mentén halad, és add meg a periódusát! b) Legfeljebb mekkora szöget zárhat be a tengellyel a tengelyen áthaladó sugár, hogy a magban maradjon?</p>
+  <div class="check" data-answer="1.924" data-tol="1.5%" data-unit="\mathrm{mm}" data-label="a)\ \Lambda ="></div>
+  <div class="check" data-answer="9.37" data-tol="1.5%" data-unit="^\circ" data-label="b)\ \varphi_\text{max} ="></div>
+  <details class="hint"><p>a) A majdnem vízszintes sugárra $y'' \approx \dfrac{1}{n}\dfrac{\dd n}{\dd y}$. Milyen ismert egyenletre hasonlít az eredmény? b) A rétegzett közeg invariánsa: $n(y)\cos\varphi = \text{állandó}$. A sugár ott fordul vissza, ahol vízszintes.</p></details>
+  <details class="solution">
+  <p>Először $a$: $n_0\cdot\dfrac{r^2}{2a^2} = 0{,}02$, így $a = r\sqrt{\dfrac{n_0}{2\cdot 0{,}02}} = 50\unit{\mu m}\cdot\sqrt{37{,}5} = 306\unit{\mu m}$.</p>
+  <p>a) $\dfrac{\dd n}{\dd y} = -\dfrac{n_0 y}{a^2}$, és $n \approx n_0$, ezért</p>
+  $$y'' \approx -\frac{y}{a^2}.$$
+  <p>Ez ugyanolyan alakú, mint a <a href="../L2/L2-rezg-01-harmonikus-rezges.html">harmonikus rezgés</a> egyenlete ($\ddot x = -\omega^2 x$), csak az idő helyén az $x$ hely áll, $\omega$ helyén $1/a$. Ennek megoldása (ahogy a harmonikus rezgésnél) $y = A\sin(x/a + \varphi_0)$, ahol az $A$ és a $\varphi_0$ a sugár kezdőhelyéhez és -irányához illeszthető: a sugár szinuszgörbe mentén kígyózik a tengely körül. A periódus</p>
+  $$\Lambda = 2\pi a = 2\pi\cdot 0{,}306\unit{mm} = 1{,}92\unit{mm},$$
+  <p>a sugár amplitúdójától függetlenül! (Ez a gradiens-indexű szál nagy előnye: a különböző szögben haladó sugarak egyszerre érnek a cél felé, a jel nem kenődik szét.)</p>
+  <p>b) A tengelyen ($n = n_0$) $\varphi$ szögben áthaladó sugár ott fordul vissza, ahol $n(y)\cdot 1 = n_0\cos\varphi$. A magban marad, ha ez még a magon belül teljesül, vagyis $n_0\cos\varphi \ge 1{,}48$:</p>
+  $$\cos\varphi_\text{max} = \frac{1{,}48}{1{,}50}, \qquad \varphi_\text{max} = 9{,}37^\circ.$$
+  <p>(A közelítő megoldásból: az amplitúdó $A = a\varphi$, és $A \le r$-ből $\varphi \le r/a = 0{,}163\unit{rad} = 9{,}36^\circ$ – szinte ugyanaz.)</p>
+  <p><strong>Miért jó ez az ötlet?</strong> A sugár egyenletét a mechanikából ismert alakra hoztuk: a „visszatérítő” törésmutató-gradiens úgy hat a sugárra, mint a rugóerő a testre. A pontos invariáns pedig a b) részt minden közelítés nélkül megadja.</p>
+  </details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

@@ -1,0 +1,911 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biot–Savart-törvény és gerjesztési törvény</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+<script>
+// a lapra merőleges vezető jele: s = +1 felénk (pont), −1 tőlünk el (kereszt)
+const BS = {
+  wire(f, p, s, r, color) {
+    const c = color || 'fg';
+    f.circle(p, r, { color: 'none', fill: 'fill' });
+    f.circle(p, r, { color: c, width: 1.8, fill: c, fillOpacity: 0.12 });
+    if (s > 0) f.point(p, { r: Math.max(2.2, f.px(r) * 0.22), color: c });
+    else { const k = r * 0.62; f.line([p[0] - k, p[1] - k], [p[0] + k, p[1] + k], { color: c, width: 1.8 }); f.line([p[0] - k, p[1] + k], [p[0] + k, p[1] - k], { color: c, width: 1.8 }); }
+  },
+  // π-többszörös tengelyszámnak, sorközi törtvonallal (π/2) – a \tfrac tengelyszámként túl apró
+  pi(v) { return Fig.piTex(v).replace(/\\tfrac\{([^}]*)\}\{([^}]*)\}/, '$1/$2'); }
+};
+</script>
+</head>
+<body data-lesson="L4-elek-04-biot-savart-ampere">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>Az <a href="../L3/L3-elek-06-magneses-mezo-forrasai.html">áramok mágneses mezőjéről szóló leckében</a> három képletet használtunk: a hosszú egyenes vezető $B = \mu_0 I/(2\pi r)$, a köráram középpontjának $B = \mu_0 I/(2R)$ és a hosszú tekercs $B = \mu_0 N I/l$ mezőjét. Hall-szondával ellenőriztük őket, de nem vezettük le. Azt mondtuk: ehhez a vezető minden kis darabjának mezőjét kellene összegezni. Most, hogy tudunk <a href="L4-mat-02-integral.html">integrálni</a>, ezt meg is tesszük.</p>
+<p>A lecke két alaptörvényre épül:</p>
+<ul>
+  <li>a <strong>Biot–Savart-törvény</strong> egy kis áramelem mezőjét adja meg – ebből integrálással <em>bármilyen</em> áramelrendezés mezője kiszámítható (egyenes szakasz, sokszög, köráram a tengelyén);</li>
+  <li>a <strong>gerjesztési törvény</strong> (Ampère törvénye) a mágneses mező és az áram kapcsolatát zárt görbe mentén mondja ki – szimmetrikus esetben (vastag vezető, koaxiális kábel, tekercs, toroid, áramlemez) néhány sorban adja a mezőt, ahogy az elektromos mezőnél a <a href="../L3/L3-elek-01-gauss-potencial.html">Gauss-törvény</a>.</li>
+</ul>
+<p>Utána a kis köráramot mint <strong>mágneses dipólust</strong> vizsgáljuk: mekkora forgatónyomaték hat rá, mennyi az energiája, miért rezeg az iránytű. Végül megnézzük, hogyan lehet két köráramból nagy térrészben homogén mezőt előállítani (<strong>Helmholtz-tekercs</strong>).</p>
+<p><strong>A lecke adatai és jelölései:</strong> $\mu_0 = 4\pi\cdot 10^{-7}\unit{T\cdot m/A}$, így $\mu_0/(4\pi) = 10^{-7}\unit{T\cdot m/A}$ és $\mu_0/(2\pi) = 2\cdot 10^{-7}\unit{T\cdot m/A}$; elemi töltés $e = 1{,}602\cdot 10^{-19}\unit{C}$, az elektron tömege $m_\text{e} = 9{,}109\cdot 10^{-31}\unit{kg}$. A mágneses dipólusmomentum $\vec m$ (a nemzetközi jelölés; a tömeget ezért indexszel írjuk), a forgatónyomaték $\vec M$, a tehetetlenségi nyomaték $\Theta$. A potenciális energia jele $E_\text{p}$, mert az $U$ itt a feszültségé. Az $L$ betű a <a href="#f5">toroidos feladatban</a> az önindukciós együttható, a <a href="#f9">keringő elektronos feladatban</a> a perdület (mint a <a href="../L3/L3-mech-07-perdulet-gordules.html">perdületről szóló leckében</a>).</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A Biot–Savart-törvény</h2>
+
+<h3>Egy áramelem mezője</h3>
+<p>Bontsuk a vezetőt kis, $\dd l$ hosszú darabokra. Az $\dd\vec l$ vektor a darab mentén az áram irányába mutat; az $I\,\dd\vec l$ szorzat neve <strong>áramelem</strong>. Jelölje $\vec r$ az áramelemtől a vizsgált $P$ pontba mutató vektort, $\theta$ pedig az $\dd\vec l$ és az $\vec r$ szögét (1. ábra). Biot és Savart mérései (1820) és Laplace elemzése szerint:</p>
+
+<div class="box law" data-title="Biot–Savart-törvény">
+<p>Az $I\,\dd\vec l$ áramelem a tőle $\vec r$ helyvektorú pontban</p>
+$$\dd\vec B = \frac{\mu_0}{4\pi}\cdot\frac{I\,\dd\vec l\times\vec r}{r^3}$$
+<p>mágneses indukciót kelt. Nagysága $\dd B = \dfrac{\mu_0}{4\pi}\cdot\dfrac{I\,\dd l\,\sin\theta}{r^2}$, iránya merőleges $\dd\vec l$-re és $\vec r$-re is, a <a href="../L3/L3-mat-01-vektorszorzatok.html">vektoriális szorzat</a> jobbkéz-szabálya szerint. Egy vezető teljes mezője az áramelemek járulékainak (vektori) összege, azaz integrálja: $\vec B = \int\dd\vec B$.</p>
+</div>
+
+<p>A nevezőben $r^3$ áll, de a számlálóban is van egy $r$ (az $\vec r$ hossza), így a nagyság $1/r^2$-tel csökken. Gyakran így írják: $\dd\vec B = \frac{\mu_0}{4\pi}\,I\,\dd\vec l\times\hat r/r^2$, ahol $\hat r = \vec r/r$ az egységvektor.</p>
+
+<figure class="fig" id="f-bs"><figcaption>1. ábra. A függőleges vezető egy kis darabja, az $I\,\dd\vec l$ áramelem (narancs) mezője a $P$ pontban. Az $\vec r$ (zöld) az áramelemtől $P$-be mutat, a $\dd\vec B$ (piros) merőleges $\dd\vec l$-re és $\vec r$-re is. Ugyanekkora $\dd\vec B$ van a lila szaggatott kör minden pontjában, mindig a kör érintője irányában: ezekből a körökből lesznek az egyenes vezető körkörös indukcióvonalai. Állítsd a $\theta$ szöget: a vezető vonalában ($\theta = 0^\circ$ és $180^\circ$) az áramelem nem kelt mezőt, rá merőlegesen a legnagyobbat.</figcaption></figure>
+<script>
+Fig.make('#f-bs', { x: [-3.1, 3.9], y: [-3.05, 3.05], width: 450, alt: 'Áramelem, a helyvektor és a mágneses indukció járuléka térben',
+  params: { th: { min: 0, max: 180, value: 60, step: 15, label: '\\theta', unit: '°' } } }, (f, p) => {
+  const v = f.view3({ yaw: -45, pitch: 20 });
+  const t = p.th * Math.PI / 180, r = 2.8, st = Math.sin(t);
+  const P = [r * st, 0, r * Math.cos(t)];
+  v.line([0, 0, -3.0], [0, 0, 3.0], { color: 'orange', width: 1.3, dash: '5 4', opacity: 0.5 });
+  if (st > 0.05) v.circle([0, 0, r * Math.cos(t)], [0, 0, 1], r * st, { color: 'purple', width: 1.1, dash: '4 3', fill: 'none' });
+  if (st > 0.05) v.line([0, 0, r * Math.cos(t)], P, { color: 'purple', width: 1, dash: '2 3' });
+  v.arc([0, 0, 0], [0, 0, 1], [1, 0, 0], 0.75, 0, p.th, { color: 'muted', width: 1.2 });
+  if (p.th > 10) v.text([1.05 * Math.sin(t / 2), 0, 1.05 * Math.cos(t / 2)], '\\theta', { anchor: 'c', color: 'muted', bg: true });
+  v.arrow([0, 0, 0], P, { color: 'green', width: 1.8 });
+  v.text([0.55 * P[0], 0, 0.55 * P[2]], '\\vec r', { anchor: p.th > 100 ? 'ne' : 'se', color: 'green', bg: true });
+  v.arrow([0, 0, -0.5], [0, 0, 0.5], { color: 'orange', width: 3.4 });
+  v.text([0, 0, 0.2], 'I\\,\\dd\\vec l', { anchor: 'w', color: 'orange', offset: 8 });
+  if (st > 0.05) v.vector(P, [0, 2.2 * st, 0], { color: 'red', width: 2.4, head: 'fit' });
+  if (st > 0.3) v.text([P[0], 2.2 * st, P[2]], '\\dd\\vec B', { anchor: 'n', color: 'red', bg: true });
+  v.point(P, { r: 3.5 });
+  v.text(P, 'P', { anchor: 'se', offset: 5, bg: true });
+ f.text([-3.0, -2.75], '\\dd B \\sim \\sin\\theta = ' + Fig.hu(st, 2), { anchor: 'e' });
+});
+</script>
+
+<h3>Összevetés a Coulomb-törvénnyel</h3>
+<p>A Biot–Savart-törvény a mágneses mező „Coulomb-törvénye”: ahogy a <a href="../L2/L2-elek-01-coulomb-torveny.html">Coulomb-törvényből</a> és a szuperpozícióból bármely töltéseloszlás elektromos mezője megkapható, úgy ebből bármely áramelrendezés mágneses mezője.</p>
+<table>
+  <tr><th></th><th>elektromos</th><th>mágneses</th></tr>
+  <tr><td>forrás</td><td>$\dd q$ (skalár)</td><td>$I\,\dd\vec l$ (vektor)</td></tr>
+  <tr><td>alak</td><td>$\dd\vec E = k\,\dfrac{\dd q\,\hat r}{r^2}$</td><td>$\dd\vec B = \dfrac{\mu_0}{4\pi}\cdot\dfrac{I\,\dd\vec l\times\hat r}{r^2}$</td></tr>
+  <tr><td>irány</td><td>sugárirányú</td><td>$\dd\vec l$-re és $\hat r$-re merőleges</td></tr>
+  <tr><td>állandó</td><td>$k = \dfrac{1}{4\pi\varepsilon_0}$</td><td>$\dfrac{\mu_0}{4\pi} = 10^{-7}\unit{\dfrac{T\, m}{A}}$</td></tr>
+</table>
+<p>A hasonlóság: mindkettő $1/r^2$-es, és mindkét mező a járulékok vektori összege. A különbségek:</p>
+<ul>
+  <li>Az elektromos mező a töltéstől sugárirányban kifelé mutat, a mágneses viszont körbe-körbe, az áramelem vonala körül. Ezért nincs a vezető felé mutató mágneses mező, és ezért zártak az indukcióvonalak.</li>
+  <li>Az áramelem vonalában ($\theta = 0$) nincs mező: ott $\dd\vec l\times\vec r = \vec 0$.</li>
+  <li>Önálló áramelem nem létezik: állandó áram csak zárt áramkörben folyik. Ezért a törvényt csak a zárt áramkör teljes mezőjén lehet mérni; az egyes áramelemek „saját mezője” csak az integrálás eszköze.</li>
+</ul>
+
+<div class="box note">
+<p><strong>Mozgó töltés mezője.</strong> Ha a vezetőben a térfogategységenként $n$ darab $q$ töltésű részecske $\vec v$ sebességgel sodródik, az $A$ keresztmetszetű, $\dd l$ hosszú darabban $n A\,\dd l$ részecske van, és $I = nqvA$ (ezt a <a href="../L3/L3-elek-05-mozgo-toltes-magneses-mezoben.html">Hall-jelenségnél</a> használtuk). Így $I\,\dd\vec l = (nA\,\dd l)\,q\vec v$: az áramelem részecskék összessége, mindegyik a</p>
+$$\vec B = \frac{\mu_0}{4\pi}\cdot\frac{q\,\vec v\times\hat r}{r^2}$$
+<p>mezőt kelti (ha $v$ sokkal kisebb a fénysebességnél). Ez a mozgó ponttöltés mágneses mezője: a mágneses mező forrása a mozgó töltés.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Egyenes vezetőszakasz és sokszög</h2>
+
+<h3>A szakasz mezője</h3>
+<p>Egy egyenes vezetőszakaszban $I$ áram folyik. Keressük a mezőt a szakasz egyenesétől $d$ távolságban lévő $P$ pontban (2. ábra). Legyen az egyenes az $x$ tengely, a $P$ pontból az egyenesre bocsátott merőleges talppontja az origó, és az áram $+x$ irányba folyjon. Az $x$ helyen lévő $\dd x$ hosszú darab $\vec r$-je a $P$-be mutat, hossza $r = \sqrt{x^2 + d^2}$.</p>
+<p>Minden áramelem $\dd\vec B$-je ugyanabba az irányba mutat: merőleges a vezető és $P$ síkjára (a markolási szabály szerint). Ezért itt elég a nagyságokat összeadni. Jelölje $\alpha$ azt a szöget, amely alatt a $P$-ből a merőlegeshez képest az áramelem látszik (előjelesen: az áram irányában pozitív). Ekkor $x = d\operatorname{tg}\alpha$, $r = d/\cos\alpha$, és a $\dd\vec l$ és $\vec r$ közti $\theta$ szögre $\sin\theta = \cos\alpha$. A Biot–Savart-törvény:</p>
+$$\dd B = \frac{\mu_0 I}{4\pi}\cdot\frac{\cos\alpha\;\dd x}{r^2}.$$
+<p>Helyettesítsünk: $x = d\operatorname{tg}\alpha$-ból $\dd x = \dfrac{d}{\cos^2\alpha}\,\dd\alpha$ (<a href="L4-mat-01-derivalt.html">a tangens deriváltja</a>), és $\dfrac{1}{r^2} = \dfrac{\cos^2\alpha}{d^2}$. A $\cos^2\alpha$ kiesik:</p>
+$$\dd B = \frac{\mu_0 I}{4\pi d}\cos\alpha\;\dd\alpha .$$
+<p>Ez az integrálás kulcsa: a változó nem a hossz, hanem a <em>látószög</em>. Ha a szakasz végei a $P$-ből $\alpha_1$ és $\alpha_2$ szög alatt látszanak, akkor</p>
+
+<div class="box law" data-title="Egyenes vezetőszakasz mezője">
+$$\begin{aligned}B &amp;= \frac{\mu_0 I}{4\pi d}\int_{\alpha_1}^{\alpha_2}\cos\alpha\,\dd\alpha \\ &amp;= \frac{\mu_0 I}{4\pi d}\,\bigl(\sin\alpha_2 - \sin\alpha_1\bigr).\end{aligned}$$
+<p>Itt $d$ a $P$ pont távolsága a szakasz egyenesétől, $\alpha_1$, $\alpha_2$ a végpontok előjeles látószöge a merőlegestől mérve. Az irány: merőleges a vezető és $P$ síkjára, a markolási szabály szerint.</p>
+</div>
+
+<p>Két fontos különeset:</p>
+<ul>
+  <li><strong>Végtelen hosszú vezető:</strong> $\alpha_1 = -90^\circ$, $\alpha_2 = 90^\circ$, így $B = \dfrac{\mu_0 I}{4\pi d}\cdot 2 = \dfrac{\mu_0 I}{2\pi d}$ – ez az L2-ben kimondott, az L3-ban mért képlet. Most levezettük.</li>
+  <li><strong>Félegyenes</strong>, amelynek a végpontja a $P$-ből húzott merőleges talppontja: $\alpha_1 = 0$, $\alpha_2 = 90^\circ$, így $B = \dfrac{\mu_0 I}{4\pi d}$, a végtelen vezető mezőjének fele. (Szimmetriával is látszik: két ilyen félegyenes együtt egy végtelen vezető.)</li>
+</ul>
+
+<figure class="fig" id="f-szakasz" data-states='[{"a1":60,"a2":-60}]'><figcaption>2. ábra. Egyenes vezetőszakasz (narancs) és a $P$ pont, $d$ távolságban (szürke szaggatott merőleges). Az áram az $\alpha_1$-es végtől az $\alpha_2$-es vég felé folyik; a szögeket a merőlegestől mérjük, a jobbra eső szög pozitív. Ha $\alpha_1 \lt \alpha_2$, az áram jobbra folyik, és a $P$-ben a mező a lapra merőlegesen felénk mutat ($\odot$). Ha $\alpha_1 \gt \alpha_2$, az áram balra folyik: a képlet ekkor negatív, és a mező tőlünk el mutat ($\otimes$). Mozgasd a végpontokat! Az eredmény csak a két látószögtől függ.</figcaption></figure>
+<script>
+Fig.make('#f-szakasz', { x: [-6.3, 6.3], y: [-0.75, 3.35], width: 560, share: 'sz', alt: 'Egyenes vezetőszakasz, a pont és a végpontok látószöge',
+  params: { a1: { min: -70, max: 70, value: -30, step: 5, label: '\\alpha_1', unit: '°' },
+            a2: { min: -70, max: 70, value: 50, step: 5, label: '\\alpha_2', unit: '°' } } }, (f, p) => {
+  const d = 2, P = [0, d], R = Math.PI / 180;
+  const x1 = d * Math.tan(p.a1 * R), x2 = d * Math.tan(p.a2 * R);
+  f.line([-6.3, 0], [6.3, 0], { color: 'orange', width: 1.2, dash: '5 4', opacity: 0.45 });
+  f.line([x1, 0], [x2, 0], { color: 'orange', width: 4 });
+  const val = Math.sin(p.a2 * R) - Math.sin(p.a1 * R);
+  // az áram az α1-es végtől az α2-es felé folyik (a nyíl ezt mutatja)
+  if (Math.abs(x2 - x1) > 0.9) { const xm = (x1 + x2) / 2, sg = Math.sign(x2 - x1); f.arrow([xm - 0.3 * sg, 0], [xm + 0.3 * sg, 0], { color: 'orange', width: 2, head: 11 }); f.text([xm, 0], 'I', { anchor: 's', color: 'orange', offset: 8 }); }
+  f.line(P, [0, 0], { color: 'muted', dash: '4 3', width: 1.2 });
+  f.line(P, [x1, 0], { color: 'blue', width: 1.3 });
+  f.line(P, [x2, 0], { color: 'blue', width: 1.3 });
+  // a d felirat a merőleges szabadabb oldalára (a merőlegeshez legközelebbi kék vonaltól távolabb)
+  const gap = s => Math.min(...[p.a1, p.a2].filter(a => s * a > 0).map(Math.abs), 90);
+  f.text([0, 0.55], 'd', { anchor: gap(-1) > gap(1) ? 'w' : 'e', color: 'muted', offset: 4 });
+  if (Math.abs(p.a1) >= 5) f.angle(P, [0, 0], [x1, 0], { label: '\\alpha_1', r: 0.75, labelR: 1.15, bg: true });
+  else f.text([0, 1.25], '\\alpha_1 = 0', { anchor: p.a2 > 0 ? 'w' : 'e', offset: 4, bg: true });
+  if (Math.abs(p.a2) >= 5) f.angle(P, [0, 0], [x2, 0], { label: '\\alpha_2', r: 1.1, labelR: 1.75, bg: true });
+  else f.text([0, 0.95], '\\alpha_2 = 0', { anchor: p.a1 > 0 ? 'w' : 'e', offset: 4, bg: true });
+  f.fieldMark(P, val >= 0 ? 'dot' : 'cross', { r: 0.16, color: 'red' });
+  f.text(P, 'P', { anchor: 'n', offset: 10 });
+  f.text([-6.2, 2.95], 'B = \\dfrac{\\mu_0 I}{4\\pi d}\\cdot(' + Fig.hu(val, 3) + ')', { anchor: 'e' });
+});
+</script>
+
+<figure class="fig" id="f-szakasz-int"><figcaption>3. ábra. Az integrandus a látószög függvényében (a 2. ábra csúszkáival): $\dd B/\dd\alpha$ arányos $\cos\alpha$-val. A színezett terület nagysága $\abs{\sin\alpha_2 - \sin\alpha_1}$. Ha $\alpha_1 \gt \alpha_2$ (lila), az integrál a határok fordított sorrendje miatt negatív: ilyenkor az áram balra folyik, és a mező iránya is megfordul. A szakasz $P$-től távoli részei kis szögtartományba esnek, ezért alig számítanak: egy végtelen vezető mezőjének már $\alpha = \pm 70^\circ$-ig tartó darabja is $94\,\%$-a.</figcaption></figure>
+<script>
+Fig.make('#f-szakasz-int', { x: [-2.05, 2.75], y: [-0.34, 1.3], width: 460, height: 210, share: 'sz', alt: 'A koszinuszfüggvény grafikonja, alatta a két látószög közötti terület' }, (f, p) => {
+  const R = Math.PI / 180, a1 = p.a1 * R, a2 = p.a2 * R, lo = Math.min(a1, a2), hi = Math.max(a1, a2);
+  // α1 < α2: pozitív (narancs), α1 > α2: a határok fordított sorrendje miatt negatív (lila) integrál
+  if (hi - lo > 1e-6) f.area(Math.cos, { domain: [lo, hi], fill: a2 >= a1 ? 'orange' : 'purple', fillOpacity: 0.35 });
+  f.axes({ xticks: [-Math.PI / 2, -Math.PI / 4, Math.PI / 4, Math.PI / 2], xtickFormat: BS.pi, yticks: [0.5, 1], ytickLabelSkip: [1], xrange: [-1.95, 2.05], xlabel: '\\alpha', xlabelAt: 'end', ylabel: '\\cos\\alpha' });
+  f.plot(Math.cos, { domain: [-Math.PI / 2, Math.PI / 2], color: 'blue', width: 2 });
+  f.text([0.62, 1.12], '\\int_{\\alpha_1}^{\\alpha_2}\\!\\cos\\alpha\\,\\dd\\alpha = ' + Fig.hu(Math.sin(a2) - Math.sin(a1), 3), { anchor: 'e' });
+});
+</script>
+
+<div class="box method" data-title="Biot–Savart-integrál lépésenként">
+<ol>
+  <li>Rajzold fel a vezetőt, a $P$ pontot, egy tetszőleges áramelemet és az $\vec r$-t. Határozd meg a $\dd\vec B$ irányát a jobbkéz-szabállyal.</li>
+  <li>Szimmetria: ha a $\dd\vec B$-k iránya változik, bontsd összetevőkre, és nézd meg, melyik összetevő esik ki párosával (lásd a köráramot).</li>
+  <li>Válaszd meg a változót úgy, hogy az integrál egyszerű legyen: egyenes vezetőnél a látószög ($x = d\operatorname{tg}\alpha$), körnél a középponti szög vagy egyszerűen az ívhossz.</li>
+  <li>Ellenőrizd az eredményt egy ismert határesettel (végtelen vezető, kör középpontja, nagy távolság) és a mértékegységgel: $\mu_0 I/\text{hossz}$ egysége tesla.</li>
+</ol>
+</div>
+
+<div class="box example" data-title="Négyzet alakú keret közepén">
+<p>Egy $a = 10\unit{cm}$ oldalú négyzet alakú vezetőkeretben $I = 5{,}0\unit{A}$ folyik. Mekkora a mágneses indukció a négyzet középpontjában?</p>
+<p><strong>Megoldás.</strong> A középpont minden oldaltól $d = a/2$ távolságra van, és mindegyik oldal $\alpha = \pm 45^\circ$ között látszik. A négy oldal mezője a középpontban ugyanabba az irányba mutat (a keret síkjára merőlegesen), tehát</p>
+$$\begin{aligned} B &amp;= 4\cdot\frac{\mu_0 I}{4\pi\,(a/2)}\cdot 2\sin 45^\circ = \frac{2\sqrt2\,\mu_0 I}{\pi a} \\ &amp;= \frac{2\sqrt2\cdot 4\pi\cdot 10^{-7}\cdot 5{,}0}{\pi\cdot 0{,}10}\unit{T} \approx 56{,}6\unit{\mu T}. \end{aligned}$$
+<p>Összehasonlításul: egy $a/2 = 5\unit{cm}$ sugarú kör középpontjában $\mu_0 I/(2\cdot 0{,}05\unit{m}) \approx 62{,}8\unit{\mu T}$ volna. A beírt kör mindenütt közelebb van a középponthoz, mint a négyzet sarkai, ezért erősebb a mezője.</p>
+</div>
+
+<h3>Szabályos sokszög: a köráram határesete</h3>
+<p>Hajlítsuk a vezetőt egy $R$ sugarú körbe írt szabályos $n$ szögbe. Egy oldal a középpontból $\pm\pi/n$ szög alatt látszik, a középpont távolsága az oldaltól $d = R\cos(\pi/n)$. Az $n$ oldal együtt:</p>
+$$B_n = n\cdot\frac{\mu_0 I}{4\pi R\cos(\pi/n)}\cdot 2\sin\frac{\pi}{n} = \frac{\mu_0 I}{2\pi R}\, n\operatorname{tg}\frac{\pi}{n}.$$
+<p>Ha $n\to\infty$, a sokszög a körhöz tart, és mivel $\operatorname{tg}x \approx x$ kis $x$-re (pontosabban $\operatorname{tg}x/x\to 1$), $n\operatorname{tg}(\pi/n)\to\pi$:</p>
+$$B_\text{kör} = \lim_{n\to\infty}B_n = \frac{\mu_0 I}{2\pi R}\cdot\pi = \frac{\mu_0 I}{2R}.$$
+<p>Ez a köráram középpontjának az L3-ban kimondott képlete. (Közvetlenül is könnyű: a körön minden áramelem $R$ távolságra van, és merőleges a sugárra, így $\dd B = \frac{\mu_0}{4\pi}\,I\,\dd l/R^2$, és $\int\dd l = 2\pi R$.)</p>
+
+<figure class="fig" id="f-sokszog"><figcaption>4. ábra. Az $R$ sugarú körbe írt szabályos $n$ szög alakú áramkör. A mező a középpontban felénk mutat ($\odot$). A kiírt arány a sokszög és a köráram középponti mezőjének hányadosa: a csúcsok a körön vannak, de az oldalak beljebb, ezért a sokszög mezője nagyobb. Már $n = 12$-nél is csak $2{,}3\,\%$ az eltérés.</figcaption></figure>
+<script>
+Fig.make('#f-sokszog', { x: [-2.9, 2.9], y: [-2.45, 3.25], width: 340, alt: 'Körbe írt szabályos sokszög alakú áramkör',
+  params: { n: { min: 3, max: 12, value: 4, step: 1, label: 'n' } } }, (f, p) => {
+  const V = Fig.V, n = p.n, R = 2;
+  f.circle([0, 0], R, { color: 'muted', dash: '4 3', width: 1 });
+  const pts = []; for (let k = 0; k < n; k++) pts.push(V.polar(R, -90 - 180 / n + k * 360 / n));
+  f.polygon(pts, { color: 'orange', width: 3, fill: 'none' });
+  for (let k = 0; k < n; k++) {
+    const a = pts[k], b = pts[(k + 1) % n], m = V.mid(a, b), u = V.norm(V.sub(b, a));
+    f.arrow(V.sub(m, V.mul(u, 0.12)), V.add(m, V.mul(u, 0.12)), { color: 'orange', width: 2, head: 10 });
+  }
+  const m0 = V.mid(pts[0], pts[1]);
+  f.line([0, 0], m0, { color: 'blue', dash: '4 3', width: 1.3 });
+  f.text(V.mul(m0, 0.5), 'd', { anchor: 'w', color: 'blue', offset: 4 });
+  let kv = 0; pts.forEach((q, k) => { if (Math.abs(V.angle(q) - 20) < Math.abs(V.angle(pts[kv]) - 20)) kv = k; });
+  f.line([0, 0], pts[kv], { color: 'muted', width: 1 });
+  f.text(V.mul(pts[kv], 0.6), 'R', { anchor: 'n', color: 'muted', offset: 4 });
+  f.fieldMark([0, 0], 'dot', { r: 0.16, color: 'red' });
+  f.text([0, 2.75], '\\dfrac{B_n}{B_\\text{kör}} = \\dfrac{n}{\\pi}\\operatorname{tg}\\dfrac{\\pi}{n} = ' + Fig.hu(n * Math.tan(Math.PI / n) / Math.PI, 3), { anchor: 'c' });
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A köráram mezője a tengelyén</h2>
+<p>Most egy olyan pontban keressük a mezőt, amely nem a kör középpontja, hanem a kör tengelyén van, a kör síkjától $z$ távolságban. Itt már nem minden áramelem $\dd\vec B$-je párhuzamos: ezeket vektorként kell összegezni. A szimmetria azonban segít.</p>
+<p>Minden áramelem ugyanolyan $r = \sqrt{R^2 + z^2}$ távolságra van $P$-től, és az $\dd\vec l$ mindig merőleges az $\vec r$-re ($\dd\vec l$ a kör érintője, $\vec r$ pedig a sugár és a tengely síkjában fekszik). Ezért minden járulék nagysága ugyanakkora:</p>
+$$\dd B = \frac{\mu_0}{4\pi}\cdot\frac{I\,\dd l}{R^2 + z^2}.$$
+<p>A $\dd\vec B$ merőleges $\vec r$-re, tehát a tengellyel nem párhuzamos (5. ábra). Bontsuk két összetevőre: a tengellyel párhuzamosra és a tengelyre merőlegesre. A kör átellenes pontjaiban ülő két áramelem merőleges összetevői éppen kioltják egymást; a párhuzamos összetevők összeadódnak. Az $\vec r$ és a tengely szögének szinusza $R/r$, és ugyanekkora a $\dd\vec B$ és a tengely szögének koszinusza (a két vektor merőleges, a szögük pótszög). A tengely irányú összetevő tehát $\dd B\cdot R/r$, és az összeg:</p>
+$$\begin{aligned}B &amp;= \oint\frac{\mu_0}{4\pi}\cdot\frac{I\,\dd l}{r^2}\cdot\frac{R}{r} \\ &amp;= \frac{\mu_0 I R}{4\pi r^3}\oint\dd l = \frac{\mu_0 I R}{4\pi r^3}\cdot 2\pi R .\end{aligned}$$
+<p>(Az $\oint$ jel a zárt görbe, itt a kör menti integrált jelöli.) Mivel az integrandusban minden más állandó, az integrál egyszerűen a kör kerülete.</p>
+
+<div class="box law" data-title="Köráram mezője a tengelyen">
+$$\begin{aligned}B(z) &amp;= \frac{\mu_0 I R^2}{2\left(R^2 + z^2\right)^{3/2}} \\ &amp;= B_0\left(1 + \frac{z^2}{R^2}\right)^{-3/2},\end{aligned}$$
+<p>ahol $B_0 = \dfrac{\mu_0 I}{2R}$ a középponti érték.</p>
+<p>A mező a tengely irányába mutat, a markolási szabály szerint ($N$ menetnél $N$-szer ennyi). A középpontban ($z = 0$) a már ismert $B_0$; nagy távolságban ($z \gg R$) $B \approx \dfrac{\mu_0 I R^2}{2z^3}$, a távolság köbével csökken.</p>
+</div>
+
+<figure class="fig" id="f-kor"><figcaption>5. ábra. A köráram oldalnézetben (a halvány narancs ellipszis maga a kör): felül az áram felénk ($\odot$), alul tőlünk el ($\otimes$) folyik. A két átellenes áramelem $\dd\vec B_1$ és $\dd\vec B_2$ járuléka (piros) merőleges a saját $\vec r$-jére (szaggatott); a tengelyre merőleges összetevőik kioltják egymást, a tengely irányúak összeadódnak (kék). Told el a $P$ pontot: a járulékok $1/r^2$-tel gyengülnek, és egyre jobban a tengelyre merőlegesen állnak – ezért csökken az eredő a távolság köbével.</figcaption></figure>
+<script>
+Fig.make('#f-kor', { x: [-1.7, 5.5], y: [-2.35, 2.45], width: 540, alt: 'Köráram két átellenes áramelemének járuléka a tengely egy pontjában',
+  params: { z: { min: 0, max: 2, value: 1, step: 0.25, label: 'z/R' } } }, (f, p) => {
+  const V = Fig.V, R = 1.6, z = p.z * R, P = [z, 0];
+  f.line([-1.7, 0], [5.5, 0], { color: 'muted', width: 1 });
+  f.ellipse([0, 0], 0.42, R, { color: 'orange', width: 2.2, opacity: 0.35 });
+  const A = [0, R], Bp = [0, -R];
+  f.line(A, P, { color: 'muted', dash: '4 3', width: 1.1 });
+  f.line(Bp, P, { color: 'muted', dash: '4 3', width: 1.1 });
+  const r2 = R * R + z * z, r = Math.sqrt(r2), L = 1.5 * R * R / r2;
+  const d1 = V.mul(V.norm([R, z]), L), d2 = V.mul(V.norm([R, -z]), L);
+  const S = [2 * L * R / r, 0];
+  f.arrow(P, V.add(P, S), { color: 'blue', width: 3, head: 'fit' });
+  f.arrow(P, V.add(P, d1), { color: 'red', width: 2, head: 'fit' });
+  f.arrow(P, V.add(P, d2), { color: 'red', width: 2, head: 'fit' });
+  if (p.z > 0.2) {
+    f.text(V.add(P, d1), '\\dd\\vec B_1', { anchor: 'ne', color: 'red' });
+    f.text(V.add(P, d2), '\\dd\\vec B_2', { anchor: 'se', color: 'red' });
+    f.line(V.add(P, d1), V.add(P, [d1[0], 0]), { color: 'red', dash: '3 3', width: 1, opacity: 0.6 });
+    f.line(V.add(P, d2), V.add(P, [d2[0], 0]), { color: 'red', dash: '3 3', width: 1, opacity: 0.6 });
+  }
+  f.text(V.add(P, S), '\\vec B', { anchor: 'e', color: 'blue', bg: true });
+  BS.wire(f, A, 1, 0.17, 'orange'); BS.wire(f, Bp, -1, 0.17, 'orange');
+  f.text(A, 'I\\,\\dd\\vec l_1', { anchor: 'w', color: 'orange', offset: 14 });
+  f.text(Bp, 'I\\,\\dd\\vec l_2', { anchor: 'w', color: 'orange', offset: 14 });
+  f.point(P, { r: 3 });
+  f.text(P, 'P', { anchor: 'sw', offset: 6, bg: true });
+  f.text([5.4, 2.1], 'B = B_0\\cdot' + Fig.hu(Math.pow(1 + p.z * p.z, -1.5), 3), { anchor: 'w' });
+});
+</script>
+
+<div class="box example" data-title="Hol feleződik a mező?">
+<p>Egy $R = 5{,}0\unit{cm}$ sugarú köráramban $I = 10\unit{A}$ folyik. a) Mekkora a mező a középpontban és a tengelyen $z = R$ távolságban? b) Milyen messze a középponttól csökken a mező a középponti érték felére?</p>
+<p><strong>Megoldás.</strong> a) $B_0 = \dfrac{\mu_0 I}{2R} = \dfrac{4\pi\cdot 10^{-7}\cdot 10}{0{,}10}\unit{T} \approx 126\unit{\mu T}$. A $z = R$ pontban $B = B_0\cdot 2^{-3/2} \approx 0{,}354\,B_0 \approx 44{,}4\unit{\mu T}$.</p>
+<p>b) $(1 + z^2/R^2)^{3/2} = 2$, azaz $1 + z^2/R^2 = 2^{2/3}$, és</p>
+$$z = R\sqrt{2^{2/3} - 1} \approx 0{,}766\,R \approx 3{,}8\unit{cm}.$$
+<p><strong>Mire figyeljünk?</strong> A köráram mezője a tengely mentén nem $1/z$, hanem a középpont közelében lassan, messze $1/z^3$-nel csökken. A „sugárnyi” távolság a természetes hosszegység: a $z/R$ arány dönti el, melyik eset áll fenn.</p>
+</div>
+
+<p>A tengelyen kívüli pontokban az integrál nem számolható elemi függvényekkel (az <a href="../L3/L3-elek-06-magneses-mezo-forrasai.html">áramok mágneses mezőjéről szóló lecke</a> 2. ábrájának indukcióvonalait numerikusan, ugyanezzel a Biot–Savart-összegzéssel rajzoltuk). Versenyfeladatban ezért a köráram mezője szinte mindig a tengelyen kell.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A gerjesztési törvény</h2>
+
+<h3>A mágneses indukció zárt görbe menti integrálja</h3>
+<p>A <a href="../L3/L3-mech-04-munka-energia-halado.html">változó erő munkájánál</a> az utat kis $\Delta\vec s$ darabokra bontottuk, és összegeztük az $\vec F\cdot\Delta\vec s$ skaláris szorzatokat. Ugyanezt tehetjük a mágneses indukcióval is egy tetszőleges zárt görbe mentén: a görbét egy választott körüljárási irányban $\dd\vec l$ darabokra bontjuk, és összegezzük a $\vec B\cdot\dd\vec l$ szorzatokat. A határérték a <strong>$\vec B$ zárt görbe menti integrálja</strong> (más néven cirkulációja):</p>
+$$\oint\vec B\cdot\dd\vec l = \lim\sum\vec B\cdot\Delta\vec l = \lim\sum B\,\Delta l\cos\varphi ,$$
+<p>ahol $\varphi$ a $\vec B$ és a görbe érintőjének szöge. Ahol a mező a görbével párhuzamos, ott a járulék $B\,\dd l$; ahol merőleges rá, ott nulla.</p>
+
+<h3>Egyenes vezető körül</h3>
+<p>Számoljuk ki ezt az integrált egy hosszú egyenes vezető körül. A legegyszerűbb görbe a vezető körüli $r$ sugarú kör: rajta a mező mindenütt érintő irányú és állandó nagyságú, így</p>
+$$\oint\vec B\cdot\dd\vec l = B\cdot 2\pi r = \frac{\mu_0 I}{2\pi r}\cdot 2\pi r = \mu_0 I .$$
+<p>A sugár kiesett! Ez nem véletlen. Vegyünk most egy <em>tetszőleges</em> síkbeli zárt görbét a vezető körül, a vezetőre merőleges síkban. Egy $\dd\vec l$ darabot bontsunk a vezetőtől kifelé mutató (sugárirányú) és arra merőleges (érintő irányú) összetevőre. A $\vec B$ érintő irányú, így a sugárirányú összetevő nem ad járulékot; az érintő irányú összetevő hossza $r\,\dd\phi$, ahol $\dd\phi$ az a szög, amely alatt a darab a vezetőből látszik. Tehát</p>
+$$\vec B\cdot\dd\vec l = \frac{\mu_0 I}{2\pi r}\cdot r\,\dd\phi = \frac{\mu_0 I}{2\pi}\,\dd\phi .$$
+<p>Az integrál csak a görbe <em>látószögétől</em> függ! Ha a görbe körülöleli a vezetőt, a teljes körbejárás alatt $\phi$ $2\pi$-vel nő, és az integrál $\mu_0 I$. Ha nem öleli körül, a $\phi$ előbb nő, aztán ugyanannyit csökken, és az integrál $0$ (6. ábra). A 7. ábrán ugyanezt numerikusan is ellenőrizhetjük.</p>
+
+<figure class="fig" id="f-dphi"><figcaption>6. ábra. A gondolatmenet egy kiemelt $\dd\vec l$ darabbal (kék nyíl, a szemléletesség kedvéért nagyítva). A felénk folyó áramú vezető ($\odot$) mezője (piros) érintő irányú, ezért a $\dd\vec l$-nek csak a sugárra merőleges, $r\,\dd\phi$ hosszú összetevője (zöld) ad járulékot, a sugárirányú (szürke) nem. A $\dd\phi$ az a szög, amely alatt a darab a vezetőből látszik. Ha a görbe körülöleli a vezetőt, a $\phi$ egy körbejárás alatt $2\pi$-vel nő. Ha nem öleli körül, a görbe egyik részén (lila) a $\phi$ nő, a másikon (kékeszöld) ugyanannyit csökken: a két szaggatott érintő által közrezárt szögtartományt kétszer, ellentétes irányban söpri végig.</figcaption></figure>
+<script>
+Fig.make('#f-dphi', { x: [-3.2, 5.2], y: [-2.75, 2.75], width: 480, alt: 'Egy zárt görbe kiemelt darabjának felbontása sugárirányú és érintő irányú összetevőre a vezető körül',
+  params: { k: { choices: ['körülöleli', 'nem öleli körül'], value: 0, label: '\\text{a görbe}' } } }, (f, p) => {
+  const V = Fig.V, O = [0, 0];
+  // a görbe pontsora (pozitív körüljárás) és a kiemelt darab két végpontja
+  let pts = [], A, B, Q;
+  if (p.k === 0) {
+    const rho = t => 1.95 + 0.35 * Math.cos(2 * t) + 0.25 * Math.sin(3 * t);
+    for (let i = 0; i <= 240; i++) { const t = 2 * Math.PI * i / 240; pts.push(V.mul([Math.cos(t), Math.sin(t)], rho(t))); }
+    const at = t => V.mul([Math.cos(t), Math.sin(t)], rho(t));
+    A = at(2.2); B = at(2.6); Q = at(-0.75);
+    f.polyline(pts, { color: 'purple', width: 2 });
+    f.arrowOn(pts, [0.45, 0.8], { color: 'purple', head: 10 });
+    f.text([5.1, 2.35], '\\oint\\dd\\phi = 2\\pi', { anchor: 'w' });
+  } else {
+    const C = [2.7, 0.1], E = t => V.add(C, [1.3 * Math.cos(t), 1.05 * Math.sin(t)]);
+    for (let i = 0; i <= 240; i++) pts.push(E(2 * Math.PI * i / 240));
+    // érintési pontok: ahol a vezetőből nézett szög szélsőértékes
+    const ang = q => Math.atan2(q[1], q[0]);
+    let iMax = 0, iMin = 0;
+    pts.forEach((q, i) => { if (ang(q) > ang(pts[iMax])) iMax = i; if (ang(q) < ang(pts[iMin])) iMin = i; });
+    f.line(O, V.mul(pts[iMax], 1.12), { color: 'muted', dash: '4 3', width: 1 });
+    f.line(O, V.mul(pts[iMin], 1.12), { color: 'muted', dash: '4 3', width: 1 });
+    // pontsor i0-tól i1-ig előre, körbefordulással
+    const seg = (i0, i1) => { const out = []; for (let i = i0; ; i = (i + 1) % 240) { out.push(pts[i]); if (i === i1) break; } return out; };
+    const far = seg(iMin, iMax), near = seg(iMax, iMin);
+    f.polyline(far, { color: 'purple', width: 2.2 });
+    f.polyline(near, { color: 'teal', width: 2.2 });
+    f.arrowOn(far, 0.75, { color: 'purple', head: 10 });
+    f.arrowOn(near, 0.5, { color: 'teal', head: 10 });
+    f.text([0.75, -2.3], '\\oint\\dd\\phi = 0', { anchor: 'c' });
+    A = E(-0.45); B = E(0.4); Q = E(1.6);
+  }
+  const dl = V.sub(B, A), rA = V.len(A), ur = V.mul(A, 1 / rA), ut = V.perp(ur);
+  const dr = V.mul(ur, V.dot(dl, ur)), dt = V.mul(ut, V.dot(dl, ut));
+  f.line(O, A, { color: 'muted', width: 1.1 });
+  f.line(O, B, { color: 'muted', width: 1.1, dash: '3 3' });
+  f.text(V.mul(A, p.k === 0 ? 0.5 : 0.8), 'r', { anchor: p.k === 0 ? 'ne' : 's', color: 'muted', offset: 2 });
+  f.angle(O, A, B, { label: '\\dd\\phi', r: p.k === 0 ? 0.75 : 1.7, labelR: p.k === 0 ? 1.1 : 2.15, bg: true });
+  f.arrow(A, V.add(A, dt), { color: 'green', width: 2.2, head: 9 });
+  f.arrow(V.add(A, dt), B, { color: 'gray', width: 1.6, head: 8 });
+  f.arrow(A, B, { color: 'blue', width: 2.6, head: 10 });
+  f.text(V.mid(B, A), '\\dd\\vec l', { anchor: [ur[0], ur[1]], color: 'blue', offset: 5, bg: true });
+  f.text(V.add(A, V.mul(dt, 0.5)), 'r\\,\\dd\\phi', { anchor: [-ur[0], -ur[1]], color: 'green', offset: 3, bg: true });
+  // a mező egy másik pontban (Q): a vezető körül, az óramutatóval ellentétesen (felénk folyó áram)
+  const uq = V.perp(V.mul(Q, 1 / V.len(Q)));
+  f.arrow(Q, V.add(Q, V.mul(uq, 0.8)), { color: 'red', width: 1.8, head: 9 });
+  f.text(V.add(Q, V.mul(uq, 0.4)), '\\vec B', { anchor: [Q[0], Q[1]], color: 'red', offset: 6, bg: true });
+  f.point(A, { r: 2.5, color: 'blue' });
+  BS.wire(f, O, 1, 0.17, 'orange');
+  f.text(O, 'I', { anchor: 'sw', color: 'orange', offset: 10 });
+});
+</script>
+
+<figure class="fig" id="f-ampere"><figcaption>7. ábra. Egy felénk folyó áramú, egyenes vezető ($\odot$) és egy tetszőleges zárt görbe (lila, nyíl: a körüljárás iránya). A piros nyilak a vezető mezője a görbe néhány pontjában: a vezető közelében erősebb. A kiírt érték a $\vec B\cdot\dd\vec l$ szorzatok összege a görbe mentén (numerikusan). Told el a görbét: amíg körülöleli a vezetőt (eltolás $0$ és $\pm 1{,}25$), az eredmény pontosan $\mu_0 I$, alakjától és helyzetétől függetlenül; ha nem öleli körül ($\pm 2{,}5$), nulla.</figcaption></figure>
+<script>
+Fig.make('#f-ampere', { x: [-5.3, 5.3], y: [-2.2, 2.0], width: 560, alt: 'Egyenes vezető és egy eltolható zárt görbe, a mágneses indukció zárt görbe menti integráljával',
+  params: { s: { min: -2.5, max: 2.5, value: 0, step: 1.25, label: '\\text{eltolás}', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  // a görbe minden állásban legalább 0,58 egységre marad a vezetőtől: ránézésre eldönthető, körülöleli-e
+  const V = Fig.V, c = [p.s, -0.25];
+  const rr = t => 1.5 + 0.35 * Math.cos(2 * t) + 0.25 * Math.sin(3 * t);
+  const N = 600, pts = [];
+  for (let k = 0; k <= N; k++) { const t = 2 * Math.PI * k / N; pts.push([c[0] + rr(t) * Math.cos(t), c[1] + rr(t) * Math.sin(t)]); }
+  const B = q => { const r2 = q[0] * q[0] + q[1] * q[1]; return [-q[1] / r2, q[0] / r2]; };
+  let sum = 0;
+  for (let k = 0; k < N; k++) { const m = V.mid(pts[k], pts[k + 1]), dl = V.sub(pts[k + 1], pts[k]); sum += V.dot(B(m), dl); }
+  sum /= 2 * Math.PI;
+  f.polyline(pts, { color: 'purple', width: 2.2 });
+  f.arrowOn(pts, [0.07, 0.57], { color: 'purple', head: 11 });
+  for (let k = 0; k < 12; k++) {
+    const q = pts[Math.round((k + 0.5) * N / 12)], b = B(q), bl = V.len(b), L = Math.min(0.8, 1.0 / Math.hypot(q[0], q[1]));
+    f.arrow(q, V.add(q, V.mul(b, L / bl)), { color: 'red', width: 1.6, head: 'fit' });
+  }
+  BS.wire(f, [0, 0], 1, 0.17, 'orange');
+  f.text([0, 0], 'I', { anchor: 'n', color: 'orange', offset: 10, bg: true });
+  f.text([-5.2, 1.65], '\\oint\\vec B\\cdot\\dd\\vec l = ' + Fig.hu(Math.abs(sum) < 5e-3 ? 0 : sum, 2) + '\\,\\mu_0 I', { anchor: 'e' });
+});
+</script>
+
+<p>Több vezetőre a szuperpozíció miatt a járulékok összeadódnak: minden körülölelt áram $\mu_0 I_k$-t ad, a többi nullát. Ha a görbe nem síkbeli, vagy a vezető nem egyenes, a gondolatmenet bonyolultabb, de az eredmény ugyanaz; az általános bizonyítást nem részletezzük.</p>
+
+<div class="box law" data-title="Gerjesztési törvény (Ampère törvénye)">
+<p>Állandó áramok mágneses mezőjében bármely zárt görbére</p>
+$$\oint\vec B\cdot\dd\vec l = \mu_0\sum I_\text{körülölelt},$$
+<p>ahol a jobb oldalon a görbe által körülölelt (a görbére feszített felületen áthaladó) áramok előjeles összege áll. Előjel: ha a jobb kéz behajlított ujjai a körüljárás irányába mutatnak, a hüvelykujj irányába folyó áram pozitív.</p>
+</div>
+
+<p>A $\sum I$ neve <strong>gerjesztés</strong>: ha a görbe egy $N$ menetes tekercs minden menetét körülöleli, a gerjesztés $NI$ (a mértékegysége ezért régies néven „amper-menet”). Vasmag vagy más mágneses anyag jelenlétében a törvényt módosítani kell, mert az anyag atomi köráramai is hozzájárulnak a mezőhöz; ebben a leckében vákuumban (levegőben) dolgozunk.</p>
+
+<h3>Analógia a Gauss-törvénnyel</h3>
+<table>
+  <tr><th></th><th>Gauss-törvény</th><th>gerjesztési törvény</th></tr>
+  <tr><td>mire?</td><td>zárt felület</td><td>zárt görbe</td></tr>
+  <tr><td>mit?</td><td>fluxus $\Psi$</td><td>$\oint\vec B\cdot\dd\vec l$</td></tr>
+  <tr><td>forrás</td><td>$Q_\text{belső}/\varepsilon_0$</td><td>$\mu_0\sum I$</td></tr>
+  <tr><td>mikor hasznos?</td><td>gömb, henger, sík</td><td>henger, tekercs, toroid, sík</td></tr>
+</table>
+<p>Mindkét törvény mindig igaz, de mezőt csak akkor ad ki, ha a szimmetria miatt a mező a választott felületen (görbén) állandó nagyságú, és vagy merőleges rá, vagy párhuzamos vele. A mágneses mezőre a Gauss-törvény is felírható: bármely zárt felületre $\Phi = 0$, mert az indukcióvonalak zártak – nincs „mágneses töltés” (részletesen a későbbi, <a href="../L5/L5-elek-01-maxwell-egyenletek.html">Maxwell-egyenletekről szóló leckében</a>).</p>
+
+<div class="box warn">
+<p><strong>„Ha $\oint\vec B\cdot\dd\vec l = 0$, akkor a görbén mindenütt $B = 0$.”</strong> Nem: csak a járulékok összege nulla. A 7. ábrán a vezetőt körül nem ölelő görbén a mező sehol sem nulla. A gerjesztési törvényből csak akkor kapunk mezőt, ha a szimmetria miatt a $B$ kiemelhető az integrál elől.</p>
+<p><strong>„A görbén kívüli áramok nem hatnak a görbe mentén.”</strong> Dehogynem: a mezőhöz minden áram hozzájárul, csak az integrálhoz nem. A gerjesztési törvény a mező egy integrált tulajdonságát mondja ki, nem azt, hogy melyik áram honnan hat.</p>
+</div>
+
+<div class="box method" data-title="A gerjesztési törvény alkalmazása">
+<ol>
+  <li><strong>Szimmetria:</strong> állapítsd meg, milyen alakúak az indukcióvonalak (henger körül körök, tekercsben a tengellyel párhuzamos egyenesek), és mitől függhet a $B$ nagysága.</li>
+  <li><strong>Görbe:</strong> válassz olyan zárt görbét, amelynek minden darabján a $\vec B$ vagy párhuzamos és állandó nagyságú, vagy merőleges a görbére (vagy ott $B = 0$).</li>
+  <li><strong>Bal oldal:</strong> $\oint\vec B\cdot\dd\vec l = B\cdot(\text{a párhuzamos részek hossza})$.</li>
+  <li><strong>Jobb oldal:</strong> számold össze a körülölelt áramot. Ha az áram a keresztmetszeten eloszlik, használd az áramsűrűséget, és integrálj, ha nem egyenletes.</li>
+</ol>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Alkalmazások: vezetők, tekercsek, áramlemez</h2>
+
+<h3>Vastag vezető és koaxiális kábel</h3>
+<p>Egy $R$ sugarú, hosszú, egyenes hengeres vezetőben $I$ áram folyik, egyenletesen eloszolva a keresztmetszeten. Az egységnyi keresztmetszeten átfolyó áram, az <strong>áramsűrűség</strong> $J = I/A = I/(\pi R^2)$ (mértékegysége $\mathrm{A/m^2}$). A hengerszimmetria miatt az indukcióvonalak a tengely körüli körök, és $B$ csak a tengelytől mért $r$ távolságtól függ. A görbe legyen egy $r$ sugarú kör:</p>
+<ul>
+  <li>Kívül ($r \ge R$) a kör az egész áramot körülöleli: $B\cdot 2\pi r = \mu_0 I$, így $B = \dfrac{\mu_0 I}{2\pi r}$ – mintha az egész áram a tengelyen folyna.</li>
+  <li>Belül ($r \lt R$) a kör csak az $r$ sugarú körlapon átfolyó $J\pi r^2 = I r^2/R^2$ áramot öleli körül: $B\cdot 2\pi r = \mu_0 I r^2/R^2$, így $B = \dfrac{\mu_0 I r}{2\pi R^2}$, a tengelytől lineárisan nő.</li>
+</ul>
+<p>A mező a vezető felszínén a legnagyobb (8. ábra). Csőnél (belső sugár $a$) a belsejében nincs körülölelt áram, ott $B = 0$. A <strong>koaxiális kábelben</strong> a belső eren $I$ folyik oda, a külső harisnyán (vezető csövön) ugyanannyi vissza. A kábelen kívül a körülölelt áram $I - I = 0$, és a hengerszimmetria miatt a mező is nulla: a koaxiális kábel kifelé nem kelt mágneses mezőt (a jól árnyékolt kábel pedig a külső zavarokra is kevésbé érzékeny, de ennek más az oka).</p>
+
+<figure class="fig" id="f-vezeto"><figcaption>8. ábra. A mágneses indukció a tengelytől mért távolság függvényében, $\mu_0 I/(2\pi r_0)$ egységben, ahol $r_0$ a (belső) vezető sugara. Alul a vezető keresztmetszetének negyede ugyanabban a léptékben (narancs: itt folyik áram; $\odot$ felénk, $\otimes$ tőlünk el). Tömör vezetőben a mező a tengelytől lineárisan nő, kívül $1/r$-rel csökken. A cső belsejében nincs mező. A koaxiális kábelen kívül sincs.</figcaption></figure>
+<script>
+Fig.make('#f-vezeto', { x: [-0.35, 3.85], y: [-2.2, 1.95], width: 420, alt: 'A mágneses indukció a tengelytől mért távolság függvényében tömör vezetőre, csőre és koaxiális kábelre',
+  params: { k: { choices: ['tömör vezető', 'cső', 'koaxiális kábel'], value: 0, label: '\\text{eset}' } } }, (f, p) => {
+  const ys = 1.5, a = 0.55, b = 1.8, c = 2.15;
+  const Bf = r => p.k === 0 ? (r < 1 ? r : 1 / r)
+    : p.k === 1 ? (r < a ? 0 : r < 1 ? (r * r - a * a) / ((1 - a * a) * r) : 1 / r)
+    : (r < 1 ? r : r < b ? 1 / r : r < c ? (c * c - r * r) / ((c * c - b * b) * r) : 0);
+  const reg = p.k === 0 ? [[0, 1, 1]] : p.k === 1 ? [[a, 1, 1]] : [[0, 1, 1], [b, c, -1]];
+  const qa = (r1, r2) => { const pts = []; for (let i = 0; i <= 30; i++) { const t = -Math.PI / 2 * i / 30; pts.push([r2 * Math.cos(t), r2 * Math.sin(t)]); } for (let i = 30; i >= 0; i--) { const t = -Math.PI / 2 * i / 30; pts.push([r1 * Math.cos(t), r1 * Math.sin(t)]); } return pts; };
+  for (const [r1, r2] of reg) f.polygon(qa(r1, r2), { fill: 'orange', fillOpacity: 0.3, color: 'orange', width: 1.4 });
+  for (const [r1, r2, s] of reg) {
+    const rm = (r1 + r2) / 2;
+    for (const t of [-20, -45, -70]) f.fieldMark(Fig.V.polar(rm, t), s > 0 ? 'dot' : 'cross', { r: 0.08, color: 'orange', width: 1.4 });
+  }
+  for (const [r1, r2] of reg) for (const rb of [r1, r2]) if (rb > 0 && ys * Bf(rb) > 0.3) f.line([rb, 0.28], [rb, ys * Bf(rb)], { color: 'muted', dash: '3 3', width: 1 });
+  f.axes({ origin: [0, 0], xrange: [0, 3.45], yrange: [0, 1.85], xticks: 1, yticks: 0.5, yscale: 1 / ys, xlabel: 'r/r_0', xlabelAt: 'end', ylabel: 'B', ytickFormat: v => Fig.hu(v, 1), xtickLabels: 'above', tickBg: true });
+  f.plot(r => ys * Bf(r), { domain: [0.001, 3.35], color: 'blue', width: 2.4, samples: 600 });
+});
+</script>
+
+<div class="box example" data-title="Nagy áramú vezeték">
+<p>Egy $2{,}0\unit{mm}$ sugarú rézhuzalban $30\unit{A}$ folyik. Mekkora a mágneses indukció a huzal felszínén és a tengelytől $1{,}0\unit{mm}$-re?</p>
+<p><strong>Megoldás.</strong> A felszínen $B = \dfrac{\mu_0 I}{2\pi R} = 2\cdot 10^{-7}\cdot\dfrac{30}{2{,}0\cdot 10^{-3}}\unit{T} = 3{,}0\unit{mT}$, a huzal belsejében, a sugár felénél ennek fele, $1{,}5\unit{mT}$. Ez a Föld mezőjének kb. hatvanszorosa – egy iránytű a huzal mellett a vezető körüli kör érintője irányába áll be.</p>
+</div>
+
+<h3>A hosszú tekercs mezőjének levezetése</h3>
+<p>Egy hosszú, egyenletesen tekercselt tekercs egységnyi hosszára $n = N/l$ menet jut. A szimmetria miatt belül az indukcióvonalak a tengellyel párhuzamos egyenesek. Válasszunk egy téglalap alakú görbét, amelynek $h$ hosszú oldalai a tengellyel párhuzamosak (9. ábra, „tekercs”).</p>
+<ul>
+  <li><strong>Mindkét hosszú oldal kívül van.</strong> A téglalap nem ölel körül áramot, ezért $B_1 h - B_2 h = 0$: a külső mező a tengelytől mért távolságtól független. Nagyon messze viszont a mező nulla, tehát kívül mindenütt $B = 0$ (egészen pontosan: a végtelen hosszú tekercsen kívül).</li>
+  <li><strong>Az egyik oldal belül van.</strong> A téglalap $nh$ menetet ölel körül, a rövid oldalakon a mező merőleges a görbére, a külső oldalon nulla. Így $B\,h = \mu_0 n h I$.</li>
+</ul>
+$$B = \mu_0\, n\, I = \mu_0\,\frac{N I}{l}.$$
+<p>A belső mező tehát a belső oldal helyétől sem függ: a hosszú tekercs mezője belül homogén. Ez az L2-ben kimondott és az L3-ban mért képlet levezetése.</p>
+<p>Egy finomság: a csavarvonalban tekert huzal a tekercs hossza mentén is visz egyszer $I$ áramot, ezért kívül egy gyenge, $\mu_0 I/(2\pi r)$ nagyságú, a tekercs körül körbefutó mező is van – mintha egy egyenes vezető feküdne a tengelyben. A belső $\mu_0 nI$-hez képest ez elhanyagolható.</p>
+
+<h3>Toroid</h3>
+<p>A <strong>toroid</strong> fánk (tórusz) alakú magra egyenletesen tekert, $N$ menetes tekercs. A szimmetria miatt az indukcióvonalak a tórusz tengelye körüli körök. Az $r$ sugarú kör (9. ábra, „toroid”):</p>
+<ul>
+  <li>a tórusz belsejében mind az $N$ menetet egyszer körülöleli (minden menet egyszer átszúrja a körlapot): $B\cdot 2\pi r = \mu_0 N I$, így $B = \dfrac{\mu_0 N I}{2\pi r}$;</li>
+  <li>a tórusz lyukában nem ölel körül áramot; a tóruszon kívül mindegyik menetet kétszer, ellentétes irányban öleli körül: mindkét helyen $B = 0$.</li>
+</ul>
+<p>A toroid mezője tehát teljesen a belsejébe zárt, de nem homogén: a belső falnál erősebb, mint a külsőnél. Ha a tórusz vastagsága kicsi a sugarához képest, a $2\pi r$ hosszú, $N$ menetes toroid úgy viselkedik, mint egy körré hajlított, $l = 2\pi r$ hosszú tekercs, és $B \approx \mu_0 NI/l$.</p>
+
+<h3>Áramlemez</h3>
+<p>Egy végtelen, sík vezető lemezben egyenletesen folyik az áram. Az áram irányára merőleges, egységnyi szélességű sávon átfolyó áram a <strong>felületi áramsűrűség</strong>, $K$ (mértékegysége $\mathrm{A/m}$). Sűrűn egymás mellé fektetett, egy síkban fekvő huzalok is ilyenek: ha egységnyi szélességre $n$ huzal jut, $K = nI$. A szimmetria miatt a mező a lemezzel párhuzamos, merőleges az áramra, és a lemez két oldalán ellentétes irányú. A lemezt átszúró, $h$ hosszú téglalap két hosszú oldalán a mező ugyanakkora és a körüljárás irányába mutat (9. ábra, „áramlemez”):</p>
+$$2Bh = \mu_0 K h,\qquad B = \frac{\mu_0 K}{2}.$$
+<p>A mező nem függ a lemeztől mért távolságtól – ez a végtelen töltött sík homogén elektromos mezőjének mágneses párja. Két párhuzamos, ellentétes áramú lemez mezője a lemezek között összeadódik ($\mu_0 K$), kívül kioltja egymást: ez a hosszú tekercs falának síkbeli modellje.</p>
+
+<figure class="fig" id="f-hurkok"><figcaption>9. ábra. A gerjesztési törvényhez választott zárt görbék (lila szaggatott) három szimmetrikus elrendezésben. Tekercs: hosszanti metszet, felül az áram felénk ($\odot$), alul tőlünk el ($\otimes$) folyik; a téglalap egyik hosszú oldala belül, a másik kívül van. Toroid: felülnézet, a belső fal mentén az áram felénk, a külső mentén tőlünk el folyik; a mező csak a menetek között van. Áramlemez: élével felénk álló lemez, az áram felénk folyik; a mező felül balra, alul jobbra mutat. Piros nyilak: a mágneses indukció.</figcaption></figure>
+<script>
+Fig.make('#f-hurkok', { x: [-4.4, 4.4], y: [-3.1, 3.1], width: 460, alt: 'A gerjesztési törvényhez választott zárt görbék tekercsnél, toroidnál és áramlemeznél',
+  params: { k: { choices: ['tekercs', 'toroid', 'áramlemez'], value: 0, label: '\\text{elrendezés}' } } }, (f, p) => {
+  const V = Fig.V, lp = { color: 'purple', width: 2, dash: '6 4' };
+  if (p.k === 0) {
+    for (let x = -3.75; x <= 3.76; x += 0.5) { BS.wire(f, [x, 1.1], 1, 0.15, 'orange'); BS.wire(f, [x, -1.1], -1, 0.15, 'orange'); }
+    for (const y of [-0.75, -0.2, 0.62]) f.arrow([-3.8, y], [3.8, y], { color: 'red', width: 1.4, opacity: 0.7, head: 9 });
+    const r = [[-1.4, 0.35], [1.1, 0.35], [1.1, 2.3], [-1.4, 2.3]];
+    f.polygon(r, Object.assign({ fill: 'none' }, lp));
+    f.arrowOn([r[0], r[1]], 0.6, { color: 'purple', head: 11 });
+    f.text([-0.15, 0.35], 'h', { anchor: 's', color: 'purple', offset: 3, bg: true });
+    f.text([1.1, 2.3], '\\text{kívül } B = 0', { anchor: 'ne', offset: 4 });
+    f.text([0, -2.4], 'B\\,h = \\mu_0\\,n h\\, I', { anchor: 'c' });
+  } else if (p.k === 1) {
+    const r1 = 1.15, r2 = 2.45, n = 16;
+    f.circle([0, 0], r1, { color: 'orange', width: 1, opacity: 0.4 }); f.circle([0, 0], r2, { color: 'orange', width: 1, opacity: 0.4 });
+    for (let k = 0; k < n; k++) { const t = 360 * k / n; BS.wire(f, V.polar(r1, t), 1, 0.13, 'orange'); BS.wire(f, V.polar(r2, t + 360 / n / 2), -1, 0.13, 'orange'); }
+    const rm = 1.8, pts = []; for (let i = 0; i <= 120; i++) pts.push(V.polar(rm, 3 * i));
+    f.polyline(pts, lp);
+    for (const t of [20, 140, 260]) { const q = V.polar(rm, t); f.arrow(q, V.add(q, V.mul(V.polar(1, t + 90), 0.55)), { color: 'red', width: 2 }); }
+    f.circle([0, 0], 0.55, { color: 'muted', dash: '3 3', width: 1.1 });
+    f.circle([0, 0], 2.9, { color: 'muted', dash: '3 3', width: 1.1 });
+    f.text([0, -0.2], 'B = 0', { anchor: 'c', size: 13 });
+    f.text([2.15, -2.15], 'B = 0', { anchor: 'se', size: 13 });
+    f.line([0, 0], V.polar(rm, 56.25), { color: 'purple', width: 1.2 });
+    f.text(V.polar(1.45, 56.25), 'r', { anchor: 'nw', color: 'purple', offset: 3 });
+    f.text([-4.3, 2.75], 'B\\cdot 2\\pi r = \\mu_0 N I', { anchor: 'e' });
+  } else {
+    f.rect([-4.2, -0.12], 8.4, 0.24, { color: 'none', fill: 'orange', fillOpacity: 0.25 });
+    for (let x = -3.9; x <= 3.91; x += 0.4) f.point([x, 0], { r: 2, color: 'orange' });
+    for (const y of [1.0, 2.0]) for (const x of [-3, 0.6]) f.arrow([x + 1.2, y], [x, y], { color: 'red', width: 1.6 });
+    for (const y of [-1.0, -2.0]) for (const x of [-3, 0.6]) f.arrow([x, y], [x + 1.2, y], { color: 'red', width: 1.6 });
+    const r = [[-1.1, -1.5], [1.1, -1.5], [1.1, 1.5], [-1.1, 1.5]];
+    f.polygon(r, Object.assign({ fill: 'none' }, lp));
+    f.arrowOn([r[2], r[3]], 0.5, { color: 'purple', head: 11 });
+    f.arrowOn([r[0], r[1]], 0.5, { color: 'purple', head: 11 });
+    f.text([0, 1.5], 'h', { anchor: 'n', color: 'purple', offset: 5 });
+    f.text([4.3, 0], 'K', { anchor: 'n', color: 'orange', offset: 8 });
+    f.text([0, -2.65], '2B\\,h = \\mu_0 K h', { anchor: 'c' });
+  }
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A mágneses dipólus</h2>
+
+<h3>Forgatónyomaték homogén mezőben</h3>
+<p>Az <a href="../L2/L2-elek-05-magneses-mezo.html">elektromotornál</a> kiszámoltuk, hogy homogén mezőben a téglalap alakú, $A$ területű, $N$ menetes keretre $M = NBIA\cos\varphi$ forgatónyomaték hat, ahol $\varphi$ a keret síkjának és a mezőnek a szöge. Írjuk ezt vektoriálisan! A keret felületéhez rendeljünk egy $\hat n$ normális egységvektort a markolási szabállyal: ha a jobb kéz ujjai az áram irányába mutatnak, a hüvelykujj adja $\hat n$-et. Legyen $\theta$ a $\hat n$ és a $\vec B$ szöge; ekkor $\cos\varphi = \sin\theta$.</p>
+<p>Nézzük a keretet a forgástengely irányából (10. ábra). A tengellyel párhuzamos, $a$ hosszú oldalakra $F = IaB$ erő hat, egymással ellentétes irányban; erőkarjuk $(b/2)\sin\theta$. A másik két oldalra ható erők a tengely mentén hatnak, és kiegyenlítik egymást. Az eredő erő tehát nulla, a forgatónyomaték</p>
+$$M = 2\cdot IaB\cdot\frac b2\sin\theta = I\,ab\,B\sin\theta = IAB\sin\theta .$$
+<p>A nyomaték a $\hat n$-et a $\vec B$ irányába forgatja. Bármilyen alakú síkbeli keret felbontható sok keskeny téglalapra (a közös belső oldalakon ellentétes áramok folynak, ezek kiesnek), így az eredmény tetszőleges síkbeli áramhurokra igaz.</p>
+
+<div class="box def" data-title="Mágneses dipólusmomentum">
+<p>Az $A$ területű, síkbeli, $I$ áramú, $N$ menetes áramhurok mágneses dipólusmomentuma</p>
+$$\vec m = N I A\,\hat n ,$$
+<p>ahol $\hat n$ a hurok síkjára merőleges egységvektor a markolási szabály szerint (a hurok északi pólusa felé). Mértékegysége $\mathrm{A\cdot m^2}$. Homogén mezőben a hurokra ható eredő erő nulla, a forgatónyomaték</p>
+$$\vec M = \vec m\times\vec B,\qquad M = mB\sin\theta .$$
+</div>
+
+<p>A mágnestű és a rúdmágnes is mágneses dipólus: homogén mezőben ugyanígy forgatónyomaték hat rájuk, és a $\vec m$-jük a déli pólustól az északi felé mutat. Az atomok mágnessége is ilyen dipólusmomentumokból ered (lásd a <a href="#f9">9. kulcsú feladatot</a>). A Föld dipólusmomentuma kb. $8\cdot 10^{22}\unit{A\cdot m^2}$.</p>
+
+<h3>A dipólus energiája</h3>
+<p>Fordítsuk el a dipólust lassan $\theta_1$-ből $\theta_2$-be. A mező forgatónyomatéka a $\theta$-t csökkenteni igyekszik, így a mező munkája a <a href="../L3/L3-mech-06-forgas-dinamikaja.html">forgatónyomaték munkájának</a> integráljaként</p>
+$$\begin{aligned}W &amp;= \int_{\theta_1}^{\theta_2}(-mB\sin\theta)\,\dd\theta \\ &amp;= mB\cos\theta_2 - mB\cos\theta_1 .\end{aligned}$$
+<p>A munka csak a kezdeti és a végső helyzettől függ, így a dipólushoz helyzeti (potenciális) energia rendelhető: $E_\text{p}(\theta_2) - E_\text{p}(\theta_1) = -W$.</p>
+
+<div class="box law" data-title="A mágneses dipólus energiája">
+$$E_\text{p} = -\vec m\cdot\vec B = -mB\cos\theta .$$
+<p>A nullszint a $\theta = 90^\circ$-os helyzet. Az energia a mezővel párhuzamos helyzetben a legkisebb ($-mB$, stabil egyensúly), az ellentétes helyzetben a legnagyobb ($+mB$, labilis egyensúly).</p>
+</div>
+
+<figure class="fig" id="f-dipol"><figcaption>10. ábra. Téglalap alakú áramhurok homogén mezőben (piros), a forgástengely irányából nézve: a hurok síkja élben látszik (narancs szakasz), az $a$ hosszú oldalakban az áram felénk ($\odot$), illetve tőlünk el ($\otimes$) folyik. Az ezekre ható erők (zöld) erőpárt alkotnak, amely a $\vec m$ dipólusmomentumot (lila) a $\vec B$ irányába forgatja. A forgatónyomaték $mB\sin\theta$.</figcaption></figure>
+<script>
+Fig.make('#f-dipol', { x: [-3.3, 3.3], y: [-2.45, 2.45], width: 420, share: 'dip', alt: 'Áramhurok homogén mágneses mezőben, a rá ható erőpár és a dipólusmomentum',
+  params: { th: { min: 0, max: 180, value: 60, step: 15, label: '\\theta', unit: '°' } } }, (f, p) => {
+  const V = Fig.V, t = p.th * Math.PI / 180, b2 = 1.35;
+  for (const y of [-2.1, -1.05, 1.05, 2.1]) f.arrow([-3.2, y], [3.2, y], { color: 'red', width: 1.2, opacity: 0.45, head: 9 });
+  f.text([3.05, 2.1], '\\vec B', { anchor: 'n', color: 'red', offset: 4, bg: true });
+  const n = [Math.cos(t), Math.sin(t)], u = [-Math.sin(t), Math.cos(t)];
+  const A = V.mul(u, b2), Bm = V.mul(u, -b2);
+  f.line(A, Bm, { color: 'orange', width: 3 });
+  f.line([-3.0, 0], [3.0, 0], { color: 'muted', width: 1, dash: '4 3' });
+  f.arrow([0, 0], V.mul(n, 1.6), { color: 'purple', width: 2.6 });
+  f.text(V.mul(n, 1.6), '\\vec m', { anchor: [n[0], n[1]], color: 'purple', offset: 3, bg: true });
+  // nagy szögnél a θ felirat ne a hurok vonalára (a szögfelezőre) essen
+  if (p.th >= 15) f.angle([0, 0], [1, 0], n, p.th > 120 ? { r: 0.55 } : { label: '\\theta', r: 0.55, labelR: 0.82, bg: true });
+  if (p.th > 120) f.text(V.polar(0.85, 40), '\\theta', { anchor: 'c', bg: true });
+  f.arrow(A, V.add(A, [0, 0.95]), { color: 'green', width: 2.2 });
+  f.arrow(Bm, V.add(Bm, [0, -0.95]), { color: 'green', width: 2.2 });
+  // nagy szögnél az erőnyilak a hurok vonalára esnek: a felirat a nyíl közepére, a forgástengelytől távolabb
+  const fy = p.th > 120 ? 0.5 : 0.95;
+  f.text(V.add(A, [0, fy]), '\\vec F', { anchor: 'w', color: 'green', offset: 4, bg: true });
+  f.text(V.add(Bm, [0, -fy]), '-\\vec F', { anchor: 'e', color: 'green', offset: 4, bg: true });
+  BS.wire(f, A, 1, 0.17, 'orange'); BS.wire(f, Bm, -1, 0.17, 'orange');
+  f.point([0, 0], { r: 2.5, color: 'muted' });
+});
+</script>
+
+<figure class="fig" id="f-dipol-E"><figcaption>11. ábra. A dipólus energiája (kék) és a rá ható, előjeles forgatónyomaték (zöld szaggatott, pozitív: a $\theta$-t növeli) a $\theta$ szög függvényében, $mB$ egységben (a 10. ábra csúszkájával). Az energia meredekségének ellentettje a forgatónyomaték: $M = -\dd E_\text{p}/\dd\theta$. Az energiaminimum ($\theta = 0$) stabil, a maximum ($\theta = \pi$) labilis egyensúlyi helyzet.</figcaption></figure>
+<script>
+Fig.make('#f-dipol-E', { x: [-0.45, 4.15], y: [-1.35, 1.45], width: 440, height: 250, share: 'dip', alt: 'A dipólus energiája és forgatónyomatéka a szög függvényében' }, (f, p) => {
+  const t = p.th * Math.PI / 180;
+  f.axes({ xticks: [Math.PI / 2, Math.PI], xtickFormat: BS.pi, tickBg: true, yticks: [-1, 1], xrange: [-0.4, 3.6], xlabel: '\\theta', xlabelAt: 'end', ylabel: 'E_\\text{p},\\ M', xtickLabels: 'above' });
+  f.plot(x => -Math.cos(x), { domain: [0, Math.PI], color: 'blue', width: 2.2 });
+  f.plot(x => -Math.sin(x), { domain: [0, Math.PI], color: 'green', width: 1.8, dash: '6 4' });
+  f.text([2.95, 0.98], 'E_\\text{p}', { anchor: 'n', color: 'blue', offset: 6 });
+  f.text([Math.PI / 2, -1], 'M', { anchor: 's', color: 'green', offset: 6 });
+  f.point([t, -Math.cos(t)], { r: 4, color: 'blue' });
+  f.point([t, -Math.sin(t)], { r: 3.5, color: 'green' });
+});
+</script>
+
+<p><strong>Inhomogén mezőben</strong> a dipólusra eredő erő is hat. Ha a dipólus a mezővel párhuzamosan áll, és a mező nagysága a $z$ irányban változik, akkor $E_\text{p} = -mB(z)$, és a konzervatív erő ennek a $z$ szerinti deriváltja ellentettje (a potenciális energia és az erő kapcsolata, $F = -\dd E_\text{p}/\dd x$: <a href="L4-mat-01-derivalt.html">a deriváltról szóló lecke</a>): $F_z = m\,\dd B/\dd z$. A mezővel egyirányú dipólust tehát az erősebb mező felé húzza az erő – ezért vonzza a mágnes a vasat, és ezt láttuk az <a href="../L3/L3-elek-06-magneses-mezo-forrasai.html#f15">egyenes vezető mellé tett keretnél</a> is.</p>
+
+<h3>A dipólus mezője</h3>
+<p>A köráram tengelyén, nagy távolságban $B \approx \mu_0 IR^2/(2z^3)$. Az $m = I\pi R^2$ dipólusmomentummal:</p>
+$$B \approx \frac{\mu_0}{4\pi}\cdot\frac{2m}{z^3}\qquad (z \gg R).$$
+<p>Messziről a hurok alakja nem számít, csak a dipólusmomentuma: a kis négyzet alakú és a kis köralakú, ugyanakkora $m$-ű hurok mezője ugyanaz. A mező a tengelyre merőleges irányban (a hurok síkjában) ugyanakkora távolságban fele ekkora, és ellentétes irányú (ezt itt nem vezetjük le); a kis hurok indukcióvonalai olyanok, mint a rúdmágnesé (lásd az <a href="../L3/L3-elek-06-magneses-mezo-forrasai.html">áramok mágneses mezőjéről szóló lecke</a> 2. ábráját, messziről nézve).</p>
+
+<h3>Az iránytű rezgése</h3>
+<p>Egy $\Theta$ tehetetlenségi nyomatékú, $m$ dipólusmomentumú iránytűt a $\vec B$ irányából kis $\theta$ szöggel kitérítünk, és elengedünk. A <a href="../L3/L3-mech-06-forgas-dinamikaja.html">forgómozgás alapegyenlete</a> szerint</p>
+$$\Theta\,\ddot\theta = -mB\sin\theta \approx -mB\,\theta .$$
+<p>(A kis szögekre $\sin\theta \approx \theta$, radiánban.) A visszatérítő forgatónyomaték tehát arányos a kitéréssel, ahogy a <a href="../L2/L2-rezg-01-harmonikus-rezges.html">rugós rezgőnél</a> az $F = -Dx$ erő, és az egyenlet ugyanolyan alakú, mint az ottani $m\ddot x = -Dx$, azaz $\ddot x = -\omega^2 x$. A megfeleltetés $m \leftrightarrow \Theta$, $D \leftrightarrow mB$, így a $T = 2\pi\sqrt{m/D}$ mintájára a tű harmonikus rezgést végez:</p>
+$$\omega = \sqrt{\frac{mB}{\Theta}},\qquad T = 2\pi\sqrt{\frac{\Theta}{mB}} .$$
+<p>A periódus a mező négyzetgyökével fordítottan arányos: négyszer erősebb mezőben feleakkora. Ha ugyanazt a tűt két mezőben lengetjük, a $\Theta$ és az $m$ kiesik: $B_1/B_2 = T_2^2/T_1^2$. Ez csak két mező <em>arányát</em> adja. Gauss (1832) a lengésidőből az $mB$ szorzatot, egy második, kitérítéses kísérletből (a tű mezője egy másik iránytűt térít ki) az $m/B$ hányadost mérte meg, és a kettőből határozta meg először abszolút egységekben a Föld mágneses mezőjét.</p>
+
+<div class="box example" data-title="Iránytű a Föld mezőjében">
+<p>Egy iránytű tűjének tehetetlenségi nyomatéka a forgástengelyre $\Theta = 2{,}0\cdot 10^{-7}\unit{kg\cdot m^2}$, dipólusmomentuma $m = 0{,}050\unit{A\cdot m^2}$. a) Mekkora a lengésidő a Föld $20\unit{\mu T}$-s vízszintes mezőjében? b) Mekkora lesz, ha egy tekercs a Föld mezőjével egyirányú, $30\unit{\mu T}$-s mezőt ad hozzá?</p>
+<p><strong>Megoldás.</strong> a) $\dfrac{\Theta}{mB} = \dfrac{2{,}0\cdot 10^{-7}}{0{,}050\cdot 2{,}0\cdot 10^{-5}}\unit{s^2} = 0{,}20\unit{s^2}$, így $T = 2\pi\sqrt{0{,}20}\unit{s} \approx 2{,}8\unit{s}$.</p>
+<p>b) Az eredő mező $50\unit{\mu T}$, $2{,}5$-szer akkora, a periódus $\sqrt{2{,}5}$-ször kisebb: $T' \approx 2{,}81\unit{s}/1{,}58 \approx 1{,}8\unit{s}$.</p>
+<p><strong>Mire figyeljünk?</strong> A vízszintesen forgó iránytű csak a mező vízszintes összetevőjét érzi. Nagy kitérésnél a $\sin\theta \approx \theta$ közelítés romlik, a lengésidő kissé nő – ezért mérjünk kis amplitúdóval.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A Helmholtz-tekercs</h2>
+<p>Laboratóriumban gyakran kell nagy térrészben homogén mező, amelybe könnyű belenyúlni (például az elektronnyaláb eltérítéséhez, vagy a Föld mezőjének kompenzálásához). A hosszú tekercs belsejébe nehéz eszközt tenni; egyetlen köráram mezője pedig a tengely mentén gyorsan változik. A megoldás: két egyforma, $R$ sugarú, $N$ menetes, közös tengelyű köráram, egymástól $d$ távolságban, egyirányú árammal.</p>
+<p>Legyen a tengely a $z$ tengely, és a két kör középpontja $z = \pm d/2$-ben. Egy kör mezője a tengelyen $B_1(z) = \dfrac{\mu_0 NIR^2}{2}\,(R^2 + z^2)^{-3/2}$; a pár mezője</p>
+$$B(z) = B_1(z - d/2) + B_1(z + d/2).$$
+<p>Ez páros függvény ($B(-z) = B(z)$), ezért minden páratlan rendű deriváltja ($B'$, $B'''$) a középpontban nulla: ott a mező deriváltja mindenképpen nulla (vízszintes érintő). Akkor lesz a középpont körül a legegyenletesebb, ha a második derivált is nulla. Ehhez egy kör $f(z) = (R^2 + z^2)^{-3/2}$ tényezőjét kell kétszer deriválni (<a href="L4-mat-01-derivalt.html">láncszabállyal, majd szorzatszabállyal</a>):</p>
+$$\begin{aligned} f'(z) &amp;= -3z\left(R^2 + z^2\right)^{-5/2}, \\ f''(z) &amp;= -3\left(R^2 + z^2\right)^{-5/2} \\ &amp;\quad + 15z^2\left(R^2 + z^2\right)^{-7/2} \\ &amp;= \frac{3\,(4z^2 - R^2)}{\left(R^2 + z^2\right)^{7/2}} .\end{aligned}$$
+<p>A középpontban $B''(0) = 2B_1''(d/2)$, ami akkor nulla, ha $4(d/2)^2 = R^2$, vagyis</p>
+
+<div class="box law" data-title="Helmholtz-tekercs">
+<p>Két egyforma, közös tengelyű köráram, egymástól a sugarukkal egyenlő ($d = R$) távolságban, egyirányú árammal. A középpontban</p>
+$$\begin{aligned}B &amp;= 2\cdot\frac{\mu_0 N I R^2}{2\left(R^2 + R^2/4\right)^{3/2}} \\ &amp;= \left(\frac45\right)^{3/2}\frac{\mu_0 N I}{R} \approx 0{,}716\,\frac{\mu_0 N I}{R},\end{aligned}$$
+<p>A $B$ páros, ezért a $B'$ és a $B'''$ a középpontban nulla; a $d = R$ választás a $B''$-t is eltünteti. Az első három derivált tehát nulla, ezért a mező a középpont körül rendkívül lassan változik.</p>
+</div>
+
+<p>Szemléletesen: a $d = R$ választással mindkét kör mezőgörbéjének <em>inflexiós pontja</em> ($z = \pm R/2$, ahol $B_1'' = 0$) kerül a középpontba. Az inflexiós pontban egyik görbének sincs görbülete ($B_1'' = 0$), a meredekségük pedig egyenlő nagyságú és ellentétes előjelű: az egyik kör mezője itt nő, a másiké csökken. Így az összegnek a középpontban se meredeksége, se görbülete nincs (12. ábra; a halvány sáv a $\abs{z} \le R/4$ tartomány). A tengely mentén $\pm R/4$-en belül a mező kevesebb mint $0{,}5\,\%$-kal tér el a középpontitól, míg egyetlen körnél ugyanekkora távolságban már $8{,}7\,\%$ az eltérés. Ha $d \gt R$, a középpontban horpadás, ha $d \lt R$, púp van. (A később tanult <a href="L4-mat-04-taylor-parcialis-derivalt.html">Taylor-sor</a> nyelvén: $d = R$-nél az eltérés a középponttól mért távolság negyedik hatványával arányos.)</p>
+
+<figure class="fig" id="f-helmholtz"><figcaption>12. ábra. Két egyforma, közös tengelyű köráram mezője a tengely mentén (szaggatott: külön-külön, kék: az összegük), egy kör középponti mezőjének egységében. A narancs vonalak a körök helyét jelölik, a halvány zöld sáv a $\abs{z} \le R/4$ tartományt; a jobb felső sarokban a mező ennek szélén és a középpontban vett aránya. $d = R$-nél (Helmholtz-elrendezés) a görbe a középpont körül szinte vízszintes; nagyobb távolságnál középen horpadás, kisebbnél púp van.</figcaption></figure>
+<script>
+Fig.make('#f-helmholtz', { x: [-2.95, 3.0], y: [-0.33, 2.25], width: 540, height: 290, alt: 'Két közös tengelyű köráram mezője a tengely mentén különböző távolságoknál',
+  params: { d: { min: 0.4, max: 2, value: 1, step: 0.1, label: 'd/R', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const B1 = z => Math.pow(1 + z * z, -1.5), h = p.d / 2;
+  f.rect([-0.25, 0], 0.5, 2.05, { color: 'none', fill: 'green', fillOpacity: 0.12 });
+  f.line([-h, 0], [-h, 2.05], { color: 'orange', width: 2, opacity: 0.55 });
+  f.line([h, 0], [h, 2.05], { color: 'orange', width: 2, opacity: 0.55 });
+  f.axes({ origin: [-2.5, 0], xticks: 0.5, xtickLabelSkip: [-2.5], yticks: 0.5, xlabel: 'z/R', xlabelAt: 'end', ylabel: 'B/B_0', xtickLabels: 'bottom', yrange: [0, 2.15], xrange: [-2.5, 2.6] });
+  f.plot(z => B1(z - h), { domain: [-2.4, 2.4], color: 'muted', width: 1.4, dash: '5 4' });
+  f.plot(z => B1(z + h), { domain: [-2.4, 2.4], color: 'muted', width: 1.4, dash: '5 4' });
+  f.plot(z => B1(z - h) + B1(z + h), { domain: [-2.4, 2.4], color: 'blue', width: 2.4 });
+  f.text([2.95, 2.05], 'B(0) = ' + Fig.hu(2 * B1(h), 3) + '\\,B_0', { anchor: 'w' });
+  f.text([2.95, 1.75], 'B(R/4)/B(0) = ' + Fig.hu((B1(0.25 - h) + B1(0.25 + h)) / (2 * B1(h)), 3), { anchor: 'w' });
+});
+</script>
+
+<div class="box example" data-title="A Föld mezőjének kompenzálása">
+<p>Egy Helmholtz-tekercs köreinek sugara $R = 15\unit{cm}$, mindkettő $N = 130$ menetes. a) Mekkora a mező a középpontban $I = 1{,}0\unit{A}$-nél? b) Mekkora áram kell a Föld $20\unit{\mu T}$-s vízszintes mezőjének kioltásához, ha a tengely észak–déli irányú?</p>
+<p><strong>Megoldás.</strong> a) $B = 0{,}7155\cdot\dfrac{4\pi\cdot 10^{-7}\cdot 130\cdot 1{,}0}{0{,}15}\unit{T} \approx 0{,}78\unit{mT}$.</p>
+<p>b) A mező az árammal arányos: $I = 1{,}0\unit{A}\cdot\dfrac{20\unit{\mu T}}{779\unit{\mu T}} \approx 26\unit{mA}$, a Föld mezőjével ellentétes irányú mezőt adó irányban. A középpont körül ekkor néhány centiméteres térrészben a vízszintes mező gyakorlatilag nulla. (A függőleges összetevő kioltásához egy második, függőleges tengelyű – vízszintes síkban fekvő – tekercspár kell.)</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Biot–Savart-törvény:</strong> $\dd\vec B = \dfrac{\mu_0}{4\pi}\cdot\dfrac{I\,\dd\vec l\times\vec r}{r^3}$, nagysága $\dfrac{\mu_0}{4\pi}\cdot\dfrac{I\,\dd l\sin\theta}{r^2}$. A Coulomb-törvény mágneses párja: $1/r^2$-es, szuperponálható, de a mező az áramelem körül „körbe” mutat. Mozgó töltésre $\vec B = \frac{\mu_0}{4\pi}\,q\vec v\times\hat r/r^2$.</li>
+  <li><strong>Egyenes szakasz:</strong> $B = \dfrac{\mu_0 I}{4\pi d}(\sin\alpha_2 - \sin\alpha_1)$; végtelen vezető $\mu_0 I/(2\pi d)$, félegyenes a végpontjánál $\mu_0 I/(4\pi d)$. Négyzet közepén $2\sqrt2\,\mu_0 I/(\pi a)$; szabályos $n$ szögnél $\frac{\mu_0 I}{2\pi R}\,n\operatorname{tg}\frac{\pi}{n} \to \frac{\mu_0 I}{2R}$.</li>
+  <li><strong>Köráram tengelyén:</strong> $B = \dfrac{\mu_0 I R^2}{2(R^2 + z^2)^{3/2}}$ – a tengelyre merőleges összetevők párosával kiesnek. Nagy távolságban $\dfrac{\mu_0}{4\pi}\cdot\dfrac{2m}{z^3}$.</li>
+  <li><strong>Gerjesztési törvény:</strong> $\oint\vec B\cdot\dd\vec l = \mu_0\sum I_\text{körülölelt}$ (állandó áramokra). Szimmetria esetén adja a mezőt: vastag vezető belül $\mu_0 I r/(2\pi R^2)$, kívül $\mu_0 I/(2\pi r)$; cső belsejében és koaxiális kábelen kívül $0$; hosszú tekercsben $\mu_0 n I$, kívül $0$; toroidban $\mu_0 N I/(2\pi r)$; áramlemez két oldalán $\mu_0 K/2$.</li>
+  <li><strong>Mágneses dipólus:</strong> $\vec m = NIA\,\hat n$; homogén mezőben $\vec M = \vec m\times\vec B$, eredő erő nincs; energia $E_\text{p} = -\vec m\cdot\vec B$; inhomogén mezőben $F_z = m\,\dd B/\dd z$ (párhuzamos állásban). Iránytű rezgése: $T = 2\pi\sqrt{\Theta/(mB)}$, így $B_1/B_2 = T_2^2/T_1^2$.</li>
+  <li><strong>Helmholtz-tekercs:</strong> $d = R$, a középpontban $B = (4/5)^{3/2}\mu_0 N I/R$; az első három derivált nulla (a páratlanok a szimmetria miatt, a második a $d = R$ miatt), a mező nagy térrészben homogén.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+<p>A feladatokban $\mu_0 = 4\pi\cdot 10^{-7}\unit{T\cdot m/A}$; a további adatok a lecke elején találhatók.</p>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Merre mutat a járulék?">
+  <p>Egy vízszintes vezetőben kelet felé folyik az áram. a) Merre mutat a vezető egy kis darabjának $\dd\vec B$ járuléka a darab fölött, függőlegesen felette lévő pontban?</p>
+  <ul class="mc">
+    <li data-why="Ez a $\vec k\times\vec i$ iránya: a szorzat tényezőit fordított sorrendben vetted.">észak felé</li>
+    <li data-correct>dél felé</li>
+    <li data-why="A $\dd\vec B$ merőleges az $\vec r$-re, amely itt függőleges.">függőlegesen felfelé</li>
+    <li data-why="A $\dd\vec B$ merőleges az áramelemre is, az pedig keleti irányú.">kelet felé</li>
+  </ul>
+  <p>b) Mekkora a járulék egy olyan pontban, amely ugyanennek a vezetőnek az egyenesén, a darabtól keletre van?</p>
+  <ul class="mc">
+    <li data-why="Ez csak $\theta = 90^\circ$-nál, az áramelemre merőleges irányban volna így.">a legnagyobb, mert itt van a legközelebb</li>
+    <li data-correct>nulla</li>
+    <li data-why="A $\sin\theta$ szorzó itt nulla, a távolságtól függetlenül.">$1/r^2$-tel arányos, nem nulla</li>
+  </ul>
+  <details class="hint"><p>Legyen $x$ kelet, $y$ észak, $z$ fel. Számold ki $\vec i\times\vec k$-t! A b) részben mennyi $\sin\theta$?</p></details>
+  <details class="solution"><p>a) $\dd\vec l \sim \vec i$ (kelet), $\vec r \sim \vec k$ (fel), és $\vec i\times\vec k = -\vec j$: a járulék dél felé mutat. Ellenőrzés a markolási szabállyal: ha a jobb hüvelykujj kelet felé mutat, a behajlított ujjak a vezető fölött dél felé fordulnak.</p>
+  <p>b) A vezető egyenesén $\dd\vec l$ és $\vec r$ párhuzamos, $\sin\theta = 0$, így $\dd\vec B = \vec 0$. Az áramelem a saját vonalában nem kelt mezőt.</p></details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="2" data-tag="klasszikus" data-title="Háromszög vagy kör?">
+  <p>Egy $30\unit{cm}$ hosszú huzalból egyszer egy egyenlő oldalú háromszöget, egyszer egy kört hajlítunk, és mindkettőben $I = 5{,}0\unit{A}$ áramot folyatunk. a) Mekkora a mágneses indukció a háromszög középpontjában? b) Hányszorosa ez a kör középponti mezőjének?</p>
+  <div class="check" data-answer="90e-6" data-tol="1%" data-unit="\mathrm{T}" data-label="a)\ B_\triangle ="></div>
+  <div class="check" data-answer="1.368" data-tol="1%" data-label="b)\ B_\triangle/B_\text{kör} ="></div>
+  <details class="hint"><p>A középpont az oldalaktól a beírt kör sugarára, $d = s/(2\sqrt3)$ távolságra van; egy oldal innen $\pm 60^\circ$ alatt látszik.</p></details>
+  <details class="solution"><p>a) Az oldal $s = 10\unit{cm}$, a középpont távolsága az oldaltól $d = \dfrac{s}{2\sqrt3} \approx 2{,}887\unit{cm}$, egy oldal látószöge $\pm 60^\circ$. A három oldal mezője a középpontban egyirányú:</p>
+  $$\begin{aligned} B_\triangle &amp;= 3\cdot\frac{\mu_0 I}{4\pi d}\cdot 2\sin 60^\circ \\ &amp;= \frac{3\sqrt3\,\mu_0 I}{4\pi d} = \frac{9\,\mu_0 I}{2\pi s} \\ &amp;= \frac{9\cdot 2\cdot 10^{-7}\cdot 5{,}0}{0{,}10}\unit{T} = 90\unit{\mu T}. \end{aligned}$$
+  <p>b) A kör sugara $R = 0{,}30\unit{m}/(2\pi) \approx 4{,}77\unit{cm}$, mezője $\mu_0 I/(2R) \approx 65{,}8\unit{\mu T}$. Az arány $90/65{,}8 \approx 1{,}37$.</p>
+  <p><strong>Miért nagyobb a háromszögé?</strong> Ugyanakkora huzalhosszból a háromszög oldalainak közepe sokkal közelebb kerül a középponthoz ($2{,}9\unit{cm}$), mint a kör ($4{,}8\unit{cm}$), és az $1/r^2$-es járulék ezt erősen jutalmazza. A csúcsok ugyan messzebb vannak, de onnan a járulék a kis $\sin\theta$ és a nagy $r$ miatt kicsi.</p></details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-tag="klasszikus" data-title="Hajtű alakú vezető">
+  <p>Egy hosszú vezetőt hajtű alakúra hajlítunk: két nagyon hosszú, párhuzamos egyenes szakaszt egy $R = 2{,}0\unit{cm}$ sugarú félkör köt össze (13. ábra). A vezetőben $I = 10\unit{A}$ folyik. Mekkora a mágneses indukció a félkör $O$ középpontjában?</p>
+  <figure class="fig" id="f-hajtu"><figcaption>13. ábra. A hajtű alakú vezető (narancs, a nyilak az áram irányát mutatják). A két szár balra a végtelenbe nyúlik (szaggatott folytatás); a félkör végpontjai éppen az $O$ középpontból a szárakra bocsátott merőlegesek talppontjai (szürke szaggatott).</figcaption></figure>
+  <script>
+  Fig.make('#f-hajtu', { x: [-4.3, 2.1], y: [-1.75, 1.75], width: 420, alt: 'Hajtű alakú vezető: két párhuzamos félegyenes és az őket összekötő félkör' }, f => {
+    const V = Fig.V, R = 1.25, o = { color: 'orange', width: 3 };
+    f.line([-3.4, R], [0, R], o); f.line([-3.4, -R], [0, -R], o);
+    f.line([-4.25, R], [-3.4, R], { color: 'orange', width: 3, dash: '5 5' }); f.line([-4.25, -R], [-3.4, -R], { color: 'orange', width: 3, dash: '5 5' });
+    const arc = []; for (let i = 0; i <= 60; i++) arc.push(V.polar(R, 90 - 3 * i));
+    f.polyline(arc, o);
+    f.arrow([-2.6, R], [-1.9, R], { color: 'orange', width: 2, head: 11 });
+    f.arrow([-1.9, -R], [-2.6, -R], { color: 'orange', width: 2, head: 11 });
+    f.arrowOn(arc, 0.5, { color: 'orange', head: 11 });
+    f.text([-2.25, R], 'I', { anchor: 'n', color: 'orange', offset: 6 });
+    f.line([0, R], [0, -R], { color: 'muted', dash: '4 3', width: 1.1 });
+    f.line([0, 0], V.polar(R, -35), { color: 'muted', width: 1 });
+    f.text(V.polar(R * 0.55, -35), 'R', { anchor: 'sw', color: 'muted', offset: 2 });
+    f.point([0, 0], { r: 2.5 });
+    f.text([0, 0], 'O', { anchor: 'w', offset: 6 });
+  });
+  </script>
+  <div class="check" data-answer="2.571e-4" data-tol="1%" data-unit="\mathrm{T}" data-label="B ="></div>
+  <details class="hint"><p>Bontsd három részre: két félegyenes és egy félkör. A középpont a félegyenesek végpontjaiból húzott merőlegesen van. Egyirányúak-e a járulékok?</p></details>
+  <details class="solution"><p>A félkör a teljes köráram mezőjének felét adja: $\mu_0 I/(4R)$. Mindkét egyenes szakasz félegyenes, amelynek a végpontja éppen a középpontból rá bocsátott merőleges talppontja: mindegyik $\mu_0 I/(4\pi R)$-t ad. Az irányok: a két szárban ellentétes irányban folyik az áram, de a középpont az egyik szártól az egyik, a másiktól a másik oldalon van, így a két előjelváltás kiejti egymást. Egyszerűbben: a hajtű áramai a középpontot mindenütt ugyanabban a körüljárási irányban kerülik meg, ezért mindhárom járulék a hajtű síkjára merőleges, és ugyanabba az irányba mutat (a markolási szabállyal mindhárom részre ellenőrizhető; a 13. ábra áramirányánál a lapba befelé, $\otimes$). Tehát</p>
+  $$\begin{aligned}B &amp;= \frac{\mu_0 I}{4R}\left(1 + \frac{2}{\pi}\right) \\ &amp;= \frac{4\pi\cdot 10^{-7}\cdot 10}{0{,}080}\cdot 1{,}637\unit{T} \approx 0{,}257\unit{mT}.\end{aligned}$$
+  <p><strong>Mire figyeljünk?</strong> A félegyenesnél a „fél végtelen vezető” mező csak akkor igaz, ha a pont a végpontból húzott merőlegesen van. Más helyzetben a látószögekkel kell számolni.</p></details>
+</div>
+
+<div class="exercise" data-key="13" data-difficulty="1" data-title="Mit mond és mit nem mond a gerjesztési törvény?">
+  <p>Három hosszú, párhuzamos vezető merőleges a lapra: az elsőben $I_1 = 5{,}0\unit{A}$ felénk, a másodikban $I_2 = 3{,}0\unit{A}$ tőlünk el, a harmadikban $I_3 = 4{,}0\unit{A}$ felénk folyik. Egy zárt görbe (a lapban, az óramutatóval ellentétes körüljárással) az első két vezetőt körülöleli, a harmadikat nem. a) Mennyi a $\vec B$ görbe menti integrálja, $\mu_0$ egységében?</p>
+  <div class="check" data-answer="2" data-tol="0.01" data-unit="\mathrm{A}" data-label="a)\ \oint\vec B\cdot\dd\vec l\,/\,\mu_0 ="></div>
+  <p>b) Hogyan változik ez az integrál, ha az $I_3$ áramot megkétszerezzük?</p>
+  <ul class="mc">
+    <li data-why="Az $I_3$-at a görbe nem öleli körül: a mezőhöz hozzájárul, de a görbe menti integrálhoz nem.">kétszer akkora lesz</li>
+    <li data-why="Az $I_3$ felénk folyik ugyan, de körül nem ölelt áram az integrálhoz semmit nem ad, se pozitívat, se negatívat.">nő, de nem a kétszeresére</li>
+    <li data-correct>nem változik</li>
+  </ul>
+  <p>c) Mit mondhatunk a mező nagyságáról a görbe egy adott pontjában?</p>
+  <ul class="mc">
+    <li data-why="Ez csak akkor igaz, ha a szimmetria miatt a mező a görbén állandó és vele párhuzamos – itt nincs ilyen szimmetria.">mindenütt $B = 2\mu_0\cdot\mathrm{A}/\ell$, ahol $\ell$ a görbe hossza</li>
+    <li data-correct>pontonként mindhárom áram mezőjének összege, a gerjesztési törvényből nem számolható ki</li>
+    <li data-why="Az $I_3$ mezője a görbe minden pontjában ott van; csak a körüljárás menti összege nulla.">csak az $I_1$ és az $I_2$ mezőjéből adódik</li>
+  </ul>
+  <details class="hint"><p>Előjel: a jobb kéz ujjai a körüljárás irányába mutatnak, a hüvelykujj (itt felénk) adja a pozitív áramirányt. Nézd meg a lecke „Gyakori hiba” dobozát is!</p></details>
+  <details class="solution"><p>a) A körülölelt áramok előjeles összege $I_1 - I_2 = 5{,}0 - 3{,}0 = 2{,}0\unit{A}$ (a felénk folyó pozitív, mert az óramutatóval ellentétes körüljáráshoz a jobbkéz-szabály szerint felénk mutató hüvelykujj tartozik). Tehát $\oint\vec B\cdot\dd\vec l = 2{,}0\unit{A}\cdot\mu_0$.</p>
+  <p>b) Nem változik: az $I_3$-at a görbe nem öleli körül.</p>
+  <p>c) A görbe egy pontjában a mező mindhárom vezető mezőjének vektori összege, az $I_3$-é is. A gerjesztési törvény csak a járulékok <em>összegét</em> rögzíti; ebből a mező pontbeli értéke csak akkor jön ki, ha a szimmetria miatt a $B$ kiemelhető az integrál elől. Itt nincs ilyen szimmetria: a pontbeli mezőt a <a href="../L3/L3-elek-06-magneses-mezo-forrasai.html">három egyenes vezető mezőjének</a> vektori összegeként kell kiszámolni.</p></details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-tag="klasszikus" data-title="Koaxiális kábel">
+  <p>Egy koaxiális kábel belső erének sugara $a = 1{,}0\unit{mm}$, a külső vezető cső belső sugara $b = 4{,}0\unit{mm}$, külső sugara $c = 5{,}0\unit{mm}$. A belső éren $I = 20\unit{A}$ folyik oda, a csövön ugyanennyi vissza, mindkettőben egyenletesen eloszolva. Mekkora a mágneses indukció a tengelytől a) $0{,}50\unit{mm}$-re, b) $3{,}0\unit{mm}$-re, c) $4{,}5\unit{mm}$-re? d) Mekkora $6{,}0\unit{mm}$-re?</p>
+  <div class="check" data-answer="2.0e-3" data-tol="1%" data-unit="\mathrm{T}" data-label="a)\ B ="></div>
+  <div class="check" data-answer="1.333e-3" data-tol="1%" data-unit="\mathrm{T}" data-label="b)\ B ="></div>
+  <div class="check" data-answer="4.69e-4" data-tol="1%" data-unit="\mathrm{T}" data-label="c)\ B ="></div>
+  <div class="check" data-answer="0" data-tol="1e-9" data-unit="\mathrm{T}" data-label="d)\ B ="></div>
+  <details class="hint"><p>Mindegyik esetben egy $r$ sugarú kör a görbe. Mennyi áramot ölel körül? A csőben a visszafolyó áram egy része már körül van ölelve.</p></details>
+  <details class="solution"><p>Mindenütt $B\cdot 2\pi r = \mu_0 I_\text{körülölelt}$.</p>
+  <p>a) Az éren belül $I_\text{k} = I r^2/a^2 = 5{,}0\unit{A}$, így $B = 2\cdot 10^{-7}\cdot 5{,}0/(5{,}0\cdot 10^{-4})\unit{T} = 2{,}0\unit{mT}$.</p>
+  <p>b) A két vezető között $I_\text{k} = I$: $B = 2\cdot 10^{-7}\cdot 20/0{,}0030\unit{T} \approx 1{,}33\unit{mT}$.</p>
+  <p>c) A csőben a visszafolyó áramnak az $r$-en belüli része: $I\dfrac{r^2 - b^2}{c^2 - b^2} = 20\cdot\dfrac{20{,}25 - 16}{25 - 16}\unit{A} \approx 9{,}44\unit{A}$, a körülölelt áram $20 - 9{,}44 = 10{,}56\unit{A}$:</p>
+  $$B = 2\cdot 10^{-7}\cdot\frac{10{,}56}{0{,}0045}\unit{T} \approx 0{,}469\unit{mT}.$$
+  <p>d) A kábelen kívül a körülölelt áram $0$, és a hengerszimmetria miatt a mező nagysága a körön állandó, tehát $B = 0$.</p></details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="3" data-tag="klasszikus" data-title="Toroid fluxusa és induktivitása">
+  <p>Egy $N = 500$ menetes toroidot téglalap keresztmetszetű, nem mágneses gyűrűre tekercseltek. A gyűrű belső sugara $a = 5{,}0\unit{cm}$, külső sugara $b = 8{,}0\unit{cm}$, magassága $h = 2{,}0\unit{cm}$. A tekercsben $I = 2{,}0\unit{A}$ folyik. a) Mekkora a legnagyobb és a legkisebb mágneses indukció a gyűrűben? b) Mekkora egy menet fluxusa? c) Mekkora a toroid önindukciós együtthatója?</p>
+  <div class="check" data-answer="4.0e-3" data-tol="1%" data-unit="\mathrm{T}" data-label="a)\ B_\text{max} ="></div>
+  <div class="check" data-answer="2.5e-3" data-tol="1%" data-unit="\mathrm{T}" data-label="a)\ B_\text{min} ="></div>
+  <div class="check" data-answer="1.880e-6" data-tol="1%" data-unit="\mathrm{Wb}" data-label="b)\ \Phi ="></div>
+  <div class="check" data-answer="4.70e-4" data-tol="1%" data-unit="\mathrm{H}" data-label="c)\ L ="></div>
+  <details class="hint"><p>A mező a gyűrűben $\mu_0 NI/(2\pi r)$, nem homogén. A keresztmetszetet bontsd $\dd r$ széles, $h$ magas csíkokra; ezeken a mező állandó. Az önindukciós együtthatóhoz vesd össze a Faraday-törvényt, $U = -N\,\dd\Phi/\dd t$, az $U_\text{ön} = -L\,\dd I/\dd t$ alakkal (lásd a megoldás c) részét).</p></details>
+  <details class="solution"><p>a) $B(r) = \dfrac{\mu_0 NI}{2\pi r}$, a belső falnál $B_\text{max} = \dfrac{2\cdot 10^{-7}\cdot 1000}{0{,}050}\unit{T} = 4{,}0\unit{mT}$, a külsőnél $B_\text{min} = 2{,}5\unit{mT}$.</p>
+  <p>b) Az $r$ és $r + \dd r$ közötti csík területe $h\,\dd r$, és ott a mező merőleges a keresztmetszetre:</p>
+  $$\begin{aligned}\Phi &amp;= \int_a^b\frac{\mu_0 NI}{2\pi r}\,h\,\dd r = \frac{\mu_0 NIh}{2\pi}\ln\frac ba \\ &amp;= 2\cdot 10^{-7}\cdot 1000\cdot 0{,}020\cdot\ln 1{,}6\unit{Wb} \\ &amp;\approx 1{,}88\cdot 10^{-6}\unit{Wb}.\end{aligned}$$
+  <p>c) Az <a href="../L2/L2-elek-08-rezgokor-em-hullamok.html">önindukciós feszültség</a> $U_\text{ön} = -L\,\dd I/\dd t$. A Faraday-törvény szerint az $N$ menetben $U = -N\,\dd\Phi/\dd t$, és mivel a $\Phi$ arányos az $I$-vel, $\dd\Phi/\dd t = (\Phi/I)\,\dd I/\dd t$. A kettőt összevetve az önindukciós együttható a teljes (mind az $N$ meneten átmenő) fluxus és az áram hányadosa (ez az <a href="../L3/L3-elek-07-indukcio-onindukcio.html">induktivitás általános definíciója</a>):</p>
+  $$L = \frac{N\Phi}{I} = \frac{\mu_0 N^2 h}{2\pi}\ln\frac ba \approx 0{,}470\unit{mH}.$$
+  <p><strong>Ellenőrzés:</strong> ha a mezőt a középsugárnál ($6{,}5\unit{cm}$) vett homogén $\mu_0 NI/(2\pi\cdot 6{,}5\unit{cm})$-nek vennénk, a hosszú tekercs $L = \mu_0 N^2 A/l$ képletét kapnánk: $0{,}462\unit{mH}$, kevesebb mint 2 %-kal kisebbet. A pontos eredményhez kellett az integrál, mert a mező a falak között 60 %-kal változik.</p></details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="3" data-title="Rövid tekercs a tengelyén">
+  <p>Egy $l = 10\unit{cm}$ hosszú, $R = 2{,}5\unit{cm}$ sugarú, $N = 200$ menetes, egyenletesen tekercselt tekercsben $I = 1{,}0\unit{A}$ folyik. a) Mekkora a mágneses indukció a tekercs középpontjában? b) És a tengelyen, a tekercs végén? (Tekintsd a tekercset egymás mellé sorolt köráramoknak.)</p>
+  <div class="check" data-answer="2.248e-3" data-tol="1%" data-unit="\mathrm{T}" data-label="a)\ B_\text{közép} ="></div>
+  <div class="check" data-answer="1.219e-3" data-tol="1%" data-unit="\mathrm{T}" data-label="b)\ B_\text{vég} ="></div>
+  <details class="hint"><p>A $\dd z$ hosszú szelet $nI\,\dd z$ áramú köráram ($n = N/l$). Az integrálhoz a $z = R\operatorname{tg}u$ helyettesítés vezet – ugyanaz, mint az egyenes szakasznál.</p></details>
+  <details class="solution"><p>A vizsgált ponttól $z$ távolságra lévő, $\dd z$ vastag szelet egy $nI\,\dd z$ áramú köráram, mezője a ponton</p>
+  $$\dd B = \frac{\mu_0 nI R^2\,\dd z}{2\left(R^2 + z^2\right)^{3/2}} .$$
+  <p>A $z = R\operatorname{tg}u$, $\dd z = R\,\dd u/\cos^2 u$ helyettesítéssel $(R^2 + z^2)^{3/2} = R^3/\cos^3 u$, és $\dd B = \frac{\mu_0 nI}{2}\cos u\,\dd u$. Így</p>
+  $$B = \frac{\mu_0 nI}{2}\bigl(\sin u_2 - \sin u_1\bigr),$$
+  <p>ahol $\sin u = z/\sqrt{R^2 + z^2}$ a szelet $z$ helyzetéhez tartozó érték.</p>
+  <p>Itt $n = 2000\unit{m^{-1}}$, $\mu_0 nI \approx 2{,}513\unit{mT}$.</p>
+  <p>a) Középen $z$ a $-l/2$-től $l/2$-ig fut: $\sin u_{2} = -\sin u_1 = \dfrac{5}{\sqrt{6{,}25 + 25}} \approx 0{,}894$, így $B = 2{,}513\cdot 0{,}894\unit{mT} \approx 2{,}25\unit{mT}$.</p>
+  <p>b) A végén $z$ $0$-tól $l$-ig fut: $\sin u_2 = \dfrac{10}{\sqrt{6{,}25 + 100}} \approx 0{,}970$, $\sin u_1 = 0$, így $B = \tfrac12\cdot 2{,}513\cdot 0{,}970\unit{mT} \approx 1{,}22\unit{mT}$.</p>
+  <p><strong>Mire figyeljünk?</strong> Nagyon hosszú tekercsre ($l \gg R$) a két eredmény $\mu_0 nI$ és $\mu_0 nI/2$ – ez az <a href="../L3/L3-elek-06-magneses-mezo-forrasai.html">áramok mágneses mezőjéről szóló lecke</a> 4. ábrájának és a „két félvégtelen tekercs” gondolatmenetének számszerű igazolása. Ez a tekercs csak négyszer olyan hosszú, mint a sugara, ezért középen is 11 %-kal kisebb a mező a hosszú tekercs képleténél.</p></details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="3" data-tag="klasszikus" data-title="Forgó töltött korong">
+  <p>Egy $R = 10\unit{cm}$ sugarú, szigetelő korong egyik lapján $Q = 2{,}0\unit{\mu C}$ töltés oszlik el egyenletesen. A korong a tengelye körül másodpercenként $50$ fordulatot tesz. a) Mekkora a mágneses indukció a korong középpontjában? b) Mekkora a korong mágneses dipólusmomentuma?</p>
+  <div class="check" data-answer="1.257e-9" data-tol="1%" data-unit="\mathrm{T}" data-label="a)\ B ="></div>
+  <div class="check" data-answer="1.571e-6" data-tol="1%" data-unit="\mathrm{A\cdot m^2}" data-label="b)\ m ="></div>
+  <details class="hint"><p>Bontsd a korongot $\dd r$ széles gyűrűkre (14. ábra)! Egy gyűrű töltése $\sigma\cdot 2\pi r\,\dd r$, és ez fordulatonként egyszer halad el egy adott pont mellett: a gyűrű áram.</p>
+  <figure class="fig" id="f-korong"><figcaption>14. ábra. A forgó korong felülnézetben, egy $r$ sugarú, $\dd r$ széles gyűrűvel (narancs). A gyűrű töltése körbe forog: köráramként viselkedik.</figcaption></figure>
+  <script>
+  Fig.make('#f-korong', { x: [-2.3, 2.75], y: [-2.3, 2.3], width: 300, alt: 'Forgó korong egy vékony gyűrűvel' }, f => {
+    const V = Fig.V, R = 2, r = 1.25, w = 0.22;
+    f.circle([0, 0], R, { color: 'fg', width: 1.6, fill: 'blue', fillOpacity: 0.08 });
+    f.circle([0, 0], r + w, { color: 'orange', width: 1.2, fill: 'orange', fillOpacity: 0.45 });
+    f.circle([0, 0], r, { color: 'none', fill: 'fill' });
+    f.circle([0, 0], r, { color: 'orange', width: 1.2, fill: 'blue', fillOpacity: 0.08 });
+    f.line([0, 0], V.polar(r, -40), { color: 'muted', width: 1.1 });
+    f.text(V.polar(r * 0.55, -40), 'r', { anchor: 'ne', color: 'muted', offset: 2 });
+    f.text(V.polar(r + w, 180), '\\dd r', { anchor: 'w', offset: 5 });
+    f.line([0, 0], V.polar(R, 125), { color: 'fg', width: 1 });
+    f.text(V.polar(R * 0.6, 125), 'R', { anchor: 'ne', offset: 2, bg: true });
+    f.arc([0, 0], R + 0.25, 15, 75, { color: 'blue', width: 1.8, arrow: true });
+    f.text(V.polar(R + 0.3, 45), '\\omega', { anchor: 'ne', color: 'blue', offset: 2 });
+    f.point([0, 0], { r: 2.5 });
+  });
+  </script></details>
+  <details class="solution"><p>A felületi töltéssűrűség $\sigma = Q/(\pi R^2)$, a szögsebesség $\omega = 2\pi\cdot 50\unit{s^{-1}}$. Az $r$ sugarú, $\dd r$ széles gyűrű töltése $\dd q = \sigma\,2\pi r\,\dd r$; ez $T = 2\pi/\omega$ idő alatt fordul körbe, így köráramként</p>
+  $$\dd I = \frac{\dd q}{T} = \sigma\,\omega\, r\,\dd r .$$
+  <p>a) Egy gyűrű a középpontban $\mu_0\,\dd I/(2r)$-t ad, és mind egyirányú:</p>
+  $$\begin{aligned}B &amp;= \int_0^R\frac{\mu_0\sigma\omega r\,\dd r}{2r} = \frac{\mu_0\sigma\omega R}{2} \\ &amp;= \frac{\mu_0 Q\omega}{2\pi R} \approx 1{,}26\unit{nT}.\end{aligned}$$
+  <p>b) A gyűrű dipólusmomentuma $\pi r^2\,\dd I$:</p>
+  $$\begin{aligned}m &amp;= \int_0^R\pi r^2\sigma\omega r\,\dd r = \frac{\pi\sigma\omega R^4}{4} \\ &amp;= \frac{Q\omega R^2}{4} \approx 1{,}57\cdot 10^{-6}\unit{A\cdot m^2}.\end{aligned}$$
+  <p><strong>Megjegyzés:</strong> a mező a Föld mezőjének tízezred részénél is kisebb (néhány százezred része). Rowland 1876-ban ilyen gyorsan forgó, töltött korong mágneses hatásának kimutatásával igazolta először, hogy a mozgó töltés ugyanúgy mágneses mezőt kelt, mint a vezetőben folyó áram. <strong>Miért jók a gyűrűk?</strong> Egy gyűrűn belül minden töltés ugyanakkora sugarú körön, ugyanakkora szögsebességgel mozog: a gyűrű pontosan egy köráram, amelynek mezőjét már ismerjük.</p></details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="3" data-title="Mérés lengésidővel">
+  <p>Egy vízszintesen forgó iránytű lengésideje kis kitérésnél a Föld $20\unit{\mu T}$-s vízszintes mezőjében $T_0 = 2{,}0\unit{s}$. Az iránytűt egy $N = 20$ menetes, $R = 10\unit{cm}$ sugarú lapos tekercs középpontjába tesszük, amelynek tengelye észak–déli irányú. Bekapcsolt áramnál a lengésidő $T_1 = 1{,}2\unit{s}$. a) Mekkora a tekercs mezője? b) Mekkora áram folyik a tekercsben? c) Mekkora lesz a lengésidő, ha az áram irányát megfordítjuk?</p>
+  <div class="check" data-answer="35.56e-6" data-tol="1%" data-unit="\mathrm{T}" data-label="a)\ B_\text{t} ="></div>
+  <div class="check" data-answer="0.283" data-tol="1%" data-unit="\mathrm{A}" data-label="b)\ I ="></div>
+  <div class="check" data-answer="2.27" data-tol="1%" data-unit="\mathrm{s}" data-label="c)\ T_2 ="></div>
+  <details class="hint"><p>$T \sim 1/\sqrt{B}$, ahol $B$ az eredő vízszintes mező. Mivel a lengésidő csökkent, a tekercs mezője a Földével egyirányú. Megfordított áramnál az eredő mező iránya is megfordulhat – az iránytű ekkor az új irány körül leng.</p></details>
+  <details class="solution"><p>a) $B_\text{e}/B_\text{F} = T_0^2/T_1^2 = 4/1{,}44 \approx 2{,}778$, tehát az eredő $55{,}6\unit{\mu T}$, és a tekercsé $B_\text{t} = 35{,}6\unit{\mu T}$ (a Földével egyirányú, mert a lengés gyorsult).</p>
+  <p>b) A lapos tekercs középpontjában $B_\text{t} = \mu_0 NI/(2R)$, így</p>
+  $$\begin{aligned}I &amp;= \frac{2RB_\text{t}}{\mu_0 N} = \frac{2\cdot 0{,}10\cdot 3{,}556\cdot 10^{-5}}{4\pi\cdot 10^{-7}\cdot 20}\unit{A} \\ &amp;\approx 0{,}283\unit{A}.\end{aligned}$$
+  <p>c) Megfordított áramnál az eredő $35{,}6 - 20 = 15{,}6\unit{\mu T}$, dél felé: az iránytű megfordul, és az új egyensúlyi helyzet körül leng, $T_2 = T_0\sqrt{20/15{,}6} \approx 2{,}27\unit{s}$ periódussal.</p>
+  <p><strong>Miért jó ez a módszer?</strong> Sem a tű tehetetlenségi nyomatékát, sem a dipólusmomentumát nem kell ismerni: két lengésidő arányából a mezők aránya adódik. Az ismeretlen anyagi jellemzők kiesése a jó mérési elrendezés ismertetőjele.</p></details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="4" data-tag="klasszikus" data-title="A keringő elektron mágnessége">
+  <p>A hidrogénatom egyszerű modelljében az elektron $r = 5{,}29\cdot 10^{-11}\unit{m}$ sugarú körpályán $v = 2{,}19\cdot 10^6\unit{m/s}$ sebességgel kering a proton körül. a) Mekkora a keringő elektron mint köráram dipólusmomentuma? b) Mekkora mágneses indukciót kelt a proton helyén? c) Mutasd meg, hogy a dipólusmomentum és a perdület hányadosa a pályától független, és számold ki!</p>
+  <div class="check" data-answer="9.28e-24" data-tol="1%" data-unit="\mathrm{A\cdot m^2}" data-label="a)\ m ="></div>
+  <div class="check" data-answer="12.5" data-tol="1%" data-unit="\mathrm{T}" data-label="b)\ B ="></div>
+  <div class="check" data-answer="8.79e10" data-tol="1%" data-unit="\mathrm{C/kg}" data-label="c)\ m/L ="></div>
+  <details class="hint"><p>Az elektron egy keringési idő alatt egyszer halad át a pálya egy adott pontján: a köráram $I = e/T$. A perdület $L = m_\text{e} v r$.</p></details>
+  <details class="solution"><p>a) A keringési idő $T = 2\pi r/v$, a köráram $I = \dfrac{e}{T} = \dfrac{ev}{2\pi r} \approx 1{,}06\unit{mA}$. A dipólusmomentum</p>
+  $$m = I\pi r^2 = \frac{evr}{2} \approx 9{,}28\cdot 10^{-24}\unit{A\cdot m^2}.$$
+  <p>b) A köráram középpontjában $B = \dfrac{\mu_0 I}{2r} = \dfrac{4\pi\cdot 10^{-7}\cdot 1{,}056\cdot 10^{-3}}{2\cdot 5{,}29\cdot 10^{-11}}\unit{T} \approx 12{,}5\unit{T}$ – erősebb, mint egy MR-készülék mezője!</p>
+  <p>c) A <a href="../L3/L3-mech-07-perdulet-gordules.html">perdület</a> $L = m_\text{e} vr$, így</p>
+  $$\frac mL = \frac{evr/2}{m_\text{e} vr} = \frac{e}{2m_\text{e}} \approx 8{,}79\cdot 10^{10}\unit{C/kg}.$$
+  <p>Az arány sem a sugártól, sem a sebességtől nem függ: <em>bármely</em> körpályán keringő, $q$ töltésű, $m_\text{r}$ tömegű részecskére $\vec m = \dfrac{q}{2m_\text{r}}\vec L$ (a két vektor egyirányú pozitív, ellentétes negatív töltésnél; elektronra $\vec m = -\dfrac{e}{2m_\text{e}}\vec L$). A perdület az atomban kvantált, ezért a pálya-mágneses momentum is (az <a href="../L3/L3-modern-03-atomfizika.html">atomfizika</a> leckében a Bohr-modell pontosan ezt a pályát adja; kitekintés: az a)-beli értéket később, az L5-ben Bohr-magnetonnak nevezzük). A dipólusmomentum iránya: az elektron negatív, ezért $\vec m$ a perdülettel ellentétes.</p></details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="4" data-tag="klasszikus" data-title="Mágneses nyomás a tekercs falán">
+  <p>Egy hosszú, szupravezető tekercs belsejében $B = 1{,}5\unit{T}$ a mező. A tekercs falát tekintsük áramlemeznek. a) Mekkora erő hat a fal egységnyi felületére, és milyen irányú? b) Hányszorosa ez a légköri nyomásnak ($1{,}013\cdot 10^5\unit{Pa}$)?</p>
+  <div class="check" data-answer="8.95e5" data-tol="1%" data-unit="\mathrm{Pa}" data-label="a)\ F/A ="></div>
+  <div class="check" data-answer="8.84" data-tol="1%" data-label="b)\ \text{arány:}"></div>
+  <details class="hint"><p>A falban $K = nI$ felületi áramsűrűség folyik, és belül $B = \mu_0 K$. A fal egy kis darabjára ható erőt a <em>többi</em> áram mezője adja: mekkora ez? A darab saját mezője a két oldalon $\pm\mu_0 K/2$.</p></details>
+  <details class="solution"><p>A fal egy kis darabja áramlemez: saját mezője a fal két oldalán $\mu_0 K/2$, ellentétes irányban. Jelölje $B_\text{k}$ a többi áram (a fal többi része) mezőjét a darab helyén. Belül a kettő összeadódik, kívül kivonódik:</p>
+  $$B_\text{k} + \frac{\mu_0 K}{2} = \mu_0 K,\qquad B_\text{k} - \frac{\mu_0 K}{2} = 0 ,$$
+  <p>tehát $B_\text{k} = \mu_0 K/2 = B/2$: a darabra a belső és a külső mező <em>átlaga</em> hat. A darabra ható erő ($\vec F = I\,\vec l\times\vec B$ egységnyi felületre, $K$-val): $F/A = K B_\text{k}$, és $K = B/\mu_0$-lal</p>
+  $$\begin{aligned}\frac FA &amp;= \frac{B^2}{2\mu_0} = \frac{1{,}5^2}{2\cdot 4\pi\cdot 10^{-7}}\unit{Pa} \\ &amp;\approx 8{,}95\cdot 10^5\unit{Pa},\end{aligned}$$
+  <p>a légköri nyomás kb. $8{,}8$-szorosa. Az irány kifelé mutat: a menetekben folyó áramot a belső mező széthúzza (ellenőrizd: $\vec K\times\vec B_\text{k}$ a tekercsből kifelé mutat).</p>
+  <p><strong>Mire figyeljünk?</strong> A tipikus hiba a teljes $B$-vel számolni, ami kétszeres eredményt ad. Egy test a saját mezőjével nem hathat önmagára: a feladat lényege a saját és a külső mező szétválasztása – ugyanez a fogás adja a töltött vezető felületére ható elektromos erőt is. Az eredmény mágneses nyomásként is felfogható: a tekercs mezője úgy feszíti a falat, mint egy $B^2/(2\mu_0)$ nyomású gáz.</p></details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="5" data-tag="klasszikus" data-title="Henger excentrikus furattal">
+  <p>Egy $R = 2{,}0\unit{cm}$ sugarú, hosszú, tömör hengeres vezetőben egy $b = 0{,}50\unit{cm}$ sugarú, a tengellyel párhuzamos hengeres furat van, amelynek tengelye a vezető tengelyétől $d = 1{,}0\unit{cm}$-re fut. A vezetőben $I = 100\unit{A}$ folyik, a megmaradt keresztmetszeten egyenletesen eloszolva. Mutasd meg, hogy a furatban a mező homogén, és számold ki a nagyságát!</p>
+  <div class="check" data-answer="5.333e-4" data-tol="1%" data-unit="\mathrm{T}" data-label="B ="></div>
+  <details class="hint"><p>Írd fel vektorosan a tömör henger belső mezőjét: $\vec B = \frac{\mu_0}{2}\vec J\times\vec r$, ahol $\vec r$ a tengelytől mutat. A furatos vezető = teljes henger $\vec J$ áramsűrűséggel + a furat helyén egy kis henger $-\vec J$-vel.</p></details>
+  <details class="solution"><p>A tömör henger belsejében $B = \mu_0 Jr/2$, a tengely körüli körök érintője irányában; a $\vec J$ áramsűrűség-vektorral (nagysága $J$, iránya az áramé) és a tengelyre merőleges $\vec r$-rel vektorosan $\vec B = \frac{\mu_0}{2}\vec J\times\vec r$ (a markolási szabály szerinti irányt a vektoriális szorzat adja).</p>
+  <p>A furatos vezető mezője két mező szuperpozíciója: egy teljes, $R$ sugarú henger $\vec J$ áramsűrűséggel, és a furat helyén egy $b$ sugarú henger $-\vec J$-vel (a kettő együtt a furatban nulla áramot ad). Egy furatbeli pontban, ha $\vec r_1$ a nagy, $\vec r_2$ a kis henger tengelyétől mutat a pontba, és $\vec d$ a nagy henger tengelyétől a furatéig mutat ($\vec r_1 = \vec d + \vec r_2$, 15. ábra):</p>
+  <figure class="fig" id="f-furat"><figcaption>15. ábra. A furatos vezető keresztmetszete (narancs: itt folyik az áram, felénk, $\odot$). A furatbeli $Q$ pontba a nagy henger $O$ tengelyétől $\vec r_1$, a furat $C$ tengelyétől $\vec r_2$ mutat; $\vec d = \vec r_1 - \vec r_2$ a két tengelyt köti össze. A furatban a mező (piros) mindenütt ugyanaz: merőleges $\vec d$-re.</figcaption></figure>
+  <script>
+  Fig.make('#f-furat', { x: [-2.3, 2.3], y: [-2.25, 2.25], width: 440, alt: 'Hengeres vezető excentrikus furattal, a helyvektorok és a homogén mező a furatban' }, f => {
+    const V = Fig.V, O = [0, 0], C = [1, 0], Q = [1.25, 0.3];
+    f.circle(O, 2, { color: 'orange', width: 1.6, fill: 'orange', fillOpacity: 0.2 });
+    f.circle(C, 0.5, { color: 'orange', width: 1.6, fill: 'fill' });
+    for (const q of [[-1.1, 0.9], [-1.1, -0.9], [0.1, 1.4], [0.1, -1.4], [-1.55, 0]]) f.fieldMark(q, 'dot', { r: 0.1, color: 'orange', width: 1.3 });
+    for (const x of [1.05, 1.3]) f.arrow([x, -0.4], [x, -0.14], { color: 'red', width: 1.6, head: 7 });
+    f.text([1.3, -0.3], '\\vec B', { anchor: 'e', color: 'red', offset: 6, bg: true });
+    f.arrow(O, C, { color: 'purple', width: 2 });
+    f.arrow(O, Q, { color: 'green', width: 2 });
+    f.arrow(C, Q, { color: 'blue', width: 2, head: 'fit' });
+    f.text([0.45, 0], '\\vec d', { anchor: 's', color: 'purple', offset: 4 });
+    f.text(V.lerp(O, Q, 0.35), '\\vec r_1', { anchor: 'n', color: 'green', offset: 5 });
+    f.text(V.mid(C, Q), '\\vec r_2', { anchor: 'e', color: 'blue', offset: 6 });
+    f.point(O, { r: 2.5 }); f.point(C, { r: 2.5 }); f.point(Q, { r: 2.5 });
+    f.text(O, 'O', { anchor: 'w', offset: 5 }); f.text(Q, 'Q', { anchor: 'n', offset: 4, bg: true });
+    f.text(C, 'C', { anchor: 'sw', offset: 3 });
+  });
+  </script>
+  $$\begin{aligned}\vec B &amp;= \frac{\mu_0}{2}\vec J\times\vec r_1 - \frac{\mu_0}{2}\vec J\times\vec r_2 \\ &amp;= \frac{\mu_0}{2}\vec J\times\vec d .\end{aligned}$$
+  <p>Ez a pont helyétől független: a mező a furatban homogén, nagysága $\mu_0 Jd/2$, iránya merőleges a két tengely síkjára. Az áramsűrűség</p>
+  $$\begin{aligned}J &amp;= \frac{I}{\pi(R^2 - b^2)} = \frac{100\unit{A}}{\pi\,(4{,}0 - 0{,}25)\cdot 10^{-4}\unit{m^2}} \\ &amp;\approx 8{,}49\cdot 10^4\unit{A/m^2},\end{aligned}$$
+  <p>és $B = \tfrac12\cdot 4\pi\cdot 10^{-7}\cdot 8{,}49\cdot 10^4\cdot 0{,}010\unit{T} \approx 0{,}533\unit{mT}$.</p>
+  <p><strong>Miért jó ez az ötlet?</strong> A furatos vezető nem szimmetrikus, ezért a gerjesztési törvény közvetlenül nem használható. A „lyuk = negatív áram” fogással viszont két szimmetrikus feladat összegévé bontjuk, és mindkettőre már alkalmazható. Ugyanez a módszer adja az elektrosztatikában a gömbüreges töltött gömb belsejében a homogén elektromos mezőt.</p></details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="5" data-tag="klasszikus" data-title="Gradiens tekercspár">
+  <p>Két egyforma, $R = 10\unit{cm}$ sugarú, $N = 100$ menetes, közös tengelyű köráramban $I = 2{,}0\unit{A}$ folyik, de <em>ellentétes</em> irányban. A középpontban a mező nulla, és a tengely mentén közel egyenletesen változik. a) Mekkora $d$ távolságban kell elhelyezni őket, hogy a $\dd B/\dd z$ meredekség a középpont körül a lehető legállandóbb legyen (a harmadik derivált is nulla)? b) Mekkora ekkor a középpontban a $\dd B/\dd z$?</p>
+  <div class="check" data-answer="0.1732" data-tol="1%" data-unit="\mathrm{m}" data-label="a)\ d ="></div>
+  <div class="check" data-answer="0.01612" data-tol="1%" data-unit="\mathrm{T/m}" data-label="b)\ \dd B/\dd z ="></div>
+  <details class="hint"><p>Most $B(z) = B_1(z - d/2) - B_1(z + d/2)$ páratlan függvény, így a páros deriváltjai a középpontban maguktól nullák. Számold ki $f(z) = (R^2 + z^2)^{-3/2}$ harmadik deriváltját a leckében megadott második deriváltból.</p></details>
+  <details class="solution"><p>a) A pár mezője $B(z) = B_1(z - d/2) - B_1(z + d/2)$ páratlan, ezért a középpontban $B = 0$ és $B'' = 0$ magától teljesül. A meredekség akkor a legállandóbb, ha $B'''(0) = -2B_1'''(d/2) = 0$. A lecke második deriváltjából még egyszer deriválva (hányados- és láncszabály):</p>
+  $$f'''(z) = \frac{15\,z\,(3R^2 - 4z^2)}{\left(R^2 + z^2\right)^{9/2}} .$$
+  <p>Ez $z = \sqrt3\,R/2$-nél nulla, tehát $d/2 = \sqrt3\,R/2$, $d = \sqrt3\,R \approx 17{,}3\unit{cm}$.</p>
+  <p>b) $B_1'(z) = -\dfrac{3\mu_0 NIR^2 z}{2(R^2 + z^2)^{5/2}}$, és a középpontban $B'(0) = B_1'(-d/2) - B_1'(d/2) = -2B_1'(d/2)$. A $d/2 = \sqrt3 R/2$, $R^2 + d^2/4 = 7R^2/4$ értékekkel</p>
+  $$\begin{aligned}\frac{\dd B}{\dd z} &amp;= \frac{3\mu_0 NIR^2\cdot\sqrt3 R/2}{(7R^2/4)^{5/2}} \\ &amp;= \frac{3\sqrt3}{2}\left(\frac47\right)^{5/2}\frac{\mu_0 NI}{R^2} \\ &amp;\approx 0{,}641\cdot\frac{4\pi\cdot 10^{-7}\cdot 200}{0{,}010}\unit{T/m} \\ &amp;\approx 16{,}1\unit{mT/m}.\end{aligned}$$
+  <p><strong>Mire figyeljünk?</strong> A Helmholtz-pár a „legállandóbb mezőt”, ez a „legállandóbb meredekséget” adja – a feltétel mindkétszer az, hogy a szimmetria által meg nem szüntetett legalacsonyabb rendű derivált tűnjön el. Ilyen ellentétes áramú tekercspárt (Maxwell-tekercs) használnak az MR-készülékek gradiens tekercseiben, és ilyen mezőben csapdázzák a hideg atomokat (a dipólusra $F_z = m\,\dd B/\dd z$ erő hat).</p></details>
+</div>
+</section>
+
+</article>
+</body>
+</html>

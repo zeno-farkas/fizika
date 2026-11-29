@@ -1,0 +1,916 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mátrixok, sajátértékek, numerikus és perturbációs módszerek</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+</head>
+<body data-lesson="L5-mat-02-linearis-rendszerek-numerika">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>Az olimpiai feladatok nagy része két irányba fut ki. Az egyik a <strong>sok, egymással csatolt mennyiség</strong>: két rugóval összekötött test, egy fonálon lógó rúd, egy hálózat több hurka. Ezek kis kitérésnél lineáris egyenletrendszerre vezetnek. A <a href="../L4/L4-rezg-01-rezgesek-verseny.html">csatolt ingáknál</a> a szimmetria megmutatta a megoldást, de ha a két test nem egyforma, ez a trükk nem működik. Az általános eszköz a <strong>mátrix</strong> és a <strong>sajátérték</strong>.</p>
+<p>A másik irány az, amikor a pontos egyenlet nem oldható meg zárt alakban: $\operatorname{ctg}\alpha = 2\alpha$, $x\operatorname{tg}x = 1$, egy nemlineáris differenciálegyenlet. Ilyenkor számolunk: <strong>iterációval</strong>, <strong>intervallumfelezéssel</strong>, <strong>numerikus integrálással</strong>. Ha pedig a feladat egy megoldhatóhoz közeli, akkor <strong>perturbációval</strong>: a kis eltérés hatását rendről rendre adjuk hozzá.</p>
+<p>A lecke négy eszköze:</p>
+<ul>
+  <li><strong>mátrixok és determináns</strong>: mikor van egy lineáris rendszernek egyértelmű megoldása;</li>
+  <li><strong>sajátértékek</strong>: normálmódusok és stabilitás tetszőleges (2×2-es, 3×3-as) csatolt rendszerben;</li>
+  <li><strong>numerikus módszerek</strong>: egyenletek gyökei, integrálok, differenciálegyenletek, és mennyire bízhatunk bennük;</li>
+  <li><strong>perturbációszámítás</strong> rendek szerint, egyenletekre és differenciálegyenletekre.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Mátrixok mint lineáris leképezések</h2>
+
+<h3>Egyenletrendszer egy táblázatba írva</h3>
+<p>Egy $m_1$ test egy $D_1$ rugóval a falhoz, egy $D_2$ rugóval egy második, $m_2$ testhez kapcsolódik. A második testet $F$ erővel húzzuk. Mekkora a két test $x_1$, $x_2$ elmozdulása az új egyensúlyban? Az első testre a két rugó ereje hat, a másodikra a második rugóé és $F$:</p>
+$$\begin{aligned} (D_1 + D_2)\,x_1 - D_2\,x_2 &amp;= 0,\\ -D_2\,x_1 + D_2\,x_2 &amp;= F .\end{aligned}$$
+<p>Az együtthatókat táblázatba, <strong>mátrixba</strong> gyűjtjük, az ismeretleneket és a jobb oldalakat oszlopba:</p>
+$$\underbrace{\begin{pmatrix} D_1 + D_2 &amp; -D_2\\ -D_2 &amp; D_2 \end{pmatrix}}_{\mathbf K}\underbrace{\begin{pmatrix} x_1\\ x_2 \end{pmatrix}}_{\mathbf x} = \underbrace{\begin{pmatrix} 0\\ F \end{pmatrix}}_{\mathbf F} .$$
+<p>A $\mathbf K$ mátrix a rendszer <strong>merevségi mátrixa</strong>: a $\mathbf K\mathbf x$ szorzat megadja, mekkora külső erő tart egyensúlyt az $\mathbf x$ elmozdulással. A $D$ rugóállandó egydimenziós szerepét veszi át.</p>
+
+<div class="box def" data-title="Mátrix, mátrix–vektor szorzás">
+<p>Az $n\times n$-es <strong>mátrix</strong> $n$ sorba és $n$ oszlopba rendezett szám; az $i$-edik sor $j$-edik eleme $a_{ij}$. Az $\mathbf x$ oszlopvektorral vett szorzata az az $\mathbf y = \mathbf A\mathbf x$ oszlopvektor, amelynek $i$-edik eleme az $i$-edik sor és $\mathbf x$ <a href="../L3/L3-mat-01-vektorszorzatok.html">skaláris szorzata</a>:</p>
+$$y_i = \sum_{j=1}^{n} a_{ij}\,x_j .$$
+<p>Például 2×2-ben:</p>
+$$\begin{pmatrix} a &amp; b\\ c &amp; d \end{pmatrix}\begin{pmatrix} x\\ y \end{pmatrix} = \begin{pmatrix} ax + by\\ cx + dy \end{pmatrix} .$$
+<p>A mátrix <strong>szimmetrikus</strong>, ha $a_{ij} = a_{ji}$. Az <strong>egységmátrix</strong> $\mathbf I$: a főátlóban $1$, máshol $0$, így $\mathbf I\mathbf x = \mathbf x$.</p>
+</div>
+
+<div class="box note" data-title="Jelölések ebben a leckében">
+<p>Mátrix: félkövér nagybetű ($\mathbf A$, $\mathbf K$, $\mathbf M$); oszlopvektor: félkövér kisbetű ($\mathbf x$, $\mathbf v$). Az $\mathbf I$ egységmátrix nem az áramerősség. A $\lambda$ itt sajátérték (nem hullámhossz; kivétel a Wien-törvény, ahol $\lambda$ a hullámhossz), a $D$ rugóállandó, a $K$ betű nem kötélerő: a feladatokban a fonálerő $mg$. A szögsebesség $\omega$, a $\kappa$ az exponenciális távolodás üteme, mint az <a href="../L4/L4-rezg-01-rezgesek-verseny.html">L4-rezg-01</a>-ben.</p>
+</div>
+
+<h3>A mátrix a síkot a síkra képezi</h3>
+<p>Egy 2×2-es mátrix a sík minden pontjához egy másik pontot rendel. A leképezés <strong>lineáris</strong>: $\mathbf A(\mathbf x + \mathbf y) = \mathbf A\mathbf x + \mathbf A\mathbf y$ és $\mathbf A(c\,\mathbf x) = c\,\mathbf A\mathbf x$. Ezért az egyenesek egyenesek maradnak, a párhuzamosak párhuzamosak, és a négyzetrács paralelogrammarács lesz. Az egész leképezést két vektor meghatározza: az $\mathbf e_1 = (1;\, 0)$ és az $\mathbf e_2 = (0;\, 1)$ egységvektor képe. Ezek éppen a mátrix <strong>oszlopai</strong>: $\mathbf A\mathbf e_1 = (a;\, c)$, $\mathbf A\mathbf e_2 = (b;\, d)$. Az 1. ábrán kipróbálhatod.</p>
+
+<figure class="fig" id="f-lekepezes"><figcaption>1. ábra. A $\mathbf A = \begin{pmatrix} a_{11} &amp; a_{12}\\ a_{21} &amp; a_{22}\end{pmatrix}$ mátrix képe a koordinátarácson. Halvány: az eredeti rács. Piros: az $x = $ állandó, kék: az $y = $ állandó egyenesek képe (a kék $\mathbf A\mathbf e_1$ a kék, a piros $\mathbf A\mathbf e_2$ a piros vonalakkal párhuzamos). Az egységnégyzet képe a narancs paralelogramma, oldalai a mátrix oszlopai. A területe $\lvert\det\mathbf A\rvert$. Negatív determinánsnál a kép tükrözött (a két nyíl sorrendje megfordul), nulla determinánsnál a sík egy egyenesre lapul.</figcaption></figure>
+<script>
+Fig.make('#f-lekepezes', { x: [-3.6, 3.6], y: [-2.7, 2.7], width: 520, alt: 'Egy 2×2-es mátrix által elvitt koordinátarács és az egységnégyzet képe',
+  params: { a: { min: 0, max: 2, step: 0.25, value: 1.5, label: 'a_{11}', format: v => Fig.huText(v, 2) },
+            b: { min: -1, max: 1, step: 0.25, value: 0.5, label: 'a_{12}', format: v => Fig.huText(v, 2) },
+            c: { min: -1, max: 1, step: 0.25, value: 0.25, label: 'a_{21}', format: v => Fig.huText(v, 2) },
+            d: { min: 0, max: 2, step: 0.25, value: 1, label: 'a_{22}', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const V = Fig.V, M = (x, y) => [p.a * x + p.b * y, p.c * x + p.d * y];
+  f.gridMap((x, y) => [x, y], { x: [-4, 4], y: [-3, 3], step: 1, color: 'grid', width: 1 });
+  f.clip({ rect: [[-3.6, -2.7], 7.2, 5.4] }, () => {
+    f.gridMap(M, { x: [-5, 5], y: [-5, 5], step: 1, colors: ['red', 'blue'], width: 1.3, opacity: 0.6 });
+  });
+  const O = [0, 0], e1 = M(1, 0), e2 = M(0, 1), s = M(1, 1), det = p.a * p.d - p.b * p.c;
+  f.polygon([O, e1, s, e2], { fill: 'orange', fillOpacity: 0.3, color: 'orange', width: 1.6 });
+  const lab = (v, w) => { const n = V.len(v) > 1e-9 ? V.norm(v) : [1, 0], m = V.norm(V.add(n, V.mul(V.norm(V.len(w) > 1e-9 ? w : [0, 1]), -0.6))); return m; };
+  if (V.len(e1) > 1e-9) f.arrow(O, e1, { color: 'blue', width: 2.6, label: '\\mathbf{A}\\mathbf{e}_1', labelAt: lab(e1, e2), bg: true });
+  if (V.len(e2) > 1e-9) f.arrow(O, e2, { color: 'red', width: 2.6, label: '\\mathbf{A}\\mathbf{e}_2', labelAt: lab(e2, e1), bg: true });
+  f.point(O, { r: 3 });
+  f.text([-3.5, 2.45], '\\det\\mathbf A = ' + Fig.hu(det, 4), { anchor: 'e', size: 15, bg: true });
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Determináns és megoldhatóság</h2>
+
+<h3>A 2×2-es determináns</h3>
+<p>Az egységnégyzet képe az $(a;\, c)$ és a $(b;\, d)$ vektor kifeszítette paralelogramma. Ennek előjeles területe (a <a href="../L3/L3-mat-01-vektorszorzatok.html">vektoriális szorzat</a> $z$-komponense) a <strong>determináns</strong>:</p>
+$$\det\begin{pmatrix} a &amp; b\\ c &amp; d \end{pmatrix} = ad - bc .$$
+<p>A leképezés minden területet ennyiszeresére nagyít; ha negatív, a kép a tükörképe is. Oldjuk meg az $\mathbf A\mathbf x = \mathbf r$ rendszert, ahol $\mathbf x = (x;\, y)$ és a jobb oldal $\mathbf r = (e;\, f)$, azaz $ax + by = e$, $cx + dy = f$! Az első egyenletet $d$-vel, a másodikat $b$-vel szorozva és kivonva $x$-et, hasonlóan $y$-t kapjuk (<strong>Cramer-szabály</strong>):</p>
+$$x = \frac{ed - bf}{ad - bc}, \qquad y = \frac{af - ce}{ad - bc} .$$
+<p>A számlálók is determinánsok: az $\mathbf A$ megfelelő oszlopát a jobb oldallal cseréljük ki.</p>
+
+<div class="box example" data-title="A két rugó egyensúlya">
+<p>A fenti rendszerben $D_1 = 100\unit{N/m}$, $D_2 = 50\unit{N/m}$, $F = 10\unit{N}$. Ekkor $\det\mathbf K = (D_1 + D_2)D_2 - D_2^2 = D_1D_2 = 5000\unit{N^2/m^2}$, és</p>
+$$x_1 = \frac{0\cdot D_2 - (-D_2)F}{D_1D_2} = \frac{F}{D_1} = 0{,}1\unit{m},$$
+$$x_2 = \frac{(D_1 + D_2)F}{D_1D_2} = \frac{F}{D_1} + \frac{F}{D_2} = 0{,}3\unit{m} .$$
+<p>Ezt fizikai úton is látjuk: mindkét rugóban $F$ erő ébred. Az első $F/D_1$-gyel, a második $F/D_2$-vel nyúlik meg, és a második test mindkettővel elmozdul.</p>
+</div>
+
+<h3>Ha a determináns nulla</h3>
+<p>Ha $\det\mathbf A = 0$, a két oszlop párhuzamos, a mátrix a síkot egy egyenesre lapítja. Ekkor az $\mathbf A\mathbf x = \mathbf r$ egyenletnek</p>
+<ul>
+  <li><strong>nincs megoldása</strong>, ha $\mathbf r$ nincs ezen az egyenesen;</li>
+  <li><strong>végtelen sok megoldása</strong> van, ha rajta van. Ekkor a megoldáshoz bármely olyan $\mathbf x_0$ hozzáadható, amelyre $\mathbf A\mathbf x_0 = \mathbf 0$.</li>
+</ul>
+<p>A rugós példában $\det\mathbf K = D_1D_2$. Ha nincs fali rugó ($D_1 = 0$), a determináns nulla. Fizikailag a két test szabadon elcsúszhat: az $\mathbf x_0 = (1;\, 1)$ eltolás nem feszít rugót, $\mathbf K\mathbf x_0 = \mathbf 0$. Egyetlen $F$ erő mellett nincs egyensúly (a rendszer gyorsul). Ha viszont a két testre egyenlő nagyságú, ellentétes erő hat, végtelen sok egyensúlyi helyzet van, mert az egész rendszer bárhová eltolható.</p>
+
+<div class="box law" data-title="Megoldhatóság">
+<ul>
+  <li>Az $\mathbf A\mathbf x = \mathbf r$ egyenletnek pontosan akkor van minden $\mathbf r$-re egyetlen megoldása, ha $\det\mathbf A \ne 0$.</li>
+  <li>Az $\mathbf A\mathbf x = \mathbf 0$ <strong>homogén</strong> egyenletnek pontosan akkor van $\mathbf x \ne \mathbf 0$ megoldása, ha $\det\mathbf A = 0$.</li>
+</ul>
+<p>A második állítás a lecke kulcsa: a normálmódusok és a stabilitás is erre vezet.</p>
+</div>
+
+<h3>A 3×3-as determináns</h3>
+<p>Három dimenzióban a determináns a három oszlopvektor kifeszítette paralelepipedon előjeles térfogata (a <a href="../L3/L3-mat-01-vektorszorzatok.html">vegyes szorzat</a>). Az első sor szerinti kifejtéssel számoljuk ki:</p>
+$$\begin{aligned} \begin{vmatrix} a_{11} &amp; a_{12} &amp; a_{13}\\ a_{21} &amp; a_{22} &amp; a_{23}\\ a_{31} &amp; a_{32} &amp; a_{33} \end{vmatrix} &amp;= a_{11}\begin{vmatrix} a_{22} &amp; a_{23}\\ a_{32} &amp; a_{33}\end{vmatrix} - a_{12}\begin{vmatrix} a_{21} &amp; a_{23}\\ a_{31} &amp; a_{33}\end{vmatrix}\\ &amp;\quad + a_{13}\begin{vmatrix} a_{21} &amp; a_{22}\\ a_{31} &amp; a_{32}\end{vmatrix} .\end{aligned}$$
+<p>Minden elemet a sorának és oszlopának elhagyásával kapott 2×2-es determinánssal szorzunk, váltakozó előjellel ($+, -, +$). Ha egy sorban sok a nulla, érdemes amellett kifejteni. A megoldhatóságról ugyanaz igaz, mint 2×2-nél.</p>
+
+<div class="box method" data-title="3×3-as egyenletrendszer kézzel">
+<ol>
+  <li>Kiküszöbölés (Gauss-elimináció): az első egyenlet alkalmas többszörösét vond ki a másik kettőből, hogy azokból kiessen $x_1$. Utána a kapott 2×2-es rendszerből ejtsd ki $x_2$-t.</li>
+  <li>Az utolsó egyenletből kapod $x_3$-at, visszafelé haladva a többit.</li>
+  <li>Ha menet közben a $0 = 0$ egyenlet jön ki, a determináns nulla, és végtelen sok megoldás van. Ha $0 = c \ne 0$, nincs megoldás.</li>
+</ol>
+<p>A Cramer-szabály 3×3-ban is működik, de a kiküszöbölés kevesebb számolás. Számítógépen is ez az alapmódszer, például a sokhurkú hálózatok Kirchhoff-egyenleteinek megoldására.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Sajátérték és sajátvektor</h2>
+
+<p>A legtöbb vektort a mátrix el is forgatja, nem csak nyújtja. Vannak azonban kitüntetett irányok, amelyekben a kép párhuzamos az eredetivel. Ezek a <strong>sajátvektorok</strong>.</p>
+
+<div class="box def" data-title="Sajátérték, sajátvektor">
+<p>A $\mathbf v \ne \mathbf 0$ vektor az $\mathbf A$ mátrix <strong>sajátvektora</strong>, ha $\mathbf A\mathbf v = \lambda\mathbf v$ valamilyen $\lambda$ számmal. A $\lambda$ a hozzá tartozó <strong>sajátérték</strong>: ennyiszeresére nyújtja a mátrix ebben az irányban.</p>
+</div>
+
+<p>Átrendezve $(\mathbf A - \lambda\mathbf I)\,\mathbf v = \mathbf 0$. Ez homogén egyenlet, és nemnulla megoldása pontosan akkor van, ha a mátrix determinánsa nulla:</p>
+<div class="box law" data-title="Sajátérték-egyenlet (karakterisztikus egyenlet)">
+$$\det(\mathbf A - \lambda\mathbf I) = 0 .$$
+<p>2×2-es mátrixra $(a - \lambda)(d - \lambda) - bc = 0$, azaz</p>
+$$\lambda^2 - (a + d)\,\lambda + (ad - bc) = 0 .$$
+<p>Az $a + d$ összeg a mátrix <strong>nyoma</strong> ($\operatorname{tr}\mathbf A$), így $\lambda_1 + \lambda_2 = \operatorname{tr}\mathbf A$ és $\lambda_1\lambda_2 = \det\mathbf A$. Egy $n\times n$-es mátrixnak $n$ sajátértéke van (többszörös és komplex is lehet).</p>
+</div>
+
+<p>Minden $\lambda$-hoz a sajátvektort a $(\mathbf A - \lambda\mathbf I)\mathbf v = \mathbf 0$ egyenletek egyikéből kapjuk: a két egyenlet ilyenkor ugyanazt mondja. Csak az iránya meghatározott, a hossza tetszőleges.</p>
+
+<div class="box example" data-title="Egy szimmetrikus mátrix">
+<p>$\mathbf A = \begin{pmatrix} 2 &amp; 1\\ 1 &amp; 2\end{pmatrix}$. A sajátérték-egyenlet $\lambda^2 - 4\lambda + 3 = 0$, a gyökei $\lambda_1 = 1$, $\lambda_2 = 3$. A $\lambda_1 = 1$-hez: $(2 - 1)v_1 + v_2 = 0$, tehát $\mathbf v_1 = (1;\, -1)$. A $\lambda_2 = 3$-hoz: $-v_1 + v_2 = 0$, $\mathbf v_2 = (1;\, 1)$. A két sajátvektor merőleges egymásra. Az átlós irányban a mátrix háromszorosára nyújt, a másik átlóban helyben hagy (2. ábra).</p>
+</div>
+
+<figure class="fig" id="f-sajat"><figcaption>2. ábra. Az $\mathbf x$ egységvektor (kék) a $\vartheta$ szöggel körbejár; az $\mathbf A\mathbf x$ kép (piros) az ellipszist írja le, ez a szaggatott egységkör képe. A zöld egyenesek a sajátirányok. Ahol $\mathbf x$ rájuk esik, $\mathbf A\mathbf x$ vele párhuzamos, és a hosszaránya a sajátérték. A szimmetrikus mátrix sajátirányai merőlegesek, és az ellipszis tengelyeibe esnek. A nem szimmetrikus mátrixé nem merőlegesek. A harmadik mátrix minden vektort elforgat: valós sajátvektora nincs, a sajátértékei komplexek ($1 \pm i$).</figcaption></figure>
+<script>
+Fig.make('#f-sajat', { x: [-3.3, 3.3], y: [-2.9, 3.6], width: 470, alt: 'Egységvektor és a mátrixszal vett képe; a sajátirányokban párhuzamosak',
+  params: { m: { choices: ['szimmetrikus', 'nem szimmetrikus', 'forgató'], value: 0, label: '\\text{mátrix}' },
+            th: { min: 0, max: 180, step: 5, value: 20, label: '\\vartheta', unit: '°' } } }, (f, p) => {
+  const V = Fig.V, A = [[[2, 1], [1, 2]], [[1, 1], [0, 2]], [[1, -1], [1, 1]]][p.m];
+  const M = v => [A[0][0] * v[0] + A[0][1] * v[1], A[1][0] * v[0] + A[1][1] * v[1]];
+  const tex = ['\\begin{pmatrix}2&1\\\\1&2\\end{pmatrix}', '\\begin{pmatrix}1&1\\\\0&2\\end{pmatrix}', '\\begin{pmatrix}1&-1\\\\1&1\\end{pmatrix}'][p.m];
+  f.line([-3.2, 0], [3.2, 0], { color: 'muted', width: 1 }); f.line([0, -2.8], [0, 2.8], { color: 'muted', width: 1 });
+  f.circle([0, 0], 1, { color: 'muted', dash: '4 4', width: 1.2 });
+  f.param(t => M([Math.cos(t), Math.sin(t)]), { t: [0, 2 * Math.PI], color: 'red', width: 1.2, opacity: 0.6 });
+  const tr = A[0][0] + A[1][1], det = A[0][0] * A[1][1] - A[0][1] * A[1][0], disc = tr * tr - 4 * det;
+  if (disc >= 0) {
+    const ls = [(tr - Math.sqrt(disc)) / 2, (tr + Math.sqrt(disc)) / 2];
+    ls.forEach((l, k) => {
+      let v = Math.abs(A[0][1]) > 1e-12 ? [A[0][1], l - A[0][0]] : (Math.abs(A[1][0]) > 1e-12 ? [l - A[1][1], A[1][0]] : (k ? [0, 1] : [1, 0]));
+      v = V.norm(v); if (v[1] > 1e-9 || (Math.abs(v[1]) < 1e-9 && v[0] > 0)) v = V.mul(v, -1);   // felirat az alsó félsíkban: az x (0–180°) és a kép többnyire felül jár
+      f.clip({ rect: [[-3.2, -2.8], 6.4, 5.6] }, () => f.line(V.mul(v, -5), V.mul(v, 5), { color: 'green', dash: '6 4', width: 1.4 }));
+      const q = V.mul(v, Math.min(2.6 / Math.max(Math.abs(v[0]), 1e-9), 2.4 / Math.max(Math.abs(v[1]), 1e-9)));
+      f.text(q, '\\lambda = ' + Fig.hu(l, 0), { anchor: v[0] > 0.3 ? 'w' : 'e', color: 'green', bg: true, size: 14 });
+    });
+  }
+  const th = p.th * Math.PI / 180, x = [Math.cos(th), Math.sin(th)], y = M(x);
+  const yn = V.norm(y), cr = x[0] * y[1] - x[1] * y[0], ang = Math.atan2(cr, V.dot(x, y)) * 180 / Math.PI;
+  const sg = cr >= 0 ? 1 : -1;   // a két felirat a két nyíl külső oldalára kerül
+  f.arrow([0, 0], y, { color: 'red', width: 2.6, label: '\\mathbf{A}\\mathbf{x}', labelAt: V.norm(V.add(V.mul(yn, 0.4), V.mul(V.perp(yn), sg))), bg: true });
+  f.arrow([0, 0], x, { color: 'blue', width: 2.6, label: '\\mathbf{x}', labelAt: V.norm(V.add(V.mul(x, 0.4), V.mul(V.perp(x), -sg))), bg: true });
+  f.text([-3.25, 3.2], '\\mathbf A = ' + tex, { anchor: 'e', size: 14 });
+  const par = Math.abs(cr) < 1e-9;
+  const lam = V.dot(x, y), lamTex = Math.abs(lam - 1) < 1e-9 ? '' : Fig.hu(lam, 0) + '\\,';
+  f.text([3.25, 3.2], par ? '\\mathbf{A}\\mathbf{x} = ' + lamTex + '\\mathbf{x}' : '\\angle(\\mathbf x, \\mathbf{A}\\mathbf{x}) = ' + Fig.hu(ang, 1) + '^\\circ', { anchor: 'w', size: 14, bg: true, color: par ? 'green' : 'fg' });
+});
+</script>
+
+<p>A szimmetrikus mátrixok (ilyen a merevségi mátrix) két fontos tulajdonsága:</p>
+<ul>
+  <li><strong>A sajátértékeik valósak.</strong> 2×2-nél ($b = c$) a diszkrimináns $(a + d)^2 - 4(ad - b^2) = (a - d)^2 + 4b^2 \ge 0$.</li>
+  <li><strong>A különböző sajátértékekhez tartozó sajátvektoraik merőlegesek.</strong> Szimmetrikus mátrixra $\mathbf u\cdot(\mathbf A\mathbf w) = (\mathbf A\mathbf u)\cdot\mathbf w$ (írd ki a komponenseket!). Ezért $\lambda_1\,\mathbf v_2\cdot\mathbf v_1 = \mathbf v_2\cdot(\mathbf A\mathbf v_1) = (\mathbf A\mathbf v_2)\cdot\mathbf v_1 = \lambda_2\,\mathbf v_2\cdot\mathbf v_1$, és $\lambda_1 \ne \lambda_2$ miatt $\mathbf v_1\cdot\mathbf v_2 = 0$.</li>
+</ul>
+<p>A sajátvektorok tehát egy derékszögű koordináta-rendszert adnak, amelyben a mátrix csak nyújt. Ez a <strong>főtengely</strong>-rendszer. A forgó merev test tehetetlenségi főtengelyei is így jönnek ki (<a href="../L5/L5-mech-02-merev-test-terben.html">a merev test térbeli mozgásáról szóló L5-leckében</a>).</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Csatolt rezgések sajátértékekkel</h2>
+
+<h3>A mozgásegyenlet mátrixalakban</h3>
+<p>Ha a testek nincsenek egyensúlyban, a rugóerők nem egyenlítődnek ki, és Newton II. törvénye minden testre $m_i\ddot x_i = -(\mathbf K\mathbf x)_i$. Mátrixalakban:</p>
+$$\mathbf M\ddot{\mathbf x} = -\mathbf K\mathbf x, \qquad \mathbf M = \begin{pmatrix} m_1 &amp; 0\\ 0 &amp; m_2 \end{pmatrix} .$$
+<p>Normálmódust keresünk: olyan mozgást, amelyben minden test ugyanazzal a körfrekvenciával, azonos vagy ellentétes fázisban rezeg, $\mathbf x(t) = \mathbf v\cos(\omega t + \varphi)$. Ekkor $\ddot{\mathbf x} = -\omega^2\mathbf x$, és</p>
+$$\mathbf K\mathbf v = \omega^2\,\mathbf M\mathbf v \quad\Longleftrightarrow\quad (\mathbf K - \omega^2\mathbf M)\,\mathbf v = \mathbf 0 .$$
+<div class="box law" data-title="Normálmódusok">
+<p>A sajátfrekvenciákat a</p>
+$$\det(\mathbf K - \omega^2\mathbf M) = 0$$
+<p>egyenlet adja, $\omega^2$-ben $n$-edfokú. A $\mathbf v$ amplitúdóvektor (a módus alakja) a $(\mathbf K - \omega^2\mathbf M)\mathbf v = \mathbf 0$ egyenletből jön. Egyforma tömegeknél ez a $\mathbf K/m$ mátrix sajátérték-problémája: $\omega^2 = \lambda$.</p>
+</div>
+
+<p><strong>A csatolt ingák újra.</strong> Az <a href="../L4/L4-rezg-01-rezgesek-verseny.html">L4-rezg-01</a> két ingájánál $\omega_0^2 = g/\ell$, $\delta = D/m$ jelöléssel (az ottani $\varepsilon$ csatolási aránnyal $\delta = \varepsilon\,\omega_0^2/2$)</p>
+$$\frac{\mathbf K}{m} = \begin{pmatrix} \omega_0^2 + \delta &amp; -\delta\\ -\delta &amp; \omega_0^2 + \delta \end{pmatrix},$$
+<p>és a sajátérték-egyenlet $(\omega_0^2 + \delta - \omega^2)^2 - \delta^2 = 0$.</p>
+<p>A gyökök $\omega^2 = \omega_0^2$ és $\omega^2 = \omega_0^2 + 2\delta$, a sajátvektorok $(1;\, 1)$ és $(1;\, -1)$. Ugyanaz, amit a szimmetria sugallt, de most semmit nem kellett kitalálni.</p>
+
+<div class="box example" data-title="Különböző tömegek: a szimmetria nem segít">
+<p>Két fal között három egyforma, $D$ rugóállandójú rugó és két test van: $m$ és $2m$. A mozgásegyenletek:</p>
+$$\begin{aligned} m\ddot x_1 &amp;= -2D x_1 + D x_2,\\ 2m\ddot x_2 &amp;= D x_1 - 2D x_2 .\end{aligned}$$
+<p>Az $u = m\omega^2/D$ dimenziótlan változóval</p>
+$$\det\begin{pmatrix} 2 - u &amp; -1\\ -1 &amp; 2 - 2u \end{pmatrix} = 2u^2 - 6u + 3 = 0,$$
+$$u_{1,2} = \frac{3 \mp \sqrt3}{2} = 0{,}634;\ 2{,}366 .$$
+<p>Így $\omega_1 = 0{,}796\sqrt{D/m}$ és $\omega_2 = 1{,}538\sqrt{D/m}$. A módusok alakja az első sorból: $x_2/x_1 = 2 - u$, azaz</p>
+<ul>
+  <li>lassú módus: $x_2/x_1 = +1{,}366$ (azonos fázis, a nehezebb test leng nagyobbat);</li>
+  <li>gyors módus: $x_2/x_1 = -0{,}366$ (ellentétes fázis, a könnyebb test leng nagyobbat).</li>
+</ul>
+<p><strong>Ellenőrzés.</strong> Ha a két tömeg egyforma volna, $(2 - u)^2 = 1$, $u = 1$ és $u = 3$: ez a csatolt ingák esete $\omega_0^2 = D/m$-mel. A két módusvektor itt nem merőleges, de a tömegekkel súlyozva igen: $m\cdot 1\cdot 1 + 2m\cdot 1{,}366\cdot(-0{,}366) = 0$. Ez a $\mathbf v_1\cdot(\mathbf M\mathbf v_2) = 0$ összefüggés általános.</p>
+</div>
+
+<h3>Szétcsatolás: normálkoordináták</h3>
+<p>Az egyenletek lineárisak, ezért bármely mozgás a normálmódusok összege. Írjuk a kitérést a sajátvektorok szerint: $\mathbf x(t) = q_1(t)\,\mathbf v_1 + q_2(t)\,\mathbf v_2$. Egyforma tömegeknél $\mathbf K\mathbf v_i = m\omega_i^2\mathbf v_i$, így a mozgásegyenletből</p>
+$$\ddot q_1\mathbf v_1 + \ddot q_2\mathbf v_2 = -\omega_1^2q_1\mathbf v_1 - \omega_2^2q_2\mathbf v_2 .$$
+<p>A két sajátvektor független, ezért az együtthatók külön-külön egyenlők: $\ddot q_i = -\omega_i^2q_i$. A $q_i$ <strong>normálkoordináták</strong> egymástól függetlenül, harmonikusan rezegnek: a rendszer <strong>szétcsatolódott</strong>. A csatolt ingák $s = x_1 + x_2$ és $d = x_1 - x_2$ koordinátája éppen ilyen volt.</p>
+<p>A kezdeti feltételeket a sajátvektorokra vetítve illesztjük. Merőleges sajátvektoroknál $q_i(0) = \mathbf v_i\cdot\mathbf x(0)/(\mathbf v_i\cdot\mathbf v_i)$, és ugyanígy $\dot q_i(0)$ a kezdősebességből. Különböző tömegeknél a skaláris szorzatba az $\mathbf M$ súlya kerül.</p>
+
+<h3>Elkerült kereszteződés</h3>
+<p>Mi történik, ha a két rezgő sajátfrekvenciáját egymáshoz hangoljuk? Két egyforma tömeget egy-egy rugó köt a falhoz ($D_1$, illetve $D$), és egy gyenge, $D_\text{cs}$ rugó egymáshoz. Ha a másik testet rögzítjük, a két frekvencia $\sqrt{(D_1 + D_\text{cs})/m}$ és $\sqrt{(D + D_\text{cs})/m}$, és $D_1 = D$-nél egyenlők. A csatolt rendszer</p>
+$$\frac{\mathbf K}{m} = \frac1m\begin{pmatrix} D_1 + D_\text{cs} &amp; -D_\text{cs}\\ -D_\text{cs} &amp; D + D_\text{cs} \end{pmatrix}$$
+<p>mátrixának sajátértékei ($\omega^2$) viszont soha nem egyeznek meg: a különbségük legalább $2D_\text{cs}/m$, mert a diszkrimináns $(D_1 - D)^2 + 4D_\text{cs}^2 \gt 0$. A két ág „taszítja” egymást (3. ábra). Távol a rezonanciától a módusok szinte csak az egyik testet mozgatják. A rezonanciában mindkét testet egyformán, és ott a leggyengébb csatolás is teljes energiacserét okoz. Az <a href="../L4/L4-rezg-01-rezgesek-verseny.html">L4-rezg-01</a> lebegésénél láttuk, hogy két egyforma inga között a leggyengébb csatolás is teljes energiacserét okoz; ez ennek a pontos alakja. Ugyanez a jelenség a csatolt rezgőköröknél és a kvantummechanikában (energiaszintek taszítása) is megjelenik.</p>
+
+<figure class="fig" id="f-elkerult"><figcaption>3. ábra. Két egyforma tömegű, rugóval csatolt rezgő sajátfrekvenciái az első rezgő $D_1$ rugóállandójának függvényében. Szaggatott: a csatolatlan frekvenciák ($\sqrt{(D_1 + D_\text{cs})/m}$ és $\sqrt{(D + D_\text{cs})/m}$, a csatoló rugót rögzített másik testtel számolva). Folytonos: a $\mathbf K/m$ sajátértékeiből kapott normálfrekvenciák. A függőleges vonalnál a két módus alakja ($x_2/x_1$) olvasható le. A $D_1 = D$ pontban az arány $\pm 1$, akármilyen gyenge a csatolás.</figcaption></figure>
+<script>
+Fig.make('#f-elkerult', { x: [0.3, 1.8], y: [0.47, 1.64], width: 540, height: 380, alt: 'Két csatolt rezgő sajátfrekvenciái a hangolás függvényében: elkerült kereszteződés',
+  params: { c: { min: 0, max: 0.3, step: 0.05, value: 0.1, label: 'D_\\text{cs}/D', format: v => Fig.huText(v, 2) },
+            s: { min: 0.5, max: 1.5, step: 0.05, value: 0.8, label: 'D_1/D', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  f.axes({ origin: [0.5, 0.6], zeroTick: true, xticks: [0.5, 0.75, 1, 1.25, 1.5], yticks: [0.6, 0.8, 1, 1.2, 1.4],
+           xrange: [0.5, 1.62], yrange: [0.6, 1.56], xlabel: 'D_1/D', xlabelAt: 'end', ylabel: '\\omega\\big/\\sqrt{D/m}', ylabelAt: 'end' });
+  const lam = (s, c) => { const a = s + c, d = 1 + c, mm = (a + d) / 2, r = Math.sqrt(((a - d) / 2) ** 2 + c * c); return [mm - r, mm + r]; };
+  f.plot(s => Math.sqrt(s + p.c), { domain: [0.5, 1.5], color: 'muted', dash: '5 4', width: 1.4 });
+  f.plot(s => Math.sqrt(1 + p.c), { domain: [0.5, 1.5], color: 'muted', dash: '5 4', width: 1.4 });
+  f.plot(s => Math.sqrt(lam(s, p.c)[0]), { domain: [0.5, 1.5], color: 'blue', width: 2.6 });
+  f.plot(s => Math.sqrt(lam(s, p.c)[1]), { domain: [0.5, 1.5], color: 'red', width: 2.6 });
+  const L = lam(p.s, p.c);
+  f.line([p.s, 0.6], [p.s, 1.47], { color: 'muted', width: 1, dash: '3 3' });
+  f.point([p.s, Math.sqrt(L[0])], { color: 'blue', r: 4 }); f.point([p.s, Math.sqrt(L[1])], { color: 'red', r: 4 });
+  const a = p.s + p.c, rt = l => Fig.hu((a - l) / p.c, 2);
+  if (p.c > 1e-9) {
+    f.text([0.52, 1.53], '\\text{lassú: } x_2/x_1 = ' + rt(L[0]), { anchor: 'e', color: 'blue', size: 14, bg: true });
+    f.text([0.52, 1.45], '\\text{gyors: } x_2/x_1 = ' + rt(L[1]), { anchor: 'e', color: 'red', size: 14, bg: true });
+  } else f.text([0.52, 1.5], '\\text{csatolás nélkül a két test külön rezeg}', { anchor: 'e', size: 14, bg: true });
+});
+</script>
+
+<h3>Három szabadsági fok</h3>
+<div class="box example" data-title="Három test két fal között">
+<p>Három egyforma, $m$ tömegű testet négy egyforma, $D$ rugó köt egymáshoz és a két falhoz. Az $\omega_0^2 = D/m$ és a $\lambda = \omega^2/\omega_0^2$ jelöléssel a sajátérték-egyenlet:</p>
+$$\begin{vmatrix} 2 - \lambda &amp; -1 &amp; 0\\ -1 &amp; 2 - \lambda &amp; -1\\ 0 &amp; -1 &amp; 2 - \lambda \end{vmatrix} = 0 .$$
+<p>Az első sor szerint kifejtve:</p>
+$$\begin{aligned} &amp;(2 - \lambda)\bigl[(2 - \lambda)^2 - 1\bigr] - (2 - \lambda)\\ &amp;= (2 - \lambda)\bigl[(2 - \lambda)^2 - 2\bigr] = 0 .\end{aligned}$$
+<p>A gyökök $\lambda = 2 - \sqrt2$, $2$ és $2 + \sqrt2$, tehát</p>
+$$\omega = 0{,}765\,\omega_0;\quad 1{,}414\,\omega_0;\quad 1{,}848\,\omega_0 .$$
+<p>A módusok alakját a fenti mátrixszal felírt homogén egyenlet ($\mathbf v$-re) sorai adják. A $\lambda = 2 - \sqrt2$-nél az első sor $\sqrt2\,v_1 - v_2 = 0$, tehát $v_2 = \sqrt2\,v_1$; a harmadik sor $-v_2 + \sqrt2\,v_3 = 0$, tehát $v_3 = v_1$. Így $\mathbf v = (1;\, \sqrt2;\, 1)$, és hasonlóan a másik kettő $(1;\, 0;\, -1)$ és $(1;\, -\sqrt2;\, 1)$ (4. ábra). A középső módusban a középső test áll, a két szélső ellentétesen mozog. Ezt a szimmetriából is kitalálhattuk volna (ez a módus tükrözésre páratlan). A másik kettő arányaihoz viszont már a sajátérték kell. Ellenőrzés: a sajátértékek összege $6 = \operatorname{tr}$, a sajátvektorok páronként merőlegesek.</p>
+</div>
+
+<figure class="fig" id="f-lanc"><figcaption>4. ábra. Három egyforma test négy egyforma rugóval két fal között: a három normálmódus. A nyilakat a testek fölé rajzoltuk: hosszuk a lánc menti kitérések arányát mutatja (a legnagyobb $1$). Minél több a csomópont és az előjelváltás, annál nagyobb a frekvencia. A sok testből álló láncot <a href="../L5/L5-rezg-01-normalmodusok-racsrezgesek.html">a normálmódusokról szóló L5-lecke</a> tárgyalja.</figcaption></figure>
+<script>
+Fig.make('#f-lanc', { x: [-0.6, 8.6], y: [-0.55, 6.75], width: 500, alt: 'Három test négy rugóval: a három normálmódus kitérésarányai' }, f => {
+  const md = Fig.modes([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], 1);
+  const names = ['\\sqrt{2 - \\sqrt2}', '\\sqrt2', '\\sqrt{2 + \\sqrt2}'];
+  md.forEach((mo, k) => {
+    const y = 5.3 - 2.55 * k, v = mo.vec[0] < 0 ? mo.vec.map(z => -z) : mo.vec;
+    f.ground([0, y + 0.55], [0, y - 0.55], { side: 'left' });
+    f.ground([8, y + 0.55], [8, y - 0.55]);
+    const xs = [2, 4, 6];
+    f.spring([0, y], [1.7, y], { coils: 5, amp: 0.16 });
+    f.spring([2.3, y], [3.7, y], { coils: 5, amp: 0.16 });
+    f.spring([4.3, y], [5.7, y], { coils: 5, amp: 0.16 });
+    f.spring([6.3, y], [8, y], { coils: 5, amp: 0.16 });
+    xs.forEach((x, i) => {
+      f.ball([x, y], 0.3, { fill: 'blue' });
+      if (Math.abs(v[i]) > 1e-6) f.arrow([x, y + 0.48], [x + 0.95 * v[i], y + 0.48], { color: 'red', width: 2.4 });
+      else f.point([x, y + 0.48], { r: 2.5, color: 'red' });
+    });
+    f.text([0.15, y + 1.0], '\\omega = ' + names[k] + '\\,\\omega_0', { anchor: 'e', size: 14 });
+  });
+});
+</script>
+
+<div class="box method" data-title="Normálmódusok lépésről lépésre">
+<ol>
+  <li>Válassz koordinátákat (kitérések, szögek), és írd fel a <strong>linearizált</strong> mozgásegyenleteket (kis kitérés: $\sin\varphi \approx \varphi$, a rugóerők a kitérések különbségével arányosak).</li>
+  <li>Írd $\mathbf M\ddot{\mathbf x} = -\mathbf K\mathbf x$ alakba. (Ha a „tömegmátrix” nem átlós, mert például a koordináták egy rúd szögei, az sem baj.)</li>
+  <li>Helyettesíts $\ddot{\mathbf x} = -\omega^2\mathbf x$-et, és oldd meg a $\det(\mathbf K - \omega^2\mathbf M) = 0$ egyenletet. Dimenziótlanítsd: $u = \omega^2/\omega_0^2$.</li>
+  <li>A módusok alakját bármelyik sorból kapod. <strong>Ellenőrizz:</strong> egyforma tömegek, szétkapcsolt rugók határesetei; sajátértékek összege $=$ nyom; $\omega = 0$ módus, ha a rendszer szabadon eltolható.</li>
+</ol>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Stabilitás linearizálással</h2>
+
+<h3>Elsőrendű rendszer és Jacobi-mátrix</h3>
+<p>Minden mozgásegyenlet felírható elsőrendű rendszerként. Az $\ddot x = a(x, \dot x)$ egyenlethez bevezetjük a $v = \dot x$ változót: $\dot x = v$, $\dot v = a(x, v)$. Általában $\dot{\mathbf y} = \mathbf f(\mathbf y)$, ahol $\mathbf y$ az állapot (helyek és sebességek). Az <strong>egyensúlyi</strong> (stacionárius) állapotban $\mathbf f(\mathbf y^*) = \mathbf 0$. Kis eltérésnél, $\mathbf y = \mathbf y^* + \boldsymbol\delta$, az $\mathbf f$ minden komponensét az <a href="../L4/L4-mat-04-taylor-parcialis-derivalt.html">első rendig sorba fejtjük</a> (teljes differenciál):</p>
+$$\dot{\boldsymbol\delta} = \mathbf J\boldsymbol\delta, \qquad J_{ij} = \frac{\partial f_i}{\partial y_j}\bigg|_{\mathbf y^*} .$$
+<p>A $\mathbf J$ a <strong>Jacobi-mátrix</strong>. A $\boldsymbol\delta = \mathbf w\,\e^{\lambda t}$ próbafüggvény a $\mathbf J\mathbf w = \lambda\mathbf w$ sajátérték-problémára vezet. Az általános megoldás ilyen tagok összege, és az egyensúly sorsát a sajátértékek döntik el:</p>
+<div class="box law" data-title="Lineáris stabilitás">
+<ul>
+  <li>Ha minden sajátérték valós része <strong>negatív</strong>: az eltérés lecseng, az egyensúly <strong>stabil</strong>.</li>
+  <li>Ha akár egyetlen sajátérték valós része <strong>pozitív</strong>: az eltérés abban az irányban $\e^{\operatorname{Re}\lambda\, t}$ szerint nő, az egyensúly <strong>labilis</strong>.</li>
+  <li>A képzetes rész rezgést jelent (a <a href="../L4/L4-mat-05-komplex-szamok-fazorok.html">komplex exponenciális</a> $\e^{i\omega t}$ tényezője). Ha a legnagyobb valós rész éppen nulla (például mind nulla), a lineáris közelítés nem dönt: a magasabb rendű tagok számítanak.</li>
+</ul>
+</div>
+<p>2×2-es Jacobi-mátrixnál a sajátérték-egyenlet $\lambda^2 - (\operatorname{tr}\mathbf J)\lambda + \det\mathbf J = 0$. Ebből gyorsan dönthetünk:</p>
+<ul>
+  <li>$\det\mathbf J \lt 0$: a két valós gyök ellentétes előjelű, <strong>nyeregpont</strong> (labilis);</li>
+  <li>$\det\mathbf J \gt 0$ és $\operatorname{tr}\mathbf J \lt 0$: stabil (valós gyököknél <em>csomó</em>, komplexeknél <em>spirál</em>);</li>
+  <li>$\det\mathbf J \gt 0$ és $\operatorname{tr}\mathbf J \gt 0$: labilis; $\operatorname{tr}\mathbf J = 0$: <em>centrum</em> (csillapítatlan rezgés).</li>
+</ul>
+<p>A négy jellegzetes fázisképet az 5. ábra mutatja.</p>
+<p>A csillapított rezgés $\ddot x + 2\beta\dot x + \omega_0^2x = 0$ egyenletéhez $\mathbf J = \begin{pmatrix} 0 &amp; 1\\ -\omega_0^2 &amp; -2\beta \end{pmatrix}$ tartozik. A sajátérték-egyenlete $\lambda^2 + 2\beta\lambda + \omega_0^2 = 0$: éppen az <a href="../L4/L4-mat-06-masodrendu-linearis-de.html">L4-mat-06 karakterisztikus egyenlete</a>. Az ottani három eset (gyenge, kritikus, erős csillapítás) a spirál és a csomó.</p>
+
+<figure class="fig" id="f-fazis"><figcaption>5. ábra. Lineáris rendszerek fázisképe az $(x;\, \dot x)$ síkon. A szürke nyilak a $\dot{\mathbf y} = \mathbf J\mathbf y$ irányát mutatják, a kék görbék megoldások. A zöld egyenesek a valós sajátvektorok: ezek mentén a mozgás tisztán exponenciális. Alul az eset egyenlete, a $\mathbf J$ nyoma és determinánsa, valamint a sajátértékek láthatók: így a kép összevethető a $\operatorname{tr}\mathbf J$ és a $\det\mathbf J$ szerinti esetlistával. A nyeregpontnál ($\ddot x = x - 0{,}4\,\dot x$, például a felső helyzetű, csillapított inga) szinte minden pálya a pozitív sajátértékű irányban távozik.</figcaption></figure>
+<script>
+Fig.make('#f-fazis', { x: [-2.7, 2.7], y: [-2.95, 2.35], width: 480, alt: 'Fázisképek: stabil spirál, stabil csomó, nyeregpont, centrum, sajátirányokkal',
+  params: { k: { choices: ['spirál', 'csomó', 'nyereg', 'centrum'], value: 0, label: '\\text{eset}' } } }, (f, p) => {
+  const V = Fig.V, J = [[[0, 1], [-1, -0.4]], [[0, 1], [-1, -2.5]], [[0, 1], [1, -0.4]], [[0, 1], [-1, 0]]][p.k];
+  const F = (x, y) => [J[0][0] * x + J[0][1] * y, J[1][0] * x + J[1][1] * y];
+  const box = [-2.6, 2.6, -2.15, 2.0];
+  f.axes({ xticks: false, yticks: false, xlabel: 'x', ylabel: '\\dot x', xlabelAt: 'end', ylabelAt: 'end', xrange: [-2.55, 2.45], yrange: [-2.1, 2.1], originLabel: false });
+  f.vectorField(F, { step: 0.5, scale: 0.55, x: [-2.5, 2.5], y: [-2.0, 2.0], opacity: 0.6 });
+  const tr = J[0][0] + J[1][1], det = J[0][0] * J[1][1] - J[0][1] * J[1][0], disc = tr * tr - 4 * det;
+  if (disc > 0) [(tr - Math.sqrt(disc)) / 2, (tr + Math.sqrt(disc)) / 2].forEach(l => {
+    const v = V.norm([1, l]);
+    f.clip({ rect: [[box[0], box[2]], box[1] - box[0], box[3] - box[2]] }, () => f.line(V.mul(v, -4), V.mul(v, 4), { color: 'green', width: 1.8, dash: '6 4' }));
+  });
+  const run = (s, T) => {
+    const sol = Fig.ode((t, y) => F(y[0], y[1]), s, [0, T], { n: 600 }), pts = [];
+    for (const [, y] of sol) { pts.push(y); if (y[0] < box[0] || y[0] > box[1] || y[1] < box[2] || y[1] > box[3]) break; }
+    return pts;
+  };
+  const starts = [[[2.2, 0], [-2.2, 0], [0, 1.9], [0, -1.9], [1.5, 1.6], [-1.5, -1.6]],
+                  [[2.2, 0], [-2.2, 0], [0, 1.9], [0, -1.9], [1.5, 1.6], [-1.5, -1.6]],
+                  [[-2.4, 1.6], [-2.4, 2.0], [2.4, -1.6], [2.4, -2.0], [-1.0, 2.0], [1.0, -2.0], [-2.4, 0.8], [2.4, -0.8]],
+                  [[0.7, 0], [1.3, 0], [1.9, 0]]][p.k];
+  const T = p.k === 3 ? 6.3 : 14;
+  starts.forEach(s => { const pts = run(s, T); if (pts.length > 3) { f.polyline(pts, { color: 'blue', width: 1.8 }); f.arrowOn(pts, p.k === 3 ? 0.15 : 0.25, { color: 'blue' }); } });
+  f.point([0, 0], { r: 3.5 });
+  const lt = disc >= 0 ? '\\lambda_{1,2} = ' + Fig.hu((tr - Math.sqrt(disc)) / 2, 2) + ';\\ ' + Fig.hu((tr + Math.sqrt(disc)) / 2, 2)
+                       : '\\lambda_{1,2} = ' + Fig.hu(tr / 2, 2) + ' \\pm ' + Fig.hu(Math.sqrt(-disc) / 2, 2) + '\\,i';
+  const eq = ['\\ddot x = -x - 0{,}4\\,\\dot x', '\\ddot x = -x - 2{,}5\\,\\dot x', '\\ddot x = x - 0{,}4\\,\\dot x', '\\ddot x = -x'][p.k];
+  f.text([-2.6, -2.62], eq, { anchor: 'ne', size: 14 });
+  f.text([2.6, -2.62], '\\operatorname{tr}\\mathbf J = ' + Fig.hu(tr, 1) + ',\\ \\det\\mathbf J = ' + Fig.hu(det, 0), { anchor: 'nw', size: 14 });
+  f.text([-2.6, -2.95], lt, { anchor: 'ne', size: 14 });
+});
+</script>
+
+<div class="box example" data-title="Az inga két egyensúlyi helyzete">
+<p>A csillapított fonálinga egyenlete $\ddot\varphi = -\omega_0^2\sin\varphi - 2\beta\dot\varphi$, elsőrendű alakban $\dot\varphi = \Omega$, $\dot\Omega = -\omega_0^2\sin\varphi - 2\beta\Omega$. A Jacobi-mátrix:</p>
+$$\mathbf J = \begin{pmatrix} 0 &amp; 1\\ -\omega_0^2\cos\varphi^* &amp; -2\beta \end{pmatrix} .$$
+<p>Az alsó helyzetben ($\varphi^* = 0$) $\det\mathbf J = \omega_0^2 \gt 0$, $\operatorname{tr}\mathbf J = -2\beta \lt 0$: stabil. A felső helyzetben ($\varphi^* = \pi$) $\det\mathbf J = -\omega_0^2 \lt 0$: nyeregpont, a csillapítás nagyságától függetlenül. A pozitív sajátérték $\lambda = -\beta + \sqrt{\beta^2 + \omega_0^2}$; csillapítás nélkül $\kappa = \omega_0$, ahogy az L4-ben.</p>
+</div>
+
+<h3>Konzervatív rendszer: a Hesse-mátrix</h3>
+<p>Ha a testekre csak konzervatív erők hatnak, $m\ddot x_i = -\partial U/\partial x_i$. Az egyensúly körül $U$-t második rendig fejtjük sorba, ekkor az erő lineáris:</p>
+$$m\ddot{\boldsymbol\delta} = -\mathbf H\boldsymbol\delta, \qquad H_{ij} = \frac{\partial^2 U}{\partial x_i\,\partial x_j}\bigg|_{\mathbf x^*}$$
+<p>(egyforma tömegeknél; különben $\mathbf M\ddot{\boldsymbol\delta} = -\mathbf H\boldsymbol\delta$). A $\mathbf H$ <strong>Hesse-mátrix</strong> szimmetrikus (a vegyes deriváltak felcserélhetők, <a href="../L4/L4-mat-04-taylor-parcialis-derivalt.html">Young-tétel</a>), és pontosan a merevségi mátrix szerepét játssza: $\mathbf K = \mathbf H$. Sajátértékei valósak, sajátvektorai merőlegesek. Pozitív sajátértékű irányban rezgés van, $\omega^2 = \lambda/m$; negatív sajátértékű irányban exponenciális távolodás, $\kappa^2 = -\lambda/m$. Az <a href="../L4/L4-rezg-01-rezgesek-verseny.html">L4-rezg-01 nyeregpontjánál</a> a koordinátatengelyek a görbület irányaiba estek, $\mathbf H$ átlós volt. Ha $U$-ban $xy$ vegyes tag is van, a veszélyes irányt a sajátvektor adja meg (<a href="#f2">2. feladat</a>).</p>
+
+<div class="box warn" data-title="Gyakori hibák">
+<ul>
+  <li>A stabilitáshoz <em>minden</em> sajátértéket meg kell nézni. Ha a mátrix főátlójában minden elem pozitív, a rendszer még lehet labilis: a $\begin{pmatrix} 1 &amp; 2\\ 2 &amp; 1\end{pmatrix}$ Hesse-mátrix egyik sajátértéke $-1$.</li>
+  <li>Elsőrendű rendszerben a stabilitás feltétele $\operatorname{Re}\lambda \lt 0$. Konzervatív, másodrendű rendszerben a $\mathbf K$ (vagy $\mathbf H$) sajátértékeinek kell <em>pozitívnak</em> lenniük: a kettőt ne keverd össze.</li>
+  <li>Ha a linearizált rendszer centrumot ad ($\operatorname{Re}\lambda = 0$), a stabilitás kérdése nyitott marad: a csillapítás vagy a nemlineáris tagok döntik el.</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Transzcendens egyenletek</h2>
+
+<p>A Wien-törvény szerint a hősugárzás spektrumának maximuma a $\lambda_\text{max}T = \text{állandó}$ hullámhossznál van (<a href="../L2/L2-csill-02-csillagok-univerzum.html">L2-csill-02</a>, <a href="../L3/L3-hotan-04-hoterjedes.html">L3-hotan-04</a>; itt $T$ a hőmérséklet kelvinben). Az állandó értéke, $2{,}898\cdot 10^{-3}\unit{m\,K}$, a Planck-féle sugárzási törvényből számolható ki; ezt a törvényt az <a href="../L5/L5-hotan-03-hosugarzas-planck.html">L5-hotan-03</a> vezeti le. Onnan készen vesszük, hogy a maximum helyére az $x = hc/(\lambda k_\text{B}T)$ dimenziótlan változóval ($h$ a Planck-állandó, $k_\text{B}$ a Boltzmann-állandó) az</p>
+$$x = 5\,\bigl(1 - \e^{-x}\bigr)$$
+<p>egyenlet adódik; itt csak a megoldásával foglalkozunk. Ez <strong>transzcendens</strong> egyenlet: algebrai átalakításokkal nem fejezhető ki belőle $x$. Ilyenkor numerikusan dolgozunk, három lépésben: a gyököt <strong>közrefogjuk</strong>, majd <strong>pontosítjuk</strong>, végül <strong>ellenőrizzük</strong>.</p>
+
+<h3>Grafikus megoldás és közrefogás</h3>
+<p>Rendezzük az egyenletet $f(x) = 0$ alakra, itt $f(x) = x - 5 + 5\e^{-x}$, vagy rajzoljuk fel a két oldalát külön: a gyök az $y = x$ egyenes és az $y = 5(1 - \e^{-x})$ görbe metszéspontja. A vázlat megmondja, hány gyök van, és hol. Itt az $x = 0$ triviális gyök (nincs fizikai jelentése) mellett egy van, $5$ alatt kicsivel, mert $\e^{-5}$ kicsi. A biztos közrefogás: ha $f$ folytonos és $f(a)$, $f(b)$ ellentétes előjelű, akkor $a$ és $b$ között van gyök. Itt $f(4) = -0{,}908$, $f(5) = +0{,}034$.</p>
+
+<h3>Intervallumfelezés</h3>
+<p>Számítsuk ki $f$-et a közrefogó intervallum közepén, és tartsuk meg azt a felét, amelyben az előjelváltás van. Minden lépés felezi az intervallumot:</p>
+<table class="compact">
+<tr><th>lépés</th><th>intervallum</th><th>közép</th><th>$f(\text{közép})$</th></tr>
+<tr><td>1</td><td>$[4;\, 5]$</td><td>$4{,}5$</td><td>$-0{,}444$</td></tr>
+<tr><td>2</td><td>$[4{,}5;\, 5]$</td><td>$4{,}75$</td><td>$-0{,}207$</td></tr>
+<tr><td>3</td><td>$[4{,}75;\, 5]$</td><td>$4{,}875$</td><td>$-0{,}087$</td></tr>
+<tr><td>4</td><td>$[4{,}875;\, 5]$</td><td>$4{,}9375$</td><td>$-0{,}027$</td></tr>
+<tr><td>5</td><td>$[4{,}9375;\, 5]$</td><td>$4{,}96875$</td><td>$+0{,}0035$</td></tr>
+<tr><td>6</td><td>$[4{,}9375;\, 4{,}96875]$</td><td>$4{,}9531$</td><td>$-0{,}012$</td></tr>
+</table>
+<p>A módszer biztos, de lassú. $n$ lépés után az intervallum $2^{-n}$-ed részére zsugorodik, egy tizedesjegyhez $\log_2 10 \approx 3{,}3$ lépés kell. Egy $1$ hosszú intervallumból $10^{-6}$ pontossághoz $20$ lépés.</p>
+
+<h3>Fixpont-iteráció</h3>
+<p>Az egyenletet $x = g(x)$ alakban írjuk, és ismételten behelyettesítünk: $x_{n+1} = g(x_n)$. Ha a sorozat konvergál, a határértéke gyök (<strong>fixpont</strong>). Ezt az <a href="../L3/L3-mech-04-munka-energia-halado.html">L3-mech-04</a>-ben és az <a href="../L4/L4-mech-06-merev-test-dinamika.html">L4-mech-06</a>-ban már használtuk. Most nézzük meg, mikor működik! A gyök közelében $x_n = x^* + \varepsilon_n$, és a lineáris közelítéssel</p>
+$$\varepsilon_{n+1} = g(x^* + \varepsilon_n) - x^* \approx g'(x^*)\,\varepsilon_n .$$
+<div class="box law" data-title="Az iteráció konvergenciája">
+<p>Az $x_{n+1} = g(x_n)$ iteráció a gyök közeléből indítva akkor konvergál, ha $\lvert g'(x^*)\rvert \lt 1$. A hiba minden lépésben kb. $g'(x^*)$-szorosára változik. Ha $g' \gt 0$, a közelítés egy oldalról, lépcsőzetesen tart a gyökhöz; ha $g' \lt 0$, váltakozva, a gyök körül spirálozva (6. ábra). Ha $\lvert g'(x^*)\rvert \gt 1$, az iteráció eltávolodik a gyöktől.</p>
+</div>
+<p>A Wien-egyenletnél $g(x) = 5(1 - \e^{-x})$, $g'(x^*) = 5\e^{-x^*} = 5 - x^* \approx 0{,}035$. Ez nagyon gyors konvergencia: minden lépés kb. másfél tizedesjegyet hoz. $x_0 = 1$-ből: $3{,}161$; $4{,}788$; $4{,}958$; $4{,}96488$; $4{,}965106$; $4{,}965114$. Így $x^* = 4{,}9651$, és</p>
+$$\lambda_\text{max}T = \frac{hc}{4{,}9651\,k_\text{B}} = 2{,}898\cdot 10^{-3}\unit{m\,K} .$$
+
+<figure class="fig" id="f-pokhalo"><figcaption>6. ábra. Fixpont-iteráció pókhálódiagramon. A narancs vonal az $(x_n;\, x_n) \to (x_n;\, g(x_n)) \to (x_{n+1};\, x_{n+1})$ úton halad: függőlegesen a görbéig, vízszintesen az $y = x$ egyenesig. A $\cos x$-nél $g' \approx -0{,}67$ (befelé tartó spirál), a $2 - \e^{-x}$-nél $g' \approx 0{,}16$ (lépcső). A $3\sin x$-nél $g' \approx -1{,}95$: az iteráció nem találja meg a $2{,}279$-es gyököt. A $\sin x + \tfrac23 x$ ugyanennek az egyenletnek egy átrendezése, $g'(x^*) \approx 0$: a gyök közelében rendkívül gyors ($x_0 = 2$-ből két lépés három jegyet ad), távolabbról néhány lépés kell.</figcaption></figure>
+<script>
+Fig.make('#f-pokhalo', { x: [-0.42, 3.5], y: [-0.42, 3.35], width: 470, alt: 'Pókhálódiagram: a fixpont-iteráció lépései négy különböző függvényre',
+  params: { g: { choices: ['cos x', '2 − e⁻ˣ', '3 sin x', 'sin x + 2x/3'], value: 0, label: 'g(x)' },
+            x0: { min: 0.2, max: 3, step: 0.2, value: 1, label: 'x_0', format: v => Fig.huText(v, 1) },
+            n: { min: 1, max: 12, step: 1, value: 6, label: 'n' } } }, (f, p) => {
+  const G = [x => Math.cos(x), x => 2 - Math.exp(-x), x => 3 * Math.sin(x), x => Math.sin(x) + 2 * x / 3][p.g];
+  const root = [0.7390851, 1.8414057, 2.2788627, 2.2788627][p.g];
+  f.axes({ xticks: 1, yticks: 1, grid: true, xrange: [0, 3.3], yrange: [0, 3.15], xlabel: 'x', ylabel: 'y', xlabelAt: 'end', ylabelAt: 'end' });
+  f.line([0, 0], [3.15, 3.15], { color: 'muted', width: 1.4 });
+  f.clip({ rect: [[0, 0], 3.3, 3.15] }, () => {
+    f.plot(G, { domain: [0, 3.3], color: 'blue', width: 2.4, samples: 300 });
+    const pts = [[p.x0, 0]]; let x = p.x0;
+    for (let i = 0; i < p.n; i++) { const y = G(x); pts.push([x, y], [y, y]); x = y; }
+    f.polyline(pts, { color: 'orange', width: 1.6 });
+    f.point([x, x], { color: 'orange', r: 3.5 });
+  });
+  f.point([root, root], { color: 'green', r: 3.5 });
+  f.text([0.12, 2.95], 'x_{' + p.n + '} = ' + Fig.hu(Math.abs(x0n(G, p.x0, p.n)) < 1e6 ? x0n(G, p.x0, p.n) : NaN, 4), { anchor: 'e', size: 14, bg: true });
+  f.text([0.12, 2.65], 'x^* = ' + Fig.hu(root, 4), { anchor: 'e', size: 14, color: 'green', bg: true });
+  function x0n(G, x, n) { for (let i = 0; i < n; i++) x = G(x); return x; }
+});
+</script>
+
+<p><strong>Ha az iteráció nem konvergál</strong>, átrendezéssel javíthatunk. Két bevált fogás:</p>
+<ul>
+  <li><strong>Inverz függvény.</strong> Az $x = g(x)$ helyett $x = g^{-1}(x)$: ennek deriváltja $1/g'$, ami $\lvert g'\rvert \gt 1$ esetén $1$-nél kisebb.</li>
+  <li><strong>Csillapítás (relaxáció).</strong> $x_{n+1} = (1 - w)\,x_n + w\,g(x_n)$. A jobb oldal deriváltja a gyökben $1 - w + w\,g'$. Ez $w = 1/(1 - g'(x^*))$-nál nulla, így bármely $g'$-höz van olyan $w$, amellyel gyors a konvergencia. Az L4-mech-06 $\alpha = \sin\alpha + \tfrac23\alpha$ átrendezése éppen ilyen volt: $w = 1/3$.</li>
+</ul>
+
+<h3>Newton-módszer (érintőmódszer)</h3>
+<p>Az $f(x) = 0$ egyenletnél az $x_n$ pontban húzzunk érintőt, és az érintő zérushelyét vegyük következő közelítésnek:</p>
+$$x_{n+1} = x_n - \frac{f(x_n)}{f'(x_n)} .$$
+<p>Ez is fixpont-iteráció, a $g(x) = x - f/f'$ függvénnyel, és $g'(x^*) = f(x^*)f''(x^*)/f'(x^*)^2 = 0$. A hiba ezért nem egy állandóval szorzódik, hanem négyzetre emelődik ($\varepsilon_{n+1} \sim \varepsilon_n^2$): a pontos jegyek száma lépésenként kb. megduplázódik. A Wien-egyenletnél $f' = 1 - 5\e^{-x}$, és $x_0 = 5$-ből $x_1 = 4{,}96514$, $x_2 = 4{,}965114232$: két lépés kilenc jegyet ad.</p>
+<p>A 7. ábra a 6. ábra $3\sin x$ esetét mutatja, ahol a fixpont-iteráció nem konvergált: az $f(x) = 3\sin x - x$ függvényre a Newton-módszer néhány lépésben célba ér. Rossz kezdőértéknél viszont, ahol $f'$ kicsi (az érintő majdnem vízszintes), az érintő messzire visz. Ezért előbb közrefogunk, és csak a gyök közelében váltunk Newton-módszerre.</p>
+
+<figure class="fig" id="f-newton"><figcaption>7. ábra. Newton-módszer az $f(x) = 3\sin x - x$ függvényre. Az $x_n$ pontban húzott érintő (narancs) az $x$ tengelyt $x_{n+1}$-ben metszi; onnan függőlegesen (szaggatott) a görbéhez lépünk. A kijelzett értékekben a gyök közelében a pontos jegyek száma lépésenként kb. megduplázódik. Ha $x_0$ az $f' = 0$ hely ($x \approx 1{,}23$) felé közelít, az első érintő egyre messzebbre visz.</figcaption></figure>
+<script>
+Fig.make('#f-newton', { x: [-0.42, 3.75], y: [-4.75, 2.25], width: 520, height: 360, alt: 'Newton-módszer: érintők sorozata a 3 sin x − x függvény gyökéhez',
+  params: { x0: { min: 1.6, max: 3.4, step: 0.2, value: 1.6, label: 'x_0', format: v => Fig.huText(v, 1) },
+            n: { min: 1, max: 4, step: 1, value: 3, label: 'n' } } }, (f, p) => {
+  const F = x => 3 * Math.sin(x) - x, dF = x => 3 * Math.cos(x) - 1, root = 2.2788627;
+  f.axes({ xticks: 1, yticks: 1, grid: true, xrange: [0, 3.55], yrange: [-4.45, 1.95], xlabel: 'x', ylabel: 'f(x)', xlabelAt: 'end', ylabelAt: 'end', tickBg: true });
+  f.plot(F, { domain: [0, 3.45], color: 'blue', width: 2.4, samples: 300 });
+  const xs = [p.x0];
+  for (let i = 0; i < p.n; i++) { const x = xs[i]; xs.push(x - F(x) / dF(x)); }
+  for (let i = 0; i < p.n; i++) {
+    const x = xs[i];
+    f.line([x, 0], [x, F(x)], { color: 'orange', width: 1.3, dash: '4 3' });
+    f.line([x, F(x)], [xs[i + 1], 0], { color: 'orange', width: 1.8 });
+    f.point([x, F(x)], { color: 'orange', r: 3 });
+  }
+  f.point([xs[p.n], 0], { color: 'orange', r: 3.5 });
+  f.point([root, 0], { color: 'green', r: 3.5 });
+  xs.forEach((x, k) => f.text([0.12, -1.0 - 0.52 * k], 'x_{' + k + '} = ' + Fig.hu(x, 7), { anchor: 'e', size: 14, bg: true }));
+  f.text([0.12, -1.0 - 0.52 * (p.n + 1)], 'x^* = ' + Fig.hu(root, 7), { anchor: 'e', size: 14, color: 'green', bg: true });
+});
+</script>
+
+<div class="box method" data-title="Transzcendens egyenlet a versenyen">
+<ol>
+  <li><strong>Vázlat:</strong> rajzold fel a két oldalt, és határozd meg, hány gyök van és körülbelül hol. A fizikailag értelmetlen gyököket ($x = 0$) zárd ki.</li>
+  <li><strong>Közrefogás:</strong> keress $a$, $b$ értékeket, ahol $f$ előjelet vált.</li>
+  <li><strong>Pontosítás:</strong> számológéppel iterálj. Írd be $x_0$-t, majd a $g(\text{Ans})$ képletet, és nyomd az egyenlőségjelet többször (szögfüggvénynél radiánban!). Ha a sorozat nem áll be, rendezd át az egyenletet, vagy válts felezésre.</li>
+  <li><strong>Ellenőrzés:</strong> helyettesítsd vissza a gyököt. Annyi jegyet adj meg, amennyit a feladat adatai indokolnak.</li>
+</ol>
+</div>
+<p>Az égi mechanikában a Lagrange-pontok helye is így jön ki (<a href="../L5/L5-csill-01-egi-mechanika.html">az égi mechanikáról szóló L5-leckében</a>).</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Numerikus integrálás</h2>
+
+<h3>A trapézszabály hibája</h3>
+<p>Az <a href="../L4/L4-mat-02-integral.html">L4-mat-02</a>-ben láttuk, hogy a trapézos és a középponti közelítő összeg hibája $n$ kétszerezésekor a negyedére csökken. Most kiszámoljuk a hibát. Egyetlen $h$ széles csíkon fejtsük sorba $f$-et a csík $c$ közepe körül: $f(x) = f(c) + f'(c)(x - c) + \tfrac12f''(c)(x - c)^2 + \dots$ A pontos integrál, a trapéz és a középponti téglalap területe:</p>
+$$\begin{aligned} I_1 &amp;= h\,f(c) + \frac{h^3}{24}f''(c) + \dots,\\ T_1 &amp;= \frac h2\bigl[f(c - \tfrac h2) + f(c + \tfrac h2)\bigr]\\ &amp;= h\,f(c) + \frac{h^3}{8}f''(c) + \dots,\\ M_1 &amp;= h\,f(c) .\end{aligned}$$
+<p>(Az $(x - c)$-ben páratlan tagok kiesnek.) A csíkonkénti hiba $T_1 - I_1 = \tfrac{h^3}{12}f''(c)$ és $M_1 - I_1 = -\tfrac{h^3}{24}f''(c)$. Az $n = (b - a)/h$ csíkra összegezve a $\sum f''(c)\,h$ összeg éppen $f''$ integrálja:</p>
+<div class="box law" data-title="A trapéz- és a középponti szabály hibája">
+$$\begin{aligned} T - I &amp;\approx \frac{h^2}{12}\bigl[f'(b) - f'(a)\bigr],\\ M - I &amp;\approx -\frac{h^2}{24}\bigl[f'(b) - f'(a)\bigr] .\end{aligned}$$
+<p>Mindkét hiba $h^2$-tel arányos (<strong>másodrendű</strong> szabályok), és ellentétes előjelű; a trapézé kétszer akkora. Konvex függvényt a trapéz túl-, a középponti téglalap alulbecsül.</p>
+</div>
+<p>Két következmény:</p>
+<ul>
+  <li><strong>Simpson-szabály.</strong> Az $S = (2M + T)/3$ kombinációban a $h^2$-es hiba kiesik, a maradék $h^4$-nel arányos. Ugyanezt adja a <strong>Richardson-javítás</strong>: ha $T_n$ és $T_{2n}$ ismert, akkor $T_n - I \approx 4(T_{2n} - I)$, mert a hiba negyedére csökken. Ebből $T_{2n} - I \approx (T_n - T_{2n})/3$, és a javított érték $I \approx T_{2n} - (T_n - T_{2n})/3 = (4T_{2n} - T_n)/3$.</li>
+  <li>Ha $f'(a) = f'(b)$, például egy periodikus függvény teljes periódusán, a $h^2$-es tag eltűnik, és a trapézszabály meglepően pontos.</li>
+</ul>
+<table class="compact">
+<tr><th>$n$</th><th>$T - I$</th><th>$\tfrac{h^2}{12}[f']_0^\pi$</th><th>Simpson hibája</th></tr>
+<tr><td>$4$</td><td>$-0{,}1039$</td><td>$-0{,}1028$</td><td>$2{,}7\cdot 10^{-4}$</td></tr>
+<tr><td>$8$</td><td>$-0{,}0258$</td><td>$-0{,}0257$</td><td>$1{,}7\cdot 10^{-5}$</td></tr>
+<tr><td>$16$</td><td>$-0{,}0064$</td><td>$-0{,}0064$</td><td>$1{,}0\cdot 10^{-6}$</td></tr>
+</table>
+<p>(A táblázat a $\int_0^\pi\sin x\,\dd x = 2$ integrál közelítéseit mutatja, $[f']_0^\pi = -2$. A Simpson-oszlop az $S = (2M_n + T_n)/3$ érték hibáját mutatja, ugyanazzal az $n$-nel; ez $T_n$ és $M_n$ miatt valójában $2n$ csík osztópontjait használja. A Simpson-hiba $n$ kétszerezésekor $16$-od részére csökken.)</p>
+
+<h3>Differenciálegyenletek: a hibarend</h3>
+<p>Az <a href="../L4/L4-mat-03-elsorendu-differencialegyenletek.html">L4-mat-03</a> Euler-módszere az $y' = F(t, y)$ egyenletet lépésenként közelíti: $y_{n+1} = y_n + h\,F(t_n, y_n)$. Egy lépés <em>helyi</em> hibája $\tfrac12y''h^2$, a $T$ ideig tartó $T/h$ lépés <em>globális</em> hibája $h$-val arányos. Ha a globális hiba $h^p$-vel arányos, a módszer <strong>$p$-edrendű</strong>; ekkor a helyi hiba $h^{p+1}$-gyel arányos. Az Euler-módszer elsőrendű: tízszer pontosabb eredményhez tízszer több lépés kell.</p>
+<p>A javítás ötlete ugyanaz, mint az integrálásnál: az Euler a csík <em>elején</em> veszi a meredekséget (bal oldali téglalap), jobb a csík <em>közepén</em>:</p>
+<div class="box law" data-title="Középponti módszer (másodrendű Runge–Kutta)">
+$$\begin{aligned} \mathbf k_1 &amp;= \mathbf F(t_n, \mathbf y_n),\\ \mathbf k_2 &amp;= \mathbf F\bigl(t_n + \tfrac h2,\ \mathbf y_n + \tfrac h2\mathbf k_1\bigr),\\ \mathbf y_{n+1} &amp;= \mathbf y_n + h\,\mathbf k_2 .\end{aligned}$$
+<p>Egy fél Euler-lépéssel becsüljük a csík közepét, és a teljes lépést az ottani meredekséggel tesszük meg. Másodrendű.</p>
+</div>
+<p>A <strong>negyedrendű Runge–Kutta-módszer</strong> (RK4) négy meredekséget átlagol (az elején, kétszer a közepén, a végén), a Simpson-szabály súlyaival ($1 : 2 : 2 : 1$):</p>
+$$\begin{aligned} \mathbf k_3 &amp;= \mathbf F\bigl(t_n + \tfrac h2,\ \mathbf y_n + \tfrac h2\mathbf k_2\bigr),\\ \mathbf k_4 &amp;= \mathbf F(t_n + h,\ \mathbf y_n + h\mathbf k_3),\\ \mathbf y_{n+1} &amp;= \mathbf y_n + \tfrac h6\bigl(\mathbf k_1 + 2\mathbf k_2 + 2\mathbf k_3 + \mathbf k_4\bigr) .\end{aligned}$$
+<p>A hibája $h^4$-nel arányos (ezt itt nem bizonyítjuk). A gyakorlati számolások alapmódszere: a leckék ábráinak megoldásgörbéi is ezzel készülnek. JavaScriptben, ahol $\mathbf y$ tömb (például $[x, v]$):</p>
+<pre><code>const add = (y, k, c) =&gt; y.map((yi, i) =&gt; yi + c * k[i]);   // y + c·k
+
+function euler(F, t, y, h) { return add(y, F(t, y), h); }
+
+function kozepponti(F, t, y, h) {
+  const k1 = F(t, y);
+  const ym = add(y, k1, h / 2);              // fél lépés: becsült középpont
+  return add(y, F(t + h / 2, ym), h);        // teljes lépés a középső meredekséggel
+}
+
+function rk4(F, t, y, h) {
+  const k1 = F(t, y),
+        k2 = F(t + h / 2, add(y, k1, h / 2)),
+        k3 = F(t + h / 2, add(y, k2, h / 2)),
+        k4 = F(t + h, add(y, k3, h));
+  return y.map((yi, i) =&gt; yi + h / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]));
+}
+
+// harmonikus oszcillátor (ω = 1): x' = v, v' = −x
+const F = (t, [x, v]) =&gt; [v, -x];
+let y = [1, 0], h = 2 * Math.PI / 20;
+for (let n = 0; n &lt; 20; n++) y = rk4(F, n * h, y, h);   // egy periódus</code></pre>
+<p>A harmonikus oszcillátoron egy periódus után a fázissíkbeli hiba ($\sqrt{\Delta x^2 + \Delta v^2}$, $\omega = 1$, $x(0) = 1$, $v(0) = 0$):</p>
+<table class="compact">
+<tr><th>lépés/periódus</th><th>Euler</th><th>középponti</th><th>RK4</th></tr>
+<tr><td>$20$</td><td>$1{,}59$</td><td>$0{,}104$</td><td>$5{,}1\cdot 10^{-4}$</td></tr>
+<tr><td>$40$</td><td>$0{,}63$</td><td>$0{,}026$</td><td>$3{,}2\cdot 10^{-5}$</td></tr>
+<tr><td>$80$</td><td>$0{,}28$</td><td>$0{,}0065$</td><td>$2{,}0\cdot 10^{-6}$</td></tr>
+</table>
+<p>A lépésköz felezésekor a hiba kb. $2$-ed, $4$-ed, illetve $16$-od részére csökken. Egy RK4-lépés négy függvényhívás, egy Euler-lépés egy. A $20$ RK4-lépés ($80$ hívás) így is több mint ötszázszor pontosabb, mint $80$ Euler-lépés.</p>
+
+<h3>Stabilitás: lecsengés és rezgés</h3>
+<p>Az $y' = -y/\tau$ egyenletnél egy Euler-lépés $(1 - h/\tau)$-szorosára változtatja $y$-t. Ha $h \gt 2\tau$, ennek abszolút értéke $1$-nél nagyobb: a numerikus megoldás előjelet váltva nő, holott a pontos megoldás lecseng. A módszer <strong>instabil</strong>. Ez nem pontatlanság, hanem minőségi hiba: a lépésköznek kisebbnek kell lennie a rendszer leggyorsabb időskálájánál.</p>
+<p>Rezgésnél ennél is rosszabb a helyzet. A harmonikus oszcillátort ($\dot x = v$, $\dot v = -\omega^2x$) a $z = \omega x + iv$ <a href="../L4/L4-mat-05-komplex-szamok-fazorok.html">komplex változóval</a> írjuk fel: $\dot z = -i\omega z$, és az energia $\tfrac12m\lvert z\rvert^2$-tel arányos. A $\vartheta = \omega h$ jelöléssel egy lépés szorzótényezője és az energia lépésenkénti változása:</p>
+<table class="compact">
+<tr><th>módszer</th><th>szorzó</th><th>$\lvert\text{szorzó}\rvert^2$</th></tr>
+<tr><td>pontos</td><td>$\e^{-i\vartheta}$</td><td>$1$</td></tr>
+<tr><td>Euler</td><td>$1 - i\vartheta$</td><td>$1 + \vartheta^2$</td></tr>
+<tr><td>középponti</td><td>$1 - i\vartheta - \tfrac12\vartheta^2$</td><td>$1 + \tfrac14\vartheta^4$</td></tr>
+<tr><td>RK4</td><td>$\e^{-i\vartheta}$ 4. rendig</td><td>$1 - \tfrac1{72}\vartheta^6 + \dots$</td></tr>
+</table>
+<p>Az Euler-módszer <em>minden</em> lépésközzel növeli az energiát: a rezgés kifelé spirálozik, egy periódus után $(1 + \vartheta^2)^{2\pi/\vartheta} \approx \e^{2\pi\vartheta}$-szeres az energia. A középponti módszer lassan növeli az energiát, az RK4 alig észrevehetően csökkenti (8–9. ábra). Hosszú szimulációnál (bolygópályák, sok periódus) ez a döntő szempont.</p>
+
+<figure class="fig" id="f-numfazis"><figcaption>8. ábra. A harmonikus oszcillátor numerikus megoldása a fázissíkon három perióduson át ($x(0) = 1$, $v(0) = 0$). Szaggatott kör: a pontos pálya. A pontok a lépések. Az $N$ gombsor a periódusonkénti lépésszámot állítja ($\vartheta = \omega h = 2\pi/N$). A pálya az Euler-módszernél kifelé, a középponti módszernél lassabban kifelé spirálozik. Az RK4 nagyon lassan befelé tart, a szimplektikus Euler-pálya enyhén lapult, de zárt görbe.</figcaption></figure>
+<script>
+Fig.make('#f-numfazis', { x: [-2.85, 2.55], y: [-2.7, 2.75], width: 420, share: 'num', alt: 'Harmonikus oszcillátor numerikus pályája a fázissíkon különböző módszerekkel',
+  params: { m: { choices: ['Euler', 'középponti', 'RK4', 'szimplektikus'], value: 0, label: '\\text{módszer}' },
+            N: { choices: ['10', '20', '40', '80'], value: 1, label: 'N' } } }, (f, p) => {
+  const N = [10, 20, 40, 80][p.N], h = 2 * Math.PI / N;
+  const st = [
+    (x, v) => [x + h * v, v - h * x],
+    (x, v) => { const xm = x + h / 2 * v, vm = v - h / 2 * x; return [x + h * vm, v - h * xm]; },
+    (x, v) => { const F = (a, b) => [b, -a]; const k1 = F(x, v), k2 = F(x + h / 2 * k1[0], v + h / 2 * k1[1]), k3 = F(x + h / 2 * k2[0], v + h / 2 * k2[1]), k4 = F(x + h * k3[0], v + h * k3[1]);
+                return [x + h / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]), v + h / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1])]; },
+    (x, v) => { const v2 = v - h * x; return [x + h * v2, v2]; }][p.m];
+  f.axes({ xticks: 1, yticks: 1, grid: true, xrange: [-2.4, 2.25], yrange: [-2.3, 2.2], xlabel: 'x', ylabel: 'v/\\omega', xlabelAt: 'end', ylabelAt: 'end', labelBg: true, xtickLabels: 'bottom', ytickLabels: false });
+  [-2, -1, 0, 1, 2].forEach(v => f.text([-2.4, v], Fig.hu(v, 0), { anchor: 'w', size: 13, offset: 7 }));   // a számok a rajzterületen kívül: a pálya nem fut át rajtuk
+  f.circle([0, 0], 1, { color: 'fg', dash: '5 4', width: 1.4 });
+  let s = [1, 0]; const pts = [s];
+  for (let i = 0; i < 3 * N; i++) { s = st(s[0], s[1]); pts.push(s); }
+  const col = ['red', 'orange', 'blue', 'green'][p.m];
+  f.clip({ rect: [[-2.4, -2.3], 4.65, 4.5] }, () => {
+    f.polyline(pts, { color: col, width: 1.6 });
+    pts.forEach(q => { if (q[0] > -2.4 && q[0] < 2.25 && q[1] > -2.3 && q[1] < 2.2) f.point(q, { color: col, r: 2.2 }); });
+  });
+  const E = s[0] * s[0] + s[1] * s[1];
+  f.text([-2.5, 2.55], 'E/E_0 = ' + (E < 1000 ? Fig.hu(E, E > 10 ? 1 : 4) : Fig.sci(E, 2)), { anchor: 'e', size: 14, bg: true, color: col });
+});
+</script>
+<figure class="fig" id="f-numenergia"><figcaption>9. ábra. Az energia (a kezdeti értékhez viszonyítva) az idő függvényében a négy módszerrel (a vezérlők a 8. ábránál vannak; a kiválasztott módszer vonala vastag). Az Euler-módszer energiája exponenciálisan nő, a középponti módszeré lassan, az RK4-é alig változik. A szimplektikus Euler-módszer energiája ingadozik, de nem sodródik el.</figcaption></figure>
+<script>
+Fig.make('#f-numenergia', { x: [-0.35, 4.55], y: [-0.22, 2.28], width: 560, height: 300, share: 'num', alt: 'Az energia időbeli változása négy numerikus módszerrel' }, (f, p) => {
+  const N = [10, 20, 40, 80][p.N], h = 2 * Math.PI / N;
+  const st = [
+    (x, v) => [x + h * v, v - h * x],
+    (x, v) => { const xm = x + h / 2 * v, vm = v - h / 2 * x; return [x + h * vm, v - h * xm]; },
+    (x, v) => { const F = (a, b) => [b, -a]; const k1 = F(x, v), k2 = F(x + h / 2 * k1[0], v + h / 2 * k1[1]), k3 = F(x + h / 2 * k2[0], v + h / 2 * k2[1]), k4 = F(x + h * k3[0], v + h * k3[1]);
+                return [x + h / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]), v + h / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1])]; },
+    (x, v) => { const v2 = v - h * x; return [x + h * v2, v2]; }];
+  f.axes({ xticks: 1, yticks: [0.5, 1, 1.5, 2], grid: true, xrange: [0, 3.2], yrange: [0, 2.1], xlabel: 't/T', ylabel: 'E/E_0', xlabelAt: 'end', ylabelAt: 'end', ytickFormat: v => Fig.hu(v, 1) });
+  const cols = ['red', 'orange', 'blue', 'green'], names = ['\\text{Euler}', '\\text{középponti}', '\\text{RK4}', '\\text{szimplektikus}'];
+  f.clip({ rect: [[0, 0], 3.05, 2.1] }, () => {
+    for (let k = 0; k < 4; k++) {
+      let s = [1, 0]; const pts = [[0, 1]];
+      for (let i = 1; i <= 3 * N; i++) { s = st[k](s[0], s[1]); const E = s[0] * s[0] + s[1] * s[1]; pts.push([i / N, Math.min(E, 5)]); if (E > 5) break; }
+      f.polyline(pts, { color: cols[k], width: k === p.m ? 3 : 1.4, opacity: k === p.m ? 1 : 0.75 });
+    }
+  });
+  for (let k = 0; k < 4; k++) {
+    const y = 1.95 - 0.3 * k;
+    f.line([3.15, y], [3.35, y], { color: cols[k], width: k === p.m ? 3 : 1.4 });
+    f.text([3.4, y], names[k], { anchor: 'e', size: 13, color: cols[k] });
+  }
+});
+</script>
+
+<div class="box note" data-title="A szimplektikus Euler-módszer">
+<p>Egy apró csere sokat számít: először a sebességet léptessük, és a helyet már az <em>új</em> sebességgel: $v_{n+1} = v_n - h\,\omega^2x_n$, $x_{n+1} = x_n + h\,v_{n+1}$. Ez is elsőrendű, de a lépés mátrixának determinánsa pontosan $1$: a fázissík területét megőrzi, ezért az energia nem sodródik el, csak ingadozik ($\vartheta \lt 2$-ig). Bolygópályák, molekuladinamika hosszú szimulációjához ilyen módszereket használnak.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Perturbációszámítás rendek szerint</h2>
+
+<p>Az <a href="../L4/L4-mat-04-taylor-parcialis-derivalt.html">L4-mat-04</a>-ben kész képleteket fejtettünk sorba, és az elsőrendű korrekciót kerestük. Most a <em>megoldást nem ismerjük</em>: csak egy egyenletet vagy differenciálegyenletet, amely egy kis $\varepsilon$ paramétert tartalmaz. Ilyenkor a megoldást hatványsor alakban keressük,</p>
+$$x = x_0 + \varepsilon x_1 + \varepsilon^2x_2 + \dots,$$
+<p>behelyettesítjük, és az $\varepsilon$ azonos hatványainak együtthatóit egyenlővé tesszük. Minden rend egy egyszerűbb, megoldható egyenletet ad, amelyben az előző rendek már ismertek.</p>
+
+<h3>Egyenletek</h3>
+<div class="box example" data-title="A Wien-egyenlet rendről rendre">
+<p>Az $x = 5(1 - \e^{-x})$ gyöke közel van $5$-höz, mert $\e^{-5}$ kicsi. Legyen $x = 5 - y$. Ekkor $y = 5\e^{-5}\,\e^{y} = \varepsilon\,\e^{y}$, ahol $\varepsilon = 5\e^{-5} = 0{,}03369$. Keressük $y$-t $y = \varepsilon y_1 + \varepsilon^2y_2 + \varepsilon^3y_3 + \dots$ alakban, és fejtsük sorba a jobb oldalt:</p>
+$$\begin{aligned} &amp;\varepsilon y_1 + \varepsilon^2y_2 + \varepsilon^3y_3 + \dots\\ &amp;= \varepsilon\Bigl(1 + \varepsilon y_1 + \varepsilon^2y_2 + \tfrac12\varepsilon^2y_1^2 + \dots\Bigr) .\end{aligned}$$
+<p>Az együtthatók: $\varepsilon^1$: $y_1 = 1$; $\varepsilon^2$: $y_2 = y_1 = 1$; $\varepsilon^3$: $y_3 = y_2 + \tfrac12y_1^2 = \tfrac32$. Így</p>
+$$x = 5 - \varepsilon - \varepsilon^2 - \tfrac32\varepsilon^3 - \dots$$
+<p>Az egymás utáni közelítések: $4{,}96631$; $4{,}96518$; $4{,}965118$, a pontos érték $4{,}965114$. Minden rend kb. $\varepsilon$-szorosára csökkenti a hibát.</p>
+</div>
+
+<div class="box method" data-title="Perturbációszámítás lépésről lépésre">
+<ol>
+  <li><strong>Dimenziótlaníts</strong> (<a href="../L4/L4-meres-01-dimenzioanalizis-becsles.html">L4-meres-01</a>), és keresd meg a kis paramétert: két hossz, két idő, két erő aránya.</li>
+  <li><strong>Nulladrend:</strong> $\varepsilon = 0$; ennek megoldása $x_0$.</li>
+  <li><strong>Magasabb rendek:</strong> helyettesítsd be a sort, fejtsd sorba a függvényeket $\varepsilon$ szerint, és gyűjtsd az azonos hatványokat. Az $\varepsilon^k$ együtthatója $x_k$-ra ad egyenletet, mindig ugyanazzal a „nulladrendű operátorral”.</li>
+  <li><strong>Ellenőrizz:</strong> a korrekció előjele ésszerű-e, és a következő tag tényleg kicsi-e. Ha egy együttható nagy, a sor gyengén konvergál.</li>
+</ol>
+</div>
+
+<div class="box warn" data-title="Mikor nem működik a naiv perturbáció?">
+<ul>
+  <li><strong>Szinguláris eset:</strong> ha $\varepsilon$ a legmagasabb hatványt vagy a legmagasabb deriváltat szorozza, $\varepsilon = 0$-nál megváltozik a feladat jellege. Az $\varepsilon x^2 + x - 1 = 0$ egyenletnek két gyöke van, de a nulladrendű $x - 1 = 0$-nak csak egy. Az „elveszett” gyök $x \approx -1/\varepsilon$, nagy, ezért sorfejtéssel nem kapható meg.</li>
+  <li><strong>Rezgések:</strong> ha a perturbáció a frekvenciát is eltolja, a naiv sor idővel növekvő tagokat kap ($t\sin\omega t$), és nagy időkre használhatatlan. Erre a frekvenciát is sorba kell fejteni; ez a <a href="../L5/L5-rezg-02-nemlinearis-parametrikus-onrezges.html">nemlineáris rezgésekről szóló L5-lecke</a> témája.</li>
+</ul>
+</div>
+
+<h3>Differenciálegyenletek</h3>
+<div class="box example" data-title="Feldobás gyenge közegellenállással">
+<p>A $v_0$ sebességgel függőlegesen feldobott testre a $-kv$ (lineáris) közegellenállás hat. Milyen magasra jut? Legyen $\gamma = k/m$. Az egyenlet $\ddot y = -g - \gamma\dot y$, a kezdeti feltételek $y(0) = 0$, $\dot y(0) = v_0$. A pontos megoldás <a href="../L4/L4-mech-03-kozegellenallas-raketa.html">ismert</a>, de rendek szerint gyorsabban célba érünk.</p>
+<p>Keressük a megoldást $y = y_0 + \gamma y_1 + \dots$ alakban. A kezdeti feltételeket a nulladik rend viszi, a többi rendben $y_k(0) = \dot y_k(0) = 0$:</p>
+$$\begin{aligned} \gamma^0:\quad \ddot y_0 &amp;= -g,\\ y_0 &amp;= v_0t - \tfrac12gt^2;\\ \gamma^1:\quad \ddot y_1 &amp;= -\dot y_0 = -v_0 + gt,\\ y_1 &amp;= -\tfrac12v_0t^2 + \tfrac16gt^3 .\end{aligned}$$
+<p>A tetőpontban $\dot y = 0$. Az első rendben azonban nem kell a tetőpont idejének korrekciója: mivel $\dot y_0(t_0) = 0$ a $t_0 = v_0/g$ pillanatban, az időeltolódás csak második rendben változtat a magasságon. Így</p>
+$$\begin{aligned} H &amp;\approx y_0(t_0) + \gamma y_1(t_0) = \frac{v_0^2}{2g} - \gamma\frac{v_0^3}{3g^2}\\ &amp;= \frac{v_0^2}{2g}\left(1 - \frac23u\right), \qquad u = \frac{\gamma v_0}{g} .\end{aligned}$$
+<p>A kis paraméter $u = \gamma v_0/g$: a kezdeti közegellenállási erő és a nehézségi erő aránya. A pontos eredmény $H = \frac{v_0^2}{2g}\cdot\frac{2[u - \ln(1 + u)]}{u^2}$, ennek sora $1 - \tfrac23u + \tfrac12u^2 - \dots$, egyezik a perturbatív eredménnyel. $u = 0{,}1$-nél az első rend $0{,}933$-at, a pontos $0{,}938$-at ad: a hiba éppen a következő, $\tfrac12u^2$ tag (10. ábra).</p>
+</div>
+
+<figure class="fig" id="f-perturb"><figcaption>10. ábra. A gyenge, lineáris közegellenállással feldobott test emelkedési magassága a közegellenállás nélküli $H_0 = v_0^2/(2g)$ értékhez viszonyítva, az $u = kv_0/(mg)$ paraméter függvényében. Kék: pontos; narancs: első rend; zöld: második rend. A függőleges tengely $0{,}6$-nál kezdődik.</figcaption></figure>
+<script>
+Fig.make('#f-perturb', { x: [-0.13, 1.17], y: [0.53, 1.06], width: 520, height: 300, alt: 'Emelkedési magasság közegellenállással: pontos érték és perturbatív közelítések' }, f => {
+  f.axes({ origin: [0, 0.6], zeroTick: 'y', xticks: 0.2, yticks: [0.6, 0.7, 0.8, 0.9, 1.0], ytickFormat: v => Fig.hu(v, 1), xrange: [0, 1.08], yrange: [0.6, 1.03], xlabel: 'u', ylabel: 'H/H_0', xlabelAt: 'end', ylabelAt: 'end' });
+  const ex = u => (u < 1e-4 ? 1 - 2 * u / 3 : 2 * (u - Math.log(1 + u)) / (u * u));
+  f.plot(u => 1 - 2 * u / 3, { domain: [0, 0.6], color: 'orange', width: 2, dash: '7 5' });
+  f.plot(u => 1 - 2 * u / 3 + u * u / 2, { domain: [0, 1], color: 'green', width: 2, dash: '3 4' });
+  f.plot(ex, { domain: [0, 1], color: 'blue', width: 2.6 });
+  f.text([1.0, ex(1)], '\\text{pontos}', { anchor: 'ne', color: 'blue', size: 14 });
+  f.text([0.5, 1 - 1 / 3], '1 - \\tfrac23u', { anchor: 'sw', color: 'orange', size: 14 });
+  f.text([0.95, 0.835], '1 - \\tfrac23u + \\tfrac12u^2', { anchor: 'n', color: 'green', size: 14, bg: true });
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Mátrix:</strong> $(\mathbf A\mathbf x)_i = \sum_j a_{ij}x_j$; a 2×2-es mátrix oszlopai az egységvektorok képei. Lineáris rendszer: $\mathbf K\mathbf x = \mathbf F$.</li>
+  <li><strong>Determináns:</strong> $ad - bc$ (területarány); 3×3-ban kifejtés az első sor szerint. $\det\mathbf A \ne 0$: egyetlen megoldás; $\det\mathbf A = 0$: nincs vagy végtelen sok, és $\mathbf A\mathbf x = \mathbf 0$-nak van nemnulla megoldása.</li>
+  <li><strong>Sajátérték:</strong> $\mathbf A\mathbf v = \lambda\mathbf v$, $\det(\mathbf A - \lambda\mathbf I) = 0$; 2×2-ben $\lambda^2 - \operatorname{tr}\mathbf A\,\lambda + \det\mathbf A = 0$. Szimmetrikus mátrix: valós sajátértékek, merőleges sajátvektorok.</li>
+  <li><strong>Normálmódusok:</strong> $\mathbf M\ddot{\mathbf x} = -\mathbf K\mathbf x$, $\det(\mathbf K - \omega^2\mathbf M) = 0$; a normálkoordináták szétcsatolódnak; a csatolt ágak nem keresztezik egymást.</li>
+  <li><strong>Stabilitás:</strong> $\dot{\boldsymbol\delta} = \mathbf J\boldsymbol\delta$; stabil, ha minden $\operatorname{Re}\lambda \lt 0$. 2×2: $\det\mathbf J \lt 0$ nyeregpont; $\det\mathbf J \gt 0$, $\operatorname{tr}\mathbf J \lt 0$ stabil. Konzervatív rendszer: a Hesse-mátrix negatív sajátértéke labilis irány, $\kappa^2 = -\lambda/m$.</li>
+  <li><strong>Transzcendens egyenlet:</strong> vázlat, közrefogás, pontosítás. Felezés: lépésenként $1$ bit. Iteráció: konvergál, ha $\lvert g'(x^*)\rvert \lt 1$, és relaxációval javítható. Newton: $x - f/f'$, négyzetes konvergencia.</li>
+  <li><strong>Integrálás:</strong> $T - I \approx \tfrac{h^2}{12}[f'(b) - f'(a)]$, $M - I \approx -\tfrac{h^2}{24}[\dots]$; Simpson és Richardson: $h^4$.</li>
+  <li><strong>Differenciálegyenletek:</strong> Euler 1., középponti 2., RK4 4. rendű. Euler: $h \lt 2\tau$ kell a lecsengéshez, rezgésnél az energia lépésenként $(1 + \omega^2h^2)$-szeresére nő.</li>
+  <li><strong>Perturbáció:</strong> $x = x_0 + \varepsilon x_1 + \dots$; rendenként egyszerű egyenletek. Szinguláris esetben és rezgéseknél óvatosan.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Rugós lánc két fal között">
+  <p>Két test egy egyenes mentén mozoghat; a bal oldali falhoz egy $D_1 = 200\unit{N/m}$-es rugó, egymáshoz egy $D_2 = 100\unit{N/m}$-es, a jobb oldali falhoz egy $D_3 = 300\unit{N/m}$-es rugó köti őket. Kezdetben minden rugó feszítetlen. A jobb oldali testet $F = 12\unit{N}$ erővel jobbra húzzuk. a) Mekkora a merevségi mátrix determinánsa? b) Mennyit mozdul el a két test? c) Mi történik, ha a két fali rugót eltávolítjuk ($D_1 = D_3 = 0$)?</p>
+  <div class="check" data-answer="110000" data-tol="1%" data-unit="\mathrm{N^2/m^2}" data-label="a)\ \det\mathbf K ="></div>
+  <div class="check" data-answer="10.91" data-tol="1%" data-unit="\mathrm{mm}" data-label="b)\ x_1 ="></div>
+  <div class="check" data-answer="32.73" data-tol="1%" data-unit="\mathrm{mm}" data-label="b)\ x_2 ="></div>
+  <ul class="mc">
+    <li data-why="A determináns nulla lesz, ezért nincs egyértelmű megoldás; de itt egyáltalán nincs, mert a külső erők eredője nem nulla.">Mindkét test kétszer annyit mozdul el.</li>
+    <li data-correct>$\det\mathbf K = 0$, és nincs egyensúly: a rendszer gyorsulni kezd.</li>
+    <li data-why="Végtelen sok egyensúly csak akkor volna, ha a két testre ható külső erők összege nulla.">$\det\mathbf K = 0$, és végtelen sok egyensúlyi helyzet van.</li>
+  </ul>
+  <details class="hint"><p>Az első testre: $-D_1x_1 + D_2(x_2 - x_1) = 0$. A másodikra: $-D_2(x_2 - x_1) - D_3x_2 + F = 0$.</p></details>
+  <details class="solution"><p>Rendezve:</p>
+  $$\begin{pmatrix} D_1 + D_2 &amp; -D_2\\ -D_2 &amp; D_2 + D_3 \end{pmatrix}\begin{pmatrix} x_1\\ x_2\end{pmatrix} = \begin{pmatrix} 0\\ F\end{pmatrix},$$
+  $$\mathbf K = \begin{pmatrix} 300 &amp; -100\\ -100 &amp; 400\end{pmatrix}\unit{N/m} .$$
+  <p>a) $\det\mathbf K = 300\cdot 400 - 100^2 = 110\,000\unit{N^2/m^2}$.</p>
+  <p>b) A Cramer-szabállyal $x_1 = \dfrac{D_2F}{\det\mathbf K} = \dfrac{1200}{110\,000}\unit{m} = 10{,}9\unit{mm}$ és $x_2 = \dfrac{(D_1 + D_2)F}{\det\mathbf K} = \dfrac{3600}{110\,000}\unit{m} = 32{,}7\unit{mm}$. Ellenőrzés: a bal rugó $D_1x_1 = 2{,}18\unit{N}$-nal húz balra, a középső $D_2(x_2 - x_1) = 2{,}18\unit{N}$-nal jobbra, az első test egyensúlyban van; a jobb oldali falra $D_3x_2 = 9{,}82\unit{N}$ jut, összesen $12\unit{N}$.</p>
+  <p>c) Ekkor $\mathbf K = \begin{pmatrix} D_2 &amp; -D_2\\ -D_2 &amp; D_2\end{pmatrix}$, $\det\mathbf K = 0$. A két egyenlet összege $0 = F$ lenne, ami ellentmondás: nincs egyensúly, a két test együtt gyorsul. Ha a két testre ellentétes, egyenlő erő hatna, a rendszer bárhová eltolható volna (végtelen sok megoldás).</p>
+  <p><strong>Mire figyeljünk?</strong> A szinguláris merevségi mátrix mindig egy „ingyenes” mozgást jelez (eltolás, forgatás), amelyhez nem kell erő. A rezgéseknél ez az $\omega = 0$ módus.</p></details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="2" data-title="Nyeregpont ferde tengelyekkel">
+  <p>Egy $m = 0{,}5\unit{kg}$ tömegű test vízszintes síkban mozoghat. Egy egyensúlyi helyzet közelében a potenciális energiája</p>
+  $$U(x, y) = \frac D2\bigl(x^2 + 4xy + y^2\bigr),$$
+  <p>ahol $D = 2\unit{N/m}$. Az $x$ és az $y$ irányban külön-külön a potenciál minimuma van. a) Mekkora a rezgés körfrekvenciája a stabil irányban? b) Mekkora a $\kappa$ távolodási ütem a labilis irányban? c) Melyik irányban távolodik a test?</p>
+  <div class="check" data-answer="3.464" data-tol="1%" data-unit="\mathrm{1/s}" data-label="a)\ \omega ="></div>
+  <div class="check" data-answer="2" data-tol="1%" data-unit="\mathrm{1/s}" data-label="b)\ \kappa ="></div>
+  <ul class="mc">
+    <li data-why="Az x tengely mentén U = Dx²/2, ott a potenciál nő.">Az $x$ tengely mentén.</li>
+    <li data-why="Az y = x egyenes mentén U = 3Dx², ez a stabil irány.">Az $y = x$ egyenes mentén.</li>
+    <li data-correct>Az $y = -x$ egyenes mentén.</li>
+  </ul>
+  <details class="hint"><p>A Hesse-mátrix $\mathbf H = D\begin{pmatrix} 1 &amp; 2\\ 2 &amp; 1\end{pmatrix}$. Keresd meg a sajátértékeit és a sajátvektorait!</p></details>
+  <details class="solution"><p>A második deriváltak: $\partial^2U/\partial x^2 = D$, $\partial^2U/\partial y^2 = D$, $\partial^2U/\partial x\partial y = 2D$. A sajátérték-egyenlet $(D - \lambda)^2 - 4D^2 = 0$, így $\lambda = 3D = 6\unit{N/m}$ és $\lambda = -D = -2\unit{N/m}$.</p>
+  <p>a) A $\lambda = 3D$ sajátvektora $(1;\, 1)$: az $y = x$ irányban rezgés van, $\omega = \sqrt{3D/m} = \sqrt{12}\unit{1/s} = 3{,}46\unit{1/s}$.</p>
+  <p>b), c) A $\lambda = -D$ sajátvektora $(1;\, -1)$: az $y = -x$ irányban $U = -Dx^2$ csökken, a test exponenciálisan távolodik, $\kappa = \sqrt{D/m} = 2\unit{1/s}$.</p>
+  <p><strong>Mire figyeljünk?</strong> A koordinátatengelyek mentén nézve mindkét irány stabilnak látszik (a főátló pozitív), de a vegyes tag nagyobb a főátlóbeli tagoknál ($\det\mathbf H = -3D^2 \lt 0$): nyeregpont. A stabilitáshoz a Hesse-mátrix minden sajátértékének pozitívnak kell lennie.</p></details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-tag="KöMaL P. 5626" data-title="Motoros a körpályán">
+  <p>Egy motoros álló helyzetből indulva egy körpályán halad, és a sebessége egyenletesen nő. Mekkora szöggel fordul el a pálya mentén, mire a gyorsulása először merőleges lesz a kezdeti gyorsulására?</p>
+  <div class="check" data-answer="37.43" data-tol="0.5%" data-unit="^\circ" data-label="\alpha ="></div>
+  <details class="hint"><p>Kezdetben csak érintő irányú gyorsulás van. Ha $\alpha$ szöggel fordult el, a gyorsulás iránya a kezdeti érintőhöz képest mennyivel fordult? Írd fel $a_\text{n}/a_\text{t}$-t $\alpha$-val. Iteráláshoz rendezd át úgy az egyenletet, hogy a jobb oldal deriváltja kicsi legyen!</p></details>
+  <details class="solution"><p>A pálya $\alpha$ szögű pontjában az érintő $\alpha$ szöggel fordult el a kezdeti érintőhöz (a kezdeti gyorsuláshoz) képest. Az $a_\text{t}$ érintő irányú és az $a_\text{n}$ normális gyorsulás eredője akkor merőleges a kezdeti irányra, ha az eredő és az érintő szöge $90^\circ - \alpha$, azaz $a_\text{n}/a_\text{t} = \operatorname{ctg}\alpha$. Állandó $a_\text{t}$-vel nyugalomból $v^2 = 2a_\text{t}R\alpha$, így $a_\text{n} = v^2/R = 2a_\text{t}\alpha$. Az egyenlet:</p>
+  $$\operatorname{ctg}\alpha = 2\alpha .$$
+  <p><strong>Vázlat:</strong> a bal oldal $0$-nál végtelen és $\pi/2$-nél $0$, a jobb oldal nő: egy gyök van a $(0;\, \pi/2)$ intervallumban. $\alpha = 0{,}6$-nál $\operatorname{ctg}0{,}6 = 1{,}46 \gt 1{,}2$, $\alpha = 0{,}7$-nél $1{,}19 \lt 1{,}4$, tehát $0{,}6 \lt \alpha \lt 0{,}7$.</p>
+  <p><strong>Iteráció.</strong> A kézenfekvő $\alpha_{n+1} = \tfrac12\operatorname{ctg}\alpha_n$ nem konvergál: $g'(\alpha) = -1/(2\sin^2\alpha) \approx -1{,}35$ a gyökben. Kétféleképpen javíthatunk:</p>
+  <ul>
+    <li>inverz: $\alpha_{n+1} = \operatorname{arcctg}(2\alpha_n) = \operatorname{arctg}\dfrac{1}{2\alpha_n}$, a deriváltja $-2/(1 + 4\alpha^2) \approx -0{,}74$, lassan konvergál;</li>
+    <li>relaxáció $w = \tfrac12$-del: $\alpha_{n+1} = \tfrac12\bigl(\alpha_n + \tfrac12\operatorname{ctg}\alpha_n\bigr)$, deriváltja $(1 - 1{,}35)/2 \approx -0{,}18$. $\alpha_0 = 1$-ből: $0{,}6605$; $0{,}6520$; $0{,}6535$; $0{,}6532$; $0{,}6533$.</li>
+  </ul>
+  <p>Az eredmény $\alpha = 0{,}6533\unit{rad} = 37{,}4^\circ$.</p>
+  <p><strong>Mire figyeljünk?</strong> A legjobb súly $w = 1/(1 - g') = 1/2{,}35 \approx 0{,}43$ volna. A $w = \tfrac12$ elég közel van hozzá, és fejben is könnyű.</p></details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Trapézszabály és Richardson-javítás">
+  <p>Az $I = \int_0^1\e^{-x^2}\,\dd x$ integrált a trapézszabállyal közelítjük. $n = 10$ csíkkal $T_{10} = 0{,}7462108$, $n = 20$ csíkkal $T_{20} = 0{,}7466708$ adódik. a) Becsüld meg ebből a két számból $I$-t a lehető legpontosabban! b) Legalább hány csík kell ahhoz, hogy a trapézszabály hibája $10^{-6}$ alatt maradjon?</p>
+  <div class="check" data-answer="0.7468242" data-tol="0.000002" data-label="a)\ I \approx"></div>
+  <div class="check" data-answer="248" data-tol="1%" data-label="b)\ n ="></div>
+  <details class="hint"><p>A hiba $h^2$-tel arányos, ezért $T_{10} - I \approx 4(T_{20} - I)$. A b) részhez használd a $T - I \approx \tfrac{h^2}{12}[f'(1) - f'(0)]$ képletet!</p></details>
+  <details class="solution"><p>a) $T_{10} - I \approx 4(T_{20} - I)$, ebből $T_{20} - I \approx (T_{10} - T_{20})/3 = -0{,}00046/3 = -1{,}53\cdot 10^{-4}$, tehát $I \approx T_{20} + 1{,}53\cdot 10^{-4}$:</p>
+  $$I \approx \frac{4T_{20} - T_{10}}{3} = 0{,}7468241 .$$
+  <p>(A pontos érték $0{,}74682413$: a Richardson-javítás hibája $5\cdot 10^{-8}$, háromezerszer kisebb, mint $T_{20}$-é.)</p>
+  <p>b) $f'(x) = -2x\e^{-x^2}$, $f'(1) - f'(0) = -2/\e$. A hiba nagysága $\dfrac{h^2}{12}\cdot\dfrac2\e = \dfrac{h^2}{6\e} \lt 10^{-6}$, ha $h \lt \sqrt{6\e\cdot 10^{-6}} = 4{,}04\cdot 10^{-3}$, azaz $n = 1/h \ge 248$. (A képlet a $T_{10}$, $T_{20}$ hibáját is jól adja: $-6{,}13\cdot 10^{-4}$, illetve $-1{,}53\cdot 10^{-4}$.)</p>
+  <p><strong>Mire figyeljünk?</strong> Ha a $\lvert f''\rvert \le 2$ felső korláttal becsülnénk, $n \ge 409$ jönne ki: ez biztos, de pazarló. Gyakorlatban a Richardson-javítás (vagy a Simpson-szabály) sokkal olcsóbb, mint a csíkok sokszorozása.</p></details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="3" data-tag="KöMaL P. 3303 nyomán" data-title="Fonálon lógó rúd">
+  <p>Egy $m$ tömegű, $\ell$ hosszúságú homogén rúd a felső végénél fogva egy $\ell$ hosszú fonálon lóg. A rendszer egy függőleges síkban kis lengéseket végez. Jelölje $\alpha$ a fonál, $\varphi$ a rúd szögét a függőlegestől (azonos körüljárással). a) Mekkora a két normálmódus körfrekvenciája $\sqrt{g/\ell}$ egységben? b) A lassabb módusban mekkora a $\varphi/\alpha$ arány? c) (Az eredeti feladat kérdése, minőségileg.) A rúd felső végét kis vízszintes ütés éri. Milyen mozgást végez a rúd $P$ alsó vége?</p>
+  <div class="check" data-answer="0.8007" data-tol="1%" data-label="a)\ \omega_1\big/\sqrt{g/\ell} ="></div>
+  <div class="check" data-answer="3.059" data-tol="1%" data-label="a)\ \omega_2\big/\sqrt{g/\ell} ="></div>
+  <div class="check" data-answer="1.120" data-tol="1%" data-label="b)\ \varphi/\alpha ="></div>
+  <ul class="mc">
+    <li data-correct>Két, nem egész arányú frekvenciájú harmonikus rezgés összege; a mozgás nem periodikus.</li>
+    <li data-why="Az ütés általában mindkét módust gerjeszti, nem csak a lassút: a mozgás a két módus összege.">Harmonikus rezgés $\omega_1$ körfrekvenciával.</li>
+    <li data-why="A P pont mindkét módusban mozog (ott α + φ ≠ 0), és két különböző frekvenciájú rezgés nem olthatja ki egymást minden pillanatban.">A $P$ pont nyugalomban marad, csak a rúd felső része mozog.</li>
+  </ul>
+  <details class="hint"><p>A fonálerő kis kitérésnél $mg$. Írd fel a tömegközéppont ($x = \ell\alpha + \tfrac\ell2\varphi$) vízszintes mozgásegyenletét és a rúd forgását a tömegközéppont körül ($\Theta_S = m\ell^2/12$)!</p></details>
+  <details class="solution"><p>A fonálerő vízszintes összetevője $-mg\alpha$, így $m\ddot x = -mg\alpha$, ahol $x = \ell\alpha + \tfrac\ell2\varphi$. A fonálerő a rúd felső végén, a tömegközépponttól $\tfrac\ell2$-re támad; a forgatónyomatéka a tömegközéppontra (kis szögeknél) $\tfrac12mg\ell(\alpha - \varphi)$:</p>
+  $$\frac{m\ell^2}{12}\ddot\varphi = \frac{mg\ell}{2}(\alpha - \varphi) \ \Rightarrow\ \ddot\varphi = 6\omega_0^2(\alpha - \varphi),$$
+  <p>ahol $\omega_0^2 = g/\ell$. A haladó mozgás egyenletéből $\ell\ddot\alpha + \tfrac\ell2\ddot\varphi = -g\alpha$, és $\ddot\varphi$-t behelyettesítve $\ddot\alpha = \omega_0^2(-4\alpha + 3\varphi)$. Mátrixalakban:</p>
+  $$\begin{pmatrix}\ddot\alpha\\ \ddot\varphi\end{pmatrix} = -\omega_0^2\begin{pmatrix} 4 &amp; -3\\ -6 &amp; 6\end{pmatrix}\begin{pmatrix}\alpha\\ \varphi\end{pmatrix} .$$
+  <p>a) A mátrix nem szimmetrikus (a koordináták nem egyforma „tömegűek”), de a módszer ugyanaz: $u = \omega^2/\omega_0^2$-re $(4 - u)(6 - u) - 18 = u^2 - 10u + 6 = 0$, így $u = 5 \mp \sqrt{19}$:</p>
+  $$\omega_1 = 0{,}801\sqrt{g/\ell}, \qquad \omega_2 = 3{,}059\sqrt{g/\ell} .$$
+  <p>b) Az első sorból $\varphi/\alpha = (4 - u)/3$. A lassú módusban $u = 0{,}641$, $\varphi/\alpha = 1{,}12$: a fonál és a rúd egy irányba hajlik, a rúd kicsit jobban. A gyors módusban $\varphi/\alpha = -1{,}79$: ellentétes irányba.</p>
+  <p>c) Az ütés után a mozgás a két módus összege. A rúd $P$ alsó végének vízszintes kitérése $x_P = \ell(\alpha + \varphi)$, ezért ez is két módus összege: $x_P(t) = A_1\sin\omega_1t + A_2\sin\omega_2t$; az amplitúdókat a kezdősebességek ($\dot\alpha(0)$, $\dot\varphi(0)$) sajátvektorok szerinti felbontása adja. Az ütés mindkét módust gerjeszti, ezért az alsó pont mozgása nem periodikus: két, nem egész arányú frekvencia keveréke.</p>
+  <p><strong>Ellenőrzés.</strong> A sajátértékek összege $10 = 4 + 6$, a nyom. Ha a fonál és a rúd mereven együtt mozogna ($\alpha = \varphi$), fizikai inga volna, a tömegközéppont a felfüggesztéstől $\tfrac32\ell$-re: $\omega^2 = \dfrac{mg\cdot\frac32\ell}{\frac1{12}m\ell^2 + \frac94m\ell^2} = \dfrac9{14}\,\dfrac g\ell = 0{,}643\,\dfrac g\ell$. Ez szinte pontosan a lassú módus $0{,}641$-e, mert abban $\varphi/\alpha = 1{,}12 \approx 1$.</p></details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="3" data-tag="IPhO 2016 T2 nyomán" data-title="Negatív ellenállás: stabil vagy instabil?">
+  <p>Egy nemlineáris $X$ elem (tirisztor) áram–feszültség karakterisztikájának középső ága $I = I_0 - U/R_\text{b}$, ahol $I_0 = 6{,}00\unit{A}$, $R_\text{b} = 2{,}00\unit{\Omega}$. Ezen az ágon a feszültség növelésével az áram csökken: az elem differenciális ellenállása negatív. a) Az elemet sorba kötjük egy $R = 3{,}00\unit{\Omega}$-os ellenállással, egy $L = 1{,}00\unit{\mu H}$-s tekerccsel és egy $\mathcal E = 15{,}0\unit{V}$-os ideális teleppel. Mekkora a stacionárius áram, ha a munkapont a középső ágon van? b) Stabil-e ez az állapot? Mekkora az eltérés lecsengésének vagy növekedésének időállandója? c) Most a tekercs helyett egy $C = 1{,}00\unit{\mu F}$-os kondenzátort kötünk <em>párhuzamosan</em> az elemmel (az $R$ és a telep sorban marad). Az állapot ugyanaz. Mekkora most a kis eltérés növekedési üteme?</p>
+  <div class="check" data-answer="3" data-tol="1%" data-unit="\mathrm{A}" data-label="a)\ I ="></div>
+  <div class="check" data-answer="0.000001" data-tol="1%" data-unit="\mathrm{s}" data-label="b)\ \tau ="></div>
+  <div class="check" data-answer="166700" data-tol="1%" data-unit="\mathrm{1/s}" data-label="c)\ \kappa ="></div>
+  <ul class="mc">
+    <li data-correct>A tekercses kör stacionárius állapota stabil, a kondenzátorosé instabil.</li>
+    <li data-why="A két kör egyensúlyi állapota ugyanaz, de a linearizált egyenlet együtthatója a kapcsolástól függ: sorosan az ellenállások, párhuzamosan a vezetések adódnak össze.">Mindkettő instabil, mert az elem ellenállása negatív.</li>
+    <li data-why="A soros körben −2 Ω + 3 Ω = +1 Ω: a pozitív eredő ellenállás csillapít.">A tekercses kör instabil, a kondenzátoros stabil.</li>
+  </ul>
+  <details class="hint"><p>a) Kirchhoff huroktörvénye stacionárius állapotban: $\mathcal E = RI + U$. b) $L\,\dd I/\dd t = \mathcal E - RI - U(I)$; linearizálj a munkapont körül. c) A kondenzátor töltőárama $C\,\dd U/\dd t = (\mathcal E - U)/R - I_X(U)$.</p></details>
+  <details class="solution"><p>a) A középső ágon $U = R_\text{b}(I_0 - I)$, ezt a huroktörvénybe írva $\mathcal E = RI + R_\text{b}I_0 - R_\text{b}I$, ebből</p>
+  $$I = \frac{\mathcal E - R_\text{b}I_0}{R - R_\text{b}} = \frac{15 - 12}{1}\unit{A} = 3{,}00\unit{A},$$
+  <p>és $U = 6{,}00\unit{V}$.</p>
+  <p>b) Áram változásakor $L\,\dd I/\dd t = \mathcal E - R_\text{b}I_0 - (R - R_\text{b})I$. Az $I = 3\unit{A} + \delta$ eltérésre</p>
+  $$L\dot\delta = -(R - R_\text{b})\,\delta, \qquad \delta \sim \e^{-t/\tau},$$
+  $$\tau = \frac{L}{R - R_\text{b}} = 1{,}00\unit{\mu s} .$$
+  <p>Az eredő ellenállás $R - R_\text{b} = +1\unit{\Omega} \gt 0$: stabil.</p>
+  <p>c) A telepből jövő $(\mathcal E - U)/R$ áram az elemen és a kondenzátoron oszlik meg: $C\dot U = (\mathcal E - U)/R - I_0 + U/R_\text{b}$. Stacionárius állapotban ugyanaz az $U = 6\unit{V}$, $I = 3\unit{A}$ jön ki. Az $U = 6\unit{V} + \delta$ eltérésre</p>
+  $$C\dot\delta = \left(\frac1{R_\text{b}} - \frac1R\right)\delta = \frac{\delta}{6\unit{\Omega}},$$
+  $$\kappa = \frac{1}{6\unit{\Omega}\cdot C} = 1{,}67\cdot 10^5\unit{1/s} .$$
+  <p>Az eredő vezetés negatív: az eltérés exponenciálisan nő, a kör nem marad a középső ágon. (Az eredeti feladatban ezért kezd ez a kör a két szélső ág között ugrálva rezegni: ez a rádióadó.)</p>
+  <p><strong>Mire figyeljünk?</strong> Ugyanaz a munkapont, ugyanaz a negatív differenciális ellenállás, mégis ellentétes a stabilitás. A linearizált egyenletben sorba kötésnél az ellenállások ($-2 + 3 \gt 0$), párhuzamos kötésnél a vezetések ($-\tfrac12 + \tfrac13 \lt 0$) adódnak össze. A stabilitás a teljes rendszer tulajdonsága, nem egy elemé.</p></details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="3" data-tag="IPhO 2015 T1 nyomán" data-title="A napelem legjobb tiltott sávja">
+  <p>Egy egyszerű napelemmodellben a Nap $T_\text{N} = 5760\unit{K}$ hőmérsékletű hősugárzásának (feketetest-sugárzásának) minden olyan fotonja, amelynek energiája nagyobb az $E_\text{g}$ tiltottsáv-szélességnél, pontosan $E_\text{g}$ hasznos energiát ad le. (A félvezető <a href="../L3/L3-elek-10-felvezetok.html">tiltott sávja</a> az az energia, amely egy elektron vezetési sávba gerjesztéséhez kell.) A hatásfok az $x = E_\text{g}/(k_\text{B}T_\text{N})$ változóval</p>
+  $$\eta(x) = \frac{x}{6}\,\bigl(x^2 + 2x + 2\bigr)\,\e^{-x} .$$
+  <p>(A képletet készen vesszük: a sugárzás spektrumából a Wien-féle közelítéssel kapható, lásd <a href="../L5/L5-hotan-03-hosugarzas-planck.html">L5-hotan-03</a>.)</p>
+  <p>a) Mutasd meg, hogy a hatásfok maximumát egy harmadfokú egyenlet adja, és intervallumfelezéssel határozd meg az $x_0$ gyököt két tizedesjegyre! b) Mekkora a legnagyobb hatásfok? c) Mekkora tiltottsáv-szélesség (eV-ban) adja ezt? ($k_\text{B} = 1{,}381\cdot 10^{-23}\unit{J/K}$, $e = 1{,}602\cdot 10^{-19}\unit{C}$.)</p>
+  <div class="check" data-answer="2.27" data-tol="0.5%" data-label="a)\ x_0 ="></div>
+  <div class="check" data-answer="0.457" data-tol="0.5%" data-label="b)\ \eta_\text{max} ="></div>
+  <div class="check" data-answer="1.127" data-tol="1%" data-unit="\mathrm{eV}" data-label="c)\ E_\text{g} ="></div>
+  <details class="hint"><p>$\eta' = \tfrac16\bigl[(3x^2 + 4x + 2) - (x^3 + 2x^2 + 2x)\bigr]\e^{-x}$. A $p(x) = x^3 - x^2 - 2x - 2$ polinom előjele $x = 2$-nél és $x = 3$-nál?</p></details>
+  <details class="solution"><p>a) A szorzat deriválási szabályával $\eta'(x) = -\tfrac16\bigl(x^3 - x^2 - 2x - 2\bigr)\e^{-x}$, ez $p(x) = x^3 - x^2 - 2x - 2 = 0$-nál nulla. $p(2) = -2$, $p(3) = 10$: a gyök $2$ és $3$ között van. Felezés:</p>
+  <table class="compact">
+  <tr><th>$x$</th><th>$p(x)$</th><th>új intervallum</th></tr>
+  <tr><td>$2{,}5$</td><td>$+2{,}375$</td><td>$[2;\, 2{,}5]$</td></tr>
+  <tr><td>$2{,}25$</td><td>$-0{,}172$</td><td>$[2{,}25;\, 2{,}5]$</td></tr>
+  <tr><td>$2{,}375$</td><td>$+1{,}006$</td><td>$[2{,}25;\, 2{,}375]$</td></tr>
+  <tr><td>$2{,}3125$</td><td>$+0{,}394$</td><td>$[2{,}25;\, 2{,}3125]$</td></tr>
+  <tr><td>$2{,}28125$</td><td>$+0{,}105$</td><td>$[2{,}25;\, 2{,}281]$</td></tr>
+  <tr><td>$2{,}2656$</td><td>$-0{,}035$</td><td>$[2{,}266;\, 2{,}281]$</td></tr>
+  </table>
+  <p>Még egy-két lépéssel $x_0 = 2{,}27$ (pontosabban $2{,}2695$). Gyorsabb a Newton-módszer: $p' = 3x^2 - 2x - 2$, és $x = 2{,}25$-ből egyetlen lépés $2{,}2698$-at ad (a pontos gyök $2{,}2695$).</p>
+  <p>b) $\eta(2{,}27) = \tfrac{2{,}27}{6}\cdot 11{,}69\cdot\e^{-2{,}27} = 0{,}457$. A maximum lapos: a gyök kis hibája alig számít ($\eta(2{,}25) = 0{,}4570$ is).</p>
+  <p>c) $E_\text{g} = x_0k_\text{B}T_\text{N} = 2{,}2695\cdot 1{,}381\cdot 10^{-23}\cdot 5760\unit{J} = 1{,}805\cdot 10^{-19}\unit{J} = 1{,}13\unit{eV}$. Ez közel van a szilícium $1{,}11\unit{eV}$-os tiltott sávjához.</p>
+  <p><strong>Mire figyeljünk?</strong> Ha a maximum helyére (itt $E_\text{g}$-re) is szükség van, azt pontosan kell keresni. Ha csak $\eta_\text{max}$ a kérdés, elég a durva közrefogás, mert a szélsőértéknél $\eta$ a hely hibájára csak másodrendben érzékeny.</p></details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="3" data-title="Hány lépés kell egy periódusra?">
+  <p>Egy harmonikus oszcillátort periódusonként $N$ egyenlő lépésben integrálunk. Azt szeretnénk, hogy az energia egy periódus alatt legfeljebb $1\%$-kal változzon. a) Legalább mekkora $N$ kell az Euler-módszerhez? b) És a középponti módszerhez? c) Melyik módszer a legolcsóbb, ha a költséget a jobb oldal (a meredekség) kiszámításainak száma méri?</p>
+  <div class="check" data-answer="3968" data-tol="1%" data-label="a)\ N_\text{Euler} ="></div>
+  <div class="check" data-answer="34" data-tol="3%" data-label="b)\ N_\text{közép} ="></div>
+  <ul class="mc">
+    <li data-why="Az Euler-módszer lépésenként csak egy kiértékelés, de majdnem négyezer lépés kell.">Az Euler-módszer, mert lépésenként csak egyszer számol.</li>
+    <li data-why="Ez 34 · 2 = 68 kiértékelés: jó, de van jobb.">A középponti módszer.</li>
+    <li data-correct>Az RK4: már $N = 10$ is elég, ez $40$ kiértékelés.</li>
+  </ul>
+  <details class="hint"><p>A lecke táblázata szerint lépésenként az energia Eulernél $(1 + \vartheta^2)$-szeresére, középponti módszernél $(1 + \tfrac14\vartheta^4)$-szeresére változik, ahol $\vartheta = 2\pi/N$. Kis értékekre $(1 + \varepsilon)^N \approx 1 + N\varepsilon$.</p></details>
+  <details class="solution"><p>a) Egy periódus után az energia aránya $(1 + \vartheta^2)^N \approx 1 + N\vartheta^2 = 1 + 4\pi^2/N$. A feltétel $4\pi^2/N \lt 0{,}01$ (pontosabban $\ln 1{,}01$), így $N \gt 3968$.</p>
+  <p>b) $(1 + \tfrac14\vartheta^4)^N \approx 1 + N\vartheta^4/4 = 1 + 4\pi^4/N^3 \lt 1{,}01$, ebből $N^3 \gt 39\,000$, $N \ge 34$.</p>
+  <p>c) RK4-nél a változás $N\vartheta^6/72 = (2\pi)^6/(72N^5) \lt 0{,}01$, ha $N^5 \gt 85\,000$, $N \ge 10$. A kiértékelések száma: Euler $3968$, középponti $2\cdot 34 = 68$, RK4 $4\cdot 10 = 40$.</p>
+  <p><strong>Mire figyeljünk?</strong> A hibarend a döntő: a pontosság növelésével a magasabb rendű módszer előnye egyre nagyobb. $0{,}01\%$-os energiahibához Eulerrel $4\cdot 10^5$ lépés kellene, RK4-gyel csak $25$.</p></details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="3" data-title="Feldobott labda négyzetes közegellenállással">
+  <p>Egy $m = 58\unit{g}$ tömegű teniszlabdát $v_0 = 10\unit{m/s}$ sebességgel függőlegesen feldobunk. A közegellenállási erő $cv^2$, ahol $c = 1{,}2\cdot 10^{-3}\unit{kg/m}$. a) Perturbációszámítással, első rendben milyen magasra jut? b) Mekkora a pontos emelkedési magasság?</p>
+  <div class="check" data-answer="4.559" data-tol="0.5%" data-unit="\mathrm{m}" data-label="a)\ H_1 ="></div>
+  <div class="check" data-answer="4.625" data-tol="0.5%" data-unit="\mathrm{m}" data-label="b)\ H ="></div>
+  <details class="hint"><p>Használd a $w = v^2$ változót a magasság függvényében: $v\,\dd v/\dd y = \tfrac12\,\dd w/\dd y$, így $\dd w/\dd y = -2g - 2\varepsilon w$, ahol $\varepsilon = c/m$. Ez lineáris, és rendek szerint könnyen integrálható.</p></details>
+  <details class="solution"><p>Emelkedéskor $m\ddot y = -mg - cv^2$. A láncszabállyal $\ddot y = v\,\dd v/\dd y$, és $w = v^2$-tel</p>
+  $$\frac{\dd w}{\dd y} = -2g - 2\varepsilon w, \qquad \varepsilon = \frac cm,$$
+  <p>és $w(0) = v_0^2$.</p>
+  <p><strong>Rendek szerint.</strong> $w = w_0 + \varepsilon w_1$. Nulladrend: $w_0 = v_0^2 - 2gy$. Első rend: $w_1' = -2w_0$, $w_1(0) = 0$, tehát $w_1 = -2v_0^2y + 2gy^2$. A tetőpontban $w = 0$; legyen $H = H_0 + \varepsilon H_1$, ahol $H_0 = v_0^2/(2g)$. Első rendben $w_0(H) = -2g\varepsilon H_1$, és $w_1(H)$ helyett elég $w_1(H_0)$:</p>
+  $$-2g\varepsilon H_1 + \varepsilon\bigl(-2v_0^2H_0 + 2gH_0^2\bigr) = 0,$$
+  <p>és $v_0^2 = 2gH_0$ miatt $H_1 = -H_0^2$. Így</p>
+  $$H \approx H_0\left(1 - \frac{cH_0}{m}\right) = H_0\left(1 - \frac{cv_0^2}{2mg}\right) .$$
+  <p>a) $H_0 = 5{,}097\unit{m}$, $cH_0/m = 0{,}105$, így $H \approx 4{,}56\unit{m}$.</p>
+  <p>b) Pontosan: az egyenlet szétválasztható (<a href="../L4/L4-mat-03-elsorendu-differencialegyenletek.html">L4-mat-03</a>), $H = \dfrac{m}{2c}\ln\left(1 + \dfrac{cv_0^2}{mg}\right) = 24{,}17\unit{m}\cdot\ln 1{,}2109 = 4{,}62\unit{m}$.</p>
+  <p><strong>Ellenőrzés.</strong> A pontos képlet sora $u = cv_0^2/(mg)$-vel $H_0(1 - \tfrac u2 + \tfrac{u^2}3 - \dots)$: az első rend egyezik, a hiba ($1{,}4\%$) a második, $\tfrac{u^2}{3}H_0 = 0{,}076\unit{m}$-es tag nagyságrendje. A kis paraméter itt $u = 0{,}21$: a közegellenállási és a nehézségi erő aránya induláskor.</p></details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="3" data-tag="IPhO 1986 T3 nyomán" data-title="Három test egy körön">
+  <p>Három egyforma, $m$ tömegű gyöngy egy körvonalon mozoghat, és három egyforma, $D$ rugóállandójú rugó köti össze őket körbe, egyensúlyban feszítetlenül. A gyöngyök körív menti kis kitérése $u_1$, $u_2$, $u_3$. a) Írd fel a mozgásegyenleteket! b) Mekkora a nemnulla sajátfrekvencia $\omega_0 = \sqrt{D/m}$ egységben? c) Mit jelent az $\omega = 0$ megoldás? d) Hány független rezgésforma tartozik a nemnulla frekvenciához?</p>
+  <div class="check" data-answer="1.732" data-tol="1%" data-label="b)\ \omega/\omega_0 ="></div>
+  <ul class="mc">
+    <li data-why="A rugók ilyenkor feszítetlenek maradnak, nincs visszatérítő erő, tehát nincs rezgés sem.">A gyöngyök nagyon lassan rezegnek.</li>
+    <li data-correct>A három gyöngy együtt, egyenletesen körbecsúszik: a rugók nem feszülnek meg.</li>
+    <li data-why="Ha ω = 0, a gyorsulás nulla, és bármely u₁ = u₂ = u₃ elmozdulás egyensúlyi.">A rendszer instabil, a kitérés exponenciálisan nő.</li>
+  </ul>
+  <div class="check" data-answer="2" data-tol="0.1" data-label="d)\ \text{rezgésformák száma:}"></div>
+  <details class="hint"><p>Az első gyöngyre $m\ddot u_1 = D(u_2 - u_1) + D(u_3 - u_1)$. A mátrix $\omega_0^2\begin{pmatrix} 2 &amp; -1 &amp; -1\\ -1 &amp; 2 &amp; -1\\ -1 &amp; -1 &amp; 2\end{pmatrix}$. Próbáld ki az $(1;\, 1;\, 1)$ vektort!</p></details>
+  <details class="solution"><p>a) Körbe: $m\ddot u_1 = D(u_2 - u_1) + D(u_3 - u_1)$, és ciklikusan a másik kettőre. Így $\ddot{\mathbf u} = -\omega_0^2\mathbf A\mathbf u$ a fenti $\mathbf A$-val.</p>
+  <p>b) A $\lambda = \omega^2/\omega_0^2$-re</p>
+  $$\begin{aligned} \det(\mathbf A - \lambda\mathbf I) &amp;= (2 - \lambda)^3 - 2 - 3(2 - \lambda)\\ &amp;= -\lambda(\lambda - 3)^2 = 0 .\end{aligned}$$
+  <p>(Kifejtéssel; vagy gyorsabban: a nyom $6$, és a sajátvektorok ismeretében a sajátértékek összegének is $6$-nak kell lennie.) Tehát $\lambda = 0$ és a kétszeres $\lambda = 3$: $\omega = \sqrt3\,\omega_0 = 1{,}732\,\omega_0$.</p>
+  <p>c) $\lambda = 0$-hoz az $(1;\, 1;\, 1)$ vektor tartozik: mindhárom gyöngy ugyanannyit mozdul, a rugók hossza nem változik. Ez az egész rendszer elforgatása, amelyhez nem kell erő; ezért $\det\mathbf A = 0$.</p>
+  <p>d) A $\lambda = 3$-hoz minden olyan vektor sajátvektor, amelyre $u_1 + u_2 + u_3 = 0$: ilyenkor $(\mathbf A\mathbf u)_1 = 2u_1 - u_2 - u_3 = 3u_1$. Ez egy sík, benne két független irány, például $(1;\, -1;\, 0)$ és $(1;\, 1;\, -2)$. Ez a <strong>degeneráció</strong>, és a szimmetria okozza: a három gyöngy egyenrangú.</p>
+  <p><strong>Mire figyeljünk?</strong> Többszörös sajátértéknél a sajátvektorok nem egyértelműek: a sajátsík bármely két független vektora jó. Ha a három gyöngyből kettő mozog ellentétesen és a harmadik áll, az is normálmódus, ugyanazzal a frekvenciával. Az eredeti feladat innen az $N$ gyöngyös láncra lép tovább; ezt <a href="../L5/L5-rezg-01-normalmodusok-racsrezgesek.html">a rácsrezgésekről szóló L5-lecke</a> tárgyalja.</p></details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="4" data-tag="KöMaL P. 5561" data-title="Húr egy tömeggel a közepén">
+  <p>Egy $2L$ hosszú húr két vége rögzített, hosszegységenkénti tömege $\mu$, és a keresztirányú hullámok $c$ sebességgel futnak rajta. a) Milyen frekvenciákon rezeghet a húr? (Az eredményt $c/L$ egységben add meg.) b) Most a húr közepére egy kis testet erősítünk, amelynek tömege a húréval egyenlő, $M = 2\mu L$. Milyen egyenletből kaphatók most a sajátfrekvenciák? Mekkora a három legkisebb, szintén $c/L$ egységben? (A gravitációtól tekints el.)</p>
+  <div class="check" data-answer="0.1369" data-tol="1%" data-label="b)\ f_1\big/(c/L) ="></div>
+  <div class="check" data-answer="0.5" data-tol="1%" data-label="b)\ f_2\big/(c/L) ="></div>
+  <div class="check" data-answer="0.5452" data-tol="1%" data-label="b)\ f_3\big/(c/L) ="></div>
+  <details class="hint"><p>A rezgésformák a középpontra szimmetrikusak vagy antiszimmetrikusak. Antiszimmetrikusnál a közép csomópont: a test nem mozog. Szimmetrikusnál a bal félen (a bal végtől mért $x$-szel) $y = A\sin kx\cos\omega t$ állóhullám van, ahol $k = 2\pi/\lambda = \omega/c$ a hullámszám. A húrt feszítő $F$ erővel $c = \sqrt{F/\mu}$, azaz $F = \mu c^2$ (<a href="../L4/L4-rezg-02-hullamegyenlet.html">L4-rezg-02</a>). Kis kitérésnél a húr iránya a $\partial y/\partial x$ meredekséggel egyező kis szöget zár be a vízszintessel, ezért a húrerő keresztirányú összetevője $F\,\partial y/\partial x$. A testre a két félből együtt $-2F\,\partial y/\partial x$ hat, az $x = L$ helyen véve.</p></details>
+  <details class="solution"><p>a) A $2L$ hosszú húron $n\lambda/2 = 2L$, így $f_n = c/\lambda_n = \tfrac n4\,c/L$, $n = 1, 2, \dots$</p>
+  <p>b) <strong>Antiszimmetrikus módusok:</strong> a közép áll, a test nem számít, mindkét fél egy $L$ hosszú, két végén rögzített húr: $f = \tfrac n2\,c/L$, a legkisebb $0{,}5\,c/L$.</p>
+  <p><strong>Szimmetrikus módusok:</strong> a bal félen $y = A\sin kx\cos\omega t$, ahol $k$ a hullámszám és $\omega = ck$; a jobb fél ennek tükörképe. A test gyorsulása $-\omega^2A\sin kL\cos\omega t$. A rá ható erő a két fél keresztirányú húrereje: a bal félen $\partial y/\partial x = Ak\cos kx\cos\omega t$, és a két fél együtt (kis kitérésnél) $-2F\,Ak\cos kL\cos\omega t$ erőt fejt ki, ahol $F = \mu c^2$ a húrt feszítő erő. Newton II. törvényéből</p>
+  $$M\omega^2\sin kL = 2Fk\cos kL .$$
+  <p>$F = \mu c^2$, $\omega = ck$, $M = 2\mu L$ behelyettesítésével a dimenziótlan $x = kL$ változóra</p>
+  $$x\operatorname{tg}x = 1 .$$
+  <p><strong>Megoldás.</strong> A vázlat ($\operatorname{tg}x$ és $1/x$ metszéspontjai) szerint minden $(n\pi;\, n\pi + \pi/2)$ intervallumban egy gyök van, és nagy $x$-re a gyök $n\pi$-hez közelít. Az iteráció: $x = n\pi + \operatorname{arctg}(1/x)$. Ennek deriváltja $-1/(1 + x^2)$, abszolút értéke $1$-nél kisebb, tehát konvergál. Az első gyöknél ($n = 0$) $x_0 = 1$-ből: $0{,}785$; $0{,}905$; $0{,}835$; $0{,}875$; … lassan, váltakozva tart $0{,}8603$-hoz ($g' \approx -0{,}57$; a két utolsó tag átlaga gyorsít). A második ($n = 1$) $x_0 = 3$-ból: $3{,}463$; $3{,}423$; $3{,}4258$; $3{,}4256$. A frekvencia $f = \omega/(2\pi) = \dfrac{x}{2\pi}\cdot\dfrac cL$:</p>
+  $$\begin{aligned} f_1 &amp;= 0{,}137\,c/L,\\ f_2 &amp;= 0{,}500\,c/L,\\ f_3 &amp;= 0{,}545\,c/L .\end{aligned}$$
+  <p><strong>Ellenőrzés.</strong> A test lecsökkenti a szimmetrikus módusok frekvenciáját: az alapfrekvencia $0{,}25$-ről $0{,}137$-re csökken, az antiszimmetrikusakat nem változtatja. Nagy $x$-re a gyökök $n\pi$-hez tartanak: magas frekvencián a nehéz test szinte áll, mintha a húr közepe rögzített volna. Ezért van $f_3 = 0{,}545$ már közel a $0{,}5$-höz.</p>
+  <p><strong>Mire figyeljünk?</strong> Az $x_{n+1} = \operatorname{arctg}(1/x_n)$ „inverz” iteráció konvergál; a kézenfekvő $x_{n+1} = \operatorname{ctg}x_n$ nem, mert ott $\lvert g'\rvert = 1/\sin^2x \approx 1{,}7 \gt 1$.</p></details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

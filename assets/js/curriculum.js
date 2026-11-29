@@ -6060,8 +6060,9 @@ window.CURRICULUM = {
     "Cirkuláció és rotáció: örvények, lapátkerék-kép",
     "Térfogati integrálok gömbben, a Gauss-integrál levezetése; gyakorlás megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L5-mat-02-linearis-rendszerek-numerika",
@@ -6098,8 +6099,9 @@ window.CURRICULUM = {
     "Numerikus integrálás JS-ben: Euler kontra Runge–Kutta az energiamegmaradásban",
     "Perturbáció egyenletekben, rendek szerint (az L4-mat-04 elsőrendű korrekciójára építve); gyakorlás megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L5-mech-01-forgo-rendszerek",
@@ -6176,8 +6178,9 @@ window.CURRICULUM = {
     "Gördülő érme és kúp kinematikája",
     "Olimpiai szintű feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L5-mech-03-hidrodinamika",
@@ -6219,8 +6222,9 @@ window.CURRICULUM = {
     "Hullámok vízen: sekély vízben √(g·h), a mélyvízi és a kapilláris határeset (az L4-meres-01 dimenzióanalízise és az L4-rezg-02 csoportsebessége – röviden, linkkel)",
     "Olimpiai szintű feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L5-mech-04-lagrange-mechanika",
@@ -6262,8 +6266,9 @@ window.CURRICULUM = {
     "Megmaradási tételek ciklikus koordinátákból",
     "Olimpiai feladatok kétféle megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L5-csill-01-egi-mechanika",
@@ -6301,8 +6306,9 @@ window.CURRICULUM = {
     "Exobolygók: radiálissebesség- és tranzitmódszer",
     "Olimpiai szintű feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L5-rezg-01-normalmodusok-racsrezgesek",
@@ -6338,8 +6344,9 @@ window.CURRICULUM = {
     "A CO₂-molekula rezgési módusai, csatolt rezgőkörök",
     "Olimpiai szintű feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L5-rezg-02-nemlinearis-parametrikus-onrezges",
@@ -6415,8 +6422,9 @@ window.CURRICULUM = {
     "Felhőképződés, kondenzációs magok (a felhőképződés alapjait az L3-hotan-03 kvalitatívan tárgyalta)",
     "Olimpiai szintű feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L5-modern-01-schrodinger-egyenlet",
@@ -6454,8 +6462,9 @@ window.CURRICULUM = {
     "A harmonikus oszcillátor szintjei, numerikus megoldás JS-ben (belövéses módszer)",
     "Olimpiai szintű feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L5-hotan-02-statisztikus-fizika",
@@ -6570,8 +6579,9 @@ window.CURRICULUM = {
     "Differenciálalak röviden",
     "Olimpiai szintű feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L5-elek-02-em-hullamok-energia",
@@ -6930,8 +6940,9 @@ window.CURRICULUM = {
     "Hibasávok és illesztés: mikor jó egy modell? (χ² szemléletesen)",
     "Kidolgozott kiértékelési feladat"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L5-meres-02-meroeszkozok-technikak",
@@ -6971,8 +6982,9 @@ window.CURRICULUM = {
     "Nullamódszer és kompenzáció (híd, potenciométer)",
     "Mérési terv készítése optimális hibaelosztással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L5-meres-03-kiserleti-feladatmegoldas",

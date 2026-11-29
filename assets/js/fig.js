@@ -29,13 +29,14 @@
    Animáció: params-ban egy paraméternél `animate: true` → lejátszás gomb.
    format: (érték, összes paraméter) => szöveg; buttons: [{label, onClick(p, f)}] saját gombok;
    share: 'kulcs' → az azonos kulcsú ábrák közös csúszkákon osztoznak (a params-ot adó első ábránál látszanak).
-   Választó: params: { n: { choices: ['a', 'b'], value: 0 } } → gombsor, az érték az index (a check bejárja).
+   Választó: params: { n: { choices: ['a', 'b'], value: 0 } } → rádiógombok, az érték az index (a check bejárja);
+   first: 1 (vagy −1 …) → az első választás értéke, a többié egyesével nő (1-től számozott eseteknél).
    Kijelző: tex: true → KaTeX; a °, %, ′, ″ egység szóköz nélkül; a value a csúszka rácsára igazodik.
    Segédek: Fig.hu(x, d, {group}) → TeX-szám ('{-}2{,}5'), Fig.huText(x, d) → '−2,5', Fig.sci / Fig.sig (normálalak,
    értékes jegyek), Fig.piTex(v) → π-többszörös, Fig.wlColor(nm), Fig.rng(seed), Fig.ode, Fig.roots, Fig.integrate,
    Fig.tone(Hz, {amp, dur}), Fig.V3 (térbeli vektorok). Térbeli rajz: const v = f.view3({yaw, pitch}) → v.P, v.axes, v.arc, v.solid …
    Analízis: f.tangent, f.secant, f.area, f.riemann, f.slopeField, f.trajectory, f.contour, f.arrowOn (nyíl pontsor mentén).
-   Tengely: axes({xlog, ylog}) logaritmikus. Egyéb: f.chain (vektor-/fazorlánc), f.conic (Kepler-pálya fókuszból),
+   Tengely: axes({xlog, ylog}) logaritmikus. Egyéb: f.chain (vektor-/fázisvektorlánc), f.conic (Kepler-pálya fókuszból),
    f.load (megoszló terhelés), f.conductor (merőleges vezető), fieldLine({loop, both}), pin({side}).
    L5-höz: f.errorBars, f.histogram, Fig.fit, Fig.stats (mérés); f.gridMap (leképezett rács), f.heatmap (sűrűségtérkép);
    Fig.eig, Fig.modes, Fig.linsolve (mátrixok, normálmódusok); Fig.cumint (integrálfüggvény); V.reflect, V.refract,
@@ -112,7 +113,7 @@
   // add, sub, mul, div, scale(z, k), conj, abs, abs2, arg (radián), inv, exp(z) = e^z, expi(θ) = e^{iθ}, polar(r, θ),
   // sqrt (főág), pow(z, n) (valós kitevő, főág), sum([z1, z2, …]), tex(z, d) → TeX, d tizedesjegyre kerekítve, záró nullák
   // nélkül ('1{,}5 + 0{,}3\,i').
-  // Fazor, impedancia, Fabry–Pérot- és rácsösszeg (mértani sor), Jones-vektor, alagúthatás, lépcsőpotenciál.
+  // Fázisvektor, impedancia, Fabry–Pérot- és rácsösszeg (mértani sor), Jones-vektor, alagúthatás, lépcsőpotenciál.
   const CZ = z => (typeof z === 'number' ? [z, 0] : z);
   const C = {
     add: (a, b) => { a = CZ(a); b = CZ(b); return [a[0] + b[0], a[1] + b[1]]; },
@@ -1055,7 +1056,7 @@
       const tAt = typeof o.at === 'number' ? Math.max(0, Math.min(1, o.at)) : 0.5;
       this.text(V.lerp(a, b, tAt), label, Object.assign(lo, { anchor: an }));
     }
-    // vektorlánc (fazorlánc, vektorok összegzése): chain(start, [d1, d2, …], {color, colors, labels, width, head, sum, dash})
+    // vektorlánc (fázisvektorlánc, vektorok összegzése): chain(start, [d1, d2, …], {color, colors, labels, width, head, sum, dash})
     // – a vektorok egymás végéhez fűzve; sum: true | {color, label, dash, width} → az eredő (start → vég) is.
     // labels: feliratok tömbje (a nyilak közepén, bal oldalt; side: 'right'). Visszaadja a csúcspontokat: [start, p1, …, vég].
     chain(start, ds, o = {}) {
@@ -1917,6 +1918,7 @@
   }
 
   // =====================================================================
+  let choiceSeq = 0;               // a rádiógomb-csoportok egyedi name-je
   const queue = [];
   let ready = document.readyState !== 'loading';
   function whenReady(fn) { if (ready) fn(); else queue.push(fn); }
@@ -1943,14 +1945,17 @@
     // a kezdőérték a csúszka rácsára (min + k·step) igazítva – a böngésző a csúszkát úgyis odaigazítja, így az ábra,
     // a kijelző és a csúszka (és a share-társábrák) ugyanazt az értéket mutatják. choices: index 0..n−1.
     const isChoice = p => Array.isArray(p.choices);
+    // choices: az első választás értéke p.first (alapból 0), a többié egyesével nő – így egy 1-től számozott
+    // csúszka (min: 1, step: 1) a rajzoló kód módosítása nélkül választóvá alakítható
+    const ch0 = p => +p.first || 0;
     const snapV = (p, v) => {
-      if (isChoice(p)) return Math.max(0, Math.min(p.choices.length - 1, Math.round(+v || 0)));
+      if (isChoice(p)) return ch0(p) + Math.max(0, Math.min(p.choices.length - 1, Math.round((+v || 0) - ch0(p))));
       const pr = document.createElement('input'); pr.type = 'range';
       pr.min = p.min; pr.max = p.max; pr.step = p.step || (p.max - p.min) / 100; pr.value = v;
       return parseFloat(pr.value);
     };
     if (params) for (const k in params) if (!(k in state)) {
-      const p = params[k], v0 = p.value != null ? p.value : isChoice(p) ? 0 : p.min, v = snapV(p, v0);
+      const p = params[k], v0 = p.value != null ? p.value : isChoice(p) ? ch0(p) : p.min, v = snapV(p, v0);
       state[k] = Math.abs(v - v0) < 1e-9 * Math.max(1, Math.abs(v0)) ? v0 : v;
     }
     if (!first) params = null;              // a csúszkák az első csúszkás ábránál vannak
@@ -1988,22 +1993,25 @@
       const TIGHT = { '°': '^\\circ', '%': '\\%', '‰': '‰', '′': '\\prime', '″': '\\prime\\prime' };
       if (params) for (const k in params) {
         const p = params[k];
-        // választó (choices: ['a', 'b', …]): gombsor; az érték a választott gomb indexe. Egy rejtett csúszka tartja az
-        // állapotot, így a check.mjs a többi paraméterhez hasonlóan minden állását végigjárja (data-states is megy rá).
+        // választó (choices: ['a', 'b', …]): rádiógombok; az érték first + a választás indexe. Egy rejtett csúszka
+        // tartja az állapotot, így a check.mjs a többi paraméterhez hasonlóan minden állását végigjárja (data-states is).
         if (isChoice(p)) {
-          const box = document.createElement('div'); box.className = 'fig-choice'; box.setAttribute('role', 'group');
+          const box = document.createElement('div'); box.className = 'fig-choice'; box.setAttribute('role', 'radiogroup');
           if (p.label) { const name = document.createElement('span'); name.className = 'name'; renderTex(name, p.label); box.appendChild(name); }
           box.setAttribute('aria-label', p.text || k);
           const inp = document.createElement('input'); inp.type = 'range'; inp.hidden = true; inp.tabIndex = -1;
-          inp.min = 0; inp.max = p.choices.length - 1; inp.step = 1; inp.value = state[k];
+          inp.min = ch0(p); inp.max = ch0(p) + p.choices.length - 1; inp.step = 1; inp.value = state[k];
           inp.setAttribute('aria-label', p.text || k); inp.setAttribute('aria-hidden', 'true');
+          const gname = 'fc' + (++choiceSeq);
           const bs = p.choices.map((c, i) => {
-            const b = document.createElement('button'); b.type = 'button';
-            if (p.tex) renderTex(b, c); else b.textContent = c;     // tex: true → a gombfeliratok KaTeX-szel
-            b.addEventListener('click', () => { if (state[k] === i) return; state[k] = i; syncAll(); renderAll(); });
-            box.appendChild(b); return b;
+            const lab = document.createElement('label'); lab.className = 'fig-radio';
+            const r = document.createElement('input'); r.type = 'radio'; r.name = gname; r.value = String(ch0(p) + i);
+            const t = document.createElement('span');
+            if (p.tex) renderTex(t, c); else t.textContent = c;     // tex: true → a feliratok KaTeX-szel
+            r.addEventListener('change', () => { const v = ch0(p) + i; if (!r.checked || state[k] === v) return; state[k] = v; syncAll(); renderAll(); });
+            lab.append(r, t); box.appendChild(lab); return r;
           });
-          const mark = () => bs.forEach((b, i) => { const on = state[k] === i; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+          const mark = () => bs.forEach((r, i) => { const on = state[k] === ch0(p) + i; r.checked = on; r.parentElement.classList.toggle('on', on); });
           grp.syncs.push(() => { if (+inp.value !== state[k]) inp.value = state[k]; mark(); });
           inp.addEventListener('input', () => { state[k] = snapV(p, parseFloat(inp.value)); syncAll(); renderAll(); });
           mark(); box.appendChild(inp); ctr.appendChild(box);

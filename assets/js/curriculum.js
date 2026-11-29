@@ -6390,8 +6390,9 @@ window.CURRICULUM = {
     "LC-oszcillátor visszacsatolással: a rezgés feltétele és az amplitúdó stabilizálódása",
     "Olimpiai szintű feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L5-hotan-01-fazisatalakulasok",
@@ -6555,8 +6556,9 @@ window.CURRICULUM = {
     "Kvantált oszcillátor: miért kisebb a H₂ fajhője hidegen? (rezgési befagyás, a forgási becslése)",
     "Olimpiai szintű feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L5-hotan-03-hosugarzas-planck",
@@ -6595,8 +6597,9 @@ window.CURRICULUM = {
     "Napsugárzás, a napelem elméleti hatásfoka (kitekintés)",
     "Olimpiai szintű feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L5-elek-01-maxwell-egyenletek",
@@ -6676,8 +6679,9 @@ window.CURRICULUM = {
     "Polarizációs állapotok fazorokkal",
     "Olimpiai szintű feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L5-elek-03-anyag-em-mezoben",
@@ -6716,8 +6720,9 @@ window.CURRICULUM = {
     "Elektronok mint gerjesztett oszcillátorok: n(ω), normális és anomális diszperzió, abszorpció",
     "Olimpiai szintű feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L5-elek-04-vezetes-felvezetok",
@@ -6756,8 +6761,9 @@ window.CURRICULUM = {
     "Tranzisztor mint kapcsoló és erősítő: karakterisztikák, a munkapont beállítása",
     "Olimpiai szintű feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L5-opt-01-hullamoptika-halado",
@@ -6796,8 +6802,9 @@ window.CURRICULUM = {
     "Holográfia elve (Gábor Dénes); fotometriai mennyiségek és mérésük",
     "Olimpiai szintű feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L5-modern-02-atomok-molekulak",
@@ -6837,8 +6844,9 @@ window.CURRICULUM = {
     "Vonalszélesség: élettartam a határozatlanságból, Doppler-kiszélesedés a Maxwell-eloszlásból",
     "Olimpiai szintű feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L5-modern-03-mag-reszecske-halado",
@@ -6874,8 +6882,9 @@ window.CURRICULUM = {
     "Részecskenyomok mágneses mezőben: a lendület mérése a görbületből (r = p/(q·B): L4-modern-02 – ismétlés; új: a nyomkép kiértékelése)",
     "Olimpiai szintű feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L5-modern-04-ekvivalencia-elv-relativisztikus-em",
@@ -6914,8 +6923,9 @@ window.CURRICULUM = {
     "A mezők transzformációja és invariánsok (kitekintés)",
     "Olimpiai szintű feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   },
   {
    "id": "L5-csill-02-asztrofizika-kozmologia",
@@ -6957,8 +6967,9 @@ window.CURRICULUM = {
     "Háttérsugárzás, rotációs görbék (grafikon), gravitációs hullámok",
     "Olimpiai szintű feladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L5-meres-02-meroeszkozok-technikak",
@@ -7039,8 +7050,9 @@ window.CURRICULUM = {
     "Gyakori pontvesztések listája",
     "Otthon elvégezhető gyakorló kísérletek megoldási útmutatóval"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 10
   },
   {
    "id": "L5-mat-03-problemamegoldo-strategiak",
@@ -7086,8 +7098,9 @@ window.CURRICULUM = {
     "Teljes IPhO elméleti feladat végigvezetése lépésenként",
     "Válogatott olimpiai, OKTV- és Eötvös-feladatok gyakorlásra, részletes megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 11
   }
  ],
  "notes": "A javított tanterv 176 leckéből áll (L1 33, L2 43, L3 37, L4 37, L5 26). Szkripttel ellenőriztem: minden azonosító egyedi és formátumhelyes, a lista topologikus (minden prereq létező, korábbi lecke), a sorszámok szintenként és témakörönként folytonosak (újraszámozva, a hivatkozások frissítve). Az L1, az L2 és az L4 kissé túllépi a kért sávot, mert a kritikusok által kért bontások és új leckék (kezdő szinten kisebb lépések, a középszint teljes lefedése) fontosabbak a darabszámnál. Az összlétszám a 180-as kereten belül marad.\n\nFőbb változtatások.\nL1: a képletátrendezés (L1-mat-03) a sűrűség elé került, hétköznapi képletekkel. Új lecke: L1-mat-04-sikidomok-testek (háromszög, trapéz, kör, π, hasáb, henger, a gömb képletei, nagyítás). Három lecke kettévált: folyadékok nyomása és légnyomás (L1-mech-07, -08); mágnesség és elektromotor, illetve indukció és transzformátor (L1-elek-05, -06); fénytörés és színek, illetve lencsék és szem (L1-opt-02, -03). Új NAT-lecke: L1-elek-07-energiaforrasok-eromuvek. A fordított arányosság példája már nem használ sebességet. Javítva: „villamdelejes forgony”. A halmazállapot-változás a légnyomásra épül.\nL2: új lecke: L2-mat-04-geometria-hasonlosag-testek (hasonlóság, Thalész-tétel, kerületi szög, súlypont, gúla, kúp, gömb, 4πr², térszög). A trigonometria megkapja a sin 2α-t, ez kell a 45°-os hajításhoz. Pótolva a középszint hiányai: új L2-mech-14-hidrosztatika; az indukció kettévált (L2-elek-06 indukció és önindukció, L2-elek-07 váltakozó áram és transzformátor); új L2-elek-08-rezgokor-em-hullamok (spektrum) és L2-opt-02-feny-hullamtermeszete. Bővült leckék: az L2-rezg-01 a rezonanciával, az L2-rezg-02 a Huygens-elvvel és az elhajlással, az L2-modern-02 a tömeghiánnyal, a kötési energiával és a valószínűséggel mint relatív gyakorisággal. Az L2-modern-01 és az L2-csill-02 az új optikai leckére épül, a vöröseltolódás kvalitatív maradt. További javítások: bikvadratikus egyenlet, „zérushelyek”, a β ≈ 3α és a ⅓ tényező elemi levezetése, nyitott, zárt és elszigetelt rendszer.\nL3: a forgás kettévált (L3-mech-06 forgásdinamika, L3-mech-07 perdület és gördülés), a vezetési lecke is (L3-elek-04-elektrolitok-gazkisules korán, L3-elek-10-felvezetok az atomfizika után). Új tartalmak: vegyes és kétszeres vektoriális szorzat, sorozatok és mértani sor (L3-mat-03), (1 + x)ⁿ tört és negatív kitevőre, fordított Carnot-ciklus, ohmmérő és ideális generátorok, teljesítményillesztés a P(I) parabolából, a szinuszos áram változási sebessége (L3-elek-08), röntgencső, a mag energiaszintjei, neutronbefogás. A „változási gyorsaság” helyett mindenhol „változási sebesség” áll.\nL4: a dimenzióanalízis lett az első lecke. A Taylor-sor és a komplex számok a másodrendű DE elé kerültek (L4-mat-04, -05, -06), így a gyenge csillapítás komplex gyökökkel és valós alakban is kezelhető. Az L4-rezg-01 megkapta az ẍ = κ²x esetet és a labilis egyensúlyt. Új lecke: L4-mech-08-hidrosztatika-verseny; az L5-ből átkerült: L4-mech-09-rugalmassag-feluleti-feszultseg. Új tartalmak: inhomogén elsőrendű DE (bomlási lánc), Gauss-integrál közölt értékkel, dimenziótlanítás, gömbhéj és karika tehetetlenségi nyomatéka (Θ), ellipszisterület és kúpszeletek, unicitás-tétel, magányos vezető kapacitása, áramforrás és Norton-ekvivalens, relativisztikus mozgásegyenlet (állandó erő, r = p/(qB)), hullámvektor, gömb- és hengerhullám, csillapodás, Mach-kúp, gőz és gáz keveréke. A Mikola-verseny kikerült az L4 célközönségéből; helyette az L2 és az L3 mechanikai, hőtani és elektromos leckéi kaptak nem kötelező versenyrészt.\nL5: a csatolt rezgések kettéváltak (L5-rezg-01 normálmódusok, L5-rezg-02 nemlineáris, parametrikus és önrezgés az LC-oszcillátorral), a Schrödinger-lecke a statisztikus fizika elé került. Új tartalmak: centrifugális potenciál és a forgó test pontjainak gyorsulása, Binet-módszer, Poisson-statisztika, Geiger–Müller-számláló, függvénygenerátor, tranzisztor, hiszterézisveszteség. A π⁴/15, a Gauss-integrál és a Thomson-hatáskeresztmetszet közölt értékként szerepel. Javítva: „finesz”, „belövéses módszer”. A hiányzó közvetlen előfeltételek pótolva.\n\nLetöltés: a tantervhez nem kell semmit letölteni. A pontos egyeztetéshez a felhasználónak le kell töltenie a közép- és emelt szintű fizika érettségi részletes vizsgakövetelményét és a NAT/kerettantervet (oktatas.hu). Szó szerinti feladatidézéshez kellenek még az OKTV-, Eötvös-, Mikola- és KöMaL-archívumok és a korábbi IPhO-feladatlapok PDF-ben (szerzői jog miatt). Az IPhO syllabus nyilvános (ipho-new.org)."

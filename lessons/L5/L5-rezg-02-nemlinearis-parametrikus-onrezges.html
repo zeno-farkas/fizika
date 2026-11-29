@@ -1,0 +1,938 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nemlineáris, parametrikus és önfenntartó rezgések</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+</head>
+<body data-lesson="L5-rezg-02-nemlinearis-parametrikus-onrezges">
+<article class="lesson">
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>Galilei azt figyelte meg, hogy a lengő csillár periódusa nem függ a kitéréstől. Ez csak kis kitérésekre igaz: $90^\circ$-os kitérésnél az inga periódusa már $18\%$-kal hosszabb. A hintázó gyerek nem lökdösi magát, mégis egyre nagyobbat leng: a felállással és a leguggolással a saját inga<em>hosszát</em> változtatja, periódusonként kétszer. A hegedűhúrt a vonó egyenletes sebességgel húzza, az ingaórát egy lassan süllyedő súly hajtja, a rádióadó egyenfeszültségű tápról működik. Mégis mindhárom pontosan meghatározott frekvenciával és amplitúdóval rezeg, amelyet nem a kezdőfeltétel, hanem maga a rendszer választ ki.</p>
+<p>A harmonikus rezgés, a csillapítás, a jósági tényező, a kényszerrezgés és a csatolt rezgések lineáris egyenletekre épültek (<a href="../L4/L4-rezg-01-rezgesek-verseny.html">L4-rezg-01</a>, <a href="L5-rezg-01-normalmodusok-racsrezgesek.html">L5-rezg-01</a>). Ebben a leckében három irányba lépünk túl rajtuk:</p>
+<ul>
+  <li><strong>nemlineáris rezgések:</strong> a visszatérítő erő nem arányos a kitéréssel, ezért a periódus függ az amplitúdótól. A frekvenciát rendek szerint számoljuk (<strong>Lindstedt-módszer</strong>), és a nagy kitérésű ingát numerikusan is megoldjuk;</li>
+  <li><strong>parametrikus rezonancia:</strong> a rendszer egy <em>paraméterét</em> (hossz, rugóállandó, kapacitás) változtatjuk a sajátfrekvencia kétszeresével. Meghatározzuk, milyen pumpálási frekvencián és milyen gyorsan nő a rezgés;</li>
+  <li><strong>önrezgés:</strong> nem periodikus energiaforrás tart fenn rezgést, a <strong>negatív csillapítás</strong> és a nemlineáris telítés együtt egy <strong>határciklust</strong> hoz létre. Ez a hegedűhúr, az ingaóra és a visszacsatolt <strong>LC-oszcillátor</strong> működési elve.</li>
+</ul>
+<p>Az eszközöket az <a href="L5-mat-02-linearis-rendszerek-numerika.html">L5-mat-02</a>-ből vesszük: perturbációszámítás, lineáris stabilitás a Jacobi-mátrixszal, Runge–Kutta-módszer.</p>
+
+<div class="box note" data-title="Jelölések ebben a leckében">
+<p>Az inga szögkitérése $\varphi$, amplitúdója $\varphi_0$; kis kitérésekre a körfrekvenciája $\omega_0 = \sqrt{g/\ell}$, a periódusa $T_0 = 2\pi/\omega_0$. Általános rezgőnél a kitérés $x$, az amplitúdó $A$. A csillapított rezgés egyenlete $\ddot x + 2\beta\dot x + \omega_0^2x = 0$, a jósági tényező $Q = \omega_0/(2\beta)$, mint az <a href="../L4/L4-rezg-01-rezgesek-verseny.html">L4-rezg-01</a>-ben. A hintázó gyerek tömegközéppontja felálláskor $\Delta r$-rel mozdul el a kötél mentén. Parametrikus gerjesztésnél a moduláció mélysége $h$, a pumpálás körfrekvenciája $\Omega$, az elhangolás $\delta = \Omega - 2\omega_0$, a rezgés exponenciális növekedési üteme $\kappa$ (mint az L4 labilis egyensúlyánál), önrezgésnél a kezdeti növekedés üteme (negatív csillapítás) $\gamma$. A van der Pol-egyenlet paramétere $\varepsilon$ (itt nem relatív megnyúlás). A rezgőkörben a feszültség $U$, amplitúdója $U_0$, a töltés $q$, a jósági tényező $Q$. Az erősítő kimenő árama $I_\text{e}$, meredeksége (transzkonduktanciája) $g_\text{m}$, mértékegysége $\mathrm{A/V} = \mathrm{S}$ (a $g$ betű index nélkül a nehézségi gyorsulás). Mivel az $U$ a feszültségé, a potenciális energia jele $E_\text{p}$. A tapadási súrlódási együttható $\mu_0$, a csúszási $\mu$. A képzetes egység $i$.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Nemlineáris rezgések: a nagy kitérésű inga</h2>
+
+<h3>Anharmonikus rezgés</h3>
+<p>A rezgés akkor harmonikus, ha a visszatérítő erő pontosan arányos a kitéréssel, $F = -Dx$. A valóságban ez mindig csak közelítés: a <a href="../L4/L4-mat-04-taylor-parcialis-derivalt.html">Taylor-sor</a> első tagja. A potenciális energia minimuma körül</p>
+$$E_\text{p}(x) = \tfrac12Dx^2 + \tfrac13c_3x^3 + \tfrac14c_4x^4 + \dots,$$
+$$F = -Dx - c_3x^2 - c_4x^3 - \dots$$
+<p>Ha a magasabb tagok már nem elhanyagolhatók, <strong>nemlineáris visszatérítő erőről</strong> és <strong>anharmonikus rezgésről</strong> beszélünk. Néhány példa:</p>
+<ul>
+  <li>a fonálinga: $m\ell\ddot\varphi = -mg\sin\varphi$, és $\sin\varphi \approx \varphi - \varphi^3/6$. A köbös tag gyengíti a visszatérítést, a rugó „lágyul”;</li>
+  <li>két kifeszítetlen rugó közé fogott test keresztirányban: a kitérés kicsi, ezért az erő $x^3$-nel arányos, lineáris tag nincs is (<a href="#f2">2. feladat</a>);</li>
+  <li>a kristály két szomszédos atomja: a kölcsönhatási energia aszimmetrikus ($c_3 \ne 0$). Az összenyomás nehezebb, mint a széthúzás, emiatt nagyobb amplitúdónál nő az átlagos távolság: ez a hőtágulás mikroszkopikus oka (<a href="#f6">7. feladat</a>).</li>
+</ul>
+<p>Az anharmonikus rezgés három új vonása: a <strong>periódus függ az amplitúdótól</strong>, a mozgás nem tiszta szinusz, hanem <strong>felharmonikusokat</strong> is tartalmaz ($3\omega$, $2\omega$ …), és két megoldás összege már <strong>nem megoldás</strong> (a szuperpozíció elve nem érvényes). Az utolsó miatt nincsenek normálmódusok és nincs komplex próbafüggvény sem. Egyetlen rezgőre viszont van pontos eredmény, amivel a közelítéseket ellenőrizhetjük.</p>
+
+<h3>A periódus pontosan: energiából</h3>
+<p>Az inga energiája állandó: $\tfrac12m\ell^2\dot\varphi^2 + mg\ell(1 - \cos\varphi) = mg\ell(1 - \cos\varphi_0)$. Ebből</p>
+$$\dot\varphi^2 = 2\omega_0^2(\cos\varphi - \cos\varphi_0),$$
+<p>és a $0 \to \varphi_0$ negyed lengés ideje az $\dd t = \dd\varphi/\dot\varphi$ összege:</p>
+$$T = \frac{4}{\omega_0}\int_0^{\varphi_0}\frac{\dd\varphi}{\sqrt{2(\cos\varphi - \cos\varphi_0)}} .$$
+<p>A gyökjel alatti kifejezés a felső határon nulla, de az integrál véges (az integrandus ott $1/\sqrt{\varphi_0 - \varphi}$-szerűen nő). Egy ügyes <a href="../L4/L4-mat-02-integral.html">helyettesítés</a> eltünteti a szingularitást:</p>
+<div class="box proof">
+<p>A $\cos\varphi = 1 - 2\sin^2(\varphi/2)$ azonossággal $\cos\varphi - \cos\varphi_0 = 2\bigl(k^2 - \sin^2\tfrac\varphi2\bigr)$, ahol $k = \sin(\varphi_0/2)$. Legyen $\sin(\varphi/2) = k\sin\psi$: ahogy $\varphi$ $0$-tól $\varphi_0$-ig nő, $\psi$ $0$-tól $\pi/2$-ig. Deriválva $\tfrac12\cos\tfrac\varphi2\,\dd\varphi = k\cos\psi\,\dd\psi$, és $k^2 - \sin^2\tfrac\varphi2 = k^2\cos^2\psi$. Behelyettesítve a $k\cos\psi$ kiesik:</p>
+$$T = \frac{4}{\omega_0}\int_0^{\pi/2}\frac{\dd\psi}{\sqrt{1 - k^2\sin^2\psi}} .$$
+<p>Az integrandust az $(1 + u)^{-1/2} = 1 - \tfrac12u + \tfrac38u^2 - \dots$ sorral fejtjük ki ($u = -k^2\sin^2\psi$). A $\sin^2\psi$ átlaga a $[0;\, \pi/2]$ intervallumon $\tfrac12$, a $\sin^4\psi$-é $\tfrac38$, ezért</p>
+$$\frac{T}{T_0} = 1 + \frac{k^2}{4} + \frac{9k^4}{64} + \dots$$
+<p>Végül $k^2 = \sin^2(\varphi_0/2) = \tfrac{\varphi_0^2}{4} - \tfrac{\varphi_0^4}{48} + \dots$, és a $\varphi_0^4$-es tagokat összegyűjtve $-\tfrac{1}{192} + \tfrac{9}{1024} = \tfrac{11}{3072}$.</p>
+</div>
+
+<div class="box law" data-title="A nagy kitérésű inga periódusa">
+$$T = T_0\left(1 + \frac{\varphi_0^2}{16} + \frac{11\varphi_0^4}{3072} + \dots\right),$$
+<p>ahol $\varphi_0$ radiánban értendő, és $T_0 = 2\pi\sqrt{\ell/g}$. Az első korrekció $10^\circ$-nál $0{,}19\%$, $30^\circ$-nál $1{,}7\%$, $90^\circ$-nál már $15\%$ (a pontos érték $18\%$).</p>
+</div>
+
+<h3>Numerikus megoldás</h3>
+<p>A pontos integrál zárt alakban nem fejezhető ki elemi függvényekkel, a mozgásegyenletet viszont numerikusan könnyű megoldani. Az <a href="L5-mat-02-linearis-rendszerek-numerika.html">L5-mat-02</a> <code>rk4</code> függvényével addig léptetjük a $\ddot\varphi = -\omega_0^2\sin\varphi$ egyenletet, amíg az inga át nem halad a mélyponton. Az addig eltelt idő a negyed periódus:</p>
+<pre><code>// nagy kitérésű inga, ω0 = 1:  φ' = ω,  ω' = −sin φ  (om = ω, a szögsebesség)
+const F = (t, [phi, om]) =&gt; [om, -Math.sin(phi)];
+
+function periodus(phi0, h = 0.001) {
+  let t = 0, y = [phi0, 0];
+  while (true) {
+    const y2 = rk4(F, t, y, h);         // az L5-mat-02 rk4-e
+    if (y2[0] &lt;= 0) {                 // átléptük a mélypontot
+      const s = y[0] / (y[0] - y2[0]);  // interpoláció a lépésen belül
+      return 4 * (t + s * h);           // negyed periódus · 4
+    }
+    y = y2; t += h;
+  }
+}
+console.log(periodus(Math.PI / 2) / (2 * Math.PI));   // T/T0 = 1.18034</code></pre>
+<p>Hosszú (sok periódusnyi) futtatáshoz a szimplektikus Euler-módszer is jó választás: az energiája nem sodródik el (<a href="L5-mat-02-linearis-rendszerek-numerika.html">L5-mat-02</a>). Néhány eredmény:</p>
+<table class="compact">
+<tr><th>$\varphi_0$</th><th>$T/T_0$ (numerikus)</th><th>$1 + \varphi_0^2/16$</th><th>a második renddel</th></tr>
+<tr><td>$30^\circ$</td><td>$1{,}0174$</td><td>$1{,}0171$</td><td>$1{,}0174$</td></tr>
+<tr><td>$60^\circ$</td><td>$1{,}0732$</td><td>$1{,}0685$</td><td>$1{,}0728$</td></tr>
+<tr><td>$90^\circ$</td><td>$1{,}1803$</td><td>$1{,}1542$</td><td>$1{,}1760$</td></tr>
+<tr><td>$150^\circ$</td><td>$1{,}762$</td><td>$1{,}428$</td><td>$1{,}597$</td></tr>
+</table>
+<p>A sor kb. $90^\circ$-ig használható. A felső helyzet ($\varphi_0 \to 180^\circ$) közelében a periódus a végtelenhez tart: az inga a labilis egyensúly közelében „elidőzik” (<a href="../L4/L4-rezg-01-rezgesek-verseny.html">L4-rezg-01</a>), és ezt egyetlen véges hatványsor sem adja vissza.</p>
+
+<figure class="fig" id="f-inga-ido"><figcaption>1. ábra. A nagy kitérésű inga kitérése az amplitúdóhoz viszonyítva, három perióduson át. Kék: pontos numerikus (RK4) megoldás; szürke szaggatott: harmonikus rezgés $T_0$ periódussal; narancs szaggatott: első rendű közelítés, $T_0(1 + \varphi_0^2/16)$ periódussal és egy kis $3\omega$ frekvenciájú taggal (ezt a lenti Lindstedt-módszer adja). Nagy amplitúdónál a pontos megoldás egyre jobban lemarad a harmonikus mellett, és a görbe alakja „szögletesebb”: a szélső helyzetekben tovább időzik.</figcaption></figure>
+<script>
+function ingaPer(p0) {   // T/T0 pontosan: T = T0 / AGM(1, cos(φ0/2)) (számtani-mértani közép)
+  let a = 1, b = Math.cos(p0 / 2);
+  for (let i = 0; i < 30; i++) { const c = (a + b) / 2; b = Math.sqrt(a * b); a = c; }
+  return 1 / a;
+}
+Fig.make('#f-inga-ido', { x: [-0.3, 3.66], y: [-1.5, 1.66], width: 560, height: 300, share: 'inga',
+  alt: 'A nagy kitérésű inga kitérése az idő függvényében: pontos megoldás, harmonikus rezgés és Lindstedt-közelítés',
+  params: { a: { min: 10, max: 170, step: 10, value: 90, label: '\\varphi_0', unit: '°' } } }, (f, p) => {
+  const p0 = p.a * Math.PI / 180, w0 = 2 * Math.PI, w = w0 / (1 + p0 * p0 / 16), c = p0 * p0 / 192;
+  f.axes({ xticks: 1, yticks: [-1, 1], xlabel: 't/T_0', ylabel: '\\varphi/\\varphi_0', xlabelAt: 'end', xtickLabels: 'bottom', xrange: [0, 3.3], yrange: [-1.3, 1.3] });
+  f.plot(t => Math.cos(w0 * t), { domain: [0, 3], color: 'muted', dash: '5 4', width: 1.4 });
+  f.plot(t => Math.cos(w * t) + c * (Math.cos(w * t) - Math.cos(3 * w * t)), { domain: [0, 3], color: 'orange', dash: '8 5', width: 2 });
+  const sol = Fig.ode((t, y) => [y[1], -w0 * w0 * Math.sin(y[0])], [p0, 0], [0, 3], { n: 900 });
+  f.polyline(sol.map(([t, y]) => [t, y[0] / p0]), { color: 'blue', width: 2.4 });
+  f.text([0.45, 1.5], '\\text{pontos: } T/T_0 = ' + Fig.hu(ingaPer(p0), 3), { anchor: 'e', color: 'blue', size: 14 });
+  f.text([1.95, 1.5], '1 + \\varphi_0^2/16 = ' + Fig.hu(1 + p0 * p0 / 16, 3), { anchor: 'e', color: 'orange', size: 14 });
+});
+</script>
+
+<figure class="fig" id="f-inga-periodus"><figcaption>2. ábra. A periódus az amplitúdó függvényében (a csúszka az 1. ábránál van; a kék pont a beállított amplitúdó). Kék: pontos érték; narancs: első rendű közelítés; zöld: a második renddel. A függőleges tengely $1$-nél kezdődik. $90^\circ$ fölött a közelítések gyorsan romlanak, $180^\circ$-nál a pontos periódus végtelen.</figcaption></figure>
+<script>
+Fig.make('#f-inga-periodus', { x: [-24, 222], y: [0.83, 2.76], width: 520, height: 300, share: 'inga',
+  alt: 'Az inga periódusa az amplitúdó függvényében: pontos érték, első és második rendű közelítés' }, (f, p) => {
+  const r = d => d * Math.PI / 180;
+  f.axes({ origin: [0, 1], zeroTick: 'y', xticks: 30, yticks: [1, 1.5, 2, 2.5], ytickFormat: v => Fig.hu(v, 1), grid: true, xrange: [0, 190], yrange: [1, 2.56], xlabel: '\\varphi_0\\;({}^\\circ)', ylabel: 'T/T_0', xlabelAt: 'end', ylabelAt: 'end' });
+  f.plot(d => 1 + r(d) ** 2 / 16, { domain: [0, 180], color: 'orange', dash: '8 5', width: 2 });
+  f.plot(d => 1 + r(d) ** 2 / 16 + 11 * r(d) ** 4 / 3072, { domain: [0, 180], color: 'green', dash: '3 4', width: 2 });
+  f.plot(d => ingaPer(r(d)), { domain: [0, 173.5], color: 'blue', width: 2.6 });
+  const T = ingaPer(r(p.a));
+  if (T < 2.58) { f.line([p.a, 1], [p.a, T], { color: 'muted', dash: '3 3', width: 1 }); f.point([p.a, T], { r: 5, color: 'blue' }); }
+  f.text([8, 2.42], '\\text{pontos}', { anchor: 'e', color: 'blue', size: 14 });
+  f.text([8, 2.24], '1 + \\varphi_0^2/16', { anchor: 'e', color: 'orange', size: 14 });
+  f.text([8, 2.04], '1 + \\varphi_0^2/16 + 11\\varphi_0^4/3072', { anchor: 'e', color: 'green', size: 14 });
+});
+</script>
+
+<h3>Miért nem jó a naiv perturbáció?</h3>
+<p>Próbáljuk meg a korrekciót úgy kiszámolni, ahogy az <a href="L5-mat-02-linearis-rendszerek-numerika.html">L5-mat-02</a> a differenciálegyenleteket tanította! Legyen $\ddot\varphi + \omega_0^2\varphi = \tfrac16\omega_0^2\varphi^3$, és $\varphi = \varphi_0\cos\omega_0t + \varphi_1(t)$, ahol $\varphi_1$ már $\varphi_0^3$-nel arányos. A $\cos^3\alpha = \tfrac34\cos\alpha + \tfrac14\cos3\alpha$ azonossággal az első rend egyenlete</p>
+$$\ddot\varphi_1 + \omega_0^2\varphi_1 = \frac{\omega_0^2\varphi_0^3}{24}\bigl(3\cos\omega_0t + \cos3\omega_0t\bigr) .$$
+<p>A jobb oldal első tagja <em>rezonáns</em>: a rezgő saját frekvenciáján hajtja a $\varphi_1$-et. A megoldásban ezért megjelenik a $t\sin\omega_0t$ alakú <strong>szekuláris tag</strong>, amely korlát nélkül nő. Ez nem fizikai: az energia megmarad, az amplitúdó nem nőhet. A hiba oka, hogy a valódi megoldás $\cos\omega t$, ahol $\omega$ kicsit eltér $\omega_0$-tól, és ennek sora $\cos\omega_0t - (\omega - \omega_0)\,t\sin\omega_0t + \dots$ Rövid ideig ez jó közelítés, de $\abs{\omega - \omega_0}t \sim 1$ után használhatatlan. A naiv sor tehát a frekvencia eltolódását egy lassan növekvő amplitúdóként próbálja leírni.</p>
+
+<h3>A Lindstedt-módszer: a frekvenciát is sorba fejtjük</h3>
+<p>Az orvosság: a frekvenciát is az amplitúdó szerinti sor alakjában keressük, és az időt a <em>még ismeretlen</em> frekvenciával mérjük. Nézzük az általános esetet, a <strong>Duffing-egyenletet</strong>:</p>
+$$\ddot x + \omega_0^2x + \alpha x^3 = 0 .$$
+<p>Az inga ennek különesete: $\alpha = -\omega_0^2/6$. Vezessük be a $\tau = \omega t$ új időváltozót, ekkor $\ddot x = \omega^2x''$ (a vessző a $\tau$ szerinti derivált):</p>
+$$\omega^2x'' + \omega_0^2x + \alpha x^3 = 0 .$$
+<p>A megoldást és a frekvenciát is rendek szerint keressük: $x = A\cos\tau + x_1(\tau) + \dots$, és $\omega = \omega_0 + \omega_1 + \dots$, ahol $x_1$ és $\omega_1$ elsőrendűen kicsi ($\alpha$-val arányos). Ekkor $\omega^2 \approx \omega_0^2 + 2\omega_0\omega_1$. Behelyettesítve és csak az első rendű tagokat megtartva:</p>
+$$\begin{aligned} \omega_0^2(x_1'' + x_1) &amp;= 2\omega_0\omega_1A\cos\tau\\ &amp;\quad - \alpha A^3\Bigl(\tfrac34\cos\tau + \tfrac14\cos3\tau\Bigr) .\end{aligned}$$
+<p>A $\tau$-ban mérve ennek a rezgőnek pontosan $1$ a saját körfrekvenciája, ezért a jobb oldal $\cos\tau$-s tagja szekuláris tagot adna. Most azonban van egy szabad paraméterünk, $\omega_1$: úgy választjuk meg, hogy a $\cos\tau$ együtthatója <em>nulla</em> legyen:</p>
+$$2\omega_0\omega_1 = \tfrac34\alpha A^2, \qquad \omega_1 = \frac{3\alpha A^2}{8\omega_0} .$$
+<p>A maradék $x_1'' + x_1 = -\frac{\alpha A^3}{4\omega_0^2}\cos3\tau$ egyenletnek a $\cos3\tau$-val arányos megoldása $\frac{\alpha A^3}{32\omega_0^2}\cos3\tau$. Hozzáadjuk még a homogén egyenlet egy megoldását úgy, hogy a kezdőfeltétel $x(0) = A$ maradjon.</p>
+
+<div class="box law" data-title="A Duffing-rezgő első rendben">
+<p>Az $\ddot x + \omega_0^2x + \alpha x^3 = 0$ egyenlet $A$ amplitúdójú megoldása, ha $\abs{\alpha}A^2 \ll \omega_0^2$:</p>
+$$\omega \approx \omega_0 + \frac{3\alpha A^2}{8\omega_0},$$
+$$x \approx A\cos\omega t + \frac{\alpha A^3}{32\omega_0^2}\bigl(\cos3\omega t - \cos\omega t\bigr) .$$
+<p>$\alpha \gt 0$: <strong>keményedő</strong> rugó, a frekvencia az amplitúdóval nő. $\alpha \lt 0$: <strong>lágyuló</strong> rugó, a frekvencia csökken. Az inga lágyuló: $\alpha = -\omega_0^2/6$, és $\omega = \omega_0(1 - \varphi_0^2/16)$, azaz első rendben $T = T_0(1 + \varphi_0^2/16)$, egyezésben a pontos sorral.</p>
+</div>
+
+<div class="box method" data-title="Lindstedt-módszer lépésről lépésre">
+<ol>
+  <li>Írd az időt a még ismeretlen frekvenciával: $\tau = \omega t$, $\ddot x = \omega^2x''$.</li>
+  <li>Fejtsd sorba $x$-et és $\omega$-t is a kis paraméter (itt $\alpha A^2/\omega_0^2$) szerint.</li>
+  <li>Minden rendben a $\cos\tau$ és a $\sin\tau$ együtthatóját a jobb oldalon tedd nullává: ez adja a frekvencia korrekcióját, és ez szünteti meg a szekuláris tagot.</li>
+  <li>A maradék (nem rezonáns) tagok a felharmonikusokat adják. Ellenőrizz: határesetben ($\alpha \to 0$) visszakapod-e a harmonikus rezgést, és a korrekció előjele egyezik-e a szemlélettel (lágyuló rugó: lassabb rezgés)?</li>
+</ol>
+</div>
+
+<div class="box example" data-title="Az ingaóra és a lengés amplitúdója">
+<p>Egy ingaóra $3{,}0^\circ$-os amplitúdóval pontosan jár. Ha a kenőolaj besűrűsödése miatt az amplitúdó $2{,}5^\circ$-ra csökken, mennyit tér el naponta?</p>
+<p><strong>Megoldás.</strong> A periódus relatív változása $\Delta T/T = (\varphi_2^2 - \varphi_1^2)/16$, radiánban:</p>
+$$\begin{aligned} \frac{\Delta T}{T} &amp;= \frac{(2{,}5^2 - 3{,}0^2)\cdot(\pi/180)^2}{16}\\ &amp;= -5{,}2\cdot 10^{-5} .\end{aligned}$$
+<p>A periódus rövidebb lett, az óra siet: naponta $5{,}2\cdot 10^{-5}\cdot 86\,400\unit{s} \approx 4{,}5\unit{s}$-ot. Ezért fontos a pontos óráknál az állandó amplitúdó, és ezért lengenek a precíziós ingák kis kitéréssel. (Christiaan Huygens a felfüggesztést úgy formálta, hogy a test ciklois mentén mozogjon. Ezen a pályán a periódus pontosan független az amplitúdótól.)</p>
+</div>
+
+<div class="box warn" data-title="Gyakori hibák">
+<ul>
+  <li>A $\varphi_0^2/16$-ban a szög <strong>radiánban</strong> értendő. Fokban számolva $30^\circ$-nál $56$-os „korrekció” jönne ki.</li>
+  <li>A naiv perturbációs sor szekuláris tagja nem azt jelenti, hogy a rezgés nő: a frekvencia tolódik el. Ha a rezgés energiája állandó, és a sor mégis növekvő tagot ad, a frekvenciát is sorba kell fejteni.</li>
+  <li>Az aszimmetrikus ($c_3x^2$-es) tag első rendben <em>nem</em> tolja el a frekvenciát (a $\cos^2$ csak $0$ és $2\omega$ frekvenciájú tagot ad), de eltolja a rezgés középpontját. A frekvencia csak második rendben változik.</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Parametrikus rezonancia</h2>
+
+<h3>A hinta: miért kétszer periódusonként?</h3>
+<p>Az <a href="../L4/L4-rezg-01-rezgesek-verseny.html">L4-rezg-01</a> kvalitatívan már bemutatta: a hintán álló gyerek a legalsó pontban felegyenesedik, a szélső helyzetekben leguggol. Számoljuk ki, mennyi energiát nyer! Kis amplitúdónál az inga hossza $\ell$, a gyerek tömegközéppontja $\Delta r \ll \ell$ magasságot mozdul el a kötél mentén.</p>
+<ul>
+  <li><strong>A mélypontban</strong> a kötélerő $m(g + v^2/\ell)$, mert a nehézségi erőn felül a centripetális erőt is adnia kell. Felegyenesedéskor a gyerek ezzel szemben emeli magát: a munkája $m(g + v^2/\ell)\,\Delta r$.</li>
+  <li><strong>A szélső helyzetben</strong> a test áll, a kötélerő csak $mg\cos\varphi_0$. Leguggoláskor ennyi munkát kap vissza: $mg\cos\varphi_0\,\Delta r$.</li>
+</ul>
+<p>Egy fél periódus alatt (egy felállás és egy leguggolás) a nyereség a kis szögek közelítésében, $v^2 = 2g\ell(1 - \cos\varphi_0) \approx g\ell\varphi_0^2$ és $1 - \cos\varphi_0 \approx \varphi_0^2/2$ felhasználásával</p>
+$$\begin{aligned} \Delta E &amp;= m\,\Delta r\Bigl(\frac{v^2}{\ell} + g(1 - \cos\varphi_0)\Bigr)\\ &amp;\approx \frac32mg\,\Delta r\,\varphi_0^2 .\end{aligned}$$
+<p>A lengés energiája $E \approx \tfrac12mg\ell\varphi_0^2$, így fél periódusonként $\Delta E/E = 3\Delta r/\ell$. A nyereség az energiával arányos, tehát az energia és az amplitúdó is <strong>exponenciálisan</strong> nő: periódusonként az amplitúdó kb. $(1 + 3\Delta r/\ell)$-szorosára.</p>
+<p>A kötélerő periódusonként <em>kétszer</em> maximális (mindkét irányú áthaladáskor a mélyponton), és kétszer minimális (a két szélső helyzetben). Ezért a pumpálás üteme a lengés frekvenciájának <strong>kétszerese</strong>. Ha a gyerek fordítva csinálná (a szélső helyzetben állna fel, a mélyponton guggolna le), ugyanennyi energiát <em>veszítene</em>: a fázis is számít. A hinta mozgását a 3. és a 4. ábra mutatja.</p>
+
+<figure class="fig" id="f-hinta" data-states='[{"t":0.35},{"t":7.3,"d":0.08}]'><figcaption>3. ábra. A pumpált hinta (animáció: Lejátszás). A gyerek tömegközéppontja (golyó) a mélyponton gyorsan feljebb kerül (narancs: áll, rövidebb inga, $\ell - \Delta r$), a szélső helyzetben lejjebb (kék: guggol, $\ell$). A szürke vonal a tömegközéppont pályája az utolsó periódusban, a pontozott ívek a két sugár. A $\Delta r/\ell$ csúszkával a pumpálás erőssége állítható. Kezdetben a kitérés $8^\circ$.</figcaption></figure>
+<script>
+const hintaSim = (() => {      // a pumpált hinta pontos (nemlineáris) szimulációja, g = 1, ℓ = 1, T0 = 2π
+  const cache = {};
+  return d => {
+    const key = d.toFixed(3);
+    if (cache[key]) return cache[key];
+    const rd = 1, ru = 1 - d, dt = 2 * Math.PI / 600, out = [];
+    const F = (th, om, r) => [om, -Math.sin(th) / r];
+    let th = 8 * Math.PI / 180, om = 0, r = rd, t = 0;
+    for (let n = 0; n <= 8 * 600; n++) {
+      out.push([t / (2 * Math.PI), th, r]);
+      const k1 = F(th, om, r), k2 = F(th + dt / 2 * k1[0], om + dt / 2 * k1[1], r),
+            k3 = F(th + dt / 2 * k2[0], om + dt / 2 * k2[1], r), k4 = F(th + dt * k3[0], om + dt * k3[1], r);
+      const th2 = th + dt / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]);
+      let om2 = om + dt / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
+      if (r === rd && th * th2 <= 0) { r = ru; om2 *= (rd / ru) * (rd / ru); }   // mélypont: feláll, a perdület állandó
+      else if (r === ru && om * om2 <= 0) r = rd;                                // szélső helyzet: leguggol
+      th = th2; om = om2; t += dt;
+    }
+    return (cache[key] = out);
+  };
+})();
+Fig.make('#f-hinta', { x: [-4.7, 4.7], y: [-5.2, 0.8], width: 480, share: 'hinta',
+  alt: 'Animált hinta: a gyerek a mélyponton feláll, a szélső helyzetben leguggol, a lengés egyre nagyobb',
+  params: { d: { min: 0.02, max: 0.08, step: 0.02, value: 0.06, label: '\\Delta r/\\ell', format: v => Fig.huText(v, 2) },
+            t: { min: 0, max: 8, step: 0.01, value: 0, label: 't/T_0', animate: true, speed: 0.5, format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const V = Fig.V, S = 4, sim = hintaSim(p.d), i = Math.min(sim.length - 1, Math.round(p.t * 600));
+  const P = (th, r) => [S * r * Math.sin(th), -S * r * Math.cos(th)];
+  f.arc([0, 0], S * (1 - p.d), -150, -30, { color: 'orange', dash: '2 4', width: 1.2 });
+  f.arc([0, 0], S, -150, -30, { color: 'blue', dash: '2 4', width: 1.2 });
+  const tr = sim.slice(Math.max(0, i - 600), i + 1).map(([, th, r]) => P(th, r));
+  if (tr.length > 1) f.polyline(tr, { color: 'muted', width: 1.6 });
+  const [, th, r] = sim[i], st = r < 1, seat = P(th, 1.12), cm = P(th, r), u = [Math.cos(th), Math.sin(th)];
+  f.line([0, 0], seat, { color: 'fg', width: 1.6 });
+  f.line(V.add(seat, V.mul(u, -0.4)), V.add(seat, V.mul(u, 0.4)), { color: 'brown', width: 6 });
+  f.ball(cm, 0.26, { fill: st ? 'orange' : 'blue' });
+  f.pin([0, 0]);
+  let mx = 0; for (let j = Math.max(0, i - 600); j <= i; j++) mx = Math.max(mx, Math.abs(sim[j][1]));
+  f.text([-4.6, 0.5], st ? '\\text{áll}' : '\\text{guggol}', { anchor: 'e', color: st ? 'orange' : 'blue', size: 15 });
+  f.text([4.6, 0.5], '\\varphi_\\text{max} \\approx ' + Fig.hu(mx * 180 / Math.PI, 0) + '^\\circ', { anchor: 'w', size: 14 });
+});
+</script>
+
+<figure class="fig" id="f-hinta-graf"><figcaption>4. ábra. A hinta kitérése az idő függvényében (a vezérlők a 3. ábránál vannak; a piros pont a pillanatnyi állapot). Narancs szakasz: a gyerek áll (a mélyponttól a szélső helyzetig), kék: guggol (a szélső helyzettől a mélypontig). Periódusonként két felállás és két leguggolás: a pumpálás frekvenciája $2\omega_0$. A burkoló exponenciálisan nő, periódusonként kb. $(1 + 3\Delta r/\ell)$-szeresére.</figcaption></figure>
+<script>
+Fig.make('#f-hinta-graf', { x: [-0.8, 9.05], y: [-82, 86], width: 560, height: 260, share: 'hinta',
+  alt: 'A pumpált hinta kitérése az idő függvényében, színezve az álló és a guggoló szakaszokkal' }, (f, p) => {
+  const sim = hintaSim(p.d), i = Math.min(sim.length - 1, Math.round(p.t * 600)), deg = 180 / Math.PI;
+  f.axes({ xticks: 1, yticks: 30, xlabel: 't/T_0', ylabel: '\\varphi\\;({}^\\circ)', xlabelAt: 'end', ylabelAt: 'end', xtickLabels: 'bottom', xrange: [0, 8.25], yrange: [-72, 72] });
+  let seg = [], cur = sim[0][2];
+  const flush = () => { if (seg.length > 1) f.polyline(seg, { color: cur < 1 ? 'orange' : 'blue', width: 2 }); };
+  for (const [t, th, r] of sim) {
+    if (r !== cur) { flush(); seg = seg.length ? [seg[seg.length - 1]] : []; cur = r; }
+    seg.push([t, th * deg]);
+  }
+  flush();
+  f.line([sim[i][0], -72], [sim[i][0], 72], { color: 'muted', dash: '3 3', width: 1 });
+  f.point([sim[i][0], sim[i][1] * deg], { r: 4.5, color: 'red' });
+});
+</script>
+
+<div class="box example" data-title="A hinta küszöbe">
+<p>A hinta jósági tényezője $Q = 20$, a gyerek tömegközéppontja $\ell = 2{,}5\unit{m}$-re van a felfüggesztéstől. Legalább mennyit kell a tömegközéppontját emelnie, hogy a lengés nőjön?</p>
+<p><strong>Megoldás.</strong> A csillapítás miatt egy periódus alatt az amplitúdó $\e^{-\beta T_0}$-szorosára csökken, és $\beta T_0 = \frac{\omega_0}{2Q}\cdot\frac{2\pi}{\omega_0} = \frac{\pi}{Q}$. A pumpálás periódusonként $(1 + 3\Delta r/\ell)$-szeresére növel. A lengés akkor nő, ha</p>
+$$\frac{3\Delta r}{\ell} \gt \frac{\pi}{Q},$$
+$$\Delta r \gt \frac{\pi\ell}{3Q} = \frac{\pi\cdot 2{,}5\unit{m}}{60} = 13\unit{cm} .$$
+<p>Ez reális guggolás. A parametrikus gerjesztésnek tehát <strong>küszöbe</strong> van: a csillapítást le kell győzni, különben a kis kezdeti lengés is elhal. A kényszerrezgésnél nincs ilyen küszöb, ott a legkisebb periodikus erő is véges amplitúdót tart fenn.</p>
+</div>
+
+<h3>A modell: periodikusan változó rugóállandó</h3>
+<p>Egyszerűbb, de ugyanilyen szerkezetű a következő eset: a rezgő <em>sajátfrekvenciája</em> változik periodikusan,</p>
+$$\ddot x + \omega_0^2\bigl[1 + h\cos\Omega t\bigr]x = 0 \qquad (h \ll 1) .$$
+<p>Ez a <strong>Mathieu-egyenlet</strong>. Ilyen például</p>
+<ul>
+  <li>a <strong>rázott felfüggesztésű inga:</strong> ha a felfüggesztési pont függőlegesen $Y\cos\Omega t$ szerint mozog, a vele együtt mozgó rendszerben a nehézségi gyorsulás helyett $g - Y\Omega^2\cos\Omega t$ hat (a felfüggesztés gyorsulásából adódó tehetetlenségi erő). Kis kitérésnél $\ddot\varphi + \frac g\ell\bigl(1 - \frac{Y\Omega^2}{g}\cos\Omega t\bigr)\varphi = 0$, tehát $h = Y\Omega^2/g$ (az előjel csak a fázist tolja el);</li>
+  <li>a <strong>változó kapacitású rezgőkör:</strong> az $L\ddot q + q/C(t) = 0$ egyenletben $1/C(t)$ játssza a rugóállandó szerepét (parametrikus erősítő varaktordiódával, azaz olyan záróirányú diódával, amelynek kapacitása a rákapcsolt feszültséggel változik; <a href="#f7">8. feladat</a>).</li>
+</ul>
+<p>A hinta egyenlete nem pontosan ilyen (a hossz változásakor a $\dot\ell$-es tag és a perdület is szerepet kap), de a lényeg ugyanaz: a paraméter $2\omega_0$ körüli frekvenciával változik.</p>
+<p>Miért nő az energia? Az $E = \tfrac12\dot x^2 + \tfrac12\omega^2(t)x^2$ (egységnyi tömegre) mennyiség deriváltja a mozgásegyenlet felhasználásával</p>
+$$\dot E = \dot x\bigl(\ddot x + \omega^2x\bigr) + \tfrac12\frac{\dd(\omega^2)}{\dd t}x^2 = \tfrac12\frac{\dd(\omega^2)}{\dd t}x^2 .$$
+<p>Az energia tehát akkor nő, ha a rugót akkor <em>keményítjük</em>, amikor a kitérés nagy, és akkor <em>lágyítjuk</em>, amikor a kitérés kicsi (ilyenkor ez semmibe sem kerül). Egy periódus alatt kétszer nagy és kétszer kicsi a kitérés: $\Omega \approx 2\omega_0$.</p>
+
+<h3>Lassan változó amplitúdók</h3>
+<p>Keressük a megoldást a pumpálás felének megfelelő $\omega = \Omega/2$ frekvenciával, de lassan változó együtthatókkal:</p>
+$$x = a(t)\cos\omega t + b(t)\sin\omega t,$$
+$$\omega = \frac\Omega2 = \omega_0 + \frac\delta2 .$$
+<p>„Lassan” azt jelenti, hogy $a$ és $b$ egy periódus alatt keveset változik: $\abs{\dot a} \ll \omega\abs a$, és az $\ddot a$, $\ddot b$ elhanyagolható. Kétszer deriválva, az $\ddot a$, $\ddot b$ tagokat elhagyva</p>
+$$\ddot x \approx -\omega^2x - 2\omega\dot a\sin\omega t + 2\omega\dot b\cos\omega t .$$
+<p>Ezt beírjuk a mozgásegyenletbe, és a $\cos\Omega t\cdot\cos\omega t = \tfrac12(\cos\omega t + \cos3\omega t)$, $\cos\Omega t\cdot\sin\omega t = \tfrac12(\sin3\omega t - \sin\omega t)$ azonosságokkal a moduláció tagjait szétbontjuk. A $3\omega$ frekvenciájú tagok nincsenek rezonanciában, csak kicsi, gyorsan rezgő javítást adnak, ezért elhagyjuk őket. A $\cos\omega t$ és a $\sin\omega t$ együtthatójának külön-külön nullának kell lennie:</p>
+$$2\omega\dot b + (\omega_0^2 - \omega^2)\,a + \tfrac12h\omega_0^2\,a = 0,$$
+$$-2\omega\dot a + (\omega_0^2 - \omega^2)\,b - \tfrac12h\omega_0^2\,b = 0 .$$
+<p>Ebben a rendben $\omega_0^2 - \omega^2 \approx -\omega_0\delta$ és $2\omega \approx 2\omega_0$, és ez a két egyenlet adódik:</p>
+$$\dot a = -\Bigl(\frac\delta2 + \frac{h\omega_0}{4}\Bigr)b, \qquad \dot b = \Bigl(\frac\delta2 - \frac{h\omega_0}{4}\Bigr)a .$$
+<p>Ez egy lineáris rendszer, pontosan olyan, amilyennek a stabilitását az <a href="L5-mat-02-linearis-rendszerek-numerika.html">L5-mat-02</a> a Jacobi-mátrixból eldöntötte. A mátrix nyoma $0$, a determinánsa</p>
+$$\det\mathbf J = \frac{\delta^2}{4} - \frac{h^2\omega_0^2}{16} .$$
+<p>Ha $\det\mathbf J \lt 0$, nyeregpont: az egyik irányban az $(a, b)$ amplitúdópár exponenciálisan nő, a rezgés <strong>instabil</strong>. Ha $\det\mathbf J \gt 0$, centrum: az amplitúdó csak ingadozik (lebegés), a nyugalmi helyzet stabil. A sajátérték $\kappa = \sqrt{-\det\mathbf J}$.</p>
+
+<div class="box law" data-title="Parametrikus rezonancia">
+<p>Az $\ddot x + 2\beta\dot x + \omega_0^2[1 + h\cos\Omega t]x = 0$ egyenlet nyugalmi helyzete $\Omega = 2\omega_0 + \delta$ pumpálásnál instabil, ha</p>
+$$\abs\delta \lt \frac{h\omega_0}{2}\quad(\text{csillapítás nélkül}) .$$
+<p>A rezgés amplitúdója $\e^{(\kappa - \beta)t}$ szerint nő, ahol</p>
+$$\kappa = \frac12\sqrt{\Bigl(\frac{h\omega_0}{2}\Bigr)^2 - \delta^2} .$$
+<p>Pontos rezonanciánál ($\delta = 0$) $\kappa = h\omega_0/4$. Csillapítással a rezgés csak $\kappa \gt \beta$ esetén nő; a <strong>küszöb</strong> $\delta = 0$-nál</p>
+$$h \gt \frac{4\beta}{\omega_0} = \frac{2}{Q} .$$
+</div>
+<p>(A csillapítás hatása a lassú egyenletekben egyszerűen egy $-\beta a$, illetve $-\beta b$ tag, ezért a növekedési ütemből $\beta$ vonódik le.) A $\delta = 0$ esetben a növekvő megoldás $a = -b$, azaz $x \sim \cos(\omega t + \pi/4)$: a rezgés fázisa magától beáll a pumpáláshoz képest a legkedvezőbb helyzetbe. Ez lényeges különbség a kényszerrezgéshez képest. A rezgés <em>nyugalomból nem indul el</em> ($x \equiv 0$ is megoldás), de a legkisebb zaj is elég a kezdethez.</p>
+
+<figure class="fig" id="f-mathieu"><figcaption>5. ábra. A Mathieu-egyenlet numerikus megoldása $15$ sajátperióduson át, $x(0) = 1$, $\dot x(0) = 0$ kezdőfeltétellel. A kitérést a legnagyobb abszolút értékéhez viszonyítjuk (különben a növekvő rezgés kifutna az ábrából). A felirat azt mutatja, hányszorosára változik az amplitúdó egy $T_0$ alatt (egy pumpálási periódusra számolt, numerikus érték). Instabil esetben a burkoló exponenciálisan nő; az instabil tartományon kívül az amplitúdó csak lebeg. Csillapítással (gombsor) a küszöb $h = 2/Q$.</figcaption></figure>
+<script>
+const QB = [0, 1 / 50, 1 / 15];        // 1/Q a választó állásaiban (2β/ω0)
+const monodromia = (h, W, beta, n) => {   // egy pumpálási periódus 2×2-es mátrixának nyoma és determinánsa (ω0 = 2π)
+  const w0 = 2 * Math.PI, Om = W * w0, Tp = 2 * Math.PI / Om;
+  const F = (t, y) => [y[1], -2 * beta * y[1] - w0 * w0 * (1 + h * Math.cos(Om * t)) * y[0]];
+  const a = Fig.ode(F, [1, 0], [0, Tp], { n }).pop()[1], b = Fig.ode(F, [0, 1], [0, Tp], { n }).pop()[1];
+  return { tr: a[0] + b[1], det: a[0] * b[1] - a[1] * b[0], Tp };
+};
+const floquet = (h, W, beta, n) => {   // a legnagyobb Floquet-szorzó növekedési üteme, 1/T0 egységben
+  const { tr, det, Tp } = monodromia(h, W, beta, n), disc = tr * tr / 4 - det;
+  const mu = disc > 0 ? Math.abs(tr) / 2 + Math.sqrt(disc) : Math.sqrt(Math.max(det, 1e-300));
+  return Math.log(mu) / Tp;
+};
+Fig.make('#f-mathieu', { x: [-1.05, 17.6], y: [-1.42, 1.62], width: 560, height: 270, share: 'mathieu',
+  alt: 'A Mathieu-egyenlet megoldása: a rezgés a pumpálási frekvenciától és a moduláció mélységétől függően nő vagy lebeg',
+  params: { h: { min: 0, max: 0.6, step: 0.02, value: 0.1, label: 'h', format: v => Fig.huText(v, 2) },
+            W: { min: 0.8, max: 2.4, step: 0.05, value: 2, label: '\\Omega/\\omega_0', format: v => Fig.huText(v, 2) },
+            q: { choices: ['nincs', 'Q = 50', 'Q = 15'], value: 0, label: '\\text{csillapítás}' } } }, (f, p) => {
+  const w0 = 2 * Math.PI, beta = QB[p.q] * w0 / 2, Om = p.W * w0;
+  const sol = Fig.ode((t, y) => [y[1], -2 * beta * y[1] - w0 * w0 * (1 + p.h * Math.cos(Om * t)) * y[0]], [1, 0], [0, 15], { n: 1500 });
+  let M = 0; for (const [, y] of sol) M = Math.max(M, Math.abs(y[0]));
+  f.axes({ xticks: 5, yticks: [-1, 1], xlabel: 't/T_0', ylabel: 'x/x_\\text{max}', xlabelAt: 'end', xtickLabels: 'bottom', xrange: [0, 16.2], yrange: [-1.2, 1.25] });
+  f.polyline(sol.map(([t, y]) => [t, y[0] / M]), { color: 'blue', width: 1.3 });
+  const g = Math.exp(floquet(p.h, p.W, beta, 200));
+  f.text([0.5, 1.5], '\\text{egy } T_0 \\text{ alatt: } \\times\\,' + Fig.hu(g, 3), { anchor: 'e', size: 14, color: g > 1.0005 ? 'red' : 'fg' });
+});
+</script>
+
+<figure class="fig" id="f-nyelvek"><figcaption>6. ábra. Stabilitási térkép a pumpálási frekvencia és a moduláció mélysége síkján (a vezérlők az 5. ábránál vannak; a piros pont a beállított állapot). A kék tartományokban a nyugalmi helyzet instabil; minél erősebb a szín, annál gyorsabban nő a rezgés. Ezek a „nyelvek” az $\Omega = 2\omega_0/n$ frekvenciákból indulnak (pontozott függőleges vonalak). A szaggatott vonalak a közelítő határok: az első nyelvé elsőrendben $h = 2\abs{\Omega - 2\omega_0}/\omega_0$, a másodiké másodrendben $\Omega/\omega_0 \approx 1 - 5h^2/24$ és $1 + h^2/24$. A magasabb nyelvek csúcsa (szélességük $\sim h^n$) kis $h$-nál keskenyebb a térkép felbontásánál, ezért ott nem látszik. Csillapításnál a narancs pontozott vonal a $h = 2/Q$ küszöb. A térképet egy pumpálási periódusnyi numerikus integrálásból számoltuk: a két alapmegoldás végállapotából képzett $2\times2$-es mátrix sajátértékei mondják meg, hányszorosára nő a rezgés egy periódus alatt (Floquet-módszer).</figcaption></figure>
+<script>
+const nyelvCache = {};
+Fig.make('#f-nyelvek', { x: [0.27, 2.92], y: [-0.16, 1.04], width: 520, height: 315, share: 'mathieu',
+  alt: 'A Mathieu-egyenlet instabilitási tartományai (nyelvei) a pumpálási frekvencia és a modulációs mélység síkján' }, (f, p) => {
+  const beta = QB[p.q] * Math.PI, memo = nyelvCache[p.q] || (nyelvCache[p.q] = new Map());
+  f.heatmap((x, y) => {
+    const k = x.toFixed(4) + '|' + y.toFixed(4);
+    if (!memo.has(k)) {   // instabil, ha a legnagyobb Floquet-szorzó > 1, azaz |nyom| > 1 + det
+      const { tr, det, Tp } = monodromia(y, x, beta, Math.ceil(60 + 80 / x));
+      const g = Math.log(Math.abs(tr) / 2 + Math.sqrt(Math.max(0, tr * tr / 4 - det))) / Tp;
+      memo.set(k, Math.abs(tr) > 1 + det + 1e-7 ? Math.min(1, 0.3 + g / 0.4) : 0);
+    }
+    return memo.get(k);
+  }, { x: [0.5, 2.6], y: [0, 0.84], n: 140, color: 'blue', max: 1, opacity: 0.85 });
+  f.axes({ origin: [0.5, 0], zeroTick: 'x', xticks: [0.5, 1, 1.5, 2, 2.5], yticks: 0.2, xlabel: '\\Omega/\\omega_0', ylabel: 'h', xlabelAt: 'end', ylabelAt: 'end', xrange: [0.5, 2.62], yrange: [0, 0.88], tickBg: true });
+  f.line([1.58, 0.84], [2, 0], { color: 'fg', dash: '5 4', width: 1.3 });
+  f.line([2.42, 0.84], [2, 0], { color: 'fg', dash: '5 4', width: 1.3 });
+  f.param(h => [1 - 5 * h * h / 24, h], { t: [0, 0.84], color: 'fg', dash: '5 4', width: 1.3 });   // a 2. nyelv másodrendű határai
+  f.param(h => [1 + h * h / 24, h], { t: [0, 0.84], color: 'fg', dash: '5 4', width: 1.3 });
+  [1, 2, 3].forEach(n => {
+    f.line([2 / n, 0], [2 / n, 0.9], { color: 'muted', dash: '1 4', width: 1 });
+    f.text([2 / n, 0.9], 'n = ' + n, { anchor: 'n', size: 13 });
+  });
+  if (p.q > 0) {
+    const hq = 2 * QB[p.q];
+    f.line([0.5, hq], [2.6, hq], { color: 'orange', dash: '2 3', width: 1.6 });
+    f.text([2.6, hq], 'h = 2/Q', { anchor: 'nw', color: 'orange', size: 13, bg: true });
+  }
+  f.point([p.W, p.h], { r: 5, color: 'red' });
+});
+</script>
+
+<h3>Több nyelv, egyre keskenyebbek</h3>
+<p>A 6. ábra szerint instabilitás nemcsak $\Omega = 2\omega_0$ körül van, hanem $\Omega = \omega_0$, $\tfrac23\omega_0$, … körül is: általában $\Omega = 2\omega_0/n$ közelében. Az $n$-edik nyelv szélessége kis $h$-nál $h^n$-nel arányos. A második nyelv ($\Omega = \omega_0$, periódusonként egyszer pumpálunk) szélessége tehát másodrendűen kicsi (a 6. ábrán a két szaggatott parabola között), és a csillapítás a magasabb nyelveket könnyen elnyeli. A hatékony pumpálás ezért a periódusonkénti <em>kettő</em>.</p>
+
+<div class="box note" data-title="Gyors és lassú paraméterváltozás">
+<p>Ha a paraméter a periódushoz képest <em>lassan</em> változik ($\Omega \ll \omega_0$, például a fonálinga hosszát lassan húzzuk), a rezgés nem gerjesztődik. Ilyenkor az $E/\omega$ hányados marad állandó (<strong>adiabatikus invariáns</strong>, <a href="L5-mech-04-lagrange-mechanika.html">L5-mech-04</a>): ha a hossz lassan rövidül, $\omega$ nő, és vele arányosan az energia is. Ez lassú, megfordítható változás, nem rezonancia. A parametrikus rezonanciához a paraméternek a <em>rezgés ütemében</em> kell változnia.</p>
+</div>
+
+<div class="box warn" data-title="Parametrikus rezonancia vagy kényszerrezgés?">
+<ul>
+  <li>A kényszerrezgést egy <em>külső erő</em> hajtja $\omega \approx \omega_0$ frekvenciával; a parametrikus gerjesztés egy <em>paramétert</em> változtat, $\Omega \approx 2\omega_0$ frekvenciával.</li>
+  <li>Kényszerrezgésnél a nyugalomból is kialakul a rezgés, és az amplitúdó rezonanciában lineárisan nő, amíg a csillapítás meg nem állítja. Parametrikus rezonanciánál kell egy kezdeti kitérés, az amplitúdó exponenciálisan nő, és van küszöb ($h \gt 2/Q$).</li>
+  <li>A parametrikus növekedést a lineáris csillapítás nem állítja meg: csak a <strong>nemlinearitás</strong>. Az inga például nagy amplitúdónál lassul (előző fejezet), kikerül a nyelvből, és az amplitúdó beáll.</li>
+</ul>
+</div>
+
+<details class="more"><summary>Kitekintés: a fordított inga stabilizálása</summary>
+<p>Ha a felfüggesztést nagyon gyorsan ($\Omega \gg \omega_0$) és elég nagy amplitúdóval rázzuk, a felső, labilis helyzet stabillá válhat (Kapica-inga). A gyors rezgés átlagosan egy olyan erőt ad, amely a rúd irányát a rázás iránya felé fordítja. A feltétel $Y^2\Omega^2 \gt 2g\ell$ (súlytalan rúd végén pontszerű test, $\ell$ a rúd hossza). Ez a jelenség nem látszik a 6. ábrán: az a lógó ingára készült, a fordított ingánál a visszatérítő tag előjele ellentétes ($\omega_0^2$ helyett $-\omega_0^2$), és a stabilizálás nagyon nagy $\Omega/\omega_0$-nál, a térkép jobb szélén messze túl jelentkezik. A parametrikus rendszerek egy újabb meglepetése ez: a periodikus paraméterváltozás nemcsak gerjeszthet, hanem stabilizálhat is.</p>
+</details>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Önrezgés</h2>
+
+<h3>Mi tartja fenn a rezgést?</h3>
+<p>Négyféle rezgést különböztetünk meg aszerint, honnan kapja az energiát, és mi szabja meg a frekvenciáját és az amplitúdóját:</p>
+<table class="compact">
+<tr><th>rezgés</th><th>energiaforrás</th><th>frekvencia; amplitúdó</th></tr>
+<tr><td>szabad</td><td>kezdeti energia</td><td>saját; kezdőfeltétel</td></tr>
+<tr><td>kényszer</td><td>periodikus erő</td><td>az erőé; az erő és $Q$</td></tr>
+<tr><td>parametrikus</td><td>periodikus paraméter</td><td>a pumpálás fele; nemlinearitás</td></tr>
+<tr><td>önrezgés</td><td>állandó forrás</td><td>saját; a rendszer</td></tr>
+</table>
+<p>Az <strong>önrezgés</strong> (önfenntartó rezgés) forrása nem periodikus: a vonó egyenletes sebessége, a lassan süllyedő óra-súly, a telep egyenfeszültsége. A rendszer maga ütemezi, mikor vegyen fel energiát. Ez <strong>visszacsatolás</strong>: a rezgés állapota vezérli az energia beáramlását. A frekvencia és az amplitúdó nem a kezdőfeltételtől függ: bármilyen (nem nulla) kezdetből ugyanaz a rezgés alakul ki. Más példák: a szélben „éneklő” vezeték, a szív ritmusa, a hangszálak, a fúvós hangszerek, a lézer.</p>
+
+<h3>Negatív csillapítás</h3>
+<p>Ha a visszacsatolás úgy működik, hogy a rendszer a sebességével <em>egyirányú</em> erőt kap, a csillapítás negatív lesz:</p>
+$$\ddot x - 2\gamma\dot x + \omega_0^2x = 0, \qquad \gamma \gt 0 .$$
+<p>A Jacobi-mátrix nyoma $+2\gamma \gt 0$, a determinánsa $\omega_0^2 \gt 0$: az egyensúly <strong>labilis spirál</strong>, ha $\gamma \lt \omega_0$ (erős negatív csillapításnál, $\gamma \gt \omega_0$ esetén labilis csomó; <a href="L5-mat-02-linearis-rendszerek-numerika.html">L5-mat-02</a>). A legkisebb zavar is $\e^{\gamma t}$ szerint növekvő rezgéssé válik. A lineáris egyenlet szerint ez a növekedés soha nem állna meg. A valóságban azonban a nagy kitérésnél a „negatív csillapítás” gyengül, és pozitívba fordul: a vonó nem tud tetszőlegesen nagy erőt kifejteni, az erősítő telítésbe megy. Az amplitúdót ez a <strong>nemlineáris telítés</strong> állítja be.</p>
+
+<h3>A van der Pol-egyenlet és a határciklus</h3>
+<p>Az egyszerűbb modell: a csillapítás kis kitérésnél negatív, nagynál pozitív. Dimenziótlan alakban (az időt $1/\omega_0$, a kitérést egy jellemző hossz egységében mérve):</p>
+$$\ddot x - \varepsilon\bigl(1 - x^2\bigr)\dot x + x = 0 .$$
+<p>Ez a <strong>van der Pol-egyenlet</strong>, amelyet Balthasar van der Pol az 1920-as években elektroncsöves oszcillátorokra írt fel. Az amplitúdót energiamérlegből kapjuk. Az $E = \tfrac12\dot x^2 + \tfrac12x^2$ mennyiség változása</p>
+$$\dot E = \dot x(\ddot x + x) = \varepsilon\bigl(1 - x^2\bigr)\dot x^2 .$$
+<p>Ha $\varepsilon$ kicsi, egy periódus alatt a rezgés majdnem harmonikus: $x \approx A\cos t$, $\dot x \approx -A\sin t$. Átlagoljunk egy periódusra! Mivel $\overline{\sin^2t} = \tfrac12$ és $\overline{\cos^2t\sin^2t} = \tfrac18$:</p>
+$$\overline{\dot E} = \varepsilon\Bigl(\frac{A^2}{2} - \frac{A^4}{8}\Bigr) .$$
+<p>Kis amplitúdónál a betáplálás nyer, nagynál a veszteség. A kettő $A = 2$-nél egyensúlyban van. Az $E = A^2/2$ összefüggéssel az amplitúdó lassú változására</p>
+$$\dot A = \frac\varepsilon2A\Bigl(1 - \frac{A^2}{4}\Bigr) .$$
+<p>Az $A = 2$ <strong>stabil</strong>: ha az amplitúdó kisebb, nő; ha nagyobb, csökken. A fázissíkon ez egy zárt görbe, amelyhez belülről és kívülről is minden pálya hozzásimul (7. ábra).</p>
+
+<div class="box def" data-title="Határciklus">
+<p>A <strong>határciklus</strong> a fázissík elszigetelt zárt pályája, amelyhez a környező pályák közelednek (stabil határciklus) vagy amelytől távolodnak (labilis határciklus). A stabil határciklus az önrezgés matematikai képe: amplitúdója és periódusa a rendszer tulajdonsága, nem a kezdőfeltételé. A csillapítatlan harmonikus rezgő zárt pályái <em>nem</em> határciklusok: végtelen sok van belőlük egymás mellett, és mindegyik a kezdőfeltételtől függ.</p>
+</div>
+
+<figure class="fig" id="f-vdp-fazis"><figcaption>7. ábra. A van der Pol-oszcillátor fázissíkja. A szürke nyilak a mozgás irányát mutatják; az $\dot x$ skálája a bal szélen van. A kék pálya a nyugalmi helyzet közeléből indul és kifelé spirálozik, a lila kívülről indul és befelé tart; mindkettő a zöld határciklushoz simul. Kis $\varepsilon$-nál a határciklus közel kör alakú, $2$ sugarú: majdnem harmonikus rezgés. Nagy $\varepsilon$-nál torzul: lassú és gyors szakaszok váltják egymást (relaxációs rezgés).</figcaption></figure>
+<script>
+Fig.make('#f-vdp-fazis', { x: [-3.95, 3.5], y: [-4.4, 4.4], width: 460, height: 420,
+  alt: 'A van der Pol-oszcillátor fázissíkja: belülről és kívülről induló pályák a határciklushoz simulnak',
+  params: { e: { min: 0.2, max: 2, step: 0.2, value: 1, label: '\\varepsilon', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const e = p.e, F = (x, v) => [v, e * (1 - x * x) * v - x];
+  f.vectorField(F, { step: 0.6, scale: 0.45, x: [-3.1, 3.1], y: [-4, 4], opacity: 0.4 });
+  f.axes({ xticks: 1, yticks: 1, xlabel: 'x', ylabel: '\\dot x', xlabelAt: 'end', ylabelAt: 'end', labelBg: true, xtickLabels: 'bottom', ytickLabels: false, originLabel: false, xrange: [-3.2, 3.05], yrange: [-4.2, 4.0] });
+  [-4, -2, 2, 4].forEach(y => {   // az ẋ skálája a bal szélen (a tengely mellett a pályák takarnák)
+    f.line([-3.42, y], [-3.3, y], { color: 'muted', width: 1 });
+    f.text([-3.45, y], Fig.hu(y), { anchor: 'w', size: 13 });
+  });
+  f.clip({ rect: [[-3.25, -4.3], 6.65, 8.6] }, () => {
+    const a = f.trajectory(F, [0.12, 0], { t: [0, 34], n: 3400, color: 'blue', width: 1.5, arrow: false });
+    f.arrowOn(a, [0.08, 0.3], { color: 'blue' });
+    const b = f.trajectory(F, [-3.0, 3.9], { t: [0, 14], n: 1400, color: 'purple', width: 1.5, arrow: false });
+    f.arrowOn(b, [0.04], { color: 'purple' });
+  });
+  const lc = Fig.ode((t, y) => F(y[0], y[1]), [2, 0], [0, 70], { n: 7000 }).filter(([t]) => t > 55).map(([, y]) => y);
+  f.polyline(lc, { color: 'green', width: 3.4 });
+});
+</script>
+
+<figure class="fig" id="f-vdp-ido"><figcaption>8. ábra. A van der Pol-oszcillátor kitérése a nyugalmi helyzet közeléből ($x(0) = 0{,}05$) indulva. A csúszka itt a 7. ábráénál nagyobb $\varepsilon$-ig ér. A rezgés először exponenciálisan nő, majd $A = 2$ amplitúdónál beáll. Narancs szaggatott: az $\dot A = \tfrac\varepsilon2A(1 - A^2/4)$ egyenlet megoldása, a burkoló. Kis $\varepsilon$-nál pontos, nagynál a rezgés alakja már nem szinuszos: lassú „feltöltődés” és gyors „kisülés” váltakozik. A felirat a beállt rezgés periódusa ($1/\omega_0$ egységben; harmonikus rezgésnél $2\pi \approx 6{,}3$). A periódus $\varepsilon$-nal nő; a $(3 - 2\ln2)\,\varepsilon$ képlet csak $\varepsilon \gg 1$-re pontos ($\varepsilon = 6$-nál a mért $13{,}1$ helyett még $9{,}7$-et ad).</figcaption></figure>
+<script>
+Fig.make('#f-vdp-ido', { x: [-4.5, 69], y: [-3.2, 3.3], width: 560, height: 240,
+  alt: 'A van der Pol-oszcillátor kitérése az idő függvényében: a rezgés felfut és beáll',
+  params: { e: { min: 0.2, max: 6, step: 0.2, value: 1, label: '\\varepsilon', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const e = p.e, x0 = 0.05;
+  f.axes({ xticks: 10, yticks: [-2, 2], xlabel: '\\omega_0t', ylabel: 'x', xlabelAt: 'end', ylabelAt: 'end', xtickLabels: 'bottom', xrange: [0, 64], yrange: [-2.8, 2.8] });
+  f.line([0, 2], [60, 2], { color: 'green', dash: '2 4', width: 1 });
+  f.line([0, -2], [60, -2], { color: 'green', dash: '2 4', width: 1 });
+  const sol = Fig.ode((t, y) => [y[1], e * (1 - y[0] * y[0]) * y[1] - y[0]], [x0, 0], [0, 60], { n: 4000 });
+  f.polyline(sol.map(([t, y]) => [t, y[0]]), { color: 'blue', width: 1.6 });
+  const env = t => 2 / Math.sqrt(1 + (4 / (x0 * x0) - 1) * Math.exp(-e * t));
+  f.plot(env, { domain: [0, 60], color: 'orange', dash: '6 4', width: 1.8 });
+  f.plot(t => -env(t), { domain: [0, 60], color: 'orange', dash: '6 4', width: 1.8 });
+  const up = [];   // felfelé menő nullátmenetek a második félben: a periódus
+  for (let i = 1; i < sol.length; i++) if (sol[i][0] > 30 && sol[i - 1][1][0] < 0 && sol[i][1][0] >= 0) up.push(sol[i][0]);
+  if (up.length > 1) f.text([63, 3.05], '\\text{periódus: } ' + Fig.hu((up[up.length - 1] - up[0]) / (up.length - 1), 1), { anchor: 'w', size: 14 });
+});
+</script>
+
+<p><strong>Relaxációs rezgés.</strong> Ha $\varepsilon \gg 1$, a mozgás két, nagyon különböző időskálájú szakaszra bomlik. Lassan „töltődik” (a csillapítás erősen pozitív, a rendszer kúszik), majd hirtelen „átbillen” (gyors ugrás). A periódust a lassú szakasz határozza meg, és $\varepsilon$-nal arányos (kb. $(3 - 2\ln2)\,\varepsilon$), nem a $2\pi$ sajátperiódus. Ilyen a csöpögő csap, a villogó glimmlámpa (kis gázkisülési lámpa, amely egy küszöbfeszültségnél gyullad be, és egy kisebbnél alszik ki; <a href="../L3/L3-elek-04-elektrolitok-gazkisules.html">L3-elek-04</a>) és a tirisztoros oszcillátor (<a href="#f9">10. feladat</a>).</p>
+
+<h3>A hegedűhúr</h3>
+<p>A vonó $V$ sebességgel húzza a húrt. A húr megfelelő pontja $v$ sebességgel mozog, a vonóhoz viszonyított sebessége $V - v$. A súrlódási erő ettől a relatív sebességtől függ, és a gyanta ($\mu_0 \gt \mu$) miatt <strong>csökken</strong> a sebességgel (9. ábra). Egyenletes csúszás közben, kis rezgésre linearizálva:</p>
+$$F_\text{s}(V - v) \approx F_\text{s}(V) - F_\text{s}'(V)\,v .$$
+<p>Az első tag állandó erő, csak eltolja az egyensúlyi helyzetet. A második a sebességgel arányos, és mivel $F_\text{s}'(V) \lt 0$, <em>a mozgás irányába</em> mutat: negatív csillapítás. Ha nagyobb a húr saját csillapításánál, a nyugodt csúszás labilis, és a rezgés felerősödik. Nagy amplitúdónál a húr pontja a vonóhoz <strong>tapad</strong>, vele együtt halad, majd elszakad és visszacsúszik: ez a <strong>tapadás–csúszás</strong> (angolul stick-slip) mozgás. Ugyanez a nyikorgó ajtó, a sivító kréta, a fékcsikorgás, és nagy léptékben a földrengések egy része is (<a href="#f11">12. feladat</a>).</p>
+
+<figure class="fig" id="f-vono"><figcaption>9. ábra. A súrlódási erő a relatív sebesség függvényében (vázlat; $N$ a nyomóerő). A $v_\text{rel} = 0$ helyen a tapadási erő $0$ és $\mu_0N$ között bármekkora lehet (piros szakasz). Csúszáskor az erő a sebességgel csökken (kék), és nagy sebességnél a $\mu N$ értékhez tart. A $V$ munkapontban az érintő (narancs) meredeksége negatív: ez a negatív csillapítás forrása.</figcaption></figure>
+<script>
+Fig.make('#f-vono', { x: [-0.62, 3.55], y: [-0.28, 1.42], width: 480, height: 260,
+  alt: 'Súrlódási erő a relatív sebesség függvényében: tapadás nulla sebességnél, csökkenő csúszási ág' }, f => {
+  const Fk = v => 0.55 + 0.45 * Math.exp(-v / 0.6);
+  f.axes({ xticks: false, yticks: false, xlabel: 'v_\\text{rel}', ylabel: 'F_\\text{s}', xlabelAt: 'end', ylabelAt: 'end', xrange: [0, 3.3], yrange: [0, 1.28], originLabel: false });
+  f.text([0, 0], '0', { anchor: 'sw', size: 14 });
+  f.line([0, 0.55], [3.2, 0.55], { color: 'muted', dash: '4 4', width: 1 });
+  f.line([0, 0], [0, 1], { color: 'red', width: 4 });
+  f.plot(Fk, { domain: [0, 3.2], color: 'blue', width: 2.6 });
+  f.tangent(Fk, 1.0, { len: 1.5, color: 'orange', dash: '6 4', point: true });
+  f.line([1, 0], [1, Fk(1)], { color: 'muted', dash: '2 3', width: 1 });
+  f.text([1, 0], 'V', { anchor: 's' });
+  f.text([0, 1], '\\mu_0N', { anchor: 'w' });
+  f.text([0, 0.55], '\\mu N', { anchor: 'w' });
+  f.text([0.06, 0.32], '\\text{tapadás}', { anchor: 'e', color: 'red', size: 14 });
+  f.text([2.4, Fk(2.4)], '\\text{csúszás}', { anchor: 'n', color: 'blue', size: 14 });
+});
+</script>
+
+<h3>Az ingaóra</h3>
+<p>Az ingaórában a rugó vagy a süllyedő súly a fogaskerekeken át a <strong>gátszerkezetet</strong> (horgonyt) hajtja. A horgony két fogát az inga mozgatja: lengésenként kétszer elenged egy fogat a gátkerékből, és közben egy kis lökést ad az ingának. Az energia beáramlását tehát maga az inga időzíti: ez a visszacsatolás. Az amplitúdót az energiamérleg állítja be. Ha a lökések periódusonként $W$ munkát végeznek, a csillapítás pedig periódusonként a tárolt energia $2\pi/Q$-ad részét viszi el (<a href="../L4/L4-elek-07-valtoaram-komplex.html">L4-elek-07</a>), akkor</p>
+$$W = \frac{2\pi E}{Q}, \qquad E^* = \frac{QW}{2\pi} .$$
+<p>Ez stabil: nagyobb energiánál a veszteség nagyobb a betáplálásnál, és fordítva (<a href="#f4">5. feladat</a>). A jó óra lökése a mélypont közelében éri az ingát. Ott a kitérés nulla, ezért a sebesség hirtelen megváltozása az amplitúdót változtatja, a fázist nem: a periódus nem függ a lökés erősségétől (Airy tétele).</p>
+
+<h3>Mechanikai–elektromos analógia</h3>
+<p>Az <a href="../L4/L4-elek-07-valtoaram-komplex.html">L4-elek-07</a> és az <a href="L5-rezg-01-normalmodusok-racsrezgesek.html">L5-rezg-01</a> megfeleltetése ($m \leftrightarrow L$, $D \leftrightarrow 1/C$, $x \leftrightarrow q$, és a sebességgel arányos csillapítóerő $2\beta m$ együtthatója $\leftrightarrow R$) az önrezgő rendszerekre is kiterjed:</p>
+<table class="compact">
+<tr><th>mechanika</th><th>elektromosság</th></tr>
+<tr><td>egyenletes vonósebesség, süllyedő súly</td><td>egyenfeszültségű táp</td></tr>
+<tr><td>csökkenő súrlódási karakterisztika</td><td>eső áram–feszültség karakterisztika ($\dd I/\dd U \lt 0$)</td></tr>
+<tr><td>negatív csillapítás</td><td>negatív (differenciális) ellenállás</td></tr>
+<tr><td>gátszerkezet: lökés a mélyponton</td><td>erősítő: pozitív visszacsatolás</td></tr>
+<tr><td>tapadás–csúszás</td><td>relaxációs (billenő) rezgés</td></tr>
+</table>
+<p>A negatív differenciális ellenállású elem (amelynek áram–feszültség karakterisztikájában van csökkenő szakasz: ott a feszültség növelésével az áram csökken, mint a <a href="#f9">10. feladat</a> 12. ábráján; ilyen az alagútdióda, az ívkisülés és a tirisztor) egy rezgőkörbe kötve pontosan úgy viselkedik, mint a vonó a húron. A legfontosabb elektromos önrezgő rendszer azonban az erősítővel visszacsatolt rezgőkör.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>LC-oszcillátor visszacsatolással</h2>
+
+<h3>A rezgés feltétele</h3>
+<p>Egy párhuzamos rezgőkör ($L$, $C$) veszteségeit egy párhuzamos $R_\text{p}$ ellenállással vesszük figyelembe. A jósági tényezőt az <a href="../L4/L4-elek-07-valtoaram-komplex.html">L4-elek-07</a> energiás meghatározásából kapjuk ($U_0$ csúcsfeszültségnél a tárolt energia $CU_0^2/2$, a veszteségi teljesítmény $U_0^2/(2R_\text{p})$):</p>
+$$Q = \omega_0\frac{CU_0^2/2}{U_0^2/(2R_\text{p})} = \omega_0CR_\text{p} = \frac{R_\text{p}}{\omega_0L} .$$
+<p>(Az L4-elek-07 a veszteséget a tekerccsel sorba kötött $r$ ellenállással írta le; a két modell rezonancia közelében egyenértékű, ha $R_\text{p} = Z(\omega_0) \approx Q^2r$.) Magára hagyva a rezgés lecseng. Egy erősítő (fekete dobozként kezeljük) a kör $U$ feszültségét érzékeli, és ezzel arányos $I_\text{e} = g_\text{m}U$ áramot táplál vissza a körbe, a feszültséggel azonos fázisban (10. ábra). Ez a <strong>pozitív visszacsatolás</strong>.</p>
+
+<figure class="fig" id="f-oszcillator"><figcaption>10. ábra. Visszacsatolt LC-oszcillátor elvi rajza. A rezgőkör ($C$, $L$ és a veszteségeket képviselő $R_\text{p}$) feszültségét az erősítő érzékeli (két bemenete a kör két sínjére csatlakozik), és ezzel arányos $I_\text{e} = g_\text{m}U$ áramot hajt vissza a körbe (vezérelt áramgenerátor). Az erősítő tápja egyenfeszültségű (nincs rajzolva): ez fedezi a veszteségeket.</figcaption></figure>
+<script>
+Fig.make('#f-oszcillator', { x: [-1.1, 12.4], y: [-0.9, 4.3], width: 560,
+  alt: 'Visszacsatolt LC-oszcillátor: párhuzamos rezgőkör, veszteségi ellenállás, vezérelt áramgenerátor és erősítő' }, f => {
+  const t = 3.4, b = 0;
+  f.capacitor([1, t], [1, b], { label: 'C', labelAt: 'e', labelOffset: 18 });
+  f.inductor([3.3, t], [3.3, b], { label: 'L', labelAt: 'w', labelOffset: 18 });
+  f.resistor([5.6, t], [5.6, b], { label: 'R_\\text{p}', labelAt: 'w', labelOffset: 18 });
+  f.isource([7.9, b], [7.9, t], { label: 'I_\\text{e}', labelAt: 'w', labelOffset: 24 });
+  f.wire([[1, t], [11.4, t], [11.4, 2.15], [10.9, 2.15]]);
+  f.wire([[1, b], [11.4, b], [11.4, 1.25], [10.9, 1.25]]);
+  [3.3, 5.6, 7.9].forEach(x => { f.node([x, t]); f.node([x, b]); });
+  f.polygon([[10.9, 2.55], [10.9, 0.85], [9.2, 1.7]], { fill: 'bg', color: 'fg', width: 1.8 });
+  f.text([10.35, 1.7], 'g_\\text{m}', { size: 14 });
+  f.arrow([9.2, 1.7], [8.45, 1.7], { color: 'red', dash: '4 3' });
+  f.text([10.15, 0.75], '\\text{erősítő}', { anchor: 's', size: 14 });
+  f.text([0.25, 2.95], '+', { size: 15 });
+  f.text([0.25, 1.7], 'U', { size: 15 });
+  f.text([0.25, 0.45], '-', { size: 15 });
+});
+</script>
+
+<p>A felső csomópontra a csomóponti törvény: a kondenzátor, az ellenállás és a tekercs árama együtt annyi, amennyit az erősítő betáplál,</p>
+$$C\dot U + \frac{U}{R_\text{p}} + I_L = g_\text{m}U, \qquad L\dot I_L = U .$$
+<p>Az elsőt idő szerint deriválva és $\dot I_L = U/L$-t beírva:</p>
+$$C\ddot U + \Bigl(\frac1{R_\text{p}} - g_\text{m}\Bigr)\dot U + \frac UL = 0 .$$
+<p>Ez a csillapított rezgés egyenlete, de a „csillapítási tényező” $\frac1{R_\text{p}} - g_\text{m}$ előjele az erősítéstől függ. Az erősítő úgy viselkedik, mint egy párhuzamosan kötött $-1/g_\text{m}$ <strong>negatív ellenállás</strong>.</p>
+
+<div class="box law" data-title="Az LC-oszcillátor berezgési feltétele">
+<p>A nyugalmi állapot labilis, és a rezgés magától felépül, ha az erősítés legyőzi a veszteséget:</p>
+$$g_\text{m}R_\text{p} \gt 1 .$$
+<p>A rezgés körfrekvenciája $\omega_0 = 1/\sqrt{LC}$, az amplitúdó kezdetben $\e^{\gamma t}$ szerint nő, ahol $\gamma = \dfrac{g_\text{m} - 1/R_\text{p}}{2C}$.</p>
+</div>
+<p>Ugyanez komplex alakban: a rezgőkör admittanciája $\underline Y = \frac1{R_\text{p}} + i\omega C + \frac1{i\omega L}$. Állandósult, csillapítatlan rezgés akkor lehetséges, ha a betáplált áram pontosan fedezi a kör áramát: $\underline Y U = g_\text{m}U$. A képzetes rész nullája a frekvenciát adja, $\omega = 1/\sqrt{LC}$; a valós rész a határesetet, $g_\text{m} = 1/R_\text{p}$. Ez a <strong>Barkhausen-feltétel</strong>: körbejárva a hurkot az erősítés $1$, a fázistolás nulla (pontosabban $2\pi$ egész számú többszöröse). Ha a visszacsatolás fázisa rossz (például a csatolótekercs kivezetéseit felcseréljük), a „negatív ellenállás” pozitívvá válik, és csak további csillapítást ad (<a href="#f8">9. feladat</a>).</p>
+
+<h3>Az amplitúdó stabilizálódása</h3>
+<p>Ha az erősítő teljesen lineáris volna, a rezgés amplitúdója $g_\text{m}R_\text{p} \gt 1$ esetén a végtelenségig nőne. A valódi erősítő kimenő árama nem nőhet a tápáram fölé: <strong>telítődik</strong>. A legegyszerűbb modell egy köbös tag:</p>
+$$I_\text{e} = g_\text{m}U - bU^3, \qquad b \gt 0 .$$
+<p>Az amplitúdót most is energiamérlegből kapjuk. Gyenge nemlinearitásnál a feszültség majdnem szinuszos, $U = U_0\cos\omega_0t$. Az erősítő átlagos teljesítménye és a veszteség (a $\overline{\cos^2} = \tfrac12$ és $\overline{\cos^4} = \tfrac38$ átlagokkal):</p>
+$$P_\text{be} = \overline{I_\text{e}U} = \frac{g_\text{m}U_0^2}{2} - \frac{3bU_0^4}{8}, \qquad P_\text{veszt} = \frac{U_0^2}{2R_\text{p}} .$$
+<p>Állandósult rezgésben $P_\text{be} = P_\text{veszt}$:</p>
+$$U_0^2 = \frac{4}{3b}\Bigl(g_\text{m} - \frac1{R_\text{p}}\Bigr) .$$
+<p>A 11. ábra mutatja, hogy ez az amplitúdó stabil: alatta a betáplálás nagyobb, és a rezgés nő; fölötte a veszteség nagyobb, és a rezgés csökken. Az egyenlet a van der Pol-egyenlet egy alakja: a „csillapítás” $\frac1{R_\text{p}} - g_\text{m} + 3bU^2$ kis feszültségnél negatív, nagynál pozitív. Úgy is mondhatjuk: a nemlineáris erősítő <em>átlagos</em> meredeksége az amplitúdóval csökken, $g_\text{átl}(U_0) = g_\text{m} - \tfrac34bU_0^2$, és az amplitúdó ott áll be, ahol ez éppen $1/R_\text{p}$.</p>
+
+<figure class="fig" id="f-egyensuly"><figcaption>11. ábra. Az oszcillátor energiamérlege: az erősítő által betáplált (kék) és a rezgőkörben elveszett (piros szaggatott) átlagos teljesítmény a rezgés amplitúdójának függvényében. A feszültség egysége $1/\sqrt{bR_\text{p}}$, a teljesítményé $1/(bR_\text{p}^2)$. Ahol a kék görbe a piros fölött van, a rezgés nő; a tengely alatti zöld nyilak az amplitúdó változásának irányát mutatják. A metszéspont a stabil amplitúdó. Ha $g_\text{m}R_\text{p} \lt 1$, nincs metszéspont: a rezgés elhal.</figcaption></figure>
+<script>
+Fig.make('#f-egyensuly', { x: [-0.32, 2.66], y: [-0.62, 1.75], width: 520, height: 290,
+  alt: 'Az oszcillátor betáplált és elveszett teljesítménye az amplitúdó függvényében, a metszéspont a stabil amplitúdó',
+  params: { G: { min: 0.6, max: 2.4, step: 0.2, value: 1.6, label: 'g_\\text{m}R_\\text{p}', format: v => Fig.huText(v, 1) } } }, (f, p) => {
+  const G = p.G, Pin = A => G * A * A / 2 - 3 * A ** 4 / 8, Pv = A => A * A / 2;
+  f.axes({ xticks: 0.5, yticks: 0.5, xlabel: 'U_0', ylabel: 'P', xlabelAt: 'end', ylabelAt: 'end', xtickLabels: 'bottom', xrange: [0, 2.45], yrange: [-0.1, 1.6] });
+  f.clip({ rect: [[0, -0.1], 2.45, 1.72] }, () => {
+    f.plot(Pv, { domain: [0, 2.4], color: 'red', dash: '7 4', width: 2.4 });
+    f.plot(Pin, { domain: [0, 2.4], color: 'blue', width: 2.4 });
+  });
+  f.text([0.12, 1.52], 'P_\\text{be}', { anchor: 'e', color: 'blue', size: 14 });
+  f.text([0.12, 1.3], 'P_\\text{veszt}', { anchor: 'e', color: 'red', size: 14 });
+  if (G > 1) {
+    const A = Math.sqrt(4 * (G - 1) / 3);
+    f.line([A, 0], [A, Pv(A)], { color: 'muted', dash: '3 3', width: 1 });
+    f.point([A, Pv(A)], { r: 5, color: 'green' });
+    f.point([A, -0.3], { r: 4, color: 'green' });
+    f.text([A, -0.3], 'U_0^*', { anchor: 'n', color: 'green', size: 14 });
+    if (A > 0.3) f.arrow([0.05, -0.3], [Math.max(0.15, A - 0.08), -0.3], { color: 'green', head: 'fit', width: 1.6 });
+    if (A < 2.1) f.arrow([2.4, -0.3], [A + 0.08, -0.3], { color: 'green', head: 'fit', width: 1.6 });
+  } else {
+    f.arrow([2.4, -0.3], [0.08, -0.3], { color: 'green', width: 1.6 });
+    f.point([0, -0.3], { r: 4, color: 'green' });
+    f.text([1.05, 0.9], '\\text{nincs rezgés}', { anchor: 'c', color: 'red', size: 14 });
+  }
+});
+</script>
+
+<div class="box example" data-title="Egy rádiófrekvenciás oszcillátor">
+<p>A rezgőkör $L = 0{,}10\unit{mH}$, $C = 1{,}0\unit{nF}$, $R_\text{p} = 20\unit{k\Omega}$. Az erősítő meredeksége $g_\text{m} = 75\unit{\mu S}$, a telítési együttható $b = 1{,}0\cdot 10^{-6}\unit{A/V^3}$. Mekkora a frekvencia, a jósági tényező, az állandósult amplitúdó, és mennyi idő alatt rezeg be az oszcillátor $1\unit{\mu V}$-os zajból?</p>
+<details class="solution"><summary>Megoldás</summary>
+<p>$\omega_0 = 1/\sqrt{LC} = 1/\sqrt{10^{-13}}\unit{1/s} = 3{,}16\cdot 10^6\unit{1/s}$, $f_0 = 503\unit{kHz}$. A jósági tényező $Q = R_\text{p}/(\omega_0L) = 20\,000/316 = 63$.</p>
+<p>A berezgés feltétele teljesül: $g_\text{m}R_\text{p} = 1{,}5 \gt 1$. Az amplitúdó</p>
+$$U_0 = \sqrt{\frac{4(75 - 50)\cdot 10^{-6}}{3\cdot 10^{-6}}}\unit{V} = 5{,}8\unit{V} .$$
+<p>A kezdeti növekedési ütem $\gamma = (g_\text{m} - 1/R_\text{p})/(2C) = 25\cdot 10^{-6}/(2\cdot 10^{-9})\unit{1/s} = 1{,}25\cdot 10^4\unit{1/s}$, az időállandó $80\unit{\mu s}$ (kb. $40$ periódus). A $1\unit{\mu V}$-ról $5{,}8\unit{V}$-ra növekedéshez $\ln(5{,}8\cdot 10^6) = 15{,}6$ időállandó, kb. $1{,}2\unit{ms}$ kell (a végén a növekedés lassul, ezért ez alsó becslés). Az oszcillátor tehát a tápfeszültség bekapcsolása után néhány ezredmásodperc alatt berezeg.</p>
+<p><strong>Ellenőrzés.</strong> Határeset: ha $g_\text{m} \to 1/R_\text{p}$, az amplitúdó $\sqrt{g_\text{m} - 1/R_\text{p}}$ szerint nullához tart, a berezgési idő végtelenhez. A küszöbnél a rezgés „lágyan” indul.</p>
+</details>
+</div>
+
+<div class="box method" data-title="Önrezgő rendszer vizsgálata lépésről lépésre">
+<ol>
+  <li><strong>Egyensúly és linearizálás:</strong> keresd meg a nyugalmi (stacionárius) állapotot, és írd fel körülötte a lineáris egyenletet.</li>
+  <li><strong>Berezgési feltétel:</strong> a Jacobi-mátrix nyoma (a „csillapítás” előjele) dönti el, hogy a nyugalom labilis-e. Mechanikában: csökken-e a súrlódás a sebességgel; áramkörben: nagyobb-e az erősítés a veszteségnél.</li>
+  <li><strong>Amplitúdó:</strong> gyenge nemlinearitásnál tegyél fel szinuszos rezgést, és írd fel egy periódusra az átlagos energiamérleget: betáplálás = veszteség.</li>
+  <li><strong>Stabilitás:</strong> az amplitúdó stabil, ha fölötte a veszteség, alatta a betáplálás a nagyobb.</li>
+  <li><strong>Erős nemlinearitásnál</strong> (relaxációs rezgés) a mozgást szakaszokra bontod: lassú szakaszok exponenciális közelítéssel, köztük pillanatszerű ugrások. Ellenőrizd numerikus szimulációval.</li>
+</ol>
+</div>
+
+<div class="box warn">
+<ul>
+  <li>Az erősítő önmagában nem „termel” rezgést: a frekvenciát a rezgőkör szabja meg, az energiát az egyenáramú táp adja. Az erősítő csak időzíti a betáplálást.</li>
+  <li>A pontosan $g_\text{m}R_\text{p} = 1$ beállítás a gyakorlatban nem működik: a legkisebb változás (hőmérséklet, öregedés) miatt a rezgés vagy elhal, vagy elszabadul. Ezért kell a nemlineáris (vagy szabályozott) erősítés, amely az amplitúdót magától beállítja.</li>
+  <li>Erős telítésnél a rezgés torzul (felharmonikusok), és a frekvencia is kissé eltér $1/\sqrt{LC}$-től. Nagy $Q$ esetén a rezgőkör kiszűri a felharmonikusokat, ezért a feszültség jó közelítéssel szinuszos marad.</li>
+</ul>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Anharmonikus rezgés:</strong> nemlineáris visszatérítő erő; a periódus függ az amplitúdótól, felharmonikusok jelennek meg, a szuperpozíció nem érvényes.</li>
+  <li><strong>Nagy kitérésű inga:</strong> $T = T_0(1 + \varphi_0^2/16 + 11\varphi_0^4/3072 + \dots)$, $\varphi_0$ radiánban; pontosan az energiamegmaradásból vagy numerikusan (RK4).</li>
+  <li><strong>Lindstedt-módszer:</strong> a frekvenciát is sorba fejtjük, és a rezonáns ($\cos\tau$) tagot nullává tesszük. Duffing-rezgőre $\omega \approx \omega_0 + 3\alpha A^2/(8\omega_0)$; a naiv perturbáció szekuláris tagja a frekvenciaeltolódás jele.</li>
+  <li><strong>Parametrikus rezonancia:</strong> a paraméter $\Omega \approx 2\omega_0$ frekvenciával változik. $\ddot x + \omega_0^2(1 + h\cos\Omega t)x = 0$: instabil, ha $\abs{\Omega - 2\omega_0} \lt h\omega_0/2$; növekedési ütem $\kappa = \tfrac12\sqrt{(h\omega_0/2)^2 - \delta^2}$; küszöb csillapítással $h \gt 2/Q$. Hinta: periódusonként kb. $(1 + 3\Delta r/\ell)$-szoros amplitúdó.</li>
+  <li><strong>Önrezgés:</strong> állandó energiaforrás, a rendszer maga időzíti a betáplálást (visszacsatolás). Negatív csillapítás + nemlineáris telítés → stabil <strong>határciklus</strong>; frekvencia és amplitúdó a rendszer tulajdonsága.</li>
+  <li><strong>Van der Pol:</strong> $\ddot x - \varepsilon(1 - x^2)\dot x + x = 0$; az átlagos energiamérlegből $A = 2$. Nagy $\varepsilon$: relaxációs rezgés.</li>
+  <li><strong>Hegedűhúr, nyikorgás:</strong> csökkenő súrlódási karakterisztika, tapadás–csúszás. <strong>Ingaóra:</strong> lökés a mélyponton; $E^* = QW/(2\pi)$.</li>
+  <li><strong>LC-oszcillátor:</strong> berezgés, ha $g_\text{m}R_\text{p} \gt 1$ (az erősítés kompenzálja a veszteséget, a fázis nulla); amplitúdó a telítésből: $U_0^2 = \frac{4}{3b}(g_\text{m} - 1/R_\text{p})$.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-key="1" data-difficulty="1" data-title="Melyik rezgés?">
+<p>Milyen rezgés jön létre az alábbi esetekben: szabad rezgés, kényszerrezgés, parametrikus rezgés vagy önrezgés?</p>
+<p>a) Egyenletesen fújó szélben egy kifeszített drót hangosan zúgni kezd.</p>
+<ul class="mc">
+  <li data-why="A szabad rezgés a kezdeti energiából él, és a csillapítás miatt elhal; itt a hang tartósan szól.">szabad rezgés</li>
+  <li data-why="A szél nem periodikus erő: egyenletesen fúj.">kényszerrezgés</li>
+  <li data-why="A drót paraméterei (feszítés, hossz) nem változnak periodikusan kívülről.">parametrikus rezgés</li>
+  <li data-correct>önrezgés</li>
+</ul>
+<p>b) Egy fonálinga felfüggesztési pontját függőlegesen rezgetjük, az inga sajátfrekvenciájának kétszeresével.</p>
+<ul class="mc">
+  <li data-why="A felfüggesztés mozgása folyamatosan energiát közöl.">szabad rezgés</li>
+  <li data-why="A függőleges rezgetés nem ad vízszintes erőt a nyugvó ingára; a nyugalmi helyzetből nem is indul el semmi.">kényszerrezgés</li>
+  <li data-correct>parametrikus rezgés</li>
+  <li data-why="Az energiaforrás itt periodikus, és a frekvenciát a rezgetés szabja meg.">önrezgés</li>
+</ul>
+<p>c) Egy hangszóró membránja, amelyet az erősítő $440\unit{Hz}$-es szinuszos jele hajt.</p>
+<ul class="mc">
+  <li data-why="A membrán folyamatosan kap energiát a külső jelből.">szabad rezgés</li>
+  <li data-correct>kényszerrezgés</li>
+  <li data-why="A membrán paraméterei nem változnak, egy külső periodikus erő hat rá.">parametrikus rezgés</li>
+  <li data-why="A frekvenciát nem a membrán választja, hanem a hajtó jel.">önrezgés</li>
+</ul>
+<details class="hint"><p>Kérdezd meg: honnan jön az energia (állandó vagy periodikus forrásból), és mi szabja meg a frekvenciát?</p></details>
+<details class="solution">
+<p>a) <strong>Önrezgés.</strong> A szél egyenletesen fúj, a drót mögött leváló örvények azonban a drót mozgásához igazodnak (visszacsatolás), és a drót saját frekvenciáján hajtják. A frekvenciát a drót határozza meg, az energiát az állandó szél adja.</p>
+<p>b) <strong>Parametrikus rezgés.</strong> A rezgetett felfüggesztés a nehézségi gyorsulást „modulálja”: a rendszer egy paramétere változik $2\omega_0$ frekvenciával. A pontosan nyugvó inga nem indul el, kis kezdeti lengés viszont exponenciálisan nő (ha a moduláció meghaladja a $2/Q$ küszöböt).</p>
+<p>c) <strong>Kényszerrezgés.</strong> Külső periodikus erő hajtja; a membrán az erő frekvenciáján rezeg, akármekkora a saját frekvenciája.</p>
+</details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="1" data-tag="KöMaL P. 3243" data-title="Két rugó közé fogott test">
+<p>Egy $m$ tömegű test vízszintes síkon súrlódás nélkül mozoghat. Két rugó köti az $A$ és a $B$ rögzített ponthoz; a rugók a test egyensúlyi helyzetében éppen nyújtatlanok (hosszuk egyenként $L$, az $AB$ távolság $2L$), rugóállandójuk $D$. A testet az $AB$ egyenesre merőlegesen $x$-szel kitérítjük.</p>
+<p>a) Mekkora erő hat a testre? Hogyan közelíthető kis kitérésnél?</p>
+<p>b) $1\unit{cm}$-es amplitúdónál a rezgés periódusa $2\unit{s}$. Mekkora a periódus $2\unit{cm}$-es amplitúdónál? (Az $AB$ távolság sokkal nagyobb $1\unit{cm}$-nél.)</p>
+<div class="check" data-answer="1" data-tol="2%" data-unit="\mathrm{s}" data-label="b)\ T ="></div>
+<details class="hint"><p>Kis kitérésnél a rugó megnyúlása $x^2$-tel arányos, a visszatérítő erő $x^3$-nel. Írd fel a mozgásegyenletet, és nézd meg, hogyan változik, ha a kitérést kétszeresére nagyítod (dimenzióanalízis, <a href="../L4/L4-meres-01-dimenzioanalizis-becsles.html">L4-meres-01</a>).</p></details>
+<details class="solution">
+<p>a) A rugók hossza $\sqrt{L^2 + x^2}$, megnyúlásuk $\Delta L = \sqrt{L^2 + x^2} - L$. A rugóerők merőleges összetevője együtt</p>
+$$F = -2D\bigl(\sqrt{L^2 + x^2} - L\bigr)\frac{x}{\sqrt{L^2 + x^2}} .$$
+<p>Kis kitérésnél $\sqrt{L^2 + x^2} \approx L + x^2/(2L)$, így $\Delta L \approx x^2/(2L)$ és</p>
+$$F \approx -\frac{D}{L^2}\,x^3 .$$
+<p>Az erő nem arányos a kitéréssel: <em>tisztán</em> nemlineáris (lineáris tag nincs), ezért a rezgés anharmonikus, és a Lindstedt-módszer sem alkalmazható (nincs harmonikus nulladrend).</p>
+<p>b) A mozgásegyenlet $\ddot x = -\frac{D}{mL^2}x^3$. Legyen $x = A\,y$ és $t = \tau s$, ahol $y$ és $s$ dimenziótlan. Behelyettesítve $\frac{A}{\tau^2}y'' = -\frac{D}{mL^2}A^3y^3$, és ez akkor ugyanaz az (amplitúdó nélküli) egyenlet, ha $\tau^2 = mL^2/(DA^2)$. Minden időskála, a periódus is, $\tau$-val arányos:</p>
+$$T \sim \frac{L}{A}\sqrt{\frac mD} .$$
+<p>A periódus <em>fordítottan</em> arányos az amplitúdóval: kétszeres amplitúdónál $T = 2\unit{s}/2 = 1\unit{s}$. (Az arányossági tényező az energiamegmaradásból számolt integrálból $T = 7{,}42\,\frac LA\sqrt{m/D}$, de a válaszhoz nem kell.)</p>
+<p><strong>Miért jó ez az ötlet?</strong> A hatványfüggvény alakú erőtörvény ($F \sim x^n$) nem tartalmaz hosszúságskálát. Az egyetlen hossz az amplitúdó, ezért a periódus amplitúdófüggése egyetlen skálázással megkapható, a mozgásegyenlet megoldása nélkül: $T \sim A^{(1-n)/2}$. Ellenőrzés: $n = 1$ (harmonikus) esetén a periódus nem függ az amplitúdótól.</p>
+</details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-title="Az ingaóra járása">
+<p>Egy másodpercinga ($T_0 = 2{,}000\unit{s}$, $\ell = 0{,}994\unit{m}$) $3{,}0^\circ$-os amplitúdónál pontosan jár. Tisztítás után az amplitúdója $4{,}0^\circ$-ra nő.</p>
+<p>a) Siet vagy késik az óra?</p>
+<ul class="mc">
+  <li data-why="Nagyobb amplitúdónál az inga periódusa hosszabb, kevesebb lengést tesz meg egy nap alatt.">siet</li>
+  <li data-correct>késik</li>
+  <li data-why="A periódus az amplitúdó négyzetével arányos korrekciót kap; az eltérés kicsi, de egy nap alatt összeadódik.">pontosan jár, mert a periódus nem függ az amplitúdótól</li>
+</ul>
+<p>b) Hány másodpercet tér el naponta?</p>
+<div class="check" data-answer="11.5" data-tol="3%" data-unit="\mathrm{s}" data-label="b)\ \Delta t ="></div>
+<p>c) Mennyivel kell az inga hosszát megváltoztatni, hogy az új amplitúdónál is pontosan járjon? (Rövidíteni kell; a rövidítés nagyságát add meg mm-ben.)</p>
+<div class="check" data-answer="0.265" data-tol="3%" data-unit="\mathrm{mm}" data-label="c)\ \abs{\Delta\ell} ="></div>
+<details class="hint"><p>$\Delta T/T = (\varphi_2^2 - \varphi_1^2)/16$, radiánban. A periódus $\sqrt\ell$-lel arányos, ezért $\Delta T/T = \Delta\ell/(2\ell)$.</p></details>
+<details class="solution">
+<p>a) Nagyobb amplitúdónál a periódus hosszabb, az óra <strong>késik</strong>.</p>
+<p>b) A relatív változás</p>
+$$\begin{aligned} \frac{\Delta T}{T} &amp;= \frac{(4{,}0^2 - 3{,}0^2)\cdot(\pi/180)^2}{16}\\ &amp;= \frac{7\cdot 3{,}046\cdot 10^{-4}}{16} = 1{,}33\cdot 10^{-4} .\end{aligned}$$
+<p>Egy nap alatt a késés $1{,}33\cdot 10^{-4}\cdot 86\,400\unit{s} = 11{,}5\unit{s}$. Ez egy hét alatt már másfél perc, egy jó ingaórától sok.</p>
+<p>c) A periódus $\sqrt\ell$-lel arányos, ezért a hosszt $\Delta\ell/\ell = -2\cdot 1{,}33\cdot 10^{-4}$ arányban kell változtatni: $\Delta\ell = -2{,}67\cdot 10^{-4}\cdot 994\unit{mm} = -0{,}265\unit{mm}$. Ezt finombeállító csavarral, a lencse (ingasúly) feljebb csavarásával végzik.</p>
+</details>
+</div>
+
+<div class="exercise" data-key="12" data-difficulty="2" data-title="Előfeszített rugók: keményedő rezgés">
+<p>Egy $m = 0{,}10\unit{kg}$ tömegű test vízszintes síkon súrlódás nélkül mozoghat. Két egyforma, $D = 50\unit{N/m}$ rugóállandójú, $L_0 = 20\unit{cm}$ nyugalmi hosszú rugó köti az $A$ és a $B$ rögzített ponthoz, amelyek távolsága $2L = 50\unit{cm}$: egyensúlyban mindkét rugó $L = 25\unit{cm}$ hosszúra van megfeszítve. A testet az $AB$ egyenesre merőlegesen térítjük ki (ez a <a href="#f2">2. feladat</a> elrendezése, de most a rugók előfeszítettek).</p>
+<p>a) Mekkora a kis rezgések körfrekvenciája?</p>
+<div class="check" data-answer="14.14" data-tol="2%" data-unit="\mathrm{1/s}" data-label="a)\ \omega_0 ="></div>
+<p>b) Hogyan változik a rezgés frekvenciája, ha az amplitúdót növeljük?</p>
+<ul class="mc">
+  <li data-correct>nő: a rugalmas erő a kitérésnél gyorsabban nő (keményedő rugó)</li>
+  <li data-why="Az inga lágyul, mert a $\sin\varphi$ lassabban nő $\varphi$-nél; itt a rugók megnyúlása a kitéréssel egyre gyorsabban nő, a köbös tag előjele ellentétes.">csökken, mint az ingánál</li>
+  <li data-why="A visszatérítő erőben van $x^3$-ös tag is, és ez első rendben eltolja a frekvenciát.">nem változik, mert a rugók lineárisak</li>
+</ul>
+<p>c) A Lindstedt-módszerrel vezesd le az első rendű frekvenciaeltolódást! Hány százalékkal nagyobb a frekvencia $A = 3{,}0\unit{cm}$ amplitúdónál, mint kis rezgéseknél?</p>
+<div class="check" data-answer="1.08" data-tol="3%" data-unit="\%" data-label="c)\ \Delta\omega/\omega_0 ="></div>
+<details class="hint"><p>Írd fel a rugóerők merőleges összetevőjét, és fejtsd sorba a kitérés harmadik hatványáig: $1/\sqrt{L^2 + x^2} \approx \frac1L\bigl(1 - \frac{x^2}{2L^2}\bigr)$. Duffing-egyenletet kapsz. Utána kövesd a Lindstedt-módszer lépéseit: $\tau = \omega t$, $\omega = \omega_0 + \omega_1$, és a $\cos\tau$ együtthatója legyen nulla.</p></details>
+<details class="solution">
+<p>a) A rugók hossza $\sqrt{L^2 + x^2}$, a rugóerő $D(\sqrt{L^2 + x^2} - L_0)$, ennek merőleges összetevője a $x/\sqrt{L^2 + x^2}$-szerese. A két rugó együtt</p>
+$$\begin{aligned} F &amp;= -2Dx\Bigl(1 - \frac{L_0}{\sqrt{L^2 + x^2}}\Bigr)\\ &amp;\approx -2D\Bigl(1 - \frac{L_0}{L}\Bigr)x - \frac{DL_0}{L^3}\,x^3 .\end{aligned}$$
+<p>A mozgásegyenlet tehát $\ddot x + \omega_0^2x + \alpha x^3 = 0$, ahol</p>
+$$\omega_0^2 = \frac{2D(L - L_0)}{mL}, \qquad \alpha = \frac{DL_0}{mL^3} .$$
+<p>Számokkal $\omega_0^2 = \frac{2\cdot 50\cdot 0{,}05}{0{,}10\cdot 0{,}25}\unit{1/s^2} = 200\unit{1/s^2}$, $\omega_0 = 14{,}1\unit{1/s}$. (A lineáris tag a feszítőerőből, $D(L - L_0)$-ból származik: mint a kifeszített húrnál.)</p>
+<p>b) $\alpha \gt 0$, a rugó <strong>keményedő</strong>: a frekvencia az amplitúdóval nő.</p>
+<p>c) A Lindstedt-módszer lépései. Az időt a még ismeretlen frekvenciával mérjük, $\tau = \omega t$, ekkor $\omega^2x'' + \omega_0^2x + \alpha x^3 = 0$. Legyen $x = A\cos\tau + x_1$ és $\omega = \omega_0 + \omega_1$, ahol $x_1$ és $\omega_1$ $\alpha$-val arányos kis mennyiség, így $\omega^2 \approx \omega_0^2 + 2\omega_0\omega_1$. Az első rendű tagok a $\cos^3\tau = \tfrac34\cos\tau + \tfrac14\cos3\tau$ azonossággal:</p>
+$$\begin{aligned} \omega_0^2(x_1'' + x_1) &amp;= \Bigl(2\omega_0\omega_1A - \tfrac34\alpha A^3\Bigr)\cos\tau\\ &amp;\quad - \tfrac14\alpha A^3\cos3\tau .\end{aligned}$$
+<p>A $\cos\tau$-s tag rezonáns, szekuláris tagot adna, ezért az együtthatója nulla: $\omega_1 = 3\alpha A^2/(8\omega_0)$. A relatív eltolódás</p>
+$$\frac{\Delta\omega}{\omega_0} = \frac{3\alpha A^2}{8\omega_0^2} = \frac{3L_0A^2}{16L^2(L - L_0)} .$$
+<p>Számokkal $\alpha = \frac{50\cdot 0{,}20}{0{,}10\cdot 0{,}25^3}\unit{1/(m^2\,s^2)} = 6400\unit{1/(m^2\,s^2)}$, és</p>
+$$\frac{\Delta\omega}{\omega_0} = \frac{3\cdot 6400\cdot 0{,}03^2}{8\cdot 200} = 0{,}0108 = 1{,}08\% .$$
+<p>A maradék $\cos3\tau$-s tag a harmadik felharmonikust adja, amplitúdója $\alpha A^3/(32\omega_0^2) \approx 0{,}03\unit{mm}$: a rezgés a $3\unit{cm}$-es amplitúdó mellett szinte tiszta szinusz.</p>
+<p><strong>Ellenőrzés.</strong> A kis paraméter $\alpha A^2/\omega_0^2 = 0{,}029 \ll 1$, a közelítés jogos (a sorfejtés elhagyott $x^5$-ös tagja ennek csak kb. $1\%$-át adná). Határesetek: ha $L \gg L_0$ (erősen feszített rugók), $\alpha \to 0$, a rezgés harmonikus. Ha $L \to L_0$ (nyújtatlan rugók), $\omega_0 \to 0$, és a kis paraméter végtelenhez tart: ilyenkor nincs harmonikus nulladrend, a Lindstedt-módszer nem használható. Ez a <a href="#f2">2. feladat</a> tisztán köbös esete, ahol a periódus fordítottan arányos az amplitúdóval.</p>
+</details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="2" data-title="Az ingaóra energiamérlege">
+<p>Egy ingaóra ingájának tömege $m = 1{,}0\unit{kg}$, hossza $\ell = 0{,}994\unit{m}$ (periódusa $2{,}0\unit{s}$), az amplitúdója $2{,}0^\circ$. Az órát egy $5{,}0\unit{kg}$-os súly hajtja, amely $7$ nap alatt $1{,}0\unit{m}$-t süllyed. A súly energiájának fele a fogaskerekek súrlódásában vész el, a másik fele a gátszerkezeten át az ingához jut.</p>
+<p>a) Mekkora az inga jósági tényezője?</p>
+<div class="check" data-answer="460" data-tol="3%" data-label="a)\ Q ="></div>
+<p>b) Egy lökés (például egy ajtócsapódás) megnöveli az inga amplitúdóját. Mi történik ezután?</p>
+<ul class="mc">
+  <li data-why="A veszteség a tárolt energiával arányos, a betáplálás nem: nagyobb amplitúdónál a veszteség győz.">Az inga ezentúl nagyobb amplitúdóval leng.</li>
+  <li data-correct>Az amplitúdó néhány perc alatt (néhányszor $Q/(2\pi)$ periódus alatt) visszaáll az eredeti értékre.</li>
+  <li data-why="A betáplálás nem nő az amplitúdóval, ezért nincs ami tovább növelje.">Az amplitúdó tovább nő, mert a gát több energiát ad.</li>
+</ul>
+<details class="hint"><p>Egy periódus alatt az ingához jutó munka $W$ = a súly energiájának fele osztva a $7$ nap alatti periódusok számával. Állandósult rezgésnél $W = 2\pi E/Q$, ahol $E = mg\ell(1 - \cos\varphi_0)$.</p></details>
+<details class="solution">
+<p>a) A lengés energiája $E = mg\ell(1 - \cos\varphi_0) = 1{,}0\cdot 9{,}81\cdot 0{,}994\cdot 6{,}09\cdot 10^{-4}\unit{J} = 5{,}94\cdot 10^{-3}\unit{J}$. Hét nap alatt a periódusok száma $N = 7\cdot 86\,400/2{,}0 = 3{,}02\cdot 10^5$. Egy periódusra az ingának jutó munka</p>
+$$W = \frac{\tfrac12\cdot 5{,}0\cdot 9{,}81\cdot 1{,}0\unit{J}}{3{,}02\cdot 10^5} = 8{,}11\cdot 10^{-5}\unit{J} .$$
+<p>Állandósult rezgésben ez fedezi a veszteséget, $W = 2\pi E/Q$, ezért</p>
+$$Q = \frac{2\pi E}{W} = \frac{2\pi\cdot 5{,}94\cdot 10^{-3}}{8{,}11\cdot 10^{-5}} = 460 .$$
+<p>b) A gát periódusonként (közelítőleg) ugyanannyi munkát ad, a veszteség viszont az energiával arányos. Nagyobb amplitúdónál a veszteség a nagyobb, az energia csökken; Az energiamérleg $\dd E/\dd t = W/T_0 - \omega_0E/Q$ lineáris, ezért az $E - E^*$ eltérés $\e^{-t/\tau_E}$ szerint cseng le, ahol $\tau_E = Q/\omega_0$, azaz $Q/(2\pi) \approx 73$ periódus $\approx 2{,}4$ perc. Kis eltérésnél $\delta A/A = \delta E/(2E)$, ezért az amplitúdó eltérése is ugyanezzel az időállandóval csökken (a nullához tartó szabad lecsengéssel ellentétben, ahol $A \sim \sqrt E$ miatt az amplitúdó időállandója kétszeres). Néhány időállandó, azaz néhány perc múlva az ajtócsapódás nyoma eltűnik. Az $E^* = QW/(2\pi)$ állapot stabil: ez az önrezgés határciklusa.</p>
+</details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="2" data-tag="APhO 2005 T1 nyomán" data-title="A parametrikus hinta">
+<p>Egy gyerek a hintán felállással és leguggolással hajtja magát. A tömegközéppontja állva $r_\text{á}$, guggolva $r_\text{g}$ távolságra van a felfüggesztéstől, és $r_\text{g}/r_\text{á} = 2^{1/10} \approx 1{,}072$. A mélyponton (a leggyorsabb helyen) pillanatszerűen feláll, a két szélső helyzetben pillanatszerűen leguggol. A hinta tömege elhanyagolható, a gyerek pontszerű, az amplitúdó kicsi, csillapítás nincs. Hány teljes lengés alatt kétszereződik meg a lengés amplitúdója?</p>
+<div class="check" data-answer="3.333" data-tol="2%" data-label="n ="></div>
+<details class="hint"><p>A gyors felállás közben a felfüggesztésre vett perdület $mr^2\omega$ állandó (a kötélerőnek nincs forgatónyomatéka). A szélső helyzetben a test áll, ott a guggolás nem változtat a szögsebességen. A két felállás között az energia megmarad.</p></details>
+<details class="solution">
+<p>Kövessük a lengést egy fél perióduson át, a $\varphi$ szögamplitúdóval kezdve, guggolva ($r_\text{g}$).</p>
+<ul>
+  <li><strong>Lecsúszás a mélypontra</strong> (energiamegmaradás, kis szögek): $\tfrac12mr_\text{g}^2\omega_1^2 = mgr_\text{g}\varphi^2/2$, azaz $\omega_1^2 = g\varphi^2/r_\text{g}$.</li>
+  <li><strong>Felállás a mélyponton</strong> (perdület-megmaradás): $r_\text{g}^2\omega_1 = r_\text{á}^2\omega_2$, tehát $\omega_2 = \omega_1(r_\text{g}/r_\text{á})^2$.</li>
+  <li><strong>Emelkedés a szélső helyzetig</strong> (energiamegmaradás): $\varphi'^2 = r_\text{á}\omega_2^2/g$.</li>
+</ul>
+<p>Összerakva:</p>
+$$\varphi'^2 = \frac{r_\text{á}}{g}\cdot\frac{g\varphi^2}{r_\text{g}}\Bigl(\frac{r_\text{g}}{r_\text{á}}\Bigr)^4 = \varphi^2\Bigl(\frac{r_\text{g}}{r_\text{á}}\Bigr)^3 .$$
+<p>A szélső helyzetben a guggolás nem változtat semmit. Fél periódusonként az amplitúdó $(r_\text{g}/r_\text{á})^{3/2}$-szeresére, egy teljes lengés alatt $(r_\text{g}/r_\text{á})^3 = 2^{3/10}$-szeresére nő (a legnagyobb szögsebesség is ugyanígy). A kétszereződéshez $2^{3n/10} = 2$, azaz</p>
+$$n = \frac{10}{3} \approx 3{,}3\ \text{lengés} .$$
+<p><strong>Ellenőrzés a lecke képletével.</strong> $\Delta r = r_\text{g} - r_\text{á}$, és $r_\text{g}/r_\text{á} \approx 1 + \Delta r/\ell$, ezért periódusonként $(1 + \Delta r/\ell)^3 \approx 1 + 3\Delta r/\ell$: egyezik az energiaszámolással. (A hivatalos megoldás egy pontatlanabb, alternatív gondolatmenettel $n = 5$-öt is közöl, és a pontozási útmutató ezt is elfogadja.)</p>
+<p><strong>Mire figyeljünk?</strong> A felállás csak azért nyereséges, mert a mélyponton, nagy sebességnél történik: a perdület-megmaradás miatt a szögsebesség a sugár négyzetével fordítottan nő, a helyzeti energia viszont csak a sugárral arányosan változik.</p>
+</details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="3" data-title="Aszimmetrikus potenciál: miért tágul a kristály?">
+<p>Egy rezgő test potenciális energiája az egyensúlyi helyzet körül $E_\text{p}(x) = \tfrac12Dx^2 - \tfrac13\lambda x^3$, ahol $\lambda \gt 0$ kicsi (a széthúzás „könnyebb”, mint az összenyomás). A rezgés amplitúdója $A$.</p>
+<p>a) Mutasd meg, hogy első rendben a frekvencia nem változik, de a kitérés időátlaga $\overline x = \lambda A^2/(2D)$!</p>
+<p>b) Két atom kölcsönhatási energiája a Lennard-Jones-alakú $E_\text{p}(r) = \epsilon\bigl[(r_0/r)^{12} - 2(r_0/r)^6\bigr]$, az egyensúlyi távolság $r_0$. Ha az egyik atom áll, a másik az összekötő egyenes mentén $A$ amplitúdóval rezeg, mennyivel nő az átlagos távolság? Add meg az $\overline x\,r_0/A^2$ hányadost!</p>
+<div class="check" data-answer="5.25" data-tol="2%" data-label="b)\ \overline x\,r_0/A^2 ="></div>
+<details class="hint"><p>a) A mozgásegyenlet $m\ddot x = -Dx + \lambda x^2$. Írd be az $x = A\cos\omega_0t + x_1$ alakot, és használd a $\cos^2\alpha = \tfrac12(1 + \cos2\alpha)$ azonosságot. b) $D = E_\text{p}''(r_0)$ és $\lambda = -\tfrac12E_\text{p}'''(r_0)$ (a Taylor-sor együtthatóiból).</p></details>
+<details class="solution">
+<p>a) A mozgásegyenlet $\ddot x + \omega_0^2x = (\lambda/m)x^2$. Első rendben a jobb oldalba a nulladrendű megoldást írjuk:</p>
+$$\ddot x_1 + \omega_0^2x_1 = \frac{\lambda A^2}{2m}\bigl(1 + \cos2\omega_0t\bigr) .$$
+<p>A jobb oldalon nincs $\cos\omega_0t$-s tag, tehát nincs szekuláris tag, és első rendben nincs frekvenciaeltolódás sem (az csak második rendben jelenik meg). A megoldás állandó része $\frac{\lambda A^2}{2m\omega_0^2} = \frac{\lambda A^2}{2D}$, a $2\omega_0$ frekvenciájú tag átlaga nulla, ezért</p>
+$$\overline x = \frac{\lambda A^2}{2D} .$$
+<p>A test a „könnyebb” oldal felé tolódik el: többet tartózkodik ott, ahol a potenciál laposabb.</p>
+<p>b) Deriválva $E_\text{p}''(r_0) = 72\epsilon/r_0^2$ és $E_\text{p}'''(r_0) = -1512\epsilon/r_0^3$. Így $D = 72\epsilon/r_0^2$, $\lambda = 756\epsilon/r_0^3$, és</p>
+$$\overline x = \frac{756\epsilon/r_0^3}{2\cdot 72\epsilon/r_0^2}A^2 = 5{,}25\,\frac{A^2}{r_0} .$$
+<p>Az $\epsilon$ kiesik: a hányados csak a potenciál alakjától függ. Melegebb kristályban az atomok nagyobb amplitúdóval rezegnek, ezért az átlagos távolságuk nő: ez a hőtágulás. Tisztán harmonikus (szimmetrikus) potenciálban nem volna hőtágulás.</p>
+</details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="3" data-title="Parametrikus erősítő">
+<p>Egy $f_0 = 1{,}0\unit{MHz}$ sajátfrekvenciájú, $Q = 40$ jósági tényezőjű rezgőkör kondenzátorának kapacitása (varaktordióda) $C(t) = C_0(1 + h\cos\Omega t)$ szerint változik, ahol $h \ll 1$.</p>
+<p>a) Legalább mekkora $h$ kell ahhoz, hogy a rezgés magától felépüljön?</p>
+<div class="check" data-answer="0.05" data-tol="2%" data-label="a)\ h_\text{min} ="></div>
+<p>b) $h = 0{,}10$ esetén mekkora az a legnagyobb $\abs{\Omega - 2\omega_0}/\omega_0$ elhangolás, amelynél a rezgés még nő?</p>
+<div class="check" data-answer="0.0433" data-tol="3%" data-label="b)\ \abs\delta_\text{max}/\omega_0 ="></div>
+<p>c) Pontos rezonanciánál ($\Omega = 2\omega_0$, $h = 0{,}10$) mennyi idő alatt nő $\e$-szeresére a rezgés amplitúdója?</p>
+<div class="check" data-answer="12.7" data-tol="3%" data-unit="\mu\mathrm{s}" data-label="c)\ \tau ="></div>
+<details class="hint"><p>A töltés egyenlete $L\ddot q + R\dot q + q/C(t) = 0$, és $1/C \approx (1/C_0)(1 - h\cos\Omega t)$: ez a csillapított Mathieu-egyenlet (a $-h$ előjel csak a fázist tolja el). A növekedési ütem $\kappa - \beta$, ahol $\beta = \omega_0/(2Q)$.</p></details>
+<details class="solution">
+<p>A töltésre $\ddot q + 2\beta\dot q + \omega_0^2(1 - h\cos\Omega t)q = 0$, ahol $\beta = R/(2L) = \omega_0/(2Q)$.</p>
+<p>a) A küszöb pontos rezonanciánál: $h\omega_0/4 = \beta$, azaz $h_\text{min} = 2/Q = 0{,}05$. A kapacitásnak $\pm5\%$-kal kell változnia.</p>
+<p>b) A rezgés nő, ha $\kappa \gt \beta$:</p>
+$$\frac14\Bigl[\Bigl(\frac{h\omega_0}{2}\Bigr)^2 - \delta^2\Bigr] \gt \beta^2,$$
+$$\abs\delta \lt \omega_0\sqrt{\frac{h^2}{4} - \frac{1}{Q^2}} .$$
+<p>Számokkal $\sqrt{0{,}0025 - 0{,}000625} = 0{,}0433$. A pumpálás frekvenciája tehát $2f_0$ körül kb. $\pm2{,}2\%$-os sávon belül lehet.</p>
+<p>c) $\kappa - \beta = \omega_0(h/4 - 1/(2Q)) = \omega_0(0{,}025 - 0{,}0125) = 0{,}0125\cdot 2\pi\cdot 10^6\unit{1/s} = 7{,}85\cdot 10^4\unit{1/s}$, az időállandó $\tau = 12{,}7\unit{\mu s}$ (kb. $13$ periódus).</p>
+<p><strong>Megjegyzés.</strong> A parametrikus erősítő egy gyenge jelet erősít fel a küszöb alatt (ekkor nem rezeg magától, de a $2\omega_0$ pumpálás csökkenti a „csillapítást”). Különösen kis zajú, mert nem ellenállás, hanem egy reaktáns elem (kondenzátor) változik. Rádiócsillagászati vevőkben és szupravezető kvantumáramkörökben használják.</p>
+</details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="3" data-title="Csatolótekercses oszcillátor">
+<p>Egy párhuzamos rezgőkör adatai: $L = 0{,}10\unit{mH}$, $C = 1{,}0\unit{nF}$, a veszteséget képviselő párhuzamos ellenállás $R_\text{p} = 20\unit{k\Omega}$. A rezgőkör tekercsével $M$ kölcsönös induktivitással csatolt második tekercs adja az erősítő bemeneti feszültségét (ez a tekercs terheletlen: árama nincs). Az erősítő a bemeneti $U_\text{b}$ feszültséggel arányos $I_\text{e} = g_\text{m}U_\text{b}$ áramot táplál a rezgőkörbe, $g_\text{m} = 2{,}0\unit{mS}$.</p>
+<p>a) Legalább mekkora $M$ kell a rezgés felépüléséhez?</p>
+<div class="check" data-answer="2.5" data-tol="2%" data-unit="\mu\mathrm{H}" data-label="a)\ M_\text{min} ="></div>
+<p>b) Az oszcillátor működik. Mi történik, ha a csatolótekercs két kivezetését felcseréljük?</p>
+<ul class="mc">
+  <li data-why="A frekvenciát a rezgőkör $L$-je és $C$-je szabja meg, ezt a csere nem érinti.">A rezgés frekvenciája kétszeresére nő.</li>
+  <li data-correct>A rezgés leáll, mert a visszacsatolás negatívvá válik.</li>
+  <li data-why="A csere a bemeneti feszültség előjelét fordítja meg, nem a nagyságát.">Semmi sem változik, csak a feszültség lesz nagyobb.</li>
+</ul>
+<p>c) $M = 5{,}0\unit{\mu H}$ mellett az erősítő telítődik: $I_\text{e} = g_\text{m}U_\text{b} - bU_\text{b}^3$, ahol $b = 2{,}0\cdot 10^{-3}\unit{A/V^3}$. Mekkora a rezgőkör feszültségének amplitúdója?</p>
+<div class="check" data-answer="16.3" data-tol="3%" data-unit="\mathrm{V}" data-label="c)\ U_0 ="></div>
+<details class="hint"><p>A rezgőkör tekercsén $U = L\dot I_L$, a csatolt tekercsen $U_\text{b} = M\dot I_L = (M/L)\,U$. Az erősítő a rezgőkör szemszögéből $g_\text{m}M/L$ meredekségű.</p></details>
+<details class="solution">
+<p>A csatolt tekercs feszültsége $U_\text{b} = M\dot I_L = (M/L)U$, ezért a rezgőkörbe táplált áram $I_\text{e} = g_\text{m}(M/L)U$. Ez a fejezet modellje $g_\text{eff} = g_\text{m}M/L$ meredekséggel.</p>
+<p>a) A berezgés feltétele $g_\text{m}MR_\text{p}/L \gt 1$:</p>
+$$\begin{aligned} M_\text{min} &amp;= \frac{L}{g_\text{m}R_\text{p}} = \frac{10^{-4}}{2\cdot 10^{-3}\cdot 2\cdot 10^4}\unit{H}\\ &amp;= 2{,}5\unit{\mu H} .\end{aligned}$$
+<p>b) A kivezetések cseréje $M$ előjelét fordítja meg: $g_\text{eff} \lt 0$, az erősítő pozitív ellenállásként további veszteséget okoz, a rezgés <strong>leáll</strong>. Az ilyen oszcillátoroknál ezért a csatolótekercs bekötési irányát meg kell jelölni (Meissner-oszcillátor).</p>
+<p>c) $M/L = 0{,}05$, a rezgőkör szemszögéből $I_\text{e} = g_\text{m}(M/L)U - b(M/L)^3U^3$, azaz $g_\text{eff} = 1{,}0\cdot 10^{-4}\unit{S}$ és $b_\text{eff} = 2{,}5\cdot 10^{-7}\unit{A/V^3}$. Az energiamérlegből</p>
+$$\begin{aligned} U_0 &amp;= \sqrt{\frac{4(g_\text{eff} - 1/R_\text{p})}{3b_\text{eff}}}\\ &amp;= \sqrt{\frac{4\cdot 5\cdot 10^{-5}}{7{,}5\cdot 10^{-7}}}\unit{V} = 16{,}3\unit{V} .\end{aligned}$$
+<p>Az erősítő bemenetén ekkor csak $0{,}82\unit{V}$ van. A frekvencia $f_0 = 1/(2\pi\sqrt{LC}) = 503\unit{kHz}$, ezt sem $M$, sem a telítés nem változtatja (első közelítésben).</p>
+</details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="3" data-tag="IPhO 2016 T2 nyomán" data-title="Tirisztoros billenőoszcillátor">
+<p>Egy $X$ nemlineáris elem áram–feszültség karakterisztikáját a 12. ábra mutatja (szakaszonként egyenes). Az $U_\text{h} = 4{,}00\unit{V}$ és az $U_\text{th} = 10{,}0\unit{V}$ közötti feszültségeknél három ága van: az alsó ($R_\text{ki} = 10\unit{\Omega}$, az origón át), a középső (csökkenő) és a felső ($R_\text{be} = 1\unit{\Omega}$, meghosszabbítva az origón át). Az $X$ elemmel párhuzamosan egy $C = 1{,}00\unit{\mu F}$-os kondenzátort kapcsolunk, és ezt a párt egy $R = 3{,}00\unit{\Omega}$-os ellenálláson át egy $\mathcal E = 15{,}0\unit{V}$-os ideális telepre kötjük.</p>
+
+<figure class="fig" id="f-tirisztor"><figcaption>12. ábra. Az $X$ elem áram–feszültség karakterisztikája. Az $U_\text{h}$ és $U_\text{th}$ közötti tartományban három ág van.</figcaption></figure>
+<script>
+Fig.make('#f-tirisztor', { x: [-1.6, 13.4], y: [-1.3, 12.0], width: 380,
+  alt: 'S alakú áram–feszültség karakterisztika: alsó, középső csökkenő és felső ág' }, f => {
+  f.axes({ xticks: 1, yticks: 1, grid: true, xlabel: 'U\\;(\\mathrm V)', ylabel: 'I\\;(\\mathrm A)', xlabelAt: 'end', ylabelAt: 'end', xrange: [0, 11.2], yrange: [0, 11.0], tickBg: true });
+  f.polyline([[0, 0], [10, 1], [4, 4], [10.6, 10.6]], { color: 'blue', width: 2.6 });
+  f.line([4, 0], [4, 4], { color: 'red', dash: '4 3', width: 1.2 });
+  f.line([10, 0], [10, 1], { color: 'red', dash: '4 3', width: 1.2 });
+  f.text([4, 2.2], 'U_\\text{h}', { anchor: 'w', size: 14, bg: true });
+  f.text([10, 2.0], 'U_\\text{th}', { anchor: 'n', size: 14, bg: true });
+});
+</script>
+
+<p>a) Hol van a kör stacionárius állapota (állandó áram, állandó feszültség)? Add meg az $X$ elem feszültségét!</p>
+<div class="check" data-answer="6" data-tol="2%" data-unit="\mathrm{V}" data-label="a)\ U ="></div>
+<p>b) A stacionárius állapot labilis, a kör rezeg: az $X$ elem az alsó és a felső ág között ugrál. Merre járja körbe a munkapont az $I$–$U$ grafikonon a ciklust?</p>
+<ul class="mc">
+  <li data-why="Az alsó ágon a kondenzátor töltődik (a feszültség nő, jobbra halad), a felsőn kisül (balra halad).">az óramutató járásával megegyezően</li>
+  <li data-correct>az óramutató járásával ellentétesen</li>
+  <li data-why="A kondenzátor feszültsége ugrásszerűen nem változhat, ezért az ugrások függőlegesek, és a ciklus nem a középső ágon halad.">a középső ágon oda-vissza</li>
+</ul>
+<p>c) Mennyi ideig tartózkodik a rendszer a felső ágon, és mekkora a rezgés periódusa (az ugrások ideje elhanyagolható)?</p>
+<div class="check" data-answer="2.41" data-tol="2%" data-unit="\mu\mathrm{s}" data-label="c)\ t_\text{be} ="></div>
+<div class="check" data-answer="6.08" data-tol="2%" data-unit="\mu\mathrm{s}" data-label="c)\ T ="></div>
+<details class="hint"><p>A kondenzátor feszültsége ugrásszerűen nem változhat. Egy ágon az $X$ elem egy ellenállás ($R_\text{be}$ vagy $R_\text{ki}$), így a kör közönséges RC-kör: a telep és $R$ helyettesíthető egy Thévenin-generátorral, amelynek belső ellenállása $R\parallel R_\text{be/ki}$.</p></details>
+<details class="solution">
+<p>a) A stacionárius állapotban a kondenzátoron nem folyik áram, az $X$ elem árama $I = (\mathcal E - U)/R = 5\unit{A} - U/(3\unit{\Omega})$ (munkaegyenes). A középső ág egyenlete a grafikonról: a $(4\unit V; 4\unit A)$ és a $(10\unit V; 1\unit A)$ pontokon megy át, $I = 6\unit{A} - U/(2\unit{\Omega})$. A metszéspont $U = 6\unit{V}$, $I = 3\unit{A}$. (Az alsó ággal a metszés $U = 11{,}5\unit{V}$-nál, a felsővel $3{,}75\unit{V}$-nál lenne, ezek kívül esnek az ágak tartományán.)</p>
+<p>Miért labilis? A középső ág <em>negatív differenciális ellenállás</em> ($\dd U/\dd I = -2\unit{\Omega}$). Ha $U$ kicsit nő, az $X$ elem árama <em>csökken</em>, $0{,}5\unit{A/V}$-tal; a telepből $R$-en át érkező áram is csökken, de csak $1/R \approx 0{,}33\unit{A/V}$-tal. A különbség a kondenzátort tölti, és $U$ tovább nő: pozitív visszacsatolás. Az állapot tehát azért labilis, mert a negatív differenciális ellenállás nagysága ($2\unit{\Omega}$) kisebb $R$-nél ($3\unit{\Omega}$); $R \lt 2\unit{\Omega}$ esetén stabil volna.</p>
+<p>b) Az alsó ágon az $X$ elem kis áramot vesz fel, a telep a kondenzátort tölti: $U$ nő, a munkapont <em>jobbra</em> halad $U_\text{th}$-ig. Ott elfogy az alsó ág, a rendszer (állandó $U$ mellett, függőlegesen) felugrik a felső ágra. Itt az $X$ nagy áramot vezet, a kondenzátor kisül: $U$ csökken, a munkapont <em>balra</em> halad $U_\text{h}$-ig, ahol leugrik az alsó ágra. Lent jobbra, a jobb szélen fel, fent balra, a bal szélen le: <strong>az óramutató járásával ellentétes</strong> irány.</p>
+<p>c) Egy ágon a kondenzátort egy Thévenin-generátor tölti, amelynek forrásfeszültsége $U_\infty = \mathcal E R_X/(R + R_X)$, belső ellenállása $RR_X/(R + R_X)$; az időállandó $\tau = CRR_X/(R + R_X)$, és $U$ exponenciálisan tart $U_\infty$-hez.</p>
+<ul>
+  <li>Felső ág ($R_X = 1\unit{\Omega}$): $U_\infty = 3{,}75\unit{V}$, $\tau = 0{,}75\unit{\mu s}$. A feszültség $10\unit{V}$-ról $4\unit{V}$-ra csökken: $t_\text{be} = \tau\ln\frac{10 - 3{,}75}{4 - 3{,}75} = 0{,}75\unit{\mu s}\cdot\ln25 = 2{,}41\unit{\mu s}$.</li>
+  <li>Alsó ág ($R_X = 10\unit{\Omega}$): $U_\infty = 11{,}54\unit{V}$, $\tau = 2{,}31\unit{\mu s}$. A feszültség $4\unit{V}$-ról $10\unit{V}$-ra nő: $t_\text{ki} = \tau\ln\frac{11{,}54 - 4}{11{,}54 - 10} = 2{,}31\unit{\mu s}\cdot\ln4{,}9 = 3{,}67\unit{\mu s}$.</li>
+</ul>
+<p>A periódus $T = t_\text{be} + t_\text{ki} = 6{,}08\unit{\mu s}$ (a hivatalos megoldás $U_\infty = 11{,}5\unit{V}$-ra kerekítve $t_\text{ki} = 3{,}71\unit{\mu s}$-ot és $T = 6{,}12\unit{\mu s}$-ot ad).</p>
+<p><strong>Miért relaxációs rezgés?</strong> Nincs benne tekercs, csak egy energiatároló (a kondenzátor); a „rezgés” lassú töltődés és kisülés, köztük pillanatszerű átbillenéssel. A periódust az RC-időállandók és a két küszöbfeszültség szabja meg, nem egy $1/\sqrt{LC}$ sajátfrekvencia. A versenyfeladat ezzel a körrel rádióadót épített.</p>
+</details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="4" data-tag="EuPhO 2022 T2" data-title="Termikus rezgések">
+<p>Egy ellenállás anyaga fázisátalakuláson megy át: ellenállása $R_1$, ha a hőmérséklete kisebb a $T_\text{c}$ kritikus értéknél, és $R_2 \gt R_1$, ha nagyobb. Az ellenállást egy $L$ induktivitású tekercsen át $U$ feszültségű egyenáramú forrásra kapcsoljuk. (Ebben a feladatban $T$ a hőmérséklet, a rezgés periódusa $\mathcal T$, és az $\alpha$ a hőátadási együttható, nem a Duffing-egyenlet $\alpha$-ja.) Az ellenállás a környezetnek $P = \alpha(T - T_0)$ hőteljesítményt ad le ($T_0$ a környezet hőmérséklete), és olyan kicsi, hogy a hőegyensúly sokkal gyorsabban áll be, mint az $L/R_2$ idő. Kiderül, hogy ha $U_1 \lt U \lt U_2$, az ellenállás hőmérséklete rezegni kezd.</p>
+<p>a) Fejezd ki $U_1$-et és $U_2$-t!</p>
+<p>b) Vázold a $T(t)$ függvényt, és add meg a $(T_\text{max} - T_0)/(T_\text{min} - T_0)$ hányadost, ha $R_2 = 16R_1$!</p>
+<div class="check" data-answer="256" data-tol="1%" data-label="b)\ \dfrac{T_\text{max} - T_0}{T_\text{min} - T_0} ="></div>
+<p>c) Mekkora a rezgés $\mathcal T$ periódusa, ha $R_2 = 16R_1$ és $U = \sqrt{U_1U_2}$? Az $L/R_1$ egységében add meg!</p>
+<div class="check" data-answer="0.681" data-tol="2%" data-label="c)\ \mathcal T\big/\tfrac{L}{R_1} ="></div>
+<details class="hint"><p>A hőmérséklet mindig a pillanatnyi áramhoz tartozó egyensúlyi érték: $\alpha(T - T_0) = RI^2$. Az áram a tekercs miatt folytonos, és egy ágon belül $L/R$ időállandóval tart $U/R$ felé. A fázisátalakulás akkor következik be, amikor $T$ eléri $T_\text{c}$-t, azaz $RI^2 = \alpha(T_\text{c} - T_0)$.</p></details>
+<details class="solution">
+<p>Legyen $P_\text{c} = \alpha(T_\text{c} - T_0)$.</p>
+<p>a) Rezgés nélküli állandósult állapotban $I = U/R$, a hőteljesítmény $U^2/R$. Ha $R = R_1$-gyel ez kisebb $P_\text{c}$-nél, a hideg állapot stabil, nincs rezgés: $U \lt \sqrt{R_1P_\text{c}}$. Ha $R = R_2$-vel is nagyobb $P_\text{c}$-nél, a meleg állapot stabil: $U \gt \sqrt{R_2P_\text{c}}$. Köztük egyik állapot sem állandósulhat:</p>
+$$U_1 = \sqrt{R_1\alpha(T_\text{c} - T_0)},$$
+$$U_2 = \sqrt{R_2\alpha(T_\text{c} - T_0)} .$$
+<p>b) Hideg állapotban ($R_1$) az áram nő $U/R_1$ felé. Amikor $R_1I^2 = P_\text{c}$, azaz $I = I_1 = \sqrt{P_\text{c}/R_1}$, az anyag átalakul, az ellenállás $R_2$ lesz. Az áram (a tekercs miatt) nem ugrik, a hőteljesítmény viszont $R_2I_1^2$-re ugrik: a hőmérséklet hirtelen felszökik. Ezután az áram csökken $U/R_2$ felé, egészen $I_2 = \sqrt{P_\text{c}/R_2}$-ig, ahol visszaalakul, és a hőmérséklet lezuhan. A $T(t)$ görbe exponenciálisan közelítő szakaszokból áll, köztük $T_\text{c}$-nél ugrásokkal. A szélsőértékek közvetlenül az ugrások után vannak:</p>
+$$\begin{aligned} \frac{T_\text{max} - T_0}{T_\text{min} - T_0} &amp;= \frac{R_2I_1^2}{R_1I_2^2} = \frac{R_2}{R_1}\cdot\frac{P_\text{c}/R_1}{P_\text{c}/R_2}\\ &amp;= \Bigl(\frac{R_2}{R_1}\Bigr)^2 = 256 .\end{aligned}$$
+<p>c) Egy ágon az áram $U/R + (I_\text{kezd} - U/R)\e^{-Rt/L}$, ezért az ág ideje $\frac LR\ln\frac{I_\text{kezd} - U/R}{I_\text{vég} - U/R}$:</p>
+$$\begin{aligned} \mathcal T &amp;= \frac{L}{R_1}\ln\frac{U/R_1 - I_2}{U/R_1 - I_1}\\ &amp;\quad + \frac{L}{R_2}\ln\frac{I_1 - U/R_2}{I_2 - U/R_2} .\end{aligned}$$
+<p>Legyen $q = (R_2/R_1)^{1/4} = 2$. A $U = \sqrt{U_1U_2} = \sqrt{P_\text{c}}\,(R_1R_2)^{1/4}$ értékkel, $\sqrt{P_\text{c}/R_1}$ egységben mérve az áramokat: $U/R_1 = q$, $I_1 = 1$, $I_2 = 1/q^2$, $U/R_2 = 1/q^3$. Behelyettesítve</p>
+$$\begin{aligned} \mathcal T &amp;= \frac{L}{R_1}\ln\frac{q^2 + q + 1}{q^2} + \frac{L}{R_2}\ln\bigl(q^2 + q + 1\bigr)\\ &amp;= \frac{L}{R_1}\Bigl(\ln\frac74 + \frac1{16}\ln7\Bigr)\\ &amp;= 0{,}681\,\frac{L}{R_1} .\end{aligned}$$
+<p><strong>Miért rezeg?</strong> Ez egy kapcsolgató szabályozás, mint a termosztát: a magas hőmérséklet nagy ellenállást, ez kis áramot és így alacsony hőmérsékletet okoz, és fordítva. A tekercs „tehetetlensége” miatt a rendszer túllő a kapcsolási ponton. A rezgéshez kell a két ág közti ugrás (nemlinearitás) és a késleltetés (az $L/R$ idő).</p>
+</details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="4" data-tag="APhO 2011 T2 nyomán" data-title="Nyikorgó ajtó: tapadás és csúszás">
+<p>Egy $m = 0{,}20\unit{kg}$ tömegű hasáb vízszintes asztalon fekszik. Egy $D = 20\unit{N/m}$ rugóállandójú, hosszú rugó egyik végét a hasábhoz erősítjük, a másik végét állandó $v = 0{,}10\unit{m/s}$ sebességgel húzzuk vízszintesen. A tapadási súrlódási együttható $\mu_0 = 0{,}50$, a csúszási $\mu = 0{,}30$; $g = 9{,}81\unit{m/s^2}$. Hosszú idő után a hasáb periodikusan hol áll (tapad), hol csúszik.</p>
+<p>a) Mekkora a mozgás periódusa?</p>
+<div class="check" data-answer="0.801" data-tol="2%" data-unit="\mathrm{s}" data-label="a)\ T ="></div>
+<p>b) Mekkora a hasáb legnagyobb sebessége?</p>
+<div class="check" data-answer="0.320" data-tol="2%" data-unit="\mathrm{m/s}" data-label="b)\ v_\text{max} ="></div>
+<details class="hint"><p>Dolgozz a rugó húzott végével együtt mozgó rendszerben, és kövesd a rugó $x$ megnyúlását! Tapadás alatt $\dot x = v$, és a tapadás akkor szűnik meg, amikor $Dx = \mu_0mg$. Csúszás alatt a hasáb harmonikus rezgést végez az $x_\text{cs} = \mu mg/D$ körül, $\omega = \sqrt{D/m}$ körfrekvenciával, amíg a sebessége (a talajhoz képest) újra nulla nem lesz.</p></details>
+<details class="solution">
+<p>Legyen $x$ a rugó megnyúlása; a hasáb talajhoz mért sebessége $u = v - \dot x$. Jelölés: $x_0 = \mu_0mg/D = 0{,}04905\unit{m}$, $x_\text{cs} = \mu mg/D = 0{,}02943\unit{m}$, $\Delta = x_0 - x_\text{cs} = 0{,}01962\unit{m}$, $\omega = \sqrt{D/m} = 10\unit{1/s}$.</p>
+<p><strong>Csúszás.</strong> A hasáb akkor indul el, amikor $x = x_0$, és ekkor $\dot x = v$ (a hasáb még áll). Csúszás közben $m\dot u = Dx - \mu mg$, azaz $\ddot x = -\omega^2(x - x_\text{cs})$: harmonikus rezgés az $x_\text{cs}$ körül. Az amplitúdó a kezdeti állapotból</p>
+$$\begin{aligned} A &amp;= \sqrt{\Delta^2 + (v/\omega)^2}\\ &amp;= \sqrt{0{,}01962^2 + 0{,}01^2}\unit{m} = 0{,}0220\unit{m} .\end{aligned}$$
+<p>Írjuk $x - x_\text{cs} = A\sin\psi$ alakba, ekkor $\dot x = A\omega\cos\psi$. A csúszás a $\psi_0 = \arctan(\omega\Delta/v) = \arctan1{,}962 = 1{,}099$ fázisnál kezdődik, és akkor ér véget, amikor a hasáb újra megáll, $\dot x = v$, de most a csökkenő ágon: $\psi = 2\pi - \psi_0$, azaz $x = x_\text{cs} - \Delta$. A csúszás ideje</p>
+$$t_\text{cs} = \frac{2(\pi - \psi_0)}{\omega} = 0{,}408\unit{s} .$$
+<p>(A csúszás közben $u = v - A\omega\cos\psi \ge 0$, a hasáb nem fordul vissza.)</p>
+<p><strong>Tapadás.</strong> A hasáb áll, a megnyúlás $x_\text{cs} - \Delta$-ról $x_0 = x_\text{cs} + \Delta$-ra nő $v$ sebességgel: $t_\text{t} = 2\Delta/v = 0{,}392\unit{s}$.</p>
+<p>a) A periódus $T = t_\text{t} + t_\text{cs} = 0{,}801\unit{s}$. (Tiszta csúszásnál $2\pi/\omega = 0{,}628\unit{s}$ volna.)</p>
+<p>b) A hasáb sebessége $u = v - \dot x$ akkor a legnagyobb, amikor $\dot x = -A\omega$ ($\psi = \pi$): $u_\text{max} = v + A\omega = 0{,}10 + 0{,}220 = 0{,}320\unit{m/s}$.</p>
+<p><strong>Határesetek.</strong> Lassú húzásnál ($v \to 0$) a csúszás ideje $\pi/\omega$, a tapadásé $2\Delta/v \to \infty$: ritka, éles „nyikkanások”. A periódus ekkor $2\Delta/v$-vel arányos, a nyikorgás hangmagassága a húzás sebességével nő. Az eredeti versenyfeladat ezzel becsülte meg, legalább milyen gyorsan kell nyitni az ajtót, hogy a nyikkanások frekvenciája a hallható tartományba (kb. $20\unit{Hz}$ fölé) kerüljön. Ha $\mu_0 = \mu$, a tapadás eltűnik: a csúszási súrlódás állandó, és nincs önrezgés.</p>
+<p><strong>Kapcsolat a leckével.</strong> Ez a hegedűhúr önrezgésének mechanikai modellje: állandó sebességű hajtás, a súrlódás „csökkenő karakterisztikája” (itt a legegyszerűbb alakban: $\mu_0 \gt \mu$), és nagy amplitúdójú, relaxációs jellegű határciklus.</p>
+</details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

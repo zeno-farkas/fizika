@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atommag- és részecskefizika haladó szinten</title>
+<link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script src="../../assets/js/fig.js"></script>
+<script defer src="../../assets/vendor/katex/katex.min.js"></script>
+<script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
+<script defer src="../../assets/js/curriculum.js"></script>
+<script defer src="../../assets/js/core.js"></script>
+</head>
+<body data-lesson="L5-modern-03-mag-reszecske-halado">
+<article class="lesson">
+
+<script>
+// A lecke közös magfizikai segédfüggvényei (Weizsäcker-formula, atomtömegek, Gamow-modell)
+const MAG = (() => {
+  const aV = 15.8, aS = 17.8, aC = 0.711, aA = 23.7, aP = 11.2;
+  const mH = 938.783, mn = 939.565, me = 0.511, ma = 3727.4, e2 = 1.440, hc = 197.33;
+  const c3 = A => Math.cbrt(A);
+  const pair = (Z, A) => {
+    const N = A - Z;
+    if (Z % 2 === 0 && N % 2 === 0) return aP / Math.sqrt(A);
+    if (Z % 2 === 1 && N % 2 === 1) return -aP / Math.sqrt(A);
+    return 0;
+  };
+  const Eb = (Z, A, withPair = true) => aV * A - aS * c3(A) * c3(A) - aC * Z * Z / c3(A)
+    - aA * (A - 2 * Z) * (A - 2 * Z) / A + (withPair ? pair(Z, A) : 0);
+  const M = (Z, A) => Z * mH + (A - Z) * mn - Eb(Z, A);
+  const Zs = A => A / (2 + aC / (2 * aA) * c3(A) * c3(A));
+  // alfa-bomlás: a Gamow-kitevő (2G) és a becsült felezési idő (s)
+  const gamow = (Zd, Ad, Q) => {
+    const B = 2 * Zd * e2, R = 1.2 * (c3(Ad) + c3(4)), b = B / Q, x = R / b;
+    const G2 = 2 * Math.sqrt(2 * ma * Q) / hc * b * (Math.acos(Math.sqrt(x)) - Math.sqrt(x * (1 - x)));
+    const v = Math.sqrt(2 * (Q + 35) / ma) * 2.998e23;   // fm/s, a gödör mélysége 35 MeV
+    const f0 = v / (2 * R);
+    return { R, b, G2, T: Math.exp(-G2), f0, half: Math.LN2 / (f0 * Math.exp(-G2)) };
+  };
+  const SYM = ('n H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr '
+    + 'Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W '
+    + 'Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr').split(' ');
+  return { aV, aS, aC, aA, aP, mH, mn, me, pair, Eb, M, Zs, gamow, SYM };
+})();
+</script>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Miről szól ez a lecke?</h2>
+<p>Miért a vas és a nikkel körüli magok a legerősebben kötöttek? Miért van az ólom-208-ban 44-gyel több neutron, mint proton? Miért él az urán-238 négy és fél milliárd évig, a polónium-212 pedig egy mikroszekundum harmadáig, holott az alfa-részecskéik energiája csak kétszeres arányban különbözik? És hogyan lehet egy buborékkamra-felvétel néhány görbe vonalából kiolvasni egy új részecske tömegét? A lecke ezekre a kérdésekre mennyiségi választ ad.</p>
+<ul>
+  <li>A <strong>cseppmodell</strong> (Weizsäcker-formula) öt taggal leírja a több száz mag kötési energiáját, amelyet az <a href="../L3/L3-modern-04-magfizika.html">L3-modern-04</a> görbeként mutatott be. Ebből következik a <strong>stabilitási völgy</strong>, a hasadás energiája és a <strong>hasadási gát</strong>.</li>
+  <li>Az <a href="L5-modern-01-schrodinger-egyenlet.html">alagúthatás</a> $\exp(-2\int\kappa\,\dd r)$ képletét a Coulomb-gátra alkalmazva kiszámítjuk az alfa-bomlás felezési idejét, és megértjük a <strong>Geiger–Nuttall-összefüggést</strong>.</li>
+  <li>Az <a href="../L4/L4-modern-04-mag-es-reszecskefizika.html">L4-modern-04</a> részecske-családfájából felépítjük a <strong>standard modell</strong> rendszerét: generációk, színtöltés, kölcsönhatások. Megismerjük a <strong>ritkaságot</strong>, és azt, hogy melyik kölcsönhatás mit őriz meg.</li>
+  <li>Megnézzük, hogyan működnek a <strong>részecskedetektorok</strong>, és hogyan lehet egy nyomképből lendületet, tömeget és élettartamot mérni.</li>
+</ul>
+<div class="box note" data-title="Jelölések és állandók">
+<p>A rendszám $Z$, a neutronszám $N$, a tömegszám $A = Z + N$; az aktivitás ezért $\Lambda$, a bomlási állandó $\lambda$ (a részecskefizikai részben viszont a $\Lambda$ a lambda-hiperon neve). A kötési energia $E_\text{köt}$ (pozitív, mint az <a href="../L2/L2-modern-02-atommag-radioaktivitas.html">L2</a> óta), a Weizsäcker-formula együtthatói a nemzetközi indexekkel $a_\text{V}$ (térfogati), $a_\text{S}$ (felületi), $a_\text{C}$ (Coulomb-), $a_\text{A}$ (aszimmetria-) és $a_\text{P}$ (párkölcsönhatási); a párkölcsönhatási tag $\delta$. Egy atom tömege $M(Z, A)$ (az L3-ban $m(\mathrm X)$). A potenciális energia – mint az <a href="L5-modern-01-schrodinger-egyenlet.html">L5-modern-01</a>-ben – $U(r)$, az áteresztési valószínűség $T$ (nem hőmérséklet), a felezési idő $T_{1/2}$. A Gamow-kitevő $2\mathcal G$ (írott G, nem súly). A részecskefizikai részben a barionszám $B$, a leptonszám $L$ (mint az L4-modern-04-ben), a ritkaság $S$, az élettartam $\tau$, a bomlási szélesség $\Gamma = \hbar/\tau$; a detektoros részben viszont $B$ a mágneses indukció. A $\gamma$ a szövegben a Lorentz-tényező (és a foton), a 9. gyakorló feladatban a gravitációs állandó. A lendület $p$ (az L3-ig $I$), egysége $\mathrm{MeV}/c$, a tömegé $\mathrm{MeV}/c^2$. Számoláshoz:</p>
+$$\begin{aligned} \frac{e^2}{4\pi\varepsilon_0} &amp;= 1{,}440\unit{MeV\cdot fm},\\ \hbar c &amp;= 197{,}3\unit{MeV\cdot fm},\\ m_\text{p}c^2 &amp;= 938{,}27\unit{MeV},\\ m_\text{n}c^2 &amp;= 939{,}57\unit{MeV},\\ m_\text{e}c^2 &amp;= 0{,}511\unit{MeV},\\ m_\alpha c^2 &amp;= 3727\unit{MeV},\\ 1\unit{u}\cdot c^2 &amp;= 931{,}5\unit{MeV}. \end{aligned}$$
+<p>Hosszegység: $1\unit{fm} = 10^{-15}\unit{m}$.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A cseppmodell: a Weizsäcker-formula</h2>
+<h3>A mag mint folyadékcsepp</h3>
+<p>Két mérési tény indokolja, hogy a magot töltött folyadékcseppnek képzeljük:</p>
+<ul>
+  <li><strong>A magsűrűség állandó.</strong> A szórási kísérletek szerint a mag sugara $R = r_0A^{1/3}$, $r_0 \approx 1{,}2\unit{fm}$: a térfogat a nukleonszámmal arányos, mint egy csepp térfogata a molekulák számával.</li>
+  <li><strong>A kötés telítődik.</strong> Az egy nukleonra jutó kötési energia a könnyű magok után nagyjából állandó, $8$–$9\unit{MeV}$. Ha minden nukleon mindegyikkel kölcsönhatna, $E_\text{köt}$ az $A^2$-tel nőne. A rövid hatótávolságú magerő miatt azonban minden nukleon csak a szomszédaival hat kölcsön, mint a folyadék molekulái.</li>
+</ul>
+<p>Ebből a képből a kötési energia tagonként felépíthető. Carl Friedrich von Weizsäcker 1935-ben írta fel; az együtthatókat a mért tömegekhez illesztik, ezért <strong>félempirikus</strong> formula.</p>
+
+<h3>A tagok egyenként</h3>
+<p><strong>1. Térfogati tag:</strong> $+a_\text{V}A$. Minden nukleon ugyanannyi szomszédhoz kötődik, ezért a kötés a nukleonszámmal arányos.</p>
+<p><strong>2. Felületi tag:</strong> $-a_\text{S}A^{2/3}$. A felszínen ülő nukleonoknak kevesebb szomszédjuk van, ezért kevésbé kötöttek. A számuk a felülettel, $4\pi R^2 \sim A^{2/3}$-nal arányos. Ez a felületi feszültség magbeli megfelelője (<a href="../L4/L4-mech-09-rugalmassag-feluleti-feszultseg.html">L4-mech-09</a>): a csepp is gömb alakú, mert így a legkisebb a felülete.</p>
+<p><strong>3. Coulomb-tag:</strong> $-a_\text{C}Z^2/A^{1/3}$. A protonok taszítják egymást. Egy $R$ sugarú, egyenletesen töltött gömb elektrosztatikus energiáját ugyanúgy kapjuk, ahogy az <a href="../L4/L4-mech-02-munka-potencial-integral.html">L4-mech-02</a> 10. gyakorló feladata a homogén gömb gravitációs kötési energiáját ($\tfrac35\gamma M^2/R$): héjanként építjük fel a gömböt. Ha már $q(r) = Qr^3/R^3$ töltés van együtt, a következő, $\dd q = 3Qr^2\,\dd r/R^3$ töltésű héjat a végtelenből $\dd W = q(r)\,\dd q/(4\pi\varepsilon_0r)$ munkával hozzuk oda:</p>
+$$E_\text{C} = \int_0^R\frac{3Q^2r^4}{4\pi\varepsilon_0R^6}\,\dd r = \frac35\,\frac{Q^2}{4\pi\varepsilon_0R} .$$
+<p>(A gravitációs képletből a $\gamma M^2 \to Q^2/(4\pi\varepsilon_0)$ cserével és ellentétes előjellel is megkapjuk, hiszen itt taszítás van.) A $Q = Ze$ és az $R = r_0A^{1/3}$ beírásával</p>
+$$E_\text{C} = \frac35\,\frac{(Ze)^2}{4\pi\varepsilon_0R} = \frac35\,\frac{e^2}{4\pi\varepsilon_0r_0}\,\frac{Z^2}{A^{1/3}},$$
+<p>így $a_\text{C} = 0{,}6\cdot 1{,}44/1{,}2\unit{MeV} = 0{,}72\unit{MeV}$, majdnem pontosan az illesztett érték. (Pontosabban $Z(Z - 1)$ kellene, hiszen egy proton önmagát nem taszítja; nagy $Z$-nél a különbség elhanyagolható.)</p>
+<p><strong>4. Aszimmetriatag:</strong> $-a_\text{A}(N - Z)^2/A$. Ez a <a href="L5-modern-02-atomok-molekulak.html">Pauli-elv</a> következménye. A protonok és a neutronok külön-külön töltik be a mag energiaszintjeit, mindegyik szintre kettőt-kettőt (két spinállással). Ha $N = Z$-ből kiindulva $k$ protont neutronná alakítunk, a neutronok a legfelső betöltött szint fölé kerülnek, a protonok a legfelsőkről hiányoznak. Ha a szintek egymástól $\varepsilon_\text{sz}$ távolságra vannak, a $k$ új neutron átlagosan $k\varepsilon_\text{sz}/4$-gyel kerül a régi legfelső szint fölé, a $k$ eltávolított proton átlagosan ugyanennyivel alatta volt (1. ábra). A többletenergia így $2\cdot k\cdot k\varepsilon_\text{sz}/4 = \varepsilon_\text{sz}k^2/2$, ahol $k = (N - Z)/2$:</p>
+$$\Delta E = \frac{\varepsilon_\text{sz}}{8}(N - Z)^2 .$$
+<p>A szintek sűrűsége a mag térfogatával, azaz $A$-val arányos, ezért $\varepsilon_\text{sz} \sim 1/A$: így jön ki a $(N - Z)^2/A$ alak. (Az együttható kb. felét a mozgási energia adja, a többit az, hogy a proton–neutron vonzás erősebb az azonos nukleonok közöttinél.)</p>
+
+<figure class="fig" id="f-szintek"><figcaption>1. ábra. Az aszimmetriatag eredete. A protonok (piros) és a neutronok (kék) külön-külön töltik be az egyenlő, $\varepsilon_\text{sz}$ közű szinteket, szintenként kettesével. Kiindulásként $N = Z = 10$. A csúszkával $k$ protont alakíthatsz neutronná: ezek a proton-oszlop tetejéről eltűnnek (üres karikák), és a neutron-oszlopban a régi legfelső szint (szaggatott) fölé kerülnek (narancs). A többletenergia páros $k$-ra pontosan a szöveg $\varepsilon_\text{sz}k^2/2$-je.</figcaption></figure>
+<script>
+Fig.make('#f-szintek', { x: [-1.4, 11.2], y: [-1.2, 8.1], width: 460, height: 330,
+  alt: 'Proton- és neutronszintek egymás mellett; néhány proton a neutronoszlop tetejére kerül, ez energiába kerül',
+  params: { k: { min: 0, max: 4, step: 1, value: 2, label: 'k' } } }, (f, p) => {
+  const k = p.k, top = 4, nLev = 7;
+  const cols = [{ a: 0.6, b: 4.4, col: 'red', name: '\\text{protonok}' }, { a: 5.8, b: 9.6, col: 'blue', name: '\\text{neutronok}' }];
+  cols.forEach(c => {
+    f.levels(Array.from({ length: nLev }, (_, i) => i), { x: [c.a, c.b], width: 1.6, color: 'muted' });
+    f.text([(c.a + c.b) / 2, -0.45], c.name, { anchor: 's', size: 14, color: c.col });
+  });
+  f.line([0.3, top], [9.9, top], { color: 'fg', dash: '5 4', width: 1 });
+  f.dim([0.2, 0], [0.2, 1], '\\varepsilon_\\text{sz}', { offset: -0.25 });
+  // protonok: 2 szintenként, a tetejéről k darab hiányzik
+  const slot = (c, j) => c.a + (c.b - c.a) * (j === 0 ? 0.36 : 0.64);
+  const lost = [];
+  for (let lev = 0; lev <= top; lev++) for (let j = 0; j < 2; j++) {
+    const idx = 2 * (top - lev) + (1 - j);          // 0 = a legfelső proton
+    const P = [slot(cols[0], j), lev];
+    if (idx < k) { f.point(P, { r: 5.5, hollow: true, color: 'red' }); lost.push(lev); }
+    else f.point(P, { r: 5.5, color: 'red' });
+    f.point([slot(cols[1], j), lev], { r: 5.5, color: 'blue' });
+  }
+  const gained = [];
+  for (let i = 0; i < k; i++) {
+    const lev = top + 1 + Math.floor(i / 2);
+    f.point([slot(cols[1], i % 2), lev], { r: 5.5, color: 'orange' });
+    gained.push(lev);
+  }
+  if (k > 0) f.arrow([cols[0].b + 0.15, top + 0.2], [cols[1].a - 0.1, top + 1], { color: 'orange', width: 1.6 });
+  const dE = gained.reduce((s, v) => s + v, 0) - lost.reduce((s, v) => s + v, 0);
+  f.text([5.2, 7.5], '\\Delta E = ' + dE + '\\,\\varepsilon_\\text{sz}\\qquad \\tfrac12k^2\\varepsilon_\\text{sz} = '
+    + Fig.hu(k * k / 2, k % 2 ? 1 : 0) + '\\,\\varepsilon_\\text{sz}', { anchor: 'c', size: 15, bg: true });
+});
+</script>
+<p><strong>5. Párkölcsönhatási tag:</strong> $\delta$. Két azonos nukleon ellentétes spinnel párba állva erősebben kötődik. A páros–páros magok (páros $Z$ és páros $N$) ezért kötöttebbek, a páratlan–páratlanok kevésbé.</p>
+
+<div class="box law" data-title="Weizsäcker-féle félempirikus tömegformula">
+$$\begin{aligned} E_\text{köt}(Z, A) = {}&amp;a_\text{V}A - a_\text{S}A^{2/3} - a_\text{C}\,\frac{Z^2}{A^{1/3}}\\ &amp;- a_\text{A}\,\frac{(N - Z)^2}{A} + \delta, \end{aligned}$$
+$$\delta = \begin{cases} +a_\text{P}/\sqrt A &amp; \text{páros–páros},\\ 0 &amp; \text{páratlan } A,\\ -a_\text{P}/\sqrt A &amp; \text{páratlan–páratlan}. \end{cases}$$
+<p>Egy szokásos illesztés: $a_\text{V} = 15{,}8$, $a_\text{S} = 17{,}8$, $a_\text{C} = 0{,}711$, $a_\text{A} = 23{,}7$, $a_\text{P} = 11{,}2$ (mind MeV). Az atom tömege $M(Z, A)c^2 = Zm_\text{H}c^2 + Nm_\text{n}c^2 - E_\text{köt}$, ahol $m_\text{H}$ a hidrogénatom tömege. A különböző források kissé eltérő együtthatókat és a $\delta$-ra más hatványt ($A^{-3/4}$) is használnak.</p>
+</div>
+
+<figure class="fig" id="f-kotes" data-states='[{"m":1}]'><figcaption>2. ábra. Az egy nukleonra jutó kötési energia a Weizsäcker-formulából (kék görbe) és néhány mért érték (pontok). Felülről lefelé haladva: a térfogati tag ($15{,}8\unit{MeV}$, szaggatott), majd a színes sávok azt mutatják, mennyit vesz el ebből a felületi, a Coulomb- és az aszimmetriatag. A „stabilitási völgy” állásban minden $A$-hoz a legkötöttebb $Z$ tartozik, az „$N = Z$” állásban a protonok és a neutronok száma egyenlő: ilyenkor nincs aszimmetria-veszteség, de a nehéz magokban a Coulomb-taszítás sokkal többet visz el.</figcaption></figure>
+<script>
+Fig.make('#f-kotes', { x: [-36, 272], y: [2.6, 17.8], width: 560, height: 300,
+  alt: 'Az egy nukleonra jutó kötési energia a tömegszám függvényében, a Weizsäcker-formula tagjaival és mért pontokkal',
+  params: { m: { choices: ['stabilitási völgy', 'N = Z'], value: 0, label: '\\text{magok}' } } }, (f, p) => {
+  const Zof = A => p.m === 0 ? MAG.Zs(A) : A / 2;
+  const v = () => MAG.aV;
+  const s = A => MAG.aV - MAG.aS / Math.cbrt(A);
+  const c = A => s(A) - MAG.aC * Zof(A) ** 2 / Math.pow(A, 4 / 3);
+  const a = A => c(A) - MAG.aA * (A - 2 * Zof(A)) ** 2 / (A * A);
+  const dom = { domain: [6, 255], samples: 300 };
+  f.area(v, Object.assign({ base: s, fill: 'orange', fillOpacity: 0.22 }, dom));
+  f.area(s, Object.assign({ base: c, fill: 'red', fillOpacity: 0.2 }, dom));
+  f.area(c, Object.assign({ base: a, fill: 'purple', fillOpacity: 0.3 }, dom));
+  f.axes({ origin: [0, 4], zeroTick: true, xticks: 50, yticks: 2, xlabel: 'A', xlabelAt: 'end', ylabel: 'E_\\text{köt}/A\\ (\\mathrm{MeV})', ylabelAt: 'end' });
+  f.plot(v, { domain: [6, 255], color: 'orange', dash: true });
+  f.plot(a, Object.assign({ color: 'blue', width: 2.4 }, dom));
+  f.text([130, 15.8], '\\text{térfogati tag}', { anchor: 'n', size: 14 });
+  f.text([40, 12.6], '\\text{felületi}', { size: 14 });
+  const xC = p.m === 0 ? 200 : 150, yC = (s(xC) + c(xC)) / 2;
+  f.text([xC, yC], '\\text{Coulomb}', { size: 14 });
+  if (p.m === 0) {
+    f.line([200, 6.0], [200, (c(200) + a(200)) / 2], { color: 'muted', width: 1 });
+    f.text([200, 6.0], '\\text{aszimmetria}', { size: 13, anchor: 's' });
+  }
+  const data = [[4, 7.074], [12, 7.680], [16, 7.976], [20, 8.032], [28, 8.448], [40, 8.551],
+    [56, 8.790, '{}^{56}\\mathrm{Fe}', 'n'], [62, 8.795], [84, 8.717], [90, 8.710], [120, 8.504], [138, 8.393],
+    [197, 7.916], [208, 7.867, '{}^{208}\\mathrm{Pb}', 'n'], [238, 7.570, '{}^{238}\\mathrm{U}', p.m === 1 ? 'n' : 's']];
+  data.forEach(([A, y, lab, at]) => f.point([A, y], { r: 3, color: 'fg', label: lab, at, bg: !!lab }));
+  f.line([6, 6.85], [17, 5.6], { color: 'muted', width: 1 });
+  f.text([17, 5.6], '{}^4\\mathrm{He}', { anchor: 'se', size: 14, bg: true });
+});
+</script>
+
+<div class="box example" data-title="A vas-56 kötési energiája">
+<p>Számítsuk ki a ${}^{56}\mathrm{Fe}$ ($Z = 26$, $N = 30$) kötési energiáját tagonként, és vessük össze a mért $492{,}3\unit{MeV}$-tel!</p>
+<p><strong>Megoldás.</strong> $A^{1/3} = 3{,}826$, $A^{2/3} = 14{,}64$. A tagok:</p>
+$$\begin{aligned} a_\text{V}A &amp;= 884{,}8\unit{MeV},\\ a_\text{S}A^{2/3} &amp;= 260{,}5\unit{MeV},\\ a_\text{C}Z^2/A^{1/3} &amp;= 125{,}6\unit{MeV},\\ a_\text{A}(N - Z)^2/A &amp;= 6{,}8\unit{MeV},\\ \delta = 11{,}2/\sqrt{56} &amp;= 1{,}5\unit{MeV}. \end{aligned}$$
+<p>Összesen $E_\text{köt} = 884{,}8 - 260{,}5 - 125{,}6 - 6{,}8 + 1{,}5 = 493{,}4\unit{MeV}$, a mért értéktől csak $0{,}2\,\%$-kal tér el. <strong>Mire figyeljünk?</strong> A nagy tagok (a térfogati és a felületi) majdnem kiejtik egymást; a formula ereje az, hogy a különbségük is pontos. A könnyű magokra (${}^4\mathrm{He}$: $22\unit{MeV}$ a mért $28{,}3$ helyett) a formula rosszabb: néhány nukleonból nem lesz „csepp”.</p>
+</div>
+<p>Az 2. ábrán látszik, honnan jön a maximum: a felületi veszteség nukleononként $A^{-1/3}$-nal csökken, a Coulomb-veszteség $Z^2/A^{4/3} \sim A^{2/3}$-nal nő. A három veszteség (felületi, Coulomb, aszimmetria) összege $A \approx 60$ körül a legkisebb; a fő ok a felületi és a Coulomb-tag versengése (aszimmetria nélkül, $N = Z$ mellett a minimum $A \approx 50$-nél volna, <a href="#f9">9. gyakorló feladat</a>). Ezért a vas- és a nikkelmagok a legkötöttebbek, és ezért szabadít fel energiát a nehéz magok hasadása és a könnyűek egyesülése is.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Hol a legstabilabb mag? A béta-stabilitás völgye</h2>
+<h3>Az izobárok tömegparabolája</h3>
+<p>Rögzített $A$ mellett (izobárok) a béta-bomlások $Z$-t eggyel változtatják. Az atomtömegekkel felírva a feltételek (ismétlés: <a href="../L4/L4-modern-04-mag-es-reszecskefizika.html">L4-modern-04</a>, „A béta-bomlás fajtái”):</p>
+<ul>
+  <li>$\beta^-$-bomlás ($Z \to Z + 1$): $M(Z) \gt M(Z + 1)$;</li>
+  <li>elektronbefogás ($Z \to Z - 1$): $M(Z) \gt M(Z - 1)$;</li>
+  <li>$\beta^+$-bomlás ($Z \to Z - 1$): $M(Z) \gt M(Z - 1) + 2m_\text{e}$, mert a pozitron mellett a leányatom egy fölösleges elektront is lead.</li>
+</ul>
+<p>Az atom tömegében $Z$ csak a Coulomb- és az aszimmetriatagban szerepel, mindkettőben négyzetesen – kivéve a kis $Z(m_\text{H} - m_\text{n})c^2$ tagot. Az $M(Z)$ tehát $Z$-nek <strong>másodfokú</strong> függvénye: az izobárok tömegei egy parabolán ülnek. A legalsó pontot az $\partial E_\text{köt}/\partial Z = 0$ adja (a párkölcsönhatást és a kis tömegkülönbséget elhanyagolva):</p>
+$$-\frac{2a_\text{C}Z}{A^{1/3}} + \frac{4a_\text{A}(A - 2Z)}{A} = 0,$$
+$$Z^* = \frac{A}{2 + \dfrac{a_\text{C}}{2a_\text{A}}A^{2/3}} .$$
+<div class="box law" data-title="A béta-stabilitás völgye">
+$$Z^* \approx \frac{A}{2 + 0{,}015\,A^{2/3}}$$
+<p>Könnyű magokra $Z^* \approx A/2$ ($N = Z$), nehéz magokban a Coulomb-taszítás neutrontöbbletet követel: $A = 208$-ra $Z^* = 82{,}3$ – a valóságban is ott van a stabil ${}^{208}\mathrm{Pb}$. A völgyből kilógó magok béta-bomlással „gördülnek le” a völgy aljára.</p>
+</div>
+
+<figure class="fig" id="f-izobar" data-states='[{"A":125},{"A":136}]'><figcaption>3. ábra. Az $A$ tömegszámú izobárok atomtömege (a legkisebbhez viszonyítva) a Weizsäcker-formulából. Páratlan $A$-nál egyetlen parabola van, és pontosan egy stabil mag (zöld). Páros $A$-nál a páros–páros magok (alsó, zöld szaggatott parabola) $2a_\text{P}/\sqrt A$-val mélyebben vannak, mint a páratlan–páratlanok (felső, narancs): ezért két-három stabil izobár is lehet, és a páratlan–páratlan magok mindkét irányba bomolhatnak. Kék nyíl: $\beta^-$-bomlás, piros: elektronbefogás vagy $\beta^+$-bomlás. Figyeld meg a függőleges skála változását! A formula csak néhány tized MeV pontosságú, ezért a szomszédos izobárok sorrendjét nem mindig találja el: $A = 125$-nél például valójában a ${}^{125}\mathrm{Te}$ a stabil, és $A = 128$-nál a ${}^{128}\mathrm{Te}$ is (csak kettős béta-bomlással alakul át).</figcaption></figure>
+<script>
+Fig.make('#f-izobar', { x: [-2.3, 9.6], y: [-1.75, 10.6], width: 520, height: 340,
+  alt: 'Izobár magok atomtömege a rendszám függvényében: egy vagy két parabola, béta-bomlási nyilakkal',
+  params: { A: { min: 60, max: 240, step: 1, value: 100, label: 'A' } } }, (f, p) => {
+  const A = p.A, Z0 = Math.round(MAG.Zs(A)) - 4;
+  const Ms = [];
+  for (let i = 0; i <= 8; i++) Ms.push(MAG.M(Z0 + i, A));
+  const Mmin = Math.min(...Ms);
+  const dm = Ms.map(m => m - Mmin);
+  const inner = Math.max(...dm.slice(1, 8));
+  const sc = [1, 2, 3, 4, 5, 6].find(s => 9 * s >= inner) || 6;
+  f.axes({ origin: [-0.7, 0], xticks: [0, 1, 2, 3, 4, 5, 6, 7, 8], xtickFormat: v => Fig.hu(Z0 + v, 0), xtickLabels: 'bottom', zeroTick: true,
+    yscale: sc, yticks: 2 * sc, xlabel: 'Z', xlabelAt: 'end', ylabel: '\\Delta M c^2\\ (\\mathrm{MeV})', ylabelAt: 'end' });
+  const smooth = (i, sign) => {
+    const Z = Z0 + i;
+    return (Z * MAG.mH + (A - Z) * MAG.mn - MAG.Eb(Z, A, false) - sign * MAG.aP / Math.sqrt(A) - Mmin) / sc;
+  };
+  f.clip({ rect: [[-0.6, -0.6], 10.2, 10.7] }, () => {
+    if (A % 2 === 1) f.plot(i => smooth(i, 0), { domain: [-0.5, 8.5], color: 'muted', dash: '5 4' });
+    else {
+      f.plot(i => smooth(i, 1), { domain: [-0.5, 8.5], color: 'green', dash: '5 4' });
+      f.plot(i => smooth(i, -1), { domain: [-0.5, 8.5], color: 'orange', dash: '5 4' });
+    }
+    for (let i = 0; i <= 8; i++) {
+      const y = dm[i] / sc;
+      if (y > 9.9) continue;
+      if (i < 8 && dm[i + 1] < dm[i] && dm[i + 1] / sc <= 9.9) f.arrow([i, y], [i + 1, dm[i + 1] / sc], { color: 'blue', width: 1.4, head: 9 });
+      if (i > 0 && dm[i - 1] < dm[i] && dm[i - 1] / sc <= 9.9) f.arrow([i, y], [i - 1, dm[i - 1] / sc], { color: 'red', width: 1.4, head: 9 });
+    }
+    for (let i = 0; i <= 8; i++) {
+      const y = dm[i] / sc;
+      if (y > 9.9) continue;
+      const stable = (i === 0 || dm[i - 1] >= dm[i]) && (i === 8 || dm[i + 1] >= dm[i]);
+      const Z = Z0 + i;
+      // a stabil szomszéd felőli alsó felirat ütközne a stabil mag feliratával: ilyenkor fölé kerül
+      const side = i <= 4 ? -1 : 1, nb = i + side;
+      const nbStable = nb >= 0 && nb <= 8 && dm[nb] < 0.6 * sc && (nb === 0 || dm[nb - 1] >= dm[nb]) && (nb === 8 || dm[nb + 1] >= dm[nb]);
+      f.point([i, y], { r: stable ? 5 : 3.5, color: stable ? 'green' : 'fg', label: '\\mathrm{' + MAG.SYM[Z] + '}',
+        at: stable ? 's' : nbStable ? 'n' : (side < 0 ? 'sw' : 'se'), bg: true });
+    }
+  });
+  f.text([9.4, 10.3], 'A = ' + A + (A % 2 ? '\\ (\\text{páratlan})' : '\\ (\\text{páros})'), { anchor: 'w', size: 14, bg: true });
+});
+</script>
+
+<h3>Páros és páratlan magok</h3>
+<p>A párkölcsönhatás miatt páros $A$-nál két parabola van. Egy páros–páros mag akkor is stabil lehet, ha két lépéssel arrébb mélyebb mag van: az egyszeres béta-bomlás a felső parabolára vinné. Így stabil például a ${}^{100}\mathrm{Mo}$ és a ${}^{100}\mathrm{Ru}$ is (3. ábra, $A = 100$). A ${}^{100}\mathrm{Mo}$ csak <strong>kettős béta-bomlással</strong> ($2\mathrm n \to 2\mathrm p + 2\mathrm e^- + 2\bar\nu_\text{e}$) alakulhat át: ennek felezési ideje kb. $7\cdot 10^{18}$ év. (A ${}^{128}\mathrm{Te}$ kettős béta-bomlásáé kb. $2\cdot 10^{24}$ év, a valaha mért leghosszabbak egyike. A 2. ábra $A = 128$-nál a ${}^{128}\mathrm{Te}$-t egyszeres $\beta^-$-bomlónak mutatja: a formula pontatlansága miatt itt a Te–I sorrend megfordul, a valóságban a ${}^{128}\mathrm I$ a nehezebb.) A páratlan–páratlan magok közül csak négy könnyű stabil (${}^2\mathrm H$, ${}^6\mathrm{Li}$, ${}^{10}\mathrm B$, ${}^{14}\mathrm N$); a többi mindkét irányba bomolhat (például a ${}^{64}\mathrm{Cu}$ $\beta^-$- és $\beta^+$-bomló is).</p>
+
+<h3>Mágikus számok</h3>
+<p>A cseppmodell átlagos viselkedést ír le, a magoknak azonban héjszerkezetük is van, mint az atomoknak. Ha a protonok vagy a neutronok száma</p>
+$$2,\ 8,\ 20,\ 28,\ 50,\ 82,\ 126,$$
+<p>a mag különösen kötött (a nemesgázok magbeli megfelelője). Erre utal, hogy ezeknél a számoknál ugrásszerűen csökken a következő nukleon leválasztásához szükséges energia, és a mágikus rendszámú elemeknek sok stabil izotópja van (az ónnak, $Z = 50$, tíz). A <strong>kétszeresen mágikus</strong> magok – ${}^4\mathrm{He}$, ${}^{16}\mathrm O$, ${}^{40}\mathrm{Ca}$, ${}^{48}\mathrm{Ca}$, ${}^{208}\mathrm{Pb}$ – kiemelkedően stabilak: a ${}^4\mathrm{He}$ pontja az 2. ábrán messze a görbe fölött van. A 28, 50, 82 és 126 nem jön ki egyszerű gödörbeli szintekből; Maria Goeppert Mayer és Hans Jensen 1949-ben az erős spin–pálya-csatolással magyarázta (ez az atomi finomszerkezetet okozó <a href="L5-modern-02-atomok-molekulak.html">spin–pálya-kölcsönhatás</a> magbeli, sokkal erősebb megfelelője) (Nobel-díj, 1963). A héjmodell részleteivel nem foglalkozunk.</p>
+
+<figure class="fig" id="f-nz"><figcaption>4. ábra. A béta-stabil magok helye az $N$–$Z$ síkon a Weizsäcker-formula szerint (pontok: az izobár-parabola minimumai). A völgy a nehéz magoknál egyre jobban eltávolodik az $N = Z$ egyenestől. Szürke szaggatott vonalak: a mágikus számok; kiemelve néhány kétszeresen mágikus mag.</figcaption></figure>
+<script>
+Fig.make('#f-nz', { x: [-16, 162], y: [-12, 110], width: 520,
+  alt: 'A béta-stabil magok sávja az N–Z síkon, az N = Z egyenessel és a mágikus számokkal' }, f => {
+  const magic = [8, 20, 28, 50, 82, 126];
+  magic.forEach(n => {
+    f.line([n, 0], [n, 104], { color: 'muted', dash: '4 4', width: 1 });
+    f.text([n, 104], Fig.hu(n, 0), { anchor: 'n', size: 13, color: 'muted' });
+    if (n <= 82) {
+      f.line([0, n], [150, n], { color: 'muted', dash: '4 4', width: 1 });
+      f.text([150, n], Fig.hu(n, 0), { anchor: 'e', size: 13, color: 'muted' });
+    }
+  });
+  f.axes({ xticks: 20, yticks: 20, xlabel: 'N', xlabelAt: 'end', ylabel: 'Z', ylabelAt: 'end', labelBg: true });
+  f.line([0, 0], [100, 100], { color: 'orange', dash: true });
+  f.text([84, 93], 'N = Z', { anchor: 'w', size: 14, color: 'orange' });
+  for (let A = 14; A <= 260; A++) {
+    for (let Z = Math.max(2, Math.round(MAG.Zs(A)) - 4); Z <= Math.round(MAG.Zs(A)) + 4; Z++) {
+      const m = MAG.M(Z, A);
+      if (m <= MAG.M(Z - 1, A) && m <= MAG.M(Z + 1, A)) f.point([A - Z, Z], { r: 1.6, color: 'blue' });
+    }
+  }
+  [[8, 8, '{}^{16}\\mathrm O', 'se'], [20, 20, '{}^{40}\\mathrm{Ca}', 'nw'], [28, 20, '{}^{48}\\mathrm{Ca}', 'se'], [126, 82, '{}^{208}\\mathrm{Pb}', 'se']]
+    .forEach(([n, z, l, at]) => f.point([n, z], { r: 4.5, color: 'red', label: l, at, bg: true }));
+});
+</script>
+<p>A völgy két oldalán a magok tömege meredeken nő: a neutronban gazdag oldalon $\beta^-$-, a protonban gazdag oldalon $\beta^+$-bomlók és elektronbefogók vannak. Még távolabb a mag már egy nukleont sem tud megkötni (ezek a „csepegési vonalak”). A neutroncsillag egy kb. $10^{57}$ nukleonból álló, a gravitáció által összetartott „mag” (<a href="#f9">9. gyakorló feladat</a>).</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Hasadás és hasadási gát</h2>
+<h3>Mennyi energia szabadul fel?</h3>
+<div class="box example" data-title="Az urán-236 szimmetrikus hasadása">
+<p>Becsüljük meg a cseppmodellel, mennyi energia szabadul fel, ha a ${}^{236}\mathrm U$ (ez keletkezik, amikor az ${}^{235}\mathrm U$ befog egy neutront) két egyforma ${}^{118}\mathrm{Pd}$-magra ($Z = 46$) hasad!</p>
+<p><strong>Megoldás.</strong> A térfogati tag nem változik, az aszimmetriatag sem, mert $(N - Z)^2/A$ mindkét darabban $26^2/118$, összesen $52^2/236$. A felület nő, a Coulomb-energia csökken:</p>
+$$\begin{aligned} \Delta E_\text{S} &amp;= a_\text{S}\left(2\cdot 118^{2/3} - 236^{2/3}\right)\\ &amp;= 17{,}8\cdot 9{,}92\unit{MeV} = 176{,}6\unit{MeV},\\ \Delta E_\text{C} &amp;= a_\text{C}\left(\frac{92^2}{236^{1/3}} - 2\,\frac{46^2}{118^{1/3}}\right)\\ &amp;= 0{,}711\cdot 506{,}8\unit{MeV} = 360{,}3\unit{MeV}. \end{aligned}$$
+<p>A párkölcsönhatás $+1{,}3\unit{MeV}$-et ad, így $Q = 360{,}3 - 176{,}6 + 1{,}3 = 185\unit{MeV}$ – közel a mért kb. $200\unit{MeV}$-hez (a valódi hasadás aszimmetrikus, és neutronok is kirepülnek). <strong>Mire figyeljünk?</strong> A hasadás energiája a Coulomb-energia felszabadulása; a felület növekedése ennek kb. felét „elnyeli”.</p>
+</div>
+
+<h3>Stabil-e a gömb alakú mag?</h3>
+<p>Ha a hasadás ennyi energiát szabadít fel, miért nem hasad szét minden uránmag azonnal? Nézzük meg, mi történik, ha a gömb alakú mag kissé megnyúlik: egy $a = R(1 + \varepsilon)$ és $b = R/\sqrt{1 + \varepsilon}$ féltengelyű forgási ellipszoiddá válik (a térfogat nem változik). A felszíne nő, a töltések átlagos távolsága is nő, ezért a Coulomb-energiája csökken. A felszíni és a Coulomb-energia a második rendig (bizonyítás nélkül közöljük; a forgási ellipszoid felszínének és elektrosztatikus energiájának sorfejtéséből adódik):</p>
+$$E_\text{S} = E_\text{S0}\left(1 + \tfrac25\varepsilon^2\right),\qquad E_\text{C} = E_\text{C0}\left(1 - \tfrac15\varepsilon^2\right),$$
+<p>ahol $E_\text{S0} = a_\text{S}A^{2/3}$ és $E_\text{C0} = a_\text{C}Z^2/A^{1/3}$ a gömb energiái. A deformációs energia</p>
+$$E_\text{def} = \frac{\varepsilon^2}{5}\left(2E_\text{S0} - E_\text{C0}\right) = \frac25E_\text{S0}\,\varepsilon^2(1 - x),$$
+<p>ahol $x = E_\text{C0}/(2E_\text{S0})$ a <strong>hasadékonysági paraméter</strong>. Ha $x \lt 1$, a gömb kis deformációval szemben stabil (a deformáció energiát igényel, mint egy rugó megfeszítése); ha $x \gt 1$, a mag magától szétszakad. A határ:</p>
+$$\frac{Z^2}{A} \lt \frac{2a_\text{S}}{a_\text{C}} \approx 50 .$$
+<p>Az ${}^{238}\mathrm U$-ra $Z^2/A = 35{,}6$, $x \approx 0{,}71$: a gömb stabil. Nagyobb deformációnál viszont a mag „nyakat” növeszt, és a Coulomb-taszítás győz – az energia egy maximumon, a <strong>hasadási gáton</strong> átjutva csökkenni kezd, és végül a két darab $Q$ energiával repül szét. A gát magassága ($E_\text{gát}$) $x \to 1$ felé gyorsan csökken (5. ábra).</p>
+
+<figure class="fig" id="f-gat"><figcaption>5. ábra. A mag deformációs energiája a megnyúlás függvényében, a gömb felületi energiájának ($E_\text{S0}$) egységében, a hasadékonysági paraméter különböző értékeinél. Szaggatott: a másodrendű közelítés (parabola). Kék: a harmadrendű tagokat is tartalmazó legegyszerűbb modell (Bohr és Wheeler, 1939); a maximuma a hasadási gát. $x \ge 1$-nél nincs gát. A harmadrendű tag a deformáció egy kissé eltérő (Legendre-polinomos) paraméterezéséből származik, $\varepsilon$-ra csak közelítőleg érvényes. A modell a gát létét és $x$-függését jól mutatja, a magasságát aktinidáknál túlbecsüli: a MeV-érték $A = 236$-ra szól ($E_\text{S0} = 680\unit{MeV}$), és az ${}^{236}\mathrm U$-ra ($x \approx 0{,}72$) kb. $17\unit{MeV}$ jön ki a mért $5$–$6\unit{MeV}$ helyett (a valódi mag a nyakképződéssel „olcsóbb” utat talál).</figcaption></figure>
+<script>
+Fig.make('#f-gat', { x: [-0.3, 2.35], y: [-0.045, 0.125], width: 520, height: 300,
+  alt: 'Deformációs energia a megnyúlás függvényében: a hasadási gát a hasadékonysági paraméter növelésével eltűnik',
+  params: { x: { min: 0.6, max: 1.1, step: 0.05, value: 0.7, label: 'x', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const xx = p.x, A2 = 0.4 * (1 - xx), C3 = 4 / 105 * (1 + 2 * xx);
+  const E = e => A2 * e * e - C3 * e * e * e;
+  f.axes({ xticks: 0.5, yticks: 0.02, xtickLabels: 'bottom', ytickFormat: v => Fig.hu(v, 2), xlabel: '\\varepsilon', xlabelAt: 'end',
+    ylabel: 'E_\\text{def}/E_\\text{S0}', ylabelAt: 'end' });
+  f.clip({ rect: [[-0.3, -0.03], 2.65, 0.155] }, () => {
+    f.plot(e => A2 * e * e, { domain: [0, 2.2], color: 'muted', dash: '5 4' });
+    f.plot(E, { domain: [0, 2.2], color: 'blue', width: 2.2, samples: 300 });
+  });
+  if (xx < 0.999) {
+    const es = 2 * A2 / (3 * C3), Ef = E(es);
+    f.line([es, 0], [es, Ef], { color: 'red', dash: '3 3', width: 1.2 });
+    f.point([es, Ef], { color: 'red' });
+    f.text([2.3, 0.097], 'E_\\text{gát} = ' + Fig.hu(Ef, 3) + '\\,E_\\text{S0} \\approx ' + Fig.hu(Ef * MAG.aS * Math.pow(236, 2 / 3), 0) + '\\,\\mathrm{MeV}',
+      { anchor: 'w', size: 14, color: 'red', bg: true });
+  } else f.text([1.1, 0.07], '\\text{nincs gát: a mag magától szétszakad}', { size: 14, bg: true });
+  f.text([2.3, 0.112], 'Z^2/A \\approx ' + Fig.hu(xx * 2 * MAG.aS / MAG.aC, 0), { anchor: 'w', size: 14, bg: true });
+});
+</script>
+
+<h3>Spontán és indukált hasadás</h3>
+<p>Az aktinidák mért hasadási gátja kb. $5$–$6\unit{MeV}$, alig 3 %-a a felszabaduló $200\unit{MeV}$-nek. Ezen a gáton a mag kétféleképpen juthat át:</p>
+<ul>
+  <li><strong>Indukált hasadás:</strong> a mag energiát kap, például egy neutron befogásakor. Az ${}^{235}\mathrm U + \mathrm n \to {}^{236}\mathrm U$ befogásban a neutron kötési energiája $6{,}5\unit{MeV}$ – több a gátnál, ezért már a lassú (termikus) neutron is hasítja az ${}^{235}\mathrm U$-at. Az ${}^{238}\mathrm U + \mathrm n \to {}^{239}\mathrm U$ befogás csak $4{,}8\unit{MeV}$-et ad, ehhez gyors ($\gtrsim 1\unit{MeV}$-es) neutron kell. A $1{,}7\unit{MeV}$ különbség nagyrészt a párkölcsönhatás: az ${}^{236}\mathrm U$ páros–páros, az ${}^{239}\mathrm U$ nem ($2a_\text{P}/\sqrt{A} \approx 1{,}5\unit{MeV}$). Ezért kell a legtöbb (könnyűvizes) <a href="../L3/L3-modern-04-magfizika.html">atomreaktorba</a> dúsított urán; a nehézvizes reaktorok, amelyekben kevesebb neutron vész el, természetes uránnal is működnek.</li>
+  <li><strong>Spontán hasadás:</strong> a mag alagúthatással jut át a gáton, energia befektetése nélkül. Mivel itt az egész mag alakja „alagutazik”, nem egy kis részecske, a valószínűség nagyon kicsi: az ${}^{238}\mathrm U$ spontán hasadási felezési ideje kb. $8\cdot 10^{15}$ év, egymilliószor hosszabb, mint az alfa-bomlásé. A $Z^2/A$ növekedésével a gát csökken, és a spontán hasadás felezési ideje meredeken rövidül: a ${}^{252}\mathrm{Cf}$ bomlásainak már 3 %-a spontán hasadás (neutronforrásnak használják), a ${}^{258}\mathrm{Fm}$-é pedig kb. $0{,}4\unit{ms}$. Ez szab határt a legnehezebb elemeknek; a mágikus számok közelében a héjhatás a gátat megemelheti („a stabilitás szigete”).</li>
+</ul>
+<div class="box warn">
+<p><strong>Gyakori hiba:</strong> „a hasadásban nukleonok (anyag) semmisülnek meg, és ezek tömege alakul energiává”. A nukleonok száma megmarad. A darabok valóban könnyebbek, de azért, mert a nukleonok erősebben kötöttek bennük: a nyugalmi tömegek különbségének $c^2$-szerese éppen a kötési energiák különbsége. Hasonlóan: a hasadási gát a felületi energia (a magerők rövid hatótávolsága) és a Coulomb-energia versengéséből jön.</p>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Az alfa-bomlás mint alagúthatás</h2>
+<h3>Miért éppen alfa-részecske?</h3>
+<p>A nehéz magokból nem protonok vagy neutronok, hanem ${}^4\mathrm{He}$-magok lépnek ki. Az ok energetikai: a ${}^4\mathrm{He}$ kötési energiája $28{,}3\unit{MeV}$, kiemelkedően nagy. Az alfa-bomlás $Q$-értéke</p>
+$$\begin{aligned} Q_\alpha = {}&amp;E_\text{köt}(Z - 2, A - 4)\\ &amp;+ E_\text{köt}(\mathrm{He}) - E_\text{köt}(Z, A), \end{aligned}$$
+<p>és $A \gtrsim 150$ fölött pozitív, mert ott a nukleononkénti kötés már csökken (az 2. ábra lejtője). Egyetlen nukleon leválasztásához ugyanakkor $6$–$8\unit{MeV}$ kellene: azt a mag nem teszi meg. Hogy melyik tömegszámtól lesz az alfa-bomlás energetikailag lehetséges, azt az <a href="#f5">5. gyakorló feladat</a> becsli meg.</p>
+
+<h3>A Coulomb-gát</h3>
+<p>Képzeljük el, hogy az alfa-részecske már „készen áll” a mag belsejében. A magerők a mag sugaráig, $R$-ig vonzzák (gödör), azon kívül csak a $Z_\text{l} = Z - 2$ töltésű leánymag Coulomb-taszítása hat:</p>
+$$U(r) = \frac{2Z_\text{l}e^2}{4\pi\varepsilon_0r}\quad (r \gt R).$$
+<p>Az ${}^{238}\mathrm U$ esetén ($Z_\text{l} = 90$, $R \approx 9{,}3\unit{fm}$) a gát teteje $U(R) \approx 28\unit{MeV}$, az alfa-részecske energiája viszont csak $Q = 4{,}27\unit{MeV}$. Klasszikusan sosem jutna ki; a kvantummechanikában alagutazik. A $b$ fordulópontban $U(b) = Q$, azaz</p>
+$$b = \frac{2Z_\text{l}e^2}{4\pi\varepsilon_0Q} = \frac{2\cdot 90\cdot 1{,}44}{4{,}27}\unit{fm} = 60{,}7\unit{fm}:$$
+<p>a gát hatszor szélesebb a magnál.</p>
+
+<figure class="fig" id="f-alfa" data-states='[{"n":0,"E":8.95}]'><figcaption>6. ábra. Az alfa-részecske potenciális energiája a leánymag körül (a gödör mélysége a modellben $35\unit{MeV}$). Zöld vonal: az alfa-részecske energiája; piros terület: a klasszikusan tiltott tartomány $R$ és $b$ között, ezen kell átalagutaznia. A csúszkával változtasd az energiát: a gát a magasabb energiánál vékonyabb és alacsonyabb, az áteresztés és a felezési idő sok nagyságrenddel változik. Ha $Q$ a mért értéken ($Q_\text{mért}$) áll, a mért felezési idő is megjelenik. A becslés módja a szövegben.</figcaption></figure>
+<script>
+Fig.make('#f-alfa', { x: [-9.5, 88], y: [-42, 37], width: 560, height: 330,
+  alt: 'Az alfa-részecske Coulomb-gátja a mag körül, a klasszikusan tiltott tartomány kiemelésével',
+  params: { n: { choices: ['²¹²Po → ²⁰⁸Pb', '²³⁸U → ²³⁴Th'], value: 1, label: '\\text{bomlás}' },
+            E: { min: 4, max: 9, step: 0.01, value: 4.27, label: 'Q', unit: 'MeV', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const Zd = [82, 90][p.n], Ad = [208, 234][p.n], Q = p.E;
+  const g = MAG.gamow(Zd, Ad, Q), R = g.R, b = g.b, Bc = 2 * Zd * 1.44;
+  const U = r => Bc / r;
+  f.axes({ origin: [0, 0], xticks: [20, 40, 60], yticks: 10, xlabel: 'r\\ (\\mathrm{fm})', xlabelAt: 'end',
+    ylabel: 'U\\ (\\mathrm{MeV})', ylabelAt: 'end', tickBg: true });
+  f.area(U, { domain: [R, b], base: Q, fill: 'red', fillOpacity: 0.28 });
+  f.polyline([[0, -35], [R, -35], [R, U(R)]], { color: 'fg', width: 2 });
+  f.plot(U, { domain: [R, 81], color: 'fg', width: 2 });
+  f.line([0, Q], [R, Q], { color: 'green', width: 2.4 });
+  f.line([R, Q], [b, Q], { color: 'green', width: 1.4, dash: '4 3' });
+  f.line([b, Q], [81, Q], { color: 'green', width: 2.4 });
+  f.text([R + 1.2, U(R)], 'U(R) = ' + Fig.hu(U(R), 0) + '\\,\\mathrm{MeV}', { anchor: 'e', size: 14, bg: true });
+  f.text([R + 0.8, -35], '\\leftarrow\\ \\text{gödör}', { anchor: 'e', size: 13 });
+  f.point([R, Q], { r: 3, color: 'green', label: 'R', at: 'nw', bg: true });
+  f.point([b, Q], { r: 3, color: 'green', label: 'b', at: 'ne', bg: true });
+  const yr = 3.156e7, h = g.half;
+  const ht = h > yr ? Fig.sci(h / yr, 2) + '\\ \\text{év}' : Fig.sci(h, 2) + '\\,\\mathrm s';
+  f.text([80, 33], '2\\mathcal G = ' + Fig.hu(g.G2, 1), { anchor: 'w', size: 14, bg: true });
+  f.text([80, 27], 'T \\approx ' + Fig.sci(g.T, 2), { anchor: 'w', size: 14, bg: true });
+  f.text([80, 21], 'T_{1/2} \\approx ' + ht, { anchor: 'w', size: 14, bg: true });
+  // a mért felezési idő csak a mért Q közelében vethető össze a modellel
+  const Qm = [8.95, 4.27][p.n];
+  f.text([80, 15], Math.abs(Q - Qm) < 0.05 ? ['\\text{mért: } 3{,}0\\cdot 10^{-7}\\,\\mathrm s', '\\text{mért: } 4{,}5\\cdot 10^{9}\\ \\text{év}'][p.n]
+    : 'Q_\\text{mért} = ' + Fig.hu(Qm, 2) + '\\,\\mathrm{MeV}', { anchor: 'w', size: 13, color: 'muted', bg: true });
+});
+</script>
+
+<h3>A Gamow-tényező</h3>
+<p>Az <a href="L5-modern-01-schrodinger-egyenlet.html">L5-modern-01</a> szerint egy tetszőleges alakú gát áteresztése $T \approx \e^{-2\mathcal G}$, ahol</p>
+$$2\mathcal G = 2\int_R^b\kappa(r)\,\dd r,$$
+$$\kappa(r) = \frac{\sqrt{2m_\alpha\left(U(r) - Q\right)}}{\hbar}.$$
+<p>(A leánymag visszalökődését elhanyagoljuk, ezért az alfa-részecske tömegével számolunk.) A Coulomb-gátra $U(r) - Q = Q\,(b/r - 1)$, így</p>
+$$2\mathcal G = \frac{2\sqrt{2m_\alpha Q}}{\hbar}\int_R^b\sqrt{\frac br - 1}\;\dd r .$$
+<div class="box proof">
+<p><strong>Az integrál.</strong> Az $r = b\cos^2\theta$ helyettesítéssel $\dd r = -2b\cos\theta\sin\theta\,\dd\theta$ és $\sqrt{b/r - 1} = \tan\theta$, ezért</p>
+$$\begin{aligned} \int_R^b\sqrt{\frac br - 1}\,\dd r &amp;= 2b\int_0^{\theta_0}\sin^2\theta\,\dd\theta\\ &amp;= b\left(\theta_0 - \sin\theta_0\cos\theta_0\right), \end{aligned}$$
+<p>ahol $\cos\theta_0 = \sqrt{R/b}$. Ha a gát sokkal szélesebb a magnál ($R \ll b$), akkor $\theta_0 \approx \pi/2 - \sqrt{R/b}$ és $\sin\theta_0\cos\theta_0 \approx \sqrt{R/b}$, így az integrál $b\,(\pi/2 - 2\sqrt{R/b})$.</p>
+</div>
+<div class="box law" data-title="Gamow-tényező a Coulomb-gáton">
+$$2\mathcal G = \frac{2\sqrt{2m_\alpha Q}}{\hbar}\,b\,F\!\left(\frac Rb\right),$$
+$$F(x) = \arccos\sqrt x - \sqrt{x(1 - x)}.$$
+<p>Ha $R \ll b$:</p>
+$$\begin{aligned} 2\mathcal G \approx {}&amp;2\pi\,\frac{2Z_\text{l}e^2}{4\pi\varepsilon_0\hbar v}\\ &amp;- \frac{4}{\hbar}\sqrt{2m_\alpha\,\frac{2Z_\text{l}e^2}{4\pi\varepsilon_0}\,R}\,, \end{aligned}$$
+<p>ahol $v = \sqrt{2Q/m_\alpha}$ a kilépő alfa-részecske sebessége. Az első, <strong>fő tag</strong> $Z_\text{l}/v \sim Z_\text{l}/\sqrt Q$-val arányos, a mag méretétől független.</p>
+</div>
+<p>A fő tag átírható úgy, hogy csak ismert állandók legyenek benne: $c/v = \sqrt{m_\alpha c^2/(2Q)}$, így</p>
+$$\begin{aligned} 2\mathcal G_\text{fő} &amp;= \frac{4\pi\cdot 1{,}44}{197{,}3}\sqrt{\frac{3727\unit{MeV}}{2Q}}\;Z_\text{l}\\ &amp;= 3{,}96\,\frac{Z_\text{l}}{\sqrt{Q/\mathrm{MeV}}} . \end{aligned}$$
+
+<h3>A felezési idő becslése</h3>
+<p>Az alfa-részecske a magban oda-vissza mozog, és minden alkalommal, amikor a falnak ütközik, $T$ valószínűséggel kijut. Ha a magbeli sebessége $v_\text{be}$, a falhoz ütközések gyakorisága $f_0 \approx v_\text{be}/(2R)$, és a bomlási állandó</p>
+$$\lambda = f_0\,\e^{-2\mathcal G},\qquad T_{1/2} = \frac{\ln 2}{f_0}\,\e^{2\mathcal G}.$$
+<div class="box example" data-title="Az urán-238 és a polónium-212">
+<p>Becsüljük meg a ${}^{238}\mathrm U$ ($Q = 4{,}27\unit{MeV}$) és a ${}^{212}\mathrm{Po}$ ($Q = 8{,}95\unit{MeV}$) alfa-bomlásának felezési idejét! A mag sugara legyen $R = 1{,}2\unit{fm}\cdot\left(A_\text{l}^{1/3} + 4^{1/3}\right)$ (a leánymag és az alfa-részecske sugarának összege), a gödör mélysége $35\unit{MeV}$.</p>
+<p><strong>Megoldás.</strong> Urán: $R = 9{,}3\unit{fm}$, $b = 60{,}7\unit{fm}$, $R/b = 0{,}153$. A szögletes zárójel $\arccos 0{,}391 - \sqrt{0{,}153\cdot 0{,}847} = 1{,}169 - 0{,}360 = 0{,}809$, és $2\sqrt{2m_\alpha c^2Q}/(\hbar c) = 2\sqrt{2\cdot 3727\cdot 4{,}27}/197{,}3\unit{fm^{-1}} = 1{,}807\unit{fm^{-1}}$. Így</p>
+$$2\mathcal G = 1{,}807\cdot 60{,}7\cdot 0{,}809 = 88{,}7,$$
+$$T = \e^{-88{,}7} = 2{,}9\cdot 10^{-39}.$$
+<p>(A közelítő képlet fő tagja $172{,}4$, a korrekció $-85{,}9$: összegük $86{,}5$ – a kis $R/b$ közelítés itt már csak durván jó.) A magban az alfa-részecske mozgási energiája kb. $Q + 35\unit{MeV} \approx 39\unit{MeV}$, sebessége $v_\text{be} = c\sqrt{2\cdot 39/3727} = 0{,}145c$, így $f_0 = 0{,}145\cdot 3\cdot 10^{23}\unit{fm/s}/(2\cdot 9{,}3\unit{fm}) = 2{,}3\cdot 10^{21}\unit{s^{-1}}$. A felezési idő</p>
+$$\begin{aligned} T_{1/2} &amp;= \frac{0{,}693}{2{,}3\cdot 10^{21}\unit{s^{-1}}}\,\e^{88{,}7}\\ &amp;= 1{,}0\cdot 10^{17}\unit{s} = 3{,}3\cdot 10^9\ \text{év}. \end{aligned}$$
+<p>A mért érték $4{,}5\cdot 10^9$ év! Ugyanígy a polóniumra $R = 9{,}0\unit{fm}$, $b = 26{,}4\unit{fm}$, $2\mathcal G = 32{,}6$, és $T_{1/2} \approx 4\cdot 10^{-8}\unit{s}$ (mért: $3{,}0\cdot 10^{-7}\unit{s}$). A kétszeres energiaarány 24 nagyságrendnyi különbséget okoz, és a durva modell ezt egy nagyságrenden belül visszaadja. <strong>Miért jó ez a közelítés?</strong> Minden bizonytalanság (a gödör mélysége, az $f_0$, az, hogy az alfa-részecske „készen áll-e”) csak a $T_{1/2}$ előtti szorzót változtatja, a kitevőt nem. A kitevőt viszont a jól ismert Coulomb-gát adja: $\dd(2\mathcal G)/\dd Q \approx -20\unit{MeV^{-1}}$ az uránnál, vagyis $1\unit{MeV}$ energiaváltozás $\e^{20} \approx 5\cdot 10^8$-szoros változást okoz.</p>
+</div>
+
+<h3>A Geiger–Nuttall-összefüggés</h3>
+<p>Hans Geiger és John Nuttall 1911-ben empirikusan vette észre, hogy egy-egy elem izotópjaira a felezési idő logaritmusa egyenesen függ az alfa-részecskék energiájától (eredetileg: a hatótávolságuktól). A Gamow-tényező ezt megmagyarázza. Tízes alapú logaritmusra áttérve $\lg T_{1/2} = 2\mathcal G/\ln 10 + \ldots$, és a fő tag együtthatója $3{,}96/\ln 10 = 1{,}72$:</p>
+<div class="box law" data-title="Geiger–Nuttall-összefüggés">
+$$\lg\frac{T_{1/2}}{\mathrm s} \approx 1{,}72\,\frac{Z_\text{l}}{\sqrt{Q/\mathrm{MeV}}} + C(Z_\text{l}),$$
+<p>ahol a $C$ állandó (a korrekciós tagból és $f_0$-ból) egy elemen belül alig változik. A felezési idő logaritmusa $1/\sqrt Q$-val lineáris.</p>
+</div>
+
+<figure class="fig" id="f-gn"><figcaption>7. ábra. Páros–páros magok alfa-bomlásának mért felezési ideje (pontok) a $Q$-érték függvényében, $1/\sqrt Q$ szerint ábrázolva. A jelmagyarázatban az anyamag rendszáma áll. Vonalak: a szöveg Gamow-modellje a polóniumra és az uránra, illesztett paraméter nélkül. A ${}^{210}\mathrm{Po}$ (karika) kilóg: anyamagjában a neutronszám a mágikus 126, és ebből a zárt héjból nehezebben „áll össze” egy alfa-részecske.</figcaption></figure>
+<script>
+Fig.make('#f-gn', { x: [0.296, 0.523], y: [-12.5, 21.5], width: 540, height: 360,
+  alt: 'Geiger–Nuttall-ábra: a felezési idő logaritmusa a Q-érték négyzetgyökének reciproka szerint, mért pontokkal és modellgörbékkel' }, f => {
+  f.axes({ origin: [0.32, -10], xticks: [0.35, 0.4, 0.45, 0.5], yticks: 5, zeroTick: true, grid: false,
+    xtickFormat: v => Fig.hu(v, 2), xlabel: '(Q/\\mathrm{MeV})^{-1/2}', ylabel: '\\lg(T_{1/2}/\\mathrm s)', ylabelAt: 'end' });
+  const yr = 3.156e7, d = 86400;
+  const data = {
+    Po: { Z: 84, col: 'red', pts: [[5.407, 138.376 * d, 210], [8.954, 0.299e-6, 212], [7.833, 164.3e-6, 214], [6.906, 0.145, 216], [6.115, 3.098 * 60, 218]] },
+    Rn: { Z: 86, col: 'orange', pts: [[5.590, 3.8235 * d, 222], [6.405, 55.6, 220]] },
+    Ra: { Z: 88, col: 'green', pts: [[4.871, 1600 * yr, 226], [5.789, 3.632 * d, 224], [6.679, 33.6, 222]] },
+    Th: { Z: 90, col: 'purple', pts: [[4.083, 1.405e10 * yr, 232], [4.770, 7.54e4 * yr, 230], [5.520, 1.912 * yr, 228], [6.453, 30.57 * 60, 226]] },
+    U: { Z: 92, col: 'blue', pts: [[4.270, 4.468e9 * yr, 238], [4.858, 2.455e5 * yr, 234], [5.414, 68.9 * yr, 232], [5.993, 20.8 * d, 230]] } };
+  [['Po', 5.2, 9.1, 210], ['U', 4.1, 6.2, 236]].forEach(([k, q0, q1, A]) => {
+    const D = data[k], pts = [];
+    for (let q = q0; q <= q1 + 1e-9; q += 0.05) pts.push([1 / Math.sqrt(q), Math.log10(MAG.gamow(D.Z - 2, A - 4, q).half)]);
+    f.polyline(pts, { color: D.col, width: 1.6 });
+  });
+  Object.keys(data).forEach(k => data[k].pts.forEach(([Q, T, A]) => {
+    const pt = [1 / Math.sqrt(Q), Math.log10(T)];
+    if (k === 'Po' && A === 210) f.point(pt, { r: 4.5, hollow: true, color: 'red', label: '{}^{210}\\mathrm{Po}', at: 'se', bg: true });
+    else f.point(pt, { r: 3.5, color: data[k].col });
+  }));
+  Object.keys(data).forEach((k, i) => {
+    f.point([0.335, 19 - 2.6 * i], { r: 3.5, color: data[k].col });
+    f.text([0.342, 19 - 2.6 * i], '\\mathrm{' + k + '}\\ (Z = ' + data[k].Z + ')', { anchor: 'e', size: 13 });
+  });
+  f.text([0.515, -4.5], '\\text{vonal: modell}', { anchor: 'w', size: 13, color: 'muted' });
+});
+</script>
+<p>A 7. ábrán a modellvonalak 24 nagyságrenden át egy-két nagyságrendnyi pontossággal követik a mérést. A maradék eltérés főleg abból adódik, hogy az alfa-részecske nem „készen” ül a magban: kialakulásának valószínűsége (az ún. előformálódási tényező) $0{,}01$–$1$ között van, és a mágikus magoknál különösen kicsi. Ugyanez a gondolatmenet adja a csillagok belsejében a protonok Coulomb-gáton való átjutását – a fúzió feltételeit az <a href="L5-csill-02-asztrofizika-kozmologia.html">asztrofizikai lecke</a> tárgyalja.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>A standard modell</h2>
+<h3>Három generáció</h3>
+<p>Az <a href="../L4/L4-modern-04-mag-es-reszecskefizika.html">L4-modern-04</a> családfája szerint az anyag elemi építőkövei a kvarkok és a leptonok. Most nézzük a rendszerüket. Minden generáció (család) négy részecskéből áll: egy $+\tfrac23e$ és egy $-\tfrac13e$ töltésű kvarkból, egy töltött leptonból és egy neutrínóból. A három generáció mindenben ugyanolyan – töltésben, kölcsönhatásokban –, csak a tömegek nőnek, nagyon szabálytalanul:</p>
+<table class="compact">
+  <thead><tr><th></th><th>1. generáció</th><th>2. generáció</th><th>3. generáció</th></tr></thead>
+  <tbody>
+    <tr><td>$+\tfrac23e$</td><td>$\mathrm u$: $2{,}2\unit{MeV}$</td><td>$\mathrm c$: $1{,}27\unit{GeV}$</td><td>$\mathrm t$: $173\unit{GeV}$</td></tr>
+    <tr><td>$-\tfrac13e$</td><td>$\mathrm d$: $4{,}7\unit{MeV}$</td><td>$\mathrm s$: $95\unit{MeV}$</td><td>$\mathrm b$: $4{,}18\unit{GeV}$</td></tr>
+    <tr><td>$-e$</td><td>$\mathrm e$: $0{,}511\unit{MeV}$</td><td>$\mu$: $105{,}7\unit{MeV}$</td><td>$\tau$: $1777\unit{MeV}$</td></tr>
+    <tr><td>$0$</td><td>$\nu_\text{e}$</td><td>$\nu_\mu$</td><td>$\nu_\tau$</td></tr>
+  </tbody>
+</table>
+<p>(A tömegek $mc^2$-ben értendők; a neutrínók tömege $1\unit{eV}$ alatti, de nem nulla.) A kvarkok itt felsorolt tömege a „csupasz” tömeg: a proton $938\unit{MeV}$-es tömegének csak 1 %-a jön a három kvark tömegéből, a többi a kvarkokat összetartó mező energiája. Hogy miért éppen három generáció van, és miért ilyenek a tömegek, ma sem tudjuk. A LEP gyorsító 1989-ben a $\mathrm Z^0$ bozon bomlási szélességéből megmutatta, hogy könnyű neutrínóból pontosan három fajta van.</p>
+
+<h3>Színtöltés</h3>
+<p>A $\Delta^{++}$ részecske három $\mathrm u$ kvarkból áll, spinje $\tfrac32$: mindhárom kvark spinje egy irányba áll, és mind ugyanabban a térbeli alapállapotban van. Ez sértené a <a href="L5-modern-02-atomok-molekulak.html">Pauli-elvet</a> – hacsak a kvarkok nem különböznek valami másban. Ez a valami a <strong>színtöltés</strong>: minden kvark háromféle „színű” lehet (piros, zöld, kék; a szónak semmi köze a látható színekhez), az antikvarkok antiszínűek. A színtöltés az erős kölcsönhatás „töltése”, mint az elektromos töltés az elektromágnesességé.</p>
+<ul>
+  <li>A szabadon megfigyelhető részecskék mind <strong>színsemlegesek</strong>: a barion három különböző színű kvarkból áll (piros + zöld + kék = „fehér”), a mezon egy színből és ugyanannak az antiszínéből.</li>
+  <li>A közvetítő <strong>gluonoknak</strong> maguknak is van színtöltésük (szín–antiszín párok, nyolcféle). Ezért a kvarkok közötti erővonalak nem szétterülnek, mint két ponttöltés körül, hanem egy „húrba” tömörülnek: az energia a távolsággal arányosan nő (kb. $1\unit{GeV/fm}$). Ha egy kvarkot ki akarunk húzni, a húr elszakad, és a befektetett energiából új kvark–antikvark pár keletkezik: kvark sosem lép ki szabadon (<strong>bezárás</strong>). A nagy energiájú ütközésben kilökött kvark így hadronok kötegévé (jet) alakul.</li>
+  <li>A színek számát méréssel is ellenőrizni lehet: az $\mathrm e^+\mathrm e^- \to$ hadronok és az $\mathrm e^+\mathrm e^- \to \mu^+\mu^-$ folyamatok aránya $3\sum q_i^2$ (a kvarkok töltései elemi töltésben). Az $\mathrm u$, $\mathrm d$, $\mathrm s$ kvarkokra $3\left(\tfrac49 + \tfrac19 + \tfrac19\right) = 2$ – és a mért érték valóban kb. $2$, nem $\tfrac23$.</li>
+</ul>
+
+<h3>A kölcsönhatások rendszere</h3>
+<p>A standard modellben minden kölcsönhatást közvetítő részecskék cseréje okoz, és mindegyiknek megvan a maga „töltése”:</p>
+<table class="compact">
+  <thead><tr><th>kölcsön&shy;hatás</th><th>kire hat</th><th>közvetítő ($Mc^2$)</th><th>bomlási idő</th></tr></thead>
+  <tbody>
+    <tr><td>erős</td><td>színtöltés: kvarkok, gluonok</td><td>8 gluon ($0$)</td><td>$10^{-24}$–$10^{-22}\unit{s}$</td></tr>
+    <tr><td>elektro&shy;mágneses</td><td>elektromos töltés</td><td>foton ($0$)</td><td>$10^{-20}$–$10^{-16}\unit{s}$</td></tr>
+    <tr><td>gyenge</td><td>minden kvark és lepton</td><td>$\mathrm W^\pm$ ($80{,}4\unit{GeV}$), $\mathrm Z^0$ ($91{,}2\unit{GeV}$)</td><td>$10^{-13}\unit{s}$-tól percekig</td></tr>
+  </tbody>
+</table>
+<p>A neutrínók csak a gyenge kölcsönhatásban vesznek részt, a töltött leptonok a gyengében és az elektromágnesesben, a kvarkok mindháromban. A gyenge kölcsönhatás azért gyenge, mert a közvetítője nehéz: a csatolási erőssége valójában az elektromágnesesével összemérhető, de kis energián a nehéz $\mathrm W$ „kölcsönzése” elnyomja a folyamatot. A folyamat amplitúdóját ez $(E/M_\text{W}c^2)^2$-tel nyomja el, a valószínűségét (a bomlási rátát, a hatáskeresztmetszetet) ennek négyzetével, $(E/M_\text{W}c^2)^4$-nel. Ezért $100\unit{GeV}$ fölött a gyenge és az elektromágneses kölcsönhatás egyformán erős – ez az <strong>elektrogyenge egyesítés</strong>. A rövid hatótávolság a nehéz közvetítő következménye ($R \approx \hbar/(Mc)$, <a href="../L4/L4-modern-04-mag-es-reszecskefizika.html">L4-modern-04</a>). Az elemi részecskék ($\mathrm W$, $\mathrm Z$, kvarkok, töltött leptonok) tömegét a <strong>Higgs-mező</strong> adja (a protonét, mint láttuk, nagyrészt a mezőenergia); a hozzá tartozó Higgs-bozont ($125\unit{GeV}$) 2012-ben találták meg a CERN-ben. A gravitáció nem része a standard modellnek.</p>
+<p>A táblázat utolsó oszlopa gyakorlati eszköz: az élettartamból kiderül, melyik kölcsönhatás bontja a részecskét. Egy erősen bomló részecske élettartama közvetlenül nem mérhető, hanem a tömegeloszlás szélességéből, a <a href="L5-modern-02-atomok-molekulak.html">vonalszélességhez</a> hasonlóan: $\tau = \hbar/\Gamma$. A $\Delta(1232)$ szélessége $\Gamma = 117\unit{MeV}$, így $\tau = 6{,}58\cdot 10^{-22}\unit{MeV\,s}/117\unit{MeV} = 5{,}6\cdot 10^{-24}\unit{s}$ – annyi idő, amíg a fény egy proton átmérőjén áthalad.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Kvarkmodell és megmaradási törvények</h2>
+<h3>A ritkaság</h3>
+<p>Az 1940-es évek végén a ködkamra-felvételeken új, „furcsa” részecskék jelentek meg (kaonok, $\Lambda$, $\Sigma$). Bőségesen keletkeztek, tehát az erős kölcsönhatás hozta létre őket, mégis $10^{-10}\unit{s}$ körüli ideig éltek – $10^{13}$-szor tovább, mint ami egy erős bomlástól várható. A megoldás (Pais, Gell-Mann, Nishijima, 1952–53): létezik egy új megmaradó mennyiség, a <strong>ritkaság</strong>, amelyet az erős kölcsönhatás megőriz, a gyenge nem. A kvarkmodellben ez egyszerűen a ritka ($\mathrm s$) kvarkok száma:</p>
+$$S = -\left(n_\mathrm s - n_{\bar{\mathrm s}}\right).$$
+<p>(A mínuszjel történeti megállapodás.) Például $\mathrm K^+ = \mathrm u\bar{\mathrm s}$: $S = +1$; $\mathrm K^- = \mathrm s\bar{\mathrm u}$: $S = -1$; $\Lambda = \mathrm{uds}$: $S = -1$. Ebből két dolog következik:</p>
+<ul>
+  <li><strong>Társkeltés.</strong> Erős kölcsönhatásban ritka részecske csak párban keletkezik: $\pi^- + \mathrm p \to \mathrm K^0 + \Lambda$ ($S$: $0 \to +1 - 1 = 0$), de a $\pi^- + \mathrm p \to \pi^0 + \Lambda$ tilos.</li>
+  <li><strong>Hosszú élettartam.</strong> A legkönnyebb ritka részecskéknek nincs olyan könnyebb végállapota, amelyben a ritkaság megmaradna. A $\Lambda \to \mathrm p + \pi^-$ bomlás $S$-t eggyel változtatja, ezért csak gyenge kölcsönhatással mehet végbe: $\tau_\Lambda = 2{,}6\cdot 10^{-10}\unit{s}$.</li>
+</ul>
+<p>A ritkaság csak az első példa: ugyanígy megmarad az erős és az elektromágneses kölcsönhatásban minden kvarkfajta (íz) száma külön-külön (bájosság, szépség …). Csak a gyenge kölcsönhatás alakíthat át egy kvarkot egy másik ízűvé (a $\mathrm W$-kibocsátással, mint a béta-bomlásban a $\mathrm d \to \mathrm u$).</p>
+
+<h3>Hadronmultiplettek</h3>
+<p>Ha a hadronokat a ritkaságuk és a bennük lévő $\mathrm u$ és $\mathrm d$ kvarkok számának különbsége szerint rendezzük el, szabályos alakzatok jelennek meg (8. ábra): a nyolc legkönnyebb, $\tfrac12$ spinű barion hatszöget (oktett), a tíz $\tfrac32$ spinű háromszöget (dekuplett) alkot. Murray Gell-Mann 1961-ben ebből a szimmetriából („nyolcas út”, <em>eightfold way</em>) indult ki, és ebből jutott el 1964-ben a kvarkmodellig.</p>
+
+<figure class="fig" id="f-multiplett" data-states='[{"k":1},{"k":2}]'><figcaption>8. ábra. Hadronmultiplettek. Vízszintesen (alsó tengely) az $\mathrm u$ és a $\mathrm d$ kvarkok számának különbségének fele, $I_3$ (ez az ún. izospin harmadik komponense), függőlegesen a ritkaság, $S$. Egy-egy pont egy részecske, mellette a kvarkösszetétele; jobbra az egy sorban lévő részecskék tömege ($\mathrm{MeV}/c^2$). Egy sorban balról jobbra haladva a töltés lépésenként eggyel nő. A dekuplett csúcsán álló $\Omega^-$-t Gell-Mann jósolta meg, mielőtt felfedezték.</figcaption></figure>
+<script>
+Fig.make('#f-multiplett', { x: [-2.8, 3.55], y: [-4.15, 1.85], width: 470,
+  alt: 'A barionoktett, a barion-dekuplett és a mezonoktett a ritkaság és az izospin síkján',
+  params: { k: { choices: ['barionoktett', 'dekuplett', 'mezonok'], value: 0, label: '\\text{multiplett}' } } }, (f, p) => {
+  const sets = [
+    { pts: [[-0.5, 0, '\\mathrm n', 'udd'], [0.5, 0, '\\mathrm p', 'uud'], [-1, -1, '\\Sigma^-', 'dds'], [1, -1, '\\Sigma^+', 'uus'], [-0.5, -2, '\\Xi^-', 'dss'], [0.5, -2, '\\Xi^0', 'uss']],
+      mid: [[0, -1, '\\Sigma^0,\\ \\Lambda', 'uds']], hull: [[-0.5, 0], [0.5, 0], [1, -1], [0.5, -2], [-0.5, -2], [-1, -1]],
+      rows: [[0, '939'], [-1, '1116\\text{–}1193'], [-2, '1318']], ys: [0, -1, -2] },
+    { pts: [[-1.5, 0, '\\Delta^-', 'ddd'], [-0.5, 0, '\\Delta^0', 'udd'], [0.5, 0, '\\Delta^+', 'uud'], [1.5, 0, '\\Delta^{++}', 'uuu'],
+            [-1, -1, '\\Sigma^{*-}', 'dds'], [0, -1, '\\Sigma^{*0}', 'uds'], [1, -1, '\\Sigma^{*+}', 'uus'],
+            [-0.5, -2, '\\Xi^{*-}', 'dss'], [0.5, -2, '\\Xi^{*0}', 'uss'], [0, -3, '\\Omega^-', 'sss']],
+      mid: [], hull: [[-1.5, 0], [1.5, 0], [0, -3]], rows: [[0, '1232'], [-1, '1385'], [-2, '1533'], [-3, '1672']], ys: [0, -1, -2, -3] },
+    { pts: [[-0.5, 1, '\\mathrm K^0', 'd\\bar s'], [0.5, 1, '\\mathrm K^+', 'u\\bar s'], [-1, 0, '\\pi^-', 'd\\bar u'], [1, 0, '\\pi^+', 'u\\bar d'],
+            [-0.5, -1, '\\mathrm K^-', 's\\bar u'], [0.5, -1, '\\bar{\\mathrm K}{}^0', 's\\bar d']],
+      mid: [[0, 0, '\\pi^0,\\ \\eta', '']], hull: [[-0.5, 1], [0.5, 1], [1, 0], [0.5, -1], [-0.5, -1], [-1, 0]],
+      rows: [[1, '496'], [0, '138\\text{–}548'], [-1, '496']], ys: [1, 0, -1] } ];
+  const D = sets[p.k];
+  // I3-tengely a multiplett alatt
+  const yI = Math.min(...D.ys) - 0.75, xs = p.k === 1 ? [-1.5, -1, -0.5, 0, 0.5, 1, 1.5] : [-1, -0.5, 0, 0.5, 1];
+  const frac = x => x === 0 ? '0' : (x < 0 ? '-' : '') + (Number.isInteger(x) ? Math.abs(x) : '\\tfrac{' + Math.abs(2 * x) + '}{2}');
+  f.arrow([-1.85, yI], [1.95, yI], { color: 'muted', width: 1.2 });
+  f.text([1.95, yI], 'I_3', { anchor: 'e', size: 15 });
+  xs.forEach(x => { f.line([x, yI - 0.05], [x, yI + 0.05], { color: 'muted' }); f.text([x, yI - 0.08], frac(x), { anchor: 's', size: 13 }); });
+  f.arrow([-2.3, -3.45], [-2.3, 1.6], { color: 'muted', width: 1.2 });
+  f.text([-2.3, 1.6], 'S', { anchor: 'e', size: 15 });
+  D.ys.forEach(y => { f.line([-2.35, y], [-2.25, y], { color: 'muted' }); f.text([-2.39, y], Fig.hu(y, 0), { anchor: 'w', size: 13 }); });
+  f.polygon(D.hull, { color: 'muted', fill: 'blue', fillOpacity: 0.06, width: 1.2 });
+  D.pts.forEach(([x, y, l, q]) => {
+    f.point([x, y], { r: 5, color: 'blue' });
+    f.text([x, y + 0.13], l, { anchor: 'n', size: 15 });
+    // a sor szélső pontjain (a sokszög határán) a kvarkösszetétel kifelé kerül, hogy ne takarja az élt
+    const row = D.pts.filter(r => r[1] === y).map(r => r[0]);
+    const qt = '\\mathrm{' + q + '}';
+    if (x !== 0 && x === Math.min(...row)) f.text([x - 0.1, y], qt, { anchor: 'w', size: 13, color: 'muted' });
+    else if (x !== 0 && x === Math.max(...row)) f.text([x + 0.1, y], qt, { anchor: 'e', size: 13, color: 'muted' });
+    else f.text([x, y - 0.14], qt, { anchor: 's', size: 13, color: 'muted', bg: true });
+  });
+  D.mid.forEach(([x, y, l, q]) => {
+    f.point([x, y], { r: 5, color: 'blue' }); f.circle([x, y], 9, { px: true, color: 'blue' });
+    f.text([x, y + 0.16], l, { anchor: 'n', size: 15, bg: true });
+    if (q) f.text([x, y - 0.17], '\\mathrm{' + q + '}', { anchor: 's', size: 13, color: 'muted' });
+  });
+  D.rows.forEach(([y, m]) => f.text([2.05, y], m, { anchor: 'e', size: 13, color: 'purple' }));
+});
+</script>
+
+<div class="box example" data-title="Az Ω⁻ megjóslása">
+<p>A dekuplett ismert sorainak tömege 1962-ben $1232$, $1385$ és $1533\unit{MeV}/c^2$ volt. Mekkora tömegű a csúcson álló részecske, és miért él hosszan?</p>
+<p><strong>Megoldás.</strong> Minden sorban eggyel több $\mathrm s$ kvark van, mint a fölötte lévőben. Ha az $\mathrm s$ kvark nagyjából ugyanannyival nehezebb a $\mathrm u$-nál és a $\mathrm d$-nél, a sorok egyenlő közűek: a különbségek $153$ és $148\unit{MeV}$, átlagosan kb. $150\unit{MeV}$. A negyedik sor tehát $1533 + 150 \approx 1680\unit{MeV}/c^2$-nél van, összetétele $\mathrm{sss}$, töltése $3\cdot(-\tfrac13e) = -e$, ritkasága $-3$. A brookhaveni buborékkamrában 1964-ben megtalált $\Omega^-$ tömege $1672\unit{MeV}/c^2$. Erős kölcsönhatással nem bomolhat el: ehhez $S = -3$-as, könnyebb hadronokból álló végállapot kellene, de a legkönnyebb ilyen ($\Xi + \bar{\mathrm K}$) nehezebb nála. Ezért csak gyenge bomlással, ritkaságát egyenként változtatva bomlik ($\tau = 0{,}8\cdot 10^{-10}\unit{s}$), és ezért látszott hosszú nyomként a felvételen.</p>
+</div>
+
+<h3>Melyik kölcsönhatás mit őriz meg?</h3>
+<table class="compact">
+  <thead><tr><th>mennyiség</th><th>erős</th><th>elektro&shy;mágneses</th><th>gyenge</th></tr></thead>
+  <tbody>
+    <tr><td>energia, lendület, perdület</td><td>✓</td><td>✓</td><td>✓</td></tr>
+    <tr><td>elektromos töltés $Q$</td><td>✓</td><td>✓</td><td>✓</td></tr>
+    <tr><td>barionszám $B$</td><td>✓</td><td>✓</td><td>✓</td></tr>
+    <tr><td>leptonszámok $L_\text{e}$, $L_\mu$, $L_\tau$</td><td>✓</td><td>✓</td><td>✓</td></tr>
+    <tr><td>ritkaság $S$ (és minden kvarkíz)</td><td>✓</td><td>✓</td><td>✗</td></tr>
+    <tr><td>tükrözési szimmetria (paritás)</td><td>✓</td><td>✓</td><td>✗</td></tr>
+  </tbody>
+</table>
+<p>(A gyenge kölcsönhatásban a ritkaság $0$-val vagy $\pm1$-gyel változhat. A gyenge kölcsönhatás a tükörképét sem tiszteli: a neutrínó mindig balcsavarú, azaz a spinje a mozgásirányával mindig ellentétes – a tükörképe, a jobbcsavarú neutrínó nem létezik. Kitekintés: a leptonszámok családonkénti megmaradását a neutrínóoszcilláció – a neutrínók menet közbeni átalakulása egymásba – parányi mértékben megsérti.)</p>
+<div class="box method" data-title="Egy folyamat elemzése">
+<ol>
+  <li>Írd fel minden részecske kvarkösszetételét (vagy azt, hogy lepton), töltését, $B$, $L$ és $S$ értékét.</li>
+  <li>Ellenőrizd a töltés, a barionszám és a családonkénti leptonszám megmaradását. Ha bármelyik sérül, a folyamat tilos.</li>
+  <li>Ellenőrizd az energiát: bomlásnál $M \gt \sum m_i$, ütközésnél a küszöbenergiát (<a href="../L4/L4-modern-02-relativisztikus-dinamika.html">L4-modern-02</a>).</li>
+  <li>Döntsd el a kölcsönhatást: ha neutrínó van benne vagy változik a ritkaság (íz), csak gyenge lehet; ha foton van benne (és az íz nem változik), elektromágneses; ha csak hadronok vannak, és minden íz megmarad, erős. Egy folyamat mindig a legerősebb megengedett kölcsönhatással megy végbe.</li>
+  <li>Ellenőrizd a nagyságrendet az élettartammal: $10^{-23}\unit{s}$ – erős, $10^{-20}$–$10^{-16}\unit{s}$ – elektromágneses, $10^{-13}\unit{s}$ fölött – gyenge.</li>
+</ol>
+</div>
+<p>Példák: $\Sigma^0 \to \Lambda + \gamma$ ($\tau = 7\cdot 10^{-20}\unit{s}$) elektromágneses; $\pi^0 \to \gamma\gamma$ ($8{,}5\cdot 10^{-17}\unit{s}$) elektromágneses; $\pi^+ \to \mu^+ + \nu_\mu$ ($2{,}6\cdot 10^{-8}\unit{s}$) gyenge, mert neutrínó keletkezik; $\mathrm K^+ \to \pi^+ + \pi^0$ gyenge, mert $\Delta S = -1$; $\Delta^{++} \to \mathrm p + \pi^+$ erős.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Részecskedetektorok</h2>
+<h3>Ionizáció: az ionizációs kamra</h3>
+<p>A gyors töltött részecske útja mentén elektronokat lök ki az atomokból: ionpárokat hagy maga után. Egy ionpár keltéséhez gázban átlagosan $W \approx 30$–$35\unit{eV}$ energia kell (levegőben $34\unit{eV}$, a kötési energiánál több, mert az energia egy része gerjesztésre megy el). A részecske egységnyi úton elvesztett energiája a sebessége négyzetével fordítva, a töltése négyzetével egyenesen arányos: a lassuló részecske egyre többet veszít, ezért a pályája végén a legsűrűbb az ionizáció (Bragg-csúcs; erre épül a daganatok protonterápiája). Az alfa-részecske hatótávolsága levegőben néhány centiméter, a sokkal gyorsabb, egyszeres töltésű elektroné méterekben mérhető.</p>
+<p>Az <strong>ionizációs kamra</strong> gázzal töltött kondenzátor: a feszültség az ionokat és az elektronokat a fegyverzetekre gyűjti, mielőtt újraegyesülnének. Egy $E$ energiájú, a kamrában elnyelődő részecske $E/W$ ionpárt kelt; az összegyűjtött töltés $eE/W$, ez a kamra $C$ kapacitásán $eE/(WC)$ feszültségimpulzust ad (<a href="#f6">6. gyakorló feladat</a>). Ha a feszültséget növeljük, a felgyorsult elektronok maguk is ionizálnak: a jel felerősödik (arányos számláló), még nagyobb feszültségnél minden részecske ugyanakkora, telített kisülést indít (Geiger–Müller-cső – nem méri az energiát, de egyszerűen számlál). Félvezetőben egy elektron–lyuk pár csak $3{,}6\unit{eV}$ (szilícium): tízszer annyi töltéshordozó keletkezik, ezért a félvezető detektorok energiafelbontása sokkal jobb.</p>
+
+<h3>Ködkamra és buborékkamra</h3>
+<p>A nyomot láthatóvá is lehet tenni egy metastabil anyagban, amelyben az ionok gócként szolgálnak. A <strong>túltelített gőz</strong> nyomása nagyobb a hőmérsékletéhez tartozó telített gőznyomásnál (<a href="../L3/L3-hotan-03-gozok-fazisok.html">L3-hotan-03</a>), mégsem csapódik le; a <strong>túlhevített folyadék</strong> a forráspontja fölött van, mégsem forr. Mindkét állapot azért maradhat fenn egy ideig, mert egy kis csepp vagy buborék a felületi feszültség miatt csak egy kritikus méret fölött nő tovább (részletesen: <a href="L5-hotan-01-fazisatalakulasok.html">L5-hotan-01</a>). Az ion töltése a cseppképződést segíti, így a részecske útja mentén megindul a fázisátalakulás.</p>
+<ul>
+  <li>A <strong>ködkamrában</strong> (Wilson, 1911) hirtelen tágítással lehűtött, túltelített gőzben az ionokon apró cseppek csapódnak ki: ködcsík jelzi a pályát.</li>
+  <li>A <strong>buborékkamrában</strong> (Glaser, 1952) a folyadékot – gyakran folyékony hidrogént, kb. $27\unit{K}$-en – hirtelen nyomáscsökkentéssel túlhevítik, és az ionok mentén gőzbuborékok nőnek. A folyadék sűrűbb a gőznél, ezért több ütközés történik benne, és a hidrogén protonjai egyben céltárgyak is. A kamrát erős mágneses mezőbe teszik, és a felvételekből a pályák görbületét mérik (9. ábra).</li>
+</ul>
+
+<figure class="fig" id="f-buborek" data-states='[{"B":0}]'><figcaption>9. ábra. Egy klasszikus buborékkamra-esemény vázlata: $\pi^- + \mathrm p \to \mathrm K^0 + \Lambda$ (társkeltés), majd $\mathrm K^0 \to \pi^+ + \pi^-$ és $\Lambda \to \mathrm p + \pi^-$. A mágneses mező a rajz síkjába mutat (×). A semleges részecskék (szaggatott) nem hagynak nyomot: a felvételen a beérkező $\pi^-$ nyoma után egy nyom nélküli rés következik, majd a két „V” alakú bomlás. A rajzolt lendületekből a két V invariáns tömege $496$, illetve $1116\unit{MeV}/c^2$: a $\mathrm K^0$-é és a $\Lambda$-é. A pozitív részecskék balra, a negatívak jobbra kanyarodnak, és a görbületi sugár a lendülettel arányos. A csúszkával a mező változtatható.</figcaption></figure>
+<script>
+Fig.make('#f-buborek', { x: [-0.06, 1.3], y: [-0.48, 0.48], width: 560,
+  alt: 'Buborékkamra-felvétel vázlata: a semleges kaon és a lambda bomlása két V alakú nyompárt ad',
+  params: { B: { min: 0, max: 2, step: 0.25, value: 1.5, label: 'B', unit: 'T', format: v => Fig.huText(v, 2) } } }, (f, p) => {
+  const V = Fig.V, B = p.B;
+  f.rect([0, -0.45], 1.25, 0.9, { color: 'muted', fill: 'blue', fillOpacity: 0.04 });
+  f.fieldGrid(0.1, 1.2, -0.38, 0.38, 0.16, 'cross', { r: f.u(5), opacity: 0.35, color: 'muted' });
+  // töltött pálya: q = ±1, p GeV/c, irány fokban, ívhossz m
+  const track = (start, deg, pGeV, q, len) => {
+    const pts = [];
+    const n = 80;
+    let pos = start.slice(), th = deg * Math.PI / 180;
+    const k = B > 0 ? q * 0.3 * B / pGeV : 0;   // görbület 1/m, pozitív: balra kanyarodik
+    for (let i = 0; i <= n; i++) {
+      pts.push(pos.slice());
+      const ds = len / n;
+      pos = [pos[0] + Math.cos(th) * ds, pos[1] + Math.sin(th) * ds];
+      th += k * ds;
+    }
+    return pts;
+  };
+  // a felirat a nyom mentén, a bomlási ponthoz közel (fr: az ívhossz hányada), a nyom mellé
+  const draw = (pts, col, lab, at, fr) => {
+    f.clip({ rect: [[0, -0.45], 1.25, 0.9] }, () => f.polyline(pts, { color: col, width: 2 }));
+    f.text(pts[Math.round(fr * (pts.length - 1))], lab, { anchor: at, size: 14, offset: 6 });
+  };
+  const P = [0.34, 0.02];
+  const beam = track([0, 0], 0, 1.5, -1, 0.32);
+  const shift = V.sub(P, beam[beam.length - 1]);
+  const beam2 = beam.map(q => V.add(q, shift));
+  f.clip({ rect: [[0, -0.45], 1.25, 0.9] }, () => f.polyline(beam2, { color: 'red', width: 2 }));
+  f.text([0.02, beam2[0][1] + 0.01], '\\pi^-', { anchor: 'ne', size: 14, bg: true });
+  const K = V.add(P, V.polar(0.36, 28)), L = V.add(P, V.polar(0.42, -22));
+  f.line(P, K, { color: 'muted', dash: '5 4', width: 1.2 });
+  f.line(P, L, { color: 'muted', dash: '5 4', width: 1.2 });
+  f.text(V.add(V.lerp(P, K, 0.5), [-0.03, 0.06]), '\\mathrm K^0', { size: 14, bg: true });
+  f.text(V.add(V.lerp(P, L, 0.5), [-0.02, -0.06]), '\\Lambda', { size: 14, bg: true });
+  draw(track(K, 55, 0.45, 1, 0.62), 'blue', '\\pi^+', 'w', 0.3);
+  draw(track(K, -10, 0.32, -1, 0.62), 'red', '\\pi^-', 'n', 0.3);
+  draw(track(L, -16, 0.9, 1, 0.62), 'blue', '\\mathrm p', 's', 0.4);
+  draw(track(L, -64, 0.14, -1, 0.3), 'red', '\\pi^-', 'w', 0.45);
+  [P, K, L].forEach(q => f.point(q, { r: 3 }));
+});
+</script>
+
+<h3>Kaloriméter</h3>
+<p>A kaloriméter a részecske teljes energiáját méri úgy, hogy elnyeli. Egy nagy energiájú elektron vagy foton sűrű anyagban (ólom, ólomüveg) <strong>záport</strong> kelt: az elektron fékezési sugárzásban fotont bocsát ki, a foton elektron–pozitron párt kelt, és így tovább. Egy egyszerű modellben egy jellemző hosszon, az ún. <em>sugárzási hosszon</em> ($X_0$; ólomban $0{,}56\unit{cm}$) a részecskék száma megkétszereződik, az energiájuk feleződik. A sokszorozódás akkor áll le, amikor a részecskék energiája egy kritikus érték ($E_\text{kr}$; ólomban kb. $7\unit{MeV}$) alá esik, és ezután már az ionizáció dominál. A zápor maximuma tehát</p>
+$$t_\text{max} \approx \frac{\ln(E/E_\text{kr})}{\ln 2}\,X_0$$
+<p>mélységben van, és ott kb. $E/E_\text{kr}$ részecske van. Egy $50\unit{GeV}$-es elektronra $t_\text{max} = \ln(7100)/\ln 2\cdot X_0 = 12{,}8X_0 \approx 7\unit{cm}$ ólom: a mélység csak logaritmikusan nő az energiával, ezért a kaloriméter kompakt. A jel a részecskék számával arányos. Egymástól független események $N$ számának ingadozása $\sqrt N$ (számlálási vagy Poisson-statisztika, <a href="L5-meres-01-bizonytalansag-elemzes.html">L5-meres-01</a>), így a jel relatív ingadozása $1/\sqrt{N} \sim 1/\sqrt E$: a kaloriméter <em>nagy</em> energián pontosabb. A hadronok (protonok, pionok, neutronok) nagyobb, ún. hadronkaloriméterben, magreakciókkal keltenek záport; a müonok pedig mindenen áthatolnak, mert nehezek (alig sugároznak: a fékezési sugárzás a tömeg négyzetével fordítva arányos, ezért a müoné kb. $40\,000$-szer gyengébb, mint az elektroné) és nem vesznek részt az erős kölcsönhatásban.</p>
+
+<figure class="fig" id="f-detektor"><figcaption>10. ábra. Egy modern ütköztető detektor negyedének keresztmetszete (vázlat). Belül, mágneses mezőben a nyomkövető méri a töltött részecskék görbült pályáját; kívül az elektromágneses (EM) kaloriméter elnyeli az elektronokat és a fotonokat, a hadronkaloriméter a hadronokat; a legkülső müonkamrákig csak a müon jut el. A neutrínó (pontozott) nyomtalanul távozik: csak a hiányzó lendületből lehet rá következtetni (<a href="#f10">10. gyakorló feladat</a>).</figcaption></figure>
+<script>
+Fig.make('#f-detektor', { x: [-2.35, 4.0], y: [-0.25, 3.75], width: 560,
+  alt: 'Részecskedetektor rétegei: nyomkövető, elektromágneses és hadronkaloriméter, müonkamrák, és a különféle részecskék nyomai' }, f => {
+  const V = Fig.V;
+  const ring = (r0, r1, col, op) => {
+    const pts = [];
+    for (let a = 0; a <= 90; a += 2) pts.push(V.polar(r1, a));
+    for (let a = 90; a >= 0; a -= 2) pts.push(V.polar(r0, a));
+    f.polygon(pts, { color: 'muted', width: 1, fill: col, fillOpacity: op });
+  };
+  ring(0.08, 1.0, 'blue', 0.05); ring(1.0, 1.6, 'green', 0.22); ring(1.6, 2.5, 'orange', 0.22); ring(2.8, 3.25, 'purple', 0.2);
+  [[0.54, '\\text{nyomkövető}'], [1.3, '\\text{EM-kaloriméter}'], [2.05, '\\text{hadronkaloriméter}'], [3.02, '\\text{müonkamrák}']]
+    .forEach(([r, t]) => f.text([-0.06, r], t, { anchor: 'w', size: 13 }));
+  const R = 1.0;
+  const curved = (deg, k, rEnd, col, dash) => {
+    const pts = []; let pos = [0, 0], th = deg * Math.PI / 180;
+    for (let i = 0; i < 400 && V.len(pos) < rEnd; i++) {
+      pts.push(pos.slice());
+      const ds = 0.01; pos = [pos[0] + Math.cos(th) * ds, pos[1] + Math.sin(th) * ds];
+      if (V.len(pos) < R) th += k * ds;
+    }
+    pts.push(pos.slice());
+    f.polyline(pts, { color: col, width: 2, dash });
+    return pos;
+  };
+  const shower = (c, dir, n, len, col) => {
+    for (let i = -n; i <= n; i++) f.line(c, V.add(c, V.polar(len * (1 - 0.15 * Math.abs(i)), dir + 9 * i)), { color: col, width: 1.2 });
+  };
+  const lab = (pos, t) => f.text(pos, t, { anchor: 'c', size: 14 });
+  const dirOf = p => V.angle(p);
+  let e;
+  // a feliratok ott állnak, ahol a részecske elnyelődik (a zápor vége mögött, ugyanabban a rétegben)
+  e = curved(82, 0, 1.03, 'orange', '5 4'); shower(e, 82, 2, 0.17, 'orange'); lab(V.polar(1.43, 82), '\\gamma');
+  e = curved(66, -0.15, 1.03, 'red'); shower(e, dirOf(e), 2, 0.17, 'red'); lab(V.polar(1.43, dirOf(e)), '\\mathrm e^-');
+  e = curved(46, 0.15, 1.63, 'blue'); shower(e, dirOf(e), 2, 0.38, 'blue'); lab(V.polar(2.25, dirOf(e)), '\\pi^+');
+  e = curved(32, 0, 1.63, 'teal', '2 3'); shower(e, 32, 2, 0.38, 'teal'); lab(V.polar(2.25, 32), '\\mathrm n');
+  e = curved(22, -0.15, 3.45, 'purple'); lab(V.polar(3.67, dirOf(e)), '\\mu^-');
+  e = curved(4, 0, 3.5, 'muted', '1 4'); lab(V.polar(3.72, 4), '\\nu');
+  f.point([0, 0], { r: 3.5 });
+});
+</script>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Részecskenyomok kiértékelése</h2>
+<h3>Lendület a görbületből</h3>
+<p>Homogén mágneses mezőben a töltött részecske körpályán mozog (<a href="../L4/L4-elek-05-reszecskek-em-mezoben.html">L4-elek-05</a>), és – az <a href="../L4/L4-modern-02-relativisztikus-dinamika.html">L4-modern-02</a> szerint relativisztikusan is – a sugár a lendülettel arányos: $r = p/(\abs qB)$. Elemi töltésre a gyakorlati alak</p>
+$$p\,[\mathrm{GeV}/c] = 0{,}2998\cdot B\,[\mathrm T]\cdot r\,[\mathrm m].$$
+<p>Ha a pálya nem merőleges a mezőre, a sugárból csak a mezőre merőleges összetevő, $p_\perp$ jön ki; a párhuzamos összetevőt a nyom térbeli dőléséből (két kamerával, sztereófelvételből) kapjuk. A görbület iránya a töltés előjelét adja.</p>
+<p>Nagy lendületnél a nyom szinte egyenes, és a sugarat a <strong>nyílmagasságból</strong> mérik: ha egy $\ell$ hosszú húr közepén a körív $s$ távolságra tér el a húrtól, akkor $r^2 = (r - s)^2 + (\ell/2)^2$, és $s \ll r$ esetén</p>
+$$r \approx \frac{\ell^2}{8s} .$$
+<p>Például egy $10\unit{GeV}/c$-s részecske $B = 2\unit{T}$-ban $r = 10/(0{,}3\cdot 2)\unit{m} = 16{,}7\unit{m}$ sugarú pályán halad, egy $\ell = 1\unit{m}$-es szakaszon a nyílmagasság $s = 1/(8\cdot 16{,}7)\unit{m} = 7{,}5\unit{mm}$. Ha a nyomot $0{,}1\unit{mm}$ pontossággal mérjük, a lendület relatív hibája $0{,}1/7{,}5 = 1{,}3\,\%$; tízszer nagyobb lendületnél tízszer kisebb a nyílmagasság, így a hiba is tízszeres. A nyomkövető tehát – a kaloriméterrel ellentétben – kis lendületnél pontos.</p>
+<div class="box warn">
+<p><strong>Gyakori hiba:</strong> a sugárból sebességet számolni a newtoni $r = mv/(qB)$ alakkal. A képlet $p = \gamma mv$-vel érvényes; ultrarelativisztikus részecskénél $v \approx c$, és a sugár csak a lendületről (energiáról) árul el valamit. A tömeghez egy második mérés kell.</p>
+</div>
+
+<h3>Részecskeazonosítás és invariáns tömeg</h3>
+<p>Ha a lendület mellett a sebességet is megmérjük, a tömeg $mc^2 = pc\sqrt{1/\beta^2 - 1}$. A sebességet adhatja a repülési idő (két detektor közötti időkülönbség; <a href="#f8">8. gyakorló feladat</a>), az ionizáció sűrűsége (azonos lendületnél a nehezebb részecske lassabb, ezért sűrűbben ionizál: a buborékkamrában „vastagabb” a nyoma), vagy a Cserenkov-sugárzás. Ez utóbbi akkor keletkezik, ha a töltött részecske egy átlátszó közegben gyorsabban halad, mint a fény ugyanott ($c/n$): a hangsebességnél gyorsabb test Mach-kúpjához (<a href="../L3/L3-rezg-02-hullamok-doppler.html">L3-rezg-02</a>) hasonlóan kúp alakú fényfront jön létre. A fény a részecske mozgásirányával $\theta$ szöget bezárva terjed, $\cos\theta = 1/(n\beta)$, így a szögből $\beta$ adódik.</p>
+<p>Egy semleges részecske, amelyik maga nem hagy nyomot, a bomlástermékeiből azonosítható. Ha egy „V” két ágában mért lendület $\vec p_1$ és $\vec p_2$, a részecskék feltételezett tömege $m_1$ és $m_2$, akkor a bomló részecske tömege a <a href="../L4/L4-modern-02-relativisztikus-dinamika.html">négyesimpulzus invariánsa</a>:</p>
+$$\begin{aligned} (Mc^2)^2 = {}&amp;(m_1c^2)^2 + (m_2c^2)^2\\ &amp;+ 2\left(E_1E_2 - p_1p_2c^2\cos\theta\right), \end{aligned}$$
+<p>ahol $\theta$ a két nyom szöge a bomlási pontban és $E_i = \sqrt{(p_ic)^2 + (m_ic^2)^2}$. A $\Lambda \to \mathrm p + \pi^-$ és a $\mathrm K^0 \to \pi^+ + \pi^-$ más-más tömeget ad, ezért a két V szétválasztható (<a href="#f11">11. gyakorló feladat</a>). A bomlási pont távolsága a keletkezés helyétől, $\ell$, az élettartamot is megadja: a laborban eltelt idő $\ell/v$, a saját idő ennek $\gamma$-ad része, és $\gamma v = p/M$, így $\tau = \ell M/p$.</p>
+<div class="box method" data-title="Egy nyomkép kiértékelése">
+<ol>
+  <li>Keresd meg a csúcspontokat (keletkezés, bomlás) és a nyom nélküli réseket (semleges részecskék).</li>
+  <li>A kanyarodás irányából a töltés előjele, a görbületi sugárból (nyílmagasságból) a lendület: $p = 0{,}3Br$ ($\mathrm{GeV}/c$, T, m).</li>
+  <li>Minden csúcsban ellenőrizd a töltés és a lendület megmaradását; a semleges részecske lendülete a termékei lendületének vektorösszege.</li>
+  <li>Tömeghipotézis: a lendület és egy második mérés (repülési idő, ionizáció) vagy az invariáns tömeg alapján azonosítsd a részecskéket.</li>
+  <li>A bomlási hosszból és a lendületből a saját élettartam: $\tau = \ell M/p$.</li>
+</ol>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section>
+<h2>Összefoglalás</h2>
+<ul>
+  <li><strong>Cseppmodell:</strong> $E_\text{köt} = a_\text{V}A - a_\text{S}A^{2/3} - a_\text{C}Z^2/A^{1/3} - a_\text{A}(N - Z)^2/A + \delta$ ($15{,}8$; $17{,}8$; $0{,}711$; $23{,}7$; $\pm 11{,}2/\sqrt A$ MeV). A Coulomb-tag a töltött gömbből ($a_\text{C} = \tfrac35e^2/(4\pi\varepsilon_0r_0)$), az aszimmetriatag a Pauli-elvből jön. Az $E_\text{köt}/A$ maximuma $A \approx 60$-nál van.</li>
+  <li><strong>Stabilitási völgy:</strong> az izobárok tömege $Z$-ben parabola; minimuma $Z^* = A/(2 + 0{,}015A^{2/3})$. Páros $A$-nál két parabola (páros–páros lent). Mágikus számok: $2, 8, 20, 28, 50, 82, 126$.</li>
+  <li><strong>Hasadás:</strong> $Q \approx 200\unit{MeV}$ a Coulomb-energiából. A gömb stabil, ha $x = E_\text{C0}/(2E_\text{S0}) \lt 1$, azaz $Z^2/A \lt 2a_\text{S}/a_\text{C} \approx 50$; a hasadási gát (aktinidákban $5$–$6\unit{MeV}$) $x \to 1$ felé eltűnik. Spontán hasadás: alagutazás a gáton.</li>
+  <li><strong>Alfa-bomlás:</strong> $T_{1/2} = (\ln 2/f_0)\,\e^{2\mathcal G}$, $f_0 \approx v_\text{be}/(2R) \sim 10^{21}\unit{s^{-1}}$, $2\mathcal G \approx 2\pi\cdot 2Z_\text{l}e^2/(4\pi\varepsilon_0\hbar v) - (4/\hbar)\sqrt{2m_\alpha\cdot 2Z_\text{l}e^2R/(4\pi\varepsilon_0)}$. Geiger–Nuttall: $\lg T_{1/2} \approx 1{,}72\,Z_\text{l}/\sqrt{Q/\mathrm{MeV}} + C$.</li>
+  <li><strong>Standard modell:</strong> három generáció (kvarkpár + lepton + neutrínó); színtöltés (3 szín, színsemleges hadronok, bezárás); erős (8 gluon), elektromágneses (foton), gyenge ($\mathrm W^\pm$, $\mathrm Z^0$) kölcsönhatás, Higgs-bozon.</li>
+  <li><strong>Megmaradás:</strong> $E$, $\vec p$, perdület, $Q$, $B$, $L_\text{e}$, $L_\mu$, $L_\tau$ mindig; a ritkaság $S = -(n_\mathrm s - n_{\bar{\mathrm s}})$ és minden kvarkíz csak az erős és az elektromágneses kölcsönhatásban. Élettartamok: erős $10^{-23}\unit{s}$, EM $10^{-20}$–$10^{-16}\unit{s}$, gyenge $\gtrsim 10^{-13}\unit{s}$; $\tau = \hbar/\Gamma$.</li>
+  <li><strong>Detektorok:</strong> ionizációs kamra ($E/W$ ionpár), köd- és buborékkamra (metastabil közeg), kaloriméter ($t_\text{max} \sim \ln(E/E_\text{kr})$, $\sigma_E/E \sim 1/\sqrt E$), nyomkövető ($p = 0{,}3Br$, $r = \ell^2/(8s)$). Tömeg: $p$ és $v$ együtt, vagy invariáns tömeg; élettartam $\tau = \ell M/p$.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section class="exercises">
+<h2>Gyakorló feladatok</h2>
+
+<div class="exercise" data-key="1" data-difficulty="2" data-title="Tükörmagok és a mag sugara">
+  <p>A ${}^{15}\mathrm N$ (7 proton, 8 neutron) és a ${}^{15}\mathrm O$ (8 proton, 7 neutron) <em>tükörmagok</em>: az egyikben annyi proton van, ahány neutron a másikban. Mivel a magerő a protonokra és a neutronokra ugyanaz, a kötési energiájuk csak a Coulomb-energiában különbözik. A mért kötési energiák: $E_\text{köt}({}^{15}\mathrm N) = 115{,}49\unit{MeV}$ és $E_\text{köt}({}^{15}\mathrm O) = 111{,}96\unit{MeV}$. a) Mekkora a két mag Coulomb-energiájának különbsége? b) A magokat egyenletesen töltött, $R$ sugarú gömbnek tekintve, a $Z(Z - 1)$-es alakkal, mekkora $R$? c) Mekkora az $r_0 = R/A^{1/3}$?</p>
+  <div class="check" data-answer="3.53" data-tol="1%" data-unit="\mathrm{MeV}" data-label="a)\ \Delta E_\text{C} ="></div>
+  <div class="check" data-answer="3.43" data-tol="2%" data-unit="\mathrm{fm}" data-label="b)\ R ="></div>
+  <div class="check" data-answer="1.39" data-tol="2%" data-unit="\mathrm{fm}" data-label="c)\ r_0 ="></div>
+  <details class="hint"><p>$E_\text{C} = \tfrac35\,Z(Z - 1)\,e^2/(4\pi\varepsilon_0R)$, és $e^2/(4\pi\varepsilon_0) = 1{,}44\unit{MeV\cdot fm}$.</p></details>
+  <details class="solution">
+  <p>a) $\Delta E_\text{C} = 115{,}49 - 111{,}96 = 3{,}53\unit{MeV}$: ennyivel kevésbé kötött az oxigén a nagyobb Coulomb-taszítás miatt.</p>
+  <p>b) A különbség $\tfrac35\,(8\cdot 7 - 7\cdot 6)\,e^2/(4\pi\varepsilon_0R) = \tfrac35\cdot 14\cdot 1{,}44\unit{MeV\cdot fm}/R$, így</p>
+  $$R = \frac{0{,}6\cdot 14\cdot 1{,}44}{3{,}53}\unit{fm} = 3{,}43\unit{fm}.$$
+  <p>c) $15^{1/3} = 2{,}466$, így $r_0 = 1{,}39\unit{fm}$. Ez valamivel nagyobb az elektronszórásból kapott $1{,}2\unit{fm}$-nél: a könnyű magok széle elmosódott, és a különbséget adó „utolsó” proton a mag szélén van. <strong>Miért jó ez a módszer?</strong> A tükörmagokban minden más tag – térfogati, felületi, aszimmetria, párkölcsönhatás – azonos, ezért a különbség tisztán a Coulomb-energiát méri; a Weizsäcker-formula együtthatóit nem kell ismerni.</p></details>
+</div>
+
+<div class="exercise" data-key="2" data-difficulty="2" data-title="Megengedett vagy tiltott?">
+  <p>a) Az alábbi ütközések közül melyik mehet végbe erős kölcsönhatással (elegendő energia esetén)?</p>
+  <ul class="mc">
+    <li data-why="A ritkaság $0$-ról $(-1) + (-1) = -2$-re változna.">$\pi^- + \mathrm p \to \mathrm K^- + \Sigma^+$</li>
+    <li data-correct>$\pi^- + \mathrm p \to \mathrm K^+ + \Sigma^-$</li>
+    <li data-why="A ritkaság $0$-ról $-1$-re változna (egyetlen ritka részecske keletkezik).">$\mathrm p + \mathrm p \to \mathrm p + \Sigma^+$</li>
+    <li data-why="A barionszám $1$-ről $2$-re változna.">$\pi^- + \mathrm p \to \Lambda + \mathrm n$</li>
+  </ul>
+  <p>Melyik kölcsönhatás okozza b) a $\Sigma^+ \to \mathrm p + \pi^0$ bomlást ($\tau = 8\cdot 10^{-11}\unit{s}$), c) a $\Sigma^0 \to \Lambda + \gamma$ bomlást?</p>
+  <div class="check" data-type="text" data-answer="gyenge|gyenge kölcsönhatás|a gyenge" data-label="b)"></div>
+  <div class="check" data-type="text" data-answer="elektromágneses|elektromágneses kölcsönhatás|az elektromágneses|em" data-label="c)"></div>
+  <details class="hint"><p>Kvarkösszetételek: $\mathrm K^+ = \mathrm u\bar{\mathrm s}$, $\mathrm K^- = \mathrm s\bar{\mathrm u}$, $\Sigma^+ = \mathrm{uus}$, $\Sigma^0 = \mathrm{uds}$, $\Sigma^- = \mathrm{dds}$, $\Lambda = \mathrm{uds}$. Nézd a töltést, a barionszámot és a ritkaságot.</p></details>
+  <details class="solution">
+  <p>a) A $\pi^- + \mathrm p \to \mathrm K^+ + \Sigma^-$ folyamatban a töltés $-1 + 1 = +1 - 1$, a barionszám $1 = 1$, a ritkaság $0 = (+1) + (-1)$: minden megmarad, ez társkeltés. A többi rendre a ritkaságot ($-2$), ismét a ritkaságot ($-1$), illetve a barionszámot sérti.</p>
+  <p>b) A $\Sigma^+$ ritkasága $-1$, a termékeké $0$: a ritkaság változik, ezért csak <strong>gyenge</strong> kölcsönhatás lehet – ezt mutatja a $10^{-10}\unit{s}$ körüli élettartam is.</p>
+  <p>c) A $\Sigma^0$ és a $\Lambda$ kvarkösszetétele ugyanaz ($\mathrm{uds}$), csak a spinek elrendezése más; a ritkaság nem változik, és foton keletkezik: <strong>elektromágneses</strong> bomlás ($\tau = 7\cdot 10^{-20}\unit{s}$). Erős bomlásra nincs lehetőség, mert a $\Sigma^0$ csak $77\unit{MeV}$-vel nehezebb a $\Lambda$-nál, és a legkönnyebb hadron, a pion is $135\unit{MeV}$-es.</p></details>
+</div>
+
+<div class="exercise" data-key="3" data-difficulty="2" data-tag="KöMaL P. 4412" data-title="Három érintkező nyom">
+  <p>Egy ködkamra homogén mágneses mezejében egy töltött részecske két töltött részecskére bomlik. Elképzelhető-e, hogy a felvételen a három nyom az ábrán látható három, egy pontban belülről érintkező, különböző sugarú körív legyen (folytonos vonal)? A részecskék fékeződése elhanyagolható.</p>
+  <figure class="fig" id="f-harom"><figcaption>11. ábra. A felvétel nyomai: a folytonos ívek ($r_1 \lt r_2 \lt r_3$). A pontozott részek nem nyomok, csak teljes körré egészítik ki az íveket. Az 1-es nyom az érintési pont fölött, a 2-es és a 3-as alatta fut be a pontba.</figcaption></figure>
+  <script>
+  Fig.make('#f-harom', { x: [-3.7, 0.8], y: [-1.9, 1.9], width: 300,
+    alt: 'Három körív, amelyek egy közös pontban belülről érintik egymást; a legbelső a pont fölött, a másik kettő alatta látszik' }, f => {
+    [[1.0, 'blue', 0, 245, '1'], [1.35, 'red', 165, 360, '2'], [1.75, 'fg', 140, 360, '3']].forEach(([r, col, a0, a1, l]) => {
+      f.circle([-r, 0], r, { color: 'muted', width: 1, dash: '1 4' });
+      f.arc([-r, 0], r, a0, a1, { color: col, width: 2.2 });
+      f.text([-2 * r, 0], l, { anchor: 'e', size: 14, bg: true });
+    });
+    f.point([0, 0], { r: 3.5 });
+  });
+  </script>
+  <ul class="mc">
+    <li data-why="Ekkor az érintési pontban mindhárom részecske lefelé halad, és ugyanarra kanyarodik, tehát a töltésük azonos előjelű. A megmaradásból $r_1 = (q_2r_2 + q_3r_3)/(q_2 + q_3)$, a két nagyobb sugár pozitív súlyú átlaga – ez nem lehet a legkisebb.">Igen, ha a legbelső pályájú részecske bomlik.</li>
+    <li data-why="A 2-es felfelé érkezik; az 1-es vele egy irányba indul (azonos előjelű töltés), a 3-as lefelé, mégis ugyanarra kanyarodik (ellentétes előjelű töltés). Előjelesen felírva ismét $r_1 = (q_2r_2 + q_3r_3)/(q_2 + q_3)$ adódik.">Igen, ha a középső pályájú részecske bomlik.</li>
+    <li data-why="Ugyanaz, mint a középső esetben, a 2-es és a 3-as szerepcseréjével: ismét $r_1$ volna a két nagyobb sugár pozitív súlyú átlaga.">Igen, ha a legkülső pályájú részecske bomlik.</li>
+    <li data-correct>Nem, egyik esetben sem.</li>
+  </ul>
+  <details class="hint"><p>A bomló részecske nyoma a bomlási pontban véget ér, a termékeké ott kezdődik. Az ívek helyzetéből olvasd le, merre halad az érintési pontban az egyes részecske. A lendület nagysága $p = \abs qBr$; ha két részecske ugyanarra kanyarodik, de ellentétes irányba halad, a töltésük ellentétes előjelű.</p></details>
+  <details class="solution">
+  <p>Az érintési pontban a három pálya érintője közös (az ábrán függőleges), így a lendületek egy egyenesbe esnek, és előjelesen összeadhatók. A bomló részecske nyoma a bomlási pontban véget ér, a termékeké ott kezdődik. Az 1-es ív a pont fölött, a 2-es és a 3-as alatta látszik, ezért az érintési pontban</p>
+  <ul>
+    <li>ha az 1-es bomlik, az lefelé érkezik, és a 2-es meg a 3-as termék is lefelé indul;</li>
+    <li>ha a 2-es (vagy a 3-as) bomlik, az alulról, felfelé érkezik; az 1-es termék felfelé, a másik alsó ívű termék lefelé indul.</li>
+  </ul>
+  <p>Mindhárom kör a közös érintő ugyanarra (bal) oldalára esik: mindhárom részecske ugyanarra kanyarodik. A Lorentz-erő $q\vec v\times\vec B$, ezért ha két részecske egy irányba halad, azonos előjelű a töltésük, ha ellentétes irányba, ellentétes előjelű. Legyen $q_i \gt 0$ a töltések nagysága, a lendületeké $p_i = q_iBr_i$, és írjuk fel a megmaradást a felfelé mutató irányra előjelesen:</p>
+  <ul>
+    <li>(i) az 1-es bomlik, mindhárom töltés azonos előjelű: $q_1 = q_2 + q_3$ és $q_1Br_1 = q_2Br_2 + q_3Br_3$;</li>
+    <li>(ii) a 2-es bomlik, az 1-es töltése vele azonos, a 3-asé ellentétes előjelű: $q_2 = q_1 - q_3$ és $q_2Br_2 = q_1Br_1 - q_3Br_3$;</li>
+    <li>(iii) a 3-as bomlik: ugyanez a 2 és a 3 szerepcseréjével, $q_3 = q_1 - q_2$ és $q_3Br_3 = q_1Br_1 - q_2Br_2$.</li>
+  </ul>
+  <p>Átrendezve mindhárom esetben ugyanaz adódik:</p>
+  $$q_1 = q_2 + q_3,\qquad r_1 = \frac{q_2r_2 + q_3r_3}{q_2 + q_3},$$
+  <p>vagyis $r_1$ az $r_2$ és az $r_3$ pozitív súlyú átlaga volna, ez pedig nem lehet kisebb mindkettőnél. A felvétel tehát nem lehet valódi.</p>
+  <p><strong>Mire figyeljünk?</strong> A döntő adat az, hogy melyik nyom az érintési pont melyik oldalán látszik: ebből tudjuk, ki merre halad. Ha a felvételen teljes körök volnának, a bomlás lehetséges is lehetne: például ha a középső pályájú, $+2e$ töltésű részecske két $+e$ töltésűre bomlik, és mindhárom egy irányba halad, akkor $r_2 = (r_1 + r_3)/2$ már nem ellentmondás. A $p = \abs qBr$ összefüggés relativisztikusan is pontos, ezért az érvelés nem függ a részecskék sebességétől.</p></details>
+</div>
+
+<div class="exercise" data-key="4" data-difficulty="3" data-title="Az Ω⁻ felfedezése">
+  <p>Az $\Omega^-$-t 1964-ben a $\mathrm K^- + \mathrm p \to \Omega^- + \mathrm K^+ + \mathrm K^0$ reakcióban fedezték fel, álló protonokat (folyékony hidrogént) bombázva. a) Mi az $\Omega^-$ kvarkösszetétele (ritkasága $-3$)? b) Legalább mekkora lendületű $\mathrm K^-$ kell a reakcióhoz? c) Az $\Omega^-$ erős bomlásához olyan, nála könnyebb hadronokból álló végállapot kellene, amelynek ritkasága $-3$, barionszáma $1$. Mekkora a legkisebb ilyen végállapot ($\Xi^0 + \mathrm K^-$) tömege? Tömegek ($\mathrm{MeV}/c^2$): $\mathrm K^\pm$: $493{,}7$; $\mathrm K^0$: $497{,}6$; $\mathrm p$: $938{,}3$; $\Omega^-$: $1672{,}5$; $\Xi^0$: $1314{,}9$.</p>
+  <div class="check" data-type="text" data-answer="sss|s s s" data-label="a)"></div>
+  <div class="check" data-answer="3.14" data-tol="1%" data-unit="\mathrm{GeV}/c" data-label="b)\ p_\text{min} ="></div>
+  <div class="check" data-answer="1808.6" data-tol="0.2%" data-unit="\mathrm{MeV}/c^2" data-label="c)\ M ="></div>
+  <details class="hint"><p>b) A küszöbön a termékek a tkp-rendszerben nyugszanak; az invariáns tömeg négyzete a laborban $(E_\mathrm K + m_\text{p}c^2)^2 - (p_\mathrm Kc)^2$.</p></details>
+  <details class="solution">
+  <p>a) $S = -3$ három $\mathrm s$ kvarkot jelent: $\Omega^- = \mathrm{sss}$ (töltése $3\cdot(-\tfrac13) = -1$). A reakcióban a ritkaság $-1 = -3 + 1 + 1$: megmarad, a reakció erős.</p>
+  <p>b) A termékek tömegének összege $M = 1672{,}5 + 493{,}7 + 497{,}6 = 2663{,}8\unit{MeV}/c^2$. A küszöbön az invariáns tömeg éppen $M$:</p>
+  $$(m_\mathrm Kc^2)^2 + (m_\text{p}c^2)^2 + 2E_\mathrm Km_\text{p}c^2 = (Mc^2)^2,$$
+  $$\begin{aligned} E_\mathrm K &amp;= \frac{2663{,}8^2 - 493{,}7^2 - 938{,}3^2}{2\cdot 938{,}3}\unit{MeV}\\ &amp;= 3182\unit{MeV}, \end{aligned}$$
+  <p>így $p_\mathrm Kc = \sqrt{3182^2 - 493{,}7^2}\unit{MeV} = 3144\unit{MeV}$, azaz $p_\text{min} = 3{,}14\unit{GeV}/c$ (a felfedezéskor $5\unit{GeV}/c$-s nyalábot használtak). A mozgási energia $2{,}69\unit{GeV}$, sokkal több a nyugalmi energiák különbségénél ($1{,}23\unit{GeV}$), mert a lendület megmaradása miatt a termékeknek mozogniuk kell.</p>
+  <p>c) $M = 1314{,}9 + 493{,}7 = 1808{,}6\unit{MeV}/c^2$, $136\unit{MeV}/c^2$-rel több az $\Omega^-$ tömegénél. Erős bomlás tehát nincs; az $\Omega^-$ gyengén bomlik (például $\Omega^- \to \Lambda + \mathrm K^-$, $\Delta S = +1$), ezért él $10^{-10}\unit{s}$ körüli ideig, és hagy centiméteres nyomot.</p></details>
+</div>
+
+<div class="exercise" data-key="5" data-difficulty="3" data-tag="IPhO 1997 T2 nyomán" data-title="Magtömegek és stabilitás">
+  <p>Ebben a feladatban az $E_\text{köt}/A$ görbét $A \gt 100$ fölött az $E_\text{köt}/A \approx a - bA$ egyenessel közelítjük, $a = 9{,}6\unit{MeV}$, $b = 0{,}0080\unit{MeV}$; a ${}^4\mathrm{He}$ kötési energiája $28{,}3\unit{MeV}$ helyett most $25{,}0\unit{MeV}$ legyen (ahogy az eredeti feladat adta). a) Melyik $A_\alpha$ tömegszám fölött lehetséges energetikailag az alfa-bomlás?</p>
+  <p>A b)–d) részben a Weizsäcker-formulát használjuk, az eredeti feladat együtthatóival: $a_\text{V} = 15{,}8$, $a_\text{S} = 16{,}8$, $a_\text{C} = 0{,}72$, $a_\text{A} = 23{,}5\unit{MeV}$, a párkölcsönhatási tag $\pm 33{,}5\unit{MeV}\cdot A^{-3/4}$. b) A párkölcsönhatás nélkül mekkora $A = 200$-nál a legkötöttebb mag (nem egész) $Z_\text{max}$ rendszáma? c) A párkölcsönhatással együtt melyik egész $Z$ a legkötöttebb? d) Az $A = 128$-as ${}^{128}_{53}\mathrm I$, ${}^{128}_{54}\mathrm{Xe}$ és ${}^{128}_{55}\mathrm{Cs}$ közül melyik stabil? ($m_\text{n}c^2 - m_\text{p}c^2 = 1{,}30\unit{MeV}$, $m_\text{e}c^2 = 0{,}51\unit{MeV}$.)</p>
+  <div class="check" data-answer="211" data-tol="1%" data-label="a)\ A_\alpha ="></div>
+  <div class="check" data-answer="79.25" data-tol="0.3%" data-label="b)\ Z_\text{max} ="></div>
+  <div class="check" data-answer="80" data-tol="0.1" data-label="c)\ Z ="></div>
+  <div class="check" data-type="text" data-answer="Xe|xenon|128Xe|Xe-128|xenon-128|a xenon" data-label="d)"></div>
+  <details class="hint"><p>a) Az alfa-bomlás feltétele $E_\text{köt}(A - 4) + E_\text{köt}(\mathrm{He}) \gt E_\text{köt}(A)$ (a nukleonok száma megmarad). b) $\partial E_\text{köt}/\partial Z = 0$ rögzített $A$-nál. d) Számold ki a $Z$-függő tagokat a három magra, és vesd össze a bomlások energiafeltételével a magtömegekkel.</p></details>
+  <details class="solution">
+  <p>a) $E_\text{köt}(A) = A(a - bA)$. A feltétel</p>
+  $$\begin{aligned} &amp;(A - 4)\left[a - b(A - 4)\right]\\ &amp;\quad + 25{,}0 - A(a - bA) \gt 0 . \end{aligned}$$
+  <p>Kibontva: $-4a + 8bA - 16b + 25{,}0 \gt 0$, azaz</p>
+  $$\begin{aligned} A &amp;\gt \frac{4a + 16b - 25{,}0}{8b}\\ &amp;= \frac{38{,}4 + 0{,}128 - 25{,}0}{0{,}064} = 211 . \end{aligned}$$
+  <p>(A valóságban a ${}^4\mathrm{He}$ $28{,}3\unit{MeV}$-es kötése miatt már $A \approx 150$ fölött pozitív a $Q_\alpha$, de ott a kis $Q$ miatt a felezési idő mérhetetlenül hosszú – ezt mutatja a Gamow-tényező.)</p>
+  <p>b) A $Z$-től függő tagok deriváltja: $-2a_\text{C}Z/A^{1/3} + 4a_\text{A}(A - 2Z)/A = 0$, ahonnan</p>
+  $$\begin{aligned} Z_\text{max} &amp;= \frac{A/2}{1 + \dfrac{a_\text{C}A^{2/3}}{4a_\text{A}}}\\ &amp;= \frac{100}{1 + \dfrac{0{,}72\cdot 34{,}20}{94}} = 79{,}25 . \end{aligned}$$
+  <p>c) A legközelebbi egészek $79$ (páratlan $Z$, páratlan $N$: $-\delta$) és $80$ (páros–páros: $+\delta$). A párkölcsönhatás a páros–páros $Z = 80$-at ($\delta = 33{,}5\cdot 200^{-3/4} = 0{,}63\unit{MeV}$) emeli ki: $E_\text{köt}(80) = 1610{,}1\unit{MeV}$, $E_\text{köt}(79) = 1609{,}2\unit{MeV}$, $E_\text{köt}(78) = 1609{,}5\unit{MeV}$, így $Z = 80$.</p>
+  <p>d) A magtömeg $Zm_\text{p}c^2 + Nm_\text{n}c^2 - E_\text{köt}$. Jelölje $X$ a $Z$-függő tagok összegét, $X = a_\text{C}Z^2/A^{1/3} + a_\text{A}(A - 2Z)^2/A \mp \delta$; a magtömeg $Z$-függő része $X - Z(m_\text{n} - m_\text{p})c^2$. $A = 128$-ra ($A^{1/3} = 5{,}04$, $\delta = 0{,}88\unit{MeV}$): $X(53) = 491{,}05$, $X(54) = 489{,}15$, $X(55) = 492{,}53\unit{MeV}$ (és a szomszédok $X(52) = 491{,}18$, $X(56)$ még nagyobb). A feltételek ($X$-ek különbségével):</p>
+  <ul>
+    <li>$\beta^-$ ($Z \to Z + 1$): $X(Z) - X(Z + 1) \gt -1{,}30 + 0{,}51 = -0{,}79\unit{MeV}$;</li>
+    <li>$\beta^+$ ($Z \to Z - 1$): $X(Z) - X(Z - 1) \gt 1{,}30 + 0{,}51 = 1{,}81\unit{MeV}$;</li>
+    <li>elektronbefogás: $X(Z) - X(Z - 1) \gt 1{,}30 - 0{,}51 = 0{,}79\unit{MeV}$;</li>
+    <li>kettős $\beta^-$ ($Z \to Z + 2$): $X(Z) - X(Z + 2) \gt -1{,}58\unit{MeV}$.</li>
+  </ul>
+  <p>A ${}^{128}\mathrm I$: $\beta^-$ lehetséges ($491{,}05 - 489{,}15 = 1{,}90$), és kettős béta is ($491{,}05 - 492{,}53 = -1{,}48 \gt -1{,}58$). A ${}^{128}\mathrm{Cs}$: $\beta^+$ ($3{,}38 \gt 1{,}81$) és elektronbefogás is. A ${}^{128}\mathrm{Xe}$ semmilyen módon nem bomolhat: <strong>a xenon stabil</strong>. (A valóságban a páros–páros ${}^{128}\mathrm{Te}$ is gyakorlatilag stabil, lásd a szöveget.)</p></details>
+</div>
+
+<div class="exercise" data-key="6" data-difficulty="3" data-tag="APhO 2000 T2 nyomán" data-title="Alfa-részecskék ionizációs kamrában">
+  <p>Az alfa-részecskék átlagos hatótávolsága normál nyomású levegőben $R_\alpha = 0{,}318\cdot E^{3/2}$ (cm-ben, ha $E$ MeV-ben van). Egy ionizációs kamra a hozzá kapcsolt elektrométerrel együtt $45\unit{pF}$ kapacitású; az alfa-részecskék hatótávolsága $5{,}50\unit{cm}$, és a kamrában teljesen elnyelődnek. Egy ionpár keltéséhez levegőben $35\unit{eV}$ kell. a) Mekkora az alfa-részecskék energiája? b) Mekkora feszültségimpulzust ad egy alfa-részecske? c) A műszer legkisebb kimutatható (telítési) árama $10^{-12}\unit{A}$. Legalább mekkora aktivitású forrást lehet vele kimutatni, ha a forrásból kilépő alfa-részecskék 10 %-a jut a kamrába?</p>
+  <div class="check" data-answer="6.69" data-tol="1%" data-unit="\mathrm{MeV}" data-label="a)\ E ="></div>
+  <div class="check" data-answer="0.68" data-tol="2%" data-unit="\mathrm{mV}" data-label="b)\ U ="></div>
+  <div class="check" data-answer="327" data-tol="2%" data-unit="\mathrm{Bq}" data-label="c)\ \Lambda ="></div>
+  <details class="hint"><p>Az ionpárok száma $E/W$; mindkét előjelű töltést összegyűjtik, de egy fegyverzetre csak az egyik előjelű jut: a jel $Q = eE/W$.</p></details>
+  <details class="solution">
+  <p>a) $E = (5{,}50/0{,}318)^{2/3}\unit{MeV} = 17{,}30^{2/3}\unit{MeV} = 6{,}69\unit{MeV}$.</p>
+  <p>b) Az ionpárok száma $n = 6{,}69\cdot 10^6/35 = 1{,}91\cdot 10^5$, a töltés $Q = ne = 3{,}06\cdot 10^{-14}\unit{C}$, a feszültség</p>
+  $$U = \frac QC = \frac{3{,}06\cdot 10^{-14}\unit{C}}{45\cdot 10^{-12}\unit{F}} = 0{,}68\unit{mV}.$$
+  <p>c) A $10^{-12}\unit{A}$ áramhoz másodpercenként $10^{-12}/3{,}06\cdot 10^{-14} = 32{,}7$ alfa-részecskének kell a kamrában elnyelődnie. A forrás ennek tízszeresét bocsátja ki: $\Lambda = 327\unit{Bq}$ (a régi egységben kb. $9\unit{nCi}$; $1\unit{Ci} = 3{,}7\cdot 10^{10}\unit{Bq}$). <strong>Mire figyeljünk?</strong> A jel nagyon kicsi ($0{,}7\unit{mV}$ egy részecskére), ezért erősítő kell; a nagy kapacitás csökkenti a jelet, ezért a kamra és a vezetékek kapacitását kicsinek tartják.</p></details>
+</div>
+
+<div class="exercise" data-key="7" data-difficulty="3" data-title="Két tórium-izotóp">
+  <p>A ${}^{232}\mathrm{Th}$ alfa-bomlásának $Q$-értéke $4{,}08\unit{MeV}$, felezési ideje $1{,}4\cdot 10^{10}$ év; a ${}^{228}\mathrm{Th}$-é $5{,}52\unit{MeV}$ és $1{,}91$ év. Mindkét leánymag rádium ($Z_\text{l} = 88$). a) Becsüld meg a Gamow-kitevő fő tagjával ($2\mathcal G_\text{fő} = 3{,}96\,Z_\text{l}/\sqrt{Q/\mathrm{MeV}}$), hány nagyságrenddel hosszabb a ${}^{232}\mathrm{Th}$ felezési ideje, ha az $f_0$ és a korrekciós tag a két izotópra ugyanaz! Hány nagyságrend a mért arány? b) A ${}^{232}\mathrm{Th}$-nél mekkora $Q$-változás változtatja meg tízszeresére a felezési időt (a fő tag alapján)?</p>
+  <div class="check" data-answer="10.5" data-tol="0.15" data-label="a)\ \lg\dfrac{T_{1/2}(232)}{T_{1/2}(228)} ="></div>
+  <div class="check" data-answer="9.87" data-tol="0.1" data-label="a)\ \text{mért:}\ \lg\dfrac{T_{1/2}(232)}{T_{1/2}(228)} ="></div>
+  <div class="check" data-answer="0.109" data-tol="4%" data-unit="\mathrm{MeV}" data-label="b)\ \Delta Q ="></div>
+  <details class="hint"><p>$T_{1/2} \sim \e^{2\mathcal G}$, ezért $\lg$-ban a különbség $\Delta(2\mathcal G)/\ln 10$. b) $\dd(2\mathcal G)/\dd Q = -2\mathcal G_\text{fő}/(2Q)$.</p></details>
+  <details class="solution">
+  <p>a) $2\mathcal G_\text{fő}(4{,}08) = 3{,}96\cdot 88/2{,}020 = 172{,}5$ és $2\mathcal G_\text{fő}(5{,}52) = 3{,}96\cdot 88/2{,}349 = 148{,}3$. A különbség $24{,}2$, így</p>
+  $$\lg\frac{T_{1/2}(232)}{T_{1/2}(228)} = \frac{24{,}2}{\ln 10} = 10{,}5 .$$
+  <p>A mért arány $1{,}4\cdot 10^{10}/1{,}91 = 7{,}4\cdot 10^9$, azaz $9{,}87$ nagyságrend. A fő tag tehát kb. $0{,}6$ nagyságrendnyi pontossággal adja a tíz nagyságrendnyi különbséget. (A korrekciós tag $\sqrt R$-rel arányos, a ${}^{228}\mathrm{Th}$ leánymagja kisebb, ez a különbséget kissé csökkenti: a pontos képlettel $10{,}1$ jön ki.)</p>
+  <p>b) $\dd(2\mathcal G)/\dd Q = -172{,}5/(2\cdot 4{,}08)\unit{MeV^{-1}} = -21{,}1\unit{MeV^{-1}}$. Tízszeres változáshoz $\Delta(2\mathcal G) = \ln 10 = 2{,}30$ kell, így $\Delta Q = 2{,}30/21{,}1\unit{MeV} = 0{,}109\unit{MeV}$: alig $2{,}7\,\%$-os energiaváltozás. Ezért lehet az alfa-energiákból ilyen pontosan „kiolvasni” a felezési időt, és ezért nem mérhetők a nagyon kis $Q$-jú alfa-bomlások.</p></details>
+</div>
+
+<div class="exercise" data-key="8" data-difficulty="3" data-tag="IPhO 2016 T3 nyomán" data-title="Részecskeazonosítás repülési idővel">
+  <p>Egy ütköztetőben a nyalábra merőlegesen kirepülő részecskéket egy nyomkövető kamra és egy, a nyalábtengelytől $R = 3{,}70\unit{m}$ távolságban körbefutó repülésiidő-mérő (ToF) cső vizsgálja. A kamrában a nyalábbal párhuzamos, $B = 0{,}500\unit{T}$ indukciójú mező van, és a részecskék lendülete a nyalábra merőleges (elemi töltésűek). Az ütközés pillanata ismert, a ToF a becsapódás idejét méri. Négy részecske pályájának sugara és repülési ideje:</p>
+  <table class="compact">
+    <thead><tr><th>részecske</th><th>$r$ (m)</th><th>$t$ (ns)</th></tr></thead>
+    <tbody><tr><td>A</td><td>$5{,}10$</td><td>$20$</td></tr><tr><td>B</td><td>$2{,}94$</td><td>$14$</td></tr><tr><td>C</td><td>$6{,}06$</td><td>$18$</td></tr><tr><td>D</td><td>$2{,}31$</td><td>$25$</td></tr></tbody>
+  </table>
+  <p>Számítsd ki a tömegüket ($\mathrm{MeV}/c^2$-ben), és azonosítsd őket (elektron $0{,}511$, pion $140$, kaon $494$, proton $938$, deuteron $1876\unit{MeV}/c^2$)!</p>
+  <div class="check" data-answer="939" data-tol="2%" data-unit="\mathrm{MeV}/c^2" data-label="m_\text{A} ="></div>
+  <div class="check" data-answer="139" data-tol="3%" data-unit="\mathrm{MeV}/c^2" data-label="m_\text{B} ="></div>
+  <div class="check" data-answer="935" data-tol="2%" data-unit="\mathrm{MeV}/c^2" data-label="m_\text{C} ="></div>
+  <div class="check" data-answer="496" data-tol="2%" data-unit="\mathrm{MeV}/c^2" data-label="m_\text{D} ="></div>
+  <details class="hint"><p>A pálya az origóból induló, $r$ sugarú körív, amely az $R$ sugarú hengert metszi. A kezdő- és a végpont távolsága $R$, ez a körív húrja. Az ívhossz $\ell = 2r\arcsin\left(R/(2r)\right)$.</p></details>
+  <details class="solution">
+  <p>A lendület $pc = 0{,}2998\cdot B\cdot r\unit{GeV} = 149{,}9\unit{MeV}\cdot r/\mathrm m$. A pálya a nyalábtengelyen induló körív; a végpontja a tengelytől $R$-re van, ez a húr hossza, így a középponti szög $2\arcsin(R/(2r))$, az ívhossz $\ell = 2r\arcsin(R/(2r))$. A sebesség $\beta = \ell/(ct)$, a tömeg</p>
+  $$mc^2 = pc\sqrt{\frac{1}{\beta^2} - 1} .$$
+  <table class="compact">
+    <thead><tr><th></th><th>$pc$ (MeV)</th><th>$\ell$ (m)</th><th>$\beta$</th><th>$mc^2$ (MeV)</th></tr></thead>
+    <tbody>
+      <tr><td>A</td><td>$765$</td><td>$3{,}786$</td><td>$0{,}632$</td><td>$939$ – proton</td></tr>
+      <tr><td>B</td><td>$441$</td><td>$4{,}002$</td><td>$0{,}954$</td><td>$139$ – pion</td></tr>
+      <tr><td>C</td><td>$908$</td><td>$3{,}760$</td><td>$0{,}697$</td><td>$935$ – proton</td></tr>
+      <tr><td>D</td><td>$346$</td><td>$4{,}291$</td><td>$0{,}573$</td><td>$496$ – kaon</td></tr>
+    </tbody>
+  </table>
+  <p><strong>Mire figyeljünk?</strong> Ha az ívhossz helyett az egyenes $R$ távolsággal számolnánk, a B (pion) $\beta$-ja $0{,}88$, a tömege kb. $236\unit{MeV}/c^2$ lenne: a gyors, erősen görbülő részecskéknél a pályahossz különbsége döntő. A pion $\beta$-ja közel van 1-hez, ezért a tömege nagyon érzékeny az időmérésre: $\pm 0{,}5\unit{ns}$ már kb. $40$–$50\,\%$-os tömeghibát jelent ($67$, illetve $187\unit{MeV}/c^2$ jönne ki).</p></details>
+</div>
+
+<div class="exercise" data-key="9" data-difficulty="4" data-tag="IPhO 2023 T2 nyomán" data-title="A legstabilabb mag és a neutroncsillag">
+  <p>Használd a $E_\text{köt} = a_\text{V}A - a_\text{S}A^{2/3} - a_\text{C}Z^2/A^{1/3} - a_\text{A}(N - Z)^2/A$ formulát ($a_\text{V} = 15{,}8$, $a_\text{S} = 17{,}8$, $a_\text{C} = 0{,}711$, $a_\text{A} = 23{,}7\unit{MeV}$). a) $Z = N$ esetén melyik $A$-nál a legnagyobb az $E_\text{köt}/A$? b) Mekkora $A = 197$-nél a legstabilabb $Z^*$ (egészre kerekítve)? c) Egy mag két egyforma darabra hasadhat, ha $M(Z, N) \gt 2M(Z/2, N/2)$. Írd ezt $Z^2/A \gt C_\text{h}\,a_\text{S}/a_\text{C}$ alakba: mekkora $C_\text{h}$? d) Egy neutroncsillagot tekintsünk óriási, csak neutronokból álló magnak ($Z = 0$, $N = A$, $R = r_0A^{1/3}$, $r_0 = 1{,}1\unit{fm}$), amelyet a gravitáció is összetart: a kötési energia a fentieken felül $\tfrac35\gamma M^2/R = a_\text{g}A^{5/3}$, ahol $M = m_\text{n}A$. Mekkora $a_\text{g}$ (MeV-ben)? e) A felületi tagot elhanyagolva legalább mekkora $A$-nál lesz a kötési energia pozitív? ($\gamma = \hbar c/M_\text{P}^2$, $M_\text{P}c^2 = 1{,}22\cdot 10^{22}\unit{MeV}$, $m_\text{n}c^2 = 939\unit{MeV}$, $\hbar c = 197\unit{MeV\cdot fm}$.)</p>
+  <div class="check" data-answer="50" data-tol="2%" data-label="a)\ A ="></div>
+  <div class="check" data-answer="79" data-tol="0.6" data-label="b)\ Z^* ="></div>
+  <div class="check" data-answer="0.70" data-tol="2%" data-label="c)\ C_\text{h} ="></div>
+  <div class="check" data-answer="6.37e-37" data-tol="3%" data-unit="\mathrm{MeV}" data-label="d)\ a_\text{g} ="></div>
+  <div class="check" data-answer="4.37e55" data-tol="5%" data-label="e)\ A_\text{c} ="></div>
+  <details class="hint"><p>a) $N = Z$-nél az aszimmetriatag eltűnik, a Coulomb-tag $a_\text{C}A^{5/3}/4$. c) A térfogati és az aszimmetriatag a hasadásban nem változik (az utóbbi azért, mert $(N - Z)^2/A$ felére csökken mindkét darabban). d) Írd fel $\gamma m_\text{n}^2$-et $\hbar c(m_\text{n}c^2)^2/(M_\text{P}c^2)^2$ alakban.</p></details>
+  <details class="solution">
+  <p>a) $E_\text{köt}/A = a_\text{V} - a_\text{S}A^{-1/3} - \tfrac14a_\text{C}A^{2/3}$. A derivált nulla: $\tfrac13a_\text{S}A^{-4/3} = \tfrac16a_\text{C}A^{-1/3}$, azaz $A = 2a_\text{S}/a_\text{C} = 50{,}1$. (A valódi maximum a ${}^{56}\mathrm{Fe}$–${}^{62}\mathrm{Ni}$ körül van: az $N = Z$ megkötés és a párkölcsönhatás elhagyása miatt kicsit eltér.)</p>
+  <p>b) $Z^* = (A/2)/(1 + a_\text{C}A^{2/3}/(4a_\text{A})) = 98{,}5/(1 + 0{,}711\cdot 33{,}86/94{,}8) = 78{,}6$, kerekítve $79$ – ez az arany, az egyetlen stabil $A = 197$-es mag.</p>
+  <p>c) A felületi energia nő, a Coulomb-energia csökken:</p>
+  $$a_\text{S}A^{2/3}\left(2^{1/3} - 1\right) \lt a_\text{C}\,\frac{Z^2}{A^{1/3}}\left(1 - 2^{-2/3}\right),$$
+  <p>(a darabokra $2\cdot(A/2)^{2/3} = 2^{1/3}A^{2/3}$ és $2\cdot(Z/2)^2/(A/2)^{1/3} = 2^{-2/3}Z^2/A^{1/3}$), így</p>
+  $$\frac{Z^2}{A} \gt \frac{2^{1/3} - 1}{1 - 2^{-2/3}}\,\frac{a_\text{S}}{a_\text{C}} = 0{,}70\,\frac{a_\text{S}}{a_\text{C}} .$$
+  <p>Ez $Z^2/A \gt 17{,}6$, amit már a stabil ólom is teljesít ($Z^2/A = 32$): a hasadás energetikailag lehetséges, csak a hasadási gát akadályozza. A szöveg $Z^2/A \lt 50$ feltétele más kérdésre felel: arra, hogy a gömb kis deformációval szemben stabil-e.</p>
+  <p>d) $a_\text{g} = \tfrac35\gamma m_\text{n}^2/r_0$, és $\gamma m_\text{n}^2 = \hbar c\,(m_\text{n}c^2)^2/(M_\text{P}c^2)^2$:</p>
+  $$\begin{aligned} a_\text{g} &amp;= 0{,}6\cdot\frac{197\cdot 939^2}{1{,}1\cdot(1{,}22\cdot 10^{22})^2}\unit{MeV}\\ &amp;= 6{,}37\cdot 10^{-37}\unit{MeV}. \end{aligned}$$
+  <p>e) $Z = 0$-nál $E_\text{köt} = (a_\text{V} - a_\text{A})A + a_\text{g}A^{5/3} \gt 0$, és $a_\text{A} - a_\text{V} = 7{,}9\unit{MeV}$:</p>
+  $$A_\text{c} = \left(\frac{7{,}9}{6{,}37\cdot 10^{-37}}\right)^{3/2} = 4{,}4\cdot 10^{55}.$$
+  <p>Ez $7\cdot 10^{28}\unit{kg}$, a Nap tömegének kb. 4 %-a – a gravitáció tehát már viszonylag kis tömegnél képes a neutronanyagot összetartani. (A valódi neutroncsillagok $1$–$2$ naptömegűek; a modell durva, de a nagyságrendi gondolat helyes.)</p></details>
+</div>
+
+<div class="exercise" data-key="10" data-difficulty="4" data-tag="IPhO 2018 T2 nyomán" data-title="Hol a neutrínó?">
+  <p>Az ATLAS-detektor belső részében a nyalábbal párhuzamos, $B = 2{,}00\unit{T}$ indukciójú mező van, a belső detektor $1{,}1\unit{m}$ sugarú henger. a) Legalább mekkora lendületű (MeV/$c$) elektron jut ki a belső detektorból, ha a tengelyen keletkezik, és a tengelyre merőlegesen indul? b) Egy ütközésben egy $\mathrm W^+$ bozon ($m_\mathrm Wc^2 = 80{,}4\unit{GeV}$) egy antimüonra és egy neutrínóra bomlott; mindkettő tömege elhanyagolható. A müon lendülete ($\mathrm{GeV}/c$-ben) $(-24{,}7;\ -24{,}9;\ -12{,}4)$, a $z$ tengely a nyaláb iránya. A neutrínót a detektor nem látja, de a nyalábra merőleges síkban a teljes lendület nulla, ezért a hiányzó lendületből a neutrínó lendületének $x$ és $y$ összetevője ismert: $(-104{,}1;\ 5{,}3)\unit{GeV}/c$. Mekkora lehet a $p_z$ összetevője? (Két megoldás van; add meg előbb a pozitívat, aztán a negatívat.)</p>
+  <div class="check" data-answer="330" data-tol="1.5%" data-unit="\mathrm{MeV}/c" data-label="a)\ p_\text{min} ="></div>
+  <div class="check" data-answer="74.0" data-tol="1%" data-unit="\mathrm{GeV}/c" data-label="b)\ p_z\ (\text{pozitív gyök}) ="></div>
+  <div class="check" data-answer="-188.3" data-tol="1%" data-unit="\mathrm{GeV}/c" data-label="b)\ p_z\ (\text{negatív gyök}) ="></div>
+  <details class="hint"><p>a) A tengelyről induló kör a tengelytől legfeljebb $2r$ távolságra jut. b) Tömeg nélküli részecskékre $(m_\mathrm Wc^2)^2 = 2\left(p_\mu p_\nu - \vec p_\mu\cdot\vec p_\nu\right)c^2$. Ebből $p_z$-re másodfokú egyenlet adódik.</p></details>
+  <details class="solution">
+  <p>a) A kör, amely a tengelyen indul, a tengelytől legfeljebb az átmérőjére, $2r$-re távolodik el. A kijutáshoz $2r \ge 1{,}1\unit{m}$, $r \ge 0{,}55\unit{m}$, így $pc \ge 0{,}2998\cdot 2{,}00\cdot 0{,}55\unit{GeV} = 0{,}330\unit{GeV}$: $p_\text{min} = 330\unit{MeV}/c$. Ennél lassabb elektronok a belső detektorban körbe-körbe járnak (és sugárzással elvesztik az energiájukat).</p>
+  <p>b) A $\mathrm W$ négyesimpulzusa a két termék négyesimpulzusainak összege; a négyzete a tömeg (<a href="../L4/L4-modern-02-relativisztikus-dinamika.html">L4-modern-02</a>). Tömeg nélküli részecskékre $E = pc$, ezért</p>
+  $$m_\mathrm W^2c^2 = 2\left(p_\mu p_\nu - \vec p_\mu\cdot\vec p_\nu\right).$$
+  <p>Az adatokkal $p_\mu = 37{,}20\unit{GeV}/c$, a merőleges összetevők skalárszorzata $\vec p_{\mu\perp}\cdot\vec p_{\nu\perp} = 2439{,}3\unit{(GeV/c)^2}$, $p_{\nu\perp}^2 = 10\,864{,}9\unit{(GeV/c)^2}$ (a továbbiakban $\mathrm{GeV}/c$ egységben):</p>
+  $$\begin{aligned} &amp;37{,}20\sqrt{10\,864{,}9 + p_z^2}\\ &amp;\quad = \frac{80{,}4^2}{2} + 2439{,}3 - 12{,}4\,p_z\\ &amp;\quad = 5671{,}4 - 12{,}4\,p_z . \end{aligned}$$
+  <p>Négyzetre emelve és rendezve: $1230\,p_z^2 + 140\,650\,p_z - 1{,}713\cdot 10^7 = 0$, és a gyökök</p>
+  $$\begin{aligned} p_{z,1} &amp;= 74{,}0\unit{GeV}/c,\\ p_{z,2} &amp;= -188{,}3\unit{GeV}/c. \end{aligned}$$
+  <p>Mindkettőre a jobb oldal pozitív, tehát a négyzetre emelés nem hozott hamis gyököt. <strong>Mire figyeljünk?</strong> A nyaláb irányú lendületet a hiányzó lendület nem adja meg, mert az ütköző kvarkok lendülete ebben az irányban ismeretlen; csak a merőleges síkban tudjuk, hogy a kezdeti lendület nulla. A kétértelműséget a $\mathrm W$-ből és a hozzá tartozó kvarkból felépített top-kvark tömege dönti el.</p></details>
+</div>
+
+<div class="exercise" data-key="11" data-difficulty="4" data-title="Egy Λ-bomlás kiértékelése">
+  <p>Egy buborékkamra-felvételen ($B = 1{,}50\unit{T}$, a pályák a mezőre merőleges síkban vannak) egy semleges részecske egy pozitív és egy negatív részecskére bomlik. A pozitív nyom görbületi sugara $2{,}10\unit{m}$, a negatívé $60{,}7\unit{cm}$, a két nyom a bomlási pontban $23{,}9^\circ$-os szöget zár be. A bomlási pont a keletkezés helyétől $12{,}0\unit{cm}$-re van. a) Mekkora a két termék lendülete? b) Feltételezve, hogy a pozitív részecske proton és a negatív $\pi^-$, mekkora a semleges részecske tömege? c) Mekkora volt a lendülete, és mennyi ideig élt (a saját idejében)? d) Mekkora tömeget kapnánk, ha mindkét terméket pionnak tekintenénk? Lehetett-e a semleges részecske $\mathrm K^0$ ($497{,}6\unit{MeV}/c^2$)?</p>
+  <div class="check" data-answer="944" data-tol="1%" data-unit="\mathrm{MeV}/c" data-label="a)\ p_\text{p} ="></div>
+  <div class="check" data-answer="273" data-tol="1%" data-unit="\mathrm{MeV}/c" data-label="a)\ p_\pi ="></div>
+  <div class="check" data-answer="1116" data-tol="0.3%" data-unit="\mathrm{MeV}/c^2" data-label="b)\ M ="></div>
+  <div class="check" data-answer="1199" data-tol="1%" data-unit="\mathrm{MeV}/c" data-label="c)\ p ="></div>
+  <div class="check" data-answer="3.72e-10" data-tol="2%" data-unit="\mathrm{s}" data-label="c)\ \tau ="></div>
+  <div class="check" data-answer="391" data-tol="1.5%" data-unit="\mathrm{MeV}/c^2" data-label="d)\ M_{\pi\pi} ="></div>
+  <details class="hint"><p>$pc = 0{,}2998\cdot B\cdot r$ (GeV, T, m). Az invariáns tömeghez $E_i = \sqrt{(p_ic)^2 + (m_ic^2)^2}$, $m_\text{p}c^2 = 938{,}3\unit{MeV}$, $m_\pi c^2 = 139{,}6\unit{MeV}$. A saját idő $\tau = \ell M/p$.</p></details>
+  <details class="solution">
+  <p>a) $p_\text{p}c = 0{,}2998\cdot 1{,}50\cdot 2{,}10\unit{GeV} = 944\unit{MeV}$, $p_\pi c = 0{,}2998\cdot 1{,}50\cdot 0{,}607\unit{GeV} = 273\unit{MeV}$.</p>
+  <p>b) $E_\text{p} = \sqrt{944^2 + 938{,}3^2}\unit{MeV} = 1331{,}2\unit{MeV}$, $E_\pi = \sqrt{273^2 + 139{,}6^2}\unit{MeV} = 306{,}6\unit{MeV}$, és $\cos 23{,}9^\circ = 0{,}9143$:</p>
+  $$\begin{aligned} (Mc^2)^2 &amp;= 938{,}3^2 + 139{,}6^2\\ &amp;\quad + 2\cdot 1331{,}2\cdot 306{,}6\\ &amp;\quad - 2\cdot 944\cdot 273\cdot 0{,}9143\\ &amp;= 1{,}2449\cdot 10^6\unit{MeV^2}, \end{aligned}$$
+  <p>$Mc^2 = 1116\unit{MeV}$: ez a $\Lambda$ ($1115{,}7\unit{MeV}$).</p>
+  <p>c) A lendület a két lendület vektorösszege: $p^2 = p_\text{p}^2 + p_\pi^2 + 2p_\text{p}p_\pi\cos 23{,}9^\circ$, $p = 1199\unit{MeV}/c$. A saját élettartam</p>
+  $$\begin{aligned} \tau = \frac{\ell M}{p} &amp;= \frac{\ell}{c}\cdot\frac{Mc^2}{pc}\\ &amp;= \frac{0{,}120\unit{m}}{3{,}00\cdot 10^8\unit{m/s}}\cdot\frac{1116}{1199}\\ &amp;= 3{,}7\cdot 10^{-10}\unit{s}, \end{aligned}$$
+  <p>összhangban a $\Lambda$ $2{,}6\cdot 10^{-10}\unit{s}$-os átlagos élettartamával: egyetlen bomlás ideje erősen szór. A bomlástörvény szerint annak valószínűsége, hogy a részecske $t$ ideig megmarad, $\e^{-t/\tau}$; az átlagosnál $1{,}43$-szor hosszabb élettartamra ez $\e^{-1{,}43} \approx 0{,}24$, tehát egyáltalán nem ritka.</p>
+  <p>d) Pionhipotézissel a pozitív részecske energiája $\sqrt{944^2 + 139{,}6^2} = 954{,}6\unit{MeV}$, és</p>
+  $$\begin{aligned} (M_{\pi\pi}c^2)^2 &amp;= 2\cdot 139{,}6^2\\ &amp;\quad + 2\cdot 954{,}6\cdot 306{,}6\\ &amp;\quad - 2\cdot 944\cdot 273\cdot 0{,}9143\\ &amp;= 1{,}531\cdot 10^5\unit{MeV^2}, \end{aligned}$$
+  <p>azaz $M_{\pi\pi}c^2 = 391\unit{MeV}$, messze a $\mathrm K^0$ tömegétől: a semleges részecske nem $\mathrm K^0$. <strong>Mire figyeljünk?</strong> A tömeghipotézis szabad választás: mindegyik lehetséges feltevést végig kell számolni, és az dönt, amelyik egy ismert részecske tömegét adja. (A $\Lambda$-bomlásban a proton viszi el a lendület nagy részét, a $\mathrm K^0 \to \pi^+\pi^-$-ben a két ág szimmetrikusabb – ez is segít.)</p></details>
+</div>
+
+</section>
+</article>
+</body>
+</html>

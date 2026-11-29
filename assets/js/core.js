@@ -279,6 +279,80 @@
     st.got.add(part);
     if (st.got.size >= (SOLVE_RULE === 'all' ? st.nParts : 1)) markSolved(st);
   }
+  // ---------- forráscímke: a forrás neve kattintható, buborékban a teljes név ----------
+  // [minta a címke elején, link szövege, teljes név, részletek a maradékból (opcionális)]
+  const OLY = m => m ? `${m[1]}, ${m[3]}. ${m[2] === 'E' ? 'kísérleti' : 'elméleti'} feladat` : '';
+  const SRC = [
+    [/^KöMaL\b/, 'KöMaL', 'Középiskolai Matematikai és Fizikai Lapok',
+      r => { const m = /^\s*([PMG])\.\s*(\d+)/.exec(r); return m ? `${{ P: 'P-jelű fizikafeladat', M: 'M-jelű mérési feladat', G: 'G-jelű gyakorlat' }[m[1]]}, sorszáma ${m[2]}` : ''; }],
+    [/^GHV\s*333\b/, 'GHV 333', 'Gnädig Péter – Honyek Gyula – Vigh Máté: 333 furfangos feladat fizikából',
+      r => { const m = /^\s*\/\s*(\d+)/.exec(r); return m ? `${m[1]}. feladat` : ''; }],
+    [/^IdPhO\b/, 'IdPhO', 'International distributed Physics Olympiad – online verseny 2020-ban, az akkor elmaradt Nemzetközi Fizikai Diákolimpia helyett',
+      r => OLY(/^\s*(\d{4})\s+([TE])(\d+)/.exec(r))],
+    [/^IPhO\b/, 'IPhO', 'Nemzetközi Fizikai Diákolimpia (International Physics Olympiad)', r => OLY(/^\s*(\d{4})\s+([TE])(\d+)/.exec(r))],
+    [/^EuPhO\b/, 'EuPhO', 'Európai Fizikai Diákolimpia (European Physics Olympiad)', r => OLY(/^\s*(\d{4})\s+([TE])(\d+)/.exec(r))],
+    [/^APhO\b/, 'APhO', 'Ázsiai Fizikai Diákolimpia (Asian Physics Olympiad)', r => OLY(/^\s*(\d{4})\s+([TE])(\d+)/.exec(r))],
+    [/^Eötvös\b/, 'Eötvös', 'Eötvös Loránd Fizikaverseny (Eötvös-verseny), az Eötvös Loránd Fizikai Társulat versenye',
+      r => { const m = /^\s*(\d{4})(?:\s*\/\s*(\d+))?/.exec(r); return m ? `${m[1]}${m[2] ? `, ${m[2]}. feladat` : ''}` : ''; }],
+    [/^OKTV\b/, 'OKTV', 'Országos Középiskolai Tanulmányi Verseny (fizika)',
+      r => {
+        const m = /^\s*(\d{4}\/\d{2})\s+(I{1,3})\.\s*kat\.\s*(?:(\d)\.\s*ford\.|(döntő))\s*(.*?)\s*(?:nyomán)?\s*$/.exec(r);
+        if (!m) return '';
+        const t = m[5].replace(/\.$/, ''), meres = /^M\d*$/.test(t);
+        const y = +m[1].slice(0, 4), tanev = `${y}/${Math.floor((y + 1) / 100) * 100 + +m[1].slice(5)}`;
+        return `${tanev}. tanév, ${m[2]}. kategória, ${m[3] ? m[3] + '. forduló' : 'döntő'}`
+          + (t ? `, ${meres ? (t.length > 1 ? t.slice(1) + '. ' : '') + 'mérési feladat' : t + '. feladat'}` : '');
+      }],
+    [/^Mikola\b/, 'Mikola', 'Mikola Sándor Országos Tehetségkutató Fizikaverseny'],
+    [/^Ortvay\b/, 'Ortvay', 'Ortvay Rudolf Nemzetközi Fizikai Problémamegoldó Verseny'],
+    [/^klasszikus\b/, 'klasszikus', 'Klasszikus, sokszor feldolgozott feladattípus; konkrét versenyforrását nem jelöljük meg.'],
+  ];
+  function tagHtml(tag) {
+    for (const [re, label, full, detail] of SRC) {
+      const m = re.exec(tag); if (!m) continue;
+      const rest = tag.slice(m[0].length);
+      const lines = [full];
+      const d = detail ? detail(rest) : '';
+      if (d) lines.push(d);
+      if (/\bnyomán\s*$/.test(tag)) lines.push('„nyomán”: az eredeti feladathoz képest módosítva vagy rövidítve.');
+      return `<button type="button" class="src-link" aria-expanded="false" data-pop="${esc(lines.join('\n'))}">${esc(label)}</button>${esc(rest)}`;
+    }
+    return esc(tag);
+  }
+  let srcPop = null, srcBtn = null;
+  function closeSrcPop() {
+    if (!srcPop || srcPop.hidden) return;
+    srcPop.hidden = true;
+    if (srcBtn) { srcBtn.setAttribute('aria-expanded', 'false'); srcBtn.removeAttribute('aria-describedby'); }
+    srcBtn = null;
+  }
+  function openSrcPop(btn) {
+    if (!srcPop) {
+      srcPop = document.createElement('div'); srcPop.className = 'src-pop'; srcPop.id = 'src-pop';
+      srcPop.setAttribute('role', 'tooltip'); srcPop.hidden = true; document.body.appendChild(srcPop);
+    }
+    closeSrcPop();
+    const [first, ...more] = btn.dataset.pop.split('\n');
+    srcPop.innerHTML = `<strong>${esc(first)}</strong>` + more.map(l => `<span>${esc(l)}</span>`).join('');
+    srcPop.hidden = false; srcBtn = btn;
+    btn.setAttribute('aria-expanded', 'true'); btn.setAttribute('aria-describedby', 'src-pop');
+    const r = btn.getBoundingClientRect(), vw = document.documentElement.clientWidth;
+    const w = srcPop.offsetWidth, h = srcPop.offsetHeight;
+    const left = Math.max(8, Math.min(r.left, vw - w - 8));
+    const below = r.bottom + 8 + h <= window.innerHeight || r.top - 8 - h < 0;
+    srcPop.style.left = (left + window.scrollX) + 'px';
+    srcPop.style.top = ((below ? r.bottom + 8 : r.top - 8 - h) + window.scrollY) + 'px';
+    srcPop.style.setProperty('--arrow-x', Math.max(10, Math.min(w - 10, r.left + r.width / 2 - left)) + 'px');
+    srcPop.classList.toggle('above', !below);
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('.src-link');
+    if (b) { e.preventDefault(); if (srcBtn === b) closeSrcPop(); else openSrcPop(b); return; }
+    if (srcPop && !srcPop.contains(e.target)) closeSrcPop();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && srcBtn) { const b = srcBtn; closeSrcPop(); b.focus(); } });
+  window.addEventListener('resize', closeSrcPop);
+
   function decorateExercises(root, lessonId) {
     lessonKey = lessonId || null;
     const solved = (lessonId && getSolved()[lessonId]) || new Set();
@@ -295,7 +369,7 @@
       const name = ex.getAttribute('data-title');
       const tag = ex.getAttribute('data-tag');
       head.innerHTML = `<span class="ex-num"><span class="n">${n}. feladat</span>${name ? ' – ' + esc(name) : ''}</span>${stars}`
-        + `${tag ? `<span class="ex-tag">${esc(tag)}</span>` : ''}<span class="solved" hidden>✓ megoldva</span>`;
+        + `${tag ? `<span class="ex-tag">${tagHtml(tag)}</span>` : ''}<span class="solved" hidden>✓ megoldva</span>`;
       ex.prepend(head);
       const st = { key, nParts: ex.querySelectorAll('.check, ul.mc').length, got: new Set(), done: solved.has(key), mark: head.querySelector('.solved'), self: null };
       st.mark.hidden = !st.done;

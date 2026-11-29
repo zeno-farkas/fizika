@@ -536,20 +536,27 @@
       this.labels.push({ p, tex, o });
     }
     _flushLabels() {
-      for (const { p, tex, o } of this.labels) {
-        const div = document.createElement('div');
-        div.className = 'fig-label';
+      // a felirat helye px-ben (a horgony felőli eltolással) és a doboz eltolása (%)
+      const L = this.labels.map(({ p, tex, o }) => {
         const [X, Y] = this.P(p);
-        let an = o.anchor || 'c';
-        let dir = Array.isArray(an) ? an : (ANCH[an] || [0, 0]);
+        const an = o.anchor || 'c', dir = Array.isArray(an) ? an : (ANCH[an] || [0, 0]);
         const off = o.offset != null ? o.offset : (an === 'c' ? 0 : 7);
         const dl = Math.hypot(dir[0], dir[1]) || 1;
-        const ox = dir[0] / dl * off, oy = -dir[1] / dl * off;
-        div.style.left = ((X + ox) / this.W * 100) + '%';
-        div.style.top = ((Y + oy) / this.H * 100) + '%';
         // a felirat dobozát a horgony felé toljuk: dir=(1,0) → bal széle a ponton
         const tx = -50 + 50 * Math.sign(Math.round(dir[0] * 100) / 100) * Math.min(1, Math.abs(dir[0]) * 1.4);
         const ty = -50 - 50 * Math.sign(Math.round(dir[1] * 100) / 100) * Math.min(1, Math.abs(dir[1]) * 1.4);
+        return { p, tex, o, x: X + dir[0] / dl * off, y: Y - dir[1] / dl * off, tx, ty };
+      });
+      // a tengelyek saját számát (pl. az origó „0”-ját) elhagyjuk, ha a lecke ugyanazt a feliratot kézzel ugyanoda írta
+      // (régi megkerülés) – különben két egyforma felirat fedné egymást
+      const dup = a => a.o._auto && L.some(b => !b.o._auto && String(b.tex) === String(a.tex) && Math.abs(b.x - a.x) < 2 && Math.abs(b.y - a.y) < 2 && Math.abs(b.tx - a.tx) < 1 && Math.abs(b.ty - a.ty) < 1 && (b.o.size || this.fs) === (a.o.size || this.fs));
+      for (const it of L) {
+        if (dup(it)) continue;
+        const { tex, o, tx, ty } = it;
+        const div = document.createElement('div');
+        div.className = 'fig-label';
+        div.style.left = (it.x / this.W * 100) + '%';
+        div.style.top = (it.y / this.H * 100) + '%';
         div.style.transform = `translate(${tx}%, ${ty}%)` + (o.rotate ? ` rotate(${-o.rotate}deg)` : '');
         const size = o.size || this.fs;
         div.style.fontSize = `max(${Math.min(size, 12)}px, ${size / this.W * 100}cqw)`;
@@ -558,6 +565,7 @@
         // így sötét módban sem lesz sötétebb folt), vagy megadott szín
         if (o.bg) { div.style.background = o.bg === true ? 'var(--fig-under, var(--fig-fill))' : col(o.bg); div.style.padding = '0 .15em'; div.style.borderRadius = '3px'; }
         if (o.opacity != null) div.style.opacity = o.opacity;
+        if (o._box) div.dataset.fbox = o._box;
         renderTex(div, tex, o.display);
         this.canvas.appendChild(div);
       }
@@ -645,7 +653,8 @@
       // (log tengelyt nem vágunk: ha az az origón túl folytatódik, a „0” elmarad – a vonalára esne)
       const xtl = o.xtickLabels, bottom0 = xtl === 'bottom', lin = !lx && !ly;
       if (lin && lone && !bottom0 && sx === 'need' && !o.yrange && xtl !== 'above' && stub(yr, org[1])) yr[0] = org[1];
-      if (lin && lone && !bottom0 && sy === 'need' && !o.xrange && o.ytickLabels !== 'right' && stub(xr, org[0])) xr[0] = org[0];
+      // (xtickLabels: 'bottom' mellett is: az y-tengely „0”-ja ott is a tengely bal oldalára kerül)
+      if (lin && lone && sy === 'need' && !o.xrange && o.ytickLabels !== 'right' && stub(xr, org[0])) xr[0] = org[0];
       const xm = minorOf(lx, o.xticks, xr[0], xr[1] - ux(14)), ym = minorOf(ly, o.yticks, yr[0], yr[1] - uy(14));
       if (o.grid) {
         const gx = o.grid === true || lx ? xt : ticks(Array.isArray(o.grid) ? o.grid[0] : o.grid, xr[0], xr[1] - ux(10), xr[0], xr[1], org[0], xs);
@@ -674,20 +683,21 @@
         if (!zero || zx) this.line([v, org[1] - uy(4)], [v, org[1] + uy(4)], { width: 1.2 });
         if (skx(v)) continue;
         // alul (bottom) az origóbeli jel is a valódi értékét kapja (nem „0”, ha az origó nem az adat 0-ja)
-        if (bottom) this.text([v, yr[0]], zero && !zx ? (o.originLabel != null && o.originLabel !== false ? o.originLabel : Math.abs(v * xs) < 1e-9 ? '0' : fx(v)) : fx(v), { anchor: 's', size: fsT, offset: 6, bg: tbg });
-        else if (o.xtickLabels !== false) this.text([v, org[1]], fx(v), { anchor: above ? 'n' : 's', size: fsT, offset: 9, bg: tbg });
+        if (bottom) this.text([v, yr[0]], zero && !zx ? (o.originLabel != null && o.originLabel !== false ? o.originLabel : Math.abs(v * xs) < 1e-9 ? '0' : fx(v)) : fx(v), { anchor: 's', size: fsT, offset: 6, bg: tbg, _auto: true });
+        else if (o.xtickLabels !== false) this.text([v, org[1]], fx(v), { anchor: above ? 'n' : 's', size: fsT, offset: 9, bg: tbg, _auto: true });
       }
       for (const v of yt) {
         if (Math.abs(v - org[1]) < 1e-9 && !zy) continue;
         this.line([org[0] - ux(4), v], [org[0] + ux(4), v], { width: 1.2 });
         if (sky(v)) continue;
-        if (o.ytickLabels !== false) this.text([org[0], v], fy(v), { anchor: right ? 'e' : 'w', size: fsT, offset: 9, bg: tbg });
+        if (o.ytickLabels !== false) this.text([org[0], v], fy(v), { anchor: right ? 'e' : 'w', size: fsT, offset: 9, bg: tbg, _auto: true });
       }
       const free = sx === 'need' ? yr[0] >= org[1] - 1e-9 : xr[0] >= org[0] - 1e-9;
-      if (showOrigin && !bottom && lone && (lin || free)) {
-        if (sx === 'need') this.text(org, '0', { anchor: above ? 'n' : 's', size: fsT, offset: 9, bg: tbg });
-        else this.text(org, '0', { anchor: right ? 'e' : 'w', size: fsT, offset: 9, bg: tbg });
-      } else if (showOrigin && !bottom && (lin || o.originLabel != null) && (xt.length || yt.length)) this.text(org, o.originLabel || '0', { anchor: 'sw', size: fsT, offset: 6, bg: tbg });
+      // xtickLabels: 'bottom' mellett az x-tengely „0”-ját a fenti ciklus írja ki (alul); az y-tengelyét ez
+      if (showOrigin && lone && (lin || free) && !(bottom && sx === 'need')) {
+        if (sx === 'need') this.text(org, '0', { anchor: above ? 'n' : 's', size: fsT, offset: 9, bg: tbg, _auto: true });
+        else this.text(org, '0', { anchor: right ? 'e' : 'w', size: fsT, offset: 9, bg: tbg, _auto: true });
+      } else if (showOrigin && !bottom && (lin || o.originLabel != null) && (xt.length || yt.length)) this.text(org, o.originLabel || '0', { anchor: 'sw', size: fsT, offset: 6, bg: tbg, _auto: true });
       // alapértelmezés: x-felirat a nyílhegy fölött-balra, y-felirat a nyílhegytől jobbra (a vásznon belül maradnak);
       // xlabelAt / ylabelAt: 'end' → a nyílhegyen túl (x: jobbra, y: fölötte), vagy tetszőleges horgony; labelBg: háttér
       const lbg = o.labelBg;
@@ -1117,24 +1127,36 @@
       if (shape === 'diamond') this.polygon([[c[0] - w / 2, c[1]], [c[0], c[1] + h / 2], [c[0] + w / 2, c[1]], [c[0], c[1] - h / 2]], st);
       else if (shape === 'oval') this.ellipse(c, w / 2, h / 2, st);
       else el('rect', { x: fmt(X - wpx / 2), y: fmt(Y - hpx / 2), width: fmt(wpx), height: fmt(hpx), rx: shape === 'rect' ? null : fmt(Math.min(9, hpx / 3)), style: this._style(st) }, this.layer);
-      if (tex != null && tex !== '') this.text(c, tex, { anchor: 'c', size, color: o.labelColor });
+      // _box: a doboz a check.mjs-nek (kilóg-e belőle a felirat – flowOverflow)
+      if (tex != null && tex !== '') this.text(c, tex, { anchor: 'c', size, color: o.labelColor, _box: [X, Y, wpx, hpx, shape].map(v => typeof v === 'number' ? fmt(v) : v).join(' ') });
       const edge = p => {
         const dx = (p[0] - c[0]) * this.s, dy = (p[1] - c[1]) * this.sy, ax = Math.abs(dx) / (wpx / 2), ay = Math.abs(dy) / (hpx / 2);
         const k = shape === 'diamond' ? ax + ay : shape === 'oval' ? Math.hypot(ax, ay) : Math.max(ax, ay);
         return k > 1e-12 ? [c[0] + (p[0] - c[0]) / k, c[1] + (p[1] - c[1]) / k] : c.slice();
       };
-      return { c, w, h, shape, edge };
+      // a határ pontja egy adott x-nél (felső él, ha s > 0, alsó, ha s < 0), ill. egy adott y-nál (jobb oldal, ha s > 0)
+      const half = a => { a = Math.min(1, Math.abs(a)); return shape === 'diamond' ? 1 - a : shape === 'oval' ? Math.sqrt(1 - a * a) : 1; };
+      const edgeX = (x, s = 1) => [x, c[1] + (s < 0 ? -1 : 1) * half((x - c[0]) * this.s / (wpx / 2)) * h / 2];
+      const edgeY = (y, s = 1) => [c[0] + (s < 0 ? -1 : 1) * half((y - c[1]) * this.sy / (hpx / 2)) * w / 2, y];
+      return { c, w, h, shape, edge, edgeX, edgeY };
     }
     // nyíl két flowBox (vagy pont) között: flowArrow(A, B, {via: [pontok], elbow: 'hv' | 'vh', gap (px), label, labelAt,
     // side, at, color, width, dash, head}) – a dobozok határától a határáig. via: töréspontok; elbow: 'hv' előbb vízszintesen,
     // majd függőlegesen (döntési fa ágai), 'vh' fordítva. A felirat (pl. 'igen' / 'nem': '\\text{igen}') a középső
-    // szakaszon, háttérrel. Visszaadja a rajzolt pontsort.
+    // szakaszon, háttérrel. fromX / toX: a nyíl ennél az x-nél lép ki A-ból, ill. be B-be (a doboz felső / alsó élén,
+    // a másik végpont felé), x: mindkettő – egyenes függőleges nyíl két, eltérő közepű doboz között; fromY / toY / y
+    // ugyanez vízszintesen (a bal / jobb élen). Visszaadja a rajzolt pontsort.
     flowArrow(A, B, o = {}) {
       const cA = A.c || A, cB = B.c || B;
+      const ax = o.x != null ? o.x : o.fromX, bx = o.x != null ? o.x : o.toX, ay = o.y != null ? o.y : o.fromY, by = o.y != null ? o.y : o.toY;
+      // a végpontok „célpontja”: a doboz közepe, vagy a megadott x / y-ra eltolva
+      const aA = A.edge ? [ax != null ? ax : cA[0], ay != null ? ay : cA[1]] : cA, aB = B.edge ? [bx != null ? bx : cB[0], by != null ? by : cB[1]] : cB;
       let via = o.via || [];
-      if (!via.length && o.elbow === 'hv') via = [[cB[0], cA[1]]];
-      else if (!via.length && o.elbow === 'vh') via = [[cA[0], cB[1]]];
-      const p0 = A.edge ? A.edge(via[0] || cB) : cA, p1 = B.edge ? B.edge(via[via.length - 1] || cA) : cB;
+      if (!via.length && o.elbow === 'hv') via = [[aB[0], aA[1]]];
+      else if (!via.length && o.elbow === 'vh') via = [[aA[0], aB[1]]];
+      const nA = via[0] || aB, nB = via[via.length - 1] || aA;
+      const end = (X, c, x, y, n) => !X.edge ? c : x != null && X.edgeX ? X.edgeX(x, n[1] - c[1]) : y != null && X.edgeY ? X.edgeY(y, n[0] - c[0]) : X.edge(n);
+      const p0 = end(A, cA, ax, ay, nA), p1 = end(B, cB, bx, by, nB);
       const pts = [p0, ...via, p1], g = o.gap != null ? o.gap : 2;
       const pull = (p, q) => { const d = [(q[0] - p[0]) * this.s, (q[1] - p[1]) * this.sy], l = Math.hypot(d[0], d[1]); return l > 2 * g ? [p[0] + (q[0] - p[0]) * g / l, p[1] + (q[1] - p[1]) * g / l] : p; };
       pts[0] = pull(pts[0], pts[1]); pts[pts.length - 1] = pull(pts[pts.length - 1], pts[pts.length - 2]);
@@ -1420,6 +1442,35 @@
         }
       }, Object.assign({}, o, { labelAt: o.labelAt || ((o.led || o.photo) && o.side !== 'right' ? V.mul(V.perp(V.norm(V.sub(q, p))), -1) : null) }));
     }
+    // bipoláris tranzisztor rajzjele: transistor(c, {type: 'npn' | 'pnp', r, flipX, flipY, circle, pins, label, labelAt,
+    // color, fill}) – c a kör közepe, r a sugara ábra-egységben (alapért. f.u(22)). Alapállás: a bázis balra, a kollektor
+    // fölfelé, az emitter lefelé vezet ki; flipX: a bázis jobbra, flipY: az emitter fölül. Az emitter nyila npn-nél
+    // kifelé, pnp-nél befelé mutat. circle: false → kör nélkül; pins: true → kis B, C, E betűk a kivezetéseknél.
+    // Visszaad: {B, C, E, c} – a kivezetések végpontjai a körön (ide köss vezetéket: f.wire([[x, y], T.B])).
+    transistor(c, o = {}) {
+      const R = o.r ? this.px(o.r) : 22, sx = o.flipX ? -1 : 1, sy = o.flipY ? -1 : 1, col = o.color || 'fg';
+      const P = (u, v) => [c[0] + sx * this.u(u * R), c[1] + sy * this.uy(v * R)];
+      const ve = Math.sqrt(1 - 0.45 * 0.45);
+      if (o.circle !== false) this.circle(c, R, { px: true, width: 1.5, color: col, fill: o.fill || 'none' });
+      const B = P(-1, 0), C = P(0.45, ve), E = P(0.45, -ve), bx = -0.32;
+      this.line(B, P(bx, 0), { width: 1.6, color: col });
+      this.line(P(bx, -0.55), P(bx, 0.55), { width: 3.2, color: col, cap: 'butt' });
+      this.polyline([P(bx, 0.25), P(0.45, 0.62), C], { width: 1.6, color: col });
+      const e0 = P(bx, -0.25), e1 = P(0.45, -0.62);
+      this.polyline([e0, e1, E], { width: 1.6, color: col });
+      if (o.type === 'pnp') this.arrow(e1, V.lerp(e1, e0, 0.62), { width: 1.6, head: 8, color: col });
+      else this.arrow(e0, V.lerp(e0, e1, 0.85), { width: 1.6, head: 8, color: col });
+      if (o.pins) {
+        const pc = 'muted', ps = 12;
+        // a B a bázisvezeték fölött a körön kívül, a C és az E a kivezetés mellett kifelé (nem a körvonalon)
+        const h = sx > 0 ? 'w' : 'e', v = sx > 0 ? 'e' : 'w';
+        this.text(B, '\\text{B}', { anchor: (o.flipY ? 's' : 'n') + h, size: ps, color: pc, offset: 4 });
+        this.text(C, '\\text{C}', { anchor: (sy > 0 ? 'n' : 's') + v, size: ps, color: pc, offset: 4 });
+        this.text(E, '\\text{E}', { anchor: (sy > 0 ? 's' : 'n') + v, size: ps, color: pc, offset: 4 });
+      }
+      if (o.label) this.text(c, o.label, { anchor: o.labelAt || (sx > 0 ? 'e' : 'w'), offset: R + (o.pins ? 18 : 6), color: o.labelColor, bg: o.bg });
+      return { B, C, E, c };
+    }
 
     // ------------------------------ elektrosztatika ------------------------------
     // töltés: charge(p, '+'|'-'|'0', {r, label, at, color, opaque, bg}). opaque (alapért. true): átlátszatlan
@@ -1436,12 +1487,14 @@
       if (o.label) this.text(p, o.label, { anchor: o.at || 'ne', offset: r * this.s + 2, bg: o.bg });
     }
     // mágneses tér jele: dot = felénk, cross = tőlünk
-    // {r, color, width, opacity}
+    // {r, px, color, width, opacity} – r: a kör sugara ÁBRA-EGYSÉGBEN (alapért. f.u(7), azaz 7 px); px: true → r px-ben
     fieldMark(p, kind = 'dot', o = {}) {
-      const r = o.r || this.u(7), st = { color: o.color || 'muted', width: o.width || 1.3, opacity: o.opacity };
-      this.circle(p, r, st);
+      const rp = !o.r ? 7 : o.px ? o.r : this.px(o.r), st = { color: o.color || 'muted', width: o.width || 1.3, opacity: o.opacity };
+      const r = this.u(rp);
+      this.circle(p, rp, Object.assign({ px: true }, st));
       if (kind === 'dot') this.point(p, { r: 2.2, color: st.color, opacity: o.opacity });
-      else { const k = r * 0.7; this.line(V.add(p, [-k, -k]), V.add(p, [k, k]), st); this.line(V.add(p, [-k, k]), V.add(p, [k, -k]), st); }
+      else { const kx = this.u(rp * 0.7), ky = this.uy(rp * 0.7); this.line(V.add(p, [-kx, -ky]), V.add(p, [kx, ky]), st); this.line(V.add(p, [-kx, ky]), V.add(p, [kx, -ky]), st); }
+      return r;
     }
     // a rajz síkjára merőleges vezető keresztmetszete: conductor(p, 'out' | 'in' | null, {r, color, label, at, bg})
     // 'out': az áram felénk folyik (pont), 'in': tőlünk el (kereszt), null: áram nélkül. Átlátszatlan korong (a mögötte

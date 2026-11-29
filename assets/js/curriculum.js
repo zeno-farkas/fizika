@@ -4878,8 +4878,9 @@ window.CURRICULUM = {
     "Kötélen keringő testek, rövidülő fonal (a lyukon átvezetett fonálon keringő korongot az L3-mech-07 egy feladata perdületmegmaradással kiszámolta – ismétlés; új: a perdülettétel deriválttal, a fonál munkája és a pálya)",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-mech-06-merev-test-dinamika",
@@ -4914,8 +4915,9 @@ window.CURRICULUM = {
     "Rúd ütközése golyóval, ütési középpont (miért ne a kéz közelében csapjunk)",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-mech-07-statika-verseny",
@@ -4951,8 +4953,9 @@ window.CURRICULUM = {
     "Egyensúly mint U minimuma: félgömb billegése (a hengeren gördülve billegő kocka stabilitását az L4-mech-02 egy feladata már kiszámolta – röviden, linkkel)",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 13
   },
   {
    "id": "L4-mat-04-taylor-parcialis-derivalt",
@@ -5033,8 +5036,9 @@ window.CURRICULUM = {
     "Úszó test függőleges rezgései, két folyadék határán",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 13
   },
   {
    "id": "L4-mech-09-rugalmassag-feluleti-feszultseg",
@@ -5072,8 +5076,9 @@ window.CURRICULUM = {
     "Kapilláris emelkedés, peremszög",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-mat-05-komplex-szamok-fazorok",
@@ -5156,8 +5161,9 @@ window.CURRICULUM = {
     "A gerjesztett rezgés partikuláris megoldása komplexen és valós alakban",
     "A szuperpozíció elve; gyakorlás megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-rezg-01-rezgesek-verseny",
@@ -5197,8 +5203,9 @@ window.CURRICULUM = {
     "Lebegés csatolt ingáknál, energiaáramlás (animáció) (a lebegés matematikája: L3-mat-04)",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-csill-01-centralis-mozgas-kepler",
@@ -5235,8 +5242,9 @@ window.CURRICULUM = {
     "Hohmann-pálya a Marsra: Δv és utazási idő",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-csill-02-arapaly-kettos-rendszerek",
@@ -5277,8 +5285,9 @@ window.CURRICULUM = {
     "Kettőscsillag tömegének meghatározása",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-meres-02-hibaterjedes-illesztes",
@@ -5400,8 +5409,9 @@ window.CURRICULUM = {
     "Szabad úthossz, a hővezetés (λ: L3-hotan-04) és a viszkozitás (η: L3-mech-08, L4-meres-01) becslése; a légkör szökése",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-hotan-03-hotranszport",
@@ -5517,8 +5527,9 @@ window.CURRICULUM = {
     "Folyadék emelkedése kondenzátorban",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-elek-03-halozatok-tranziensek",
@@ -5635,8 +5646,9 @@ window.CURRICULUM = {
     "Mágneses palack és Van Allen-övek",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 10
   },
   {
    "id": "L4-elek-06-indukcio-verseny",
@@ -5673,8 +5685,9 @@ window.CURRICULUM = {
     "Szupravezető gyűrű és mágnes; Faraday-korong",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-elek-07-valtoaram-komplex",
@@ -5712,8 +5725,9 @@ window.CURRICULUM = {
     "A teljesítménytényező javítása kondenzátorral; váltóáramú hidak",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-rezg-02-hullamegyenlet",
@@ -5758,8 +5772,9 @@ window.CURRICULUM = {
     "Csoportsebesség két közeli frekvencia lebegéséből (animált JS; a lebegés: L3-mat-04); Mach-kúp és lökéshullám",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-opt-01-fermat-geometriai-optika",
@@ -5834,8 +5849,9 @@ window.CURRICULUM = {
     "Newton-gyűrűk, Michelson-interferométer és a koherenciahossz",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-modern-01-lorentz-transzformacio",
@@ -5918,8 +5934,9 @@ window.CURRICULUM = {
     "Körpálya mágneses mezőben, relativisztikus ciklotronfrekvencia",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 13
   },
   {
    "id": "L4-modern-03-kvantumfizika-verseny",
@@ -5957,8 +5974,9 @@ window.CURRICULUM = {
     "Fénynyomás és napvitorla",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L4-modern-04-mag-es-reszecskefizika",
@@ -5995,8 +6013,9 @@ window.CURRICULUM = {
     "A részecskék családfája, Feynman-ábrák kvalitatívan (SVG)",
     "Versenyfeladatok megoldással"
    ],
-   "status": "planned",
-   "available": false
+   "status": "ready",
+   "available": true,
+   "exercises": 12
   },
   {
    "id": "L5-mat-01-vektoranalizis",

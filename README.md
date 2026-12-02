@@ -66,6 +66,7 @@ impresszum.html                impresszum: készítők, licenc
 leckek/L1..L5/<id>.html       leckék
 leckek/_dev/figtest.html      ábrakatalógus / tesztoldal
 assets/css/style.css           közös stílus (világos/sötét, mobil/desktop)
+assets/icons/                  a logó (atom) mint favicon: favicon.svg, favicon.ico, apple-touch-icon.png
 assets/css/sync.css            a haladás-átvitel ablakának stílusa
 assets/js/core.js              leckekeret: fejléc, oldalsáv, előismeretek, tartalomjegyzék, lapozó, feladatellenőrző
 assets/js/fig.js               vektoros SVG ábrakönyvtár (mechanika, áramkör, optika, terek, grafikonok, csúszkák, animáció)

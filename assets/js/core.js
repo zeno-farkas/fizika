@@ -584,7 +584,7 @@
       const ls = (C.lessons || []).filter(l => l.level === lv.id);
       if (!ls.length) continue;
       html += `<details class="nav-level" data-level="${esc(lv.id)}"${cur && cur.level === lv.id ? ' open' : ''}>`
-        + `<summary><span class="lvl-num">${esc(lv.id)}</span><span class="lvl-name">${esc(lv.name)}</span><span class="lvl-prog" title="megtanult / elkészült leckék"></span></summary>`;
+        + `<summary><span class="lvl-num">${esc(lv.id)}</span><span class="lvl-name">${esc(lv.name)}</span><span class="lvl-prog" title="megtanult leckék / a szint leckéi"></span></summary>`;
       for (const t of C.topics || []) {
         const tl = ls.filter(l => l.topic === t.id);
         if (!tl.length) continue;
@@ -798,7 +798,6 @@
     const done = getDone();
     const solved = getSolved();
     const lessons = C.lessons || [];
-    const avail = lessons.filter(l => l.available);
     const doneCount = lessons.filter(l => done.has(l.id)).length;
     const topics = (C.topics || []).map(t => topicOf(t.id));
     const stateFilter = Object.assign({ topics: [], q: '', group: 'order' }, store.get('fizika.filter', {}) || {});
@@ -814,7 +813,7 @@
           <span class="lc-head"><span class="level-badge">${esc(lv.id)}</span><span class="lc-name">${esc(lv.name)}</span></span>
           <span class="lc-short">${esc(lv.short || firstSentence(lv.description))}</span>
           <span class="lc-foot">
-            <span class="progressbar" title="${ls.length} leckéből ${ready.length} kész, ebből ${nd} megtanulva"><span style="width:${pct(nd, ready.length)}%"></span></span>
+            <span class="progressbar" title="${ready.length < ls.length ? `${ls.length} leckéből ${ready.length} kész, ebből ` : `${ready.length} leckéből `}${nd} megtanulva"><span style="width:${pct(nd, ready.length)}%"></span></span>
             <span class="lc-prog">${nd} / ${ready.length} megtanulva${ready.length < ls.length ? ` <span class="lc-of">· ${ls.length - ready.length} készül</span>` : ''}</span>
             <span class="lc-topics">${tps.map(t => `<span class="dot" style="--tc:${t.color}" title="${esc(t.name)}"></span>`).join('')}</span>
           </span>
@@ -826,7 +825,6 @@
         <p>Öt szinten felépülő tananyag. Minden lecke csak azokra az ismeretekre épít, amelyek a korábbi leckékben – vagy alacsonyabb szinten – már szerepeltek, a szükséges matematikát is beleértve. Haladj sorban, vagy ugorj be ott, ahol a tudásod tart.</p>
         <div class="stats">
           <div><b>${lessons.length}</b>lecke a tantervben</div>
-          <div><b>${avail.length}</b>elkészült</div>
           <div><b class="done-count">${doneCount}</b>megtanultad</div>
         </div>
         <div class="progressbar" title="Haladás"><span style="width:${pct(doneCount, lessons.length)}%"></span></div>

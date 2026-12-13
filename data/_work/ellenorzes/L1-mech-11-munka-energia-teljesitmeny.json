@@ -1,0 +1,30 @@
+{
+ "id": "L1-mech-11-munka-energia-teljesitmeny",
+ "findings": [
+  {
+   "id": "L1-mech-11-munka-energia-teljesitmeny",
+   "line": 423,
+   "where": "7. ábra (f-hullamvasut), energiasávok kiírása, súrlódás „van” állás",
+   "category": "abra-hiba",
+   "severity": "aprosag",
+   "verdict": "reszben",
+   "quote": "hu(E, 0) + '\\\\unit{kJ}'",
+   "problem": "A négy energiasáv értékét az ábra külön-külön egész kJ-ra kerekíti (hu(E, 0)), ezért súrlódással a kiírt helyzeti + mozgási + belső energia gyakran nem adja ki a mellette kiírt „összes 100 kJ”-t. Éppen az alapállapotban (t = 3,6 s), amikor a tanuló a képaláírás utasítására („Válts a súrlódás »van« állására”) átkapcsol, az ábra ezt mutatja: helyzeti 18 kJ, mozgási 74 kJ, belső 9 kJ, összes 100 kJ – vagyis 18 + 74 + 9 = 101 ≠ 100 (a tényleges értékek: 17,51 + 73,71 + 8,77 = 100,00). A menetrendet újraszámolva (tmp/ellenorzes/work/L1-mech-11-munka-energia-teljesitmeny-elmelet/hv.mjs) a csúszka 155 állásából 38-ban 99 vagy 101 az összeg; a renderelt kép: tmp/ellenorzes/shots-elm/L1-mech-11-munka-energia-teljesitmeny/fig-07-f-hullamvasut.desktop.s=1.png. Ez éppen annál az ábránál zavaró, amelynek a képaláírása azt tanítja: „Az összes energia ekkor is 100 kJ marad.” (Súrlódás nélkül, két tagnál a hiba nem lép fel.)",
+   "fix": "A 416. sorban számolt értékeket úgy kerekítsd, hogy a kiírt tagok összege 100 legyen: pl. a 418. sor előtt `const EhR = Math.round(Eh), EbR = Math.round(Eb_), EmR = Eo - EhR - EbR;`, és a rows tömbben a kiíráshoz ezeket használd (a sáv hossza maradhat a pontos értékből). Alternatíva: a 423. sorban hu(E, 1) – egy tizedesjeggyel a 0,1 kJ-os eltérés már nem feltűnő, de ekkor sem garantált a pontos összeg, ezért az első megoldás a jobb.",
+   "lens": "elmelet",
+   "why": "A hiba valódi: a menetrendet saját szkripttel újraszámolva (a lecke kódjának másolata, node) a súrlódás „van” állásában a csúszka 155 állásából 38-ban a három külön kerekített tag összege 99 vagy 101; az alapállásban (t = 3,6 s) 17,51 + 73,71 + 8,77 kJ → 18 + 74 + 9 = 101 a kiírt „összes 100 kJ” mellett. Súrlódás nélkül mind a 155 állásban 100 az összeg. Azért csak részben: az átnéző javítása (mozgási = 100 − kerekített helyzeti − kerekített belső) minden kerekítési hibát a mozgási energiára tol, így az a pontos értéktől akár 0,89 kJ-lal is eltér (pl. t = 3,6 s-nál 73,71 helyett 73 kJ állna). Helyette a legnagyobb törtrész módszerét alkalmaztam: az eltérés legfeljebb 0,63 kJ, t = 3,6 s-nál 17 + 74 + 9 = 100. Mind a 2×155 állásban ellenőrizve: az összeg mindig 100; súrlódás nélkül a kiírás egyetlen állásban sem változik a korábbihoz képest.",
+   "applied": true,
+   "what": "A 7. ábra (f-hullamvasut) kódjában a rows tömb elé 3 új sor került: megjegyzés, `const Es = [Eh, Em, Eb_], R = Es.map(Math.floor);`, majd a hiányzó 1–2 kJ kiosztása a legnagyobb törtrészű tagoknak (`[0, 1, 2].sort(…).slice(0, Math.max(0, Eo − R[0] − R[1] − R[2])).forEach(i => R[i]++)`). A rows sorai negyedik elemként megkapták a kiírandó egész értéket (R[0], R[1], R[2], Eo), a forEach destrukturálása `[lab, E, c]` → `[lab, E, c, Ek]`, a felirat `hu(E, 0)` → `hu(Ek, 0)`. A sávok hossza és a felirat helye továbbra is a pontos E értékből számolódik; a h, v kiírás, a képaláírás és a lecke szövege nem változott (nincs függő hely: a szöveg az ábra köztes értékeire nem hivatkozik)."
+  }
+ ],
+ "checkOk": true,
+ "otherFiles": [],
+ "curriculumNotes": [],
+ "notes": "A feladatok-átnéző 0 találatot adott, az elmélet-átnéző 1-et (apróság, ábrakiírás kerekítése). check.sh --figs: ✓, 0 hiba, 0 figyelmeztetés; a fig-07 s=1 és max képet megnéztem (17/74/9/100, ill. 15/55/30/100 kJ). Mellékes megfigyelés, nem javítottam (nem látszik a kiírásban, és a kód megjegyzése tudatos egyszerűsítésként kezeli): súrlódással az első kb. 0,44 m-en a 100 − E_h − E_b képlet enyhén negatív (legfeljebb −0,06 kJ) mozgási energiát adna, a kód ezt 0-ra vágja; a kiírt összeg itt is 100.",
+ "postReview": {
+  "changesReviewed": 1,
+  "problems": [],
+  "checkOk": true,
+  "notes": "Egyetlen javítás (7. ábra, f-hullamvasut: az energiasávok kiírt egész kJ-értékei a legnagyobb törtrész módszerével kerekítve, hogy az összegük 100 legyen). A menetrendet saját node-szkripttel újraszámoltam: mindkét súrlódásállásban a csúszka 155 állásán és egy 0,0001 s-os finom rácson (lejátszás közbeni köztes állapotok) a kiírt helyzeti + mozgási + belső összeg mindig pontosan 100, negatív érték nincs; súrlódás nélkül a 155 állás egyikében sem változott a kiírás a régihez képest; súrlódással a régi kód 38 állásban adott 99/101-et (a javító száma stimmel), az új kiírás legfeljebb 0,67 kJ-lal tér el a pontos értéktől (elvi felső korlát 2/3), így a kiírt h-ból (1 tizedes) visszaszámolt E_h-val sem kerül ellentmondásba. A sávok hossza, a h és v kiírás, a képaláírás változatlan; a lecke szövege (A hullámvasút sebessége példa: 100 000 J, 20 m/s) nem függ az ábra köztes értékeitől. data-key nem változott. check.sh --figs: ✓, 0 hiba, 0 figyelmeztetés; a fig-07 képeit megnéztem (alap: 37/63/0/100; s=1: 17/74/9/100; max, súrlódással: 15/55/30/100 kJ). Cáfolt találat nincs."
+ }
+}

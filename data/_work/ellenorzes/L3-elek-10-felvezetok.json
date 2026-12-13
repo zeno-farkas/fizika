@@ -1,0 +1,70 @@
+{
+ "id": "L3-elek-10-felvezetok",
+ "findings": [
+  {
+   "id": "L3-elek-10-felvezetok",
+   "line": 23,
+   "where": "3. ábra (f-sajat), a kiírt n_i érték T = 250 K csúszkaállásnál – az SC.sci segédfüggvény (22–26. sor), amelyet a 227. sor hív",
+   "category": "abra-hiba",
+   "severity": "aprosag",
+   "verdict": "megerositve",
+   "quote": "const n = Math.floor(Math.log10(v) + 1e-9), m = v / Math.pow(10, n);",
+   "problem": "Az SC.sci a mantisszát a kerekítés előtt normálja, ezért 9,95 ≤ m < 10 esetén „10,0·10^n” jelenik meg. A 3. ábra T = 250 K állásában n_i = 9,99·10^13 m^-3, a felirat „n_i ≈ 10,0·10^13 m^-3” volt, ami nem normálalak.",
+   "fix": "A kerekítés után újranormálni (m ≥ 10 esetén m/10, n+1).",
+   "lens": "elmelet",
+   "why": "Saját számolással (Python) a kód képletéből T = 250 K-en n_i = 9,9917·10^13, a régi függvény „10,0·10^13”-at ad; a többi hat állásban (200, 300–500 K) és az 5e28/n_i értékekre mind a hét állásban a régi és az új kimenet azonos (1,1·10^11; 1,0·10^16; 2,8·10^17; 3,5·10^18; 2,5·10^19; 1,2·10^20, ill. 4,6·10^17; 5,0·10^14; 5,0·10^12; 1,8·10^11; 1,4·10^10; 2,0·10^9; 4,0·10^8). Az SC.sci-t csak ez az egy sor hívja. A javítás után újrarenderelve (shots-B, T=250): „n_i ≈ 1,0·10^14 m^-3: minden 5,0·10^14. atomra jut egy pár”.",
+   "applied": true,
+   "what": "22–26. sor, SC.sci: „const n = Math.floor(Math.log10(v) + 1e-9), m = v / Math.pow(10, n);” → „let n = Math.floor(Math.log10(v) + 1e-9), m = Math.round(v / Math.pow(10, n) * 10) / 10; if (m >= 10) { m /= 10; n += 1; }” (megjegyzéssel). Más hely nem függ tőle (a szöveg 300 K-es értéke és a „közel harmincszoros / több mint háromszázszoros” arány változatlan)."
+  },
+  {
+   "id": "L3-elek-10-felvezetok",
+   "line": 903,
+   "where": "feladat data-key=12 („Napelemtábla”), megoldás",
+   "category": "szamolasi-hiba",
+   "severity": "aprosag",
+   "verdict": "megerositve",
+   "quote": "$I = P/U = 277/30\\unit{A} \\approx 9{,}25\\unit{A}$",
+   "problem": "A kiírt művelet nem adja a kiírt eredményt: 277/30 = 9,233 ≈ 9,23 A, nem 9,25 A. A 9,25 a kerekítetlen teljesítményből (277,4 W) jön.",
+   "fix": "A hányadosban a teljesítmény egy jeggyel pontosabban: 277,4/30.",
+   "lens": "feladatok",
+   "why": "Újraszámolva: A = 60·0,156² = 1,46016 m², P = 277,43 W, I = 9,248 A ≈ 9,25 A (a data-answer helyes); 277/30 = 9,233. A megoldásban kiírt 1460 W 19%-a pontosan 277,4 W, és 277,4/30 = 9,247 ≈ 9,25, tehát a 277,4 a kiírt közbenső értékkel is összhangban van.",
+   "applied": true,
+   "what": "903. sor, megoldás: „$I = P/U = 277/30\\unit{A} \\approx 9{,}25\\unit{A}$” → „$I = P/U = 277{,}4/30\\unit{A} \\approx 9{,}25\\unit{A}$”. A .check értékek (277; 9.25; 0.5) változatlanok."
+  },
+  {
+   "id": "L3-elek-10-felvezetok",
+   "line": 810,
+   "where": "feladat data-key=5, cím (data-title)",
+   "category": "nyelv-terminologia",
+   "severity": "aprosag",
+   "verdict": "megerositve",
+   "quote": "data-title=\"LED zsebtelepről\"",
+   "problem": "A cím zsebtelepet mond, a feladat szövege 9,0 V-os telepet. A magyar szóhasználatban a zsebtelep a 4,5 V-os laposelem (3R12), így a cím és az adat nem illik össze.",
+   "fix": "A címből a „zsebtelep” szó cseréje.",
+   "lens": "feladatok",
+   "why": "A „zsebtelep” a magyar (iskolai) nyelvben a 4,5 V-os lapos telepet jelenti; a feladat adata 9,0 V. A számolást nem érinti; a szó a tananyagban (leckek/, data/, assets/, docs/) máshol nem fordul elő, a címre más hely nem hivatkozik.",
+   "applied": true,
+   "what": "810. sor: data-title=\"LED zsebtelepről\" → data-title=\"LED 9 V-os telepről\" (a feladat szövegének „9,0 V-os teleppel” szóhasználatához igazítva). A data-key változatlan."
+  }
+ ],
+ "checkOk": true,
+ "otherFiles": [],
+ "curriculumNotes": [],
+ "notes": "Mindhárom találat valódi, mind apróság. A check ✓ (0 figyelmeztetés) a javítás előtt-után; a --figs futás (shots-B) után a 3. ábra T=250 és T=400 állását megnéztem. A sorszámok a javítás utáni fájlra vonatkoznak (az SC.sci egy sorral hosszabb lett, ezért az utána következő sorok +1-gyel tolódtak).",
+ "postReview": {
+  "changesReviewed": 3,
+  "problems": [
+   {
+    "id": "L3-elek-10-felvezetok",
+    "line": 903,
+    "quote": "ennek $19\\%$-a $P \\approx 277\\unit{W}$. Az áram $I = P/U = 277{,}4/30\\unit{A} \\approx 9{,}25\\unit{A}$",
+    "problem": "Nem következetes: a javítás után a megoldás a teljesítményt 277 W-nak írja ki, a következő mondat hányadosában viszont előzmény nélkül 277,4 áll P helyén. A szám maga helyes (1460·0,19 = 277,4; 277,4/30 = 9,247 ≈ 9,25), csak a tanuló nem látja, honnan jön.",
+    "fix": "A teljesítményt előbb 277,4 W-ként kiírni, és onnan kerekíteni 277 W-ra, így a hányados számlálója már szerepel a szövegben.",
+    "fixed": true,
+    "what": "903. sor, megoldás: „ennek $19\\%$-a $P \\approx 277\\unit{W}$.” → „ennek $19\\%$-a $P \\approx 277{,}4\\unit{W} \\approx 277\\unit{W}$.” A hányados (277,4/30 ≈ 9,25 A) és a .check értékek (277; 9.25; 0.5) változatlanok."
+   }
+  ],
+  "checkOk": true,
+  "notes": "Mindhárom javítás helyes és indokolt. SC.sci: Node-dal újraszámolva mind a 7 csúszkaállásra (n_i és 5e28/n_i) csak a T = 250 K-es felirat változik (10,0·10^13 → 1,0·10^14), a többi 13 kimenet azonos; határesetek (9,95e13, 999,99, 0,00995) is jók; a 3. ábra T=250 és T=400 képét megnéztem (shots-C). Cím (data-key=5): a „LED 9 V-os telepről” illik a kitűzéshez, a data-key változatlan, a zsebtelep szó máshol nem szerepel. Cáfolt találat nem volt. Megjegyzés (nem javítottam, nem hiba): a fig.js-ben van Fig.sci, a lecke saját SC.sci-je helyett az is használható volna. check ✓, 0 figyelmeztetés, kilépési kód 0 (--figs, 84 ábraállapot)."
+ }
+}

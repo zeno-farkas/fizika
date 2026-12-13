@@ -1,0 +1,45 @@
+{
+ "id": "L2-mat-07-radian-egysegkor",
+ "findings": [
+  {
+   "id": "L2-mat-07-radian-egysegkor",
+   "line": 518,
+   "where": "11. ábra (f-rezges) szkriptje: a forgó pont narancs szögíve; képaláírás az 507. sorban",
+   "category": "abra-hiba",
+   "severity": "aprosag",
+   "verdict": "megerositve",
+   "quote": "fzn = Math.atan2(Math.sin(fz), Math.cos(fz))",
+   "problem": "A képaláírás szerint a narancs ív a forgó pont ωt + φ0 szögét mutatja. Az atan2-s normálás a fázist a (−π; π] tartományba hozza, a fig.js arc() pedig negatív végszögnél az óramutató járásával egyezően rajzol, ezért minden fordulat második felében az ív alul, negatív irányban jelenik meg, és az idő múlásával rövidül, miközben a fázis nő. Ez ellentmond a lecke megállapodásának (pozitív szög = óramutatóval ellentétes) és a 6., 9. ábrának. A pont helye és a grafikon helyes.",
+   "fix": "A pozitív fázist a [0; 2π) tartományba kell hozni, a negatívat (csak φ0 < 0 esetén, a mozgás elején) meghagyni.",
+   "lens": "elmelet",
+   "why": "Az idézet megvan (518. sor). Az assets/js/fig.js arc() a0-tól a1-ig lineárisan interpolál, negatív a1-nél tehát az óramutató irányában rajzol. Saját számolás: A = 1,5 cm, T = 2 s, φ0 = 0, t = 3,05 s → fázis 549° ≡ 189°, a régi kód −171°-os ívet adott; t = 1,5 s-nál 270° helyett −90°-ot. A javítás után készült képen (shots-B, t=3.05) az ív 189°-on át, pozitív irányban fut a ponthoz. Az átnéző javaslatát (fz % 2π) egy kis eltolással egészítettem ki: a puszta maradékképzés a csúszkarács 11 állásában (pl. T = 1 s, φ0 = −π, t = 5,5 s; T = 1,5 s, φ0 = 0, t = 7,5 s) kerekítési hiba miatt 2π − ε-t adott volna, vagyis teljes kört ott, ahol a fázis ≡ 0; a (fz + 1e-9) % 2π alaknál a teljes rácson (10 143 állás) nincs ilyen eset, és az érték mindenütt egyezik a pontos fázissal.",
+   "applied": true,
+   "what": "518. sor: `fzn = Math.atan2(Math.sin(fz), Math.cos(fz));` → `fzn = fz < 0 ? fz : (fz + 1e-9) % (2 * Math.PI);` (rövid megjegyzéssel a sor végén). Az 523. sor (f.arc) és a képaláírás változatlan; az alapállás képe (t = 2,6 s, fázis 108°) nem változik. Más függő hely nincs."
+  },
+  {
+   "id": "L2-mat-07-radian-egysegkor",
+   "line": 687,
+   "where": "feladat data-key=10 („Mikor van a test 2 cm-en?”), a t_1 ellenőrző mezője",
+   "category": "check-vagy-mc-hiba",
+   "severity": "aprosag",
+   "verdict": "megerositve",
+   "quote": "data-answer=\"0.16667\" data-tol=\"1%\"",
+   "problem": "A t_1 = 1/6 s mező 1%-os relatív tűrése csak ±0,00167 s, ezért a századmásodpercre kerekített 0,17 s-ot (eltérés 0,0033 s = 2%) hibásnak jelöli, miközben a t_2 mező az ugyanígy kerekített 0,83 s-ot elfogadja. A feladat nem ír elő tizedesjegyszámot az időre.",
+   "fix": "687. sor: data-tol=\"0.005\" (abszolút tűrés).",
+   "lens": "feladatok",
+   "why": "Az idézet megvan; a core.js 443–444. sora szerint a %-os tűrés |ans|·p/100. Saját számolás: 1%-nál a 0,17 kiesik (|0,17 − 0,16667| = 0,00333 > 0,00167), a 0,167 és az 1/6 belefér; a t_2 mező a 0,83-at elfogadja. 0,005-ös abszolút tűrésnél az elfogadott sáv 0,1617–0,1717 s: a 0,17, a 0,167 és az 1/6 jó, a tipikus hibás értékek (0,16; 0,159 a sin x ≈ x közelítésből; 0,2) nem. A megoldás szövege (≈ 0,167 s) változatlanul helyes. A t_2 mezőt nem módosítottam: az nem hibás (0,83; 0,833; 5/6 mind elfogadott), a legkisebb változtatás elve szerint maradt 1%.",
+   "applied": true,
+   "what": "687. sor: `data-answer=\"0.16667\" data-tol=\"1%\"` → `data-answer=\"0.16667\" data-tol=\"0.005\"`. A data-answer, a tipp és a megoldás változatlan."
+  }
+ ],
+ "checkOk": true,
+ "otherFiles": [],
+ "curriculumNotes": [],
+ "notes": "Mindkét találat valódi, apróság. Az ábrajavításnál az átnéző képletét lebegőpontos kerekítés ellen 1e-9-es eltolással egészítettem ki (lásd a why mezőt). A check a --figs futással együtt ✓, kilépési kód 0; új figyelmeztetés nincs (a korábbi tájékoztatás: 11 ábra alapértelmezett aria-labellel). A 11. ábra érintett állásait (t=3.05, k=-2, max, T=2.5) megnéztem a tmp/ellenorzes/shots-B alatt.",
+ "postReview": {
+  "changesReviewed": 2,
+  "problems": [],
+  "checkOk": true,
+  "notes": "Mindkét javítás helyes, teljes, új hibát nem okozott. (1) 518. sor, 11. ábra szögíve: a csúszkarács összes állásán (7 T × 9 φ0 × 161 t, háromféle kerekítéssel) újraszámolva az új fzn mindenütt 1e-9-en belül egyezik a pontos, [0; 2π)-be hozott fázissal, 2π−ε-os (hamis teljes kör) eset nincs; negatív ív csak φ0 < 0 mellett, a mozgás elején van, ami összhangban áll a képaláírással (t = 0-ban a szög éppen φ0). A pont helye (fz-ből) és a grafikon nem változott. Képek megnézve (shots-C: t=3.05 → 189°-os ív felül át, pozitív irányban; k=-2 → 18°; max → 180°). (2) 687. sor, t_1 tűrése 1% → 0.005 abszolút: 0,17; 0,167; 1/6 elfogadva, 0,16; 0,159; 0,2 elutasítva; az abszolút tűrés az AUTHORING szerint megengedett és a leckében máshol is használt alak; data-key, data-answer, tipp, megoldás változatlan. Elutasított (cafolva) találat nem volt. Check --figs: ✓, kilépési kód 0, 0 figyelmeztetés (csak a korábbi tájékoztatás: defaultAria 11)."
+ }
+}

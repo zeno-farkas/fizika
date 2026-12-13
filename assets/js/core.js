@@ -441,7 +441,8 @@
           const v = parseNum(inp.value);
           if (isNaN(v)) { out.className = 'verdict info'; out.textContent = MSG.nan; return; }
           const tol = tolS.endsWith('%') ? Math.abs(ans) * parseFloat(tolS) / 100 : parseFloat(tolS);
-          ok = Math.abs(v - ans) <= tol + 1e-12;
+          // a lebegőpontos ráhagyás relatív: abszolút 1e-12 mellett a nagyon kicsi (pl. 1e-15 nagyságú) válaszoknál a 0 is jónak számítana
+          ok = Math.abs(v - ans) <= tol + 1e-9 * Math.abs(ans);
         }
         inp.classList.add(ok ? 'ok' : 'bad');
         out.className = 'verdict ' + (ok ? 'ok' : 'bad');

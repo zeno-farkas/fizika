@@ -26,7 +26,9 @@
      Fig.make('#f', { x:[0,10], y:[0,5],
                       params: { a: { min: 0, max: 90, value: 30, step: 1, label: '\\alpha', unit: '°' } } },
               (f, p) => { … p.a … });
-   Animáció: params-ban egy paraméternél `animate: true` → lejátszás gomb.
+   Animáció: params-ban egy paraméternél `animate: true` → lejátszás gomb (speed: egység/s; körbe megy, loop: false → a végén megáll).
+   clock: true (az animate mellé; gázszimulációk ideje): a végén megáll, a gomb ↻ Újra lejátszás; bármely más paraméter
+   változásakor a paraméter min-re áll (lejátszás közben onnan megy tovább, egyébként ott áll).
    format: (érték, összes paraméter) => szöveg; buttons: [{label, onClick(p, f)}] saját gombok;
    share: 'kulcs' → az azonos kulcsú ábrák közös csúszkákon osztoznak (a params-ot adó első ábránál látszanak).
    Választó: params: { n: { choices: ['a', 'b'], value: 0 } } → rádiógombok, az érték az index (a check bejárja);
@@ -1919,6 +1921,8 @@
 
   // =====================================================================
   let choiceSeq = 0;               // a rádiógomb-csoportok egyedi name-je
+  // a lejátszás gomb feliratai (a gasfig.js is ezeket használja: Fig.PLAY …; a check.mjs a Szünet feliratot keresi)
+  const PLAY = '▶ Lejátszás', PAUSE = '❚❚ Szünet', REPLAY = '↻ Újra lejátszás';
   const queue = [];
   let ready = document.readyState !== 'loading';
   function whenReady(fn) { if (ready) fn(); else queue.push(fn); }
@@ -1936,7 +1940,8 @@
     let params = opts.params || null;
     let grp = opts.share ? groups[opts.share] : null;
     // ctl: a csoportnak már van csúszkás ábrája; waiting: a params nélküli társábrák, amelyek a csúszkás ábrára várnak
-    if (!grp) grp = { state: {}, renders: [], syncs: [], ctl: false, waiting: null };
+    // clocks: az időparaméterek (animate + clock: true) visszatekerői – más paraméter változásakor t = min
+    if (!grp) grp = { state: {}, renders: [], syncs: [], clocks: [], ctl: false, waiting: null };
     if (opts.share) groups[opts.share] = grp;
     const state = grp.state;
     // a csúszkák az első olyan ábránál vannak, amely params-ot ad (nem feltétlenül a csoport első ábrájánál);
@@ -1974,6 +1979,8 @@
     grp.renders.push(render);
     const renderAll = () => grp.renders.forEach(r => r());
     const syncAll = () => grp.syncs.forEach(s => s());
+    // a k paraméter változott: minden más óra (clock) vissza az elejére (a lejátszás folytatódik, ha ment)
+    const rewind = k => grp.clocks.forEach(c => { if (c.k !== k) c.rewind(); });
     // share-társábra a csúszkás ábra ELŐTT: az első rajzolás megvárja, hogy a csúszkás ábra beállítsa a kezdőértékeket
     // (különben a paraméterek undefined-ok lennének); ha a csoportban nincs csúszkás ábra, a Fig.make-hívások után rajzol
     if (opts.share && !grp.ctl && !params) {
@@ -2008,12 +2015,12 @@
             const r = document.createElement('input'); r.type = 'radio'; r.name = gname; r.value = String(ch0(p) + i);
             const t = document.createElement('span');
             if (p.tex) renderTex(t, c); else t.textContent = c;     // tex: true → a feliratok KaTeX-szel
-            r.addEventListener('change', () => { const v = ch0(p) + i; if (!r.checked || state[k] === v) return; state[k] = v; syncAll(); renderAll(); });
+            r.addEventListener('change', () => { const v = ch0(p) + i; if (!r.checked || state[k] === v) return; state[k] = v; rewind(k); syncAll(); renderAll(); });
             lab.append(r, t); box.appendChild(lab); return r;
           });
           const mark = () => bs.forEach((r, i) => { const on = state[k] === ch0(p) + i; r.checked = on; r.parentElement.classList.toggle('on', on); });
           grp.syncs.push(() => { if (+inp.value !== state[k]) inp.value = state[k]; mark(); });
-          inp.addEventListener('input', () => { state[k] = snapV(p, parseFloat(inp.value)); syncAll(); renderAll(); });
+          inp.addEventListener('input', () => { const v = snapV(p, parseFloat(inp.value)), ch = v !== state[k]; state[k] = v; if (ch) rewind(k); syncAll(); renderAll(); });
           mark(); box.appendChild(inp); ctr.appendChild(box);
           continue;
         }
@@ -2029,25 +2036,35 @@
           if (p.tex) renderTex(val, (f != null ? f : hu(Math.round(v * 1000) / 1000)) + (u ? (u in TIGHT ? TIGHT[u] : '\\,\\mathrm{' + u + '}') : ''));
           else val.textContent = (f != null ? f : String(Math.round(v * 1000) / 1000).replace('.', ',').replace('-', '\u2212')) + (u ? (u in TIGHT ? '' : ' ') + u : '');
         };
+        let clockSlider = null;                    // clock: a csúszka kézi húzása után a gomb felirata
         grp.syncs.push(() => { if (+inp.value !== state[k]) inp.value = state[k]; showVal(); });
-        inp.addEventListener('input', () => { state[k] = parseFloat(inp.value); syncAll(); renderAll(); });
+        inp.addEventListener('input', () => { const v = parseFloat(inp.value), ch = v !== state[k]; state[k] = v; if (ch) rewind(k); if (clockSlider) clockSlider(); syncAll(); renderAll(); });
         showVal();
         lab.append(name, inp, val); ctr.appendChild(lab);
         if (p.animate) {
-          const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = '▶ Lejátszás';
+          // clock: true – a paraméter az ábra ideje (gázszimulációk): a végén megáll (nem kezdi újra magától), a gomb
+          // ekkor ↻ Újra lejátszás; más paraméter (választó, csúszka) változásakor min-re áll, és ha ment, onnan megy tovább
+          const clock = !!p.clock, once = clock || p.loop === false;
+          const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = PLAY;
           let raf = null, last = 0;
           const speed = p.speed || (p.max - p.min) / 6;   // egység / másodperc
+          const label = () => { btn.textContent = raf ? PAUSE : clock && state[k] >= p.max ? REPLAY : PLAY; };
           const tick = ts => {
             if (!last) last = ts;
             const dt = (ts - last) / 1000; last = ts;
             let v = state[k] + speed * dt;
-            if (v > p.max) v = p.loop === false ? p.max : p.min + (v - p.max);
+            if (v > p.max) v = once ? p.max : p.min + (v - p.max);
             state[k] = v; inp.value = v; syncAll(); renderAll();
-            if (p.loop === false && v >= p.max) { stop(); return; }
+            if (once && v >= p.max) { stop(); return; }
             raf = requestAnimationFrame(tick);
           };
-          const stop = () => { cancelAnimationFrame(raf); raf = null; last = 0; btn.textContent = '▶ Lejátszás'; };
-          btn.addEventListener('click', () => { if (raf) stop(); else { if (state[k] >= p.max) state[k] = p.min; btn.textContent = '❚❚ Szünet'; raf = requestAnimationFrame(tick); } });
+          const stop = () => { cancelAnimationFrame(raf); raf = null; last = 0; label(); };
+          btn.addEventListener('click', () => { if (raf) stop(); else { if (state[k] >= p.max) state[k] = p.min; raf = requestAnimationFrame(tick); label(); } });
+          if (clock) {
+            clockSlider = label;                          // kézzel a végére húzva is ↻ Újra lejátszás
+            grp.clocks.push({ k, rewind: () => { state[k] = p.min; last = 0; label(); } });
+          }
+          label();
           ctr.appendChild(btn);
         }
       }
@@ -2113,5 +2130,6 @@
     modes,       // Fig.modes(K, m) → [{omega2, omega, vec}] (normálmódusok)
     linsolve,    // Fig.linsolve(A, b) → x (Gauss-elimináció; szinguláris A-nál null)
     tone,
+    PLAY, PAUSE, REPLAY,
   };
 })();

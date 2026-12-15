@@ -381,9 +381,11 @@ function plan(u) {
   return (u.plan = { states: st, notes, err: u.err, warn: u.warn || [] });
 }
 function pauseAnim(u) { for (const c of u.ctrs) for (const b of c.querySelectorAll('button')) if (/Szünet|❚❚/.test(b.textContent)) b.click(); }
+// az animált (idő)paraméterek utoljára: a clock: true idő más paraméter változásakor 0-ra áll (fig.js), így a
+// data-states és a bejárt állások ugyanazt a képet adják, akármilyen sorrendben állnak a params-ban
 function apply(u, vals) {
   pauseAnim(u);
-  for (const p of u.params) {
+  for (const p of [...u.params.filter(q => !q.anim), ...u.params.filter(q => q.anim)]) {
     const v = vals[p.k];
     if (v == null || parseFloat(p.inp.value) === v) continue;
     p.inp.value = String(v);

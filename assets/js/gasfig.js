@@ -8,7 +8,7 @@
 
      Gas.figure('#g-diff', {
        x: [-3, 103], y: [-3, 63], width: 560, alt: '…',      // mint a Fig.make-nél
-       params: {…}, live: { T: (run, p, regi) => … },        // live: újrakezdés nélkül érvényesül
+       params: {…},                                           // bármelyik változása elölről indítja (t = 0)
        rate: 40, end: 60,                                     // szimulációs idő / valódi s; megáll (s)
        setup: p => new Gas.Sim({…}),                          // indulóállapot; minden álláshoz ugyanaz a mag
        begin: run => …,                                       // az első Lejátszáskor (pl. válaszfal ki)
@@ -25,10 +25,12 @@
        graphs: [{ x, y, width, height, alt, draw, update }],  // grafikonok (saját vászon, álló + változó rész)
      });
 
-   run: { sim, p, t (lejátszott idő, s), since, begun, … } – a mérések is ide kerülhetnek.
-   run.since: az utolsó újrakezdés (0) vagy élő (live) paraméterváltás ideje; az
-   átlagot mutató kijelző csak run.t − run.since ≥ ablak után mutasson értéket
-   (a wait ezt teszi), különben a túl rövid ablak zajos értéket ad.
+   run: { sim, p, t (lejátszott idő, s), begun, … } – a mérések is ide kerülhetnek.
+   Az átlagot mutató kijelző csak run.t ≥ ablak után mutasson értéket (a wait ezt
+   teszi), különben a túl rövid ablak zajos értéket ad.
+   Paraméterváltáskor (választó, csúszka) a kísérlet elölről indul: ha ment, t = 0-tól
+   megy tovább, ha állt (vagy a végére ért), t = 0-n áll. Az end elérésekor megáll, a
+   gomb ekkor ↻ Újra lejátszás (a fig.js clock: true időparaméteréhez hasonlóan).
    Álló helyzetben indul; csak lejátszás közben, látható ábránál számol. Egy
    képkockában legfeljebb BUDGET ms-t számol: lassú gépen lassabban telik az idő.
    Gas.figures[id]: { play, pause, reset, step(s), run, perf, wait } – ellenőrzéshez
@@ -44,7 +46,7 @@
 const Gas = window.Gas, Fig = window.Fig;
 const BUDGET = 7, MAXDPR = 2, SAMPLE = 0.1, SHOW = 0.3, BINS = 16;
 const LEVELS = 5, BACK_SIZE = 0.78, BACK_FADE = 0.55;   // mélységjelzés: a leghátsó sáv mérete és halványítása
-const PLAY = '▶ Lejátszás', PAUSE = '❚❚ Szünet', NONE = '–';
+const { PLAY, PAUSE, REPLAY } = Fig, NONE = '–';      // a lejátszás gomb feliratai: ugyanazok, mint a fig.js-ben
 const figures = Gas.figures = {};
 const ink = new Set();                 // újrarajzolók témaváltáskor
 
@@ -75,7 +77,7 @@ function elem(tag, cls, parent, text) {
 Gas.figure = function (sel, o) {
   const view = elem('canvas', 'gas-canvas'), ctx = view.getContext('2d');
   view.setAttribute('aria-hidden', 'true');
-  const live = o.live || {}, graphs = (o.graphs || []).map(g => ({ o: g }));
+  const graphs = (o.graphs || []).map(g => ({ o: g }));
   let host = null, fig = null, run = null, over = null, readout = [], playBtn = null;
   let playing = false, visible = true, raf = 0, last = 0, sprites = null, pos = new Float64Array(0);
   let lvl = new Uint8Array(0), order = new Int32Array(0);
@@ -84,7 +86,7 @@ Gas.figure = function (sel, o) {
   // ---- a kísérlet ------------------------------------------------------------
   function reset(p) {
     const sim = o.setup(p);
-    run = { sim, p, t: 0, t0: sim.now, since: 0, begun: false, nextSample: 0, nextShow: 0 };
+    run = { sim, p, t: 0, t0: sim.now, begun: false, nextSample: 0, nextShow: 0 };
     if (pos.length < 3 * sim.n) pos = new Float64Array(3 * sim.n);
     if (o.start) o.start(run);
   }
@@ -101,7 +103,7 @@ Gas.figure = function (sel, o) {
   }
   function step(sec) {
     for (let k = Math.round(sec * 30); k > 0; k--) advance(1 / 30, Infinity);
-    run.nextShow = 0; paint(); measure();
+    run.nextShow = 0; paint(); measure(); label();
   }
 
   // ---- rajz --------------------------------------------------------------------
@@ -173,8 +175,8 @@ Gas.figure = function (sel, o) {
     for (const g of graphs) if (g.o.update) into(g.f, g.dyn, () => g.o.update(g.f, run.p, run));
     if (run.t >= run.nextShow) {
       run.nextShow = run.t + SHOW;
-      // wait: az utolsó újrakezdés / élő változtatás után ennyi s-ig nincs elég adat
-      for (const r of readout) r.node.textContent = r.wait && run.t - run.since < r.wait - 1e-9 ? NONE : r.value(run);
+      // wait: az (újra)indulás után ennyi s-ig nincs elég adat
+      for (const r of readout) r.node.textContent = r.wait && run.t < r.wait - 1e-9 ? NONE : r.value(run);
     }
   }
   function drawGraph(g) {
@@ -200,13 +202,16 @@ Gas.figure = function (sel, o) {
     raf = requestAnimationFrame(frame);
   }
   function wake() { if (playing && visible && !document.hidden && !raf) { last = 0; raf = requestAnimationFrame(frame); } }
+  const ended = () => !!o.end && run.t >= o.end;
+  // a gomb felirata: lejátszás közben Szünet, a végén Újra lejátszás, egyébként Lejátszás
+  function label() { if (playBtn) playBtn.textContent = playing ? PAUSE : ended() ? REPLAY : PLAY; }
   function play() {
-    if (o.end && run.t >= o.end) restart();
-    playing = true; if (playBtn) playBtn.textContent = PAUSE;
+    if (ended()) restart();
+    playing = true; label();
     wake();
   }
-  function pause() { playing = false; if (playBtn) playBtn.textContent = PLAY; run.nextShow = 0; measure(); }
-  function restart() { reset(run.p); redraw(); }
+  function pause() { playing = false; label(); run.nextShow = 0; measure(); }
+  function restart() { reset(run.p); redraw(); label(); }
   function redraw() { paint(); for (const g of graphs) drawGraph(g); run.nextShow = 0; measure(); }
 
   // ---- összeépítés ---------------------------------------------------------------
@@ -240,19 +245,20 @@ Gas.figure = function (sel, o) {
     x: o.x, y: o.y, width: o.width, alt: o.alt, params: o.params,
     buttons: [
       { label: PLAY, onClick: () => { playing ? pause() : play(); return false; } },
-      { label: '↺ Újra', onClick: () => { restart(); return false; } },
+      // elejére: t = 0 (ha ment, onnan megy tovább; a végén állva marad – a ↻ Újra lejátszás le is játssza)
+      { label: '⏮ Elejére', onClick: () => { restart(); return false; } },
     ],
   }, (f, p) => {
-    const old = run && run.p, diff = old ? Object.keys(p).filter(k => p[k] !== old[k]) : [];
-    if (!run || diff.some(k => !live[k]) || (diff.length && run.t === 0)) reset(p);
-    else if (diff.length) { run.p = p; run.since = run.t; for (const k of diff) live[k](run, p, old); }
+    // bármely paraméter változása elölről indítja a kísérletet; a lejátszás állapota (megy / áll) marad
+    const old = run && run.p;
+    if (!old || Object.keys(p).some(k => p[k] !== old[k])) reset(p);
     else run.p = p;
     const first = !fig;
     fig = f;
     o.draw(f, p, run);
     over = f.group(() => {});
     f.canvas.appendChild(view);
-    if (first) queueMicrotask(attach); else if (host) redraw();
+    if (first) queueMicrotask(attach); else if (host) { redraw(); label(); }
   });
 };
 })();

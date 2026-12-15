@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
 <link rel="stylesheet" href="../../assets/css/style.css">
 <script src="../../assets/js/fig.js"></script>
+<script src="../../assets/js/gas.js"></script>
+<script src="../../assets/js/gasfig.js"></script>
 <script defer src="../../assets/vendor/katex/katex.min.js"></script>
 <script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
 <script defer src="../../assets/js/curriculum.js"></script>
@@ -640,6 +642,44 @@ Fig.make('#f-flow2', { x: [0, 11], y: [-2.2, 4.4], width: 520, alt: 'Folyamatáb
     f.plot(x => 2.2 * Math.exp(-(x - 6.4) / 1.4) * Math.cos(2.6 * (x - 6.4)), { domain: [6.4, 10], color: 'blue', width: 2 });
   }
 });
+</script>
+
+<figure class="fig" id="g-minta"><figcaption>42. ábra. Futó gázszimuláció: Gas.figure(sel, {setup, rate, disks, draw, start, sample, readout, graphs, live}) – 150 merev gömb vékony, 4 átmérő mély dobozban (Gas.Sim, dim: 3), szemből nézve; a hátsó gömbök kisebbek és halványabbak. A Lejátszás gombbal indul. A T csúszka élő (live): újrakezdés nélkül melegít (scaleEnergy), a mért kijelző utána 2 s-ig „–” (readout wait). Alul a sebességek eloszlása (kb. 1 s-os felejtéssel) és a 3D-s Maxwell-görbe (Gas.theory3.speedPdf).</figcaption></figure>
+<script>
+(() => {
+  const R = 0.3, W = 60, H = 36, D = 2.4, N = 150, T0 = 300, BIN = 0.25, NB = 16;
+  const num = v => (v == null || !isFinite(v) ? '–' : Fig.huText(v, 2));
+  const meter = run => { run.m = new Gas.Meter(run.sim, 50, R); };     // 50 egység = 2,5 s átlag
+  Gas.figure('#g-minta', {
+    x: [-2, 62], y: [-2, 38], width: 420, alt: 'Merev gömbök mozgása vékony dobozban',
+    params: { T: { min: 150, max: 600, step: 50, value: T0, label: 'T', unit: 'K', text: 'hőmérséklet' } },
+    live: { T: (run, p, old) => { run.sim.scaleEnergy(p.T / old.T); meter(run); } },
+    rate: 20,
+    setup: p => new Gas.Sim({ dim: 3, w: W, h: H, d: D, seed: 4, species: [{ r: R }], groups: [{ n: N, T: p.T / T0 }] }),
+    disks: [{ color: 'blue', r: 0.8 }],
+    draw: f => f.rect([-0.5, -0.5], W + 1, H + 1, { width: 2.5 }),
+    start: run => { meter(run); run.h = new Float64Array(NB); run.w = 0; },
+    sample: run => {
+      run.m.sample();
+      run.w = run.w * 0.9 + 1; for (let k = 0; k < NB; k++) run.h[k] *= 0.9;
+      run.sim.speedHist(run.h, NB * BIN);
+    },
+    readout: [
+      { name: 'idő (s)', value: run => Fig.huText(run.t, 0) },
+      { name: 'mért ', tex: 'pV/(NkT)', wait: 2, value: run => { const q = run.m.read(); return num(q && q.p * run.sim.freeVolume(0) / N / q.T); } },
+    ],
+    graphs: [{
+      x: [-0.5, 4.3], y: [-8, 38], width: 420, height: 170, alt: 'A gömbök sebességének eloszlása és a Maxwell-görbe',
+      draw: (g, p) => {
+        g.axes({ xticks: 1, yticks: 10, grid: true, xlabel: 'v', ylabel: '\\%', labelBg: true });
+        g.plot(v => 100 * BIN * Gas.theory3.speedPdf(v, p.T / T0), { domain: [0, 4], color: 'red' });
+      },
+      update: (g, p, run) => {
+        for (let k = 0; k < NB; k++) { const y = Math.min(36, 100 * run.h[k] / run.w / N); if (y > 0) g.rect([k * BIN, 0], BIN, y, { fill: 'blue', fillOpacity: 0.35, color: 'blue', width: 1 }); }
+      },
+    }],
+  });
+})();
 </script>
 </section>
 

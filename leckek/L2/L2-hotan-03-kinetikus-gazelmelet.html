@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
 <link rel="stylesheet" href="../../assets/css/style.css">
 <script src="../../assets/js/fig.js"></script>
+<script src="../../assets/js/gas.js"></script>
+<script src="../../assets/js/gasfig.js"></script>
 <script defer src="../../assets/vendor/katex/katex.min.js"></script>
 <script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
 <script defer src="../../assets/js/curriculum.js"></script>
@@ -41,43 +43,84 @@
 </ol>
 </div>
 
-<p>Az 1. ábra egy ilyen modellgázt mutat egy dobozban. A szimulációban a golyók egymással nem ütköznek, csak a falakkal – a nyomás szempontjából ez mindegy, ahogy később látni fogjuk. Indítsd el, és figyeld a piros falat: a becsapódásokból összegyűlő lendület osztva az eltelt idővel az <strong>átlagos erő</strong>, amellyel a molekulák a falat nyomják.</p>
+<p>Az 1. ábra egy ilyen modellgázt mutat egy dobozban. A golyók a falakkal és egymással is rugalmasan ütköznek; az egymás közti ütközéseket ki is kapcsolhatod – a nyomás szempontjából ez mindegy, ahogy később látni fogjuk. Indítsd el, és figyeld a piros falat: a becsapódásokból összegyűlő lendület osztva az eltelt idővel az <strong>átlagos erő</strong>, amellyel a molekulák a falat nyomják.</p>
 
-<figure class="fig" id="f-szim"><figcaption>1. ábra. Modellgáz egy dobozban (síkban, önkényes egységekben, a molekulák tömege $m = 1$). A piros molekula sebességét nyíl mutatja. Alul: hány becsapódás érte eddig a piros falat, mekkora az eddigi átlagerő (összes átadott lendület / eltelt idő), és mekkora erőt jósol a következő szakasz képlete. Rövid idő alatt a kettő még eltér, hosszú idő alatt egyre jobban egyezik. A „sebesség” csúszka minden molekula sebességét ugyanannyiszorosára változtatja.</figcaption></figure>
+<div class="box note" data-title="Futó gázmodell">
+<p>Az 1. ábrán valódi szimuláció fut: a gép minden ütközést kiszámít, a falra ható erő nincs beleírva. Kevés a molekula (legfeljebb $400$, nem $10^{22}$), ezért a mért erő ingadozik; hosszabb idő átlaga pontosabb. A mozgás lassított, a doboz apró, a molekulák nagyítva látszanak: valójában a doboz térfogatának legfeljebb kb. $0{,}2\%$-át töltik ki. A doboz térbeli, de csak néhány molekulányi mély, és szemből látjuk: a hátsó molekulák kisebbek, halványabbak, és egymás mögé kerülhetnek. A molekulák így is térben mozognak, és egyik irány sincs kitüntetve, ezért ami erre a gázra igaz, az nagy tartályban is igaz.</p>
+</div>
+
+<figure class="fig" id="g-szim"><figcaption>1. ábra. Modellgáz egy dobozban, önkényes egységekben: a doboz hossza $L = 10$, a molekulák tömege $m = 1$. A doboz térbeli, de nagyon vékony, és szemből látjuk. A piros molekulát (a jobb láthatóság kedvéért nagyobbra rajzolva, és a doboz hátsó részén sem halványítva) könnyű követni: a falakon és a többi molekulával ütközve hirtelen irányt vált. A kijelzők: hány becsapódás érte eddig a piros falat, mekkora az eddigi átlagerő (összes átadott lendület / eltelt idő), és mekkora erőt ad átlagosan a következő szakaszokban levezetett $\Sigma\, m v_x^2/L$ képlet (a $v_x$ a piros falra merőleges sebességkomponens). A grafikonon kék az átlagerő, piros a képlet értéke pillanatról pillanatra. Ha az ütközések ki vannak kapcsolva, a molekulák átrepülnek egymáson, $v_x$-ük csak a falakon vált előjelet, így a képlet értéke állandó. Ha be vannak kapcsolva, a molekulák egymással ütközve lendületet cserélnek, $v_x$-ük folyton változik, a piros vonal ingadozik; ekkor a képlet időbeli átlagát vetjük össze a mért átlagerővel. Rövid idő alatt a kettő még eltér, hosszú idő alatt egyre jobban egyezik. A futás $40\unit{s}$ után megáll. A „sebesség” csúszka minden molekula sebességét ugyanannyiszorosára változtatja. Azonos $N$-nél a két kapcsolóállás ugyanabból a kezdőállapotból indul, így összevethető: alapállásban ($N = 200$) a $40$. másodpercre mindkét átlagerő $1\%$-on belül $500$. Kevés molekulánál az ütközések miatt a $\Sigma\, m v_x^2$ összeg is lassan ingadozik, ezért a két állás néhány százalékkal eltérhet.</figcaption></figure>
 <script>
 (() => {
-  let s = 20231;
-  const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-  const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
-  const W = 10, H = 6, r = 0.2;
-  const B = [];
-  for (let i = 0; i < 40; i++) B.push({ x: r + (W - 2 * r) * rnd(), y: r + (H - 2 * r) * rnd(), vx: 1.3 * gauss(), vy: 1.3 * gauss() });
-  B[0].vx = 1.6; B[0].vy = 0.9;
-  // visszaverődés egy [a, a+w] szakaszon: a "kiterített" u koordinátából a valódi hely és az irány
-  const refl = (u, a, w) => { const q = (((u - a) % (2 * w)) + 2 * w) % (2 * w); return q < w ? [a + q, 1] : [a + 2 * w - q, -1]; };
-  Fig.make('#f-szim', { x: [-0.4, 10.4], y: [-3.0, 6.4], width: 520,
-    params: { t: { min: 0, max: 100, value: 30, step: 0.05, label: 't', animate: true, speed: 5, format: v => Fig.huText(v, 1) },
-              k: { min: 0.5, max: 2, value: 1, step: 0.25, label: '\\text{sebesség}', format: v => '×' + Fig.huText(v, 2) },
-              N: { min: 5, max: 40, value: 20, step: 5, label: 'N' } } }, (f, p) => {
-    const a = r, w = W - 2 * r, b = W - r;
-    let hits = 0, dI = 0, th = 0, red = null;
-    f.rect([0, 0], W, H, { fill: 'blue', fillOpacity: 0.05, width: 2 });
-    f.line([W, 0], [W, H], { color: 'red', width: 5 });
-    for (let i = 0; i < p.N; i++) {
-      const M = B[i], vx = M.vx * p.k, vy = M.vy * p.k;
-      const ux = M.x + vx * p.t, uy = M.y + vy * p.t;
-      const [X, sx] = refl(ux, a, w), [Y, sy] = refl(uy, a, H - 2 * r);
-      const n = Math.abs(Math.floor((ux - b) / (2 * w)) - Math.floor((M.x - b) / (2 * w)));
-      hits += n; dI += n * 2 * Math.abs(vx); th += vx * vx / w;
-      if (i === 0) red = [X, Y, sx * vx, sy * vy];
-      else f.circle([X, Y], r, { fill: 'blue', color: 'blue', fillOpacity: 0.7, width: 1 });
-    }
-    f.arrow([red[0], red[1]], [red[0] + 0.75 * red[2], red[1] + 0.75 * red[3]], { color: 'red', width: 2.2, head: 9 });
-    f.circle([red[0], red[1]], r, { fill: 'red', color: 'red', fillOpacity: 0.95 });
-    const Fa = p.t > 0.5 ? Fig.hu(dI / p.t, 2) : '\\text{–}';
-    f.text([0, -0.7], '\\text{becsapódások a piros falon: }\\ ' + hits, { anchor: 'e', size: 17 });
-    f.text([0, -1.6], '\\text{átlagerő: }\\ \\Sigma\\,\\Delta I / t = ' + Fa, { anchor: 'e', size: 17 });
-    f.text([0, -2.5], '\\text{a képlet szerint: }\\ \\Sigma\\, m v_x^2 / L = ' + Fig.hu(th, 2), { anchor: 'e', size: 17, color: 'red' });
+  // a falak között a gömbközéppontok pontosan 100 dobozegységet tehetnek meg; 10 dobozegység = 1 egység, így L = 10
+  const R = 0.25, LB = 100, W = LB + 2 * R, H = 60, D = 2, RATE = 50, END = 40, U = 10;
+  const K = RATE * RATE / U / LB;                     // Σ v_x² (doboz- és szimulációs egységben) → Σ m v_x²/L
+  const F0 = p => K * p.N * p.k * p.k;               // a képlet kezdeti értéke (Σ v_x² = N k²)
+  const Fnow = run => { const s = run.sim; let q = 0; for (let i = 0; i < s.n; i++) q += s.vx[i] * s.vx[i]; return K * q; };
+  const Fmeas = run => run.sim.acc[Gas.ACC.JR] * RATE / U / run.t;   // átadott lendület / eltelt idő (s)
+  const num = v => Fig.huText(v, v < 100 ? 1 : 0);
+  const nice = v => { const e = 10 ** Math.floor(Math.log10(v)); return [1, 2, 2.5, 5, 10].find(m => m * e >= v * 0.999) * e; };
+  Gas.figure('#g-szim', {
+    x: [-3, 104], y: [-12, 63], width: 560, alt: 'Golyók mozognak egy vékony dobozban; a jobb oldali, piros falnak ütközve lendületet adnak át',
+    params: {
+      c: { choices: ['be', 'ki'], value: 0, label: '\\text{ütközések:}', text: 'ütközések a molekulák között' },
+      N: { min: 50, max: 400, step: 50, value: 200, label: 'N', text: 'molekulák száma' },
+      k: { min: 0.5, max: 2, step: 0.25, value: 1, label: '\\text{sebesség}', format: v => '×' + Fig.huText(v, 2), text: 'sebesség' },
+    },
+    rate: RATE, end: END,
+    setup: p => {
+      const s = new Gas.Sim({ dim: 3, w: W, h: H, d: D, seed: 5, species: [{ r: R }], groups: [{ n: p.N, T: p.k * p.k }], collide: p.c === 0 });
+      // egyik irány sincs kitüntetve: a v_x², v_y², v_z² összege kezdetben pontosan egyforma
+      const S = [0, 0, 0];
+      for (let i = 0; i < s.n; i++) { S[0] += s.vx[i] ** 2; S[1] += s.vy[i] ** 2; S[2] += s.vz[i] ** 2; }
+      const q = S.map(v => Math.sqrt((S[0] + S[1] + S[2]) / 3 / v));
+      for (let i = 0; i < s.n; i++) { s.vx[i] *= q[0]; s.vy[i] *= q[1]; s.vz[i] *= q[2]; }
+      s.dirty = true;
+      return s;
+    },
+    disks: [{ color: 'blue', r: 0.8 }, { color: 'red', r: 1.2, flat: true }],   // a piros hátul sem halványul
+    draw: f => {
+      const e = 0.8;
+      f.polyline([[W + e, H + e], [-e, H + e], [-e, -e], [W + e, -e]], { width: 3, cap: 'butt' });
+      f.line([W + e, -e - 1], [W + e, H + e + 1], { color: 'red', width: 6, cap: 'butt' });
+      f.dim([0, -2], [W, -2], 'L = 10', { offset: -5, labelAt: 's' });
+    },
+    start: run => {
+      // a piros molekula: a doboz közepéhez legközelebbi
+      const s = run.sim, d = i => (s.x[i] - W / 2) ** 2 + (s.y[i] - H / 2) ** 2;
+      run.red = 0;
+      for (let i = 1; i < s.n; i++) if (d(i) < d(run.red)) run.red = i;
+      s.tag[run.red] = 1;
+      run.Fi = Fnow(run); run.sum = 0; run.tp = 0; run.line = [[0, run.Fi, NaN]];
+    },
+    sample: run => {
+      const F = Fnow(run);
+      run.sum += 0.5 * (run.Fi + F) * (run.t - run.tp); run.tp = run.t; run.Fi = F;
+      run.line.push([run.t, F, run.t >= 1 ? Fmeas(run) : NaN]);
+    },
+    readout: [
+      { name: 'idő (s)', value: run => Fig.huText(run.t, 0) },
+      { name: 'becsapódások a piros falon', value: run => String(run.sim.hits[1]) },
+      { name: 'átlagerő ', tex: '\\Sigma\\,\\Delta I/t', wait: 2, parts: [{ color: 'blue', value: run => num(Fmeas(run)) }] },
+      { name: 'a képlet átlaga ', tex: '\\Sigma\\, m v_x^2/L', parts: [{ color: 'red', value: run => num(run.tp > 0 ? run.sum / run.tp : run.Fi) }] },
+    ],
+    graphs: [{
+      x: [-5.5, 43], y: [-0.3, 1.78], width: 560, height: 230, alt: 'Az átlagerő és a képlet értéke az idő függvényében',
+      draw: (g, p) => {
+        const F = F0(p);
+        g.axes({ xticks: 10, yticks: nice(F / 3), yscale: F, grid: true, xlabel: 't\\,(\\mathrm{s})', ylabel: 'F', labelBg: true });
+        g.text([21, 1.62], '\\text{átlagerő}', { anchor: 'e', color: 'blue', size: 14, bg: true });
+        g.text([30, 1.62], '\\Sigma\\, m v_x^2/L', { anchor: 'e', color: 'red', size: 14, bg: true });
+      },
+      update: (g, p, run) => {
+        const F = F0(p), Y = v => Math.min(1.72, v / F), L = run.line;
+        // a vékony piros vonal a kék fölött: kikapcsolt ütközéseknél a kettő egybeesik
+        const m = L.filter(q => q[2] === q[2]);
+        if (m.length > 1) g.polyline(m.map(q => [q[0], Y(q[2])]), { color: 'blue', width: 2.6 });
+        g.point([0, Y(L[0][1])], { r: 3, color: 'red' });
+        if (L.length > 1) g.polyline(L.map(q => [q[0], Y(q[1])]), { color: 'red', width: 1.5 });
+      },
+    }],
   });
 })();
 </script>
@@ -237,7 +280,7 @@ $$p = \frac{2}{3}\cdot\frac{N}{V}\cdot\overline{E}_\text{m}.$$
 <p>A képlet a doboz alakjától sem függ: bármilyen edény felbontható sok kis téglatestre. A gáztörvények ismert összefüggései máris kiolvashatók belőle: ha a molekulák sebessége nem változik, és a térfogat felére csökken, $N/V$ kétszeres, tehát a nyomás is kétszeres (<a href="L2-hotan-02-gaztorvenyek.html">Boyle–Mariotte</a>).</p>
 
 <div class="box note" data-title="És a molekulák egymás közti ütközései?">
-<p>A valódi gázban a molekulák másodpercenként milliárdszor ütköznek egymással is, így egyik sem repül zavartalanul faltól falig. Az eredményt ez mégsem rontja el. Rugalmas ütközésben a molekulák lendületet és energiát cserélnek, de az összes lendület és az összes mozgási energia nem változik; ami az egyiktől elvész, azt a másik viszi tovább a fal felé. Nagyon sok molekula és ütközés átlagában ugyanannyi lendület érkezik a falra, mint ütközések nélkül. Az ütközéseknek fontos szerepük is van: ezek „keverik össze” az irányokat és a sebességeket, és teszik igazzá az egyenlő esélyű irányokról szóló feltevést.</p>
+<p>A valódi gázban a molekulák másodpercenként milliárdszor ütköznek egymással is, így egyik sem repül zavartalanul faltól falig. Az eredményt ez mégsem rontja el. Rugalmas ütközésben a molekulák lendületet és energiát cserélnek, de az összes lendület és az összes mozgási energia nem változik; ami az egyiktől elvész, azt a másik viszi tovább a fal felé. Nagyon sok molekula és ütközés átlagában ugyanannyi lendület érkezik a falra, mint ütközések nélkül. Az 1. ábrán ki is próbálhatod: ütközésekkel a molekulák $v_x$-e folyton változik, de a mért átlagerő ekkor is a $\Sigma\, m v_x^2/L$ képlet időbeli átlagával egyezik, és a két kapcsolóállásban (a mérés ingadozásán belül) ugyanakkora. Az ütközéseknek fontos szerepük is van: ezek „keverik össze” az irányokat és a sebességeket, és teszik igazzá az egyenlő esélyű irányokról szóló feltevést.</p>
 </div>
 
 <p>Egy hasznos átírás: $N\cdot m$ a gáz teljes tömege, így $\dfrac{N m}{V} = \rho$ a gáz <a href="../L1/L1-mech-01-suruseg.html">sűrűsége</a>, és</p>

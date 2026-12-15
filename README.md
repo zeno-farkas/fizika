@@ -70,6 +70,8 @@ assets/icons/                  a logó (atom) mint favicon: favicon.svg, favicon
 assets/css/sync.css            a haladás-átvitel ablakának stílusa
 assets/js/core.js              leckekeret: fejléc, oldalsáv, előismeretek, tartalomjegyzék, lapozó, feladatellenőrző
 assets/js/fig.js               vektoros SVG ábrakönyvtár (mechanika, áramkör, optika, terek, grafikonok, csúszkák, animáció)
+assets/js/gas.js               gázszimulációs motor: merev gömbök vékony rétegben (vagy korongok síkban), pontos ütközésekkel
+assets/js/gasfig.js            futó gázábrák (Gas.figure) a fig.js-re építve: gömbök, kijelzők, grafikonok, lejátszás
 assets/js/sync.js              haladás átvitele (QR-kód / link / kód), igény szerint töltődik be
 assets/js/curriculum.js        GENERÁLT a data/curriculum.json + data/status.json alapján
 assets/vendor/                 KaTeX, qrcode-generator (helyi másolatok, licenccel)
@@ -86,6 +88,7 @@ tools/prior.mjs                mit tud a tanuló egy lecke előtt
 tools/check.mjs                leckék ellenőrzése headless Chrome-mal (+ képernyőképek)
 tools/add-datakeys.mjs         data-key azonosítók pótlása a feladatokon (idempotens)
 tools/test-sync.mjs            a haladás-átvitel kódolójának tesztje (Node)
+tools/test-gas.mjs             a gázszimulációs motor (gas.js) tesztje (Node)
 tools/workflows/               a tanterv- és leckegyártó munkafolyamatok szkriptjei
 ```
 
@@ -103,6 +106,7 @@ node tools/check.mjs --dark <fájl>         # + csak a sötét témájú ábrak�
 node tools/check.mjs --json …              # gépi feldolgozásra
 node tools/add-datakeys.mjs [--dry]        # hiányzó data-key-ek pótlása
 node tools/test-sync.mjs                   # a haladás-átvitel tesztje
+node tools/test-gas.mjs                    # a gázszimuláció tesztje (gyors, kb. 10 s; --all: minden szakasz, kb. 1 perc)
 ```
 
 A képek a `tmp/shots/<id>/` mappába kerülnek; a mappát minden futás elején kiüríti.

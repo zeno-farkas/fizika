@@ -17,6 +17,10 @@
 //                                                ugyanazt a leckét egyszerre (pl. lektorok), ne töröljék egymás képeit
 //
 // A képek mappáját (tmp/shots/<id>/, ill. <mappa>/<id>/) minden futás elején kiüríti.
+// Futó gázábrák (Gas.figure, gasfig.js): a fenti vizsgálatok után desktopon mindegyiket újraindítja, 3 s lejátszott időt
+// léptet (step(), determinisztikus), és hibát jelez, ha a korongvászon üres, egy kijelző üres vagy NaN/undefined/Infinity,
+// egy grafikon nem készült el vagy üres, a rajzban NaN van, vagy lejátszás közben hiba keletkezik (gasFig); figyelmeztet, ha egy
+// grafikon változó része (update) nem rajzolt semmit (gasGraph). --figs-nél a lejátszott állapotról is kép: ….desktop.gas.png.
 // Leckén kívüli fájlnál (nem leckek/L*/ alatt, pl. tmp/<id>/próba.html) a leckeszabályok
 // (data-lesson = fájlnév, feladat/megoldás, lesson-head) kimaradnak, a képek: tmp/shots/<fájlnév>/.
 //
@@ -73,6 +77,8 @@ const FIGS = argv.includes('--figs');
 const DARK = FIGS || argv.includes('--dark');
 const JSONOUT = argv.includes('--json');
 const MAXST = 20;          // legfeljebb ennyi csúszkaállás ábránként
+const huSec = v => String(v).replace('.', ',');
+const GASSEC = 3;          // a futó gázábrák (Gas.figure) ennyi lejátszott másodperc után vizsgálva (legalább a leghosszabb wait + 0,5 s)
 const CONC = Math.max(1, parseInt(process.env.FIZCHK_CONC || '4', 10) || 4);   // ennyi fájlt vizsgál egyszerre (képkészítéskor 1)
 
 const cur = (() => { try { return JSON.parse(fs.readFileSync(path.join(root, 'data/curriculum.json'), 'utf8')); } catch { return null; } })();
@@ -718,7 +724,60 @@ function shotMode(on) {   // képkészítés közben a ragadós fejléc ne takar
   if (on && !shotCss) { shotCss = document.createElement('style'); shotCss.textContent = '.site-header{visibility:hidden !important}'; document.head.appendChild(shotCss); }
   if (!on && shotCss) { shotCss.remove(); shotCss = null; scrollTo(0, 0); }
 }
-window.__fizchk = { shotMode, prepare, page, plans, runState, runAll, reset, figRect, settle };
+// ---------- futó gázábrák (gasfig.js: Gas.figure) ----------
+// minden Gas.figures[id]: újrakezdés, majd sec (de legalább a kijelzők legnagyobb wait-je + 0,5) másodpercnyi lejátszott idő step()-pel (rögzített mag és lépések:
+// determinisztikus), utána: nem üres korongvászon, kijelző NaN/undefined/Infinity nélkül, megrajzolt grafikonok
+const BADNUM = /NaN|undefined|Infinity|null|∞/;
+function gasRun(sec) {
+  const G = window.Gas && window.Gas.figures;
+  if (!G) return { n: 0, figs: [] };
+  const figs = [...document.querySelectorAll('figure.fig')];
+  return { n: Object.keys(G).length, figs: Object.keys(G).map(id => {
+    const g = G[id], host = document.getElementById(id), r = { id, fi: host ? figs.indexOf(host) : -1, sec: Math.max(sec, (+g.wait || 0) + 0.5), err: [], warn: [] };
+    if (!host) { r.err.push('nincs ilyen id-jű elem'); return r; }
+    try { g.pause(); g.reset(); g.step(r.sec); }
+    catch (e) { r.err.push('hiba lejátszás közben (step): ' + String((e && e.message) || e).slice(0, 200)); return r; }
+    // korongvászon: legyen rajta (nem átlátszó) képpont
+    const cv = host.querySelector('.gas-canvas');
+    if (!cv) r.err.push('nincs korongvászon (.gas-canvas)');
+    else if (!cv.width || !cv.height) r.err.push('a korongvászon mérete 0 (rejtett ábra?)');
+    else {
+      try {
+        const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let k = 0;
+        for (let i = 3; i < d.length; i += 4) if (d[i]) { k++; break; }
+        if (!k) r.err.push('a korongvászon üres (egy korong sem látszik)');
+      } catch (e) { r.err.push('a korongvászon nem olvasható: ' + e.message); }
+    }
+    // számkijelzők
+    for (const it of host.querySelectorAll('.gas-readout .item')) {
+      const name = T(visText(it.querySelector('.name') || it));
+      for (const nd of it.querySelectorAll('.num')) {
+        const t = T(nd.textContent);
+        if (!t) r.err.push('a(z) «' + name + '» kijelző üres');
+        else if (BADNUM.test(t)) r.err.push('a(z) «' + name + '» kijelző: «' + short(t, 30) + '»');
+      }
+    }
+    // grafikonok: van SVG, van rajta valami; az update rajzolt-e (gas-dyn csoport)
+    host.querySelectorAll('.gas-graph').forEach((b, k) => {
+      const svg = b.querySelector('.fig-canvas > svg'), nm = (k + 1) + '. grafikon';
+      if (!svg) { if (!b.querySelector('.fig-error')) r.err.push(nm + ': nem készült el'); return; }
+      const shapes = [...svg.querySelectorAll('path,line,polyline,polygon,circle,ellipse,rect')].filter(e => !e.closest('defs,clipPath,marker,pattern,mask'));
+      if (!shapes.length) r.err.push(nm + ': üres');
+      const dyn = svg.querySelector('g.gas-dyn');
+      if (dyn && !dyn.firstElementChild) r.warn.push(nm + ': a változó rész (update) ' + String(r.sec).replace('.', ',') + ' s után sem rajzolt semmit');
+    });
+    // NaN / Infinity a rajzolt SVG-k koordinátáiban (a doboz overlay-e és a grafikonok)
+    const bad = new Set();
+    for (const svg of host.querySelectorAll('.fig-canvas > svg')) for (const e of svg.querySelectorAll('*'))
+      for (const a of ['d', 'points', 'x', 'y', 'x1', 'x2', 'y1', 'y2', 'cx', 'cy', 'r', 'rx', 'ry', 'width', 'height', 'transform']) {
+        const v = e.getAttribute(a); if (v && /NaN|Infinity/.test(v)) bad.add(e.tagName + '[' + a + ']');
+      }
+    if (bad.size) r.err.push('NaN/Infinity a rajzban: ' + [...bad].slice(0, 5).join(', '));
+    return r;
+  }) };
+}
+function gasReset() { const G = window.Gas && window.Gas.figures; if (G) for (const id in G) try { G[id].reset(); } catch (e) { } }
+window.__fizchk = { shotMode, prepare, page, plans, runState, runAll, reset, figRect, settle, gasRun, gasReset };
 })()`;
 
 // ---------------- statikus (forrásszöveg-alapú) vizsgálatok ----------------
@@ -883,6 +942,16 @@ function staticChecks(abs, src, isLesson) {
   for (const k in idc) if (idc[k] > 1) E('static', `ismétlődő id="${k}"`);
   for (const sm of src.matchAll(/Fig\.make\(\s*['"]#([^'"]+)['"]/g)) if (!idc[sm[1]]) E('static', `Fig.make('#${sm[1]}'): nincs ilyen id`);
   if (!/assets\/js\/fig\.js/.test(src) && /Fig\.make/.test(src)) E('static', 'a fig.js nincs betöltve');
+  // futó gázábra: Gas.figure('#id') és a három szkript sorrendben (fig.js, gas.js, majd gasfig.js)
+  // (csak a beágyazott szkriptekben: a szövegben, megjegyzésben említett Gas.figure nem számít)
+  const gasCode = H.scripts.map(x => x.code).join('\n'), nGas = (gasCode.match(/Gas\.figure\(/g) || []).length;
+  for (const sm of gasCode.matchAll(/Gas\.figure\(\s*['"]#([^'"]+)['"]/g)) if (!idc[sm[1]]) E('static', `Gas.figure('#${sm[1]}'): nincs ilyen id`);
+  if (nGas) {
+    const at = n => src.search(new RegExp('<script[^>]*\\ssrc="[^"]*assets/js/' + n + '\\.js"'));
+    const [fj, gj, gf] = ['fig', 'gas', 'gasfig'].map(at);
+    if (fj < 0 || gj < 0 || gf < 0) E('static', 'Gas.figure: hiányzik a ' + [['fig.js', fj], ['gas.js', gj], ['gasfig.js', gf]].filter(x => x[1] < 0).map(x => x[0]).join(', ') + ' (sorrend: fig.js, gas.js, gasfig.js)');
+    else if (!(fj < gf && gj < gf)) E('static', 'Gas.figure: a gasfig.js a fig.js és a gas.js UTÁN töltődjön');
+  }
 
   // ---- elveszett backslash a TeX-ben (szövegben, data-label/data-unit attribútumban) ----
   const texHits = [];
@@ -898,7 +967,7 @@ function staticChecks(abs, src, isLesson) {
   const jsHits = [];
   const STR = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|'(?:[^'\\\n]|\\[\s\S])*'|"(?:[^"\\\n]|\\[\s\S])*"|`(?:[^`\\]|\\[\s\S])*`/g;
   for (const sc of H.scripts) {
-    if (!/\bFig\b/.test(sc.code)) continue;
+    if (!/\b(Fig|Gas)\b/.test(sc.code)) continue;
     for (const x of sc.code.matchAll(STR)) {
       const lit = x[0]; if (lit[0] === '/') continue;
       if (lit[0] === '`' && /String\.raw\s*$/.test(sc.code.slice(Math.max(0, x.index - 12), x.index))) continue;
@@ -925,7 +994,7 @@ function staticChecks(abs, src, isLesson) {
   }
   if (jsHits.length) Wn('jsBackslash', `${jsHits.length} JS-stringben egyetlen backslash-sel írt TeX-parancs vagy -köz: ` + jsHits.slice(0, 6).join(', ') + (jsHits.length > 6 ? ', …' : ''), jsHits.length);
 
-  return { issues, warnings, info };
+  return { issues, warnings, info, nGas };
 }
 
 // csúszkaállásonkénti eredmények összevonása: ugyanaz a hiba több állásban → egy sor, az állások listájával
@@ -979,6 +1048,7 @@ async function checkFile(browser, abs) {
   const notes = [], shots = [];
   const addI = (k, t, n = 1) => { I.push({ k, t, n }); }, addW = (k, t, n = 1) => { W.push({ k, t, n }); };
   let words = null, nStates = 0;
+  const nGas = SC.nGas;
   const { d: outDir, shotsRoot } = shotDir(abs, isLesson);
   if (browser && (SHOT || FIGS || DARK)) emptyDir(outDir, shotsRoot);
   if (browser) {
@@ -1070,6 +1140,19 @@ async function checkFile(browser, abs) {
           await sleep(250);
           for (let fi = 0; fi < figN; fi++) await shoot(fi, 'dark');
           await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+        }
+        // futó gázábrák (Gas.figure): GASSEC s (vagy a leghosszabb wait + 0,5 s) lejátszás után (csak desktopon: a mobil ugyanazt számolná);
+        // --figs-nél a lejátszott állapotról is kép (….desktop.gas.png), utána vissza a kezdőállapotba
+        if (mode === 'desktop' && nGas) {
+          const gr = await evalJSON(page, `JSON.stringify(__fizchk.gasRun(${GASSEC}))`);
+          if (gr.n < nGas) addI('gasFig', `${nGas} Gas.figure hívás, de csak ${gr.n} futó gázábra jött létre`);
+          for (const g of gr.figs) {
+            g.err.forEach(e => addI('gasFig', `Gázábra ${g.id} (${huSec(g.sec)} s lejátszás után): ${e}`));
+            g.warn.forEach(e => addW('gasGraph', `Gázábra ${g.id} (${huSec(g.sec)} s lejátszás után): ${e}`));
+            if (FIGS && g.fi >= 0) await shoot(g.fi, 'gas');
+          }
+          if (gr.figs.length) notes.push(`${gr.figs.length} futó gázábra vizsgálva ${[...new Set(gr.figs.map(g => huSec(g.sec)))].join('/')} s lejátszás után`);
+          await page.send('Runtime.evaluate', { expression: '__fizchk.gasReset()' });
         }
         if (FIGS || DARK) { await page.send('Runtime.evaluate', { expression: '__fizchk.shotMode(false)' }); await sleep(100); }
         plans.forEach((p, ui) => aggregate(p, all[ui]).forEach(a => {

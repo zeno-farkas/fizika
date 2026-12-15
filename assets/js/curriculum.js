@@ -2266,7 +2266,8 @@ window.CURRICULUM = {
     "anyagmennyiség (mol), Avogadro-szám, moláris tömeg",
     "egyesített gáztörvény pV/T = állandó",
     "állapotegyenlet pV = nRT",
-    "p–V, V–T, p–T diagramok, parciális nyomás"
+    "p–V, V–T, p–T diagramok, parciális nyomás",
+    "féligáteresztő hártya, ozmózis, ozmózisnyomás Π; van ’t Hoff törvénye Π = (n/V)·R·T híg oldatra (kísérleti törvényként; n az oldott részecskéké, a konyhasóé kétszeres); koncentráció n/V"
    ],
    "uses": [
     "nyomás, hidrosztatika, légnyomás",
@@ -2278,13 +2279,14 @@ window.CURRICULUM = {
     "Melegített gáz állandó nyomáson és állandó térfogaton; extrapoláció −273 °C-ra (SVG)",
     "A mol és az Avogadro-szám; hány molekula van egy lélegzetben?",
     "Az egyesített gáztörvény és az állapotegyenlet; higanyzáras cső",
+    "Gázkeverékek, parciális nyomás (Dalton); féligáteresztő hártya és ozmózis: a nyomáskülönbség a visszatartott gáz parciális nyomása (futó 3D gázmodell, rögzített és mozgó dugattyú), van ’t Hoff törvénye; mazsola, sózott uborka, vörösvérsejt, fordított ozmózis",
     "Folyamatok ábrázolása p–V diagramon",
     "Gyakorló feladatok: búvárpalack, léggömb a magasban, megoldással",
     "Nem kötelező versenyrész: Mikola- és KöMaL-típusú feladatok csak az eddigi ismeretekre építve, megoldással"
    ],
    "status": "ready",
    "available": true,
-   "exercises": 11
+   "exercises": 13
   },
   {
    "id": "L2-hotan-03-kinetikus-gazelmelet",

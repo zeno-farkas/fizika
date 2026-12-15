@@ -363,6 +363,64 @@ A paraméter `format: (v, p) => …` függvénnyel formázható kijelzés (`p`: 
 - A vászon szélén az SVG vág: ami a látható tartományon (`x`, `y`) kívülre esik (pl. a Föld metszete egy nagy körrel, egy hosszú egyenes), az a vászon szélén egyenesen levágódik, a kártyán és az aláíráson túl nem rajzolódik. Ha a vágásnak más alakja kell (pl. a kör csak egy sávon belül látsszon), `f.clip(alakzat, …)`; a feliratok (HTML) nem vágódnak, azokat a check `labelOut` jelzi.
 - Az elemkatalógus (minden elemmel, opcióval, világos/sötét módban kipróbálható): `leckek/_dev/figtest.html`.
 
+### Futó gázszimuláció (gas.js, gasfig.js)
+Valódi részecskeszimuláció: merev gömbök (síkban korongok), minden ütközés pontosan kiszámolva. A nyomás, a Maxwell-eloszlás, a hővezetés, a diffúzió és az ozmózis nincs beleírva, a sok ütközésből jön létre; a mért értékek a szimulációból származnak.
+
+**Mikor?** Ha a lényeg maga a sok ütközés, és a mért érték a modellből jön: nyomás a falon, a sebességeloszlás kialakulása, keveredés, hővezetés, ozmózis, adiabatikus összenyomás. **Előre kiszámolt `Fig.make`-animáció** (`animate: true`, rögzített képsor) a jobb, ha a mozgás előírt vagy sematikus (független pontok, véletlen bolyongás, egy kiválasztott pálya), ha az időt csúszkán kell léptetni (visszatekerhető), vagy ha egy-két pillanatkép elég: kisebb, gyorsabb, és a check minden állását látja. Leckénként legfeljebb 1–2 futó gázábra (processzoridő).
+
+**Betöltés** a `<head>`-ben, `defer` nélkül, ebben a sorrendben (a gasfig.js a fig.js és a gas.js után):
+```html
+<script src="../../assets/js/fig.js"></script>
+<script src="../../assets/js/gas.js"></script>
+<script src="../../assets/js/gasfig.js"></script>
+```
+
+**Példa** (egy bővített, sebességhisztogramos változata a `leckek/_dev/figtest.html` 42. ábrája, más méretekkel; minden beállítás leírása a gasfig.js és a gas.js fejlécében):
+```html
+<figure class="fig" id="g-gaz"><figcaption>3. ábra. Gáz vékony dobozban. …</figcaption></figure>
+<script>
+(() => {
+  const R = 0.25, W = 100, H = 60, D = 2, N = 300, T0 = 300;          // D = 4 gömbátmérő
+  const meter = run => { run.m = new Gas.Meter(run.sim, 250, R); };   // 250 egység = 10 s átlaga
+  Gas.figure('#g-gaz', {
+    x: [-3, 103], y: [-3, 63], width: 560, alt: 'Gázmolekulák mozgása vékony dobozban',
+    params: { T: { min: 150, max: 600, step: 50, value: T0, label: 'T', unit: 'K', text: 'hőmérséklet' } },
+    live: { T: (run, p, old) => { run.sim.scaleEnergy(p.T / old.T); meter(run); } },   // újraindítás nélkül
+    rate: 25,                                                           // szimulációs időegység / valódi s
+    setup: p => new Gas.Sim({ dim: 3, w: W, h: H, d: D, seed: 3, species: [{ r: R }], groups: [{ n: N, T: p.T / T0 }] }),
+    disks: [{ color: 'blue', r: 0.75 }],                                // rajzolt (nagyított) sugár
+    draw: f => f.rect([-0.5, -0.5], W + 1, H + 1, { width: 3 }),
+    start: meter,
+    sample: run => run.m.sample(),                                      // 0,1 s-onként
+    readout: [
+      { name: 'idő (s)', value: run => Fig.huText(run.t, 0) },
+      { name: 'mért ', tex: 'pV/(NkT)', wait: 2, value: run => { const q = run.m.read(); return q ? Fig.huText(q.p * run.sim.freeVolume() / N / q.T, 2) : '–'; } },
+    ],
+  });
+})();
+</script>
+```
+- `setup(p)` → `new Gas.Sim({…})`: `dim: 3, w, h, d` (a doboz), `seed` (rögzített mag: minden betöltéskor ugyanaz a futás), `species: [{ r, m, fixed }]`, `groups: [{ species, n, T, region, speeds: 'equal' }]`, `walls: { left: { T: … } }` (termikus fal), `partitions`, `piston`, `posts` (oszlophártya: `Gas.column`). Egységek: k = 1, a `T` valójában kT (a példában 1 = 300 K).
+- `collide: false` (a `Gas.Sim`-ben): a mozgó gömbök átrepülnek egymáson, de a falakról és az oszlopokról ugyanúgy visszapattannak (független molekulák, pl. a nyomás levezetéséhez). `sim.hits[k]`: a falakat ért becsapódások száma, sorrend: bal, jobb, alsó, felső, hátsó, első (a dugattyú a jobb falnak számít). Követett molekula: `sim.tag[i] = 1` a `start`-ban, és `disks: [{ … }, { color: 'red', r: …, flat: true }]` (`flat`: hátul sem kisebb, sem halványabb). Példa: L2-hotan-03, `g-szim` (kapcsolható ütközések, becsapódások a piros falon).
+- `rate` (szimulációs idő / valódi s), `end` (ennyi s után megáll); `disks` (fajtánként szín és rajzolt sugár) vagy `heat: run => [v0, v1]` (a `disks` színe helyett szín a sebesség szerint, kéktől pirosig – az aláírás mondja ki; a rajzolt sugár ekkor is a `disks[0].r`, ha nincs `disks`, 0,6); `draw` (álló rész), `overlay` + `overlayKey` (mozgó SVG-rész, pl. dugattyú; csak a kulcs változásakor rajzol újra).
+- `start(run)` induláskor, `sample(run)` 0,1 s-onként, `begin(run)` az első lejátszáskor (pl. `run.sim.removePartition()`); `run`: `{ sim, p, t, since, begun, … }`, a saját mérések is ide kerülnek.
+- `readout: [{ name, tex, value, wait, parts }]` – számkijelzők; `graphs: [{ x, y, width, height, alt, draw, update }]` – grafikonok, az `update` mintavételenként a változó részt rajzolja.
+- `live: { k: (run, p, old) => … }`: ezek a paraméterek újraindítás nélkül hatnak, a többi változása újraindítja a kísérletet. Az időátlagot mutató kijelzőnek adj `wait`-et (s): az indulás és minden élő változtatás (`run.since`) után ennyi ideig „–” látszik, nem egy túl rövid ablak zajos értéke.
+- Mérés: `new Gas.Meter(sim, ablak, inset)` → `read()`: `p`, `pA`, `pB`, `T`, `pMembrane`, `qLeft` …; `new Gas.Profile(sim, sávok, tau)` (sűrűség és hőmérséklet x mentén); `sim.speedHist`, `sim.sides()`, `sim.freeVolume()`. Elmélet: `Gas.theory3` (térben: `speedPdf`, `cs`, `diffusion`, `conductivity`, `adiabaticT` …), `Gas.theory` (síkban).
+
+**Térben vagy síkban?** L2-től **mindig vékony térbeli réteg**: `dim: 3`, mélység kb. 4 gömbátmérő (`d = 8r`). Csak így jönnek ki a tanított képletek: $\overline{E}_\text{m} = \frac32 kT$, $p = \frac13\cdot\frac{N}{V}\cdot m\overline{v^2}$, a 3D-s Maxwell-görbe, $TV^{2/3} = \text{áll.}$ Síkbeli korongokra mindegyik más ($kT$, másik sebességeloszlás, $TV = \text{áll.}$). Sík gázt (`dim` nélkül) csak L1 minőségi képeihez használj (melegebb = gyorsabb, keveredés, Brown-mozgás), ahol nincs képlet.
+
+**Bevált beállítások** (mérésekkel ellenőrizve):
+- Mélység: 4 gömbátmérő; 1,5 átmérő alatt soha (a z irányú mozgás nagyon lassan kapja meg az energiarészét, és a számolás nagy része fallökés). A vékony rétegben a hővezetés és a diffúzió kb. 10–20 %-kal gyorsabb, mint a nagy tartályra számolt érték: ezt mondd ki, vagy kalibráld a görbét.
+- Ideális gáz: r 0,25, 100 × 60 × 2-es doboz, N 100–600, `rate` 25 (N = 300-nál gömbönként kb. 1,2 ütközés/s; ez N-nel arányos): pV/NkT = 1,00 (600 gömbnél fél térfogaton kb. +3 % – a gömbök saját térfogata; mondd ki). Hővezetés és diffúzió: r 0,35, d 2,8, N 800; diffúziónál `rate` 15 és színenként legalább 200 gömb (100-nál a gáz szinte nem ütközik, a diffúzió törvénye nem érvényes). Ozmózis: d 4, oldószer r 0,1, oldott anyag r 0,45 (m 4), oszlophártya r 0,4, rés 0,65, `rate` 60.
+- Zaj és átlagolás: a falnyomás néhány száz gömbnél 10 s-os ablakkal kb. 1–2 %-ot ingadozik (a `Meter` ablaka szimulációs időben: `rate` · s). A sebességeloszlás pillanatképe zajos: átlagolj felejtéssel (kb. 1–2 s). A hővezetés állandósult állapota kb. 20 s alatt alakul ki; ozmózisnál egy-egy futás 10–20 %-kal (50 oldott gömbnél akár 30 %-kal) eltérhet a számítottól. A szöveg ne ígérjen a zajnál pontosabb egyezést.
+- Mag: olyan `seed`-et válassz, amelyen az alapállás a tipikus viselkedést mutatja, és a szöveg arra hivatkozzon, ami ott látszik. A gömbök rajzolt sugara nagyobb a valódinál (`disks.r`), hogy látsszanak.
+- Futásidő: egy képkockában legfeljebb 7 ms számolás (lassú gépen lassabban telik az idő), a takarásban levő vagy szüneteltetett ábra nem számol; a fenti beállításokkal 4× lassított processzoron is 60 kép/s.
+
+**Amit a tanulónak el kell mondani** (az első gázábra előtt egy `box note`-ban, a szint nyelvén; a jegyzet, a kijelzők és az aláírás is csak a leckéig tanított fogalmakat használja, `node tools/prior.mjs <id>`): kevés molekula (néhány száz, nem $10^{22}$), ezért a mért értékek ingadoznak, hosszabb idő átlaga pontosabb; a mozgás lassított, a doboz apró (valódi gázban a keveredés percekig, órákig tart); a gömbök nagyítva látszanak; térben: a doboz nagyon vékony, csak néhány molekulányi mély, szemből látjuk, a hátsó molekulák kisebbek és halványabbak, és egymás mögé kerülhetnek; ami az egyensúlyba jutott (állandósult) gázra igaz, az ugyanaz, mint nagy tartályban (pl. L2-hotan-03-tól: $\frac32 kT$, $pV = NkT$; L4-hotan-02-től: Maxwell-eloszlás); a modell korlátai, ha vannak (pl. ozmózisnál az oldószer is gáz). Az aláírás magyarázza a színeket és a grafikon oszlopszélességét. Előfeltételek: L1-ben csak minőségi kép, $kT$ és gázképlet nélkül (a nyomás csak a tanult szinten: a légnyomás részecskés magyarázata, L1-mech-08); $k$, $kT$ és $pV = NkT$ csak az L2-hotan-03-tól (előtte $pV = nRT$, ill. csak erő, lökés a falon); a Maxwell-eloszlás neve és képlete csak az L4-hotan-02-től (előtte: „a sebességek eloszlása”).
+
+**Ellenőrzés:** a check.mjs a csúszkákat és választókat ugyanúgy bejárja, mint bármely csúszkás ábránál (a kezdőállapotban, lejátszás nélkül), utána desktopon minden gázábrát újraindít és 3 s lejátszott időt léptet (`Gas.figures[id].step(3)`; rögzített mag mellett determinisztikus); ha egy kijelző `wait`-je ennél hosszabb, a leghosszabb `wait` + 0,5 s-ot, hogy minden kijelző értéket mutasson. Hibát jelez (`gasFig`), ha a korongvászon üres, egy kijelző üres vagy NaN/undefined/Infinity, egy grafikon nem készült el vagy üres, a rajzban NaN van, vagy a lépés közben hiba keletkezik; figyelmeztet (`gasGraph`), ha egy grafikon `update`-je nem rajzolt semmit. Statikusan: a `Gas.figure('#id')` létező id-re mutasson, és a három szkript a fenti sorrendben töltődjön. `--figs` mellett a lejátszott állapotról is készül kép (`….desktop.gas.png`). A gas.js vagy a gasfig.js módosítása után: `node tools/test-gas.mjs` (gyors, kb. 10 s; `--all`: kb. 1 perc).
+
 ### Táblázatok
 - Mobilon a hasáb kb. 320 px széles: egy táblázatban **legfeljebb kb. 4 rövid oszlop** férjen el.
 - Több oszlopnál használd a tömör stílust: `<table class="compact">` (kisebb betű, szűkebb cellák); ha így sem fér el, **transzponáld** (a sok oszlopból legyen sok sor), vagy írd listába.
@@ -380,11 +438,12 @@ node tools/check.mjs --shot <fájl>           # + teljes oldal szeletekben: tmp/
 node tools/check.mjs --dark <fájl>           # + csak a sötét témájú ábraképek (desktop, alapállás)
 node tools/check.mjs --figs --out tmp/shots-lektor <fájl>   # a képek a tmp/shots-lektor/<id>/ alá (lásd lent)
 node tools/check.mjs                         # mind a 37+ lecke (párhuzamosan, kb. 1,5 perc)
+node tools/test-gas.mjs                      # a gázszimulációs motor tesztje (--all: minden szakasz)
 ```
 
 **Kilépési kód:** `0` = nincs hiba (figyelmeztetés lehet), `1` = legalább egy fájlban hiba van (✗), `2` = maga az ellenőrző nem tudott lefutni (ismeretlen kapcsoló, nem létező vagy nem egyértelmű fájl, Chrome-hiba). A kimenet utolsó sora („Kilépési kód: …”) mindig a valódi kódot mutatja. Ha csővezetékbe teszed (`… | tail`) vagy utána más parancsot is futtatsz (`; ls …`), a `$?` már annak a parancsnak a kódja!
 
-**Mit jelez hibaként (✗)** – ezeket javítani kell: KaTeX-hiba (ábrafeliratban bármelyik vizsgált csúszkaállásban is: `KaTeX-hiba ábrafeliratban csúszkaállásban: f-x [k=2]: …`) – ide tartozik az ismeretlen vagy rossz helyen álló parancs is, amelyet a KaTeX nem hibadobozzal, hanem **nyers piros szövegként** szed: pl. `$L_\text{e,\mu,\tau}$` (a `\text{…}`-ben csak szöveg állhat: `L_{\text{e},\mu,\tau}`) vagy egy elírt `\alfa` («ismeretlen vagy itt nem használható parancs: «\mu» …»), JS-/konzolhiba (bármelyik vizsgált csúszkaállásban), ábrahiba (`Ábrahiba csúszkaállásban: f-x [k=3]: …` – a rajzoló függvény kivételt dob egy állásban), renderelatlan `$`, hiányzó szerkezeti elem, hibás belső link, vízszintes túlcsordulás mobilon (a kilógó elemet a képlet TeX-szövegével és a bekezdés/táblázat/ábra elejével nevezi meg), túl széles kiemelt képlet, **kilógó ábrafelirat** (a látható vászonhoz képest, mindkét oldalon), **egymást takaró ábrafeliratok**, hibás `data-states`.
+**Mit jelez hibaként (✗)** – ezeket javítani kell: KaTeX-hiba (ábrafeliratban bármelyik vizsgált csúszkaállásban is: `KaTeX-hiba ábrafeliratban csúszkaállásban: f-x [k=2]: …`) – ide tartozik az ismeretlen vagy rossz helyen álló parancs is, amelyet a KaTeX nem hibadobozzal, hanem **nyers piros szövegként** szed: pl. `$L_\text{e,\mu,\tau}$` (a `\text{…}`-ben csak szöveg állhat: `L_{\text{e},\mu,\tau}`) vagy egy elírt `\alfa` («ismeretlen vagy itt nem használható parancs: «\mu» …»), JS-/konzolhiba (bármelyik vizsgált csúszkaállásban), ábrahiba (`Ábrahiba csúszkaállásban: f-x [k=3]: …` – a rajzoló függvény kivételt dob egy állásban), renderelatlan `$`, hiányzó szerkezeti elem, hibás belső link, futó gázábra hibája (`gasFig`, lásd „Futó gázszimuláció”), vízszintes túlcsordulás mobilon (a kilógó elemet a képlet TeX-szövegével és a bekezdés/táblázat/ábra elejével nevezi meg), túl széles kiemelt képlet, **kilógó ábrafelirat** (a látható vászonhoz képest, mindkét oldalon), **egymást takaró ábrafeliratok**, hibás `data-states`.
 - A **kilógás** vízszintesen 3 px fölött hiba (levágódik). Függőlegesen a vászon alatt és fölött 14 px-nyi hely van fenntartva (a csúszkás ábra kártyája 12 px-lel nagyobb a vászonnál, a sima ábra alatt 12 px a margó az aláírásig): ennyi kilógás megengedett (pl. a vászon szélén álló tengelyszámok, `xtickLabels: 'bottom'`), ennél több hiba (a felirat a kártya szélén túl, az aláírásban vagy a csúszkák között ülne).
 
 **Mit jelez figyelmeztetésként (~)** – nézd meg, általában érdemes javítani:

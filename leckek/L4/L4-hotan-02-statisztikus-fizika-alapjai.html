@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
 <link rel="stylesheet" href="../../assets/css/style.css">
 <script src="../../assets/js/fig.js"></script>
+<script src="../../assets/js/gas.js"></script>
+<script src="../../assets/js/gasfig.js"></script>
 <script defer src="../../assets/vendor/katex/katex.min.js"></script>
 <script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
 <script defer src="../../assets/js/curriculum.js"></script>
@@ -78,6 +80,100 @@ Fig.make('#f-barometr', { x: [-6, 55], y: [-0.17, 1.2], width: 560, height: 300,
 });
 })();
 </script>
+
+<p>Az exponenciális eloszlás magától is kialakul, ha a gázt egy adott hőmérsékletű talajjal hagyjuk egyensúlyba jutni. Ezt mutatja a 2. ábra futó modellje.</p>
+<div class="box note" data-title="Futó gázmodell">
+<p>A 2., a 8. és a 9. ábrán valódi szimuláció fut: a gép minden ütközést kiszámít, a sűrűség, a hőmérséklet, a hőáram és a kiáramlás a molekulák mozgásából adódik, nincs beleírva. A molekulák merev golyók, és kevés van belőlük ($300$–$1200$, nem $10^{22}$), ezért a mért értékek ingadoznak; hosszabb idő átlaga pontosabb. A mozgás lassított, a molekulák nagyítva látszanak. A doboz térbeli, de csak néhány molekulaátmérőnyi mély, és szemből látjuk: a hátsó molekulák kisebbek, halványabbak, és egymás mögé kerülhetnek. Az első és a hátsó lap rugalmas. A színes fal adott hőmérsékletű: a róla visszapattanó molekula úgy indul vissza, mintha ilyen hőmérsékletű gázból jönne. Ami az egyensúlyba jutott gázra igaz (Boltzmann-faktor, Maxwell-eloszlás, $\frac32kT$), az ugyanaz, mint nagy tartályban.</p>
+</div>
+
+<figure class="fig" id="g-baro" data-states='[{"gas":1},{"T":2},{"gas":1,"T":0}]'><figcaption>2. ábra. Gáz nehézségi erőtérben (futó modell); a padló és az oldalfalak $T$ hőmérsékletűek. Jobbra a részecskeszám-sűrűség a magasság függvényében (az utolsó kb. $3\unit{s}$ átlaga), szaggatottal az $\e^{-mgh/(kT)}$ görbe.</figcaption></figure>
+<script>
+(() => {
+  // modellegységek: k = 1, a T valójában kT (1 = 300 K); a könnyű gáz léptékmagassága 300 K-en H0 = kT/(mg) = 12,
+  // a doboz 4 H0 magas. Igen ritka gáz (kitöltés < 0,5 %): a nem ideális eltérés a talajon is 3 % alatti.
+  const W = 20, H = 48, R = 0.05, D = 0.4, H0 = 12, G0 = 1 / H0, RATE = 20, T0 = 300, B = 16, TAU = 3 * RATE;
+  const TK = [150, 300, 600], MS = [1, 3], X0 = 27, XL = 26;
+  const mix = p => p.gas === 1, N = p => (mix(p) ? [200, 200] : [300, 0]);
+  const Hq = (p, q) => TK[p.T] / T0 * H0 / MS[q];
+  // a padlónál a részecskeszám-sűrűség a véges magasságú dobozban: N = n0 · A · Hq · (1 − e^(−(H − 2R)/Hq))
+  const A = (W - 2 * R) * (D - 2 * R);
+  const n0 = (p, q) => N(p)[q] / (A * Hq(p, q) * (1 - Math.exp(-(H - 2 * R) / Hq(p, q))));
+  const bath = T => ({ left: { T }, right: { T }, bottom: { T } });
+  const X = v => X0 + XL * Math.min(1.2, v);
+  // a sávok mozgási energiájából (felejtő átlag): T a lo ≤ sáv < hi rétegben
+  const Tlay = (run, lo, hi) => {
+    const pr = run.pr; let e = 0, n = 0;
+    for (let k = lo; k < hi; k++) { e += pr.e[k]; n += pr.n[k]; }
+    return pr.weight > 0 && n / pr.weight >= 5 ? Fig.huText(T0 * e / n / 1.5, 0) + ' K' : '–';
+  };
+  Gas.figure('#g-baro', {
+    x: [-3, 58], y: [-7, 53], width: 560, alt: 'Magas, keskeny dobozban a molekulák a talaj felé sűrűsödnek; mellette a sűrűség magasság szerinti eloszlása az exponenciális görbével',
+    params: {
+      gas: { choices: ['egyféle', 'keverék'], value: 0, label: '\\text{gáz:}', text: 'gáz' },
+      T: { choices: ['150 K', '300 K', '600 K'], value: 1, label: 'T{:}', text: 'hőmérséklet' },
+    },
+    // a hőmérséklet futás közben is állítható: a falak új T-je, a gáz energiája arányosan
+    live: { T: (run, p, old) => { const T = TK[p.T] / T0; for (const w of ['left', 'right', 'bottom']) run.sim.setWall(w, { T }); run.sim.scaleEnergy(TK[p.T] / TK[old.T]); } },
+    rate: RATE, end: 60,
+    setup: p => new Gas.Sim({ dim: 3, w: W, h: H, d: D, g: G0, seed: 4, species: [{ r: R, m: 1 }, { r: R, m: 3 }], walls: bath(TK[p.T] / T0),
+      groups: [{ species: 0, n: N(p)[0], T: TK[p.T] / T0 }].concat(mix(p) ? [{ species: 1, n: N(p)[1], T: TK[p.T] / T0 }] : []) }),
+    disks: [{ color: 'green', r: 0.55 }, { color: 'purple', r: 0.55 }],
+    draw: (f, p) => {
+      const hot = { fill: 'orange', fillOpacity: 0.75, color: 'orange', width: 1 };
+      f.rect([-1.2, -1.2], W + 2.4, 1.2, hot); f.rect([-1.2, 0], 1.2, H, hot); f.rect([W, 0], 1.2, H, hot);
+      f.line([-1.2, H + 0.4], [W + 1.2, H + 0.4], { color: 'muted', width: 2 });
+      f.text([W / 2, -1.2], 'T = ' + TK[p.T] + '\\,\\mathrm{K}', { anchor: 's', offset: 4, color: 'orange', size: 14 });
+      if (mix(p)) {
+        f.text([W / 2 - 4, H + 0.4], 'm', { anchor: 'n', offset: 5, color: 'green', size: 15 });
+        f.text([W / 2 + 4, H + 0.4], '3m', { anchor: 'n', offset: 5, color: 'purple', size: 15 });
+      } else f.text([W / 2, H + 0.4], 'm', { anchor: 'n', offset: 5, color: 'green', size: 15 });
+      // a sűrűség tengelyei: a magasság ugyanaz, mint a dobozban
+      f.arrow([X0, 0], [X0, H + 2.5], { width: 1.3 });
+      f.arrow([X0, 0], [X0 + XL + 4, 0], { width: 1.3 });
+      for (let k = 1; k <= 3; k++) {
+        f.line([X0 - 0.6, k * H0], [X0 + 0.6, k * H0], { width: 1.2 });
+        f.text([X0 - 0.8, k * H0], (k > 1 ? k : '') + 'H_0', { anchor: 'w', size: 13 });
+      }
+      f.text([X0 + 0.8, H + 2.5], 'h', { anchor: 'w', size: 14 });
+      for (const v of [0.5, 1]) { f.line([X(v), -0.6], [X(v), 0.6], { width: 1.2 }); f.text([X(v), -0.6], Fig.hu(v, 1), { anchor: 's', size: 13 }); }
+      f.text([X0 + XL * 0.75, -3.2], 'n_V/n_V(0)', { anchor: 's', size: 13 });
+      // elmélet: n_V / n_V(0) = e^(−(h − R)/H), fajtánként
+      for (let q = 0; q < (mix(p) ? 2 : 1); q++) {
+        const pts = []; for (let y = R; y <= H - R + 1e-9; y += 0.25) pts.push([X(Math.exp(-(y - R) / Hq(p, q))), y]);
+        f.polyline(pts, { color: q ? 'purple' : 'green', dash: '6 4', width: 1.8 });
+      }
+    },
+    start: run => { run.pr = new Gas.Profile(run.sim, B, TAU, R, 'y'); run.hk = 0; },
+    sample: run => { run.pr.sample(); run.hk++; },
+    overlayKey: run => run.hk,
+    overlay: (f, p, run) => {
+      const pr = run.pr;
+      if (!(pr.weight > 0)) return;
+      for (let q = 0; q < (mix(p) ? 2 : 1); q++) {
+        const pts = [[X0, 0]], bh = H / B;
+        for (let k = 0; k < B; k++) { const x = X(pr.density(q, k) / n0(p, q)); pts.push([x, k * bh], [x, (k + 1) * bh]); }
+        pts.push([X0, H]);
+        f.polygon(pts, { fill: q ? 'purple' : 'green', fillOpacity: 0.14, color: q ? 'purple' : 'green', width: 2 });
+      }
+    },
+    readout: [
+      { name: 'idő (s)', value: run => Fig.huText(run.t, 0) },
+      { name: 'hőmérséklet lent ', tex: '(h < H_0)', wait: 3, value: run => Tlay(run, 0, 4) },
+      { name: 'fent ', tex: '(h > 1{,}5H_0)', wait: 3, value: run => Tlay(run, 6, B) },
+    ],
+  });
+})();
+</script>
+
+<div class="box experiment" data-title="Próbáld ki!">
+<p>Kezdetben a molekulák egyenletesen töltik ki a dobozt. Indítsd el: néhány másodperc alatt lesüllyednek, és kialakul az exponenciális eloszlás. A sűrűséget mindegyik gázra a saját talajszinti értékéhez viszonyítjuk; a magasság egysége a könnyű (zöld) gáz léptékmagassága $300\unit{K}$-en, $H_0$.</p>
+<ul>
+  <li><strong>Hőmérséklet:</strong> $600\unit{K}$-en a léptékmagasság kétszeres, $150\unit{K}$-en fele akkora. Futás közben is átállíthatod: a gáz néhány másodperc alatt „kitágul” vagy „összeesik”.</li>
+  <li><strong>Lent és fent ugyanolyan meleg</strong> (kb. $20\unit{s}$ után; a fenti érték kevés molekulából adódik, ezért egyféle gázzal $300\unit{K}$-en néhány százalékot, a keverékben és $150\unit{K}$-en $10$–$15\%$-ot is ingadozik). Pedig minden molekula lassul, miközben felfelé repül! A lassúak azonban fel sem jutnak, ezért fent ugyanaz a sebességeloszlás, csak kevesebb molekulával. Ebből a gondolatból vezetjük le a Maxwell-eloszlásnál (<a href="#s5">„Miért Gauss-görbe?”</a>) a sebességkomponens eloszlását.</li>
+  <li><strong>Keverék:</strong> a lila molekulák háromszor nehezebbek, léptékmagasságuk harmada: lent dúsulnak, fent szinte csak zöld marad. Ezt mondja a lenti figyelmeztetés (3) pontja is: keveredés nélkül minden gáz a saját $H$-ja szerint oszlik el.</li>
+</ul>
+<p>A modellben a nehézségi gyorsulás óriási, hogy a léptékmagasság beférjen a dobozba (a valódi légkörben $8\unit{km}$). A gáz nagyon ritka: a molekulák ritkán ütköznek, a hőmérsékletet főleg a falak tartják.</p>
+</div>
 
 <div class="box example" data-title="Légnyomás a Mount Everesten">
 <p>Mekkora az izoterm modell szerint a légnyomás a Mount Everest csúcsán ($8848\unit{m}$), ha a tengerszinten $101{,}3\unit{kPa}$, és a légoszlop átlagos hőmérsékletét $260\unit{K}$-nek vesszük?</p>
@@ -187,9 +283,9 @@ $$\overline{v_x^2} = C\,\frac{\sqrt\pi}{2a^{3/2}} = \frac{1}{2a} = \frac{kT}{m},
 <h3>Háromdimenziós sebesség és sebességnagyság</h3>
 <p>Az energia három tag összege, $\frac12m(v_x^2 + v_y^2 + v_z^2)$, ezért a Boltzmann-faktor három tényező szorzata. A három komponens tehát egymástól függetlenül oszlik el. Független mennyiségeknél a hányadok összeszorzódnak: ha a molekulák $1/10$-ének a $v_x$-e esik egy sávba, és ezek közül $1/10$-nek a $v_y$-ja is egy másik sávba, akkor $1/100$-uknak mindkettő. Így annak a hányada, amelyiknek a sebességvektora a $\dd v_x\,\dd v_y\,\dd v_z$ kis „sebességdobozba” esik,</p>
 $$\left(\frac{m}{2\pi kT}\right)^{3/2}\e^{-mv^2/(2kT)}\,\dd v_x\,\dd v_y\,\dd v_z .$$
-<p>Ez csak a $v = \abs{\vec v}$ sebességnagyságtól függ, és $v = 0$-nál a legnagyobb: a <em>legvalószínűbb sebességvektor a nulla</em>. A sebesség nagyságára mégsem a $0$ a legvalószínűbb. Az adott $v$ és $v + \dd v$ közötti nagyságú vektorok végpontjai a sebességtérben egy $4\pi v^2\,\dd v$ térfogatú gömbhéjat töltenek ki, és ez a héj $v \to 0$-nál eltűnik. A 2. ábra a síkbeli változatot mutatja: a pontok sűrűsége középen a legnagyobb, de a középpont körüli vékony gyűrűbe mégis kevés pont esik, mert ott a gyűrű területe kicsi.</p>
+<p>Ez csak a $v = \abs{\vec v}$ sebességnagyságtól függ, és $v = 0$-nál a legnagyobb: a <em>legvalószínűbb sebességvektor a nulla</em>. A sebesség nagyságára mégsem a $0$ a legvalószínűbb. Az adott $v$ és $v + \dd v$ közötti nagyságú vektorok végpontjai a sebességtérben egy $4\pi v^2\,\dd v$ térfogatú gömbhéjat töltenek ki, és ez a héj $v \to 0$-nál eltűnik. A 3. ábra a síkbeli változatot mutatja: a pontok sűrűsége középen a legnagyobb, de a középpont körüli vékony gyűrűbe mégis kevés pont esik, mert ott a gyűrű területe kicsi.</p>
 
-<figure class="fig" id="f-sebsik"><figcaption>2. ábra. $1200$ molekula sebességvektorának végpontja a $(v_x, v_y)$ síkon (a $v_z$-t elhagytuk). Mindkét komponens Gauss-eloszlású; az egység $\sqrt{kT/m}$. A csúszkával állítható, $v$ sugarú, $0{,}25$ széles gyűrűbe eső pontok száma kicsi $v$-nél a gyűrű kis területe, nagy $v$-nél a ritka pontok miatt kicsi. A „várható” szám a gyűrű területének és a pontsűrűségnek a szorzatából, integrállal adódik: $1200\,\bigl(\e^{-r_1^2/2} - \e^{-r_2^2/2}\bigr)$, ahol $r_1$ és $r_2$ a gyűrű belső és külső sugara. Síkban a maximum $v = 1$-nél van, térben (a $4\pi v^2$ héj miatt) $v = \sqrt2$-nél.</figcaption></figure>
+<figure class="fig" id="f-sebsik"><figcaption>3. ábra. $1200$ molekula sebességvektorának végpontja a $(v_x, v_y)$ síkon (a $v_z$-t elhagytuk). Mindkét komponens Gauss-eloszlású; az egység $\sqrt{kT/m}$. A csúszkával állítható, $v$ sugarú, $0{,}25$ széles gyűrűbe eső pontok száma kicsi $v$-nél a gyűrű kis területe, nagy $v$-nél a ritka pontok miatt kicsi. A „várható” szám a gyűrű területének és a pontsűrűségnek a szorzatából, integrállal adódik: $1200\,\bigl(\e^{-r_1^2/2} - \e^{-r_2^2/2}\bigr)$, ahol $r_1$ és $r_2$ a gyűrű belső és külső sugara. Síkban a maximum $v = 1$-nél van, térben (a $4\pi v^2$ héj miatt) $v = \sqrt2$-nél.</figcaption></figure>
 <script>
 (() => {
 const r = Fig.rng(11), P = [];
@@ -227,7 +323,7 @@ $$F(v) = 4\pi\left(\frac{m}{2\pi kT}\right)^{3/2}v^2\,\e^{-mv^2/(2kT)} .$$
 </ul>
 <p>A három sebesség aránya $v_\text{lv} : \overline v : v_\text{nk} = 1 : 1{,}128 : 1{,}225$, mindegyik $\sqrt{T/m}$-mel arányos.</p>
 
-<figure class="fig" id="f-maxwell" data-states='[{"g":0,"T":1000},{"g":2,"T":100}]'><figcaption>3. ábra. A Maxwell-eloszlás $F(v)$ görbéje (egysége $\mathrm{s/km}$: ennyi a molekulák hányada egy $1\unit{km/s}$ széles sávban). A színes függőleges vonalak a három jellemző sebességet jelölik, a szürke szaggatott görbe ugyanaz a gáz $300\unit{K}$-en. Melegítéskor a görbe jobbra tolódik és ellaposodik, a görbe alatti terület mindig $1$. A könnyű hélium görbéje sokkal szélesebb, mint a szén-dioxidé.</figcaption></figure>
+<figure class="fig" id="f-maxwell" data-states='[{"g":0,"T":1000},{"g":2,"T":100}]'><figcaption>4. ábra. A Maxwell-eloszlás $F(v)$ görbéje (egysége $\mathrm{s/km}$: ennyi a molekulák hányada egy $1\unit{km/s}$ széles sávban). A színes függőleges vonalak a három jellemző sebességet jelölik, a szürke szaggatott görbe ugyanaz a gáz $300\unit{K}$-en. Melegítéskor a görbe jobbra tolódik és ellaposodik, a görbe alatti terület mindig $1$. A könnyű hélium görbéje sokkal szélesebb, mint a szén-dioxidé.</figcaption></figure>
 <script>
 (() => {
 const R = 8.314, MM = [0.004, 0.028, 0.044], GT = ['\\mathrm{He}', '\\mathrm{N_2}', '\\mathrm{CO_2}'];
@@ -252,7 +348,7 @@ Fig.make('#f-maxwell', { x: [-650, 5750], y: [-0.62, 5.05], width: 560, height: 
 
 <div class="box example" data-title="A nitrogénmolekulák sebességei">
 <p>Mekkora a három jellemző sebesség nitrogénben ($M = 28\unit{g/mol}$) $300\unit{K}$-en?</p>
-<details class="solution"><p>$v_\text{lv} = \sqrt{2RT/M} = \sqrt{2\cdot 8{,}314\cdot 300/0{,}028}\unit{m/s} = 422\unit{m/s}$, ebből $\overline v = 1{,}128\cdot 422\unit{m/s} = 476\unit{m/s}$ és $v_\text{nk} = 1{,}225\cdot 422\unit{m/s} = 517\unit{m/s}$. Ugyanezt mutatja a 3. ábra alapállása. A hangsebesség nitrogénben $353\unit{m/s}$, ugyanilyen nagyságrendű: a hangot a molekulák mozgása és ütközései viszik tovább, ezért nem lehet sokkal gyorsabb a molekuláknál.</p></details>
+<details class="solution"><p>$v_\text{lv} = \sqrt{2RT/M} = \sqrt{2\cdot 8{,}314\cdot 300/0{,}028}\unit{m/s} = 422\unit{m/s}$, ebből $\overline v = 1{,}128\cdot 422\unit{m/s} = 476\unit{m/s}$ és $v_\text{nk} = 1{,}225\cdot 422\unit{m/s} = 517\unit{m/s}$. Ugyanezt mutatja a 4. ábra alapállása. A hangsebesség nitrogénben $353\unit{m/s}$, ugyanilyen nagyságrendű: a hangot a molekulák mozgása és ütközései viszik tovább, ezért nem lehet sokkal gyorsabb a molekuláknál.</p></details>
 </div>
 
 <div class="box warn">
@@ -286,9 +382,9 @@ $$C = 3R \approx 25\unit{J/(mol\cdot K)} .$$
 <!-- ===================================================================== -->
 <section>
 <h2>Ütközések: hatáskeresztmetszet és szabad úthossz</h2>
-<p>Modellezzük a molekulákat $d$ átmérőjű, kemény golyókként. Két molekula akkor ütközik, ha a középpontjaik $d$-nél közelebb kerülnek egymáshoz. Egy mozgó molekula középpontja körüli $d$ sugarú, $\sigma = \pi d^2$ keresztmetszetű hengerben lévő összes többi molekulával ütközik (4. ábra). A $\sigma$ neve <strong>hatáskeresztmetszet</strong>.</p>
+<p>Modellezzük a molekulákat $d$ átmérőjű, kemény golyókként. Két molekula akkor ütközik, ha a középpontjaik $d$-nél közelebb kerülnek egymáshoz. Egy mozgó molekula középpontja körüli $d$ sugarú, $\sigma = \pi d^2$ keresztmetszetű hengerben lévő összes többi molekulával ütközik (5. ábra). A $\sigma$ neve <strong>hatáskeresztmetszet</strong>.</p>
 
-<figure class="fig" id="f-szabadut"><figcaption>4. ábra. A kék molekula $t$ idő alatt $\overline v\,t$ utat tesz meg. Minden olyan molekulával ütközik, amelynek a középpontja a pályája körüli $d$ sugarú hengerben van (piros). A henger keresztmetszete a $\sigma = \pi d^2$ hatáskeresztmetszet. (Az ábra kedvéért a molekula egyenesen halad tovább; valójában minden ütközésnél irányt vált, de a hengerek térfogata ugyanannyi.)</figcaption></figure>
+<figure class="fig" id="f-szabadut"><figcaption>5. ábra. A kék molekula $t$ idő alatt $\overline v\,t$ utat tesz meg. Minden olyan molekulával ütközik, amelynek a középpontja a pályája körüli $d$ sugarú hengerben van (piros). A henger keresztmetszete a $\sigma = \pi d^2$ hatáskeresztmetszet. (Az ábra kedvéért a molekula egyenesen halad tovább; valójában minden ütközésnél irányt vált, de a hengerek térfogata ugyanannyi.)</figcaption></figure>
 <script>
 Fig.make('#f-szabadut', { x: [-0.9, 11.8], y: [-2.75, 2.45], width: 560,
   alt: 'Egy mozgó molekula pályája körüli henger, a benne lévő célmolekulák pirossal, a kívül lévők szürkével',
@@ -328,11 +424,11 @@ $$\begin{aligned}\lambda &amp;= \frac{1}{\sqrt2\cdot 2{,}50\cdot 10^{25}\cdot 4{
 <section>
 <h2>Transzportjelenségek: diffúzió, viszkozitás, hővezetés</h2>
 <p>Ha egy gázban valamilyen mennyiség helyről helyre változik, a molekulák rendezetlen mozgása kiegyenlíti. A <strong>diffúzió</strong> részecskéket, a <strong>viszkozitás</strong> lendületet, a <strong>hővezetés</strong> energiát szállít. A három jelenség ugyanazzal a gondolatmenettel becsülhető.</p>
-<p>Változzon egy molekulára jutó $\psi$ mennyiség a $z$ koordinátával. Nézzük a $z_0$ magasságú vízszintes síkot. A molekulák kb. hatoda mozog felfelé, hatoda lefelé, mint az <a href="../L2/L2-hotan-03-kinetikus-gazelmelet.html">L2-es nyomásszámolás „hatodoló” modelljében</a>. Egységnyi felületen egységnyi idő alatt mindkét irányból kb. $\frac16n_V\overline v$ molekula halad át. (A pontos érték $\frac14n_V\overline v$, lásd az effúziót; becslésnél ez belefér a szorzó bizonytalanságába.) Mindegyik a legutóbbi ütközése helyéről hozza a $\psi$ értékét, és ez a hely átlagosan kb. $\lambda$ távolságban van (5. ábra). A $\psi$ nettó árama:</p>
+<p>Változzon egy molekulára jutó $\psi$ mennyiség a $z$ koordinátával. Nézzük a $z_0$ magasságú vízszintes síkot. A molekulák kb. hatoda mozog felfelé, hatoda lefelé, mint az <a href="../L2/L2-hotan-03-kinetikus-gazelmelet.html">L2-es nyomásszámolás „hatodoló” modelljében</a>. Egységnyi felületen egységnyi idő alatt mindkét irányból kb. $\frac16n_V\overline v$ molekula halad át. (A pontos érték $\frac14n_V\overline v$, lásd az effúziót; becslésnél ez belefér a szorzó bizonytalanságába.) Mindegyik a legutóbbi ütközése helyéről hozza a $\psi$ értékét, és ez a hely átlagosan kb. $\lambda$ távolságban van (6. ábra). A $\psi$ nettó árama:</p>
 $$\begin{aligned}j_\psi &amp;\approx \tfrac16n_V\overline v\,\bigl[\psi(z_0 - \lambda) - \psi(z_0 + \lambda)\bigr] \\ &amp;= -\tfrac13n_V\overline v\lambda\,\frac{\dd\psi}{\dd z}.\end{aligned}$$
 <p>Az $\frac13$-os tényező és a „$\lambda$ távolságból jön” feltevés durva; a pontos elmélet a diffúzióra és a viszkozitásra $1/2$ körüli, a hővezetésre $1$ fölötti szorzót ad. A nagyságrend és az arányosságok viszont helyesek.</p>
 
-<figure class="fig" id="f-transzport"><figcaption>5. ábra. Viszkozitás a molekulák szemszögéből. A felső lapot húzzuk, ezért a gáz rétegeinek $u(z)$ áramlási sebessége felfelé nő (zöld nyilak). A $z_0$ síkon felülről átjövő molekula (kék) a $z_0 + \lambda$ közeléből, a gyorsabb rétegből hoz lendületet, a lentről jövő (piros) a lassabból. A nettó lendületáram lefelé mutat: a felső réteg fékeződik, az alsó gyorsul.</figcaption></figure>
+<figure class="fig" id="f-transzport"><figcaption>6. ábra. Viszkozitás a molekulák szemszögéből. A felső lapot húzzuk, ezért a gáz rétegeinek $u(z)$ áramlási sebessége felfelé nő (zöld nyilak). A $z_0$ síkon felülről átjövő molekula (kék) a $z_0 + \lambda$ közeléből, a gyorsabb rétegből hoz lendületet, a lentről jövő (piros) a lassabból. A nettó lendületáram lefelé mutat: a felső réteg fékeződik, az alsó gyorsul.</figcaption></figure>
 <script>
 Fig.make('#f-transzport', { x: [-1.0, 11.6], y: [-0.9, 7.1], width: 540,
   alt: 'Lineáris sebességprofil két lap között, a z0 sík és a tőle szabad úthossznyira lévő síkok, két átrepülő molekula' }, f => {
@@ -358,9 +454,9 @@ Fig.make('#f-transzport', { x: [-1.0, 11.6], y: [-0.9, 7.1], width: 540,
 <h3>Diffúzió</h3>
 <p>Legyen $\psi$ annak a valószínűsége, hogy a molekula „festett” (például illatanyag). Ekkor $n_V\psi$ a festett molekulák sűrűsége, és az áramuk $j = -D\,\dd(n_V\psi)/\dd z$. Ez a <strong>Fick-törvény</strong>, a Fourier-törvény párja. A becslés szerint</p>
 $$D \approx \tfrac13\,\overline v\lambda .$$
-<p>Levegőben $D \approx \frac13\cdot 471\cdot 6{,}6\cdot 10^{-8}\unit{m^2/s} = 1\cdot 10^{-5}\unit{m^2/s}$, a mért érték kb. $2\cdot 10^{-5}\unit{m^2/s}$. Milyen messzire jut egy molekula? Lépjen $N$-szer, mindig véletlen irányba, $\lambda$ hosszan, és legyen $\vec r_N$ a helyvektora $N$ lépés után. A következő $\vec s$ lépéssel $r_{N+1}^2 = r_N^2 + 2\vec r_N\cdot\vec s + \lambda^2$. A skaláris szorzat átlaga nulla, mint a relatív sebességnél, mert $\vec s$ iránya független $\vec r_N$-től. Így minden lépés $\lambda^2$-tel növeli az átlagot, és $\overline{r^2} = N\lambda^2$ (lásd a <a href="#f10">„Hová jut egy óra alatt?” feladatot</a> és a 6. ábrát). A távolság tehát csak $\sqrt N$-nel nő. $t$ idő alatt $N = \overline vt/\lambda$, és $\overline{r^2} \approx \lambda\overline vt \approx 3Dt$. (A pontos összefüggés térben $\overline{r^2} = 6Dt$: a valódi szabad utak nem egyformák, a négyzetük átlaga $2\lambda^2$. Becslésnél ez a kettes szorzó nem számít.) Diffúzióval $1\unit{cm}$-t néhány másodperc alatt, $1\unit{m}$-t viszont csak órák alatt (kb. $10^4\unit{s}$) tesz meg az illatanyag. A szobában a parfümöt valójában a légáramlás (konvekció) hozza el hozzánk.</p>
+<p>Levegőben $D \approx \frac13\cdot 471\cdot 6{,}6\cdot 10^{-8}\unit{m^2/s} = 1\cdot 10^{-5}\unit{m^2/s}$, a mért érték kb. $2\cdot 10^{-5}\unit{m^2/s}$. Milyen messzire jut egy molekula? Lépjen $N$-szer, mindig véletlen irányba, $\lambda$ hosszan, és legyen $\vec r_N$ a helyvektora $N$ lépés után. A következő $\vec s$ lépéssel $r_{N+1}^2 = r_N^2 + 2\vec r_N\cdot\vec s + \lambda^2$. A skaláris szorzat átlaga nulla, mint a relatív sebességnél, mert $\vec s$ iránya független $\vec r_N$-től. Így minden lépés $\lambda^2$-tel növeli az átlagot, és $\overline{r^2} = N\lambda^2$ (lásd a <a href="#f10">„Hová jut egy óra alatt?” feladatot</a> és a 7. ábrát). A távolság tehát csak $\sqrt N$-nel nő. $t$ idő alatt $N = \overline vt/\lambda$, és $\overline{r^2} \approx \lambda\overline vt \approx 3Dt$. (A pontos összefüggés térben $\overline{r^2} = 6Dt$: a valódi szabad utak nem egyformák, a négyzetük átlaga $2\lambda^2$. Becslésnél ez a kettes szorzó nem számít.) Diffúzióval $1\unit{cm}$-t néhány másodperc alatt, $1\unit{m}$-t viszont csak órák alatt (kb. $10^4\unit{s}$) tesz meg az illatanyag. A szobában a parfümöt valójában a légáramlás (konvekció) hozza el hozzánk.</p>
 
-<figure class="fig" id="f-bolyongas"><figcaption>6. ábra. Három molekula véletlen bolyongása a síkban: minden lépés $\lambda$ hosszú és véletlen irányú (a rajz egysége $\lambda$). A szaggatott kör sugara $\sqrt N\,\lambda$. A megtett út $N\lambda$, az elmozdulás mégis csak $\sqrt N\,\lambda$ körüli: $1000$ lépés után kb. $32\lambda$. Az $\overline{r^2}$ értéke $500$ bolyongás átlaga, és jól közelíti az $N\lambda^2$ értéket. Térbeli bolyongásra ugyanez igaz. A Lejátszás gombbal a bolyongás lépésről lépésre nő.</figcaption></figure>
+<figure class="fig" id="f-bolyongas"><figcaption>7. ábra. Három molekula véletlen bolyongása a síkban: minden lépés $\lambda$ hosszú és véletlen irányú (a rajz egysége $\lambda$). A szaggatott kör sugara $\sqrt N\,\lambda$. A megtett út $N\lambda$, az elmozdulás mégis csak $\sqrt N\,\lambda$ körüli: $1000$ lépés után kb. $32\lambda$. Az $\overline{r^2}$ értéke $500$ bolyongás átlaga, és jól közelíti az $N\lambda^2$ értéket. Térbeli bolyongásra ugyanez igaz. A Lejátszás gombbal a bolyongás lépésről lépésre nő.</figcaption></figure>
 <script>
 (() => {
 const r = Fig.rng(5), W = [];
@@ -398,6 +494,84 @@ $$\frac FA = \tfrac13n_Vm\overline v\lambda\,\frac{\dd u}{\dd z},\qquad \eta \ap
 <p>Most $\psi$ egy molekula átlagos energiája, $\frac f2kT$ (az $f$ a szabadsági fokok száma). Az energiaáram $j_Q = -\lambda_\text{h}\,\dd T/\dd z$, ahol a Fourier-törvény hővezetési tényezője</p>
 $$\lambda_\text{h} \approx \tfrac13\,n_V\overline v\lambda\cdot\tfrac f2k = \tfrac13\,\rho c_V\overline v\lambda ,$$
 <p>és $c_V$ az állandó térfogaton vett fajhő. Ez sem függ a nyomástól. Levegőre ($c_V = 720\unit{J/(kg\cdot K)}$) a becslés $0{,}009\unit{W/(m\cdot K)}$, a mért érték $0{,}026\unit{W/(m\cdot K)}$. A háromszoros eltérés oka, hogy a gyorsabb molekulák több energiát is visznek, és gyakrabban is jönnek át. A könnyű gázok ($\overline v \sim 1/\sqrt m$) jobban vezetnek: a hélium hővezetése hatszor akkora, mint a levegőé.</p>
+
+<figure class="fig" id="g-hovez" data-states='[{"n":1}]'><figcaption>8. ábra. Hővezetés gázban (futó modell) a $450\unit{K}$-es bal és a $150\unit{K}$-es jobb fal között; a molekula színe a sebességét mutatja (kék: lassú, piros: gyors). A grafikonon a gáz hőmérséklete a két fal között, szaggatottal a középső részre illesztett egyenes.</figcaption></figure>
+<script>
+(() => {
+  // merev golyók (átmérő 2R = 0,5), a doboz 4 átmérő mély; ritkább gáz: λ ≈ L/15, sűrűbb: λ ≈ L/30.
+  // T: 1 = 300 K. Mérés a 8. s-tól: a hőáram a két fal hőszámlálójából, a meredekség a középső 8 sávból.
+  const L = 60, HH = 30, R = 0.25, D = 2, RATE = 15, T0 = 300, TH = 450, TC = 150, B = 12, SKIP = 8, NS = [600, 1200];
+  const A = (HH - 2 * R) * (D - 2 * R), V = (L - 2 * R) * A, S2 = (2 * R) ** 2;
+  // a középső sávokra illesztett egyenes: [tengelymetszet, meredekség, átlagos T] (modellegységben)
+  const fit = pr => {
+    const pts = []; for (let k = 2; k < B - 2; k++) if (pr.n[k] > 0) pts.push([pr.x(k), pr.T(k)]);
+    const mx = pts.reduce((a, q) => a + q[0], 0) / pts.length, my = pts.reduce((a, q) => a + q[1], 0) / pts.length;
+    let sxy = 0, sxx = 0; for (const [x, y] of pts) { sxy += (x - mx) * (y - my); sxx += (x - mx) ** 2; }
+    return [my - sxy / sxx * mx, sxy / sxx, my];
+  };
+  // a lecke becslése: λ_h ≈ (1/3) n_V v̄ λ · (3/2) k, λ = 1/(√2 π d² n_V); egyatomos gáz, k = m = 1
+  const estimate = (n, T) => Math.sqrt(8 * T / Math.PI) / (Math.SQRT2 * Math.PI * S2 * n) * n / 3 * 1.5;
+  const measured = run => {
+    const q = run.m.read(); if (!q) return null;
+    const [, b, Tm] = fit(run.pr), j = (q.qLeft - q.qRight) / 2 / A;
+    return { ratio: -j / b / estimate(NS[run.p.n] / V, Tm), bal: -q.qRight / q.qLeft };
+  };
+  Gas.figure('#g-hovez', {
+    x: [-3.5, 63.5], y: [-2.5, 36], width: 560, alt: 'Gáz egy meleg és egy hideg fal között; a molekulák színe a sebességüket mutatja, alatta a hőmérséklet a helyzet függvényében',
+    params: { n: { choices: ['ritkább', 'sűrűbb'], value: 0, label: '\\text{gáz:}', text: 'a gáz sűrűsége' } },
+    rate: RATE, end: 90,
+    setup: p => new Gas.Sim({ dim: 3, w: L, h: HH, d: D, seed: 6, species: [{ r: R }], walls: { left: { T: TH / T0 }, right: { T: TC / T0 } }, groups: [{ n: NS[p.n], T: 1 }] }),
+    heat: () => [0, 3.4],
+    disks: [{ color: 'blue', r: 0.5 }],
+    draw: f => {
+      f.rect([-1.5, -0.4], 1.5, HH + 0.8, { fill: 'red', fillOpacity: 0.8, color: 'red', width: 1 });
+      f.rect([L, -0.4], 1.5, HH + 0.8, { fill: 'blue', fillOpacity: 0.8, color: 'blue', width: 1 });
+      f.line([0, -0.3], [L, -0.3], { color: 'muted', width: 2 }); f.line([0, HH + 0.3], [L, HH + 0.3], { color: 'muted', width: 2 });
+      f.text([0, HH + 0.4], TH + '\\,\\mathrm{K}', { anchor: 'ne', offset: 4, color: 'red', size: 14 });
+      f.text([L, HH + 0.4], TC + '\\,\\mathrm{K}', { anchor: 'nw', offset: 4, color: 'blue', size: 14 });
+    },
+    start: run => { run.pr = new Gas.Profile(run.sim, B, 4 * RATE, R); run.m = new Gas.Meter(run.sim, 4 * RATE); },
+    sample: run => {
+      // a kezdeti beállás után a felejtés ideje és a hőáram ablaka a SKIP óta eltelt idő
+      const w = Math.max(4, run.t - SKIP) * RATE;
+      run.pr.tau = w; run.m.window = w;
+      run.pr.sample(); run.m.sample();
+    },
+    readout: [
+      { name: 'idő (s)', value: run => Fig.huText(run.t, 0) },
+      { name: 'mért ', tex: '\\lambda_\\text{h}\\,/\\,\\text{becslés}', wait: 20, value: run => { const m = measured(run); return m ? Fig.huText(m.ratio, 1) : '–'; } },
+      { name: 'kimenő / bejövő hőáram', wait: 20, value: run => { const m = measured(run); return m ? Fig.huText(100 * m.bal, 0) + '%' : '–'; } },
+    ],
+    graphs: [{
+      x: [-6, 64], y: [60, 510], width: 560, height: 230, alt: 'A gáz hőmérséklete a meleg és a hideg fal között',
+      draw: g => {
+        g.axes({ origin: [0, 100], xticks: 10, yticks: 50, grid: true, xtickLabels: false, originLabel: '100', ylabel: 'T\\,(\\mathrm{K})', xrange: [0, 62], yrange: [100, 495], labelBg: true });
+        g.line([0, TH], [3, TH], { color: 'red', width: 4 }); g.line([L - 3, TC], [L, TC], { color: 'blue', width: 4 });
+        g.text([0.5, 100], '\\text{meleg fal}', { anchor: 'ne', offset: 4, color: 'red', size: 13 });
+        g.text([L - 0.5, 100], '\\text{hideg fal}', { anchor: 'nw', offset: 4, color: 'blue', size: 13 });
+      },
+      update: (g, p, run) => {
+        const pr = run.pr;
+        if (!(pr.weight > 0)) return;
+        const pts = []; for (let k = 0; k < B; k++) if (pr.n[k] > 0) pts.push([pr.x(k), T0 * pr.T(k)]);
+        if (pts.length < 2) return;
+        if (run.t >= 3) { const [a, b] = fit(pr); g.line([0, T0 * a], [L, T0 * (a + b * L)], { color: 'muted', dash: '6 4', width: 1.6 }); }
+        g.polyline(pts, { width: 2.2 });
+        for (const q of pts) g.point(q, { r: 3.2 });
+      },
+    }],
+  });
+})();
+</script>
+
+<div class="box experiment" data-title="Próbáld ki!">
+<p>A gáz kezdetben mindenütt $300\unit{K}$-es. Néhány másodperc alatt beáll az állandósult állapot: a meleg fal annyi hőt ad le, amennyit a hideg felvesz, és a doboz belsejében a hőmérséklet egyenletesen csökken. A mérés a $8.$ másodperctől kezdve átlagol; a számok a $20.$ másodperctől jelennek meg, és eleinte még $20\%$-ot is ingadoznak, később kevesebbet.</p>
+<ul>
+  <li><strong>Hőmérséklet-ugrás a falaknál:</strong> a gáz a meleg fal mellett hidegebb, a hideg fal mellett melegebb a falnál. A falba csapódó molekula ugyanis kb. $\lambda$ távolságból, más hőmérsékletű rétegből érkezik. A ritkább gázban (nagyobb $\lambda$) az ugrás nagyobb.</li>
+  <li><strong>Mért és becsült hővezetési tényező:</strong> a mért $\lambda_\text{h}$ a hőáramból és a középső rész meredekségéből adódik; kb. $4$–$5$-szöröse a fenti $\tfrac13\rho c_V\overline v\lambda$ becslésnek. Egyatomos, merev golyókból álló ritka gázra a pontos elmélet nagy tartályban $3{,}8$-szoros szorzót ad; ebben a csak négy molekulányi mély dobozban a vezetés kb. $15$–$20\%$-kal jobb, a sűrűbb gázban még valamivel többel.</li>
+  <li><strong>Sűrűbb gáz:</strong> kétszer annyi molekula, fele akkora szabad úthossz. A mért $\lambda_\text{h}$ mégis csak kb. $10\%$-kal nagyobb: a hővezetés jó közelítéssel nem függ a nyomástól. (A maradék eltérést a vékony doboz és a golyók véges mérete okozza.) A falaknál viszont kisebb az ugrás.</li>
+</ul>
+</div>
 <p>A nyomásfüggetlenség csak addig igaz, amíg $\lambda$ kisebb az edény méreténél. Ha a gázt annyira ritkítjuk, hogy a molekulák falról falra ütközés nélkül repülnek, a „messzebbről hozza” már nem érvényes, és a vezetés a nyomással arányosan csökken. Ezen alapul a <strong>termosz</strong> (Dewar-edény). $5\unit{mm}$-es résnél $\lambda \gt 5\unit{mm}$ kell, ami a levegőben $p \lt 101\unit{kPa}\cdot 66\unit{nm}/5\unit{mm} \approx 1\unit{Pa}$ nyomást jelent.</p>
 
 <table>
@@ -425,12 +599,83 @@ $$\lambda_\text{h} \approx \tfrac13\,n_V\overline v\lambda\cdot\tfrac f2k = \tfr
 $$\begin{aligned}\Phi &amp;= n_V\int_0^\infty v_xf(v_x)\,\dd v_x = n_V\sqrt{\frac{m}{2\pi kT}}\cdot\frac{kT}{m} \\ &amp;= n_V\sqrt{\frac{kT}{2\pi m}} = \tfrac14\,n_V\overline v .\end{aligned}$$
 <p>Ha a falon egy kis lyuk van, amely kisebb a szabad úthossznál, a molekulák ütközés nélkül repülnek át rajta, egyenként. Ez az <strong>effúzió</strong>, a kiáramló molekulák száma $\frac14n_V\overline vA$ időegységenként. (Ha a lyuk nagyobb, mint $\lambda$, a gáz közegként áramlik ki, mint a <a href="../L3/L3-mech-08-aramlasok.html">Torricelli-féle kiömlésnél</a>, és más törvény érvényes.) Azonos nyomáson és hőmérsékleten a kiáramlás $\overline v \sim 1/\sqrt m$ miatt a könnyebb molekulákra gyorsabb (<strong>Graham-törvény</strong>). Az urándúsítás első ipari módszere ezt használta: a ${}^{235}\mathrm{UF_6}$ és a ${}^{238}\mathrm{UF_6}$ sebességaránya $\sqrt{352/349} = 1{,}0043$, ezért több ezer egymás utáni fokozat kellett. A lyukon a gyorsabb molekulák gyakrabban jutnak át, ezért a kiáramló gáz átlagos energiája nagyobb a bentinél (lásd az <a href="#f12">utolsó feladatot</a>).</p>
 
+<figure class="fig" id="g-effuzio" data-states='[{"M":1}]'><figcaption>9. ábra. Effúzió (futó modell): a bal kamrában egyenlő számú könnyű (zöld) és nehéz (lila) molekula van, a falon egy kis lyuk, jobbra kezdetben üres tér. A grafikon a bal kamrában maradt hányadot mutatja, szaggatottal a $\frac14n_V\overline vA$ áramból számolt görbét.</figcaption></figure>
+<script>
+(() => {
+  // merev golyók (átmérő 0,2), a doboz 5 átmérő mély; a lyuk 4 egység, a szabad úthossz a bal kamrában kb. 15.
+  // Minden fal 300 K-es (T = 1), az első és a hátsó lap rugalmas. A lyuk pereme a falban ütköző pont.
+  const W = 100, H = 40, D = 1, R = 0.1, XM = 40, Y0 = 18, Y1 = 22, N = 240, RATE = 40, END = 60, MH = [4, 9];
+  // a középpontok számára elérhető lyukkeresztmetszet és kamratérfogatok
+  const A = (Y1 - Y0 - 2 * R) * (D - 2 * R), VA = (XM - 2 * R) * (H - 2 * R) * (D - 2 * R), VB = (W - XM - 2 * R) * (H - 2 * R) * (D - 2 * R);
+  // két kamra a lyukon át: dN_A/dt = −(v̄A/4)(N_A/V_A − N_B/V_B), v̄A/4 = A·√(kT/(2πm)); a bal kamrában maradt hányad
+  const left = (m, t) => { const c = A * Math.sqrt(1 / (2 * Math.PI * m)), f = VA / (VA + VB); return f + (1 - f) * Math.exp(-c * (1 / VA + 1 / VB) * t * RATE); };
+  const bath = { T: 1 };
+  Gas.figure('#g-effuzio', {
+    x: [-2, 102], y: [-2.5, 47], width: 600, alt: 'Két kamra, köztük egy fal kis lyukkal; a bal kamrából a könnyű zöld molekulák gyorsabban áramlanak át, mint a nehéz lilák',
+    params: { M: { choices: ['4m', '9m'], value: 0, label: '\\text{a lila tömege:}', text: 'a lila molekula tömege' } },
+    rate: RATE, end: END,
+    setup: p => new Gas.Sim({ dim: 3, w: W, h: H, d: D, seed: 7, species: [{ r: R, m: 1 }, { r: R, m: MH[p.M] }], walls: { left: bath, right: bath, bottom: bath, top: bath },
+      partitions: [{ x: XM, holes: [[Y0, Y1]] }], groups: [{ species: 0, n: N, region: [0, 0, XM, H] }, { species: 1, n: N, region: [0, 0, XM, H] }] }),
+    disks: [{ color: 'green', r: 0.55 }, { color: 'purple', r: 0.55 }],
+    draw: (f, p) => {
+      const hot = { fill: 'orange', fillOpacity: 0.75, color: 'orange', width: 1 };
+      f.rect([-1.2, -1.2], W + 2.4, 1.2, hot); f.rect([-1.2, H], W + 2.4, 1.2, hot); f.rect([-1.2, 0], 1.2, H, hot); f.rect([W, 0], 1.2, H, hot);
+      f.rect([XM - 0.4, 0], 0.8, Y0, { fill: 'muted', color: 'fg', width: 1 }); f.rect([XM - 0.4, Y1], 0.8, H - Y1, { fill: 'muted', color: 'fg', width: 1 });
+      f.text([XM / 2 - 8, H + 1.2], '\\text{könnyű: } m', { anchor: 'n', offset: 4, color: 'green', size: 15 });
+      f.text([XM / 2 + 10, H + 1.2], '\\text{nehéz: } ' + MH[p.M] + 'm', { anchor: 'n', offset: 4, color: 'purple', size: 15 });
+      f.text([(XM + W) / 2, H + 1.2], '\\text{kezdetben üres}', { anchor: 'n', offset: 4, size: 15 });
+      f.text([XM + 1, (Y0 + Y1) / 2], '\\text{lyuk}', { anchor: 'e', offset: 2, size: 13 });
+    },
+    start: run => { run.iA = [0, 0]; run.last = run.sim.now; run.line = [[0, 100, 100]]; },
+    sample: run => {
+      const s = run.sim, sd = s.sides(), dt = s.now - run.last;
+      run.last = s.now;
+      for (const q of [0, 1]) run.iA[q] += sd.nA[q] * dt;          // ∫ N_A dt: a bent töltött idő
+      const L = run.line; if (run.t - L[L.length - 1][0] >= 0.5) L.push([run.t, 100 * sd.nA[0] / N, 100 * sd.nA[1] / N]);
+    },
+    readout: [
+      { name: 'idő (s)', value: run => Fig.huText(run.t, 0) },
+      { name: 'átjutások balról jobbra (db)', parts: [0, 1].map(q => ({ color: q ? 'purple' : 'green', value: run => String(run.sim.parts[0].nR[q]) })) },
+      // egy bent levő molekulára jutó kiáramlás (átjutások / ∫ N_A dt), a két fajta aránya
+      { name: 'kiáramlás egy bent levő molekulára, zöld / lila', wait: 10, value: run => { const n = run.sim.parts[0].nR, i = run.iA; return n[1] > 0 ? Fig.huText(n[0] / i[0] / (n[1] / i[1]), 1) : '–'; } },
+      { name: 'elmélet ', tex: '\\sqrt{m_2/m_1}', value: run => String(Math.sqrt(MH[run.p.M])) },
+    ],
+    graphs: [{
+      x: [-7, 64], y: [-14, 112], width: 560, height: 220, alt: 'A bal kamrában maradt zöld és lila molekulák hányada az idő függvényében',
+      draw: (g, p) => {
+        g.axes({ xticks: 10, yticks: 20, grid: true, originLabel: false, xlabel: 't\\,(\\mathrm{s})', ylabel: '\\%', yrange: [0, 108], labelBg: true });
+        g.plot(t => 100 * left(1, t), { domain: [0, END], color: 'green', dash: '6 4', width: 1.6 });
+        g.plot(t => 100 * left(MH[p.M], t), { domain: [0, END], color: 'purple', dash: '6 4', width: 1.6 });
+        g.text([END, 100 * left(MH[p.M], END)], '\\text{nehéz}', { anchor: 'nw', offset: 6, color: 'purple', size: 14, bg: true });
+        g.text([END, 100 * left(1, END)], '\\text{könnyű}', { anchor: 'sw', offset: 6, color: 'green', size: 14, bg: true });
+      },
+      update: (g, p, run) => {
+        const L = run.line;
+        g.point([0, 100], { r: 3 });
+        if (L.length < 2) return;
+        g.polyline(L.map(q => [q[0], q[1]]), { color: 'green', width: 2.4 });
+        g.polyline(L.map(q => [q[0], q[2]]), { color: 'purple', width: 2.4 });
+      },
+    }],
+  });
+})();
+</script>
+
+<div class="box experiment" data-title="Próbáld ki!">
+<p>A bal kamrában $240$ zöld és $240$ lila molekula van, minden fal $300\unit{K}$-es. A lyuk kb. negyede a szabad úthossznak, így a molekulák egyenként, ütközés nélkül repülnek át rajta. A zöldek fogynak gyorsabban, mert gyorsabban mozognak, így gyakrabban találják el a lyukat. Később egy részük visszajut, ezért a görbék nem nullához tartanak, hanem ahhoz, hogy a molekulák egyenletesen töltsék ki a teljes dobozt ($40\%$ marad bal oldalon).</p>
+<ul>
+  <li><strong>A kiáramlás aránya:</strong> az átjutások száma osztva a bal oldalon töltött idővel (a bent levők számának idő szerinti összegével), a két fajtára. Graham törvénye szerint ez $\overline v_1/\overline v_2 = \sqrt{m_2/m_1}$. A $10.$ másodperctől látszik, és még kb. $15\%$-ot ingadozik.</li>
+  <li><strong>9-szeres tömeg:</strong> a lila molekulák háromszor lassabban fogynak.</li>
+  <li><strong>Miért nem a darabszámokat osztjuk el?</strong> Az átjutások számának aránya már kezdetben is $2$-nél kisebb ($4m$-nél kb. $1{,}5$–$1{,}8$), és később tovább csökken: a zöldek hamarabb fogynak el a bal oldalról, így kevesebb marad, amelyik átjuthatna. (Egy molekula többször is átjuthat, ha közben visszarepült, ezért az átjutások száma a $240$-et is meghaladhatja.)</li>
+</ul>
+</div>
+
 <h3>Miért nincs a Holdnak légköre?</h3>
 <p>A légkör felső, ritka rétegéből (a Földön kb. $500\unit{km}$ fölött) az a molekula, amely a <a href="../L3/L3-csill-01-gravitacios-energia-palyak.html">szökési sebességnél</a> ($v_\text{sz}$; az L3-ban $v_2$) gyorsabban repül felfelé, ütközés nélkül elhagyja a bolygót. Ennek gyakoriságát lényegében a szökési energia Boltzmann-faktora szabja meg, $\e^{-X}$, ahol</p>
 $$X = \frac{\frac12mv_\text{sz}^2}{kT} = \frac{Mv_\text{sz}^2}{2RT} = \left(\frac{v_\text{sz}}{v_\text{lv}}\right)^2 .$$
-<p>Mivel az $X$ a kitevőben van, a különbségek óriásiak. Egy durva becslés szerint a felső légkör elszökéséhez szükséges idő $X = 30$ esetén millió év nagyságrendű, $X = 40$ esetén már a Naprendszer koránál ($4{,}6\cdot 10^9$ év) is hosszabb. A 7. ábrán választhatsz égitestet és hőmérsékletet.</p>
+<p>Mivel az $X$ a kitevőben van, a különbségek óriásiak. Egy durva becslés szerint a felső légkör elszökéséhez szükséges idő $X = 30$ esetén millió év nagyságrendű, $X = 40$ esetén már a Naprendszer koránál ($4{,}6\cdot 10^9$ év) is hosszabb. A 10. ábrán választhatsz égitestet és hőmérsékletet.</p>
 
-<figure class="fig" id="f-szokes" data-states='[{"pl":2,"T":1500},{"pl":3,"T":150},{"pl":2,"T":400}]'><figcaption>7. ábra. A szökési paraméter $X = Mv_\text{sz}^2/(2RT)$ a moláris tömeg függvényében (logaritmikus függőleges tengely). A zöld sávban ($X \gt 40$) a gáz évmilliárdokig megmarad, a pirosban ($X \lt 30$) a geológiai idő alatt elszökik. A kék görbe a csúszkán beállított hőmérséklethez tartozik, a szürke szaggatott az égitest jellemző $T_\text{jell}$ hőmérsékletéhez: a Föld felső légköre kb. $1000\unit{K}$, a Mars kb. $250\unit{K}$, a Hold nappali felszíne kb. $390\unit{K}$, a Titán kb. $150\unit{K}$. Égitestváltás után a csúszkát is állítsd a jellemző értékre, vagy nézd a szürke görbét.</figcaption></figure>
+<figure class="fig" id="f-szokes" data-states='[{"pl":2,"T":1500},{"pl":3,"T":150},{"pl":2,"T":400}]'><figcaption>10. ábra. A szökési paraméter $X = Mv_\text{sz}^2/(2RT)$ a moláris tömeg függvényében (logaritmikus függőleges tengely). A zöld sávban ($X \gt 40$) a gáz évmilliárdokig megmarad, a pirosban ($X \lt 30$) a geológiai idő alatt elszökik. A kék görbe a csúszkán beállított hőmérséklethez tartozik, a szürke szaggatott az égitest jellemző $T_\text{jell}$ hőmérsékletéhez: a Föld felső légköre kb. $1000\unit{K}$, a Mars kb. $250\unit{K}$, a Hold nappali felszíne kb. $390\unit{K}$, a Titán kb. $150\unit{K}$. Égitestváltás után a csúszkát is állítsd a jellemző értékre, vagy nézd a szürke görbét.</figcaption></figure>
 <script>
 (() => {
 const R = 8.314, VS = [11.2, 5.03, 2.38, 2.64], TJ = [1000, 250, 390, 150];
@@ -459,7 +704,7 @@ Fig.make('#f-szokes', { x: [-7.5, 54], y: [-1.4, 4.3], width: 560, height: 340,
 <p>A Holdról $2{,}38\unit{km/s}$, a Titánról $2{,}64\unit{km/s}$ sebességgel lehet elszökni. Mekkora a nitrogén szökési paramétere a Hold $390\unit{K}$-es nappali felszínén és a Titán $150\unit{K}$-es felső légkörében?</p>
 <details class="solution">
 $$\begin{aligned}X_\text{Hold} &amp;= \frac{0{,}028\cdot 2380^2}{2\cdot 8{,}314\cdot 390} = 24{,}5,\\ X_\text{Titán} &amp;= \frac{0{,}028\cdot 2640^2}{2\cdot 8{,}314\cdot 150} = 78 .\end{aligned}$$
-<p>A Holdon a nitrogén és a könnyebb gázok gyorsan elszöknek. A nehéz gázokat (például a xenont, $X \approx 115$) a hőmozgás nem vinné el, de a napszél és a napfény ionizáló hatása igen, és utánpótlásuk is alig van. A Titán a hidegsége miatt megtartja: légköre valóban főként nitrogén, és a felszíni nyomás másfélszerese a földinek. A különbséget főként nem a szökési sebesség okozza (az a kitevőben csak 1,2-szeres tényező), hanem a hőmérséklet (2,6-szeres); a kitevő így együtt bő háromszoros. A Földön (7. ábra) a hidrogén $X \approx 8$, a hélium $X \approx 30$, ezért szöktek el; a nitrogén és az oxigén $X \gt 200$, ezek megmaradtak.</p></details>
+<p>A Holdon a nitrogén és a könnyebb gázok gyorsan elszöknek. A nehéz gázokat (például a xenont, $X \approx 115$) a hőmozgás nem vinné el, de a napszél és a napfény ionizáló hatása igen, és utánpótlásuk is alig van. A Titán a hidegsége miatt megtartja: légköre valóban főként nitrogén, és a felszíni nyomás másfélszerese a földinek. A különbséget főként nem a szökési sebesség okozza (az a kitevőben csak 1,2-szeres tényező), hanem a hőmérséklet (2,6-szeres); a kitevő így együtt bő háromszoros. A Földön (10. ábra) a hidrogén $X \approx 8$, a hélium $X \approx 30$, ezért szöktek el; a nitrogén és az oxigén $X \gt 200$, ezek megmaradtak.</p></details>
 </div>
 </section>
 

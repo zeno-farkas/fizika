@@ -29,6 +29,16 @@
        groups: [{ species: 0, n: 300, T: 1, region: [0, 0, 50, 60] }],
        collide: false,                                    // a mozgók nem ütköznek egymással (alapért.: true)
      });
+     // nehézségi erő (−y irányú, g gyorsulás): new Gas.Sim({ …, g: 0.05 }); energy() = mozgási +
+     //   helyzeti (m g y, a középpont magasságával), kinetic(i), vyAt(i): a mostani sebességgel
+     // lyuk a belső falon: partitions: [{ x: 50, holes: [[y0, y1]] }] – lásd _part()
+
+   Nehézségi erő: a két korong relatív mozgása egyenes vonalú marad, így az
+   érintkezési idők nem változnak; csak az y irányú események (alsó, felső fal,
+   y-cellahatár) idejét kell másodfokú egyenletből számolni, és a lusta hely-
+   frissítésben megjelenik a −½gt² tag. Rögzített korong (oszlop) és lyukas fal
+   mellett nem használható (ott a pálya és a pont távolsága negyedfokú lenne).
+   g = 0 mellett a számolás bitre ugyanaz, mint nehézségi erő nélkül.
      sim.advance(0.5);            // az elért időt adja vissza
      sim.positions(buf);          // [x0, y0, x1, y1, …]; positions3(buf): [x0, y0, z0, …]
      const m = new Gas.Meter(sim, 200); m.sample(); m.read().pA …
@@ -55,6 +65,9 @@ function makeRng(seed) {
 // Eseménykódok, a partner indexe helyén tárolva.
 const NONE = -1, WL = -2, WR = -3, WB = -4, WT = -5, CROSS_X = -6, CROSS_Y = -7, PISTON = -8;
 const P_MIN = -9, P_MAX = -10, P_TARGET = -11, P_TICK = -12, WZ0 = -13, WZ1 = -14, PART = -16; // a k. belső fal: PART - k
+// nehézségi erőben a lefelé lépett y-cellahatár (a CROSS_Y ott mindig felfelé); lyukas fal: a
+// középpont áthalad a k. fal síkján (PASS - k), ill. a lyuk e. pereméhez ütközik (RIM - 64k - e)
+const CROSS_DN = -15, PASS = -1000, RIM = -2000;
 
 // Halmozott számlálók, sim.acc[…]. J = a falnak átadott lendület, Q = a gáznak adott
 // hő. A = bal oldal (x < sim.splitX), B = jobb oldal. JZ, QZ: z-falak (3D).
@@ -101,6 +114,8 @@ class Sim {
     for (const name of WALLS) {
       if (o.walls && o.walls[name]) this.setWall(name, o.walls[name]);
     }
+    this.g = o.g || 0;
+    if (this.g && this.species.some(s => s.fixed)) throw new Error('Gas: nehézségi erő mellett nem lehet rögzített korong');
     this.parts = [];
     for (const p of o.partitions || []) this.parts.push(this._part(p));
     this.splitX = o.splitX !== undefined ? o.splitX
@@ -122,12 +137,41 @@ class Sim {
     groups.map((g, i) => [g, i]).sort((a, b) => rank(b[0]) - rank(a[0]) || a[1] - b[1]).forEach(([g]) => this.add(g));
   }
 
+  /* Belső fal: { x, blocks, T, C, holes }. holes: [[y0, y1], …] – rések a falon (térben a
+     teljes mélységen át). A fal vastagság nélküli sík; a feltartott korong a sima részéről
+     visszapattan, ha az érintkezési pont (= a középpont y-ja az érintkezéskor) nem esik
+     lyukba; a lyuk két pereme egy-egy pont (térben z irányú egyenes), amelyről a korong
+     mint egy rögzített, nulla sugarú korongról pattan vissza. Így nincs szinguláris eset: a
+     középpontok számára a lyuk legszűkebb helye a fal síkjában (y0 + r, y1 − r).
+     Az egymásba érő vagy egymáshoz érő lyukak egy lyukká olvadnak (a közös perem nem marad
+     tűként a nyílásban); legfeljebb 32 lyuk lehet egy falon (az eseménykód 6 bitje).
+     Lyukas falnál a `blocks` fajtáinak oldalát (sim.parts[k].side[i]: 0 bal, 1 jobb) a
+     motor tartja nyilván, és ezekre számolja az áthaladásokat: parts[k].nR[q] (balról
+     jobbra), parts[k].nL[q] (jobbról balra). A többi fajta a falat nem érzékeli: náluk a
+     side[i] a hozzáadáskori oldal marad, nR, nL 0; az oldalukat a sides() vagy az xAt(i)
+     adja. Nehézségi erővel együtt nem használható. */
   _part(p) {
     const S = this.species.length, mask = new Uint8Array(S);
     if (p.blocks === undefined || p.blocks === 'all') mask.fill(1);
     else for (const s of p.blocks) mask[s] = 1;
-    return { x: p.x, mask, T: p.T === undefined ? NaN : p.T, C: p.C === undefined ? Infinity : p.C };
+    const q = { x: p.x, mask, T: p.T === undefined ? NaN : p.T, C: p.C === undefined ? Infinity : p.C, holes: null };
+    if (p.holes && p.holes.length) {
+      if (this.g) throw new Error('Gas: nehézségi erő mellett nem lehet lyukas fal');
+      const hs = p.holes.map(h => [Math.min(h[0], h[1]), Math.max(h[0], h[1])]).filter(h => h[1] > h[0]).sort((a, b) => a[0] - b[0]);
+      q.holes = [];
+      for (const h of hs) {
+        const last = q.holes[q.holes.length - 1];
+        if (last && h[0] <= last[1]) last[1] = Math.max(last[1], h[1]); else q.holes.push(h);
+      }
+      if (q.holes.length > 32) throw new Error('Gas: egy belső falon legfeljebb 32 lyuk lehet');
+      q.rims = q.holes.flat();
+      q.side = new Uint8Array(this.cap + 2);
+      for (let i = 0; i < (this.n || 0); i++) q.side[i] = this.xAt(i) < q.x ? 0 : 1;
+      q.nR = new Float64Array(S); q.nL = new Float64Array(S);
+    }
+    return q;
   }
+  _inHole(p, y) { const h = p.holes; for (let k = 0; k < h.length; k++) if (y > h[k][0] && y < h[k][1]) return true; return false; }
 
   _grow(cap) {
     const old = this;
@@ -137,6 +181,7 @@ class Sim {
     this.evT = new Float64Array(cap + 2).fill(Infinity);
     this.evO = new Int32Array(cap + 2).fill(NONE);
     this.evV = new Int32Array(cap + 2);
+    for (const p of this.parts || []) if (p.side) { const a = new Uint8Array(cap + 2); a.set(p.side.subarray(0, this.n)); p.side = a; }
     this.cap = cap;
     this.dirty = true;
   }
@@ -209,6 +254,7 @@ class Sim {
       const i = this.n++;
       this.x[i] = x; this.y[i] = y; this.z[i] = z; this.vx[i] = this.vy[i] = this.vz[i] = 0; this.t[i] = this.now; this.ver[i] = 0;
       this.sp[i] = s; this.tag[i] = g.tag === undefined ? s : g.tag;
+      for (const p of this.parts) if (p.side) p.side[i] = x < p.x ? 0 : 1;
       this._link(i);
     }
     if (m > 0 && n > 0 && !D3) {
@@ -262,7 +308,7 @@ class Sim {
   // ---- változtatás futás közben ------------------------------------------------
   /* name: 'left' | 'right' | 'bottom' | 'top' | 'back' (z = 0) | 'front' (z = d);
      spec: null = visszaverő, vagy { T, C }: termikus, C hőkapacitással (alapért.:
-     végtelen hőtartály). */
+     végtelen hőtartály; véges C-nél legfeljebb a benne levő C·T hőt adja át, lásd _heatCap). */
   setWall(name, spec) {
     const k = WALLS.indexOf(name);
     if (k < 0) throw new Error('Gas: nincs ilyen fal: ' + name);
@@ -270,6 +316,13 @@ class Sim {
     this.wallC[k] = spec && spec.C !== undefined ? spec.C : Infinity;
   }
   addPartition(p) { this.parts.push(this._part(p)); this.dirty = true; return this.parts.length - 1; }
+  /* A nehézségi gyorsulás futás közben (0: nincs). */
+  setGravity(g) {
+    if (g && this.species.some(s => s.fixed)) throw new Error('Gas: nehézségi erő mellett nem lehet rögzített korong');
+    if (g && this.parts.some(p => p.holes)) throw new Error('Gas: nehézségi erő mellett nem lehet lyukas fal');
+    for (let i = 0; i < this.n; i++) this._moveTo(i, this.now);
+    this.g = g || 0; this.dirty = true;
+  }
   removePartition(k = 0) { this.parts.splice(k, 1); this.dirty = true; }
 
   /* { x, min, max }, és vagy { v, to } (előírt mozgás, a `to` helyen megáll),
@@ -304,11 +357,20 @@ class Sim {
 
   // ---- eseménymotor --------------------------------------------------------------
   xAt(i) { return this.x[i] + this.vx[i] * (this.now - this.t[i]); }
-  yAt(i) { return this.y[i] + this.vy[i] * (this.now - this.t[i]); }
+  yAt(i) {
+    if (!this.g) return this.y[i] + this.vy[i] * (this.now - this.t[i]);
+    const d = this.now - this.t[i];
+    return this.y[i] + d * (this.vy[i] - 0.5 * this.g * d);
+  }
   zAt(i) { return this.z[i] + this.vz[i] * (this.now - this.t[i]); }
+  /* A mostani y-sebesség (a tárolt vy a t[i] időponthoz tartozik; nehézségi erőben eltér). */
+  vyAt(i) { return this.g ? this.vy[i] - this.g * (this.now - this.t[i]) : this.vy[i]; }
   _moveTo(i, t) {
     const d = t - this.t[i];
-    this.x[i] += this.vx[i] * d; this.y[i] += this.vy[i] * d; this.z[i] += this.vz[i] * d; this.t[i] = t;
+    this.x[i] += this.vx[i] * d;
+    if (this.g) { this.y[i] += d * (this.vy[i] - 0.5 * this.g * d); this.vy[i] -= this.g * d; }
+    else this.y[i] += this.vy[i] * d;
+    this.z[i] += this.vz[i] * d; this.t[i] = t;
   }
 
   _buildTree() {
@@ -344,15 +406,23 @@ class Sim {
   _earliest(i) {
     const s = this.sp[i], sr = this.sr, x = this.x, y = this.y, z = this.z, vxs = this.vx, vys = this.vy, vzs = this.vz, ts = this.t, sp = this.sp, next = this.next, zf = this.zf;
     if (this.sm[s] === 0) { this.evT[i] = Infinity; this.evO[i] = NONE; return; }
-    const now = this.now, r = sr[s], dt0 = now - ts[i];
-    const vx = vxs[i], vy = vys[i], vz = vzs[i], px = x[i] + vx * dt0, py = y[i] + vy * dt0, pz = z[i] + vz * dt0;
+    const now = this.now, r = sr[s], dt0 = now - ts[i], G = this.g;
+    const vx = vxs[i], vz = vzs[i], px = x[i] + vx * dt0, pz = z[i] + vz * dt0;
+    let vy = vys[i], py;
+    if (G) { py = y[i] + dt0 * (vy - 0.5 * G * dt0); vy -= G * dt0; } else py = y[i] + vy * dt0;
     const cx = this.cx[i], cy = this.cy[i], nx = this.nx, ny = this.ny, pass = !this.collide, smob = this.sim_;
     let best = Infinity, o = NONE, ov = 0, d;
     const pist = this.pist;
     // falak; a (kerekítésből eredő) negatív idő: most
     if (vx < 0) { d = (r - px) / vx; best = d; o = WL; }
     else if (vx > 0 && !pist) { d = (this.w - r - px) / vx; best = d; o = WR; }
-    if (vy < 0) { d = (r - py) / vy; if (d < best) { best = d; o = WB; } }
+    if (G) {
+      // y(τ) = py + vy τ − Gτ²/2: az alsó falat mindig eléri, a felsőt csak ha vy² ≥ 2G·rés
+      d = this._fall(Math.max(0, py - r), vy);
+      if (d < best) { best = d; o = WB; }
+      if (vy > 0) { const gt = Math.max(0, this.h - r - py), q = vy * vy - 2 * G * gt; if (q >= 0) { d = 2 * gt / (vy + Math.sqrt(q)); if (d < best) { best = d; o = WT; } } }
+    }
+    else if (vy < 0) { d = (r - py) / vy; if (d < best) { best = d; o = WB; } }
     else if (vy > 0) { d = (this.h - r - py) / vy; if (d < best) { best = d; o = WT; } }
     if (vz < 0) { d = (r - pz) / vz; if (d < best) { best = d; o = WZ0; } }
     else if (vz > 0) { d = (this.d - r - pz) / vz; if (d < best) { best = d; o = WZ1; } }
@@ -368,13 +438,42 @@ class Sim {
     for (let k = 0; k < this.parts.length; k++) {
       const p = this.parts[k];
       if (!p.mask[s]) continue;
+      if (p.holes) {
+        // a tárolt oldal dönt (nem a kerekített hely); a sík felé haladó korong vagy a sima
+        // részhez ér (ha az érintkezési pont nincs lyukban), vagy a lyukon át a síkhoz
+        const right = p.side[i];
+        if (right ? vx < 0 : vx > 0) {
+          d = ((right ? p.x + r : p.x - r) - px) / vx;
+          if (!this._inHole(p, d > 0 ? py + vy * d : py)) { if (d < best) { best = d; o = PART - k; } }
+          else { d = (p.x - px) / vx; if (d < best) { best = d; o = PASS - k; } }
+        }
+        // a lyuk peremei: rögzített pontok (térben z irányú egyenesek), x, y-ban
+        const rim = p.rims;
+        for (let e = 0; e < rim.length; e++) {
+          const ex = p.x - px, ey = rim[e] - py, bb = -(ex * vx + ey * vy);
+          if (bb >= 0) continue;
+          const g = ex * ex + ey * ey - r * r;
+          if (g <= 0) { if (best > 0) { best = 0; o = RIM - 64 * k - e; } continue; }
+          const disc = bb * bb - (vx * vx + vy * vy) * g;
+          if (disc < 0) continue;
+          d = g / (Math.sqrt(disc) - bb);
+          if (d < best) { best = d; o = RIM - 64 * k - e; }
+        }
+        continue;
+      }
       if (px < p.x) { if (vx > 0) { d = (p.x - r - px) / vx; if (d < best) { best = d; o = PART - k; } } }
       else if (vx < 0) { d = (p.x + r - px) / vx; if (d < best) { best = d; o = PART - k; } }
     }
     // cellahatár; a szélső cellákból kifelé fal jön helyette
     if (vx > 0) { if (cx + 1 < nx) { d = ((cx + 1) * this.cw - px) / vx; if (d < best) { best = d; o = CROSS_X; } } }
     else if (vx < 0 && cx > 0) { d = (cx * this.cw - px) / vx; if (d < best) { best = d; o = CROSS_X; } }
-    if (vy > 0) { if (cy + 1 < ny) { d = ((cy + 1) * this.ch - py) / vy; if (d < best) { best = d; o = CROSS_Y; } } }
+    if (G) {
+      // felfelé csak akkor, ha eléri a felső határt; különben visszaesik az alsón át
+      let up = false;
+      if (vy > 0 && cy + 1 < ny) { const gu = Math.max(0, (cy + 1) * this.ch - py), q = vy * vy - 2 * G * gu; if (q >= 0) { up = true; d = 2 * gu / (vy + Math.sqrt(q)); if (d < best) { best = d; o = CROSS_Y; } } }
+      if (!up && cy > 0) { d = this._fall(Math.max(0, py - cy * this.ch), vy); if (d < best) { best = d; o = CROSS_DN; } }
+    }
+    else if (vy > 0) { if (cy + 1 < ny) { d = ((cy + 1) * this.ch - py) / vy; if (d < best) { best = d; o = CROSS_Y; } } }
     else if (vy < 0 && cy > 0) { d = (cy * this.ch - py) / vy; if (d < best) { best = d; o = CROSS_Y; } }
     if (best < 0) best = 0;
 
@@ -383,8 +482,11 @@ class Sim {
     for (let b = y0; b <= y1; b++) for (let a = x0; a <= x1; a++) {
       for (let j = this.head[b * nx + a]; j >= 0; j = next[j]) {
         if (j === i || (pass && smob[sp[j]] > 0)) continue;
-        const dt = now - ts[j], ux = vxs[j], uy = vys[j], uz = vzs[j], zm = zf[sp[j]];
-        const dx = x[j] + ux * dt - px, dy = y[j] + uy * dt - py, wx = ux - vx, wy = uy - vy;
+        const dt = now - ts[j], ux = vxs[j], uz = vzs[j], zm = zf[sp[j]];
+        let uy = vys[j], yj;
+        // nehézségi erőben a mostani hely és sebesség; a relatív mozgás innen egyenes vonalú
+        if (G) { yj = y[j] + dt * (uy - 0.5 * G * dt); uy -= G * dt; } else yj = y[j] + uy * dt;
+        const dx = x[j] + ux * dt - px, dy = yj - py, wx = ux - vx, wy = uy - vy;
         const dz = (z[j] + uz * dt - pz) * zm, wz = (uz - vz) * zm;
         const bb = dx * wx + dy * wy + dz * wz;
         if (bb >= 0) continue;
@@ -397,6 +499,13 @@ class Sim {
       }
     }
     this.evT[i] = now + best; this.evO[i] = o; this.evV[i] = ov;
+  }
+
+  /* Nehézségi erőben: mennyi idő múlva süllyed a korong `gap`-nyit (≥ 0), ha most vy a
+     sebessége: gap + vy τ − gτ²/2 = 0 pozitív gyöke, kiejtés nélküli alakban. */
+  _fall(gap, vy) {
+    const sq = Math.sqrt(vy * vy + 2 * this.g * gap);
+    return vy <= 0 ? (gap === 0 ? 0 : 2 * gap / (sq - vy)) : (vy + sq) / this.g;
   }
 
   /* A dugattyú saját következő eseménye: ütköző, célhely, súrlódási lépés. */
@@ -443,6 +552,13 @@ class Sim {
     return v;
   }
 
+  /* Véges C hőkapacitású termikus fal: legfeljebb a benne levő C·T hőt adhatja át. Ha a kisorsolt
+     sebességgel ennél többet adna (dq > C·T), ezzel a tényezővel kell a kilépő sebességet szorozni
+     (a fal pontosan 0-ra hűl, az energia megmarad); különben 1. e0, e1: a sebességnégyzetek összege
+     előtte és a sorsolás után. (Korábban a fal T-je 0-nál levágódott, és a hiányzó hő a semmiből
+     lett: C ≲ 1 mellett az energia korlátlanul nőtt.) */
+  _heatCap(dq, T, C, e0, e1, m) { return dq > C * T ? Math.sqrt((e0 + 2 * C * T / m) / e1) : 1; }
+
   _process(i) {
     const o = this.evO[i], acc = this.acc;
     this.now = this.evT[i];
@@ -469,12 +585,22 @@ class Sim {
     }
     if (o === PISTON && this.pist.ver !== this.evV[i]) { this.stale++; this._repredict(i); return; }
     this._moveTo(i, this.now);
-    if (o === CROSS_X || o === CROSS_Y) {
+    if (o === CROSS_X || o === CROSS_Y || o === CROSS_DN) {
       this._unlink(i, this.cy[i] * this.nx + this.cx[i]);
-      // a cellát a mozgás iránya dönti el, nem a kerekített hely
-      if (o === CROSS_X) this.cx[i] += vx[i] > 0 ? 1 : -1; else this.cy[i] += vy[i] > 0 ? 1 : -1;
+      // a cellát a mozgás iránya dönti el, nem a kerekített hely (nehézségi erőben az esemény fajtája)
+      if (o === CROSS_X) this.cx[i] += vx[i] > 0 ? 1 : -1;
+      else if (o === CROSS_DN) this.cy[i]--;
+      else this.cy[i] += this.g || vy[i] > 0 ? 1 : -1;
       this._push(i, this.cy[i] * this.nx + this.cx[i]);
       // a pálya ugyanaz, így a verzió marad: a többiek előrejelzése érvényes
+      this._repredict(i);
+      return;
+    }
+    if (o <= PASS && o > RIM) {
+      // a lyukon át a fal síkjához ért: másik oldalra kerül, a pálya ugyanaz
+      const p = this.parts[PASS - o];
+      p.side[i] ^= 1;
+      (p.side[i] ? p.nR : p.nL)[s]++;
       this._repredict(i);
       return;
     }
@@ -498,13 +624,21 @@ class Sim {
       if (T === T) {
         const e0 = vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i];
         v1 = this._emit(T, im); vx[i] = this._vt; vy[i] = this._vt2;
-        const dq = 0.5 * m * (v1 * v1 + vx[i] * vx[i] + vy[i] * vy[i] - e0);
+        let dq = 0.5 * m * (v1 * v1 + vx[i] * vx[i] + vy[i] * vy[i] - e0);
+        const f = this._heatCap(dq, T, this.wallC[k], e0, v1 * v1 + vx[i] * vx[i] + vy[i] * vy[i], m);
+        if (f !== 1) { v1 *= f; vx[i] *= f; vy[i] *= f; dq = 0.5 * m * (v1 * v1 + vx[i] * vx[i] + vy[i] * vy[i] - e0); }
         acc[k === 4 ? ACC.QZ0 : ACC.QZ1] += dq;
         if (this.wallC[k] < Infinity) this.wallT[k] = Math.max(0, T - dq / this.wallC[k]);
       }
       vz[i] = k === 4 ? v1 : -v1;
       this.hits[k]++;
       acc[this.x[i] < this.splitX ? ACC.JZA : ACC.JZB] += m * (v0 + v1);
+    } else if (o <= RIM) {
+      // a lyuk pereme: rugalmas visszapattanás egy rögzített pontról (x, y-ban)
+      const c = RIM - o, p = this.parts[c >> 6], ex = p.x - this.x[i], ey = p.rims[c & 63] - this.y[i];
+      const k = 2 * (vx[i] * ex + vy[i] * ey) / (ex * ex + ey * ey);
+      vx[i] -= k * ex; vy[i] -= k * ey;
+      acc[p.side[i] ? ACC.JMB : ACC.JMA] += Math.abs(m * k * ex);
     } else if (o <= PART) {
       const p = this.parts[PART - o], left = vx[i] > 0, v0 = Math.abs(vx[i]);
       let v1 = v0;
@@ -512,7 +646,9 @@ class Sim {
         const e0 = v0 * v0 + vy[i] * vy[i] + vz[i] * vz[i];
         v1 = this._emit(p.T, im); vy[i] = this._vt;
         if (this.dim === 3) vz[i] = this._vt2;
-        const dq = 0.5 * m * (v1 * v1 + vy[i] * vy[i] + vz[i] * vz[i] - e0);
+        let dq = 0.5 * m * (v1 * v1 + vy[i] * vy[i] + vz[i] * vz[i] - e0);
+        const f = this._heatCap(dq, p.T, p.C, e0, v1 * v1 + vy[i] * vy[i] + vz[i] * vz[i], m);
+        if (f !== 1) { v1 *= f; vy[i] *= f; vz[i] *= f; dq = 0.5 * m * (v1 * v1 + vy[i] * vy[i] + vz[i] * vz[i] - e0); }
         acc[ACC.QP] += dq; p.T = Math.max(0, p.T - dq / p.C);
       }
       vx[i] = left ? -v1 : v1;
@@ -520,12 +656,24 @@ class Sim {
     } else {
       const k = WL - o, T = this.wallT[k], horiz = k < 2; // 0 bal, 1 jobb, 2 alsó, 3 felső
       const v0 = Math.abs(horiz ? vx[i] : vy[i]);
-      let v1 = v0;
+      // nehézségi erőben a padlóról legalább akkora sebességgel indul, hogy 10⁻⁶·h-t emelkedjen:
+      // (közel) nulla sebességnél a következő padlóesemény ugyanabba a pillanatba esne, és az
+      // advance() nem érne véget (pl. T = 0-s padló, nyugvó korong). Az így hozzáadott energia
+      // legfeljebb m·g·10⁻⁶·h, és termikus mozgásnál csak ritkán (~ g·10⁻⁶·h·m/T eséllyel) kell.
+      const vmin = k === 2 && this.g ? Math.sqrt(2e-6 * this.g * this.h) : 0;
+      let v1 = vmin && v0 < vmin ? vmin : v0;
       if (T === T) {
         const e0 = vx[i] * vx[i] + vy[i] * vy[i] + vz[i] * vz[i];
         v1 = this._emit(T, im);
-        const t2 = this.dim === 3 ? this._vt2 : 0;
-        const dq = 0.5 * m * (v1 * v1 + this._vt * this._vt + t2 * t2 - e0);
+        if (vmin && v1 < vmin) v1 = vmin;
+        let t2 = this.dim === 3 ? this._vt2 : 0;
+        let dq = 0.5 * m * (v1 * v1 + this._vt * this._vt + t2 * t2 - e0);
+        const f = this._heatCap(dq, T, this.wallC[k], e0, v1 * v1 + this._vt * this._vt + t2 * t2, m);
+        if (f !== 1) {
+          v1 *= f; this._vt *= f; t2 *= f;
+          if (vmin && v1 < vmin) v1 = vmin;
+          dq = 0.5 * m * (v1 * v1 + this._vt * this._vt + t2 * t2 - e0);
+        }
         acc[ACC.QL + k] += dq;
         if (this.wallC[k] < Infinity) this.wallT[k] = Math.max(0, T - dq / this.wallC[k]);
         if (horiz) vy[i] = this._vt; else vx[i] = this._vt;
@@ -559,19 +707,25 @@ class Sim {
   // ---- mérések -------------------------------------------------------------------
   positions(out) {
     const now = this.now;
+    if (this.g) { for (let i = 0; i < this.n; i++) { out[2 * i] = this.xAt(i); out[2 * i + 1] = this.yAt(i); } return out; }
     for (let i = 0; i < this.n; i++) { const d = now - this.t[i]; out[2 * i] = this.x[i] + this.vx[i] * d; out[2 * i + 1] = this.y[i] + this.vy[i] * d; }
     return out;
   }
   positions3(out) {
     const now = this.now;
+    if (this.g) { for (let i = 0; i < this.n; i++) { out[3 * i] = this.xAt(i); out[3 * i + 1] = this.yAt(i); out[3 * i + 2] = this.zAt(i); } return out; }
     for (let i = 0; i < this.n; i++) { const d = now - this.t[i]; out[3 * i] = this.x[i] + this.vx[i] * d; out[3 * i + 1] = this.y[i] + this.vy[i] * d; out[3 * i + 2] = this.z[i] + this.vz[i] * d; }
     return out;
   }
-  speed(i) { return this.dim === 3 ? Math.hypot(this.vx[i], this.vy[i], this.vz[i]) : Math.hypot(this.vx[i], this.vy[i]); }
-  kinetic(i) { return 0.5 * this.sm[this.sp[i]] * (this.vx[i] ** 2 + this.vy[i] ** 2 + this.vz[i] ** 2); }
-  energy() { let e = 0; for (let i = 0; i < this.n; i++) e += this.kinetic(i); return e; }
+  speed(i) { const vy = this.vyAt(i); return this.dim === 3 ? Math.hypot(this.vx[i], vy, this.vz[i]) : Math.hypot(this.vx[i], vy); }
+  kinetic(i) { return 0.5 * this.sm[this.sp[i]] * (this.vx[i] ** 2 + this.vyAt(i) ** 2 + this.vz[i] ** 2); }
+  /* Helyzeti energia a nehézségi erőtérben: Σ m g y (a középpont magasságával). */
+  potential() { let e = 0; if (this.g) for (let i = 0; i < this.n; i++) e += this.sm[this.sp[i]] * this.g * this.yAt(i); return e; }
+  kineticEnergy() { let e = 0; for (let i = 0; i < this.n; i++) e += this.kinetic(i); return e; }
+  /* Teljes energia: mozgási + (nehézségi erőben) helyzeti. */
+  energy() { const e = this.kineticEnergy(); return this.g ? e + this.potential() : e; }
   /* A mozgó részecskék teljes lendülete: [px, py, pz]. */
-  momentum() { const p = [0, 0, 0]; for (let i = 0; i < this.n; i++) { const m = this.sm[this.sp[i]]; p[0] += m * this.vx[i]; p[1] += m * this.vy[i]; p[2] += m * this.vz[i]; } return p; }
+  momentum() { const p = [0, 0, 0]; for (let i = 0; i < this.n; i++) { const m = this.sm[this.sp[i]]; p[0] += m * this.vx[i]; p[1] += m * this.vyAt(i); p[2] += m * this.vz[i]; } return p; }
   /* A filter(i)-n átengedett mozgó korongok hőmérséklete: ⟨½mv²⟩ / (dim/2). */
   temperature(filter) {
     let e = 0, n = 0;
@@ -609,7 +763,11 @@ class Sim {
       if (this.sm[si] === 0) continue;
       g = Math.min(g, x - r, R - r - x, y - r, this.h - r - y);
       if (this.dim === 3) g = Math.min(g, z - r, this.d - r - z);
-      for (const p of this.parts) if (p.mask[si]) g = Math.min(g, Math.abs(x - p.x) - r);
+      for (const p of this.parts) {
+        if (!p.mask[si]) continue;
+        if (!p.holes || !this._inHole(p, y)) g = Math.min(g, Math.abs(x - p.x) - r);
+        if (p.holes) for (const ye of p.rims) g = Math.min(g, Math.hypot(x - p.x, y - ye) - r);
+      }
       for (let j = 0; j < this.n; j++) {
         if (j === i || (j < i && this.sm[this.sp[j]] > 0)) continue;
         g = Math.min(g, Math.hypot(this.xAt(j) - x, this.yAt(j) - y, (this.zAt(j) - z) * this.zf[this.sp[j]]) - r - this.sr[this.sp[j]]);
@@ -681,11 +839,11 @@ class Meter {
   }
 }
 
-/* Profil x mentén, exponenciális felejtéssel (tau időállandó; Infinity = sima
-   átlag): sávonként a fajták számsűrűsége és a hőmérséklet. */
+/* Profil x (vagy axis = 'y': y) mentén, exponenciális felejtéssel (tau időállandó;
+   Infinity = sima átlag): sávonként a fajták számsűrűsége és a hőmérséklet. */
 class Profile {
-  constructor(sim, bins, tau = Infinity, inset = 0) {
-    this.sim = sim; this.bins = bins; this.tau = tau; this.inset = inset;
+  constructor(sim, bins, tau = Infinity, inset = 0, axis = 'x') {
+    this.sim = sim; this.bins = bins; this.tau = tau; this.inset = inset; this.axis = axis;
     this.cnt = sim.species.map(() => new Float64Array(bins));
     this.e = new Float64Array(bins); this.n = new Float64Array(bins);
     this.reset();
@@ -696,17 +854,23 @@ class Profile {
     this.last = s.now;
     this.weight = this.weight * f + 1;
     if (f !== 1) { for (const c of this.cnt) for (let k = 0; k < B; k++) c[k] *= f; for (let k = 0; k < B; k++) { this.e[k] *= f; this.n[k] *= f; } }
+    const Y = this.axis === 'y', L = Y ? s.h : s.w;
     for (let i = 0; i < s.n; i++) {
       const q = s.sp[i];
       if (s.sm[q] === 0) continue;
-      const k = Math.min(B - 1, Math.max(0, Math.floor(s.xAt(i) / s.w * B)));
+      const k = Math.min(B - 1, Math.max(0, Math.floor((Y ? s.yAt(i) : s.xAt(i)) / L * B)));
       this.cnt[q][k]++; this.n[k]++; this.e[k] += s.kinetic(i);
     }
   }
-  x(k) { return (k + 0.5) * this.sim.w / this.bins; }
+  /* a k. sáv közepe (x vagy y) */
+  x(k) { return (k + 0.5) * (this.axis === 'y' ? this.sim.h : this.sim.w) / this.bins; }
   T(k) { return this.n[k] ? this.e[k] / this.n[k] / this.sim.half : NaN; }
-  /* területre (2D) vagy térfogatra (3D; a mélység mínusz 2·inset) */
-  density(sp, k) { const s = this.sim; return this.cnt[sp][k] / this.weight / (s.w / this.bins * (s.h - 2 * this.inset) * (s.dim === 3 ? s.d - 2 * this.inset : 1)); }
+  /* területre (2D) vagy térfogatra (3D; a mélység mínusz 2·inset); a sáv keresztmetszete a
+     másik irányban szintén mínusz 2·inset */
+  density(sp, k) {
+    const s = this.sim, Y = this.axis === 'y', D = s.dim === 3 ? s.d - 2 * this.inset : 1;
+    return this.cnt[sp][k] / this.weight / (Y ? s.h / this.bins * (s.w - 2 * this.inset) * D : s.w / this.bins * (s.h - 2 * this.inset) * D);
+  }
 }
 
 // ---- elmélet (2D) ------------------------------------------------------------------

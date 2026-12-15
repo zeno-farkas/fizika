@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // tools/test-gas.mjs – az assets/js/gas.js (merevkorong- és merevgömb-gáz) önálló tesztje.
 //
-//   node tools/test-gas.mjs                     gyors válogatás (kb. 10 s)
-//   node tools/test-gas.mjs --all               minden szakasz (kb. 1 perc)
+//   node tools/test-gas.mjs                     gyors válogatás (kb. 25 s)
+//   node tools/test-gas.mjs --all               minden szakasz (kb. 75 s)
 //   node tools/test-gas.mjs maxwell ozmozis     csak ezek a szakaszok
 //   node tools/test-gas.mjs --list              a szakaszok neve (* = a gyors válogatásban is)
 //   node tools/test-gas.mjs --ujjlenyomat       az ujjlenyomat-táblázat újraszámolása (beillesztésre)
@@ -50,7 +50,7 @@ function measure(s, { skip = 0, total, win, inset = 0, each }) {
   return { r, avg, err };
 }
 
-const sections = {}, QUICK = ['ujjlenyomat', 'pontos', 'utkozesmentes', 'adiabat', 'harmad', 'termikus', 'diffuzio', 'ozmozis'];
+const sections = {}, QUICK = ['ujjlenyomat', 'pontos', 'utkozesmentes', 'adiabat', 'harmad', 'termikus', 'diffuzio', 'ozmozis', 'gravitacio', 'effuzio'];
 
 // ---------------------------------------------------------------------------
 // Ujjlenyomat: rögzített forgatókönyvek pályáinak bitpontos összegzése (FNV-1a a helyek, sebességek,
@@ -445,6 +445,273 @@ sections.utkozesmentes = () => {
   for (let k = 0; k < 50; k++) { b.advance(10); for (let i = 0; i < b.n; i++) if (b.sp[i] === 1 && b.xAt(i) < XM) leak++; }
   for (let i = 0; i < b.n; i++) if (b.sp[i] === 0 && b.xAt(i) < XM) gone++;
   check('ütközések nélkül, oszlophártya: oldott gömb a hártya bal oldalán; átjutott oldószer; ütközések (mind oszloppal)', leak === 0 && gone > 0 && b.collisions > 0, `${leak}; ${gone}; ${b.collisions}`, '0; > 0; > 0');
+};
+
+// ---------------------------------------------------------------------------
+// nehézségi erő: nyers referencia (minden pár, minden fal; az y-falak idejét a motortól függetlenül, a
+// másodfokú egyenlet tankönyvi gyökképletével számolja; a káosz miatt a kerekítési eltérés
+// időegységenként kb. 20-szorosára nő, ezért rövid futás), energia,
+// g = 0, barometrikus profil és izoterm hőmérséklet
+function bruteG(s0, T) {
+  const n = s0.n, D3 = s0.dim === 3, G = s0.g;
+  const P = []; for (let i = 0; i < n; i++) P.push({ x: s0.xAt(i), y: s0.yAt(i), z: s0.zAt(i), vx: s0.vx[i], vy: s0.vyAt(i), vz: s0.vz[i], r: s0.sr[s0.sp[i]], im: s0.sim_[s0.sp[i]] });
+  // y(τ) = y + v τ − Gτ²/2 = cél: padló (cél = r, a nagyobbik gyök), plafon (cél = h − r, a kisebbik gyök, ha van)
+  const floorT = (y, v, r) => Math.max(0, (v + Math.sqrt(Math.max(0, v * v + 2 * G * (y - r)))) / G);
+  const ceilT = (y, v, top) => { const D = v * v - 2 * G * (top - y); return v > 0 && D >= 0 ? Math.max(0, (v - Math.sqrt(D)) / G) : Infinity; };
+  const vmin = Math.sqrt(2e-6 * G * s0.h);   // a motor szabálya: a padlóról legalább ekkora sebességgel
+  const go = dt => { for (const a of P) { a.x += a.vx * dt; a.y += dt * (a.vy - 0.5 * G * dt); a.vy -= G * dt; a.z += a.vz * dt; } };
+  let t = 0, coll = 0;
+  for (;;) {
+    let best = Infinity, ev = null;
+    for (let i = 0; i < n; i++) {
+      const a = P[i];
+      const wl = (p, v, lo, hi, ax) => { if (v < 0) { const d = (lo - p) / v; if (d < best) { best = d; ev = [i, ax]; } } else if (v > 0) { const d = (hi - p) / v; if (d < best) { best = d; ev = [i, ax]; } } };
+      wl(a.x, a.vx, a.r, s0.w - a.r, 'x'); if (D3) wl(a.z, a.vz, a.r, s0.d - a.r, 'z');
+      let d = floorT(a.y, a.vy, a.r); if (d < best) { best = d; ev = [i, 'yb']; }
+      d = ceilT(a.y, a.vy, s0.h - a.r); if (d < best) { best = d; ev = [i, 'yt']; }
+      for (let j = i + 1; j < n; j++) {
+        const b = P[j], zm = D3 ? 1 : 0;
+        const dx = b.x - a.x, dy = b.y - a.y, dz = (b.z - a.z) * zm, wx = b.vx - a.vx, wy = b.vy - a.vy, wz = (b.vz - a.vz) * zm;
+        const bb = dx * wx + dy * wy + dz * wz; if (bb >= 0) continue;
+        const s = a.r + b.r, g = dx * dx + dy * dy + dz * dz - s * s, disc = bb * bb - (wx * wx + wy * wy + wz * wz) * g;
+        if (disc < 0) continue;
+        d = Math.max(0, g / (Math.sqrt(disc) - bb));
+        if (d < best) { best = d; ev = [i, j]; }
+      }
+    }
+    if (t + best > T) { go(T - t); break; }
+    go(best); t += best;
+    const [i, j] = ev, a = P[i];
+    if (j === 'yb') { a.vy = Math.max(Math.abs(a.vy), vmin); continue; }
+    if (j === 'yt') { a.vy = -Math.abs(a.vy); continue; }
+    if (typeof j === 'string') { a['v' + j] = -a['v' + j]; continue; }
+    const b = P[j], zm = D3 ? 1 : 0, dx = b.x - a.x, dy = b.y - a.y, dz = (b.z - a.z) * zm;
+    const dot = dx * (b.vx - a.vx) + dy * (b.vy - a.vy) + dz * (b.vz - a.vz), d2 = dx * dx + dy * dy + dz * dz, k = 2 * dot / (d2 * (a.im + b.im));
+    a.vx += k * a.im * dx; a.vy += k * a.im * dy; a.vz += k * a.im * dz; b.vx -= k * b.im * dx; b.vy -= k * b.im * dy; b.vz -= k * b.im * dz;
+    coll++;
+  }
+  return { P, coll };
+}
+
+// ln n_q + 2 B n(y) = C_q − m_q g y / kT, n = Σ n_q: egyforma méretű merev korongok (gömbök) a második
+// viriál-együtthatóig (p = n kT (1 + B n)); C_q a normálásból (N_q a középpontok [r, h − r] sávjában,
+// A = a vízszintes keresztmetszet). Eredmény: fajtánként y → n_q(y)
+function baroTheory({ Ns, ms, g, T, r, h, A, B }) {
+  const K = 400, dy = (h - 2 * r) / K, ys = Array.from({ length: K }, (_, k) => r + (k + 0.5) * dy);
+  let tot = ys.map(() => 0), C = ms.map(() => 0), prof = [];
+  for (let it = 0; it < 60; it++) {
+    prof = ms.map((m, q) => {
+      const u = ys.map((y, k) => Math.exp(-m * g * y / T - 2 * B * tot[k])), z = u.reduce((a, v) => a + v, 0) * dy * A;
+      C[q] = Math.log(Ns[q] / z);
+      return u.map(v => v * Ns[q] / z);
+    });
+    tot = ys.map((_, k) => prof.reduce((a, pq) => a + pq[k], 0));
+  }
+  return ms.map((m, q) => y => (y < r || y > h - r ? 0 : Math.exp(C[q] - m * g * y / T - 2 * B * tot[Math.min(K - 1, Math.max(0, Math.floor((y - r) / dy)))])));
+}
+
+// barometrikus profil: termikus alsó és oldalfalak; sávonként sűrűség és hőmérséklet blokkátlagokból
+function barometric({ o, warm, total, blocks = 10, B = 16 }) {
+  const s = sim(o), r = o.species[0].r, D3 = s.dim === 3;
+  s.advance(warm);
+  const S = o.species.length, cnt = [], tem = [];
+  for (let b = 0; b < blocks; b++) {
+    const pr = new G.Profile(s, B, Infinity, r, 'y');
+    for (let t = 0; t < total / blocks; t += 0.5) { s.advance(0.5); pr.sample(); }
+    cnt.push(o.species.map((_, q) => Array.from({ length: B }, (_, k) => pr.density(q, k))));
+    tem.push(Array.from({ length: B }, (_, k) => pr.T(k)));
+  }
+  const A = (o.w - 2 * r) * (D3 ? o.d - 2 * r : 1), bin = o.h / B;
+  const res = [], Bv = D3 ? 2 * PI / 3 * (2 * r) ** 3 : PI * (2 * r) ** 2 / 2;
+  const ths = baroTheory({ Ns: o.species.map((_, q) => o.groups.filter(g => (g.species || 0) === q).reduce((a, g) => a + g.n, 0)), ms: o.species.map(sp => sp.m || 1), g: o.g, T: o.walls.bottom.T, r, h: o.h, A, B: Bv });
+  for (let q = 0; q < S; q++) {
+    const sp = o.species[q], th = ths[q];
+    // a Profile a teljes sávszélességgel oszt: az elmélet a sáv [r, h − r]-be eső részén vett integrál / sávszélesség
+    const thBin = k => {
+      const a = Math.max(k * bin, r), b = Math.min((k + 1) * bin, o.h - r);
+      if (b <= a) return 0;
+      let x = 0; for (let j = 0; j < 200; j++) x += th(a + (j + 0.5) * (b - a) / 200);
+      return x / 200 * (b - a) / bin;
+    };
+    let chi = 0, dof = 0, worst = 0;
+    for (let k = 0; k < B; k++) {
+      const v = cnt.map(c => c[q][k]), m = mean(v), e = sd(v) / Math.sqrt(blocks), t = thBin(k);
+      if (t * A * bin < 5) continue;
+      const z = (m - t) / Math.hypot(e, 0.005 * t);
+      chi += z * z; dof++; worst = Math.max(worst, Math.abs(z));
+    }
+    res.push({ chi: chi / dof, dof, worst, H: o.walls.bottom.T / ((sp.m || 1) * o.g) });
+  }
+  // hőmérséklet sávonként (a teli sávokban)
+  let tw = 0;
+  const Tall = s.temperature();
+  for (let k = 0; k < B; k++) {
+    const v = tem.map(b => b[k]).filter(x => x === x);
+    if (v.length < blocks) continue;
+    const m = mean(v), e = sd(v) / Math.sqrt(v.length);
+    if (e > 0.05) continue;
+    tw = Math.max(tw, Math.abs(m - o.walls.bottom.T) / Math.hypot(e, 0.003));
+  }
+  return { res, tw, Tall };
+}
+
+sections.gravitacio = () => {
+  // (a) nyers referenciával: kis rendszerek, rugalmas falak
+  for (const [name, o, T] of [
+    ['2D, 40 korong', { w: 12, h: 10, seed: 71, g: 0.4, species: [{ r: 0.4 }], groups: [{ n: 40 }] }, 4],
+    ['3D, d = 1,5σ, két tömeg', { dim: 3, w: 12, h: 10, d: 1.5, g: 0.3, seed: 72, species: [{ r: 0.5, m: 1 }, { r: 0.5, m: 3 }], groups: [{ species: 0, n: 25 }, { species: 1, n: 15 }] }, 4],
+  ]) {
+    const s = sim(o), b = bruteG(s, T);
+    s.advance(T);
+    let dmax = 0; for (let i = 0; i < s.n; i++) dmax = Math.max(dmax, Math.abs(s.xAt(i) - b.P[i].x), Math.abs(s.yAt(i) - b.P[i].y), Math.abs(s.zAt(i) - b.P[i].z), Math.abs(s.vyAt(i) - b.P[i].vy));
+    check(`nehézségi erő, nyers számolás, ${name}: ütközések motor / minden pár`, s.collisions === b.coll && dmax < 1e-6, `${s.collisions} / ${b.coll}, legnagyobb hely- és sebességeltérés ${f(dmax)}`, 'egyenlő; < 1e-6');
+  }
+  // (b) rugalmas falak: a mozgási + helyzeti energia megmarad, nincs átfedés
+  for (const [name, o] of [
+    ['2D', { w: 40, h: 40, seed: 73, g: 0.1, species: [{ r: 0.3, m: 1 }, { r: 0.3, m: 4 }], groups: [{ species: 0, n: 300 }, { species: 1, n: 100 }] }],
+    ['3D', { dim: 3, w: 40, h: 40, d: 2, seed: 74, g: 0.1, species: [{ r: 0.25, m: 1 }, { r: 0.25, m: 4 }], groups: [{ species: 0, n: 300 }, { species: 1, n: 100 }] }],
+  ]) {
+    const s = sim(o), e0 = s.energy(), k0 = s.kineticEnergy();
+    let gmin = Infinity;
+    for (let k = 0; k < 10; k++) { s.advance(50); gmin = Math.min(gmin, s.minGap()); }
+    check(`${name}, rugalmas falak, ${s.collisions} ütközés: (mozgási + helyzeti) energia eltérése; legkisebb rés`, Math.abs(s.energy() / e0 - 1) < 1e-10 && gmin > -1e-9,
+      `${f(s.energy() / e0 - 1)}; ${f(gmin)}  [a mozgási energia ${f(s.kineticEnergy() / k0, 3)}-szorosa lett]`, '|·| < 1e-10; ≥ 0');
+  }
+  // (b2) nulla sebességgel a padlón: nyugvó korong, T = 0-s padló, kihűlő (véges C) padló; régen az
+  // advance() itt nem ért véget (a padlóesemény ugyanabba a pillanatba esett)
+  for (const [name, o] of [
+    ['nyugvó korong a padlón (T = 0, y = r)', { w: 10, h: 10, g: 1, species: [{ r: 0.5 }], groups: [{ n: 1, T: 0, at: [[5, 0.5]] }] }],
+    ['T = 0-s padló', { w: 10, h: 10, g: 1, species: [{ r: 0.5 }], walls: { bottom: { T: 0 } }, groups: [{ n: 5, T: 1 }] }],
+    ['véges hőkapacitású, 0-ra hűlő padló', { w: 10, h: 10, g: 1, species: [{ r: 0.5 }], walls: { bottom: { T: 0.01, C: 0.001 } }, groups: [{ n: 5, T: 1 }] }],
+  ]) {
+    // véges C-nél a gáz + a fal (C·T) energiája is: a fal legfeljebb a benne levő hőt adhatja át
+    const C = o.walls && o.walls.bottom.C, etot = () => s.energy() + (C ? C * s.wallT[2] : 0);
+    const s = sim(o), e0 = etot(), reach = s.advance(20, 1e6), de = etot() / e0 - 1;
+    let ymin = Infinity; for (let i = 0; i < s.n; i++) ymin = Math.min(ymin, s.yAt(i) - s.sr[s.sp[i]]);
+    check(`nehézségi erő, ${name}: elért idő (legfeljebb 10⁶ esemény); a padló alá került${C ? '; gáz + fal energiájának eltérése' : ''}`, reach === 20 && ymin > -1e-9 && (!C || Math.abs(de) < 1e-4),
+      `${f(reach, 2)} (${s.events} esemény); ${f(ymin)}${C ? '; ' + f(de) : ''}`, `20; ≥ 0${C ? '; |·| < 1e-4' : ''}`);
+  }
+  {
+    // ugyanez nehézségi erő nélkül, mind a négy falon és egy belső falon kis hőkapacitással (C ≪ 1:
+    // régen a 0-nál levágott fal-T miatt az energia korlátlanul nőtt)
+    const w = { T: 0.01, C: 0.001 }, o = { w: 10, h: 10, seed: 78, species: [{ r: 0.5 }], walls: { left: w, right: w, bottom: { ...w }, top: { ...w } }, partitions: [{ x: 5, T: 0.01, C: 0.001 }], groups: [{ n: 4, T: 1, region: [0, 0, 5, 10] }, { n: 4, T: 1, region: [5, 0, 10, 10] }] };
+    o.walls.left = { ...w }; o.walls.right = { ...w };
+    const s = sim(o), heat = () => s.wallT.slice(0, 4).reduce((a, T) => a + 0.001 * T, 0) + 0.001 * s.parts[0].T;
+    const e0 = s.energy() + heat(); s.advance(200, 1e6);
+    const de = (s.energy() + heat()) / e0 - 1;
+    check(`g = 0, C = 0,001-es termikus falak, ${s.wallHits} falütközés: gáz + falak energiájának eltérése`, Math.abs(de) < 1e-9 && s.now === 200, f(de), '|·| < 1e-9');
+  }
+  // (c) g = 0 megadva: bitre ugyanaz a pálya
+  const c = { ...SCEN.walls, o: { ...SCEN.walls.o, g: 0 } }, q = fingerprint(c);
+  check('g: 0 megadva, 2D walls: ujjlenyomat', q.hash === FP.walls.hash && q.events === FP.walls.events, q.hash, FP.walls.hash);
+  // (d) barometrikus profil termikus falakkal (alul és oldalt T), és izoterm hőmérséklet
+  const bath = T => ({ left: { T }, right: { T }, bottom: { T } });
+  for (const [name, o, warm, total] of [
+    ['2D, H = 10', { w: 100, h: 40, seed: 75, g: 0.1, species: [{ r: 0.1 }], walls: bath(1), groups: [{ n: 400 }] }, 400, 4000],
+    ['3D, d = 5σ, H = 10', { dim: 3, w: 60, h: 40, d: 1, seed: 76, g: 0.1, species: [{ r: 0.1 }], walls: bath(1), groups: [{ n: 400 }] }, 400, 4000],
+    // (sűrűbb keveréknél, η ≈ 0,02 az alján, a vékony rétegben a második viriál-együttható már nem elég: ott az alsó sáv kb. 1,5 %-kal sűrűbb)
+    ['3D keverék, m = 1 és 4 (H = 12 és 3)', { dim: 3, w: 100, h: 40, d: 1, seed: 77, g: 1 / 12, species: [{ r: 0.1, m: 1 }, { r: 0.1, m: 4 }], walls: bath(1), groups: [{ species: 0, n: 200 }, { species: 1, n: 200 }] }, 400, 4000],
+  ]) {
+    const b = barometric({ o, warm, total });
+    b.res.forEach((x, q) => check(`${name}${b.res.length > 1 ? ', m = ' + (o.species[q].m || 1) : ''}: sűrűségprofil / e^(−mgy/kT) (+ viriálkorrekció): χ²/szabadsági fok; legnagyobb eltérés`,
+      x.chi < 2.2 && x.worst < 3.5, `${f(x.chi, 2)} (${x.dof} sáv); ${f(x.worst, 2)}σ`, '< 2,2; < 3,5σ (blokkhiba + 0,5 %)'));
+    check('  hőmérséklet sávonként (izoterm?): legnagyobb eltérés a fal T-jétől', b.tw < 3.5, `${f(b.tw, 2)}σ; az egész gáz T-je ${f(b.Tall, 3)}`, '< 3,5σ');
+  }
+};
+
+// ---------------------------------------------------------------------------
+// lyuk a belső falon: kiáramlás (effúzió) a 1/4 n v̄ A (síkban n v̄ L / π) képlethez, Graham-törvény,
+// és ellenőrzések: nincs átfedés, nincs átjutás a lyukon kívül, a számlálók egyeznek az oldalakkal
+function wallGap(s, p) {
+  let g = Infinity;
+  for (let i = 0; i < s.n; i++) {
+    const r = s.sr[s.sp[i]], x = s.xAt(i), y = s.yAt(i);
+    if (!p.mask[s.sp[i]]) continue;
+    if (!s._inHole(p, y)) g = Math.min(g, Math.abs(x - p.x) - r);
+    for (const ye of p.rims) g = Math.min(g, Math.hypot(x - p.x, y - ye) - r);
+  }
+  return g;
+}
+function effusion({ o, total, step = 1, gapCheck = 10 }) {
+  const s = sim(o), p = s.parts[0], S = o.species.length, r = o.species[0].r, D3 = s.dim === 3;
+  const intA = new Float64Array(S), intB = new Float64Array(S);
+  let gmin = Infinity, bad = 0;
+  const nB0 = s.sides().nB;
+  for (let t = 0, k = 0; t < total; t += step, k++) {
+    const sd0 = s.sides();
+    s.advance(step);
+    const sd1 = s.sides();
+    for (let q = 0; q < S; q++) { intA[q] += (sd0.nA[q] + sd1.nA[q]) / 2 * step; intB[q] += (sd0.nB[q] + sd1.nB[q]) / 2 * step; }
+    // ütközések nélkül a mozgók átfedhetnek: ott csak a fal és a peremek
+    if (k % Math.round(total / step / gapCheck) === 0) gmin = Math.min(gmin, o.collide === false ? wallGap(s, p) : s.minGap());
+    for (let i = 0; i < s.n; i++) {
+      if (!p.mask[s.sp[i]]) continue;
+      const x = s.xAt(i), y = s.yAt(i);
+      if (Math.abs(x - p.x) < s.sr[s.sp[i]]) { if (!s._inHole(p, y)) bad++; }
+      else if ((x > p.x ? 1 : 0) !== p.side[i]) bad++;
+    }
+  }
+  const sd = s.sides(), A = (p.holes[0][1] - p.holes[0][0] - 2 * r) * (D3 ? o.d - 2 * r : 1);
+  const VA = (p.x - 2 * r) * (o.h - 2 * r) * (D3 ? o.d - 2 * r : 1), VB = (o.w - p.x - 2 * r) * (o.h - 2 * r) * (D3 ? o.d - 2 * r : 1);
+  const out = o.species.map((sp, q) => {
+    const m = sp.m || 1, th = Math.sqrt(o.T0 / (2 * PI * m)) * A;   // egy molekulára: th / V
+    const kR = p.nR[q] / intA[q] * VA, kL = intB[q] > 0 ? p.nL[q] / intB[q] * VB : NaN;
+    return { m, th, kR, kL, nR: p.nR[q], nL: p.nL[q], k: (p.nR[q] + p.nL[q]) / (intA[q] / VA + intB[q] / VB), cons: !p.mask[q] || sd.nB[q] - nB0[q] === p.nR[q] - p.nL[q] };
+  });
+  return { out, gmin, bad };
+}
+
+sections.effuzio = () => {
+  const T0 = 1;
+  // a z-falak (első, hátsó) visszaverők: a termikus z-fal minden becsapódáskor újrasorsolná a
+  // síkbeli sebességet is, így a vékony rétegben a „szabad úthossz” a mélység lenne (Knudsen-diffúzió)
+  const bath = { T: T0 }, walls3 = { left: bath, right: bath, bottom: bath, top: bath };
+  for (const [name, o, total, tol] of [
+    // ütközések nélkül a képlet egyensúlyban pontos (csak a falak termikusak; σ ≈ 1,2 %, a tűrés így
+    // 1 % + 3σ ≈ 4,5 %, a 3σ 1 %-ra szorításához kb. tízszer ennyi idő kellene). Ütközésekkel λ ≈ 6 lyukszélesség: λ ≈ 2
+    // lyuknál az átmeneti tartományban a könnyű fajta áramát kb. 5, a nehézét kb. 10 %-kal növelik az
+    // ütközések (a Graham-arány ott kb. 1,87)
+    ['3D, d = 5σ, lyuk 8, ütközések nélkül', { dim: 3, w: 100, h: 40, d: 1, seed: 79, T0, collide: false, species: [{ r: 0.1 }], walls: walls3, partitions: [{ x: 50, holes: [[16, 24]] }], groups: [{ n: 3000, region: [0, 0, 50, 40] }] }, 1500, 0.01],
+    ['3D, d = 5σ, lyuk 3, λ ≈ 18', { dim: 3, w: 100, h: 40, d: 1, seed: 80, T0, species: [{ r: 0.1 }], walls: walls3, partitions: [{ x: 50, holes: [[18.5, 21.5]] }], groups: [{ n: 500, region: [0, 0, 50, 40] }] }, 3000, 0.05],
+    ['2D, lyuk 4, λ ≈ 18', { w: 100, h: 40, seed: 81, T0, species: [{ r: 0.05 }], walls: walls3, partitions: [{ x: 50, holes: [[18, 22]] }], groups: [{ n: 400, region: [0, 0, 50, 40] }] }, 3000, 0.05],
+  ]) {
+    const e = effusion({ o, total }), q = e.out[0], err = 1 / Math.sqrt(q.nR + q.nL);
+    const fx = o.dim === 3 ? '1/4·n·v̄·A' : 'n·v̄·L/π';
+    check(`${name}: átjutott molekulák / (${fx}) – egyirányú áram egy bent levő molekulára, mindkét irány`, Math.abs(q.k / q.th - 1) < tol + 3 * err,
+      `${f(q.k / q.th)} ± ${f(err)}  [balról jobbra ${q.nR}: ${f(q.kR / q.th, 3)}; jobbról balra ${q.nL}: ${f(q.kL / q.th, 3)}]`, `1, ±${f(100 * (tol + 3 * err), 1)} %-on belül (${f(100 * tol, 0)} % + 3σ)`);
+    check('  legkisebb rés (a peremekkel is); a falon a lyukon kívül átjutott; számlálók = oldalak változása', e.gmin > -1e-9 && e.bad === 0 && q.cons, `${f(e.gmin)}; ${e.bad}; ${q.cons ? 'igen' : 'nem'}`, '≥ 0; 0; igen');
+  }
+  // Graham: m = 1 és 4 keveréke, egyenlő számban, λ ≈ 18 (6 lyukszélesség), 3 mag összesítve:
+  // az egy molekulára jutó áram aránya √(4/1) = 2
+  const cnt = [0, 0], tim = [0, 0];
+  let gmin = Infinity, bad = 0, cons = true;
+  for (const seed of [82, 83, 84]) {
+    const o = { dim: 3, w: 100, h: 40, d: 1, seed, T0, species: [{ r: 0.1, m: 1 }, { r: 0.1, m: 4 }], walls: walls3, partitions: [{ x: 50, holes: [[18.5, 21.5]] }],
+      groups: [{ species: 0, n: 250, region: [0, 0, 50, 40] }, { species: 1, n: 250, region: [0, 0, 50, 40] }] };
+    const e = effusion({ o, total: 2500 });
+    e.out.forEach((x, q) => { cnt[q] += x.nR + x.nL; tim[q] += (x.nR + x.nL) / x.k; cons = cons && x.cons; });
+    gmin = Math.min(gmin, e.gmin); bad += e.bad;
+  }
+  const ratio = cnt[0] / tim[0] / (cnt[1] / tim[1]), err = ratio * Math.hypot(1 / Math.sqrt(cnt[0]), 1 / Math.sqrt(cnt[1]));
+  check(`Graham, m = 1 és 4 (λ ≈ 18, lyuk 3): az egy molekulára jutó kiáramlás aránya (${cnt[0]} és ${cnt[1]} átjutás)`, Math.abs(ratio - 2) < 3 * err + 0.04, `${f(ratio)} ± ${f(err)}`, '√(m₂/m₁) = 2');
+  check('  legkisebb rés; átjutás a lyukon kívül; számlálók', gmin > -1e-9 && bad === 0 && cons, `${f(gmin)}; ${bad}`, '≥ 0; 0');
+  // csak az 1-es fajtát tartja fel a lyukas fal: a 0-s szabadon átjár, az 1-es csak a lyukon
+  const o2 = { dim: 3, w: 40, h: 20, d: 1, seed: 83, T0, species: [{ r: 0.1 }, { r: 0.3, m: 4 }], partitions: [{ x: 20, blocks: [1], holes: [[8, 10], [14, 15]] }],
+    groups: [{ species: 0, n: 300 }, { species: 1, n: 150, region: [0, 0, 20, 20] }] };
+  const e2 = effusion({ o: o2, total: 400 });
+  check('csak az egyik fajtát feltartó, kétlyukas fal: átfedés; átjutás a lyukon kívül; számlálók; átjutott nagy gömb', e2.gmin > -1e-9 && e2.bad === 0 && e2.out[1].cons && e2.out[1].nR > 0,
+    `${f(e2.gmin)}; ${e2.bad}; ${e2.out[1].cons ? 'igen' : 'nem'}; ${e2.out[1].nR}`, '≥ 0; 0; igen; > 0');
+  // egymásba érő és egymáshoz érő lyukak: egy lyukká olvadnak (nincs perem a nyílás közepén), a futás
+  // bitre ugyanaz, mint az egyetlen [8, 12]-es lyukkal; 32-nél több lyuk: hiba
+  const o3 = h => ({ w: 40, h: 20, seed: 85, T0, species: [{ r: 0.3 }], partitions: [{ x: 20, holes: h }], groups: [{ n: 150, region: [0, 0, 20, 20] }] });
+  const s3a = sim(o3([[10, 12], [8, 9.5], [9, 10]])), s3b = sim(o3([[8, 12]]));
+  s3a.advance(200); s3b.advance(200);
+  let same = s3a.events === s3b.events;
+  for (let i = 0; i < s3a.n && same; i++) same = s3a.xAt(i) === s3b.xAt(i) && s3a.yAt(i) === s3b.yAt(i);
+  let threw = false;
+  try { sim(o3(Array.from({ length: 33 }, (_, k) => [k * 0.6, k * 0.6 + 0.3]))); } catch (e) { threw = true; }
+  check('egymásba érő lyukak [10, 12], [8, 9,5], [9, 10]: peremek; a futás = a [8, 12]-es lyukkal; 33 lyuk: hiba', s3a.parts[0].rims.join() === '8,12' && same && threw,
+    `${s3a.parts[0].rims.join(', ')}; ${same ? 'bitre ugyanaz' : 'eltér'} (${s3a.parts[0].nR[0]} átjutás); ${threw ? 'hiba' : 'nincs hiba'}`, '8, 12; bitre ugyanaz; hiba');
 };
 
 // ---------------------------------------------------------------------------

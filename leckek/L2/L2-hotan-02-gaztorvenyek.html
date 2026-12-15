@@ -54,8 +54,43 @@
 <p>A harmadik sor a szorzat $\mathrm{kPa\cdot cm^3}$-ben: mérési pontosságon belül <strong>állandó</strong>, kb. $6000\unit{kPa\cdot cm^3}$.</p>
 </div>
 
-<figure class="fig" id="f-fecskendo"><figcaption>1. ábra. Fecskendőbe zárt levegő. A dugattyú betolásával a térfogat csökken, a molekulák sűrűbben helyezkednek el, és a nyomásmérő nagyobb nyomást mutat. A nyomásmérő az abszolút nyomást mutatja (a kiinduló, $60\unit{cm^3}$-es állapotban a légnyomást, $100\unit{kPa}$-t). A csúszka a 2. ábrát is vezérli.</figcaption></figure>
+<figure class="fig" id="f-fecskendo"><figcaption>1. ábra. Fecskendőbe zárt levegő: a dugattyú betolásával a térfogat csökken, a molekulák sűrűbben helyezkednek el, és az abszolút nyomást mérő műszer nagyobb nyomást mutat. A csúszka a 2. ábrát is vezérli.</figcaption></figure>
 <script>
+(() => {
+  // molekulák: egy-egy véletlen, átfedés nélküli elrendezés a legkisebb (15 cm³) és a legnagyobb (60 cm³) térfogathoz
+  const N = 40, Y0 = -0.78, H = 1.56, M = 0.18;
+  let s = 7;
+  const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const cfg = (w, dmin) => {
+    const P = [];
+    for (let t = 0; P.length < N && t < 50000; t++) {
+      const q = [M + rnd() * (w - 2 * M), Y0 + rnd() * H];
+      if (P.every(o => (o[0] - q[0]) ** 2 + (o[1] - q[1]) ** 2 > dmin * dmin)) P.push(q);
+    }
+    return P;
+  };
+  const A = cfg(15 / 6, 0.2), B = cfg(60 / 6, 0.42);
+  // párosítás: minden molekula párja a másik elrendezésben úgy, hogy az elmozdulások négyzetösszege a lehető legkisebb
+  // (magyar módszer); így az egyenes pályák közben sem keresztezik egymást ugyanabban a pillanatban
+  const cost = (i, j) => (A[i][0] - B[j][0]) ** 2 + (A[i][1] - B[j][1]) ** 2;
+  const u = Array(N + 1).fill(0), v = Array(N + 1).fill(0), pj = Array(N + 1).fill(0), way = Array(N + 1).fill(0);
+  for (let i = 1; i <= N; i++) {
+    pj[0] = i; let j0 = 0;
+    const minv = Array(N + 1).fill(Infinity), used = Array(N + 1).fill(false);
+    do {
+      used[j0] = true; const i0 = pj[j0]; let d = Infinity, j1 = 0;
+      for (let j = 1; j <= N; j++) if (!used[j]) {
+        const c = cost(i0 - 1, j - 1) - u[i0] - v[j];
+        if (c < minv[j]) { minv[j] = c; way[j] = j0; }
+        if (minv[j] < d) { d = minv[j]; j1 = j; }
+      }
+      for (let j = 0; j <= N; j++) if (used[j]) { u[pj[j]] += d; v[j] -= d; } else minv[j] -= d;
+      j0 = j1;
+    } while (pj[j0] !== 0);
+    do { const j1 = way[j0]; pj[j0] = pj[j1]; j0 = j1; } while (j0);
+  }
+  const PAIRS = [];
+  for (let j = 1; j <= N; j++) PAIRS.push([A[pj[j] - 1], B[j - 1]]);
 Fig.make('#f-fecskendo', { x: [-6.6, 13.8], y: [-2.0, 4.3], width: 560, share: 'boyle',
   params: { V: { min: 15, max: 60, value: 40, step: 1, label: 'V', unit: 'cm³' } } }, (f, p) => {
   const xp = p.V / 6, P = 6000 / p.V;
@@ -73,13 +108,9 @@ Fig.make('#f-fecskendo', { x: [-6.6, 13.8], y: [-2.0, 4.3], width: 560, share: '
   // csőr és cső a nyomásmérőhöz
   f.line([0, 0.25], [-0.8, 0.25], { width: 2 }); f.line([0, -0.25], [-0.8, -0.25], { width: 2 });
   f.polyline([[-0.8, 0], [-3.6, 0], [-3.6, 0.55]], { width: 3, color: 'gray' });
-  // molekulák (rögzített álvéletlen helyek)
-  let s = 7;
-  const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-  for (let i = 0; i < 40; i++) {
-    const u = rnd(), v = rnd();
-    f.point([0.18 + u * (xp - 0.36), -0.78 + 1.56 * v], { r: 2.6, color: 'blue' });
-  }
+  // molekulák: a két elrendezés közti lineáris átmenet, a térfogattal arányosan
+  const lam = (p.V - 15) / 45;
+  for (const [a, b] of PAIRS) f.point([a[0] + lam * (b[0] - a[0]), a[1] + lam * (b[1] - a[1])], { r: 2.6, color: 'green' });
   // dugattyú és rúd
   f.rect([xp, -0.97], 0.45, 1.94, { fill: 'gray', fillOpacity: 0.6, width: 1.5 });
   f.rect([xp + 0.45, -0.15], 2.6, 0.3, { fill: 'gray', fillOpacity: 0.35, width: 1.2 });
@@ -97,6 +128,7 @@ Fig.make('#f-fecskendo', { x: [-6.6, 13.8], y: [-2.0, 4.3], width: 560, share: '
   f.text([-1.6, 3.6], 'p = ' + Fig.hu(P, 0) + '\\,\\mathrm{kPa}', { anchor: 'e', color: 'red' });
   f.text([xp / 2, -1], 'V = ' + p.V + '\\,\\mathrm{cm^3}', { anchor: 's', color: 'blue', offset: 6 });
 });
+})();
 </script>
 
 <figure class="fig" id="f-boyle-graf"><figcaption>2. ábra. A mérési pontok (üres körök) és a $p\cdot V = 6000\unit{kPa\cdot cm^3}$ görbe: <strong>hiperbola</strong>. A narancssárga pont az 1. ábra állapota. A színezett téglalap területe $p\cdot V$ – a csúszkát mozgatva a téglalap alakja változik, a területe nem.</figcaption></figure>

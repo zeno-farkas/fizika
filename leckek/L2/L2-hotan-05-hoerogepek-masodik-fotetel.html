@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
 <link rel="stylesheet" href="../../assets/css/style.css">
 <script src="../../assets/js/fig.js"></script>
+<script src="../../assets/js/gas.js"></script>
 <script defer src="../../assets/vendor/katex/katex.min.js"></script>
 <script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
 <script defer src="../../assets/js/curriculum.js"></script>
@@ -559,45 +560,88 @@ $$W = \frac{Q_m}{\varepsilon_\text{fűtő}} = \frac{10\unit{kJ}}{4{,}0} = 2{,}5\
   <li>Két gáz összekeveredik, de magától soha nem válik szét (11. ábra).</li>
 </ul>
 
-<figure class="fig" id="f-keveredes"><figcaption>11. ábra. Két gáz keveredése. Kezdetben fal választja el a piros és a kék molekulákat; a fal eltávolítása után a rendezetlen mozgás összekeveri őket. A keveredés után a két oldalon levő molekulák száma kissé ingadozik, de a szétválás nem tér vissza. Indítsd el a lejátszást! Ha a csúszkát visszahúzod, a „visszafelé lejátszott filmet” látod – ilyet a valóságban soha nem tapasztalunk.</figcaption></figure>
+<div class="box note" data-title="Futó gázmodell">
+<p>A 11. ábrán valódi szimuláció fut, mint a <a href="L2-hotan-03-kinetikus-gazelmelet.html">kinetikus gázelméletnél</a>: a gép minden ütközést kiszámít, a keveredés nincs beleírva. Kevés a molekula (legfeljebb $100$), ezért a számok ingadoznak. A mozgás lassított, a doboz apró, a molekulák nagyítva látszanak; valódi edényben két gáz keveredése percekig, órákig tart. A doboz térbeli, de csak néhány molekulányi mély, és szemből látjuk: a hátsó molekulák kisebbek, halványabbak, és egymás mögé kerülhetnek.</p>
+</div>
+
+<figure class="fig" id="f-keveredes" data-states='[{"N":0,"t":3.4},{"N":0,"t":5.6},{"N":0,"t":20},{"N":1,"t":20}]'><figcaption>11. ábra. Két gáz keveredése, valódi ütközésekkel számolva. A fal a $t = 0$ pillanatban eltűnik. Alul: a molekulák hány százaléka van a saját térfelén. Próbáld ki $N = 4$-gyel is, és húzd vissza a csúszkát!</figcaption></figure>
 <script>
 (() => {
-  // rendezetlen mozgás előre kiszámítva: 0,1 s-onként véletlen irányváltás, visszaverődés a falakon
-  let s = 11;
-  const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-  const NF = 101, STEP = 0.6, mol = [];
-  for (let i = 0; i < 60; i++) {
-    const red = i < 30;
-    let x = (red ? 0.3 : 6.3) + 5.4 * rnd(), y = 0.3 + 4.4 * rnd(), a = 2 * Math.PI * rnd();
-    const fr = [[x, y]];
-    for (let k = 1; k < NF; k++) {
-      a += (rnd() - 0.5) * 2.4;
-      x += STEP * Math.cos(a); y += STEP * Math.sin(a);
-      if (x < 0.2) { x = 0.4 - x; a = Math.PI - a; } if (x > 11.8) { x = 23.6 - x; a = Math.PI - a; }
-      if (y < 0.2) { y = 0.4 - y; a = -a; } if (y > 4.8) { y = 9.6 - y; a = -a; }
-      fr.push([x, y]);
+  // Valódi ütközéses szimuláció (gas.js): merev gömbök vékony dobozban, fele piros (bal), fele kék (jobb).
+  // A képsor 0,02 s-onként készül, menet közben (amíg a csúszka el nem éri), a képek között lineáris közelítés.
+  const W = 24, H = 10, D = 2, R = 0.25, RATE = 15, TF = 20, DT = 0.02, NF = Math.round(TF / DT) + 1;
+  const NS = [4, 20, 100], SEED = [259, 18, 13];     // N-enként egy tipikus futás (N = 4: 300 mag közül, három jól látható szétválással)
+  const G0 = -9.4, G1 = -4.0, gx = t => t * W / TF, gy = q => G0 + (G1 - G0) * q;   // a grafikon helye az ábrán
+  const films = [];
+  const film = c => {
+    if (films[c]) return films[c];
+    const N = NS[c], seed = SEED[c];
+    const s = new Gas.Sim({ dim: 3, w: W, h: H, d: D, seed, species: [{ r: R }], partitions: [{ x: W / 2, blocks: 'all' }],
+      groups: [{ n: N / 2, region: [0, 0, W / 2, H], tag: 0 }, { n: N / 2, region: [W / 2, 0, W, H], tag: 1 }] });
+    // független, véletlen sebességek (a csoportonkénti lendületkiegyenlítés két molekulánál ellentétes sebességet adna)
+    const u = Gas.makeRng(seed * 7919 + 1), g = () => Math.sqrt(-2 * Math.log(u())) * Math.cos(2 * Math.PI * u());
+    for (let i = 0; i < s.n; i++) { s.vx[i] = g(); s.vy[i] = g(); s.vz[i] = g(); }
+    s.dirty = true;
+    s.advance(5);                                    // a fal mögött már mozgó gáz
+    s.removePartition();
+    return (films[c] = { s, N, red: Uint8Array.from({ length: N }, (_, i) => s.tag[i] === 0), fr: new Float32Array(NF * 3 * N), own: new Float32Array(NF), done: 0, buf: new Float64Array(3 * N) });
+  };
+  const upto = (m, k) => {
+    for (; m.done <= k; m.done++) {
+      if (m.done) m.s.advance(RATE * DT);
+      m.s.positions3(m.buf); m.fr.set(m.buf, 3 * m.N * m.done);
+      let c = 0;
+      for (let i = 0; i < m.N; i++) if ((m.buf[3 * i] < W / 2) === !!m.red[i]) c++;
+      m.own[m.done] = c / m.N;
     }
-    mol.push({ red, fr });
-  }
-  Fig.make('#f-keveredes', { x: [-0.5, 12.5], y: [-1.7, 5.5], width: 480,
-    params: { t: { min: 0, max: 10, value: 0, step: 0.1, label: '\\text{idő}', unit: 's', animate: true, speed: 1.5, loop: false, format: v => Fig.huText(v, 1) } } }, (f, p) => {
-    const q = Math.min(NF - 1, p.t * 10), k0 = Math.floor(q), k1 = Math.min(NF - 1, k0 + 1), u = q - k0;
-    f.rect([0, 0], 12, 5, { fill: 'gray', fillOpacity: 0.06, width: 2.4 });
-    if (p.t === 0) f.line([6, 0], [6, 5], { width: 3 }); else f.line([6, 0], [6, 5], { color: 'muted', width: 1.2, dash: '5 4' });
+  };
+  const shade = (c, u) => `color-mix(in srgb, var(--fig-${c}) ${Math.round(100 - 55 * (1 - u))}%, var(--fig-fill))`;
+  Fig.make('#f-keveredes', { x: [-3.4, 26.8], y: [-11.0, 11.7], width: 520,
+    alt: 'Piros és kék molekulák egy dobozban; a középső fal eltűnése után összekeverednek. Alatta grafikon: a saját térfelükön levő molekulák aránya az idő függvényében',
+    params: { N: { choices: NS.map(String), value: 2, label: 'N' },
+              t: { min: 0, max: TF, value: 0, step: 0.1, label: 't', unit: 's', animate: true, speed: 0.5, loop: false, format: v => Fig.huText(v, 1) } } }, (f, p) => {
+    const m = film(p.N), N = m.N, q = Math.min(NF - 1, p.t / DT), k0 = Math.floor(q), k1 = Math.min(NF - 1, k0 + 1), a = q - k0;
+    upto(m, k1);
+    const A = 3 * N * k0, B = 3 * N * k1, fr = m.fr, mol = [];
     let rl = 0, bl = 0;
-    for (const m of mol) {
-      const [x, y] = Fig.V.lerp(m.fr[k0], m.fr[k1], u);
-      if (x < 6) { if (m.red) rl++; else bl++; }
-      f.point([x, y], { r: 4, color: m.red ? 'red' : 'blue' });
+    for (let i = 0; i < N; i++) {
+      const x = fr[A + 3 * i] + a * (fr[B + 3 * i] - fr[A + 3 * i]), y = fr[A + 3 * i + 1] + a * (fr[B + 3 * i + 1] - fr[A + 3 * i + 1]);
+      const z = fr[A + 3 * i + 2] + a * (fr[B + 3 * i + 2] - fr[A + 3 * i + 2]);
+      if (x < W / 2) { if (m.red[i]) rl++; else bl++; }
+      mol.push([x, y, Math.max(0, Math.min(1, (z - R) / (D - 2 * R))), m.red[i]]);
     }
-    f.text([3, -0.75], '\\text{bal: } ' + rl + '\\text{ piros, }' + bl + '\\text{ kék}', { anchor: 'c', size: 14 });
-    f.text([9, -0.75], '\\text{jobb: } ' + (30 - rl) + '\\text{ piros, }' + (30 - bl) + '\\text{ kék}', { anchor: 'c', size: 14 });
+    const own = (rl + N / 2 - bl) / N;
+    // doboz, fal, molekulák (hátulról előre: a hátsók kisebbek, halványabbak)
+    const e = 0.12;                                  // a keret a rajzolt (nagyított) gömbök szélén
+    f.rect([-e, -e], W + 2 * e, H + 2 * e, { fill: 'gray', fillOpacity: 0.06, width: 2.4 });
+    if (p.t === 0) f.line([W / 2, 0], [W / 2, H], { width: 3 }); else f.line([W / 2, 0], [W / 2, H], { color: 'muted', width: 1.2, dash: '5 4' });
+    mol.sort((a, b) => a[2] - b[2]);
+    for (const [x, y, d, red] of mol) f.point([x, y], { r: 6.4 * (0.78 + 0.22 * d), color: shade(red ? 'red' : 'blue', d) });
+    if (p.t > 0 && own === 1) f.text([W / 2, H], '\\text{szétváltak!}', { anchor: 'n', offset: 6, size: 15, color: 'green' });
+    else if (p.t > 0 && own === 0) f.text([W / 2, H], '\\text{helyet cseréltek}', { anchor: 'n', offset: 6, size: 15, color: 'muted' });
+    f.text([W / 4, 0], '\\text{bal: } ' + rl + '\\text{ piros, }' + bl + '\\text{ kék}', { anchor: 's', offset: 8, size: 14 });
+    f.text([3 * W / 4, 0], '\\text{jobb: } ' + (N / 2 - rl) + '\\text{ piros, }' + (N / 2 - bl) + '\\text{ kék}', { anchor: 's', offset: 8, size: 14 });
+    // grafikon: a saját térfelén levő molekulák aránya (piros a bal, kék a jobb oldalon)
+    for (const v of [0.5, 1]) f.line([0, gy(v)], [gx(TF), gy(v)], { color: 'grid', width: 1 });
+    f.line([0, G0], [gx(TF) + 0.6, G0], { width: 1.4 }); f.line([0, G0], [0, G1 + 0.7], { width: 1.4 });
+    for (const v of [0, 0.5, 1]) f.text([0, gy(v)], String(100 * v), { anchor: 'w', offset: 5, size: 13, color: 'muted' });
+    for (let t = 0; t <= TF; t += 5) { f.line([gx(t), G0], [gx(t), G0 - 0.25], { width: 1.2 }); f.text([gx(t), G0], String(t), { anchor: 's', offset: 6, size: 13, color: 'muted' }); }
+    f.text([gx(TF) + 0.6, G0], 't\\,(\\mathrm{s})', { anchor: 'e', offset: 4, size: 13 });
+    f.text([0, G1 + 0.7], '\\text{a saját térfelén } (\\%)', { anchor: 'ne', offset: 2, size: 13 });
+    const pts = [];
+    for (let k = 0; k <= k0; k++) pts.push([gx(k * DT), gy(m.own[k])]);
+    pts.push([gx(p.t), gy(own)]);
+    f.polyline(pts, { color: 'purple', width: 1.8 });
+    f.point([gx(p.t), gy(own)], { r: 4, color: own === 1 ? 'green' : 'purple' });
   });
 })();
 </script>
 
+<p>A 11. ábra grafikonja azt mutatja, hogy a molekulák hány százaléka van a saját térfelén: a pirosak a bal, a kékek a jobb oldalon. Kezdetben ez $100\,\%$, a keveredés után $50\,\%$ körül ingadozik. $N = 100$-nál a $100\,\%$ soha nem tér vissza. Négy molekulánál viszont a görbe a $20$ másodperc alatt háromszor is felugrik $100\,\%$-ra (először $t \approx 5{,}5\unit{s}$-nál): a két piros és a két kék molekula magától szétválik. A $0\,\%$ is szétválás, csak fordított: ekkor a pirosak vannak jobbra, a kékek balra. Hogy miért ilyen nagy a különbség, azt alább kiszámoljuk.</p>
+<p>Ha a csúszkát visszahúzod, a visszafelé lejátszott filmet látod: a molekulák szétválnak. A mozgástörvények ezt nem tiltják. Ha egy pillanatban minden molekula sebességét pontosan megfordítanánk, a molekulák visszafelé bejárnák a pályájukat, és szétválnának. Ehhez azonban tökéletes pontosság kellene: a legkisebb eltérés is ütközésről ütközésre egyre nagyobb lesz. A 11. ábra $100$ molekulájánál, ha $t = 2\unit{s}$-nál fordítanánk meg a sebességeket, már a sebességek milliárdod résznyi hibája is elég ahhoz, hogy a gáz kevert maradjon. Ilyen visszafelé lejátszott filmet a valóságban soha nem látunk.</p>
+
 <h3>Miért nem válnak szét a gázok?</h3>
-<p>Semmilyen törvény nem tiltja, hogy a molekulák véletlenül mind visszakerüljenek a saját térfelükre – csak <em>elképzelhetetlenül valószínűtlen</em>. Nézzünk egyetlen molekulát! Egy adott pillanatban fele-fele eséllyel van a bal vagy a jobb oldalon, mint a feldobott érme. Ha minden lehetőség egyformán valószínű, akkor egy esemény <strong>valószínűsége</strong> a kedvező esetek száma osztva az összes eset számával. Ez 0 és 1 közötti szám: az $\frac12$ azt jelenti, hogy sok megfigyelésből átlagosan minden másodikban következik be az esemény.</p>
+<p>Semmilyen törvény nem tiltja, hogy a molekulák véletlenül mind visszakerüljenek a saját térfelükre – sok molekulánál ez csak <em>elképzelhetetlenül valószínűtlen</em>. Nézzünk egyetlen molekulát! Egy adott pillanatban fele-fele eséllyel van a bal vagy a jobb oldalon, mint a feldobott érme. Ha minden lehetőség egyformán valószínű, akkor egy esemény <strong>valószínűsége</strong> a kedvező esetek száma osztva az összes eset számával. Ez 0 és 1 közötti szám: az $\frac12$ azt jelenti, hogy sok megfigyelésből átlagosan minden másodikban következik be az esemény.</p>
 <p>Két molekula elhelyezkedése négyféle lehet (BB, BJ, JB, JJ), és ezek közül csak egyben van mindkettő bal oldalon: ennek valószínűsége $\frac14$. Minden újabb molekula megduplázza a lehetőségek számát, mert az eddigi elrendezések bármelyikéhez a bal vagy a jobb oldalra kerülhet. $N$ molekulánál így $2\cdot 2\cdot\ldots\cdot 2 = 2^N$ lehetőség van, és ebből egyetlen kedvező. Annak a valószínűsége, hogy mind a bal oldalon vannak:</p>
 $$\frac{1}{2^N} = \left(\tfrac12\right)^N .$$
 <p>A 12. ábra négy molekula mind a $2^4 = 16$ elrendezését mutatja, aszerint csoportosítva, hány molekula van a bal oldalon. A „mind balra” állapotot 1 elrendezés valósítja meg (valószínűsége $\frac{1}{16}$), a kiegyenlített, 2–2-es elosztást 6 (valószínűsége $\frac{6}{16}$). Több molekulánál ez a különbség gyorsan nő.</p>
@@ -623,7 +667,8 @@ Fig.make('#f-elrendezes', { x: [-0.2, 12.7], y: [-0.7, 9.0], width: 520 }, f => 
 });
 </script>
 
-<p>$N = 10$-nél a „mind balra” valószínűsége $\frac{1}{1024}$, kb. $\frac{1}{1000}$: tíz molekula időnként összegyűlik az egyik oldalon. $N = 100$-nál $\left(\frac12\right)^{100} \approx 8\cdot 10^{-31}$. Egy liter levegőben viszont kb. $2{,}7\cdot 10^{22}$ molekula van (<a href="L2-mat-01-normalalak-becsles.html">normálalakban</a> is felfoghatatlan szám) – annak az esélye, hogy maguktól szétválnak, gyakorlatilag nulla.</p>
+<p>A „mind balra” állapothoz hasonlóan $\frac{1}{2^N}$ annak a valószínűsége is, hogy a 11. ábra $N$ molekulája mind a saját térfelén van: ott is mindegyiknek egy kijelölt oldalon kell lennie, és ez a $2^N$ elrendezés közül csak egy. $N = 4$-nél ez $\frac{1}{16}$: a négy molekula az időnek nagyjából a tizenhatod részében szétvált állapotban van (a 11. ábra $20$ másodpercéből összesen kb. $1$ másodpercig).</p>
+<p>$N = 10$-nél a „mind balra” valószínűsége $\frac{1}{1024}$, kb. $\frac{1}{1000}$: tíz molekula időnként összegyűlik az egyik oldalon. $N = 20$-nál ez már $2^{20}$ elrendezés közül egy: a 11. ábra $20$ másodpercében egyszer sem fordul elő. $N = 100$-nál $\left(\frac12\right)^{100} \approx 8\cdot 10^{-31}$. Egy liter levegőben viszont kb. $2{,}7\cdot 10^{22}$ molekula van (<a href="L2-mat-01-normalalak-becsles.html">normálalakban</a> is felfoghatatlan szám) – annak az esélye, hogy maguktól szétválnak, gyakorlatilag nulla.</p>
 <p>Ez a megfordíthatatlanság kulcsa. A rendezett állapotot (külön a piros, külön a kék) nagyon kevés molekulaelrendezés valósítja meg, a rendezetlen, összekevert állapotot rengeteg. A rendezetlen mozgás ezért a rendezett állapotból szinte biztosan a rendezetlenbe visz, visszafelé pedig gyakorlatilag soha. A II. főtétel tehát statisztikai törvény: a sok részecskéből álló rendszerek <strong>a valószínűbb, rendezetlenebb állapot felé haladnak</strong>. A súrlódásnál is ez történik: a test rendezett mozgása a molekulák rendezetlen mozgásává alakul. (A rendezetlenséget mérő mennyiséget, az <em>entrópiát</em> a <a href="../L3/L3-hotan-02-korfolyamatok-entropia.html">következő hőtani szinten</a> vezetjük be.)</p>
 
 <h3>Örökmozgók</h3>

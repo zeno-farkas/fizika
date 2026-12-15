@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
 <link rel="stylesheet" href="../../assets/css/style.css">
 <script src="../../assets/js/fig.js"></script>
+<script src="../../assets/js/gas.js"></script>
 <script defer src="../../assets/vendor/katex/katex.min.js"></script>
 <script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
 <script defer src="../../assets/js/curriculum.js"></script>
@@ -32,6 +33,34 @@ window.gauss = R => Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(2 * Math.PI * R
 window.fold = (v, a, b) => {
   const L = b - a; let u = (v - a) % (2 * L); if (u < 0) u += 2 * L;
   return a + (u < L ? u : 2 * L - u);
+};
+// Előre kiszámolt képsor egy ütközéses szimulációból (gas.js; 8. és 10. ábra): FR + 1 kép, közöttük dt
+// szimulációs idő. A helyek 1/2000 egység pontossággal, 16 bites egészként (kevés memória).
+// lazy: true → nem számol azonnal; {step() (egy kép), all() (a többi, a kész képsort adja), done}
+window.simFrames = (sim, FR, dt, lazy) => {
+  const m = 2 * sim.n, buf = new Float64Array(m), out = new Int16Array((FR + 1) * m);
+  let k = 0;
+  const step = () => {
+    if (k > FR) return;
+    sim.advance(k * dt - sim.now); sim.positions(buf);
+    for (let j = 0; j < m; j++) out[k * m + j] = Math.round(buf[j] * 2000);
+    k++;
+  };
+  const all = () => { while (k <= FR) step(); return out; };
+  return lazy ? { step, all, get done() { return k > FR; } } : all();
+};
+// az i. részecske helye az u. (törtszámú, a két szomszédos kép között egyenesen haladó) képen
+window.frameAt = (F, n, u, i) => {
+  const FR = F.length / (2 * n) - 1, k = Math.max(0, Math.min(FR - 1, Math.floor(u))), a = Math.max(0, Math.min(1, u - k));
+  const p = 2 * (k * n + i), q = p + 2 * n;
+  return [(F[p] + a * (F[q] - F[p])) / 2000, (F[p + 1] + a * (F[q + 1] - F[p + 1])) / 2000];
+};
+// sok egyforma pötty egyetlen SVG-útvonalként (gyorsabb, mint sok kör)
+window.dots = (f, pts, r, o) => {
+  const R = f.px(r), a = `a${R.toFixed(2)} ${R.toFixed(2)} 0 1 0 `, D = (2 * R).toFixed(2);
+  let d = '';
+  for (const q of pts) d += `M${(f.X(q[0]) - R).toFixed(1)} ${f.Y(q[1]).toFixed(1)}${a}${D} 0${a}-${D} 0`;
+  return f.path(d, Object.assign({ color: 'none' }, o));
 };
 </script>
 </head>
@@ -471,30 +500,38 @@ Fig.make('#f-olom', { x: [-0.6, 11.4], y: [-0.7, 9.3], width: 480 }, f => {
 </div>
 <p>Az alábbi ábrán egy dobozban kétféle gáz van: kezdetben a piros részecskék a bal, a kékek a jobb oldalon. A $t = 0$ pillanatban kivesszük a középső falat. Figyeld meg, hogyan keverednek össze, és mennyit számít a hőmérséklet!</p>
 
-<figure class="fig" id="f-diff"><figcaption>8. ábra. Két gáz diffúziója. A szaggatott vonal az eltávolított fal helye; az alsó számok a doboz két felében lévő piros és kék részecskéket számolják. (Az ábrán a doboz parányi; egy nagy dobozban a keveredés sokkal tovább tartana.)</figcaption></figure>
+<figure class="fig" id="f-diff"><figcaption>8. ábra. Két gáz diffúziója. Szaggatott vonal: az eltávolított fal helye; alul: hány piros és kék részecske van a doboz két felében. A vékony vonal: egy megjelölt részecske útja az utolsó 5 s-ban. (Egy nagy dobozban a keveredés sokkal tovább tartana.)</figcaption></figure>
 <script>
 (() => {
-  const R = rng(21), N = 40, STEPS = 300, P = [];
-  for (let i = 0; i < 2 * N; i++) {
-    const left = i < N, S = [[0, 0]];
-    for (let s = 1; s <= STEPS; s++) { const a = 2 * Math.PI * R(); S.push([S[s - 1][0] + Math.cos(a), S[s - 1][1] + Math.sin(a)]); }
-    P.push({ left, x0: (left ? 0.25 : 6.25) + 5.5 * R(), y0: 0.25 + 5.5 * R(), S });
-  }
-  const K = [0.15, 0.3, 0.5], names = ['hideg', 'langyos', 'meleg'];
+  // Valódi ütközéses szimuláció (gas.js): 2 × 100 merev korong, a t = 0-ban eltűnő fal két oldalán.
+  // Merev golyóknál a melegebb gáz ugyanazt a mozgást játssza le gyorsabban: a hőmérséklet itt csak
+  // azt adja meg, hány szimulációs időegység telik el másodpercenként (K).
+  const N = 100, W = 12, H = 6, RD = 0.09, FR = 800, K = [0.8, 1.6, 3.2], names = ['hideg', 'langyos', 'meleg'];
+  const sim = new Gas.Sim({ w: W, h: H, seed: 27, species: [{ r: RD }],
+    groups: [{ n: N, region: [0, 0, W / 2, H] }, { n: N, region: [W / 2, 0, W, H] }] });
+  const DT = 20 * K[2] / FR, F = simFrames(sim, FR, DT);
+  // megjelölt piros részecske (23.): ennél a magnál hamar, cikcakkban átjut a jobb oldalra
+  const tag = 23, TRAIL = 5;           // TRAIL: ennyi s útja látszik mögötte
   Fig.make('#f-diff', { x: [-0.4, 12.4], y: [-1.6, 7.3], width: 560,
     params: { T: { choices: names, value: 1, label: '\\text{hőmérséklet}' },
-              t: { min: 0, max: 20, value: 5, step: 0.1, label: 't', unit: 's', animate: true, speed: 2, format: v => huTxt(v, 1) } } }, (f, p) => {
-    const k = K[p.T], u = p.t * STEPS / 20, n = Math.min(STEPS - 1, Math.floor(u)), fr = u - n;
-    f.rect([0, 0], 12, 6, { fill: 'gray', fillOpacity: 0.06, color: 'none' });
+              t: { min: 0, max: 20, value: 5, step: 0.1, label: 't', unit: 's', animate: true, speed: 1, format: v => huTxt(v, 1) } } }, (f, p) => {
+    const u = p.t * K[p.T] / DT;
+    f.rect([0, 0], W, H, { fill: 'gray', fillOpacity: 0.06, color: 'none' });
     f.line([6, 0], [6, 6], { color: 'muted', width: 1.5, dash: '6 5' });
-    const cnt = [[0, 0], [0, 0]];        // [bal, jobb] × [piros, kék]
-    for (const q of P) {
-      const sx = q.S[n][0] + fr * (q.S[n + 1][0] - q.S[n][0]), sy = q.S[n][1] + fr * (q.S[n + 1][1] - q.S[n][1]);
-      const x = fold(q.x0 + k * sx, 0.15, 11.85), y = fold(q.y0 + k * sy, 0.15, 5.85);
-      cnt[x < 6 ? 0 : 1][q.left ? 0 : 1]++;
-      f.circle([x, y], 0.15, { fill: q.left ? 'red' : 'blue', color: 'none' });
+    const cnt = [[0, 0], [0, 0]], pts = [[], []];        // [bal, jobb] × [piros, kék]
+    for (let i = 0; i < 2 * N; i++) {
+      const q = frameAt(F, 2 * N, u, i), c = i < N ? 0 : 1;
+      cnt[q[0] < W / 2 ? 0 : 1][c]++;
+      if (i !== tag) pts[c].push(q);
     }
-    f.rect([0, 0], 12, 6, { width: 2.4 });
+    dots(f, pts[0], 0.11, { fill: 'red' });
+    dots(f, pts[1], 0.11, { fill: 'blue' });
+    const tr = [];
+    for (let k = Math.max(0, Math.ceil(u - TRAIL * K[p.T] / DT)); k < u; k++) tr.push(frameAt(F, 2 * N, k, tag));
+    tr.push(frameAt(F, 2 * N, u, tag));
+    f.polyline(tr, { color: 'fg', width: 1.2, opacity: 0.7 });
+    f.circle(tr[tr.length - 1], 0.16, { fill: 'red', color: 'fg', width: 2 });
+    f.rect([0, 0], W, H, { width: 2.4 });
     for (const s of [0, 1]) {
       f.text([3 + 6 * s - 0.15, 0], '\\text{piros: }' + cnt[s][0], { anchor: 'sw', offset: 10, size: 14, color: 'red' });
       f.text([3 + 6 * s + 0.15, 0], '\\text{kék: }' + cnt[s][1], { anchor: 'se', offset: 10, size: 14, color: 'blue' });
@@ -513,7 +550,7 @@ Fig.make('#f-olom', { x: [-0.6, 11.4], y: [-0.7, 9.3], width: 480 }, f => {
 </ul>
 
 <div class="box history">
-<p><strong>Miért nem azonnal érezzük az illatot?</strong> A levegő molekulái szobahőmérsékleten nagyon gyorsak: ha semminek sem ütköznének, egy másodperc alatt kb. 500 métert tennének meg! Egy molekula azonban másodpercenként több milliárdszor ütközik a többivel: két ütközés között csak parányi utat tesz meg, és minden ütközésnél irányt változtat. Ezért cikcakkban, nagyon lassan halad előre, mint egy zsúfolt téren átfurakodó ember: a szoba másik végébe tiszta diffúzióval csak órák, napok alatt érne el. Hogy a parfümöt mégis hamarabb megérezzük, azt a levegő áramlása okozza.</p>
+<p><strong>Miért nem azonnal érezzük az illatot?</strong> A levegő molekulái szobahőmérsékleten nagyon gyorsak: ha semminek sem ütköznének, egy másodperc alatt kb. 500 métert tennének meg! Egy molekula azonban másodpercenként több milliárdszor ütközik a többivel: két ütközés között csak parányi utat tesz meg, és minden ütközésnél irányt változtat. Ezért cikcakkban, nagyon lassan halad előre, mint a 8. ábra megjelölt részecskéje vagy egy zsúfolt téren átfurakodó ember: a szoba másik végébe tiszta diffúzióval csak órák, napok alatt érne el. Hogy a parfümöt mégis hamarabb megérezzük, azt a levegő áramlása okozza.</p>
 </div>
 
 <div class="box warn">
@@ -564,32 +601,44 @@ Fig.make('#f-olom', { x: [-0.6, 11.4], y: [-0.7, 9.3], width: 480 }, f => {
 <p>A részecskék mozgását közvetlenül nem láthatjuk, mert maguk a részecskék láthatatlanul kicsik. Van azonban egy jelenség, amelyben a mozgásuk <em>nyomát</em> mikroszkóppal is megfigyelhetjük.</p>
 <p>1827-ben <strong>Robert Brown</strong> skót botanikus mikroszkóppal vízben lebegő, apró (kb. 0,001 mm-es) szemcséket vizsgált. Azt látta, hogy a szemcsék <strong>szüntelenül, szabálytalanul cikáznak</strong>, pedig a víz teljesen nyugodt volt. Élettelen szemcsék (például finom kőpor) is ugyanígy viselkedtek, tehát nem élőlényeket látott.</p>
 
-<figure class="fig" id="f-brown"><figcaption>10. ábra. Brown-mozgás. A <span style="color:var(--fig-brown)">barna</span> szemcse körül a kék pontok a vízmolekulákat jelképezik (a valóságban ezek sokkal kisebbek és többen vannak, és mikroszkópban sem látszanak). A <span style="color:var(--fig-red)">piros</span> vonal a szemcse útja: egyenlő időközönként megjelöltük a helyét, és a pontokat összekötöttük. Hogyan mozog a kis és a nagy szemcse?</figcaption></figure>
+<figure class="fig" id="f-brown"><figcaption>10. ábra. Brown-mozgás. A <span style="color:var(--fig-brown)">barna</span> szemcsének a kék vízmolekulák ütköznek (a valódiak sokkal kisebbek és többen vannak). A <span style="color:var(--fig-red)">piros</span> vonal a szemcse útja: másodpercenként megjelöltük a helyét, és a pontokat összekötöttük. Hogyan mozog a kis és a nagy szemcse?</figcaption></figure>
 <script>
 (() => {
-  const R = rng(31), NS = 2000, path = [[0, 0]];
-  for (let i = 1; i <= NS; i++) path.push([path[i - 1][0] + gauss(R), path[i - 1][1] + gauss(R)]);
-  const mol = [];
-  for (let i = 0; i < 110; i++) { const a = 2 * Math.PI * R(), v = 2 + 3 * R(); mol.push([10 * R(), 7 * R(), v * Math.cos(a), v * Math.sin(a)]); }
-  const RAD = [0.2, 0.4, 0.8], names = ['kicsi', 'közepes', 'nagy'], TMAX = 30;
+  // Valódi ütközéses szimuláció (gas.js): egy nagy szemcse 500 kis molekula között. A szemcse tömege a
+  // területével arányos (a közepes kb. tízszer olyan nehéz, mint egy molekula); csak a molekulák lökései mozgatják.
+  const W = 10, H = 7, NM = 500, RM = 0.05, RAD = [0.2, 0.4, 0.8], names = ['kicsi', 'közepes', 'nagy'];
+  const TMAX = 30, K = 1.5, FR = 600, DT = TMAX * K / FR, MARK = 20;   // K: szimulációs idő / s; MARK képenként (1 s) egy jel
+  const SEED = [27, 3, 11];            // méretenként egy tipikus futás (30 mag közül, a medián közelében)
+  const jobs = [];                     // szemcseméretenként egy képsor; a 0. korong a szemcse
+  const job = m => jobs[m] || (jobs[m] = simFrames(new Gas.Sim({ w: W, h: H, seed: SEED[m],
+    species: [{ r: RM }, { r: RAD[m], m: 60 * RAD[m] ** 2 }],
+    groups: [{ species: 1, at: [[W / 2, H / 2]] }, { species: 0, n: NM }] }), FR, DT, true));
+  const run = m => job(m).all();       // ha még nincs kész, a hiányzó képeket most számolja ki
+  // az első rajzolás után a másik két méretet tétlen időben, kis részletekben előre kiszámoljuk (azonnali váltás)
+  const idle = cb => window.requestIdleCallback ? requestIdleCallback(cb, { timeout: 2000 })
+    : setTimeout(() => { const t0 = performance.now(); cb({ timeRemaining: () => 8 - (performance.now() - t0) }); }, 50);
+  const pre = d => {
+    const j = [0, 2].map(job).find(j => !j.done);
+    if (!j) return;
+    do j.step(); while (!j.done && d.timeRemaining() > 2);
+    idle(pre);
+  };
+  let started = false;
   Fig.make('#f-brown', { x: [-0.2, 10.2], y: [-0.2, 7.2], width: 520,
     params: { m: { choices: names, value: 1, label: '\\text{szemcse}' },
               t: { min: 0, max: TMAX, value: 12, step: 0.1, label: 't', unit: 's', animate: true, speed: 1.5, format: v => huTxt(v, 1) } } }, (f, p) => {
-    const r = RAD[p.m], sd = 0.075 * Math.sqrt(0.4 / r), n = Math.min(NS, Math.floor(p.t / TMAX * NS));
-    const pos = i => [fold(5 + sd * path[i][0], r + 0.05, 10 - r - 0.05), fold(3.5 + sd * path[i][1], r + 0.05, 7 - r - 0.05)];
-    f.rect([0, 0], 10, 7, { fill: 'teal', fillOpacity: 0.08, color: 'none' });
-    const tr = [];
-    for (let i = 0; i <= n; i += 25) tr.push(pos(i));
-    const c = pos(n);
-    tr.push(c);
-    if (tr.length > 1) f.polyline(tr, { color: 'red', width: 1.6 });
-    for (let i = 0; i < tr.length - 1; i++) f.circle(tr[i], 0.05, { fill: 'red', color: 'none' });
-    for (const m of mol) {
-      const q = [fold(m[0] + m[2] * p.t, 0.05, 9.95), fold(m[1] + m[3] * p.t, 0.05, 6.95)];
-      if (Math.hypot(q[0] - c[0], q[1] - c[1]) > r + 0.07) f.circle(q, 0.05, { fill: 'blue', color: 'none' });
-    }
-    f.circle(c, r, { fill: 'brown', fillOpacity: 0.75, color: 'brown', width: 1.5 });
-    f.rect([0, 0], 10, 7, { width: 2 });
+    const F = run(p.m), u = p.t / TMAX * FR, n = NM + 1;
+    if (!started) { started = true; idle(pre); }
+    f.rect([0, 0], W, H, { fill: 'teal', fillOpacity: 0.08, color: 'none' });
+    const tr = [], mol = [], c = frameAt(F, n, u, 0);
+    for (let i = 1; i < n; i++) mol.push(frameAt(F, n, u, i));
+    dots(f, mol, RM, { fill: 'blue' });
+    f.circle(c, RAD[p.m], { fill: 'brown', fillOpacity: 0.75, color: 'brown', width: 1.5 });
+    // az út a szemcse fölött: a nagy szemcse kevés elmozdulása különben a saját korongja alatt eltűnne
+    for (let k = 0; k < u; k += MARK) tr.push(frameAt(F, n, k, 0));
+    if (tr.length) f.polyline([...tr, c], { color: 'red', width: 1.6 });
+    dots(f, tr, 0.06, { fill: 'red' });
+    f.rect([0, 0], W, H, { width: 2 });
   });
 })();
 </script>

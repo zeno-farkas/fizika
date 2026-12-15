@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
 <link rel="stylesheet" href="../../assets/css/style.css">
 <script src="../../assets/js/fig.js"></script>
+<script src="../../assets/js/gas.js"></script>
 <script defer src="../../assets/vendor/katex/katex.min.js"></script>
 <script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
 <script defer src="../../assets/js/curriculum.js"></script>
@@ -166,30 +167,82 @@ Fig.make('#f-joule', { x: [-0.5, 14.5], y: [-0.7, 8.2], width: 560 }, f => {
 <h2>A hő: energiaátadás</h2>
 <p>Tegyünk forró vasdarabot hideg vízbe! A határukon a vas hevesen rezgő részecskéi nekiütköznek a víz részecskéinek, és „meglökik” őket: energiát adnak át nekik. A víz részecskéi gyorsulnak, a vaséi lassulnak. A vas belső energiája csökken, a vízé nő, amíg a hőmérsékletük ki nem egyenlítődik.</p>
 
-<figure class="fig" id="f-hatar"><figcaption>3. ábra. Két érintkező test részecskéi (modell). A forró test részecskéi hevesebben rezegnek (hosszabb nyilak). A határon az ütközések révén energia jut át a forró testből a hidegbe: ez a hő.</figcaption></figure>
+<figure class="fig" id="f-hatar"><figcaption>3. ábra. Két egyforma, érintkező test részecskéi (modell); a szürke pöttyök a helyükön tartják őket. A részecskék színe azt mutatja, milyen hevesen mozognak (kék: lassan, piros: gyorsan), a hőmérők a két test hőmérsékletét.</figcaption></figure>
 <script>
-Fig.make('#f-hatar', { x: [-0.3, 12.3], y: [-1.4, 7.4], width: 520 }, f => {
-  const V = Fig.V, R = rng(8);
-  f.rect([0.5, 0], 5.5, 4.6, { fill: 'red', fillOpacity: 0.12, color: 'none' });
-  f.rect([6, 0], 5.5, 4.6, { fill: 'blue', fillOpacity: 0.10, color: 'none' });
-  for (let j = 0; j < 4; j++) for (let i = 0; i < 10; i++) {
-    const hot = i < 5, c = [1.05 + i * 1.1, 0.62 + j * 1.12];
-    const L = (hot ? 0.45 : 0.18) + (hot ? 0.15 : 0.08) * R(), d = V.polar(1, 360 * R());
-    // a nyíl hegye ne lógjon ki a testből: a kilógó irányt visszatükrözzük
-    const x0 = hot ? 0.5 : 6, tip = V.add(c, V.mul(d, 0.26 + L));
-    if (tip[0] < x0 + 0.05 || tip[0] > x0 + 5.45) d[0] = -d[0];
-    if (tip[1] < 0.05 || tip[1] > 4.55) d[1] = -d[1];
-    f.circle(c, 0.26, { fill: hot ? 'red' : 'blue', fillOpacity: 0.55, color: hot ? 'red' : 'blue', width: 1.2 });
-    f.arrow(V.add(c, V.mul(d, 0.26)), V.add(c, V.mul(d, 0.26 + L)), { color: 'fg', width: 1.4, head: 7 });
+(() => {
+  // Valódi ütközéses szimuláció (gas.js), előre kiszámolt képsor. Minden részecske (r = 0,45) a saját
+  // rácscellájában rezeg: a cella sarkain álló apró, rögzített korongok (RP) nem engedik ki, de a
+  // két sarok közti résen át a szomszédjának ütközhet. A rögzített korongokról rugalmasan pattan
+  // vissza, így a sebessége csak szomszéddal ütközve változik, és egy test energiája csak a határon,
+  // a másik test részecskéivel ütközve. Egységek: k = 1, T = átlagos mozgási energia (síkban).
+  const C = 12, RW = 7, RD = 0.45, RP = 0.1, TH = 4, TC = 1, SEED = 26;
+  const S = 0.4, TMAX = 30, FPS = 30, FR = TMAX * FPS;        // S: szimulációs idő / s
+  const posts = [], hot = [], cold = [];
+  for (let j = 0; j <= RW; j++) for (let i = 0; i <= 2 * C; i++) posts.push([i, j]);
+  for (let j = 0; j < RW; j++) for (let i = 0; i < 2 * C; i++) (i < C ? hot : cold).push([i + 0.5, j + 0.5]);
+  const sim = new Gas.Sim({ w: 2 * C, h: RW, seed: SEED, species: [{ r: RD }, { r: RP, fixed: true }],
+    groups: [{ at: hot, T: TH }, { at: cold, T: TC }], posts: [{ species: 1, at: posts }] });
+  const mv = []; for (let i = 0; i < sim.n; i++) if (!sim.sp[i]) mv.push(i);
+  const N = mv.length, NB = 9, W = Math.round(1.5 * FPS), buf = new Float64Array(2 * sim.n);
+  // képenként: helyek (1/1000 pontossággal), színsáv, a két test átlagos mozgási energiája. A szín a részecske
+  // saját mozgási energiájának átlaga az utolsó 1,5 s-ban (mint a hőmérőké; a pillanatnyi érték túl zajos):
+  // 0,5 kék, 2,5 szürke, 4,5 piros. Az érintkezés előtt a test a saját hőmérsékletén volt (TH, TC).
+  const P = new Int16Array((FR + 1) * 2 * N), B = new Uint8Array((FR + 1) * N), E = new Float64Array(2 * (FR + 1));
+  const ring = new Float64Array(W * N), run = new Float64Array(N);
+  for (let q = 0; q < N; q++) { ring.fill(q < N / 2 ? TH : TC, q * W, (q + 1) * W); run[q] = W * (q < N / 2 ? TH : TC); }
+  for (let k = 0; k <= FR; k++) {
+    sim.advance(k / FPS * S - sim.now); sim.positions(buf);
+    let a = 0, b = 0;
+    mv.forEach((i, q) => {
+      const e = sim.kinetic(i), r = q * W + k % W;
+      P[2 * (k * N + q)] = Math.round(buf[2 * i] * 1000); P[2 * (k * N + q) + 1] = Math.round(buf[2 * i + 1] * 1000);
+      run[q] += e - ring[r]; ring[r] = e;
+      B[k * N + q] = Math.max(0, Math.min(NB - 1, Math.round((run[q] / W - 0.5) / 4 * (NB - 1))));
+      if (q < N / 2) a += e; else b += e;
+    });
+    E[2 * k] = a / (N / 2); E[2 * k + 1] = b / (N / 2);
   }
-  f.rect([0.5, 0], 5.5, 4.6, { width: 2 });
-  f.rect([6, 0], 5.5, 4.6, { width: 2 });
-  f.arrow([3.6, 5.6], [8.4, 5.6], { color: 'orange', width: 4, head: 16 });
-  f.text([6, 5.6], 'Q\\ (\\text{hő})', { anchor: 'n', offset: 12, color: 'orange', size: 17 });
-  f.text([3.25, 0], '\\text{forró test: gyors részecskék}', { anchor: 's', offset: 8, color: 'red', size: 14 });
-  f.text([8.75, 0], '\\text{hideg test: lassú részecskék}', { anchor: 's', offset: 8, color: 'blue', size: 14 });
-});
+  // az utolsó w másodperc átlaga (a hőmérőkhöz 1,5 s, a hőnyílhoz 3 s)
+  const avg = (k, s, w) => { const lo = Math.max(0, k - Math.round(w * FPS)); let e = 0; for (let q = lo; q <= k; q++) e += E[2 * q + s]; return e / (k - lo + 1); };
+  // kéktől szürkén át pirosig
+  const shade = u => u < 0.5 ? `color-mix(in srgb, var(--fig-muted) ${Math.round(200 * u)}%, var(--fig-blue))`
+    : `color-mix(in srgb, var(--fig-red) ${Math.round(200 * u - 100)}%, var(--fig-muted))`;
+  // sok egyforma pötty egyetlen SVG-útvonalként
+  const dots = (f, pts, r, fill) => {
+    const R = f.px(r), a = `a${R.toFixed(2)} ${R.toFixed(2)} 0 1 0 `, D = (2 * R).toFixed(2);
+    let d = '';
+    for (const q of pts) d += `M${(f.X(q[0]) - R).toFixed(1)} ${f.Y(q[1]).toFixed(1)}${a}${D} 0${a}-${D} 0`;
+    return f.path(d, { color: 'none', fill });
+  };
+  const tfrac = T => 0.04 + 0.92 * T / 4.4;
+  Fig.make('#f-hatar', { x: [-2.4, 26.4], y: [-1.5, 9.4], width: 540,
+    params: { t: { min: 0, max: TMAX, value: 0, step: 0.1, label: 't', unit: 's', animate: true, speed: 1, loop: false, format: v => huTxt(v, 1) } } }, (f, p) => {
+    const u = p.t * FPS, k = Math.min(FR - 1, Math.floor(u)), w = Math.min(1, u - k), K = Math.round(u);
+    f.rect([0, 0], 2 * C, RW, { fill: 'gray', fillOpacity: 0.06, color: 'none' });
+    dots(f, posts, RP, 'var(--fig-muted)');
+    const bins = Array.from({ length: NB }, () => []);
+    for (let q = 0; q < N; q++) {
+      const a = 2 * (k * N + q), b = a + 2 * N;
+      bins[B[(w < 0.5 ? k : k + 1) * N + q]].push([(P[a] + w * (P[b] - P[a])) / 1000, (P[a + 1] + w * (P[b + 1] - P[a + 1])) / 1000]);
+    }
+    bins.forEach((pts, j) => dots(f, pts, RD, shade(j / (NB - 1))));
+    f.rect([0, 0], 2 * C, RW, { width: 2 });
+    f.line([C, 0], [C, RW], { width: 1.6 });
+    // hőmérők
+    thermo(f, -1.2, 0.7, 6.9, tfrac(avg(K, 0, 1.5)));
+    thermo(f, 2 * C + 1.2, 0.7, 6.9, tfrac(avg(K, 1, 1.5)));
+    f.text([C / 2, 0], '\\text{kezdetben forró}', { anchor: 's', offset: 8, color: 'red', size: 15 });
+    f.text([1.5 * C, 0], '\\text{kezdetben hideg}', { anchor: 's', offset: 8, color: 'blue', size: 15 });
+    // hőnyíl: vastagsága a két test hőmérséklet-különbségével arányos; kiegyenlítődés után eltűnik
+    const d = (avg(K, 0, 3) - avg(K, 1, 3)) / (TH - TC);
+    if (d > 0.1) {
+      f.arrow([C - 2.6, RW + 0.9], [C + 2.6, RW + 0.9], { color: 'orange', width: 1 + 4 * d, head: 10 + 7 * d });
+      f.text([C, RW + 0.9], 'Q\\ (\\text{hő})', { anchor: 'n', offset: 10, color: 'orange', size: 16 });
+    }
+  });
+})();
 </script>
+<p>A 3. ábra ezt egy egyszerű modellen mutatja: két egyforma test ér össze, a bal oldali forró, a jobb oldali hideg. A részecskék a helyükön rezegnek: a szürke pöttyök nem engedik el őket, ahogy a valódi testben a szomszédok vonzása. Egy részecske csak akkor gyorsul vagy lassul, ha egy szomszédjának ütközik. Egy testen belül sem mozog minden részecske egyformán hevesen; a hőmérő az átlagukat mutatja. Indítsd el az animációt! A határon a gyors részecskék meglökik a lassúakat, és az energia onnan részecskéről részecskére a hideg test belsejébe is eljut. A forró test hűl, a hideg melegszik, és kb. 15 s múlva a két hőmérő ugyanannyit mutat: a hőnyíl eltűnik. A részecskék ezután is ütköznek, de már átlagosan mindkét irányba ugyanannyi energia jut át. (A modellben kevés a részecske, ezért a hőmérők ezután is kicsit ingadoznak. A valódi testben sokkal több részecske van, és sokkal gyorsabban rezegnek.)</p>
 
 <div class="box def" data-title="Hő">
 <p><strong>Hőnek</strong> nevezzük azt az energiát, amely két test között a <strong>hőmérséklet-különbség miatt</strong> adódik át: a melegebb test belső energiájából a hidegebb testébe. Jele $Q$, mértékegysége a joule ($\mathrm{J}$). Nagyobb egységek: $1\unit{kJ} = 1000\unit{J}$ (kilojoule), $1\unit{MJ} = 1\,000\,000\unit{J}$ (megajoule).</p>

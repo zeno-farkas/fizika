@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="../../assets/vendor/katex/katex.min.css">
 <link rel="stylesheet" href="../../assets/css/style.css">
 <script src="../../assets/js/fig.js"></script>
+<script src="../../assets/js/gas.js"></script>
 <script defer src="../../assets/vendor/katex/katex.min.js"></script>
 <script defer src="../../assets/vendor/katex/contrib/auto-render.min.js"></script>
 <script defer src="../../assets/js/curriculum.js"></script>
@@ -25,16 +26,6 @@ window.rng = seed => () => {
   let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
   t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
   return ((t ^ t >>> 14) >>> 0) / 4294967296;
-};
-// visszaverődés a falakról: a v értéket az [a, b] szakaszba „hajtjuk vissza”
-window.fold = (v, a, b) => {
-  const L = b - a; let u = (v - a) % (2 * L); if (u < 0) u += 2 * L;
-  return a + (u < L ? u : 2 * L - u);
-};
-// a visszahajtott mozgás iránya: +1 vagy -1
-window.foldDir = (v, a, b) => {
-  const L = b - a; let u = (v - a) % (2 * L); if (u < 0) u += 2 * L;
-  return u < L ? 1 : -1;
 };
 // a víz sűrűsége (kg/m³) a hőmérséklet (°C) függvényében (Kell-féle közelítő képlet, 0–40 °C)
 window.rhoWater = t => (999.83952 + 16.945176 * t - 7.9870401e-3 * t * t - 46.170461e-6 * t ** 3 + 105.56302e-9 * t ** 4 - 280.54253e-12 * t ** 5) / (1 + 16.879850e-3 * t);
@@ -124,33 +115,64 @@ window.rhoWater = t => (999.83952 + 16.945176 * t - 7.9870401e-3 * t * t - 46.17
 
 <p>A melegebb gázban a részecskék gyorsabban repülnek, a melegebb szilárd testben gyorsabban és nagyobb kilengéssel rezegnek a helyük körül.</p>
 
-<figure class="fig" id="f-gyors"><figcaption>2. ábra. Levegőmolekulák egy dobozban (modell). A nyilak a molekulák sebességét mutatják: minél hosszabb a nyíl, annál gyorsabb a molekula. Állítsd a hőmérsékletet, és indítsd el az animációt! (Az animáció nagyon le van lassítva.)</figcaption></figure>
+<figure class="fig" id="f-gyors" data-states='[{"T":-100,"t":10},{"T":500,"t":10}]'><figcaption>2. ábra. Levegőmolekulák egy zárt dobozban (modell, nagyon lelassítva); a nyilak a molekulák sebességét mutatják. Az ütközések folyton változtatják az egyes molekulák sebességét, de a jellemző sebességük csak a hőmérséklettől függ: melegebb gázban gyorsabbak.</figcaption></figure>
 <script>
 (() => {
-  const R = rng(4), N = 22, M = [];
-  for (let i = 0; i < N; i++) {
-    const a = 2 * Math.PI * R(), s = 0.55 + 0.9 * R();
-    M.push({ x: 0.4 + 9.2 * R(), y: 0.4 + 5.2 * R(), vx: s * Math.cos(a), vy: s * Math.sin(a) });
-  }
-  Fig.make('#f-gyors', { x: [-1.4, 11.4], y: [-1.4, 8.3], width: 520,
-    params: { T: { min: -100, max: 500, value: 20, step: 10, label: '\\text{hőmérséklet}', unit: '°C', format: v => huTxt(v) },
-              tt: { min: 0, max: 20, value: 0, step: 0.05, label: '\\text{idő}', animate: true, clock: true, speed: 1, format: v => huTxt(v, 1) } } }, (f, p) => {
-    const k = Math.sqrt((p.T + 273) / 293);                 // sebességszorzó a 20 °C-hoz képest
-    const v = Math.round(Math.sqrt(3 * 8.314 * (p.T + 273.15) / 0.029) / 10) * 10;
-    f.rect([0, 0], 10, 6, { fill: p.T > 100 ? 'red' : p.T < 0 ? 'blue' : 'gray', fillOpacity: 0.07, color: 'none' });
-    for (const m of M) {
-      const X = m.x + 0.9 * k * m.vx * p.tt, Y = m.y + 0.9 * k * m.vy * p.tt;
-      const x = fold(X, 0.2, 9.8), y = fold(Y, 0.2, 5.8);
-      // a falról visszapattanva a sebesség iránya is megfordul
-      const sx = foldDir(X, 0.2, 9.8), sy = foldDir(Y, 0.2, 5.8);
-      f.arrow([x, y], [x + 0.55 * k * m.vx * sx, y + 0.55 * k * m.vy * sy], { color: 'blue', width: 1.6, head: 8 });
-      f.circle([x, y], 0.17, { fill: 'blue', fillOpacity: 0.8, color: 'none' });
+  // Valódi ütközéses szimuláció (gas.js), előre kiszámolt képsor: 22 merev korong rugalmas falú dobozban, a rajzolt
+  // méretükkel ütköznek (mint L1-hotan-03 1. ábráján). Merev korongoknál, ha minden sebesség k-szorosára nő, a korongok
+  // pontosan ugyanazon az úton, ugyanabban a sorrendben ütközve haladnak, csak k-szor gyorsabban. Ezért egyetlen futás
+  // (kT = 1) szolgál minden hőmérsékletet: T-n a lejátszás t. másodpercében a futás K(T) · t időpontját mutatjuk, a
+  // sebességet K(T)-szeresen. K(T) a valódi arányt követi, k = √((T + 273)/293) a 20 °C-hoz képest (mint a kijelző
+  // √(3RT/M)-je). Node-ban ellenőrizve: a k²-szeres hőmérséklettel indított futás t-kori helyei és sebességei a futás
+  // k · t-kori helyeivel és k-szoros sebességeivel az első időegységekben 1e-13-on belül egyeznek; a káosz a kerekítési
+  // hibát kb. 12 időegység alatt nagyítja láthatóvá, ugyanúgy, mint két futásnál, amelyek hőmérséklete 1e-15-dal tér el.
+  // A képernyőn az átlagsebesség 20 °C-on 42,6 px/s (520 px szélesen, a látott futásban mérve; S20 ábraegység/s a korongok
+  // elméleti átlagsebességével), mint L1-hotan-03 1. ábráján 20 °C-on (42,5 px/s); −100 °C-on 32,9, 500 °C-on 68,7 px/s, a
+  // leggyorsabb korong 69, 109, ill. 181 px/s. Egy korong 20 °C-on átlagosan 1,8 s-onként ütközik, −100 °C-on 2,3, 500 °C-on
+  // 1,2 s-onként; 20 °C-on mindegyik ütközik már az első 3,2 s-ban.
+  const W = 10, H = 6, RD = 0.26, N = 22, SEED = 120, TMAX = 20, FR = 1500, ARR = 0.5, LC = 1.4, S20 = 0.87;
+  // a nyíl hossza: lassan ARR másodpercnyi út, gyorsan legfeljebb LC (tanh-val telítődik), és nem lóg ki a dobozból; átlagosan
+  // 20 °C-on 0,42, −100 °C-on 0,34, 500 °C-on 0,60 ábraegység, a leghosszabb 1,22, képenként kb. 21 nyíl
+  const VBAR = Math.sqrt(Math.PI / 2);                     // a korongok átlagsebessége (kT = 1, m = 1, síkban)
+  const K = T => S20 / VBAR * Math.sqrt((T + 273) / 293);  // szimulációs idő / s
+  const DT = K(500) * TMAX / FR;                           // 500 °C-on 75 kép/s, 20 °C-on 46 kép/s
+  const sim = new Gas.Sim({ w: W, h: H, seed: SEED, species: [{ r: RD }], groups: [{ n: N, T: 1 }] });
+  // képenként a helyek és a sebességek
+  const P = new Float32Array((FR + 1) * 2 * N), U = new Float32Array((FR + 1) * 2 * N), buf = new Float64Array(2 * N);
+  for (let k = 0; k <= FR; k++) {
+    sim.advance(k * DT - sim.now); sim.positions(buf);
+    for (let i = 0; i < N; i++) {
+      const j = 2 * (k * N + i);
+      P[j] = buf[2 * i]; P[j + 1] = buf[2 * i + 1]; U[j] = sim.vx[i]; U[j + 1] = sim.vyAt(i);
     }
-    f.rect([0, 0], 10, 6, { width: 2.4 });
-    f.text([5, 8.3], '\\text{a molekulák jellemző sebessége: } \\approx ' + v + '\\unit{m/s}', { anchor: 's', offset: 2, size: 15 });
+  }
+  Fig.make('#f-gyors', { x: [-0.4, 10.4], y: [-0.4, 7.1], width: 520, alt: 'Levegőmolekulák ütköznek egy zárt dobozban, sebességnyilakkal',
+    params: { T: { min: -100, max: 500, value: 20, step: 10, label: '\\text{hőmérséklet}', unit: '°C', format: v => huTxt(v) },
+              t: { min: 0, max: TMAX, value: 0, step: 0.05, label: '\\text{idő}', unit: 's', animate: true, clock: true, speed: 1, format: v => huTxt(v, 1) } } }, (f, p) => {
+    const V = Fig.V, k_ = K(p.T), u = Math.min(FR, p.t * k_ / DT), k = Math.min(FR - 1, Math.floor(u)), w = u - k;
+    const v = Math.round(Math.sqrt(3 * 8.314 * (p.T + 273.15) / 0.029) / 10) * 10;
+    f.rect([0, 0], W, H, { fill: p.T > 100 ? 'red' : p.T < 0 ? 'blue' : 'gray', fillOpacity: 0.07, color: 'none' });
+    for (let i = 0; i < N; i++) {
+      const a = 2 * (k * N + i), b = a + 2 * N, c = w < 0.5 ? a : b;
+      const q = [P[a] + w * (P[b] - P[a]), P[a + 1] + w * (P[b + 1] - P[a + 1])];
+      // a sebesség a képernyőn (ábraegység/s); a nyíl a korong szélétől indul
+      const s = [U[c] * k_, U[c + 1] * k_], d = V.norm(s);
+      const wall = Math.min(d[0] > 0 ? (W - q[0]) / d[0] : d[0] < 0 ? -q[0] / d[0] : Infinity,
+                            d[1] > 0 ? (H - q[1]) / d[1] : d[1] < 0 ? -q[1] / d[1] : Infinity) - 0.06;
+      const L = Math.min(LC * Math.tanh(V.len(s) * ARR / LC), wall - RD);
+      f.circle(q, RD, { fill: 'green', fillOpacity: 0.55, color: 'green', width: 1.3 });
+      if (L > 0.08) f.arrow(V.add(q, V.mul(d, RD)), V.add(q, V.mul(d, RD + L)), { color: 'orange', width: 1.8, head: Math.min(8, f.px(L) * 0.8) });
+    }
+    f.rect([0, 0], W, H, { width: 2.4 });
+    f.text([5, 7.1], '\\text{a molekulák jellemző sebessége: } \\approx ' + v + '\\unit{m/s}', { anchor: 's', offset: 2, size: 15 });
   });
 })();
 </script>
+
+<div class="box experiment" data-title="Próbáld ki!">
+<p>Állítsd be a hőmérsékletet, és indítsd el az animációt! A falról visszapattanva a molekulák csak irányt váltanak, egymással ütközve viszont gyorsulnak vagy lassulnak is: a nyilak hossza folyton változik, egyes molekulák gyorsabbak, mások lassabbak. Hidegebb és melegebb gázban is mindig van gyors és lassú molekula, a melegebb gázban azonban átlagosan gyorsabbak, ezért a nyilak is hosszabbak. Más hőmérsékletet választva az animáció elölről indul.</p>
+<p>Figyeld meg azt is: ebben a modellben minden hőmérsékleten ugyanaz a mozgás játszódik le, csak melegebb gázban gyorsabban, hidegebb gázban lassabban. A hőmérséklet itt tehát csak azt szabja meg, milyen gyorsan mozognak a molekulák. A gyorsaságuk ugyanúgy változik, mint a valódi levegőben (lásd a doboz fölötti értéket): 500&nbsp;°C-on kb. 1,6-szor olyan gyorsak, mint 20&nbsp;°C-on. (Az animáció viszont nagyon le van lassítva, és a valódi levegőben a molekulák a méretükhöz képest sokkal messzebb vannak egymástól.)</p>
+</div>
 
 <div class="box warn">
 <p><strong>„A hőmérséklet attól függ, mekkora a test.”</strong> Nem! Ha egy pohár $50\unit{^\circ C}$-os vízből kiöntöd a felét, a maradék víz ugyanúgy $50\unit{^\circ C}$-os. A hőmérséklet a részecskék mozgásának élénkségét jellemzi, nem azt, hogy mennyi anyag van.</p>

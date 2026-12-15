@@ -194,7 +194,7 @@ Fig.make('#f-joule', { x: [-0.5, 14.5], y: [-0.7, 8.2], width: 560 }, f => {
 <h2>A hő: energiaátadás</h2>
 <p>Tegyünk forró vasdarabot hideg vízbe! A határukon a vas hevesen rezgő részecskéi nekiütköznek a víz részecskéinek, és „meglökik” őket: energiát adnak át nekik. A víz részecskéi gyorsulnak, a vaséi lassulnak. A vas belső energiája csökken, a vízé nő, amíg a hőmérsékletük ki nem egyenlítődik.</p>
 
-<figure class="fig" id="f-hatar" data-states='[{"t":5},{"t":15},{"t":20}]'><figcaption>3. ábra. Két egyforma, érintkező test részecskéi (modell); a szín a mozgásuk hevességét mutatja (kék: lassú, piros: gyors). Alatta az oszlopok pillanatnyi átlagos hőmérséklete, legalul a két hőmérő értéke az idő függvényében.</figcaption></figure>
+<figure class="fig" id="f-hatar" data-states='[{"t":5},{"t":15},{"t":20},{"m":1,"t":8},{"m":1,"t":30},{"m":2,"t":8},{"m":2,"t":30}]'><figcaption>3. ábra. Két érintkező test részecskéi (modell); a szín a mozgásuk hevességét mutatja (kék: lassú, piros: gyors), felül a bal test által eddig leadott és a jobb test által eddig felvett energia. Alatta az oszlopok pillanatnyi átlagos hőmérséklete, legalul a két hőmérő értéke az idő függvényében.</figcaption></figure>
 <script>
 (() => {
   // Valódi ütközéses szimuláció (gas.js), előre kiszámolt képsor. Minden részecske (r = 0,45) a saját
@@ -203,50 +203,66 @@ Fig.make('#f-joule', { x: [-0.5, 14.5], y: [-0.7, 8.2], width: 560 }, f => {
   // vissza, így a sebessége csak szomszéddal ütközve változik, és egy test energiája csak a határon,
   // a másik test részecskéivel ütközve. A határon a rögzített korongok kicsit nagyobbak (RB): ott
   // keskenyebb a rés, ritkábban ütköznek a részecskék. Egységek: k = 1, T = átlagos mozgási energia
-  // (síkban); az ábrán 1 egység = 20 °C (a forró test 80 °C, a hideg 20 °C, a közös hőmérséklet 50 °C).
-  // Kiegyenlítődés: a két test hőmérséklet-különbsége (3 s átlaga) a kezdetinek 10%-a alá csökken, és ott
-  // is marad; ennél a magnál és S-nél kb. 20 s-nál (TEQ, a képsorból mérve), utána még 10 s látszik. A magot sok
-  // közül választottuk: ennél a különbség közel exponenciálisan, egyre lassabban fogy (nincs hosszú megtorpanás
-  // utáni hirtelen esés), és a kiegyenlítődés után is kicsi marad.
+  // (síkban); az ábrán 1 egység = 20 °C (a forró test 80 °C, a hideg 20 °C).
+  // Három állás, mindegyik 24 × 7 cella, ugyanaz az anyag és ugyanaz a határ (RB), csak a határ helye (C1 oszlop) más:
+  // 1 : 1 (12 + 12 oszlop, közös hőmérséklet 50 °C), 1 : 3 (6 + 18 oszlop, 42 + 126 részecske, (80 + 3 · 20)/4 = 35 °C) és
+  // 3 : 1 (18 + 6 oszlop, (3 · 80 + 20)/4 = 65 °C). Kiegyenlítődés: a két test hőmérséklet-különbsége (3 s átlaga) a
+  // kezdetinek 10%-a alá csökken, és a 30 s-ig ott is marad (TEQ, a képsorból mérve); utána még legalább 50%-nyi idő látszik.
+  // Mérve node-ban, 40 magon (az első 10% alá esés): 1 : 1 medián 17 s (10–90%: 12–30 s), 1 : 3 medián 15 s (10–26 s),
+  // 3 : 1 medián 13 s (8–20 s) – a nagyobb test hossza itt alig számít, a lassú lépés a határon átjutás. A magokat sok
+  // közül választottuk (1 : 1: 155, TEQ ≈ 20 s; 1 : 3: 542, TEQ ≈ 19 s; 3 : 1: 205, TEQ ≈ 17 s): a különbség egyre lassabban,
+  // hosszú megtorpanás és visszalépés nélkül fogy, és a kiegyenlítődés után a 30 s-ig kicsi marad. A kis test kevés (42)
+  // részecskéjének átlaga zajosabb: egyensúlyban a hőmérője (1,5 s átlaga) 1 : 3-nál kb. ±4 °C, 3 : 1-nél kb. ±8 °C kilengéssel
+  // ingadozik (szórása 22–30 s között a látott futásban 1,4, ill. 3,8 °C, 30 magon kb. 2, ill. 4 °C; a nagy testé pontosan
+  // harmadannyi, ellentétes irányba, mert az összes energia állandó); 3 : 1-nél ezért a 3 s-os különbség egyensúlyban is
+  // gyakran a 10% fölé ugrik, a mag ebben is válogatott (2500-ból 26 ilyen futás).
+  // Az energia-kijelző a hőmérőkből: a bal test leadott energiája N_bal · (80 °C − T_bal), a jobb test felvett energiája
+  // N_jobb · (T_jobb − 20 °C), egységnyi = egy részecske 1 °C-os melegítéséhez szükséges energia (a 20 °C-os skálán
+  // 1/20 modellegység). A mozgási energia összege pontosan megmarad (a rögzített korongok és a falak rugalmasak), így a kettő
+  // minden pillanatban egyenlő. Az 1 : 1 állás betöltéskor készül, a másik kettő az első kiválasztásukkor (a böngészőben kb. 40 ms).
   // Színek: a részecskéké a hevességük (kék–piros); a két test adatai (hőmérő-érték, görbék, oszloppontok) zöld és lila.
-  const C = 12, RW = 7, RD = 0.45, RP = 0.1, RB = 0.14, TH = 4, TC = 1, SEED = 155, DEG = 20;
-  const S = 0.41, TMAX = 30, FPS = 30, FR = TMAX * FPS;       // S: szimulációs idő / s
-  const posts = [], bposts = [], hot = [], cold = [];
-  for (let j = 0; j <= RW; j++) for (let i = 0; i <= 2 * C; i++) (i === C ? bposts : posts).push([i, j]);
-  for (let j = 0; j < RW; j++) for (let i = 0; i < 2 * C; i++) (i < C ? hot : cold).push([i + 0.5, j + 0.5]);
-  const sim = new Gas.Sim({ w: 2 * C, h: RW, seed: SEED, species: [{ r: RD }, { r: RP, fixed: true }, { r: RB, fixed: true }],
-    groups: [{ at: hot, T: TH }, { at: cold, T: TC }], posts: [{ species: 1, at: posts }, { species: 2, at: bposts }] });
-  const mv = []; for (let i = 0; i < sim.n; i++) if (!sim.sp[i]) mv.push(i);
-  const N = mv.length, NB = 9, W = Math.round(1.5 * FPS), buf = new Float64Array(2 * sim.n);
-  sim.positions(buf);
-  const col = mv.map(i => Math.floor(buf[2 * i]));           // a részecske oszlopa (a cellájából nem jut ki)
-  // képenként: helyek (1/1000 pontossággal), színsáv, a két test és az oszlopok átlagos mozgási energiája. A szín
-  // a részecske saját mozgási energiájának átlaga az utolsó 1,5 s-ban (mint a hőmérőké; a pillanatnyi érték túl
-  // zajos): 0,5 kék, 2,5 szürke, 4,5 piros. Az érintkezés előtt a test a saját hőmérsékletén volt (TH, TC).
-  const P = new Int16Array((FR + 1) * 2 * N), B = new Uint8Array((FR + 1) * N), E = new Float64Array(2 * (FR + 1));
-  const CE = new Float32Array((FR + 1) * 2 * C);              // oszloponként a pillanatnyi átlag
-  const ring = new Float64Array(W * N), run = new Float64Array(N);
-  for (let q = 0; q < N; q++) { ring.fill(q < N / 2 ? TH : TC, q * W, (q + 1) * W); run[q] = W * (q < N / 2 ? TH : TC); }
-  for (let k = 0; k <= FR; k++) {
-    sim.advance(k / FPS * S - sim.now); sim.positions(buf);
-    let a = 0, b = 0;
-    mv.forEach((i, q) => {
-      const e = sim.kinetic(i), r = q * W + k % W;
-      P[2 * (k * N + q)] = Math.round(buf[2 * i] * 1000); P[2 * (k * N + q) + 1] = Math.round(buf[2 * i + 1] * 1000);
-      run[q] += e - ring[r]; ring[r] = e;
-      B[k * N + q] = Math.max(0, Math.min(NB - 1, Math.round((run[q] / W - 0.5) / 4 * (NB - 1))));
-      if (q < N / 2) a += e; else b += e;
-      CE[k * 2 * C + col[q]] += e / RW;
-    });
-    E[2 * k] = a / (N / 2); E[2 * k + 1] = b / (N / 2);
-  }
-  // az utolsó w másodperc átlaga (a hőmérőkhöz 1,5 s, a hőnyílhoz és a kiegyenlítődéshez 3 s)
-  const avg = (k, s, w) => { const lo = Math.max(0, k - Math.round(w * FPS)); let e = 0; for (let q = lo; q <= k; q++) e += E[2 * q + s]; return e / (k - lo + 1); };
-  const dif = k => (avg(k, 0, 3) - avg(k, 1, 3)) / (TH - TC);
-  let KEQ = 0; for (let k = 0; k <= FR; k++) if (Math.abs(dif(k)) >= 0.1) KEQ = k + 1;
-  const TEQ = KEQ / FPS;
-  const TM = new Float64Array(2 * (FR + 1));                  // a hőmérők (°C)
-  for (let k = 0; k <= FR; k++) { TM[2 * k] = DEG * avg(k, 0, 1.5); TM[2 * k + 1] = DEG * avg(k, 1, 1.5); }
+  const C = 24, RW = 7, RD = 0.45, RP = 0.1, RB = 0.14, TH = 4, TC = 1, DEG = 20;
+  const S = 0.41, TMAX = 30, FPS = 30, FR = TMAX * FPS, NB = 9;  // S: szimulációs idő / s
+  const STATES = [{ C1: 12, SEED: 155 }, { C1: 6, SEED: 542 }, { C1: 18, SEED: 205 }];
+  const run = ({ C1, SEED }) => {
+    const posts = [], bposts = [], hot = [], cold = [];
+    for (let j = 0; j <= RW; j++) for (let i = 0; i <= C; i++) (i === C1 ? bposts : posts).push([i, j]);
+    for (let j = 0; j < RW; j++) for (let i = 0; i < C; i++) (i < C1 ? hot : cold).push([i + 0.5, j + 0.5]);
+    const sim = new Gas.Sim({ w: C, h: RW, seed: SEED, species: [{ r: RD }, { r: RP, fixed: true }, { r: RB, fixed: true }],
+      groups: [{ at: hot, T: TH }, { at: cold, T: TC }], posts: [{ species: 1, at: posts }, { species: 2, at: bposts }] });
+    const mv = []; for (let i = 0; i < sim.n; i++) if (!sim.sp[i]) mv.push(i);
+    const N = mv.length, NA = hot.length, NC = cold.length, W = Math.round(1.5 * FPS), buf = new Float64Array(2 * sim.n);
+    sim.positions(buf);
+    const col = mv.map(i => Math.floor(buf[2 * i]));           // a részecske oszlopa (a cellájából nem jut ki)
+    // képenként: helyek (1/1000 pontossággal), színsáv, a két test és az oszlopok átlagos mozgási energiája. A szín
+    // a részecske saját mozgási energiájának átlaga az utolsó 1,5 s-ban (mint a hőmérőké; a pillanatnyi érték túl
+    // zajos): 0,5 kék, 2,5 szürke, 4,5 piros. Az érintkezés előtt a test a saját hőmérsékletén volt (TH, TC).
+    const P = new Int16Array((FR + 1) * 2 * N), B = new Uint8Array((FR + 1) * N), E = new Float64Array(2 * (FR + 1));
+    const CE = new Float32Array((FR + 1) * C);                  // oszloponként a pillanatnyi átlag
+    const ring = new Float64Array(W * N), run = new Float64Array(N);
+    for (let q = 0; q < N; q++) { ring.fill(q < NA ? TH : TC, q * W, (q + 1) * W); run[q] = W * (q < NA ? TH : TC); }
+    for (let k = 0; k <= FR; k++) {
+      sim.advance(k / FPS * S - sim.now); sim.positions(buf);
+      let a = 0, b = 0;
+      mv.forEach((i, q) => {
+        const e = sim.kinetic(i), r = q * W + k % W;
+        P[2 * (k * N + q)] = Math.round(buf[2 * i] * 1000); P[2 * (k * N + q) + 1] = Math.round(buf[2 * i + 1] * 1000);
+        run[q] += e - ring[r]; ring[r] = e;
+        B[k * N + q] = Math.max(0, Math.min(NB - 1, Math.round((run[q] / W - 0.5) / 4 * (NB - 1))));
+        if (q < NA) a += e; else b += e;
+        CE[k * C + col[q]] += e / RW;
+      });
+      E[2 * k] = a / NA; E[2 * k + 1] = b / NC;
+    }
+    // az utolsó w másodperc átlaga (a hőmérőkhöz 1,5 s, a hőnyílhoz és a kiegyenlítődéshez 3 s)
+    const avg = (k, s, w) => { const lo = Math.max(0, k - Math.round(w * FPS)); let e = 0; for (let q = lo; q <= k; q++) e += E[2 * q + s]; return e / (k - lo + 1); };
+    const dif = k => (avg(k, 0, 3) - avg(k, 1, 3)) / (TH - TC);
+    let KEQ = 0; for (let k = 0; k <= FR; k++) if (Math.abs(dif(k)) >= 0.1) KEQ = k + 1;
+    const TM = new Float64Array(2 * (FR + 1));                // a hőmérők (°C)
+    for (let k = 0; k <= FR; k++) { TM[2 * k] = DEG * avg(k, 0, 1.5); TM[2 * k + 1] = DEG * avg(k, 1, 1.5); }
+    return { C1, N, NA, NC, posts, bposts, P, B, CE, TM, dif, KEQ, TEQ: KEQ / FPS };
+  };
+  const runs = [run(STATES[0])];                               // a többi az első kiválasztáskor
   // kéktől szürkén át pirosig
   const shade = u => u < 0.5 ? `color-mix(in srgb, var(--fig-muted) ${Math.round(200 * u)}%, var(--fig-blue))`
     : `color-mix(in srgb, var(--fig-red) ${Math.round(200 * u - 100)}%, var(--fig-muted))`;
@@ -258,54 +274,63 @@ Fig.make('#f-joule', { x: [-0.5, 14.5], y: [-0.7, 8.2], width: 560 }, f => {
     return f.path(d, { color: 'none', fill });
   };
   const tfrac = T => 0.04 + 0.92 * T / 4.4;
+  const num = x => String(Math.round(x)).replace('-', '{-}');
   // a két grafikon: T–x (oszlopok, a testek alatt, ugyanazzal az x-szel) és T–t (0–30 s → 0–24 egység)
-  const X0 = -0.6, Y1 = -8.4, H1 = 4.8, T1 = 150, Y2 = -16.4, H2 = 4.8, T2 = 100, TX = (2 * C - X0) / TMAX;
+  const X0 = -0.6, Y1 = -8.4, H1 = 4.8, T1 = 150, Y2 = -16.4, H2 = 4.8, T2 = 100, TX = (C - X0) / TMAX;
   const y1 = T => Y1 + Math.min(T, T1) / T1 * H1, y2 = T => Y2 + T / T2 * H2, x2 = t => X0 + t * TX;
-  Fig.make('#f-hatar', { x: [-2.6, 26.4], y: [-18.4, 9.4], width: 540, alt: 'Két érintkező test részecskéi, hőmérők, az oszlopok hőmérséklete és a két test hőmérséklete az idő függvényében',
-    params: { t: { min: 0, max: TMAX, value: 0, step: 0.1, label: 't', unit: 's', animate: true, clock: true, speed: 1, format: v => huTxt(v, 1) } } }, (f, p) => {
+  Fig.make('#f-hatar', { x: [-2.6, 26.4], y: [-18.4, 11.1], width: 540, alt: 'Két érintkező test részecskéi, hőmérők, a leadott és a felvett energia, az oszlopok hőmérséklete és a két test hőmérséklete az idő függvényében',
+    params: { m: { choices: ['1 : 1', '1 : 3', '3 : 1'], value: 0, label: '\\text{bal : jobb}' },
+              t: { min: 0, max: TMAX, value: 0, step: 0.1, label: 't', unit: 's', animate: true, clock: true, speed: 1, format: v => huTxt(v, 1) } } }, (f, p) => {
+    const m = runs[p.m] || (runs[p.m] = run(STATES[p.m])), { C1, N, NA, NC, P, B, CE, TM } = m;
     const u = p.t * FPS, k = Math.min(FR - 1, Math.floor(u)), w = Math.min(1, u - k), K = Math.round(u);
-    f.rect([0, 0], 2 * C, RW, { fill: 'gray', fillOpacity: 0.06, color: 'none' });
-    dots(f, posts, RP, 'var(--fig-muted)');
-    dots(f, bposts, RB, 'var(--fig-muted)');
+    f.rect([0, 0], C, RW, { fill: 'gray', fillOpacity: 0.06, color: 'none' });
+    dots(f, m.posts, RP, 'var(--fig-muted)');
+    dots(f, m.bposts, RB, 'var(--fig-muted)');
     const bins = Array.from({ length: NB }, () => []);
     for (let q = 0; q < N; q++) {
       const a = 2 * (k * N + q), b = a + 2 * N;
       bins[B[(w < 0.5 ? k : k + 1) * N + q]].push([(P[a] + w * (P[b] - P[a])) / 1000, (P[a + 1] + w * (P[b + 1] - P[a + 1])) / 1000]);
     }
     bins.forEach((pts, j) => dots(f, pts, RD, shade(j / (NB - 1))));
-    f.rect([0, 0], 2 * C, RW, { width: 2 });
-    f.line([C, 0], [C, RW], { width: 1.6 });
+    f.rect([0, 0], C, RW, { width: 2 });
+    f.line([C1, 0], [C1, RW], { width: 1.6 });
     // hőmérők, mellettük a leolvasott érték
     thermo(f, -1.2, 0.7, 6.9, tfrac(TM[2 * K] / DEG));
-    thermo(f, 2 * C + 1.2, 0.7, 6.9, tfrac(TM[2 * K + 1] / DEG));
+    thermo(f, C + 1.2, 0.7, 6.9, tfrac(TM[2 * K + 1] / DEG));
     f.text([-1.6, RW], hu(TM[2 * K]) + '\\unit{^\\circ C}', { anchor: 'ne', offset: 4, color: 'green', size: 15 });
-    f.text([2 * C + 1.6, RW], hu(TM[2 * K + 1]) + '\\unit{^\\circ C}', { anchor: 'nw', offset: 4, color: 'purple', size: 15 });
-    f.text([C / 2, 0], '\\text{bal test: kezdetben forró}', { anchor: 's', offset: 8, color: 'green', size: 15 });
-    f.text([1.5 * C, 0], '\\text{jobb test: kezdetben hideg}', { anchor: 's', offset: 8, color: 'purple', size: 15 });
+    f.text([C + 1.6, RW], hu(TM[2 * K + 1]) + '\\unit{^\\circ C}', { anchor: 'nw', offset: 4, color: 'purple', size: 15 });
+    // a testek neve: egyforma testeknél középen, különben a doboz két szélén (a kis test alá nem fér ki)
+    const eq = C1 === C - C1;
+    f.text(eq ? [C1 / 2, 0] : [0, 0], '\\text{bal test: kezdetben forró}', { anchor: eq ? 's' : 'se', offset: 8, color: 'green', size: 15 });
+    f.text(eq ? [(C + C1) / 2, 0] : [C, 0], '\\text{jobb test: kezdetben hideg}', { anchor: eq ? 's' : 'sw', offset: 8, color: 'purple', size: 15 });
+    // leadott és felvett energia (egység: egy részecske 1 °C-os melegítése), a hőmérők értékéből; a hőmérők értékéhez
+    // igazítva, hogy keskeny képernyőn se érjenek össze
+    f.text([-1.6, RW + 3.4], '\\text{leadott energia: }' + num(NA * (DEG * TH - TM[2 * K])) + '\\text{ egység}', { anchor: 'e', color: 'green', size: 15 });
+    f.text([C + 1.6, RW + 3.4], '\\text{felvett energia: }' + num(NC * (TM[2 * K + 1] - DEG * TC)) + '\\text{ egység}', { anchor: 'w', color: 'purple', size: 15 });
     // hőnyíl: vastagsága a két test hőmérséklet-különbségével arányos; a kiegyenlítődéskor (TEQ) eltűnik
-    if (K < KEQ) {
-      const d = Math.max(0, dif(K));
-      f.arrow([C - 2.6, RW + 0.9], [C + 2.6, RW + 0.9], { color: 'orange', width: 1 + 4 * d, head: 10 + 7 * d });
-      f.text([C, RW + 0.9], 'Q\\ (\\text{hő})', { anchor: 'n', offset: 10, color: 'orange', size: 16 });
+    if (K < m.KEQ) {
+      const d = Math.max(0, m.dif(K));
+      f.arrow([C1 - 2.6, RW + 0.9], [C1 + 2.6, RW + 0.9], { color: 'orange', width: 1 + 4 * d, head: 10 + 7 * d });
+      f.text([C1, RW + 0.9], 'Q\\ (\\text{hő})', { anchor: 'n', offset: 10, color: 'orange', size: 16 });
     }
     // T–x: az oszlopok pillanatnyi átlaghőmérséklete (7 részecske átlaga)
-    f.axes({ origin: [X0, Y1], xrange: [X0, 2 * C + 0.9], yrange: [Y1, Y1 + H1 + 0.9], xticks: false,
+    f.axes({ origin: [X0, Y1], xrange: [X0, C + 0.9], yrange: [Y1, Y1 + H1 + 0.9], xticks: false,
       yticks: [0, 50, 100, 150].map(y1), ytickFormat: v => hu((v - Y1) / H1 * T1), zeroTick: 'y',
       ylabel: 'T\\,({}^\\circ\\mathrm{C})' });
-    f.text([2 * C, Y1], '\\text{hely}', { anchor: 'sw', offset: 4, size: 14 });
-    for (const T of [50, 100, 150]) f.line([X0, y1(T)], [2 * C, y1(T)], { color: 'grid', width: 1 });
-    f.line([C, Y1], [C, Y1 + H1], { color: 'muted', width: 1.4, dash: '5 4' });
-    f.text([C, Y1 + H1], '\\text{határ}', { anchor: 'n', offset: 3, size: 13, color: 'muted' });
-    for (let c = 0; c < 2 * C; c++) {
-      const T = DEG * CE[K * 2 * C + c];
-      f.circle([c + 0.5, y1(T)], 0.22, { fill: c < C ? 'green' : 'purple', color: 'none' });
+    f.text([C, Y1], '\\text{hely}', { anchor: 'sw', offset: 4, size: 14 });
+    for (const T of [50, 100, 150]) f.line([X0, y1(T)], [C, y1(T)], { color: 'grid', width: 1 });
+    f.line([C1, Y1], [C1, Y1 + H1], { color: 'muted', width: 1.4, dash: '5 4' });
+    f.text([C1, Y1 + H1], '\\text{határ}', { anchor: 'n', offset: 3, size: 13, color: 'muted' });
+    for (let c = 0; c < C; c++) {
+      const T = DEG * CE[K * C + c];
+      f.circle([c + 0.5, y1(T)], 0.22, { fill: c < C1 ? 'green' : 'purple', color: 'none' });
     }
     // T–t: a két hőmérő az idő függvényében, a mostani pillanatig
-    f.axes({ origin: [X0, Y2], xrange: [X0, 2 * C + 0.9], yrange: [Y2, Y2 + H2 + 0.9],
+    f.axes({ origin: [X0, Y2], xrange: [X0, C + 0.9], yrange: [Y2, Y2 + H2 + 0.9],
       xticks: [0, 5, 10, 15, 20, 25, 30].map(x2), xtickFormat: v => hu((v - X0) / TX),
       yticks: [0, 20, 40, 60, 80, 100].map(y2), ytickFormat: v => hu((v - Y2) / H2 * T2),
       ylabel: 'T\\,({}^\\circ\\mathrm{C})', xlabel: 't\\,(\\text{s})' });
-    for (const T of [20, 40, 60, 80, 100]) f.line([X0, y2(T)], [2 * C, y2(T)], { color: 'grid', width: 1 });
+    for (const T of [20, 40, 60, 80, 100]) f.line([X0, y2(T)], [C, y2(T)], { color: 'grid', width: 1 });
     for (const s of [0, 1]) {
       const pts = [];
       for (let q = 0; q <= K; q += 2) pts.push([x2(q / FPS), y2(TM[2 * q + s])]);
@@ -313,23 +338,26 @@ Fig.make('#f-joule', { x: [-0.5, 14.5], y: [-0.7, 8.2], width: 560 }, f => {
       f.polyline(pts, { color: s ? 'purple' : 'green', width: 2.4 });
       f.circle(pts[pts.length - 1], 0.2, { fill: s ? 'purple' : 'green', color: 'none' });
     }
-    f.text([2 * C, Y2 + H2], '\\text{jobb test}', { anchor: 'nw', offset: 4, size: 14, color: 'purple' });
-    f.text([2 * C - 5, Y2 + H2], '\\text{bal test}', { anchor: 'nw', offset: 4, size: 14, color: 'green' });
-    if (K >= KEQ) {
-      f.line([x2(TEQ), Y2], [x2(TEQ), Y2 + H2], { color: 'fg', width: 1.4, dash: '5 4' });
-      f.text([x2(TEQ), y2(12)], '\\text{kiegyenlítődött}', { anchor: 'e', offset: 4, size: 13, color: 'fg', bg: true });
+    f.text([C, Y2 + H2], '\\text{jobb test}', { anchor: 'nw', offset: 4, size: 14, color: 'purple' });
+    f.text([C - 5, Y2 + H2], '\\text{bal test}', { anchor: 'nw', offset: 4, size: 14, color: 'green' });
+    if (K >= m.KEQ) {
+      f.line([x2(m.TEQ), Y2], [x2(m.TEQ), Y2 + H2], { color: 'fg', width: 1.4, dash: '5 4' });
+      f.text([x2(m.TEQ), y2(12)], '\\text{kiegyenlítődött}', { anchor: 'e', offset: 4, size: 13, color: 'fg', bg: true });
     }
   });
 })();
 </script>
-<p>A 3. ábra ezt egy egyszerű modellen mutatja: két egyforma test ér össze, a bal oldali forró (80 °C), a jobb oldali hideg (20 °C). A részecskék a helyükön rezegnek: a szürke pöttyök nem engedik el őket, ahogy a valódi testben a szomszédok vonzása. Egy részecske csak akkor gyorsul vagy lassul, ha egy szomszédjának ütközik, ezért a két test között az energia csak a határon, ütközésekkel jut át. Egy testen belül sem mozog minden részecske egyformán hevesen; a hőmérő az átlagukat mutatja.</p>
+<p>A 3. ábra ezt egy egyszerű modellen mutatja: két, ugyanabból az anyagból készült test ér össze, a bal oldali forró (80 °C), a jobb oldali hideg (20 °C). Alapállásban a két test egyforma; a választóval a jobb vagy a bal test háromszor akkora lehet, vagyis háromszor annyi részecskéből állhat. A részecskék a helyükön rezegnek: a szürke pöttyök nem engedik el őket, ahogy a valódi testben a szomszédok vonzása. Egy részecske csak akkor gyorsul vagy lassul, ha egy szomszédjának ütközik, ezért a két test között az energia csak a határon, ütközésekkel jut át. Egy testen belül sem mozog minden részecske egyformán hevesen; a hőmérő az átlagukat mutatja.</p>
 
 <div class="box experiment" data-title="Próbáld ki!">
-<p>Indítsd el az animációt! A határon a gyors részecskék meglökik a lassúakat, és az energia onnan részecskéről részecskére a hideg test belsejébe is eljut. A forró test hűl, a hideg melegszik, eleinte gyorsan, aztán egyre lassabban (a kevés részecske miatt kicsit egyenetlenül). Kb. 20 s múlva a két hőmérő különbsége a kezdeti 60 °C tizede alá csökken, mindkettő kb. 50 °C-ot mutat, és a hőnyíl eltűnik. A részecskék ezután is ütköznek, de már átlagosan mindkét irányba ugyanannyi energia jut át: a hőmérők ezután 47 és 53 °C között ingadoznak.</p>
+<p>Indítsd el az animációt az 1 : 1 állásban! A határon a gyors részecskék meglökik a lassúakat, és az energia onnan részecskéről részecskére a hideg test belsejébe is eljut. A forró test hűl, a hideg melegszik, eleinte gyorsan, aztán egyre lassabban (a kevés részecske miatt kicsit egyenetlenül). Kb. 20 s múlva a két hőmérő különbsége a kezdeti 60 °C tizede alá csökken, mindkettő kb. 50 °C-ot mutat, és a hőnyíl eltűnik. A részecskék ezután is ütköznek, de már átlagosan mindkét irányba ugyanannyi energia jut át: a hőmérők ezután 47 és 53 °C között ingadoznak.</p>
 <ul>
 <li><strong>Középső grafikon:</strong> minden pont egy oszlop 7 részecskéjének pillanatnyi átlaga (zöld: bal test, lila: jobb test). Az első néhány másodpercben a határ melletti oszlopok változnak a leggyorsabban: a forró test széle hűl, a hideg test széle melegszik. Mivel egy oszlopban kevés a részecske, a pontok egyensúlyban is erősen ugrálnak (többnyire 20 és 80 °C között); a sok részecske átlagát mutató hőmérő sokkal nyugodtabb.</li>
 <li><strong>Alsó grafikon:</strong> a két hőmérő értéke az idő függvényében. A függőleges szaggatott vonal jelzi, mikor egyenlítődött ki a hőmérséklet.</li>
+<li><strong>Felső kijelző:</strong> mennyi energiát adott le eddig a bal test, és mennyit vett fel a jobb. Az egység annyi energia, amennyi a modellben egy részecske 1 °C-os melegítéséhez kell. A két szám minden pillanatban ugyanannyi: az energia nem vész el és nem keletkezik, csak átjut a határon.</li>
 </ul>
+<p><strong>Különböző méretű testek.</strong> Válaszd az 1 : 3 állást! A bal test 42, a jobb 126 részecskéből áll. Amennyi energiát a bal test lead, annyit vesz fel a jobb, de a jobb test háromszor annyi részecske között osztja szét: a bal test kb. 45 °C-ot hűl, a jobb csak harmadannyit, kb. 15 °C-ot melegszik. Kb. 19 s múlva a két hőmérő különbsége a kezdeti tizede alá csökken, és mindkettő kb. 35 °C-ot mutat. A kijelzőn a végén kb. 1800–2000 egység áll; a várt érték $42\cdot 45 = 126\cdot 15 = 1890$ egység. Ugyanezt a közös hőmérsékletet kapjuk majd <a href="#keveres-pelda">1 kg 80 °C-os és 3 kg 20 °C-os víz összeöntésekor</a> is. A 3 : 1 állásban fordítva: a nagy, forró test csak kb. 15 °C-ot hűl, a kicsi, hideg test kb. 45 °C-ot melegszik, és kb. 17 s múlva mindkettő kb. 65 °C-ot mutat.</p>
+<p>A kisebb test hőmérője jobban ingadozik, mert kevesebb részecske átlaga. A kiegyenlítődés után 1 : 3-nál a kis test hőmérője 32 és 38 °C, a nagyé 34 és 36 °C között mutat, 3 : 1-nél a kis testé 59 és 72 °C, a nagyé 63 és 67 °C között. 3 : 1-nél ezért a két hőmérő különbsége a kiegyenlítődés után is fel-felugrik 6–9 °C-ra, a kezdeti tizede fölé: a „kiegyenlítődött” vonal a különbség hosszabb idejű átlagát nézi. Egy-egy pillanatra a kezdetben hideg test is melegebb lehet. Mivel kevés a részecske, bármikor előfordul, hogy rövid ideig több energia jut vissza, mint át, még a kiegyenlítődés előtt is: ilyenkor a leadott energia megtorpan vagy kicsit csökken. Átlagosan azonban az energia a melegebb testből a hidegebbe jut, a kiegyenlítődés után pedig már mindkét irányba ugyanannyi.</p>
 <p>A határon a szürke pöttyök kicsit nagyobbak, ezért ott ritkábban ütköznek a részecskék, és lassabban jut át az energia. A modell túloz is: a forró test részecskéi itt négyszer akkora mozgási energiával rezegnek, mint a hidegéi, a valóságban 80 °C-on csak kb. 20%-kal nagyobbal, mint 20 °C-on. Ezért a modell skáláján a részecskék már 0 °C-on állnának, a valóságban viszont 0 °C-on is élénken mozognak; a lehető leghidegebb állapot kb. −273 °C. A valódi testben sokkal több részecske van, és sokkal gyorsabban rezegnek.</p>
 </div>
 
@@ -561,7 +589,7 @@ Fig.make('#f-part', { x: [-3.4, 26.2], y: [-7, 53], width: 520, height: 320 }, f
 
 <section>
 <h2>Keverés: a közös hőmérséklet</h2>
-<p>Ha meleg vizet hideg vízzel keverünk, beáll a közös hőmérséklet. A hőmérleg szerint (veszteség nélkül) a meleg víz által leadott hő egyenlő a hideg víz által felvett hővel.</p>
+<p>Ha meleg vizet hideg vízzel keverünk, beáll a közös hőmérséklet. A hőmérleg szerint (veszteség nélkül) a meleg víz által leadott hő egyenlő a hideg víz által felvett hővel. (A 3. ábra modelljében ezt a felső kijelző mutatja.)</p>
 
 <div class="box example" data-title="Mennyi hideg vizet öntsünk hozzá?">
 <p>Egy lábasban 2 kg 80 °C-os víz van. Mennyi 20 °C-os vizet kell hozzáöntenünk, hogy a keverék 40 °C-os legyen?</p>
@@ -632,7 +660,7 @@ Fig.make('#f-hinta', { x: [-1.0, 11.0], y: [-3.0, 5.2], width: 540,
 });
 </script>
 
-<div class="box example" data-title="Meleg és hideg víz összeöntése">
+<div class="box example" id="keveres-pelda" data-title="Meleg és hideg víz összeöntése">
 <p>1 kg 80 °C-os vizet 3 kg 20 °C-os vízzel keverünk össze. Mekkora lesz a közös hőmérséklet? (A veszteségektől eltekintünk.)</p>
 <p><strong>Megoldás.</strong> A meleg víz $\Delta T_\text{meleg}$-et hűl, a hideg $\Delta T_\text{hideg}$-et melegszik. A keverési szabály szerint</p>
 $$1\cdot\Delta T_\text{meleg} = 3\cdot\Delta T_\text{hideg},$$
@@ -644,7 +672,7 @@ $$4\cdot\Delta T_\text{hideg} = 60\unit{^\circ C},\qquad \Delta T_\text{hideg} =
 <li>A hideg víz 15 °C-ot melegszik: $20\unit{^\circ C} + 15\unit{^\circ C} = 35\unit{^\circ C}$.</li>
 <li>A meleg víz $3\cdot 15\unit{^\circ C} = 45\unit{^\circ C}$-ot hűl: $80\unit{^\circ C} - 45\unit{^\circ C} = 35\unit{^\circ C}$. ✓</li>
 </ul>
-<p>A közös hőmérséklet <strong>35 °C</strong>. Ezt mutatja a 9. ábra kezdeti beállítása is.</p>
+<p>A közös hőmérséklet <strong>35 °C</strong>. Ezt mutatja a 9. ábra kezdeti beállítása, és itt találkoznak a hőmérők a 3. ábra 1 : 3 állásában is.</p>
 </div>
 
 <div class="box note">

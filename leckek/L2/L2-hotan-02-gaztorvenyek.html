@@ -478,7 +478,7 @@ $$p_\text{jobb} - p_\text{bal} = p_B = \frac{n_B}{V_\text{jobb}}\,RT.$$
 <p>A 8. ábrán valódi szimuláció fut: a gép minden ütközést kiszámít, a nyomás és az ozmózis nincs beleírva. Kevés a molekula (néhány száz, nem $10^{23}$), ezért a mért nyomás ingadozik; hosszabb idő átlaga pontosabb. A mozgás lassított, a doboz apró (valódi edényben az ozmózis percekig, órákig tart), a molekulák nagyítva látszanak; a beállt végállapotra mégis ugyanaz igaz, mint nagy tartályban. A doboz térbeli, de csak néhány molekulányi mély, és szemből látjuk: a hátsó molekulák kisebbek, halványabbak, és egymás mögé kerülhetnek. A modell korlátja, hogy benne az oldószer is gáz.</p>
 </div>
 
-<figure class="fig" id="g-ozmozis"><figcaption>8. ábra. Ozmózis gázmodellben: balra tiszta oldószer (kis zöld gömbök), jobbra oldat, benne nagy, lila oldott molekulák is; középen a hártya: a doboz teljes mélységén átérő oszlopok sora. A grafikon a két oldal falain mért nyomást mutatja (zöld az oldószeré, lila az oldaté, az utolsó $5\unit{s}$ átlaga), a szaggatott vonalak a számított végállapotot jelzik.</figcaption></figure>
+<figure class="fig" id="g-ozmozis"><figcaption>8. ábra. Ozmózis gázmodellben: balra tiszta oldószer (kis zöld gömbök), jobbra oldat, benne nagy, lila oldott molekulák is; középen a hártya: a doboz teljes mélységén átérő oszlopok sora. A grafikon a két oldal falain mért nyomást mutatja (zöld az oldószeré, lila az oldaté), a szaggatott vonalak a számított végállapotot jelzik; a mért pontok a köréjük eső $5\unit{s}$ (a futás elején és végén rövidebb idő) átlagai, ezért futás közben a görbék $2{,}5\unit{s}$-mal lemaradnak.</figcaption></figure>
 <script>
 (() => {
   const H = 60, D = 4, XM = 50, RP = 0.4, GAP = 0.65, RO = 0.1, RS = 0.45, N = 250, rate = 60, END = 60;
@@ -521,12 +521,21 @@ $$p_\text{jobb} - p_\text{bal} = p_B = \frac{n_B}{V_\text{jobb}}\,RT.$$
       f.rect([x, -e], 2.2, H + 2 * e, { fill: 'muted', color: 'fg', width: 1.5 });
       if (p.d) f.arrow([Math.min(138, x + 14), H / 2], [x + 2.6, H / 2], { color: 'red', width: 2.5 });
     },
-    start: run => { run.g = new Gas.Meter(run.sim, 5 * rate); run.m = new Gas.Meter(run.sim, 1); run.line = []; },
+    // a görbe t = 0-ban a közös 100 kPa-ról indul; pontjai az utolsó 5 s (az elején a [0, t]) átlagai,
+    // az ablak közepére rajzolva, így nem késnek, csak a görbe jár 2,5 s-mal a futás mögött;
+    // a végén (tail) a futás utolsó 4,2 … 1,8 s-ának átlagai zárják, így a görbe kb. 59 s-ig ér
+    start: run => {
+      run.g = new Gas.Meter(run.sim, 5 * rate); run.m = new Gas.Meter(run.sim, 1); run.line = [[0, 100, 100]]; run.next = 1;
+      run.tm = [4.2, 3.4, 2.6, 1.8].map(w => new Gas.Meter(run.sim, w * rate)); run.tail = [];
+    },
     sample: run => {
       run.g.sample();
       run.m.window = run.t * rate / 2; run.m.sample();      // az eltelt idő második felének átlaga
-      const q = run.t >= 2 && run.g.read();
-      if (q && (!run.line.length || run.t - run.line[run.line.length - 1][0] > 0.4)) run.line.push([run.t, q.pA * KPA, q.pB * KPA]);
+      const pt = q => [run.t - q.time / rate / 2, q.pA * KPA, q.pB * KPA];
+      const q = run.t >= run.next && run.g.read();
+      if (q) { run.next = run.t + 0.4; run.line.push(pt(q)); }
+      for (const m of run.tm) m.sample();
+      if (run.t >= END - 0.2) run.tail = run.tm.map(m => pt(m.read()));
     },
     readout: [
       { name: 'idő (s)', value: run => Fig.huText(run.t, 0) },
@@ -547,8 +556,9 @@ $$p_\text{jobb} - p_\text{bal} = p_B = \frac{n_B}{V_\text{jobb}}\,RT.$$
       update: (g, p, run) => {
         g.point([0, 100], { r: 4 });
         if (run.line.length < 2) return;
-        g.polyline(run.line.map(q => [q[0], q[1]]), { color: 'green', width: 2.4 });
-        g.polyline(run.line.map(q => [q[0], q[2]]), { color: 'purple', width: 2.4 });
+        const line = run.t >= END ? run.line.concat(run.tail) : run.line;
+        g.polyline(line.map(q => [q[0], q[1]]), { color: 'green', width: 2.4 });
+        g.polyline(line.map(q => [q[0], q[2]]), { color: 'purple', width: 2.4 });
       },
     }],
   });

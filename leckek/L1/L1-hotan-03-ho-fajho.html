@@ -75,21 +75,24 @@ window.thermo = (f, x, y0, y1, frac, o = {}) => {
 <p>(Később látni fogjuk, hogy olvadáskor vagy forráskor a hőmérséklet változása nélkül is nő a belső energia.)</p>
 </div>
 
-<figure class="fig" id="f-reszecske" data-states='[{"T":0,"t":5},{"T":100,"t":5}]'><figcaption>1. ábra. Gázrészecskék egy zárt dobozban (modell); a nyilak a részecskék sebességét mutatják. Melegebb gázban a részecskék gyorsabbak, ezért nagyobb a belső energia.</figcaption></figure>
+<figure class="fig" id="f-reszecske" data-states='[{"T":-100,"t":5},{"T":500,"t":5}]'><figcaption>1. ábra. Gázrészecskék egy zárt dobozban (modell); a nyilak a részecskék sebességét mutatják. Melegebb gázban a részecskék gyorsabbak, ezért nagyobb a belső energia.</figcaption></figure>
 <script>
 (() => {
   // Valódi ütközéses szimuláció (gas.js), előre kiszámolt képsor: 20 merev korong rugalmas falú dobozban, a rajzolt
   // méretükkel ütköznek. Merev korongoknál a melegebb gáz ugyanazt a mozgást játssza le gyorsabban: a hőmérséklet
-  // csak azt adja meg, hány szimulációs időegység telik el másodpercenként (K). A képernyőn mért átlagsebesség
-  // 1,8 · (0,4 + 0,012 · T) ábraegység/s (T °C-ban; 540 px szélesen 0 °C-on kb. 26,6 px/s, 100 °C-on kb. 106 px/s),
-  // a felhasználó kérésére másfélszerese a korábbi 1,2 · (…)-nak. Ez erősen túloz (100 °C-on négyszer olyan gyors, mint
-  // 0 °C-on; a valóságban kb. 17%-kal gyorsabb). A képek közti szimulációs idő (DT) a régi, ezért kell több kép (FR).
-  const W = 10, H = 6, RD = 0.26, N = 20, TMAX = 30, FR = 2250, SEED = 39, ARR = 0.4, LC = 1.4;
-  // a nyíl hossza: lassan ARR másodpercnyi út, gyorsan legfeljebb LC (tanh-val telítődik), és nem lóg ki a dobozból;
-  // ARR a gyorsítással arányosan kisebb (0,6 helyett 0,4 s), így a nyilak ugyanolyan hosszúak, mint korábban
+  // csak azt adja meg, hány szimulációs időegység telik el másodpercenként (K). K(T) ugyanaz, mint L1-hotan-02
+  // 2. ábráján (f-gyors): a sebesség a valódi arányt követi, √((T + 273)/293)-szorosa a 20 °C-osnak, és mivel a doboz
+  // (10 × 6) és a korongok ott is ugyanakkorák ábraegységben (a nyilak skálája is ugyanaz), a részecskék a dobozhoz képest ugyanolyan
+  // gyorsnak látszanak (ott 520 px szélesen 48,1 px/egység, itt 540 px szélesen a hőmérő miatt 37,0 px/egység).
+  // Átlagsebesség a látott futásban, egység/s (zárójelben px/s 540 px szélesen): −100 °C-on 0,68 (25,1), 0 °C-on 0,85
+  // (31,6), 20 °C-on 0,88 (32,7), 100 °C-on 0,99 (36,7), 500 °C-on 1,43 (52,8); f-gyorson 0,68 / 0,86 / 0,89 / 1,00 / 1,43.
+  // A két vég között az arány √(773/173) ≈ 2,1, 0 és 100 °C között csak kb. 17%.
+  const W = 10, H = 6, RD = 0.26, N = 20, TMAX = 30, FR = 2250, SEED = 39, ARR = 0.5, LC = 1.4, S20 = 0.87;
+  // a nyíl hossza (mint f-gyorson): lassan ARR másodpercnyi út, gyorsan legfeljebb LC (tanh-val telítődik), és nem lóg ki
+  // a dobozból; átlagosan −100 °C-on 0,33, 20 °C-on 0,41, 500 °C-on 0,60 ábraegység, a leghosszabb 1,25, képenként kb. 19 nyíl
   const VBAR = Math.sqrt(Math.PI / 2);                     // a korongok átlagsebessége (kT = 1, m = 1, síkban)
-  const K = T => 1.8 * (0.4 + 0.012 * T) / VBAR;           // szimulációs idő / s
-  const DT = K(100) * TMAX / FR;
+  const K = T => S20 / VBAR * Math.sqrt((T + 273) / 293);  // szimulációs idő / s
+  const DT = K(500) * TMAX / FR;                           // 500 °C-on 75 kép/s, 20 °C-on 46 kép/s
   const sim = new Gas.Sim({ w: W, h: H, seed: SEED, species: [{ r: RD }], groups: [{ n: N, T: 1 }] });
   // képenként a helyek és a sebességek
   const P = new Float32Array((FR + 1) * 2 * N), U = new Float32Array((FR + 1) * 2 * N), buf = new Float64Array(2 * N);
@@ -101,7 +104,7 @@ window.thermo = (f, x, y0, y1, frac, o = {}) => {
     }
   }
   Fig.make('#f-reszecske', { x: [-0.3, 14.3], y: [-0.7, 7.0], width: 540, alt: 'Gázrészecskék mozgása zárt dobozban, sebességnyilakkal',
-    params: { T: { min: 0, max: 100, value: 20, step: 10, label: 'T', unit: '°C' },
+    params: { T: { min: -100, max: 500, value: 20, step: 10, label: 'T', unit: '°C', format: v => huTxt(v).replace('-', '−') },
               t: { min: 0, max: TMAX, value: 0, step: 0.05, label: 't', unit: 's', animate: true, clock: true, speed: 1, format: v => huTxt(v, 1) } } }, (f, p) => {
     const V = Fig.V, k_ = K(p.T), u = Math.min(FR, p.t * k_ / DT), k = Math.min(FR - 1, Math.floor(u)), w = u - k;
     f.rect([0, 0], W, H, { fill: 'teal', fillOpacity: 0.07, color: 'none' });
@@ -118,11 +121,13 @@ window.thermo = (f, x, y0, y1, frac, o = {}) => {
     }
     f.rect([0, 0], W, H, { width: 2.4 });
     // hőmérő
-    thermo(f, 11.6, 0.5, 6.0, p.T / 100 * 0.86 + 0.07);
-    for (const T of [0, 50, 100]) {
-      const y = 0.5 + (T / 100 * 0.86 + 0.07) * (6.0 - 0.5 - 0.12);
-      f.line([11.85, y], [12.1, y], { width: 1.2 });
-      f.text([12.1, y], String(T), { anchor: 'e', size: 13, offset: 4 });
+    const fr = T => (T + 100) / 600 * 0.86 + 0.07;      // −100…500 °C a cső 7–93%-án
+    thermo(f, 11.6, 0.5, 6.0, fr(p.T));
+    for (let T = -100; T <= 500; T += 100) {
+      const y = 0.5 + fr(T) * (6.0 - 0.5 - 0.12);
+      // a jelölés a csőhöz tapad, a szám tőle elválik, hogy a jelölés ne olvasódjon mínuszjelnek
+      f.line([11.77, y], [11.97, y], { width: 1.2 });
+      f.text([11.97, y], huTxt(T), { anchor: 'e', size: 13, offset: 9 });
     }
     f.text([11.6, 6.0], '{}^\\circ\\mathrm{C}', { anchor: 'n', size: 14, offset: 6 });
     f.text([5, 6], 'T = ' + p.T + '\\unit{^\\circ C}', { anchor: 'n', offset: 8, size: 16 });
@@ -131,7 +136,7 @@ window.thermo = (f, x, y0, y1, frac, o = {}) => {
 </script>
 
 <div class="box experiment" data-title="Próbáld ki!">
-<p>Állítsd be a hőmérsékletet, és indítsd el az animációt! Ahogy az <a href="L1-hotan-02-homerseklet-hotagulas.html#f-gyors">előző lecke 2. ábráján</a>, a részecskék egymással ütközve gyorsulnak vagy lassulnak, melegebb gázban azonban átlagosan gyorsabbak. Itt az a fontos, hogy a gyorsabb részecskének nagyobb a mozgási energiája: a melegebb gáz belső energiája ezért nagyobb, pedig ugyanannyi részecske van benne. Más hőmérsékletet választva az animáció elölről indul. (Az ábra erősen túloz: itt 100 °C-on négyszer olyan gyorsak a részecskék, mint 0 °C-on, a valóságban csak kb. 17%-kal gyorsabbak, ahogy az előző lecke ábráján is látszik.)</p>
+<p>Állítsd be a hőmérsékletet, és indítsd el az animációt! Ahogy az <a href="L1-hotan-02-homerseklet-hotagulas.html#f-gyors">előző lecke 2. ábráján</a>, a részecskék egymással ütközve gyorsulnak vagy lassulnak, melegebb gázban azonban átlagosan gyorsabbak. Itt az a fontos, hogy a gyorsabb részecskének nagyobb a mozgási energiája: a melegebb gáz belső energiája ezért nagyobb, pedig ugyanannyi részecske van benne. Más hőmérsékletet választva az animáció elölről indul. (A részecskék gyorsasága úgy változik, mint az előző lecke ábráján és a valódi gázokban: 500&nbsp;°C-on kb. kétszer olyan gyorsak, mint −100&nbsp;°C-on, 0&nbsp;°C és 100&nbsp;°C között viszont csak kb. 17%-kal nő a gyorsaságuk.)</p>
 </div>
 
 <div class="box example" data-title="Kád vagy csésze?">

@@ -14,6 +14,7 @@
        begin: run => …,                                       // az első Lejátszáskor (pl. válaszfal ki)
        disks: [{ color: 'blue', r: 0.6 }, …],                 // fajtánként: szín, rajzolt sugár (dobozegység)
                                                               // flat: true – hátul sem kisebb, sem halványabb (követett molekula)
+                                                              // fade: false – hátul ugyanúgy kisebb, de nem halványabb
        depth: true,                                           // térbeli (dim: 3) gáznál mélységjelzés (alapért.)
        heat: run => [v0, v1],                                 // a disks színe helyett: szín a sebesség szerint
                                                               // (rajzolt sugár: disks[0].r, ha nincs disks: 0,6)
@@ -110,7 +111,7 @@ Gas.figure = function (sel, o) {
   // a korongok képe színenként (térben mélységi sávonként is) egyszer készül el
   // (atlasz: oszlop = szín, sor = mélységi sáv), utána csak másolni kell
   function makeSprites(scale, deep) {
-    const list = o.heat ? Array.from({ length: BINS }, (_, k) => ({ c: rampRGB(k / (BINS - 1)), r: o.disks && o.disks[0] ? o.disks[0].r : 0.6 })) : o.disks.map(d => ({ c: rgb(d.color), r: d.r, flat: d.flat }));
+    const list = o.heat ? Array.from({ length: BINS }, (_, k) => ({ c: rampRGB(k / (BINS - 1)), r: o.disks && o.disks[0] ? o.disks[0].r : 0.6 })) : o.disks.map(d => ({ c: rgb(d.color), r: d.r, flat: d.flat, keep: d.flat || d.fade === false }));
     const rows = deep ? LEVELS : 1, bg = rgb('fill'), white = [255, 255, 255], black = [0, 0, 0];
     const px = list.map(d => d.r * scale), cell = Math.ceil(2 * Math.max(...px)) + 2;
     const cv = document.createElement('canvas'); cv.width = cell * list.length; cv.height = cell * rows;
@@ -118,7 +119,7 @@ Gas.figure = function (sel, o) {
     for (let l = 0; l < rows; l++) {
       const u = rows > 1 ? l / (rows - 1) : 1, size = BACK_SIZE + (1 - BACK_SIZE) * u, fade = BACK_FADE * (1 - u);
       list.forEach((d, k) => {
-        const x = (k + 0.5) * cell, y = (l + 0.5) * cell, r = px[k] * (deep && !d.flat ? size : 1), base = d.flat ? d.c : mix(d.c, bg, fade);
+        const x = (k + 0.5) * cell, y = (l + 0.5) * cell, r = px[k] * (deep && !d.flat ? size : 1), base = d.keep ? d.c : mix(d.c, bg, fade);
         if (deep && r > 2.5) {
           // árnyalt gömb: fény balra fent, a széle kissé sötétebb
           const g = c.createRadialGradient(x - 0.35 * r, y - 0.4 * r, 0.1 * r, x, y, r);

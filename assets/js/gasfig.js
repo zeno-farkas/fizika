@@ -22,6 +22,8 @@
        overlay: (f, p, run) => …, overlayKey: run => …,       // mozgó SVG-részek; csak a kulcs változásakor rajzol
        start: run => …, sample: run => …,                     // mérés: induláskor, ill. 0,1 s-onként
        readout: [{ name, tex, value: run => '…', wait: 2 }],  // számkijelzők; wait: ennyi s mérés előtt '–'
+                                                              // („név: érték egység”: a kettőspontot a név és a tex után
+                                                              // a rajzoló teszi ki, az egység az érték része)
                                                               // több értékhez parts: [{ color, value }]
        graphs: [{ x, y, width, height, alt, draw, update }],  // grafikonok (saját vászon, álló + változó rész)
      });
@@ -229,6 +231,7 @@ Gas.figure = function (sel, o) {
     for (const r of o.readout || []) {
       const it = elem('span', 'item', row), name = elem('span', 'name', it, r.name);
       if (r.tex && window.katex) window.katex.render(r.tex, elem('span', '', name), { throwOnError: false });
+      if (!/:\s*$/.test(r.name || '')) name.append(':');
       for (const q of r.parts || [r]) {
         if (q.color) elem('i', 'dot', it).style.background = `var(--fig-${q.color})`;
         readout.push({ node: elem('span', 'num', it), value: q.value, wait: r.wait || 0 });

@@ -26,8 +26,9 @@
      Fig.make('#f', { x:[0,10], y:[0,5],
                       params: { a: { min: 0, max: 90, value: 30, step: 1, label: '\\alpha', unit: '°' } } },
               (f, p) => { … p.a … });
-   Animáció: params-ban egy paraméternél `animate: true` → lejátszás gomb (speed: egység/s; körbe megy, loop: false → a végén megáll).
-   clock: true (az animate mellé; gázszimulációk ideje): a végén megáll, a gomb ↻ Újra lejátszás; bármely más paraméter
+   Animáció: params-ban egy paraméternél `animate: true` → lejátszás gomb (speed: egység/s, alapból a tartomány 6 s alatt);
+   végtelenített lejátszás nincs: a végén mindig megáll, a gomb ekkor ↻ Újra lejátszás (a régi loop: false hatástalan).
+   clock: true (az animate mellé; ha a paraméter az ábra ideje, mint a gázszimulációknál): bármely más paraméter
    változásakor a paraméter min-re áll (lejátszás közben onnan megy tovább, egyébként ott áll).
    format: (érték, összes paraméter) => szöveg; buttons: [{label, onClick(p, f)}] saját gombok;
    share: 'kulcs' → az azonos kulcsú ábrák közös csúszkákon osztoznak (a params-ot adó első ábránál látszanak).
@@ -2042,28 +2043,26 @@
         showVal();
         lab.append(name, inp, val); ctr.appendChild(lab);
         if (p.animate) {
-          // clock: true – a paraméter az ábra ideje (gázszimulációk): a végén megáll (nem kezdi újra magától), a gomb
-          // ekkor ↻ Újra lejátszás; más paraméter (választó, csúszka) változásakor min-re áll, és ha ment, onnan megy tovább
-          const clock = !!p.clock, once = clock || p.loop === false;
+          // a végén mindig megáll (nem kezdi újra magától), a gomb ekkor ↻ Újra lejátszás; clock: true – a paraméter az
+          // ábra ideje (gázszimulációk): más paraméter (választó, csúszka) változásakor min-re áll, és ha ment, onnan megy tovább
+          const clock = !!p.clock;
           const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = PLAY;
           let raf = null, last = 0;
           const speed = p.speed || (p.max - p.min) / 6;   // egység / másodperc
-          const label = () => { btn.textContent = raf ? PAUSE : clock && state[k] >= p.max ? REPLAY : PLAY; };
+          const label = () => { btn.textContent = raf ? PAUSE : state[k] >= p.max ? REPLAY : PLAY; };
           const tick = ts => {
             if (!last) last = ts;
             const dt = (ts - last) / 1000; last = ts;
             let v = state[k] + speed * dt;
-            if (v > p.max) v = once ? p.max : p.min + (v - p.max);
+            if (v > p.max) v = p.max;
             state[k] = v; inp.value = v; syncAll(); renderAll();
-            if (once && v >= p.max) { stop(); return; }
+            if (v >= p.max) { stop(); return; }
             raf = requestAnimationFrame(tick);
           };
           const stop = () => { cancelAnimationFrame(raf); raf = null; last = 0; label(); };
           btn.addEventListener('click', () => { if (raf) stop(); else { if (state[k] >= p.max) state[k] = p.min; raf = requestAnimationFrame(tick); label(); } });
-          if (clock) {
-            clockSlider = label;                          // kézzel a végére húzva is ↻ Újra lejátszás
-            grp.clocks.push({ k, rewind: () => { state[k] = p.min; last = 0; label(); } });
-          }
+          clockSlider = label;                            // kézzel a végére húzva is ↻ Újra lejátszás
+          if (clock) grp.clocks.push({ k, rewind: () => { state[k] = p.min; last = 0; label(); } });
           label();
           ctr.appendChild(btn);
         }

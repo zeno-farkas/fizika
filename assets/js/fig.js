@@ -2032,10 +2032,12 @@
         inp.setAttribute('aria-label', p.text || k);
         const val = document.createElement('span'); val.className = 'val';
         // tex: true → a kijelző TeX (a format TeX-et ad; alapból Fig.hu), a mértékegység álló betűvel
+        // format nélkül a lépésköz tizedesjegyeire kerekít (legfeljebb 3), így lejátszás közben sem lesz 40,437 s
+        const dec = !p.step || /e/i.test(String(p.step)) ? 3 : Math.min(3, (String(p.step).split('.')[1] || '').length), sc = 10 ** dec;
         const showVal = () => {
           const v = state[k], f = p.format ? p.format(v, Object.assign({}, state)) : null, u = p.unit;
-          if (p.tex) renderTex(val, (f != null ? f : hu(Math.round(v * 1000) / 1000)) + (u ? (u in TIGHT ? TIGHT[u] : '\\,\\mathrm{' + u + '}') : ''));
-          else val.textContent = (f != null ? f : String(Math.round(v * 1000) / 1000).replace('.', ',').replace('-', '\u2212')) + (u ? (u in TIGHT ? '' : ' ') + u : '');
+          if (p.tex) renderTex(val, (f != null ? f : hu(Math.round(v * sc) / sc)) + (u ? (u in TIGHT ? TIGHT[u] : '\\,\\mathrm{' + u + '}') : ''));
+          else val.textContent = (f != null ? f : String(Math.round(v * sc) / sc).replace('.', ',').replace('-', '\u2212')) + (u ? (u in TIGHT ? '' : ' ') + u : '');
         };
         let clockSlider = null;                    // clock: a csúszka kézi húzása után a gomb felirata
         grp.syncs.push(() => { if (+inp.value !== state[k]) inp.value = state[k]; showVal(); });

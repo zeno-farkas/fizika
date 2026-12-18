@@ -5337,7 +5337,7 @@ window.CURRICULUM = {
     "L4-meres-01-dimenzioanalizis-becsles"
    ],
    "concepts": [
-    "barometrikus formula p = p₀·e^(−m·g·h/(k·T)) (a hidrosztatikai egyensúlyból: L2-mech-14; a dp/dh = −ρ·g = −p·M·g/(R·T) egyenletet az L4-hotan-01 felírta, de nem oldotta meg, és ide utalt – ismétlés; új: a megoldás és a H = k·T/(m·g) karakterisztikus magasság)",
+    "barometrikus formula p = p₀·e^(−m·g·h/(k·T)) (a hidrosztatikai egyensúlyból: L2-mech-14; a dp/dh = −ρ·g = −p·M·g/(R·T) egyenletet az L4-hotan-01 felírta, de nem oldotta meg, és ide utalt – ismétlés; új: a megoldás és a H = k·T/(m·g) léptékmagasság)",
     "Boltzmann-faktor e^(−E/(k·T)) (az állapotösszeg és a Boltzmann-eloszlás formálisan L5-hotan-02)",
     "eloszlásfüggvény, átlag integrállal (a Gauss-integrált és momentumait, az átlagérték fogalmát az L4-mat-02 tanította – ismétlés)",
     "Maxwell-féle sebességeloszlás, legvalószínűbb és átlagos sebesség (az eloszlás görbéjét, a négyzetes középsebességet és a légkör szökését az L2-hotan-03 képlet nélkül, ábrán bemutatta – ismétlés; új: a képlet a Boltzmann-faktorból)",
@@ -5713,7 +5713,7 @@ window.CURRICULUM = {
    "outline": [
     "Húrdarab mozgásegyenlete kis kitérésekre (SVG erőkkel)",
     "A hullámegyenlet megoldásai, d'Alembert-alak; síkhullám és hullámvektor",
-    "Hangsebesség gázban adiabatikus feltevéssel (Newton–Laplace-vita) és szilárd rúdban",
+    "Hangsebesség gázban adiabatikus feltevéssel (Newton–Laplace-vita; futó gázmodell: hangimpulzus a sűrűség x–t térképén) és szilárd rúdban",
     "Energiaáram: a gömb- és a hengerhullám amplitúdója, csillapodás disszipatív közegben",
     "Két húr illesztése: visszaverődés és áthaladás",
     "Csoportsebesség két közeli frekvencia lebegéséből (animált JS; a lebegés: L3-mat-04); Mach-kúp és lökéshullám",

@@ -10,6 +10,7 @@
        x: [-3, 103], y: [-3, 63], width: 560, alt: '…',      // mint a Fig.make-nél
        params: {…},                                           // bármelyik változása elölről indítja (t = 0)
        rate: 40, end: 60,                                     // szimulációs idő / valódi s; megáll (s)
+                                                              // (mindkettő lehet a paraméterek függvénye is: p => …)
        setup: p => new Gas.Sim({…}),                          // indulóállapot; minden álláshoz ugyanaz a mag
        begin: run => …,                                       // az első Lejátszáskor (pl. válaszfal ki)
        disks: [{ color: 'blue', r: 0.6 }, …],                 // fajtánként: szín, rajzolt sugár (dobozegység)
@@ -18,9 +19,12 @@
        depth: true,                                           // térbeli (dim: 3) gáznál mélységjelzés (alapért.)
        heat: run => [v0, v1],                                 // a disks színe helyett: szín a sebesség szerint
                                                               // (rajzolt sugár: disks[0].r, ha nincs disks: 0,6)
+       shown: 1500,                                           // csak az első ennyi molekula látszik (sok molekulánál)
        draw: (f, p, run) => …,                                // álló részek (Figure)
        overlay: (f, p, run) => …, overlayKey: run => …,       // mozgó SVG-részek; csak a kulcs változásakor rajzol
        start: run => …, sample: run => …,                     // mérés: induláskor, ill. 0,1 s-onként
+       tick: { dt: 1, fn: run => … },                         // mérés pontosan dt szimulációs időnként (run.tick: a
+                                                              // sorszáma, 1-től); a képkockáktól és a rate-től független
        readout: [{ name, tex, value: run => '…', wait: 2 }],  // számkijelzők; wait: ennyi s mérés előtt '–'
                                                               // („név: érték egység”: a kettőspontot a név és a tex után
                                                               // a rajzoló teszi ki, az egység az érték része)
@@ -47,6 +51,7 @@
 (function () {
 'use strict';
 const Gas = window.Gas, Fig = window.Fig;
+const val = (v, p) => (typeof v === 'function' ? v(p) : v);   // rate, end: szám vagy p => szám
 const BUDGET = 7, MAXDPR = 2, SAMPLE = 0.1, SHOW = 0.3, BINS = 16;
 const LEVELS = 5, BACK_SIZE = 0.78, BACK_FADE = 0.55;   // mélységjelzés: a leghátsó sáv mérete és halványítása
 const { PLAY, PAUSE, REPLAY } = Fig, NONE = '–';      // a lejátszás gomb feliratai: ugyanazok, mint a fig.js-ben
@@ -89,18 +94,27 @@ Gas.figure = function (sel, o) {
   // ---- a kísérlet ------------------------------------------------------------
   function reset(p) {
     const sim = o.setup(p);
-    run = { sim, p, t: 0, t0: sim.now, begun: false, nextSample: 0, nextShow: 0 };
+    run = { sim, p, t: 0, t0: sim.now, begun: false, nextSample: 0, nextShow: 0, tick: 0 };
     if (pos.length < 3 * sim.n) pos = new Float64Array(3 * sim.n);
     if (o.start) o.start(run);
   }
   function advance(dt, budget) {
     const sim = run.sim;
     if (!run.begun) { run.begun = true; if (o.begin) o.begin(run); }
-    const goal = sim.now + dt * o.rate, t0 = performance.now();
-    do sim.advance(goal - sim.now, 400);
-    while (sim.now < goal && performance.now() - t0 < budget);
+    const rate = val(o.rate, run.p), goal = sim.now + dt * rate, t0 = performance.now(), tk = o.tick;
+    if (!tk) {
+      do sim.advance(goal - sim.now, 400);
+      while (sim.now < goal && performance.now() - t0 < budget);
+    } else {
+      // a tick-pontokon megáll (a pálya ettől nem változik), és ott mér
+      do {
+        const at = run.t0 + (run.tick + 1) * tk.dt;
+        sim.advance(Math.min(goal, at) - sim.now, 400);
+        if (sim.now >= at - 1e-9) { run.tick++; tk.fn(run); }
+      } while (sim.now < goal && performance.now() - t0 < budget);
+    }
     if (sim.now < goal) perf.dropped++;
-    run.t = (sim.now - run.t0) / o.rate;
+    run.t = (sim.now - run.t0) / rate;
     if (run.t >= run.nextSample) { run.nextSample = run.t + SAMPLE; if (o.sample) o.sample(run); return true; }
     return false;
   }
@@ -138,7 +152,7 @@ Gas.figure = function (sel, o) {
     const dpr = Math.min(MAXDPR, window.devicePixelRatio || 1), w = Math.round(view.clientWidth * dpr), h = Math.round(view.clientHeight * dpr);
     if (!w || !h) return;
     if (view.width !== w || view.height !== h) { view.width = w; view.height = h; sprites = null; }
-    const k = w / fig.W, s = fig.s * k, sim = run.sim, X0 = -fig.x0 * s, Y0 = fig.y1 * s, n = sim.n;
+    const k = w / fig.W, s = fig.s * k, sim = run.sim, X0 = -fig.x0 * s, Y0 = fig.y1 * s, n = o.shown ? Math.min(o.shown, sim.n) : sim.n;
     const deep = sim.dim === 3 && o.depth !== false;
     if (!sprites || sprites.scale !== s || sprites.deep !== deep) sprites = makeSprites(s, deep);
     const { cv, cell } = sprites, half = cell / 2;
@@ -201,11 +215,11 @@ Gas.figure = function (sel, o) {
     const c = performance.now();
     if (m) measure();
     perf.frames++; perf.sim += b - a; perf.draw += c - b; perf.graph += performance.now() - c;
-    if (o.end && run.t >= o.end) { pause(); return; }
+    if (ended()) { pause(); return; }
     raf = requestAnimationFrame(frame);
   }
   function wake() { if (playing && visible && !document.hidden && !raf) { last = 0; raf = requestAnimationFrame(frame); } }
-  const ended = () => !!o.end && run.t >= o.end;
+  const ended = () => { const e = val(o.end, run.p); return !!e && run.t >= e; };
   // a gomb felirata: lejátszás közben Szünet, a végén Újra lejátszás, egyébként Lejátszás
   function label() { if (playBtn) playBtn.textContent = playing ? PAUSE : ended() ? REPLAY : PLAY; }
   function play() {

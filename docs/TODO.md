@@ -10,9 +10,6 @@ A 2026. decemberi felmérésből maradtak. Az ottani 1–7. javaslat külön ké
 
 ### Csak ábramunka (S)
 
-- **Hangimpulzus: Newton vagy Laplace?** [S/4], L4-rezg-02, új ábra. Hosszú, keskeny csatorna. A dugattyú egyszer gyorsan benyom, az x–t sűrűségtérképen a sűrűsödés csíkja a Laplace-féle √(κkT/m) sebességgel fut, nem a Newton-félével. Hőmérséklet-választóval a meredekség √T szerint nő.
-  - A sebesség csak akkor helyes, ha a szabad úthossz jóval kisebb az impulzus szélességénél.
-  - Ehhez sűrű gáz kell (kb. 1200 gömb vagy több). Ott a nem ideális viselkedés 10–20 %-kal növeli c-t, ezért a `Gas.theory3.bmcsl` alapján kalibrálni kell.
 - **Fűtött kemence kis lyukkal** [S/3], L4-hotan-02 g-effuzio, új állás. Egyféle gáz, a bal kamra fala 330 K, a jobbé 273 K. Állandósult állapotban p_bal/p_jobb ≈ √(330/273) ≈ 1,10. Ez a gyakorló feladat meglepő válasza.
   - A nyomászaj kb. 2 %, ezért legalább 20 s átlag kell.
   - Széles nyílással az arány 1 felé tart, de csak tendenciaként szabad állítani.
